@@ -34,7 +34,10 @@ export function wireSessionEvents(session: voice.AgentSession, agent: RealtimePa
     agent.noteUserState(ev.newState, session.agentState === "speaking", ev.speechTimestamp ?? ev.createdAt);
   });
   session.on(E.UserInputTranscribed, (ev) => {
-    if (ev.isFinal) agent.noteTranscript(ev.transcript, ev.createdAt);
+    // Every transcript event of a realtime item carries its id (agent_activity.js:1493-1500); the id-less interim event
+    // emitted at speech start (:1483-1489) is ignored.
+    if (ev.isFinal) agent.noteTranscript(ev.transcript, ev.createdAt, ev.itemId);
+    else if (ev.itemId) agent.notePartialTranscript(ev.itemId);
   });
   session.on(E.AgentStateChanged, (ev) => {
     if (ev.newState === "speaking") agent.noteAgentSpeaking(ev.createdAt);
@@ -53,6 +56,58 @@ export function wireSessionEvents(session: voice.AgentSession, agent: RealtimePa
   session.on(E.Close, (ev) => ctx.encounter.end(endReasonOfClose(ev)));
 }
 
+/** Default max wait for an interruption to finish before a typed turn starts, ms. */
+export const TYPED_INTERRUPT_WAIT_MS = 500;
+
+/** The slice of the session the typed-input callback uses. */
+export interface TypedInputSession {
+  agentState: string;
+  /** `AgentSession.interrupt()`: a LiveKit `Future` whose `.await` settles when the interruption is processed. */
+  interrupt(): { readonly await: Promise<unknown> };
+}
+
+/**
+ * Interrupt the patient and wait (bounded) until the interrupted speech handle is done, so its commit (called from the
+ * handle's done callback) reaches the Encounter before the typed turn does. `AgentSession.interrupt()` returns a Future
+ * that resolves when the current speech is done (agent_activity.js:2400-2427, `addDoneCallback`) and throws if the
+ * session is not running or the speech disallows interruptions; both are swallowed (logged), the wait is capped.
+ * @param sess The session.
+ * @param waitMs Max wait, ms.
+ * @param log Logger for problems.
+ * @returns Resolves when the interruption finished, failed, or the wait ran out.
+ */
+export async function interruptAndWait(
+  sess: TypedInputSession,
+  waitMs = TYPED_INTERRUPT_WAIT_MS,
+  log: (l: string) => void = (l) => console.warn(`[vip] ${l}`),
+): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const done = Promise.resolve(sess.interrupt().await).catch((e: unknown) => log(`interrupt failed: ${String(e)}`));
+    await Promise.race([done, new Promise<void>((r) => (timer = setTimeout(r, waitMs)))]);
+  } catch (e) {
+    log(`interrupt failed: ${String(e)}`);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Build the typed-input callback (`lk.chat`): same path as speech (engine, speakerPrompt). The default callback would
+ * send the text to the model as a user message and generate a reply without the engine. The patient is interrupted
+ * and the interruption awaited (bounded) before the engine turn starts.
+ * @param agent The patient agent.
+ * @param waitMs Max interruption wait, ms.
+ * @returns The callback.
+ */
+export function makeTypedInputCallback(agent: RealtimePatientAgent, waitMs = TYPED_INTERRUPT_WAIT_MS) {
+  return async (sess: TypedInputSession, ev: { text: string }): Promise<void> => {
+    agent.noteTypedInput(sess.agentState === "speaking");
+    await interruptAndWait(sess, waitMs);
+    await agent.handleTyped(ev.text);
+  };
+}
+
 /** The realtime pipeline implementation (gated mode only; open mode is S1.4, comparison only). */
 export const realtimePipeline: VoicePipelineImpl = {
   name: "realtime",
@@ -67,7 +122,11 @@ export const realtimePipeline: VoicePipelineImpl = {
    */
   async start(ctx: PipelineContext): Promise<voice.AgentSession> {
     const { profile, env } = ctx;
-    const agent = new RealtimePatientAgent({ encounter: ctx.encounter, publish: ctx.publish });
+    const agent = new RealtimePatientAgent({
+      encounter: ctx.encounter,
+      publish: ctx.publish,
+      minInterruptionMs: profile.timing.minInterruptionMs,
+    });
     const session = new voice.AgentSession({
       vad: ctx.vad,
       llm: openaiRealtimeModel(env, { voice: realtimeVoiceFor(profile.voice.ttsVoice), model: realtimeModelId(env) }),
@@ -78,13 +137,8 @@ export const realtimePipeline: VoicePipelineImpl = {
       agent,
       room: ctx.job.room,
       inputOptions: {
-        // Typed input: same path as speech (engine, speakerPrompt). The default callback would send the text to the
-        // model as a user message and generate a reply without the engine.
-        textInputCallback: (sess, ev) => {
-          agent.noteUserState("speaking", sess.agentState === "speaking", Date.now());
-          sess.interrupt();
-          return agent.handleTyped(ev.text);
-        },
+        // Typed input: same path as speech (engine, speakerPrompt), after a bounded wait for the interruption.
+        textInputCallback: makeTypedInputCallback(agent),
       },
     });
     return session;
