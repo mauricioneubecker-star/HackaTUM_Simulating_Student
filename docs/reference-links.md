@@ -55,3 +55,12 @@ lockfile for Stage 1.
 | node:readline | built in (Node 22) | engine CLI | https://nodejs.org/api/readline.html |
 | OpenAI API (TTS `instructions`, STT models) | API | agent | https://platform.openai.com/docs/guides/text-to-speech · https://platform.openai.com/docs/guides/speech-to-text |
 | OpenAI deprecations / latency / caching / fast mode (research 15, D-CM17) | API docs, read 2026-11-28 | brain, actor, probe | https://developers.openai.com/api/docs/deprecations (gpt-5-nano/-mini 2026-12-11; gpt-4.1* 2027-01-14; gpt-4o-mini-tts 2027-01-06; gpt-4o-transcribe 2027-02-26) · https://developers.openai.com/api/docs/guides/latency-optimization · https://developers.openai.com/api/docs/guides/prompt-caching · https://developers.openai.com/api/docs/guides/fast-mode · https://developers.openai.com/api/docs/models/gpt-6-luna (default `reasoning_effort` medium; `none` accepted) |
+## PriMock57 transcript ingestion (T-CM8, #7)
+
+PriMock57 text transcripts and provenance are pinned to upstream commit `cd2ac707ad03cb4d2531f4ec6b90c659bf4357c5`:
+[dataset repository](https://github.com/babylonhealth/primock57),
+[CC BY4.0 licence](https://github.com/babylonhealth/primock57/blob/cd2ac707ad03cb4d2531f4ec6b90c659bf4357c5/LICENSE.md),
+[Praat TextGrid format](https://praat.org/manual/TextGrid_file_formats.html).
+The scoped text parser and bounded downloader use Node22 built-ins; no dependency was added. Existing npm parser
+candidates were old or untyped (details in the benchmark brief). Dataset/derived text stays in gitignored `data/`;
+the generated attribution and source hashes accompany analysis artifacts.
