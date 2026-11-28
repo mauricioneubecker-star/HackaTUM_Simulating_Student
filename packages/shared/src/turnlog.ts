@@ -7,7 +7,7 @@
  * the engine (agent, server text mode, CLI, eval). These logs are our eval data.
  */
 
-import type { FactId, IceId, PersonaId, QuestionTopic } from "./case.js";
+import type { DiagnosticMethod, FactId, IceId, PersonaId, QuestionTopic } from "./case.js";
 import type {
   AffectState,
   CommitResult,
@@ -111,10 +111,36 @@ export interface TurnLogLine {
   events: string[];
 }
 
+/**
+ * One diagnostic order (OD-10 / D-CM45, D-CM50, #77; since §3 0.2.13). Written to the same JSONL file as the
+ * session's `TurnLogLine`s, one line per order, at the time of the order. `kind: "order"` tells it apart: a
+ * `TurnLogLine` has no `kind`, and every reader of a turn-log file skips lines that have one.
+ */
+export interface OrderLogLine {
+  v: "0.2";
+  kind: "order";
+  /** ISO timestamp of the order. */
+  ts: string;
+  sessionId: string;
+  caseId: string;
+  personaId: PersonaId;
+  mode: TurnLogLine["mode"];
+  /** The engine's turn counter when the order was made (0 before the first student turn). */
+  turn: number;
+  method: DiagnosticMethod;
+  /** Whether the case defines a result for this method. The result itself is not logged (look it up in the case). */
+  available: boolean;
+}
+
 /** Writes TurnLogLines as JSONL (since §3 0.2.1). Implemented by `createTurnLogger` in @vip/engine (T-CM2). */
 export interface TurnLogger {
   /** Append one line (non-blocking). @param line The turn's log line. */
   write(line: TurnLogLine): void;
+  /**
+   * Append one order line (non-blocking). Optional since §3 0.2.13, so existing loggers and test fakes keep
+   * compiling; the Encounter calls it when present. @param line The order's log line.
+   */
+  writeOrder?(line: OrderLogLine): void;
   /** Flush and close the file. @returns Resolves when everything is on disk. */
   close(): Promise<void>;
 }

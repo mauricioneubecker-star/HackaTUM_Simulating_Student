@@ -30,6 +30,7 @@ import type {
 import type { QuestionTopic } from "./case.js";
 import type { FactBody, FactCategory, FactId, IceId, MvpFact, Reveal, Trigger } from "./case.js"; // §2 0.3.7 CaseDebug (#67)
 import type { TurnFlagInfo } from "./runtime.js"; // §2 0.3.6 TurnDebug guards (#49); own line to keep merges mechanical
+import type { DiagnosticMethod, LabValue } from "./case.js"; // §2 / §4 diagnostic orders (OD-10, #77)
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HTTP API (apps/server, T-CM5) — base path /api, JSON
@@ -126,6 +127,36 @@ export type TextTurnEvent =
  */
 export interface EndSessionResponse {
   snapshot?: SessionSnapshot;
+}
+
+/**
+ * One diagnostic result as the student sees it (OD-10 / D-CM45, D-CM50, #77; since §2 0.3.10 / §4 0.2.3).
+ * A deterministic lookup in the case file (`lookupDiagnostic` in @vip/engine); student-safe by construction and the
+ * same in student and tutor mode. It is only ever sent as the answer to an order.
+ */
+export interface DiagnosticResult {
+  method: DiagnosticMethod;
+  /** False = the case defines no result for this method; the web shows its own "not available in this case" text. */
+  available: boolean;
+  /** Labs only: display label of the panel (case `diagnostics.labsPanel`). */
+  title?: string;
+  /**
+   * Labs only: the rows, `name`, `value`, `unit`, `ref` copied field by field. Never a marker for abnormal values:
+   * reading the value against `ref` is the student's job.
+   */
+  labs?: LabValue[];
+  /** X-ray / MRI / ECG: the written report. ECG: `findings` = the case's `ecg.report`, no `impression`. */
+  report?: { findings: string; impression?: string };
+}
+
+/** POST /api/sessions/:id/order (text mode; voice mode orders via vip.control). Since §4 0.2.3. */
+export interface OrderRequest {
+  method: DiagnosticMethod;
+}
+
+/** 200 response of POST /api/sessions/:id/order. Since §4 0.2.3. */
+export interface OrderResponse {
+  result: DiagnosticResult;
 }
 
 /** Error body for every non-2xx response. */
@@ -368,6 +399,12 @@ export type VipStateEvent =
    * (`debug && allowDebug`), never in student mode. Live stages come from `turn_debug.snapshot`.
    */
   | { type: "case_debug"; case: CaseDebug }
+  /**
+   * Since §2 0.3.10 (OD-10, #77): the answer to an order (`vip.control {type:"order"}`; the text path gets the same
+   * `DiagnosticResult` as the HTTP response instead). Sent in student and tutor mode alike (no debug gate); not tied
+   * to a turn. An order never changes the patient's knowledge or replies.
+   */
+  | { type: "diagnostic_result"; result: DiagnosticResult }
   /** After each committed turn; only when DispatchMetadata.debug. */
   | {
       type: "turn_debug";
@@ -403,4 +440,11 @@ export const PARTICIPANT_ROLES = {
  * Reserved, not yet a member (K10 exam/results, later): `{ type: "exam"; examId: string }`
  * (voice-mode exam request; the agent asks the engine host, the result comes back on `vip.state`).
  */
-export type VipControlMessage = { type: "end_session" } | { type: "set_debug"; debug: boolean };
+export type VipControlMessage =
+  | { type: "end_session" }
+  | { type: "set_debug"; debug: boolean }
+  /**
+   * Since §2 0.3.10 (OD-10, #77): order one diagnostic result in voice mode; the agent answers with
+   * `vip.state {type:"diagnostic_result"}`. Dropped (and logged) after the session ended or for an unknown `method`.
+   */
+  | { type: "order"; method: DiagnosticMethod };

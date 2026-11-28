@@ -259,10 +259,44 @@ export interface MvpEcg {
   report: string;
 }
 
+/**
+ * Since §1 0.3.0 (OD-10 / D-CM45, D-CM50, #77): what the student can order during the encounter. Every order is a
+ * deterministic lookup in `medical.diagnostics`; nothing is generated live and an order never changes what the
+ * patient knows or says.
+ */
+export const DIAGNOSTIC_METHODS = ["xray", "mri", "labs", "ecg"] as const;
+export type DiagnosticMethod = (typeof DIAGNOSTIC_METHODS)[number];
+
+/** Since §1 0.3.0: imaging the menu offers (report only, no image bank in Stage 1; #38 stays Stage 3). */
+export const IMAGING_MODALITIES = ["xray", "mri"] as const;
+export type ImagingModality = (typeof IMAGING_MODALITIES)[number];
+
+/**
+ * One imaging result as a radiology report. Since §1 0.3.0 `modality` is narrowed to `ImagingModality` (breaking,
+ * D-CM50; no case file used the field before) and `impression?` is new.
+ */
+export interface Imaging {
+  modality: ImagingModality;
+  /** Hand-checked image-bank entry; omit for report only. */
+  imageBankId?: string;
+  /** Findings section of the report (the name predates the findings / impression split). */
+  report: string;
+  /** Short conclusion of the report. Since §1 0.3.0. */
+  impression?: string;
+}
+
 /** [director] Results the student can order; looked up, never generated live. */
 export interface MvpDiagnostics {
+  /** Rows of the one lab result. Shown without any marker for abnormal values (the student reads `ref`). */
   labs: LabValue[];
   ecg?: MvpEcg;
+  /** Display label of the lab panel, e.g. "Laboratory tests". Since §1 0.3.0. */
+  labsPanel?: string;
+  /**
+   * Report-only imaging, at most one entry per modality (validator rule 10). Since §1 0.3.0 at MVP level
+   * (moved down from Level 2 `Diagnostics`).
+   */
+  imaging?: Imaging[];
 }
 
 /** [system] Context; `doorNote` is the task card the student sees. */
@@ -421,16 +455,8 @@ export interface ExamFinding extends MvpExamFinding {
   painFact?: FactId;
 }
 
-export interface Imaging {
-  modality: string;
-  /** Hand-checked image-bank entry; omit for report only. */
-  imageBankId?: string;
-  report: string;
-}
-
-export interface Diagnostics extends MvpDiagnostics {
-  imaging?: Imaging[];
-}
+/** Level 2 view; `imaging` lives in `MvpDiagnostics` since §1 0.3.0 (kept as a named alias for Level 2 users). */
+export interface Diagnostics extends MvpDiagnostics {}
 
 export interface DifferentialItem {
   dx: string;

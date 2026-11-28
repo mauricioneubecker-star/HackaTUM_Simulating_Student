@@ -135,6 +135,7 @@ const used = (reachesPatient: PatientReach, consumers: [FieldConsumer, ...FieldC
 const gap = (note: string): UnusedField => ({ unused: true, consumers: [], reachesPatient: "no", issue: "#91", note });
 
 const VALID = c("validation", "engine/src/cases/validate.ts:semanticIssues");
+const LOOKUP = c("ui", "engine/src/diagnostics/lookup.ts:lookupDiagnostic");
 const SCHEMA_ONLY = "Only shape-checked by cases/schema.ts";
 const BRAIN_FACT = c("brain-prompt", "engine/src/brain/prompt.ts:factLine");
 const BRAIN_ICE = c("brain-prompt", "engine/src/brain/prompt.ts:iceLine");
@@ -209,12 +210,19 @@ export const CASE_FIELD_USAGE: Readonly<Record<string, FieldUsage>> = {
   "medical.exam[].manoeuvre": gap("Never read (see exam[].region)."),
   "medical.exam[].finding": gap("Never read (see exam[].region); the student cannot obtain a finding."),
   "medical.exam[].reaction": gap("Never read (see exam[].region); the patient reaction to an exam is never voiced."),
-  "medical.diagnostics.labs[].name": gap("Never read: no lab ordering/lookup exists. Fix: diagnostics lookup for the student or drop it. Owner: packages/engine."),
-  "medical.diagnostics.labs[].value": gap("Never read (see labs[].name)."),
-  "medical.diagnostics.labs[].unit": gap("Never read (see labs[].name)."),
-  "medical.diagnostics.labs[].ref": gap("Never read (see labs[].name)."),
-  "medical.diagnostics.ecg.record": gap("Never read: no ECG ordering/display exists."),
-  "medical.diagnostics.ecg.report": gap("Never read (see ecg.record)."),
+  // medical.diagnostics: read only by the order lookup (OD-10, #77); never part of a prompt, so an order cannot
+  // change what the patient says.
+  "medical.diagnostics.labs[].name": used("no", [LOOKUP], "Shown to the student as one row of the ordered lab result (no marker for abnormal values)."),
+  "medical.diagnostics.labs[].value": used("no", [LOOKUP]),
+  "medical.diagnostics.labs[].unit": used("no", [LOOKUP]),
+  "medical.diagnostics.labs[].ref": used("no", [LOOKUP]),
+  "medical.diagnostics.labsPanel": used("no", [LOOKUP], "Title of the lab result."),
+  "medical.diagnostics.ecg.record": gap("Never read: the ECG is shown as report text only, no trace is rendered (#21)."),
+  "medical.diagnostics.ecg.report": used("no", [LOOKUP], "Shown as the ECG result (findings)."),
+  "medical.diagnostics.imaging[].modality": used("no", [LOOKUP, VALID], "Lookup key of an X-ray / MRI order; R10 allows one entry per modality."),
+  "medical.diagnostics.imaging[].report": used("no", [LOOKUP], "Findings of the written report."),
+  "medical.diagnostics.imaging[].impression": used("no", [LOOKUP], "Conclusion of the written report."),
+  "medical.diagnostics.imaging[].imageBankId": { unused: true, consumers: [], reachesPatient: "no", issue: "#38", note: "Never read: results are report only; the image bank is Stage 3 (#38)." },
 
   // personas
   "personas[].id": used("no", [c("rules-director", "engine/src/director/caseView.ts:getPersona"), c("persona-factory", "engine/src/persona/personaFactory.ts:personaFactory")]),
@@ -265,7 +273,6 @@ export const LEVEL2_TYPE_ONLY_FIELDS: readonly string[] = [
   "medical.conditions[].knownToPatient",
   "medical.facts[].condition", "medical.facts[].socrates", "medical.facts[].layAlternatives",
   "medical.exam[].painFact",
-  "medical.diagnostics.imaging[]",
   "medical.differential[]",
   "medical.scenario.specialty",
   "personas[].person.occupation", "personas[].person.tangentTopics", "personas[].person.improvisationScope",
