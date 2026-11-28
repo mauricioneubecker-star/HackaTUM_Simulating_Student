@@ -8,7 +8,7 @@ import { collectText, loadRepoCase } from "@vip/shared/testing/contract";
 import { defaultDeps } from "../../src/engine/deps.js";
 import { createEngineFactory } from "../../src/engine/factory.js";
 import { TemplateSpeaker } from "../../src/engine/stubs.js";
-import { buildSpeakerMessages } from "../../src/speaker/prompt.js";
+import { AVOID_MAX, buildSpeakerMessages, personaReminderLines, phrasesToAvoid, turnLines } from "../../src/speaker/prompt.js";
 import { renderSpeakerPrompt } from "../../src/speaker/renderSpeakerPrompt.js";
 import { downplayerMidTurn } from "../fixtures/contexts.js";
 import { fakeDirectorDeps, scriptedLlm } from "../engine/fakes.js";
@@ -26,7 +26,7 @@ describe("#64 prompt: no repeated openers or example phrases", () => {
     const realtime = renderSpeakerPrompt(ctx);
     for (const text of [system, realtime]) {
       expect(text).toContain("Never open two replies the same way");
-      expect(text).toContain("but never a stock or example phrase");
+      expect(text).toContain("never with a stock or example phrase"); // #74 wording
     }
   });
 
@@ -100,5 +100,34 @@ describe("#64 engine: once-only phrases and mention lines", () => {
   it("does not count a reply whose heard text is empty for the mention line", async () => {
     const seen = await run([{ text: "", interrupted: true }]);
     expect(seen[1]!.rules.do).toContain(MENTION);
+  });
+});
+
+describe("#74: tics as traits, reuse list from recent replies", () => {
+  const ctx: SpeakerContext = { ...downplayerMidTurn, examplePhrases: EXAMPLES };
+  const turn = (role: "student" | "patient", text: string, n: number) => ({ role, text, turn: n });
+
+  it("lists the opening words of recent replies and 4-word sequences used twice", () => {
+    const history = [
+      turn("patient", "Let's keep it short. My wife made me come.", 1),
+      turn("student", "Does it spread?", 2),
+      turn("patient", "Let's keep it short. Down the left arm, my wife made me come.", 2),
+      turn("patient", "Now and then.", 3),
+    ];
+    const avoid = phrasesToAvoid(history);
+    expect(avoid[0]).toBe("now and then");
+    expect(avoid).toContain("let's keep it short");
+    expect(avoid).toContain("my wife made me");
+    expect(avoid.length).toBeLessThanOrEqual(AVOID_MAX);
+    expect(phrasesToAvoid([turn("student", "Hello", 1)])).toEqual([]);
+  });
+
+  it("puts the reuse list into the turn lines, and style rules are traits, not per-reply orders", () => {
+    const withHistory = { ...ctx, history: [turn("patient", "Let's keep it short. Now and then.", 1)] };
+    expect(turnLines(withHistory, true).join("\n")).toContain('Do not reuse from your last replies: "let\'s keep it short"');
+    const system = buildSpeakerMessages(withHistory)[0]!.content;
+    if (ctx.styleRules.length) expect(system).toContain("put a trait into words at most once every five replies");
+    if (ctx.rules.do.length) expect(system).toContain("Habits (each one now and then, never in every reply)");
+    expect(personaReminderLines(withHistory).join(" ")).not.toContain(ctx.styleRules[0] ?? "\u0000");
   });
 });

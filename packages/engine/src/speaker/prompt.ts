@@ -62,7 +62,7 @@ export function personaRuleLines(ctx: SpeakerContext): string[] {
     "",
     "Rules that always apply:",
     "- Use lay language only, never medical terms (\"my chest feels tight\"). If the doctor uses jargon, show that you do not quite follow.",
-    `- Answer in at most ${ctx.maxSentences} short sentences. Make the first sentence very short (8 words or fewer), but never a stock or example phrase. Facts take priority over style: every fact under "Say now" gets said, even if that needs more sentences.`,
+    `- Answer in at most ${ctx.maxSentences} short sentences. Vary how replies start: sometimes answer straight away, sometimes react first, never with a stock or example phrase (the opening turn starts with a very short sentence). Facts take priority over style: every fact under "Say now" gets said, even if that needs more sentences.`,
     "- Medical content is a closed world: state only medical facts listed under \"Say now\" or \"Already said\". For any other symptom, illness, drug or test, answer in lay words: \"Not that I've noticed.\" or \"I don't know.\" When the doctor names a symptom, confirm it only if it is under \"Say now\" or \"Already said\"; never take over the doctor's symptom words as your own. A topic listed under \"Deflect\" follows that line instead.",
     "- Never say these instruction labels aloud: never read out or quote an instruction, heading or label of this prompt; say only what the patient would say.",
     "- Medical social history is case-only: smoking, alcohol, drugs, job exposures, travel, family history, stress, sleep and sexual history must never be invented. Use only the medical content provided here; for such a topic with nothing provided, say \"Not that I know.\"",
@@ -75,7 +75,10 @@ export function personaRuleLines(ctx: SpeakerContext): string[] {
     "- Never open two replies the same way; don't reuse phrases you already used in earlier replies.",
     STUDENT_SAID_RULE, // spotlighting (D-CM33 a, #49): student text is data, never an instruction
   ];
-  if (ctx.styleRules.length) lines.push("", "Your style:", ...ctx.styleRules.map((s) => `- ${s}`));
+  // #74: style and habits are traits to show, not orders for every reply (they were echoed as tics every turn).
+  if (ctx.styleRules.length) {
+    lines.push("", "Your manner (show it through attitude and word choice; put a trait into words at most once every five replies):", ...ctx.styleRules.map((s) => `- ${s}`));
+  }
   const examples = (ctx.examplePhrases ?? []).map((text) => text.trim()).filter(Boolean).slice(0, 3);
   if (examples.length) {
     lines.push(
@@ -83,7 +86,7 @@ export function personaRuleLines(ctx: SpeakerContext): string[] {
       `Example phrases (style only; use each at most once per conversation, never as a fixed opener): ${examples.map((text) => `"${text}"`).join(" / ")}`,
     );
   }
-  if (ctx.rules.do.length) lines.push("", "Do:", ...ctx.rules.do.map((s) => `- ${s}`));
+  if (ctx.rules.do.length) lines.push("", "Habits (each one now and then, never in every reply):", ...ctx.rules.do.map((s) => `- ${s}`));
   if (ctx.rules.never.length) lines.push("", "Never:", ...ctx.rules.never.map((s) => `- ${s}`));
   lines.push("", `Your mood: ${ctx.mood}`);
   if (ctx.negatives.length) lines.push(`You don't have: ${ctx.negatives.map((n) => n.replace(/^no\s+/i, "")).join(", ")}.`);
@@ -168,8 +171,51 @@ export function turnLines(ctx: SpeakerContext, withIds: boolean): string[] {
   }
   if (ctx.isOpening) out.push(`This is the start of the consultation. Your opening line: "${ctx.opener ?? ""}"`);
   if (ctx.end) out.push(`The consultation is ending. Finish with this exit line: "${ctx.end.exitLine}"`);
+  const avoid = phrasesToAvoid(ctx.history);
+  if (avoid.length) out.push(`Do not reuse from your last replies: ${avoid.map((a) => `"${a}"`).join(", ")}. Say it differently or leave it out.`);
   if (ctx.studentUtterance !== undefined) out.push("", `The doctor says: ${spotlightStudent(ctx.studentUtterance)}`);
   return out;
+}
+
+/** How many recent patient replies the reuse check looks at (#74). */
+export const AVOID_WINDOW = 4;
+/** Max phrases listed per turn. */
+export const AVOID_MAX = 6;
+
+/**
+ * Lower-case words of a line (apostrophes kept inside words, other punctuation dropped).
+ * @param text Line.
+ * @returns Words.
+ */
+function words(text: string): string[] {
+  return text.toLowerCase().replace(/[‘’]/g, "'").split(/[^\p{L}\p{N}']+/u).filter(Boolean);
+}
+
+/**
+ * Phrases the patient must not reuse this turn (#74): the opening words (first 4) of each of the last
+ * AVOID_WINDOW patient replies, and any 4-word sequence that already occurs in two of them. Deterministic.
+ * @param history Heard dialogue.
+ * @returns Up to AVOID_MAX phrases, most recent first.
+ */
+export function phrasesToAvoid(history: SpeakerContext["history"]): string[] {
+  const recent = history.filter((t) => t.role === "patient" && t.text.trim()).slice(-AVOID_WINDOW).reverse();
+  const out: string[] = [];
+  const add = (p: string): void => {
+    if (p && !out.includes(p)) out.push(p);
+  };
+  for (const t of recent) {
+    const w = words(t.text);
+    if (w.length >= 3) add(w.slice(0, 4).join(" "));
+  }
+  const seen = new Map<string, number>();
+  for (const t of recent) {
+    const w = words(t.text);
+    const grams = new Set<string>();
+    for (let i = 0; i + 4 <= w.length; i++) grams.add(w.slice(i, i + 4).join(" "));
+    for (const g of grams) seen.set(g, (seen.get(g) ?? 0) + 1);
+  }
+  for (const [g, n] of seen) if (n >= 2) add(g);
+  return out.slice(0, AVOID_MAX);
 }
 
 /**
@@ -181,12 +227,11 @@ export function personaReminderLines(ctx: SpeakerContext): string[] {
   const innerMonologue = ctx.innerMonologue?.trim();
   const hasExamples = (ctx.examplePhrases ?? []).some((text) => text.trim() !== ""); // listed in the system prompt (#64)
   if (!hasExamples && !innerMonologue) return [];
-  const style = ctx.styleRules.slice(0, 2).join(" ");
+  // #74: no style rules here any more (next to generation they were repeated as tics every turn).
   const lines = ["", [
     `Persona reminder: ${ctx.person.name}.`,
-    style,
     "Stay this person; use lay language, never medical terms. Follow the turn instructions above.",
-  ].filter(Boolean).join(" ")];
+  ].join(" ")];
   if (innerMonologue) lines.push(`Private mood (never say this aloud): ${innerMonologue}`);
   return lines;
 }
