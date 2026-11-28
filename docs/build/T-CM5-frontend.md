@@ -311,3 +311,18 @@ human before going on.
 ## 11. When done — post in `coordination/MESSAGES.md`
 
 `YYYY-MM-DD HH:MM | <XX> → all | T-CM5 Stage 1 done: server (npm run dev -w @vip/server, :8787, /api/* per CONTRACTS §4, ENGINE=fake|real) + web (npm run dev -w @vip/web, :5173): picker, text + voice mode, SVG face, raw-JSON debug toggle, end screen. Known gaps: …`
+
+## 12. Deviations and decisions after this brief was written (annotations, 2026-11-28, LM; nothing above was removed)
+
+- **Interim shims (§3, §4, S1.1 / S1.2) are superseded (kept above):** `@vip/engine` exports the real pieces (`57cb7aa`, `b3d368f`); the server imports them and builds none of the shims.
+- **zod for the server (§6):** was installed but not declared; declared in `apps/server/package.json` with the README §8 lock-only command (`ce3796a`).
+- **Look (§1, §5, D-CM22):** LM's team draft `apps/web/design/erstentwurf_ui.jpeg`, voice-first (D-LM1): navy sidebar · body panel (door note, neutral body figure) · dominant interview panel. Typed chat is the fallback. The notes editor and timer of the draft are not built.
+- **Text size (§7.1 rubric "≥ 24 px"):** 20 px, 22 px for the current patient line, by LM's decision (D-LM1).
+- **Tool name in the UI:** "LSD – Learn Simulate Diagnose" (D-LM2).
+- **Latency bars (S1.8 text "add the component there first (S1.4)"):** moved to S1.8 with LM's OK; the raw `turn_debug` JSON of S1.4 already contains `latency`.
+- **Voice / text mode switch (§5 Picker):** arrives with voice mode (S1.7); until then the app is text-only.
+- **Component tests (§6):** jsdom sits only in `apps/web/node_modules`, so vitest's built-in jsdom environment cannot load it; the web tests use the local `jsdom-web` environment (`apps/web/test/support/jsdom-environment.ts`, docblock `// @vitest-environment jsdom-web`; CM's OK in MESSAGES 12:37).
+- **Bundle check (§9):** `npm run leakcheck -w @vip/web`; the `sk-` pattern is `sk-[A-Za-z0-9_-]{20,}` because plain `sk-` matches react-dom.
+- **Student mode (§5):** the `caseId` names the diagnosis and is never rendered in student mode ("Case n" instead).
+- **API details settled in the build (§4):** error codes in `ApiError.error` are listed in `apps/server/src/errors.ts`; 409 means `turn_in_flight` or `session_ended`; `POST …/end` is idempotent until the session is removed; `open` twice answers 400 `already_open`; a client that disconnects while its body is parsed cannot leave the session busy.
+- **Pain points on the body figure:** new task T-LM1 (#47, D-LM3 / D-CM31): `MvpFact.body` in the case file, `patient_body` state event from the Encounter.
