@@ -96,8 +96,8 @@
       },
       {
         "id": "F-smoking", "category": "social.smoking", "relevance": "risk_factor",
-        "truth": "ex-smoker, stopped 4 years ago, 40 pack-years",
-        "lay": "I stopped four years ago when they found the lung thing. Smoked forty years before that.",
+        "truth": "ex-smoker, stopped 4 years ago, about a pack a day for 40 years (40 pack-years)",
+        "lay": "I stopped four years ago when they found the lung thing. About a pack a day, for forty years before that.",
         "reveal": "specific_question",
         "triggers": ["specific_question:smoking"],
         "keywords": ["smoke", "cigarette"]
@@ -105,7 +105,7 @@
       {
         "id": "F-vaccine", "category": "history", "relevance": "risk_factor",
         "truth": "no pneumococcal vaccine, no flu vaccine this year",
-        "lay": "Jabs? No, not this year. I never got round to it.",
+        "lay": "Jabs? No, not this year, and I've never had the pneumonia jab. I never got round to it.",
         "reveal": "specific_question",
         "triggers": ["specific_question:past_history"],
         "keywords": ["vaccine", "jab", "flu shot", "vaccination"]
@@ -135,19 +135,19 @@
         "keywords": ["travel", "abroad", "holiday"]
       }
     ],
-    "pertinentNegatives": ["no coughing up blood", "no leg swelling", "no recent hospital stay", "no vomiting"],
+    "pertinentNegatives": ["no coughing up blood", "no leg swelling", "no recent hospital stay", "no vomiting", "no fresh red blood in the phlegm", "no antibiotics in the last 3 months", "no night sweats or weight loss", "no calf pain", "no diarrhoea", "no trouble drinking fluids"],
     "exam": [
       { "id": "X-temp", "region": "ear", "manoeuvre": "temperature", "finding": "38.9 °C", "reaction": "none" },
       { "id": "X-spo2", "region": "finger", "manoeuvre": "oxygen_saturation", "finding": "92 % on room air; respiratory rate 24/min", "reaction": "none" },
-      { "id": "X-lung-ausc", "region": "right lower chest", "manoeuvre": "auscultate", "finding": "coarse crackles and bronchial breathing right base", "reaction": "coughs" },
-      { "id": "X-lung-perc", "region": "right lower chest", "manoeuvre": "percuss", "finding": "dull right base", "reaction": "winces on deep breath" },
+      { "id": "X-lung-ausc", "region": "right lower chest", "manoeuvre": "auscultate", "finding": "coarse crackles and bronchial breathing over the right lower back, just below the scapula", "reaction": "coughs" },
+      { "id": "X-lung-perc", "region": "right lower chest", "manoeuvre": "percuss", "finding": "dull over the right lower back, just below the scapula", "reaction": "winces on deep breath" },
       { "id": "X-bp", "region": "arm", "manoeuvre": "blood_pressure", "finding": "118/72 mmHg", "reaction": "none" },
       { "id": "X-pulse", "region": "wrist", "manoeuvre": "pulse", "finding": "104/min, regular", "reaction": "none" }
     ],
     "diagnostics": {
       "labsPanel": "Laboratory tests",
       "imaging": [
-        { "modality": "xray", "region": "chest", "imageBankId": "ib-b90c", "report": "PA view. Ill-defined area of increased density in the right mid zone, lateral to the hilum. The right heart border and the right hemidiaphragm stay visible. Left lung clear. No pleural effusion, no cavity. Heart size normal.", "impression": "Airspace consolidation in the right mid zone; the right heart border is preserved (not middle lobe), in keeping with the superior segment of the right lower lobe. Clinical correlation advised." },
+        { "modality": "xray", "region": "chest", "report": "PA view. Ill-defined area of increased density in the right mid zone, lateral to the hilum. The right heart border and the right hemidiaphragm stay visible. Left lung clear. No pleural effusion, no cavity. Heart size normal.", "impression": "Airspace consolidation in the right mid zone; the right heart border is preserved (not middle lobe), in keeping with the superior segment of the right lower lobe. Clinical correlation advised." },
         { "modality": "mri", "report": "No abnormality detected in the imaged region.", "impression": "No significant abnormality." },
         { "modality": "mri", "region": "chest", "report": "Area of increased T2 signal in the right lower lobe with air-filled bronchi running through it. No pleural effusion. No enlarged mediastinal lymph nodes. Heart and great vessels normal.", "impression": "Airspace consolidation in the right lower lobe, clinical correlation advised." }
       ],
@@ -157,12 +157,14 @@
         { "method": "ecg", "level": "plausible" }
       ],
       "labs": [
-        { "name": "haemoglobin", "value": 13.9, "unit": "g/dL", "ref": "12.0-17.5" },
+        { "name": "haemoglobin", "value": 13.9, "unit": "g/dL", "ref": "13.5-17.5 (m) / 12.0-15.5 (f)" },
         { "name": "leukocytes", "value": 15.2, "unit": "10^9/L", "ref": "4.0-10.0" },
         { "name": "platelets", "value": 368, "unit": "10^9/L", "ref": "150-400" },
         { "name": "CRP", "value": 180, "unit": "mg/L", "ref": "<5" },
         { "name": "urea", "value": 6.5, "unit": "mmol/L", "ref": "2.5-7.8" },
-        { "name": "procalcitonin", "value": 1.8, "unit": "ng/mL", "ref": "<0.1" }
+        { "name": "procalcitonin", "value": 1.8, "unit": "ng/mL", "ref": "<0.1" },
+        { "name": "creatinine", "value": 88, "unit": "µmol/L", "ref": "45-110" },
+        { "name": "sodium", "value": 137, "unit": "mmol/L", "ref": "135-145" }
       ],
       "ecg": { "record": "PTB-XL:TBD", "report": "sinus tachycardia 104/min, otherwise normal" }
     },

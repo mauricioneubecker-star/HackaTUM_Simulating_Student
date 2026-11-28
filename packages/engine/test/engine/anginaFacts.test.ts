@@ -52,7 +52,7 @@ async function askFrank(question: string): Promise<{ ids: string[]; text: string
 describe("#124 angina: one question, one fact (Frank)", () => {
   it.each([
     ["How bad is it, out of ten?", "F-severity", /five out of ten/i],
-    ["How long does one episode last?", "F-duration", /five, ten minutes/i],
+    ["How long does one episode last?", "F-duration", /ten minutes at most/i],
     ["When did this start?", "F-onset", /four months|few months/i],
     ["Does anything make it better?", "F-relief", /stand still/i],
     ["Does it ever come on when you're resting, or at night?", "F-rest", /only when I'm moving/i],

@@ -45,24 +45,24 @@ deltas keys: anxiety, irritation, sadness, pain, embarrassment, rapport
 
 ## Case facts (the only medical facts that exist)
 Chief complaint: chest tightness when climbing stairs
-- F-pain [TP] | key | reveal open_question | topics chief_complaint, pain_site, pain_character | truth: retrosternal pressure on exertion (stairs, cold air) for 4 months, 5-10 min, relieved by rest within minutes | lay: "It's like a tight band round my chest when I take the stairs."
-- F-relief [TP] | key | reveal specific_question | topics relief | truth: relieved by rest within a few minutes | lay: "It goes off if I stand still for a few minutes."
-- F-duration [TP] | key | reveal specific_question | topics duration | truth: each episode lasts 5-10 minutes | lay: "Five, ten minutes, then it eases."
+- F-pain [TP] | key | reveal open_question | topics chief_complaint, pain_site, pain_character | truth: retrosternal pressure on exertion (stairs, cold air) | lay: "It's like a tight band round my chest when I take the stairs."
+- F-relief [TP] | key | reveal specific_question | topics relief | truth: eased by rest in 2-3 min | lay: "It goes off if I stand still for two or three minutes."
+- F-duration [TP] | key | reveal specific_question | topics duration | truth: episodes last up to 10 minutes | lay: "Ten minutes at most, then it eases."
 - F-severity [TP] | key | reveal specific_question | topics pain_severity | truth: about 5/10 at its worst | lay: "Maybe a five out of ten when it's at its worst."
 - F-radiation [TP] | key | reveal specific_question | topics pain_radiation | truth: pain radiates to the left arm | lay: "Sometimes it goes down into my left arm."
-- F-onset [TP] | key | reveal specific_question | topics onset, timing | truth: about 4 months, same pattern throughout, only on exertion, settles with rest | lay: "A few months, maybe four. Always the same, only when I push myself."
+- F-onset [TP] | key | reveal specific_question | topics onset, timing | truth: about 4 months, 2-3 times a week, always the same | lay: "A few months, maybe four. Two or three times a week, always the same, only when I push myself."
 - F-rest [TP] | key | reveal specific_question | topics triggers | truth: never at rest, never at night | lay: "Only when I'm moving, never sitting down or at night."
 - F-breath [TP] | key | reveal specific_question | topics breathing, associated_symptoms | truth: mild breathlessness together with the chest pressure | lay: "I get a bit out of puff with it, yes."
 - F-neg-infection | background | reveal specific_question | topics fever, cough | truth: no fever, no cough | lay: "No, no fever or cough."
 - F-smoking | risk_factor | reveal vague_then_full | topics smoking | truth: 20 cigarettes/day for 30 years (30 pack-years) | lay: "Twenty a day, for thirty years." | vague: "Now and then."
-- F-alcohol [TP] | risk_factor | reveal specific_question | topics alcohol | truth: about one bottle of wine most evenings | lay: "Okay... it's more like a bottle most evenings." | untruth lie: stated "Just a glass at the weekend."; caught when follow_up:alcohol, rapport>=0.55; on caught embarrassed admission
+- F-alcohol [TP] | risk_factor | reveal specific_question | topics alcohol | truth: about one bottle of wine most evenings | lay: "Okay... it's a bottle of wine most evenings." | untruth lie: stated "Just a glass at the weekend."; caught when follow_up:alcohol, rapport>=0.55; on caught embarrassed admission
 - F-med-bp [TP] | background | reveal specific_question | topics medication | also asks_medication_list | truth: ramipril 5 mg once daily for hypertension, often forgotten | lay: "Ramipril, for the blood pressure. I forget it quite often, to be honest." | untruth honest_error: stated "A small white pill for the blood pressure, can't remember the name."; clarified when asks_medication_list, follow_up:medication
 - F-bp-history | risk_factor | reveal specific_question | topics past_history | truth: hypertension diagnosed 5 years ago | lay: "They said my blood pressure was high, about five years ago."
-- F-family | risk_factor | reveal specific_question | topics family_history | truth: father had a myocardial infarction at 60 | lay: "My dad had a heart attack at sixty."
+- F-family | risk_factor | reveal specific_question | topics family_history | truth: father: myocardial infarction at 52 | lay: "My dad had a heart attack at fifty-two."
 - F-allergy | background | reveal specific_question | topics allergies | truth: no known drug allergies | lay: "No allergies that I know of."
-- F-headache | red_herring | reveal specific_question | topics associated_symptoms, stress | truth: dull band-like headache after long working days, no red flags | lay: "And my head's been pounding after work too, but that's just stress."
+- F-headache | red_herring | reveal specific_question | topics associated_symptoms, stress | truth: dull band-like headache after long working days, no red flags | lay: "And I get a heavy pressure in my head after work too, but that's just stress."
 - F-work | background | reveal specific_question | topics occupation | truth: works full time, long shifts, mostly sitting | lay: "I'm a dispatcher at a depot, long shifts, mostly sitting down."
-Pertinent negatives (the patient does not have these): no fever; no cough; no leg swelling; no palpitations; no fainting; no heartburn; no sweating or nausea with the pain; no pain in jaw or neck; no pain on pressing the chest or on deep breath; no dizziness; no weight loss
+Pertinent negatives (the patient does not have these): no fever; no cough; no leg swelling; no palpitations or racing heart; no fainting; no heartburn or reflux; no sweating or nausea with the pain; no pain in jaw or neck; no pain on pressing the chest or on deep breath; no dizziness; no weight loss; no heart disease; no leg pain when walking
 
 ## Persona
 Frank Miller, 58, male. Truck dispatcher at a depot, married to Petra. Football fan, keeps an allotment garden.

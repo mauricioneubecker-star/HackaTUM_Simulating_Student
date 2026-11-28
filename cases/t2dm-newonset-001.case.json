@@ -6,7 +6,7 @@
     "scenario": {
       "setting": "GP",
       "task": "history_taking",
-      "doorNote": "Adult in their early 50s, tired for weeks. Take a focused history. 8 minutes.",
+      "doorNote": "Adult in their 50s, tired for weeks. Take a focused history. 8 minutes.",
       "chiefComplaint": "always tired and thirsty",
       "learningObjectives": [
         { "id": "obj-hyperglycaemia", "text": "recognise classic hyperglycaemia symptoms", "kind": "history",
@@ -50,8 +50,8 @@
       },
       {
         "id": "F-weight", "category": "symptom", "relevance": "key",
-        "truth": "unintentional weight loss of about 4 kg in 2 months",
-        "lay": "I've actually lost about four kilos without trying.",
+        "truth": "overweight (BMI about 30, weight crept up over the years); unintentional loss of about 4 kg in the last 2 months",
+        "lay": "I've always carried a bit too much, but I've lost about four kilos lately without trying.",
         "reveal": "specific_question",
         "triggers": ["specific_question:weight"],
         "keywords": ["weight", "kilos", "lost"]
@@ -75,7 +75,7 @@
       },
       {
         "id": "F-diet", "category": "social.diet", "relevance": "risk_factor",
-        "truth": "about 1.5 litres of sugary soft drinks a day, irregular meals, fast food at work",
+        "truth": "about 1.5 litres of sugary cola a day, irregular meals, grabs quick food at work",
         "lay": "Honestly? A lot of cola. A big bottle a day, maybe more. And whatever's quick at work.",
         "reveal": "specific_question",
         "triggers": ["specific_question:diet"],
@@ -132,14 +132,14 @@
       },
       {
         "id": "F-work", "category": "social", "relevance": "background",
-        "truth": "manages a restaurant, 10-12 hour shifts",
+        "truth": "works in a restaurant (runs it or cooks in the kitchen), 10-12 hour shifts, mostly on the feet",
         "lay": "I run a restaurant. Ten, twelve hours a day.",
         "reveal": "specific_question",
         "triggers": ["specific_question:occupation", "specific_question:stress"],
         "keywords": ["work", "job"]
       }
     ],
-    "pertinentNegatives": ["no abdominal pain", "no vomiting", "no fever", "no chest pain", "no tingling in feet", "no breathlessness"],
+    "pertinentNegatives": ["no abdominal pain", "no vomiting", "no fever", "no chest pain", "no tingling in feet", "no breathlessness", "no drowsiness or confusion", "no burning when passing urine", "no palpitations, tremor or heat intolerance", "no night sweats"],
     "exam": [
       { "id": "X-foot", "region": "right foot", "manoeuvre": "inspect", "finding": "1 cm superficial cut on the sole, slightly red edges, no pus", "reaction": "flinches slightly" },
       { "id": "X-bp", "region": "arm", "manoeuvre": "blood_pressure", "finding": "142/88 mmHg", "reaction": "none" },
@@ -159,14 +159,19 @@
       ],
       "ecg": { "record": "PTB-XL:TBD", "report": "sinus rhythm 84/min, no abnormalities" },
       "labs": [
-        { "name": "haemoglobin", "value": 14.6, "unit": "g/dL", "ref": "12.0-17.5" },
+        { "name": "haemoglobin", "value": 14.6, "unit": "g/dL", "ref": "13.5-17.5 (m) / 12.0-15.5 (f)" },
         { "name": "leukocytes", "value": 7.9, "unit": "10^9/L", "ref": "4.0-10.0" },
         { "name": "platelets", "value": 281, "unit": "10^9/L", "ref": "150-400" },
         { "name": "HbA1c", "value": 8.9, "unit": "%", "ref": "<5.7" },
         { "name": "fasting plasma glucose", "value": 11.2, "unit": "mmol/L", "ref": "3.9-5.5" },
         { "name": "urine glucose", "value": "+++", "unit": "", "ref": "negative" },
         { "name": "urine ketones", "value": "negative", "unit": "", "ref": "negative" },
-        { "name": "creatinine", "value": 78, "unit": "µmol/L", "ref": "45-110" }
+        { "name": "creatinine", "value": 78, "unit": "µmol/L", "ref": "45-110" },
+        { "name": "urine albumin/creatinine ratio", "value": 2.1, "unit": "mg/mmol", "ref": "<3.0" },
+        { "name": "LDL cholesterol", "value": 3.6, "unit": "mmol/L", "ref": "<3.0" },
+        { "name": "triglycerides", "value": 2.4, "unit": "mmol/L", "ref": "<1.7" },
+        { "name": "ALT", "value": 38, "unit": "U/L", "ref": "<50" },
+        { "name": "eGFR", "value": ">90", "unit": "mL/min/1.73 m²", "ref": ">90" }
       ]
     },
     "referencePathRef": "refpath-t2dm-newonset-001"

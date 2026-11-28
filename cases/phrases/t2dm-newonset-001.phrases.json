@@ -28,8 +28,8 @@
         },
         "F-weight": {
           "full": [
-            "Lost about four kilos. Didn't try. {F-weight}",
-            "Four kilos down, without trying. {F-weight}"
+            "Always carried a bit extra. But lost about four kilos lately, didn't try. {F-weight}",
+            "Bit heavy, always. Still, four kilos down lately, without trying. {F-weight}"
           ]
         },
         "F-vision": {
@@ -171,8 +171,8 @@
         },
         "F-weight": {
           "full": [
-            "I've lost some weight, about four kilos. Without trying. {F-weight}",
-            "My clothes are looser. Roughly four kilos in two months. {F-weight}"
+            "I've always been a bit overweight, but I've lost about four kilos lately. Without trying. {F-weight}",
+            "My clothes are looser. Roughly four kilos in two months, and I've never been slim. {F-weight}"
           ]
         },
         "F-vision": {

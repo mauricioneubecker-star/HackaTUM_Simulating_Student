@@ -69,12 +69,12 @@
         },
         "F-smoking": {
           "full": [
-            "I stopped four years ago when they found the lung thing. Smoked forty years before that, silly me. {F-smoking}"
+            "I stopped four years ago when they found the lung thing. About a pack a day, for forty years before that, silly me. {F-smoking}"
           ]
         },
         "F-vaccine": {
           "full": [
-            "Jabs? No, not this year. I never got round to it. {F-vaccine}"
+            "Jabs? No, not this year, and I've never had the pneumococcal jab. I never got round to it. {F-vaccine}"
           ]
         },
         "F-living": {
@@ -216,12 +216,12 @@
         },
         "F-smoking": {
           "full": [
-            "Stopped four years ago. Forty years of it before. {F-smoking}"
+            "Stopped four years ago. A pack a day, forty years. {F-smoking}"
           ]
         },
         "F-vaccine": {
           "full": [
-            "No jabs this year. {F-vaccine}"
+            "No jabs this year. Never had the pneumococcal one. {F-vaccine}"
           ]
         },
         "F-living": {

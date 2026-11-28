@@ -16,14 +16,14 @@
         },
         "F-relief": {
           "full": [
-            "Goes off if I stand still a few minutes. {F-relief}",
-            "It passes when I stop and wait a bit. {F-relief}"
+            "Goes off if I stand still two or three minutes. {F-relief}",
+            "It passes when I stop and wait a couple of minutes. {F-relief}"
           ]
         },
         "F-duration": {
           "full": [
-            "Five, ten minutes, then it eases. {F-duration}",
-            "Ten minutes at most, then it settles. {F-duration}"
+            "Ten minutes at most, then it eases. {F-duration}",
+            "Ten minutes at most. Then it settles. {F-duration}"
           ]
         },
         "F-severity": {
@@ -40,8 +40,8 @@
         },
         "F-onset": {
           "full": [
-            "About four months. Always the same. {F-onset}",
-            "Four months or so. Same every time, only when I push myself. {F-onset}"
+            "About four months. Two, three times a week. Always the same. {F-onset}",
+            "Four months or so. Two or three times a week, same every time, only when I push myself. {F-onset}"
           ]
         },
         "F-rest": {
@@ -75,10 +75,10 @@
             "Just a glass at the weekend. {F-alcohol}"
           ],
           "corrected": [
-            "[sighs] Alright. More like a bottle most evenings. {F-alcohol}"
+            "[sighs] Alright. More like a bottle of wine most evenings. {F-alcohol}"
           ],
           "full": [
-            "[sighs] Alright. More like a bottle most evenings. {F-alcohol}"
+            "[sighs] Alright. More like a bottle of wine most evenings. {F-alcohol}"
           ]
         },
         "F-med-bp": {
@@ -99,7 +99,7 @@
         },
         "F-family": {
           "full": [
-            "My dad had a heart attack at sixty. {F-family}"
+            "My dad had a heart attack at fifty-two. {F-family}"
           ]
         },
         "F-allergy": {
@@ -109,7 +109,7 @@
         },
         "F-headache": {
           "full": [
-            "Head's been pounding after work too. That's just stress. {F-headache}"
+            "Bit of a heavy pressure in my head after work too. That's just stress. {F-headache}"
           ]
         },
         "F-work": {
@@ -187,14 +187,14 @@
         },
         "F-relief": {
           "full": [
-            "It goes off if I stand still for a few minutes. {F-relief}",
-            "I stop, and it passes after a few minutes. {F-relief}"
+            "It goes off if I stand still for two or three minutes. {F-relief}",
+            "I stop, and it passes after a couple of minutes. {F-relief}"
           ]
         },
         "F-duration": {
           "full": [
-            "Five, ten minutes, then it eases. {F-duration}",
-            "Oh, about ten minutes, and then it settles. {F-duration}"
+            "Ten minutes at most, then it eases. {F-duration}",
+            "Oh, ten minutes at the most, and then it settles. {F-duration}"
           ]
         },
         "F-severity": {
@@ -211,8 +211,8 @@
         },
         "F-onset": {
           "full": [
-            "A few months now, maybe four. It's always the same, only when I push myself, but it still frightens me. {F-onset}",
-            "Four months, maybe. Always the same pattern, and it passes when I stop. {F-onset}"
+            "A few months now, maybe four. Two or three times a week, always the same, only when I push myself, but it still frightens me. {F-onset}",
+            "Four months, maybe, two or three times a week. Always the same pattern, and it passes when I stop. {F-onset}"
           ]
         },
         "F-rest": {
@@ -270,7 +270,7 @@
         },
         "F-family": {
           "full": [
-            "My father had a heart attack at sixty. {F-family}"
+            "My father had a heart attack at fifty-two. {F-family}"
           ]
         },
         "F-allergy": {
@@ -280,7 +280,7 @@
         },
         "F-headache": {
           "full": [
-            "And my head's been pounding after work too, but that's probably just stress. {F-headache}"
+            "And I get a heavy pressure in my head after work too, but that's probably just stress. {F-headache}"
           ]
         },
         "F-work": {

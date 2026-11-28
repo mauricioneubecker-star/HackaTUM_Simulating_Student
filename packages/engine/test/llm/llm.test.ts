@@ -244,7 +244,7 @@ describe("createReplayLlmClient", () => {
     };
     let t = "";
     for await (const x of speaker.stream(c, new AbortController().signal)) if (x.type === "delta") t += x.text;
-    expect(t).toContain("More like a bottle most evenings. {F-alcohol}");
+    expect(t).toContain("More like a bottle of wine most evenings. {F-alcohol}");
     expect(t).not.toContain("ENGINE WORDING");
   });
 

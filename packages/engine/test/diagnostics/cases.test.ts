@@ -97,20 +97,16 @@ describe("images of the demo cases (#133, D-LM4)", () => {
     expect(lookupDiagnostic(c, "xray", "chest").image).toEqual({ url: `/api/diagnostic-images/${normal?.id}`, attribution: normal?.attribution });
   });
 
-  it("pneumonia: the chest X-ray has its own image, not the normal film, and the report is the one written from that image", () => {
+  it("pneumonia: the chest X-ray has no image (the only fitting film is a female film, Walter is male; #170) and keeps its report", () => {
     const c = loadRepoCase("pneumonia-cap-001");
     const entry = caseEntry(c, "xray", "chest");
-    const bank = imageBankEntry(entry?.imageBankId ?? "");
-    expect(bank).toBeDefined();
-    expect(bank?.normal).toBe(false);
-    expect(bank?.id).not.toBe(normalStudy("xray", "chest")?.id);
-    expect([entry?.report, entry?.impression]).toEqual([bank?.report, bank?.impression]);
+    expect(entry?.imageBankId).toBeUndefined();
     const r = lookupDiagnostic(c, "xray", "chest");
-    expect(r.image).toEqual({ url: `/api/diagnostic-images/${bank?.id}`, attribution: bank?.attribution });
+    expect("image" in r).toBe(false);
+    expect(r.report).toEqual({ findings: entry?.report, impression: entry?.impression });
     // The report describes, it does not name the diagnosis; the side fits the case (right lower lobe).
     const text = `${r.report?.findings} ${r.report?.impression}`;
     expect(text).not.toMatch(/pneumoni|infect|bacteri|pneumococc/i);
-    expect(text).toMatch(/right/);
     expect(text).toMatch(/right lower lobe/);
   });
 

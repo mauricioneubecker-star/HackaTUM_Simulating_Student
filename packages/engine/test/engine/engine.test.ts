@@ -157,9 +157,9 @@ describe("PatientEngine (real, fake director)", () => {
       await collectText(r);
       return e.commit(r.replyId, { heardText, interrupted: true }).revealed.map((x) => x.id);
     };
-    expect(await commitFamily("My dad had a heart attack at sixty")).toEqual(["F-family"]);
-    // Review fix 3 (#1): "six" for "sixty" changes the meaning; a cut-off word never counts.
-    expect(await commitFamily("My dad had a heart attack at six")).toEqual([]);
+    expect(await commitFamily("My dad had a heart attack at fifty-two")).toEqual(["F-family"]);
+    // Review fix 3 (#1): "fifty" for "fifty-two" changes the meaning; a cut-off number never counts.
+    expect(await commitFamily("My dad had a heart attack at fifty")).toEqual([]);
   });
 
   it("heardSentences: ≥ 90 % covered but more than 8 characters missing is not heard (review fix 3, #1)", () => {

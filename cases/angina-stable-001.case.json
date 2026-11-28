@@ -28,7 +28,7 @@
     "facts": [
       {
         "id": "F-pain", "category": "symptom", "relevance": "key",
-        "truth": "retrosternal pressure on exertion (stairs, cold air) for 4 months, 5-10 min, relieved by rest within minutes",
+        "truth": "retrosternal pressure on exertion (stairs, cold air)",
         "lay": "It's like a tight band round my chest when I take the stairs.",
         "reveal": "open_question",
         "triggers": ["specific_question:chief_complaint", "specific_question:pain_site", "specific_question:pain_character"],
@@ -37,15 +37,15 @@
       },
       {
         "id": "F-relief", "category": "symptom", "relevance": "key",
-        "truth": "relieved by rest within a few minutes",
-        "lay": "It goes off if I stand still for a few minutes.",
+        "truth": "eased by rest in 2-3 min",
+        "lay": "It goes off if I stand still for two or three minutes.",
         "reveal": "specific_question",
         "triggers": ["specific_question:relief"]
       },
       {
         "id": "F-duration", "category": "symptom.timing", "relevance": "key",
-        "truth": "each episode lasts 5-10 minutes",
-        "lay": "Five, ten minutes, then it eases.",
+        "truth": "episodes last up to 10 minutes",
+        "lay": "Ten minutes at most, then it eases.",
         "reveal": "specific_question",
         "triggers": ["specific_question:duration"]
       },
@@ -67,8 +67,8 @@
       },
       {
         "id": "F-onset", "category": "symptom.onset", "relevance": "key",
-        "truth": "about 4 months, same pattern throughout, only on exertion, settles with rest",
-        "lay": "A few months, maybe four. Always the same, only when I push myself.",
+        "truth": "about 4 months, 2-3 times a week, always the same",
+        "lay": "A few months, maybe four. Two or three times a week, always the same, only when I push myself.",
         "reveal": "specific_question",
         "triggers": ["specific_question:onset", "specific_question:timing"],
         "keywords": ["when", "start", "how long", "weeks", "months"]
@@ -108,7 +108,7 @@
       {
         "id": "F-alcohol", "category": "social.alcohol", "relevance": "risk_factor",
         "truth": "about one bottle of wine most evenings",
-        "lay": "Okay... it's more like a bottle most evenings.",
+        "lay": "Okay... it's a bottle of wine most evenings.",
         "reveal": "specific_question",
         "triggers": ["specific_question:alcohol"],
         "untruth": { "kind": "lie", "stated": "Just a glass at the weekend.", "caughtWhen": ["follow_up:alcohol", "rapport>=0.55"], "onCaught": "embarrassed admission", "maintainStance": "Gets short and answers in as few words as possible", "doNotAdd": ["what he drinks", "how many glasses", "how often"] },
@@ -133,8 +133,8 @@
       },
       {
         "id": "F-family", "category": "family_history", "relevance": "risk_factor",
-        "truth": "father had a myocardial infarction at 60",
-        "lay": "My dad had a heart attack at sixty.",
+        "truth": "father: myocardial infarction at 52",
+        "lay": "My dad had a heart attack at fifty-two.",
         "reveal": "specific_question",
         "triggers": ["specific_question:family_history"],
         "keywords": ["family", "father", "parents", "mother", "heart attack"]
@@ -150,11 +150,11 @@
       {
         "id": "F-headache", "category": "symptom", "relevance": "red_herring",
         "truth": "dull band-like headache after long working days, no red flags",
-        "lay": "And my head's been pounding after work too, but that's just stress.",
+        "lay": "And I get a heavy pressure in my head after work too, but that's just stress.",
         "reveal": "spontaneous",
         "triggers": ["specific_question:associated_symptoms", "specific_question:stress"],
         "keywords": ["head", "headache"],
-        "body": { "region": "head", "felt": "My head's been pounding after work" }
+        "body": { "region": "head", "felt": "A heavy pressure in my head after work" }
       },
       {
         "id": "F-work", "category": "social", "relevance": "background",
@@ -165,7 +165,7 @@
         "keywords": ["work", "job"]
       }
     ],
-    "pertinentNegatives": ["no fever", "no cough", "no leg swelling", "no palpitations", "no fainting", "no heartburn", "no sweating or nausea with the pain", "no pain in jaw or neck", "no pain on pressing the chest or on deep breath", "no dizziness", "no weight loss"],
+    "pertinentNegatives": ["no fever", "no cough", "no leg swelling", "no palpitations or racing heart", "no fainting", "no heartburn or reflux", "no sweating or nausea with the pain", "no pain in jaw or neck", "no pain on pressing the chest or on deep breath", "no dizziness", "no weight loss", "no heart disease", "no leg pain when walking"],
     "exam": [
       { "id": "X-chest-palp", "region": "chest", "manoeuvre": "palpate", "finding": "no tenderness; pain not reproducible", "reaction": "none" },
       { "id": "X-chest-ausc", "region": "chest", "manoeuvre": "auscultate", "finding": "normal heart sounds, no murmur; lungs clear", "reaction": "none" },
@@ -184,12 +184,16 @@
         { "method": "xray", "region": "chest", "level": "plausible" }
       ],
       "labs": [
-        { "name": "haemoglobin", "value": 14.2, "unit": "g/dL", "ref": "12.0-17.5" },
+        { "name": "haemoglobin", "value": 14.2, "unit": "g/dL", "ref": "13.5-17.5 (m) / 12.0-15.5 (f)" },
         { "name": "leukocytes", "value": 7.4, "unit": "10^9/L", "ref": "4.0-10.0" },
         { "name": "platelets", "value": 248, "unit": "10^9/L", "ref": "150-400" },
         { "name": "troponin hs", "value": 4, "unit": "ng/L", "ref": "<14" },
         { "name": "LDL cholesterol", "value": 4.2, "unit": "mmol/L", "ref": "<3.0" },
-        { "name": "HbA1c", "value": 5.6, "unit": "%", "ref": "<5.7" }
+        { "name": "HbA1c", "value": 5.6, "unit": "%", "ref": "<5.7" },
+        { "name": "creatinine", "value": 84, "unit": "µmol/L", "ref": "45-110" },
+        { "name": "potassium", "value": 4.3, "unit": "mmol/L", "ref": "3.5-5.1" },
+        { "name": "total cholesterol", "value": 6.4, "unit": "mmol/L", "ref": "<5.2" },
+        { "name": "HDL cholesterol", "value": 1.1, "unit": "mmol/L", "ref": ">1.0" }
       ],
       "ecg": { "record": "PTB-XL:TBD", "report": "sinus rhythm 78/min, no ischaemic changes at rest" }
     },
@@ -282,7 +286,7 @@
           "lay": "It's most of a bottle of wine most evenings, since my husband died.",
           "untruth": { "kind": "lie", "stated": "Oh, hardly anything, a glass now and then.", "caughtWhen": ["follow_up:alcohol", "empathy_statement"], "onCaught": "tearful admission", "maintainStance": "Plays it down lightly and carries on", "doNotAdd": ["what she drinks", "how much", "since when"] }
         },
-        "F-family": { "lay": "My father had a heart attack at sixty." },
+        "F-family": { "lay": "My father had a heart attack at fifty-two." },
         "F-work": { "lay": "I assist at a kindergarten, mostly sitting down with the little ones." }
       },
       "endTriggers": [{ "if": "closing", "exitLine": "Thank you, really. That helps a bit." }]
