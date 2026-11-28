@@ -1,14 +1,16 @@
 # Status — clemens
 
 - **Initials:** CM
-- **Last updated:** 2026-11-28 11:26
-- **MESSAGES read up to:** 2026-11-28 11:30 (incl. MN 11:10)
+- **Last updated:** 2026-11-28 12:40
+- **MESSAGES read up to:** 2026-11-28 12:45 (incl. MN 12:20, RM status 12:28)
 
 Only this person's Claude edits this file (`CLAUDE.md` §2).
 
 ## Now working on
 
-- Coding coordinator (subagents): #5 T-CM6 (S1.0/S1.0b/S1.1/S1.1b on main; S1.1c latency tool in progress), #19 T-CM12 (contract gap, in progress), #3 T-CM4 + #2 T-CM3 (planning phase). T-S3 (#8) in review.
+- Coding coordinator (subagents), D-CM24: free issues up to Stage 2; Stage 3 not before submission.
+  - Stage 1: #3 T-CM4 (P1 voice test waiting for the human), #2 T-CM3 (S1.7 probe left, paid), #5 T-CM6, #14 T-CM10 (S1.2 offline), #17 T-S15 (deck draft at docs/pitch/).
+  - Stage 2: #6 T-CM7 (consistency check), #22 T-CM14 (debrief, engine part).
 
 ## Next steps
 
