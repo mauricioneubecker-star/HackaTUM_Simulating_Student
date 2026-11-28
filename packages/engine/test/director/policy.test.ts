@@ -329,3 +329,12 @@ describe("rules path: pertinent negatives (#130)", () => {
     expect(analysis.topics).toContain("associated_symptoms");
   });
 });
+
+describe("#183 broad past-history question on pneumonia", () => {
+  it("P-chatty: 'Do you have any medical conditions?' releases F-copd", () => {
+    const p = policy(PNEU, "P-chatty");
+    const topics = analyzeSync("Do you have any medical conditions?", { previousTopics: [], caseLexicon: buildCaseLexicon(PNEU, "P-chatty") }).topics;
+    expect(topics).toContain("past_history");
+    expect(ids(p.plan(st(PNEU, "P-chatty", 4), a(topics), 0.6).releases)).toContain("F-copd");
+  });
+});

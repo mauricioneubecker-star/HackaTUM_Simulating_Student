@@ -35,7 +35,7 @@ export const TOPIC_LEXICON: Record<QuestionTopic, string[]> = {
   sleep: ["sleep", "sleeping", "insomnia", "wake up", "waking", "get up ... night"],
   medication: ["medication", "medicine", "tablet", "pill", "meds", "inhaler", "prescribed", "what do you take", "what are you on", "over the counter"],
   allergies: ["allergic", "allergy", "allergies", "reaction to"],
-  past_history: ["history of", "medical history", "past history", "medical problems", "health problems", "hypertension", "hyperlipidaemia", "high blood pressure", "asthma", "copd", "bronchiectasis", "lung problems", "heart problems", "flu jab", "vaccination", "metabolic syndrome"],
+  past_history: ["history of", "medical history", "past history", "medical problems", "health problems", "hypertension", "hyperlipidaemia", "high blood pressure", "asthma", "copd", "bronchiectasis", "lung problems", "heart problems", "flu jab", "vaccination", "metabolic syndrome", "medical conditions", "medical condition", "health conditions", "any conditions", "illnesses", "any illness", "health issues", "medical issues"],
   surgery: ["surgery", "operation", "operated", "procedure"],
   family_history: ["family", "your mum", "your mother", "your dad", "your father", "your parents", "your brother", "your sister", "run in", "runs in", "hereditary", "genetic"],
   smoking: ["smoke", "smoker", "smoking", "cigarette", "cigarettes", "cigs", "tobacco", "vape", "vaping", "pack years"],
