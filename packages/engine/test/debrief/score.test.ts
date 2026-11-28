@@ -200,7 +200,9 @@ describe("medical history score", () => {
   it("markdown has no praise words and lists missed key facts before communication", () => {
     const md = renderScoreMarkdown(buildScoreCard(filler(1, 6), angina, FRANK));
     expect(md).not.toMatch(/great|excellent|well done|good job|fantastic/i);
-    expect(md).toContain("Medical history: 0/100");
+    expect(md).toMatch(/History taking: 0 of \d+ items \(key facts 0 of \d+\)/);
+    expect(md).toMatch(/Communication: (Solid|Mixed|Needs work)/);
+    expect(md).not.toContain("/100");
     expect(md.indexOf("Missed key facts")).toBeLessThan(md.indexOf("## Communication"));
     expect(md).toContain("not your tone of voice");
   });
@@ -306,5 +308,26 @@ describe("pertinent negatives are checked against the student's words (the debri
     expect(label(/cough/).status).toBe("covered");
     expect(label(/palpitations/).status).toBe("missed");
     expect(label(/fainting/).status).toBe("missed");
+  });
+});
+
+describe("communication verdict instead of a number (#119)", () => {
+  it("rates and summarises from the points only", async () => {
+    const { communicationVerdict } = await import("../../src/debrief/score.js");
+    const item = (id: string, points: number | null) => ({ id, label: id, points, max: 2, evidence: [] }) as never;
+    const v = communicationVerdict(50, [
+      item("opening", 2),
+      item("question_style", 1),
+      item("emotional_cues", 0),
+      item("lay_language", 2),
+      item("structure", 0),
+    ]);
+    expect(v.rating).toBe("mixed");
+    expect(v.summary).toBe(
+      "Done: the opening and lay language. Partly: open questions. Missing: responding to the patient's feelings and the wrap-up (summary, closing).",
+    );
+    expect(communicationVerdict(null, [])).toEqual({});
+    expect(communicationVerdict(80, [item("opening", 2)]).rating).toBe("solid");
+    expect(communicationVerdict(20, [item("opening", 0)]).rating).toBe("needs_work");
   });
 });

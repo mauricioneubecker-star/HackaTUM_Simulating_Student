@@ -20,9 +20,16 @@ export function renderScoreMarkdown(card: ScoreCard): string {
     out.push(`**${card.message ?? "Not enough conversation to score."}**`, "", card.note);
     return out.join("\n");
   }
-  out.push(`Medical history: ${card.medical.score}/100`);
-  out.push(`Communication: ${card.communication.score === null ? "n/a" : `${card.communication.score}/100`}`);
-  if (card.rapportEnd !== undefined) out.push(`How the patient felt about you (not scored): ${Math.round(card.rapportEnd * 100)}/100`);
+  // #119: a checklist count and a verbal communication rating, no "out of 100".
+  const all = [...card.medical.covered, ...card.medical.missed];
+  const keyItems = all.filter((i) => i.kind === "key_fact");
+  out.push(
+    `History taking: ${card.medical.covered.length} of ${all.length} items (key facts ${keyItems.filter((i) => i.status === "covered").length} of ${keyItems.length})`,
+  );
+  const words: Record<string, string> = { solid: "Solid", mixed: "Mixed", needs_work: "Needs work" };
+  const rating = card.communication.rating ? words[card.communication.rating] : "n/a";
+  out.push(`Communication: ${rating}${card.communication.summary ? `. ${card.communication.summary}` : ""}`);
+  if (card.rapportEnd !== undefined) out.push(`How the patient felt about you (not scored): ${Math.round(card.rapportEnd * 100)}%`);
   out.push("", card.note, "");
   out.push("## Medical history");
   if (card.medical.lieCaught) out.push(`- ${card.medical.lieCaught}`);

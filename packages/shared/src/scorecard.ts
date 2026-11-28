@@ -69,7 +69,17 @@ export interface ScoreCard {
   enough: boolean;
   message?: string;
   medical: MedicalScore | null;
-  communication: { score: number | null; items: CommunicationItem[] } | null;
+  communication: {
+    score: number | null;
+    items: CommunicationItem[];
+    /**
+     * Since §2 0.3.12 (#119): short verdict instead of a number on the card: "solid" (score >= 70), "mixed" (>= 40),
+     * "needs_work" (below), absent when no item applies.
+     */
+    rating?: "solid" | "mixed" | "needs_work";
+    /** Since §2 0.3.12: one or two plain sentences: what went well, what was partly there, what was missing. */
+    summary?: string;
+  } | null;
   /** Context only, never scored: the patient's trust at the end (0..1). */
   rapportEnd?: number;
   note: string;

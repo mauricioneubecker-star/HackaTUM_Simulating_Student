@@ -69,6 +69,44 @@ function communicationScore(points: (number | null)[]): number | null {
   return Math.round((100 * ok.reduce((s, p) => s + p, 0)) / (2 * ok.length));
 }
 
+/** Lower-case item name for the summary sentence. */
+const ITEM_PHRASE: Readonly<Record<CommunicationItem["id"], string>> = {
+  opening: "the opening",
+  question_style: "open questions",
+  emotional_cues: "responding to the patient's feelings",
+  lay_language: "lay language",
+  structure: "the wrap-up (summary, closing)",
+};
+
+/**
+ * @param list Phrases.
+ * @returns "a", "a and b", "a, b and c".
+ */
+function joinList(list: string[]): string {
+  return list.length <= 1 ? (list[0] ?? "") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`;
+}
+
+/**
+ * Short verbal verdict (#119: a number out of 100 says little about communication). Deterministic, from the points
+ * only; plain wording, no praise words.
+ * @param score Communication score or null.
+ * @param items The items.
+ * @returns rating + summary, or {} when no item applies.
+ */
+export function communicationVerdict(
+  score: number | null,
+  items: CommunicationItem[],
+): { rating?: "solid" | "mixed" | "needs_work"; summary?: string } {
+  if (score === null) return {};
+  const rating = score >= 70 ? "solid" : score >= 40 ? "mixed" : "needs_work";
+  const by = (p: number) => items.filter((i) => i.points === p).map((i) => ITEM_PHRASE[i.id]);
+  const parts: string[] = [];
+  if (by(2).length) parts.push(`Done: ${joinList(by(2))}.`);
+  if (by(1).length) parts.push(`Partly: ${joinList(by(1))}.`);
+  if (by(0).length) parts.push(`Missing: ${joinList(by(0))}.`);
+  return { rating, summary: parts.join(" ") };
+}
+
 /**
  * @param lines Turn log lines of one session.
  * @param caseFile The case the session ran on.
@@ -230,11 +268,12 @@ export function buildScoreCard(lines: TurnLogLine[], caseFile: MvpCaseFile, pers
   };
 
   const items = [opening, questionStyle, cues, lay, structure];
+  const commScore = communicationScore(items.map((i) => i.points));
   return {
     ...base,
     enough: true,
     medical,
-    communication: { score: communicationScore(items.map((i) => i.points)), items },
+    communication: { score: commScore, items, ...communicationVerdict(commScore, items) },
     ...rapportEnd,
   };
 }

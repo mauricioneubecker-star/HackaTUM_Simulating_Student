@@ -17,6 +17,8 @@ const CARD: ScoreCard = {
   },
   communication: {
     score: 75,
+    rating: "solid",
+    summary: "Done: the opening. Partly: lay language.",
     items: [
       { id: "opening", label: "Opening", points: 2, max: 2, evidence: [{ turn: 1, student: "Hi, I'm Alex" }] },
       { id: "emotional_cues", label: "Emotional cues", points: null, max: 2, evidence: [] },
@@ -34,13 +36,17 @@ function client(...res: ScoreCardResponse[]) {
 describe("ScoreCardPanel", () => {
   it("renders the card", async () => {
     render(<ScoreCardPanel api={client({ card: CARD })} sessionId="s" />);
-    expect(await screen.findByText("64/100")).toBeTruthy();
-    expect(screen.getByText("75/100")).toBeTruthy();
+    expect(await screen.findByText("1 of 2 items")).toBeTruthy();
+    expect(screen.getByText("Key facts: 0 of 1")).toBeTruthy();
+    expect(screen.getByText("Solid")).toBeTruthy();
+    expect(screen.getByText("Done: the opening. Partly: lay language.")).toBeTruthy();
+    expect(screen.queryByText(/\/100/)).toBeNull();
     expect(screen.getByText(/not scored\): 62%/)).toBeTruthy();
     expect(screen.getByText("Ask about smoking.")).toBeTruthy();
     expect(screen.getByText("key fact")).toBeTruthy();
-    expect(screen.getByText("n/a")).toBeTruthy();
-    expect(screen.getByText("1/2")).toBeTruthy();
+    expect(screen.getByLabelText("missed")).toBeTruthy();
+    expect(screen.getByLabelText("covered")).toBeTruthy();
+    expect(screen.getByText("(did not come up)")).toBeTruthy();
     expect(screen.getByText(/turn 4: you: "Any dyspnoea\?" → patient: "Pardon\?", jargon/)).toBeTruthy();
     expect(screen.getByText("Say shortness of breath.")).toBeTruthy();
     expect(screen.getByText(/Judged from the words/)).toBeTruthy();
@@ -49,7 +55,7 @@ describe("ScoreCardPanel", () => {
   it("polls while pending, then shows the card", async () => {
     const api = client({ pending: true }, { pending: true }, { card: CARD });
     render(<ScoreCardPanel api={api} sessionId="s" pollMs={5} />);
-    expect(await screen.findByText("64/100")).toBeTruthy();
+    expect(await screen.findByText("1 of 2 items")).toBeTruthy();
     expect(api.getScore).toHaveBeenCalledTimes(3);
   });
 
