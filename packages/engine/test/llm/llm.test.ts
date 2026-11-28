@@ -1,0 +1,192 @@
+/**
+ * Tests of the LLM clients (fake, OpenAI with mocked fetch, replay). No network, no key.
+ */
+import { join } from "node:path";
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import type { BrainInput, LlmRequest, LlmStreamItem, MvpCaseFile, SpeakerContext } from "@vip/shared";
+import { FakeLlmClient, createLlmClientFor, createOpenAiLlmClient, createReplayLlmClient } from "../../src/llm/index.js";
+
+const CASES = join(import.meta.dirname, "../../../../cases");
+const base: LlmRequest = { model: "m", messages: [{ role: "user", content: "hi" }] };
+
+/**
+ * Collect a stream.
+ * @param it Stream.
+ * @returns Items.
+ */
+async function collect(it: AsyncIterable<LlmStreamItem>): Promise<LlmStreamItem[]> {
+  const out: LlmStreamItem[] = [];
+  for await (const x of it) out.push(x);
+  return out;
+}
+
+/**
+ * Concatenate delta text.
+ * @param items Stream items.
+ * @returns Text.
+ */
+const text = (items: LlmStreamItem[]): string => items.map((i) => (i.type === "delta" ? i.text : "")).join("");
+
+describe("FakeLlmClient", () => {
+  it("emits chunks then usage", async () => {
+    const items = await collect(new FakeLlmClient(["a ", "b"]).stream(base));
+    expect(text(items)).toBe("a b");
+    expect(items.at(-1)?.type).toBe("usage");
+  });
+
+  it("abort stops the stream", async () => {
+    const ac = new AbortController();
+    const seen: string[] = [];
+    for await (const x of new FakeLlmClient(["a", "b", "c"], { deltaMs: 20 }).stream({ ...base, signal: ac.signal })) {
+      if (x.type === "delta") seen.push(x.text);
+      ac.abort();
+    }
+    expect(seen).toEqual(["a"]);
+  });
+});
+
+/**
+ * Build an SSE Response from JSON chunks.
+ * @param chunks Chunk objects.
+ * @returns Response with an event-stream body.
+ */
+function sse(chunks: object[]): Response {
+  const body = chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("") + "data: [DONE]\n\n";
+  return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
+}
+
+describe("createOpenAiLlmClient (mocked fetch)", () => {
+  it("maps params and usage", async () => {
+    let sent: Record<string, unknown> = {};
+    const fakeFetch = (async (_url: unknown, init?: RequestInit) => {
+      sent = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return sse([
+        { id: "1", object: "chat.completion.chunk", created: 1, model: "m", choices: [{ index: 0, delta: { content: "Hel" }, finish_reason: null }] },
+        { id: "1", object: "chat.completion.chunk", created: 1, model: "m", choices: [{ index: 0, delta: { content: "lo" }, finish_reason: "stop" }] },
+        { id: "1", object: "chat.completion.chunk", created: 1, model: "m", choices: [],
+          usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12, prompt_tokens_details: { cached_tokens: 7 } } },
+      ]);
+    }) as typeof fetch;
+    const c = createOpenAiLlmClient({ apiKey: "test-key", fetch: fakeFetch });
+    const items = await collect(c.stream({ ...base, maxTokens: 50, temperature: 0.5, reasoning: "none", serviceTier: "fast" }));
+    expect(text(items)).toBe("Hello");
+    expect(items.at(-1)).toEqual({ type: "usage", inputTokens: 10, outputTokens: 2, cachedTokens: 7 });
+    expect(sent["stream_options"]).toEqual({ include_usage: true });
+    expect(sent["max_completion_tokens"]).toBe(50);
+    expect(sent["temperature"]).toBe(0.5);
+    expect(sent["reasoning_effort"]).toBe("none");
+    expect(sent["service_tier"]).toBe("priority");
+    expect(sent["stream"]).toBe(true);
+  });
+
+  it("omits optional params when unset", async () => {
+    let sent: Record<string, unknown> = {};
+    const fakeFetch = (async (_u: unknown, init?: RequestInit) => {
+      sent = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return sse([]);
+    }) as typeof fetch;
+    await collect(createOpenAiLlmClient({ apiKey: "k", fetch: fakeFetch }).stream(base));
+    for (const k of ["temperature", "max_completion_tokens", "reasoning_effort", "service_tier"]) expect(k in sent).toBe(false);
+  });
+
+  it("throws without a key (message never contains one)", async () => {
+    const prev = process.env["OPENAI_API_KEY"];
+    delete process.env["OPENAI_API_KEY"];
+    try {
+      await expect(collect(createOpenAiLlmClient().stream(base))).rejects.toThrow(/no API key/);
+    } finally {
+      if (prev !== undefined) process.env["OPENAI_API_KEY"] = prev;
+    }
+  });
+});
+
+/**
+ * Minimal actor context for the angina downplayer.
+ * @param over Overrides.
+ * @returns Context.
+ */
+function ctx(over: Partial<SpeakerContext> = {}): SpeakerContext {
+  return {
+    isOpening: false, studentUtterance: "Do you smoke?", factsNow: [{ id: "F-smoking", say: "x" }],
+    deflections: [], iceNow: [], history: [], factsSaid: [], iceSaid: [], negatives: [], ...over,
+  } as unknown as SpeakerContext;
+}
+const actorReq = (c: SpeakerContext, stage: "vague" | "full" = "vague"): LlmRequest => ({
+  ...base, meta: { kind: "actor", personaId: "P-downplayer", ctx: c, stages: { "F-smoking": stage } },
+});
+
+describe("createReplayLlmClient", () => {
+  const client = createReplayLlmClient({ casesDir: CASES, seed: 7 });
+
+  it("actor: vague smoking phrase from the bank, with ref markup", async () => {
+    const t = text(await collect(client.stream(actorReq(ctx()))));
+    expect(t).toBe("Now and then. {F-smoking}");
+  });
+
+  it("actor: same seed gives same text, stage selects phrase", async () => {
+    const a = text(await collect(createReplayLlmClient({ casesDir: CASES, seed: 3 }).stream(actorReq(ctx(), "full"))));
+    const b = text(await collect(createReplayLlmClient({ casesDir: CASES, seed: 3 }).stream(actorReq(ctx(), "full"))));
+    expect(a).toBe(b);
+    expect(a).toContain("Twenty a day");
+  });
+
+  it("actor: opening uses an opener; end appends the exit line", async () => {
+    const t = text(await collect(client.stream(actorReq(ctx({ isOpening: true, factsNow: [], end: { exitLine: "Bye." } })))));
+    expect(t).toMatch(/nothing/);
+    expect(t.endsWith("Bye.")).toBe(true);
+  });
+
+  it("no meta: lay negative", async () => {
+    expect(text(await collect(client.stream(base)))).toBe("Not that I've noticed.");
+  });
+
+  it("firstTokenMs is honoured", async () => {
+    const slow = createReplayLlmClient({ casesDir: CASES, firstTokenMs: 60 });
+    const t0 = Date.now();
+    for await (const x of slow.stream(base)) { if (x.type === "delta") break; }
+    expect(Date.now() - t0).toBeGreaterThanOrEqual(55);
+  });
+
+  it("abort stops the stream", async () => {
+    const slow = createReplayLlmClient({ casesDir: CASES, deltaMs: 20 });
+    const ac = new AbortController();
+    let n = 0;
+    for await (const x of slow.stream({ ...base, signal: ac.signal })) {
+      if (x.type === "delta") n++;
+      ac.abort();
+    }
+    expect(n).toBe(1);
+  });
+
+  const caseFile = JSON.parse(readFileSync(join(CASES, "angina-stable-001.case.json"), "utf8")) as MvpCaseFile;
+  const brainReq = (utterance: string): LlmRequest => ({
+    ...base,
+    meta: { kind: "brain", brain: { caseFile, personaId: "P-downplayer", state: { facts: {} }, history: [], utterance, turn: 1 } as unknown as BrainInput },
+  });
+
+  it("brain: matches a labelled student line (normalised)", async () => {
+    const d = JSON.parse(text(await collect(client.stream(brainReq("do you SMOKE"))))) as { releases: { factId: string; toStage: string }[]; reason: string };
+    expect(d.releases.map((r) => r.factId)).toEqual(["F-smoking"]);
+    expect(d.releases[0]!.toStage).toBe("vague");
+    expect(d.reason).toMatch(/^replay:ang-/);
+  });
+
+  it("brain: miss gives empty decision or the injected fallback", async () => {
+    const d = JSON.parse(text(await collect(client.stream(brainReq("zzz unknown line"))))) as { reason: string; releases: unknown[] };
+    expect(d.reason).toBe("replay_miss");
+    expect(d.releases).toEqual([]);
+    const fb = createReplayLlmClient({
+      casesDir: CASES,
+      ruleFallback: () => ({ analysis: { topics: [], acts: ["unclear"] }, releases: [], iceReleases: [], deflections: [], reason: "rules" }),
+    });
+    const d2 = JSON.parse(text(await collect(fb.stream(brainReq("zzz unknown line"))))) as { reason: string };
+    expect(d2.reason).toBe("rules");
+  });
+
+  it("createLlmClientFor picks by mode", async () => {
+    expect(text(await collect(createLlmClientFor("fake", { fake: { script: ["x"] } }).stream(base)))).toBe("x");
+    expect(text(await collect(createLlmClientFor("replay", { replay: { casesDir: CASES } }).stream(base)))).toContain("Not that");
+    expect(() => createLlmClientFor("replay")).toThrow();
+  });
+});
