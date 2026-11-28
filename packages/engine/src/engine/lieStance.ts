@@ -23,7 +23,9 @@ export const DEFAULT_LIE_STANCE = "You stay with what you said, a little defensi
  * the plan does not correct now. Since #104 (D-CM70) also a doubt ({@link isDoubt}) or a points_out_discrepancy
  * while the untruth was spoken or challenged within the last {@link DOUBT_WINDOW_TURNS} turns, whatever topics the
  * turn carries (the 1851 lie-pressure run lost "Really? It doesn't add up." because the turn before was tagged with
- * another topic). Honest errors are sincere and never count.
+ * another topic). The window chains: every counted challenge sets `FactState.challengedAtTurn`, so a run of doubts
+ * one or two turns apart keeps the untruth under challenge for as long as it goes on (each challenge resets the
+ * 2-turn window). Honest errors are sincere and never count.
  * @param facts Effective facts by id.
  * @param state State before this turn's commit.
  * @param plan This turn's plan.

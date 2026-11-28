@@ -20,4 +20,10 @@ personas); 109 turns. Turn logs: `logs/scenarios/2026-11-28-2323_lie-check-a/`, 
 Per session (stated / caught / stance turns, this run and the pilots): [`compare.out.md`](compare.out.md), made by
 [`lie-compare.ts`](lie-compare.ts) (`npx tsx <it> <label>=<dir> ...`; pilot rows are reconstructed counterfactuals:
 "new rule" there is what the D-CM70 detector would have given on those logs). Pilot dirs: 1851
-`logs/scenarios/2026-11-28-1851_llm-brain-ctx`; 1941 and the t105 sb-A pilots from the coordinator's local worktrees.
+`logs/scenarios/2026-11-28-1851_llm-brain-ctx` (in the repo). **The 1941 and t105 sb-A pilot rows are not reproducible
+from the repo:** their turn logs lie only in local worktrees (`wf_a7c2ecfe-1a7-1`, `t105-int`), not in `logs/`.
+
+**After the run (cold review of #104):** the prompt rule was reworded so a bare doubt is `closed_question` and
+`points_out_discrepancy` needs a stated conflict (a bare "Really?" must not resolve the pneumonia F-onset
+contradiction), and `isDoubt` was narrowed to whole sentences / full phrases. Both are covered by free tests; this run
+used the earlier wording ("a doubt is points_out_discrepancy"), so its t3/t4 act labels reflect that wording.

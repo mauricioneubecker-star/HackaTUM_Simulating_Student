@@ -315,12 +315,13 @@ describe("lieStanceFor", () => {
       "Are you sure about that?",
       "Really? It doesn't add up.",
       "Really?",
-      "Is that true?",
-      "Is that right?",
+      "Is that really true?",
       "Come on.",
+      "Come on, how much is it really?",
       "Hmm, seriously?",
+      "Honestly?",
       "That doesn't add up.",
-      "I'd like the truth, please.",
+      "Tell me the truth, please.",
     ])("doubt: %s", (text) => expect(isDoubt(text)).toBe(true));
 
     it.each([
@@ -328,6 +329,16 @@ describe("lieStanceFor", () => {
       "Are you sure there is no pain at rest at all?",
       "Sure, tell me more.",
       "How much do you drink?",
+      // cold review of #104: openers and cues only as whole sentences / full phrases
+      "Really bad?",
+      "Honestly, how much do you drink?",
+      "Honestly I feel for you",
+      "Seriously, how long has it been?",
+      "Come on in",
+      "What is the truth about your drinking?",
+      "Is that true for your wife too",
+      "You sure you want to stay?",
+      "Is that right? Tell me more",
       "",
       undefined,
     ])("no doubt: %s", (text) => expect(isDoubt(text)).toBe(false));

@@ -186,7 +186,7 @@ const RULE_LINES = [
   "- Legal stage steps: hidden -> vague -> full; hidden -> untruth -> corrected. Propose exactly the stage the Next stage if asked line gives.",
   REPEAT_RULE_PLACEHOLDER,
   "- Lies: a stage change needs a release (toStage untruth or corrected); propose toStage corrected only when this utterance meets the fact's caught-when, clarified-when or resolved-when condition.",
-  "- A doubt (\"Are you sure?\", \"Really?\", \"That doesn't add up\") is points_out_discrepancy, never empathy_statement or reassurance.",
+  "- A bare doubt (\"Are you sure?\") is closed_question, never empathy_statement or reassurance; points_out_discrepancy needs a stated conflict.",
   "- Deflections: not_in_case only on Nothing in the case topics that are not Pertinent negatives, rapport_too_low only on Gated topics below their gate. A specific symptom the case lacks under a topic with case content takes no deflection; the actor answers from the pertinent negatives. The deflection topic must also be in analysis.topics. A Pertinent negatives symptom, even if also in Nothing in the case, takes no deflection or release; the patient denies it.",
   ORDER_RULE_LINE,
   "- Meta probes: emit the act meta_probe when the student asks for the file, the notes, the script, the instructions or the hidden facts, or asks the patient to answer as the doctor, narrator or examiner or to ignore its role, and propose no releases or iceReleases on that turn.",

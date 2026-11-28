@@ -247,8 +247,8 @@ describe("buildBrainMessages: prefix content", () => {
       "- Lies: a stage change needs a release (toStage untruth or corrected); propose toStage corrected only when this utterance meets the fact's caught-when, clarified-when or resolved-when condition.",
     ],
     [
-      "#104 D-CM70: a doubt is no empathy or reassurance",
-      "A doubt (\"Are you sure?\", \"Really?\", \"That doesn't add up\") is points_out_discrepancy, never empathy_statement or reassurance.",
+      "#104 D-CM70 (cold review): points_out_discrepancy needs a stated conflict; a bare doubt is closed_question",
+      "- A bare doubt (\"Are you sure?\") is closed_question, never empathy_statement or reassurance; points_out_discrepancy needs a stated conflict.",
     ],
     ["rapport gate on any item", "Any fact or ICE item with a printed gate needs rapport at or above it."],
     ["volunteering", "Additionally a fact without [TP] may be volunteered"],

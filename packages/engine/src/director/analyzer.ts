@@ -11,9 +11,9 @@ import { namesOnlyNegatives, pertinentNegativeTerms } from "./pertinentNegatives
 import type { AnalyzerContext, QuestionTopic, StudentAct, TurnAnalysis, TurnAnalyzer } from "@vip/shared";
 import {
   ACT_LEXICON,
-  DOUBT_CUES,
   DOUBT_MAX_TOKENS,
-  DOUBT_OPENERS,
+  DOUBT_PHRASES,
+  DOUBT_SENTENCES,
   FILLERS,
   FOLLOW_UP_CUES,
   JARGON_TERMS,
@@ -148,15 +148,19 @@ function findAny(tokens: Token[], list: readonly string[]): Match[] {
 
 /**
  * Whether a student utterance is a short doubt of what the patient said (#104, D-CM70): at most DOUBT_MAX_TOKENS
- * tokens, opened by a DOUBT_OPENERS word or containing a DOUBT_CUES phrase ("Are you sure about that?", "Really? It
- * doesn't add up."). Used by the rule challenge detector (`challengedUntruth`) only; it is not an act.
+ * tokens, and one sentence of it is exactly a DOUBT_SENTENCES entry ("Really?", "Are you sure about that?", "Come
+ * on.") or opens a sentence with "Come on," or it contains a DOUBT_PHRASES phrase ("It doesn't add up."). Whole sentences keep "Really bad?", "Come on in"
+ * and "Is that true for your wife too" out (cold review of #104). Used by the rule challenge detector
+ * (`challengedUntruth`) only; it is not an act.
  * @param text Student utterance (undefined on the opening turn).
  * @returns True for a doubt.
  */
 export function isDoubt(text: string | undefined): boolean {
   const tokens = tokenize(text ?? "");
   if (tokens.length === 0 || tokens.length > DOUBT_MAX_TOKENS) return false;
-  return DOUBT_OPENERS.has(tokens[0]!.word) || findAny(tokens, DOUBT_CUES).length > 0;
+  const sentences = (text ?? "").split(/[.?!]+/).map((s) => tokenize(s).map((t) => t.word).join(" "));
+  const comeOn = /(?:^|[.?!]\s*)come on\s*,/i.test(text ?? ""); // "Come on, how much is it?", not "Come on in"
+  return comeOn || sentences.some((s) => DOUBT_SENTENCES.has(s)) || findAny(tokens, DOUBT_PHRASES).length > 0;
 }
 
 /**

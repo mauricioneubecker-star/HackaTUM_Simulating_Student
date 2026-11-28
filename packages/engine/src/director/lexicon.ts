@@ -98,16 +98,19 @@ export const JARGON_TERMS: string[] = [
 ];
 
 /**
- * Doubt cues of the rule challenge detector (#104, D-CM70): a short "Are you sure?" / "It doesn't add up" right after
- * an untruth challenges it. Used only by `isDoubt` (analyzer.ts) for the lie stance, never as an act: a doubt must
- * not resolve a contradiction whose `resolvedWhen` is `points_out_discrepancy`.
+ * Doubts of the rule challenge detector (#104, D-CM70): a short "Are you sure?" / "It doesn't add up" right after an
+ * untruth challenges it. Used only by `isDoubt` (analyzer.ts) for the lie stance, never as an act: a doubt must not
+ * resolve a contradiction whose `resolvedWhen` is `points_out_discrepancy`.
+ *
+ * DOUBT_SENTENCES count only as a whole sentence (words after filler and apostrophe removal, split at . ? !), so
+ * "Really?" is a doubt but "Really bad?" and "Honestly, how much do you drink?" are not.
  */
-export const DOUBT_CUES: string[] = [
-  "you sure", "is that true", "is that right", "is that really", "adds up", "hard to believe", "i doubt", "not convinced",
-  "the truth", "come on",
-];
-/** Words that make a short utterance a doubt when they open it ("Really?", "Seriously?"); elsewhere they are common. */
-export const DOUBT_OPENERS: ReadonlySet<string> = new Set(["really", "seriously", "honestly"]);
+export const DOUBT_SENTENCES: ReadonlySet<string> = new Set([
+  "really", "seriously", "honestly", "are you sure", "are you sure about that", "are you sure about this",
+  "are you sure about it", "is that really true", "come on",
+]);
+/** Doubt phrases that count anywhere in a short utterance ("It doesn't add up.", "Tell me the truth, please."). */
+export const DOUBT_PHRASES: string[] = ["doesnt add up", "does not add up", "tell me the truth"];
 /** Longest utterance (tokens) that `isDoubt` reads as a doubt; longer ones ask something of their own. */
 export const DOUBT_MAX_TOKENS = 8;
 
