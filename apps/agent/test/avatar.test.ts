@@ -191,7 +191,7 @@ describe("startAvatar", () => {
     expect(handle.active).toBe(true);
     expect(created).toEqual([
       {
-        personaConfig: { name: "Martin", avatarId: ANAM_AVATARS["P-downplayer"]?.avatarId, avatarModel: DEFAULT_ANAM_AVATAR_MODEL },
+        personaConfig: { name: "Harold", avatarId: ANAM_AVATARS["P-downplayer"]?.avatarId, avatarModel: DEFAULT_ANAM_AVATAR_MODEL },
         apiKey: "test-key",
         connOptions: { maxRetry: 2, retryInterval: 1 },
       },
