@@ -39,3 +39,4 @@ docs/build/benchmark-runs/
 | [2026-11-28-1601_text-scenarios-rules_3a6f473](2026-11-28-1601_text-scenarios-rules_3a6f473/summary.md) | text-scenarios | #70 | 5 scripts × Frank + Linda, 130 turns, SPEAKER=llm, DIRECTOR=rules | RUNBOOK rows 15/15 · 7/7 | $0.19 |
 | [2026-11-28-1604_text-scenarios-llm_3a6f473](2026-11-28-1604_text-scenarios-llm_3a6f473/summary.md) | text-scenarios | #70 | same, DIRECTOR=llm (D-CM39 check run) | fallbacks 4.2 %; 37 illegal_step blocks (#71); rows 10/15 · 3/7 | $0.42 |
 | [2026-11-28-1615_text-scenarios-judge_3a6f473](2026-11-28-1615_text-scenarios-judge_3a6f473/summary.md) | judge | #70 | 3 Claude judges score every turn of both runs | rules demo-safe; llm not yet (#71) | $0 (OpenAI) |
+| [2026-11-28-1535_voice-demo_5c93065](2026-11-28-1535_voice-demo_5c93065/summary.md) | voice-demo | #3 #32 | 3 live web-UI sessions (2× rules, 1× llm) | first audio p50 ~3.2 s; #64/#65/#71 found | ~$0.25 |

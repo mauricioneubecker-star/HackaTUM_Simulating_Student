@@ -1,0 +1,6 @@
+{"kind":"voice-demo","issue":"#3 #32 #70 #71","gitSha":"5c93065","dirty":false,"started":"2026-11-28 15:35","ended":"2026-11-28 16:07",
+ "command":"npx concurrently server+agent+web (reused livekit-server --dev on :7880)",
+ "env":{"ENGINE":"real","SPEAKER":"llm","LLM_MODE":"live","SPEAKER_MODEL":"gpt-5.4-mini","STT_MODEL":"gpt-4o-transcribe","TTS_MODEL":"gpt-4o-mini-tts","ALLOW_DEBUG":"true",
+   "sessions":{"eda29501":"DIRECTOR=rules, angina / P-downplayer","8c403ba4":"DIRECTOR=rules, t2dm / P-impatient","e0e875c2":"DIRECTOR=llm BRAIN_MODEL=gpt-5.4-mini BRAIN_TIMEOUT_MS=2000, angina / P-downplayer"}},
+ "cost":{"actualUsd":0.25,"source":"coordination/usage.jsonl lines 2026-11-28 16:32/16:33 (speaker tokens exact; STT, TTS and brain estimated, #72)"},
+ "notes":"Turn logs label the engine engine@dev (fixed later by #66). Room noise and German bystander speech reached STT (not an engine issue)."}
