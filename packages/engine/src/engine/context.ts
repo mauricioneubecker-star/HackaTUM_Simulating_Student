@@ -13,6 +13,7 @@ import type {
   SpeakerContext,
   TurnPlan,
 } from "@vip/shared";
+import { lieStanceFor } from "./lieStance.js";
 import { wordingOf } from "./session.js";
 
 /** Inputs of `buildSpeakerContext`. */
@@ -83,6 +84,7 @@ export function buildSpeakerContext(input: SpeakerContextInput): SpeakerContext 
   }
   const iceSaid = persona.ice.filter((i) => state.ice[i.id]?.released).map((i) => i.text);
   const isOpening = plan.turn === 0;
+  const lieStance = lieStanceFor(facts, state, plan);
   return {
     personaId: persona.id,
     person: persona.person,
@@ -109,6 +111,7 @@ export function buildSpeakerContext(input: SpeakerContextInput): SpeakerContext 
     deflections: plan.deflections.map((d) => ({ ...d })),
     ...(plan.end ? { end: { ...plan.end } } : {}),
     ...(input.direction ? { direction: { ...input.direction } } : {}),
+    ...(lieStance ? { lieStance } : {}),
   };
 }
 

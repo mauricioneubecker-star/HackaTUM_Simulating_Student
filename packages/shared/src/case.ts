@@ -115,6 +115,13 @@ export interface Lie {
   caughtWhen: Trigger[];
   /** Reaction when caught, e.g. "embarrassed admission". */
   onCaught?: string;
+  /**
+   * Since §1 0.2.6 (#30): how this patient reacts to a challenge that does not catch the lie, e.g. "gets short,
+   * changes the subject". Unset = a default defensive stance.
+   */
+  maintainStance?: string;
+  /** Since §1 0.2.6 (#30): details the patient must not volunteer while lying (drink type, amounts, …). */
+  doNotAdd?: string[];
 }
 export interface HonestError {
   kind: "honest_error";

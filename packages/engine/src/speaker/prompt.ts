@@ -105,6 +105,10 @@ export function turnLines(ctx: SpeakerContext, withIds: boolean): string[] {
   const out: string[] = [];
   out.push(`You feel ${affectWords(ctx)}. Trust in the doctor: ${rapportBand(ctx.rapport)}.`);
   if (ctx.direction) out.push(`Play this turn: ${ctx.direction.intent}${ctx.direction.note ? ` (${ctx.direction.note})` : ""}. This is acting advice only; it adds no medical facts.`);
+  if (ctx.lieStance) {
+    const avoid = ctx.lieStance.doNotAdd?.length ? ` Do not add new details (${ctx.lieStance.doNotAdd.join(", ")}).` : " Do not add new details.";
+    out.push(`The doctor questions what you said. You still say: "${ctx.lieStance.stated}". ${ctx.lieStance.stance}. Do not admit any mistake.${avoid}`);
+  }
   if (ctx.memory?.length) out.push("Details you improvised earlier (stay consistent):", ...ctx.memory.map((m) => `- ${m}`));
   if (ctx.factsSaid.length || ctx.iceSaid.length) {
     out.push("Already said:", ...ctx.factsSaid.map((f) => `- ${f.say}`), ...ctx.iceSaid.map((t) => `- ${t}`));
