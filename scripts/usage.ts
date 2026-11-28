@@ -143,7 +143,7 @@ function add(sums: Sums, model: string | undefined, input: number, cached: numbe
 
 /**
  * Token sums from a probe result JSON (`{live, calls: [{model, inputTokens, cachedTokens, outputTokens}]}`) or a
- * turn-log JSONL (TurnLogLine: `models.speaker` / `models.analyzer` + `tokens`).
+ * turn-log JSONL (TurnLogLine: `models.speaker` / `models.analyzer` + `tokens`; order lines count nothing).
  * @param text File content.
  * @param file File name (for errors).
  * @returns Sums per model.
@@ -153,7 +153,9 @@ export function sumsFromFile(text: string, file: string): Sums {
   const sums: Sums = new Map();
   const trimmed = text.trim();
   if (trimmed.startsWith("{") && !trimmed.includes("\n{")) {
-    const d = JSON.parse(trimmed) as { live?: boolean; calls?: { model: string; inputTokens: number; cachedTokens?: number; outputTokens: number }[] };
+    const d = JSON.parse(trimmed) as { kind?: unknown; live?: boolean; calls?: { model: string; inputTokens: number; cachedTokens?: number; outputTokens: number }[] };
+    // A session log with a single order line (§3 0.2.13, #77: orders without a turn) is not a probe result: no tokens.
+    if (d && typeof d === "object" && "kind" in d) return sums;
     if (!Array.isArray(d.calls)) throw new Error(`${file}: no calls[] (not a probe result)`);
     if (d.live !== true) throw new Error(`${file}: not a live run (replay tokens are estimates, not cost)`);
     for (const c of d.calls) add(sums, c.model, c.inputTokens, c.cachedTokens ?? 0, c.outputTokens);
@@ -161,8 +163,8 @@ export function sumsFromFile(text: string, file: string): Sums {
   }
   for (const raw of trimmed.split("\n")) {
     if (!raw.trim()) continue;
-    const l = JSON.parse(raw) as { kind?: unknown; models?: { speaker?: string; analyzer?: string }; tokens?: Record<string, number | undefined> };
-    if (l && typeof l === "object" && "kind" in l) continue; // order line (§3 0.2.13, #77): no tokens
+    // Order lines (§3 0.2.13, #77) carry no `models` / `tokens`, so add() ignores them without an explicit skip.
+    const l = JSON.parse(raw) as { models?: { speaker?: string; analyzer?: string }; tokens?: Record<string, number | undefined> };
     const t = l.tokens ?? {};
     add(sums, l.models?.speaker, t.speakerIn ?? 0, t.speakerCached ?? 0, t.speakerOut ?? 0);
     add(sums, l.models?.analyzer, t.analyzerIn ?? 0, 0, t.analyzerOut ?? 0);

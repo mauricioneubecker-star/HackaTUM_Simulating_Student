@@ -73,7 +73,8 @@ export function stat(values: readonly number[]): Stat {
 
 /**
  * Parse JSONL text. Lines that are malformed JSON or carry no `latency` object are counted as skipped. Lines with a
- * `kind` property (e.g. `OrderLogLine`, §3 0.2.13, #77) are not turns: ignored, not counted as skipped.
+ * `kind` property (e.g. `OrderLogLine`, §3 0.2.13, #77, or a `logs/usage/` spend record) are not turns: ignored, not
+ * counted as skipped.
  * @param text File content.
  * @returns Usable lines and the number of skipped non-empty lines.
  */

@@ -123,7 +123,7 @@ export function collectFiles(paths: string[]): string[] {
   return out;
 }
 
-/** Parse JSONL text, skipping blank / broken lines and lines with a `kind` (order lines, §3 0.2.13, #77: not turns). */
+/** Parse JSONL text, skipping blank / broken lines and lines with a `kind` (order lines, §3 0.2.13, #77, and `logs/usage/` spend records: not turns). */
 export function parseLines(text: string): Record<string, any>[] {
   const out: Record<string, any>[] = [];
   for (const l of text.split("\n")) {

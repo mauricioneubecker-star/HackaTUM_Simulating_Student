@@ -67,12 +67,17 @@ describe("sumsFromFile", () => {
     expect(sums.has("template")).toBe(false);
   });
 
-  it("skips order lines (kind) in turn logs as first, middle and last line (#77)", () => {
+  it("order lines (kind) add nothing as first, middle and last line (#77)", () => {
     const line = JSON.stringify({ models: { speaker: "gpt-5.4-mini" }, tokens: { speakerIn: 10, speakerOut: 5 } });
     const order = JSON.stringify({ v: "0.2", kind: "order", ts: "2026-11-28T10:00:01.000Z", sessionId: "a", caseId: "c", personaId: "P-x", mode: "text", turn: 1, method: "labs", available: true });
     const sums = sumsFromFile([order, line, order, line, order].join("\n"), "t.jsonl");
     expect([...sums.keys()]).toEqual(["gpt-5.4-mini"]);
     expect(sums.get("gpt-5.4-mini")).toEqual({ inputTokens: 20, cachedTokens: 0, outputTokens: 10 });
+  });
+
+  it("reads a session log holding a single order line as empty, not as a probe result (#77)", () => {
+    const order = JSON.stringify({ v: "0.2", kind: "order", ts: "2026-11-28T10:00:01.000Z", sessionId: "a", caseId: "c", personaId: "P-x", mode: "text", turn: 0, method: "labs", available: true });
+    expect(sumsFromFile(`${order}\n`, "t.jsonl").size).toBe(0);
   });
 });
 
