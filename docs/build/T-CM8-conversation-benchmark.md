@@ -176,3 +176,60 @@ patient / 2,778 clinician turns; omitting those unintelligible spans produced **
 turns**, with zero remaining annotation tags. These are ingestion counts, not a VIP comparison or recovered speech.
 37 synthetic tests cover parsing, exact role binding, overlap, annotations, complete pair ingestion, provenance,
 HTTP/licence failures, byte limits, changed-input rejection, attribution preservation and CLI arguments.
+
+## Checkpoints 2–3 — descriptive metrics and VIP inputs (#7)
+
+This supersedes the ingestion-only status recorded above; the checkpoint-1 record is retained. The comparison
+command runs offline over the hash-checked PriMock57 inputs and existing VIP turn logs. It constructs no model,
+STT or TTS client and does not make an API call.
+
+```bash
+npm run benchmark -w @vip/engine -- compare primock57 \
+  --data-dir /absolute/path/to/data \
+  --vip-kind fake \
+  --vip-log /absolute/path/to/session-1.jsonl \
+  --vip-log /absolute/path/to/session-2.jsonl \
+  --out-dir /absolute/path/to/logs/benchmark
+```
+
+Repeat `--vip-log` for each input file. A shell glob after a single flag is not the repeated-flag syntax. `compare`
+resolves relative paths against npm's initiating directory (`INIT_CWD`), and defaults to repo-root `data/` and
+`logs/benchmark/`. It refreshes normalized PriMock57 files from the pinned, hash-checked raw inputs, then writes
+`report.json` and `report.md`. Duplicate interview/session identities and repeated input paths are rejected, so a
+repeated file cannot silently increase the sample size. Invalid or decreasing VIP turn order is rejected; gaps
+and logs starting after turn zero are allowed. Symlink aliases to the same log are also rejected before loading
+human transcript data.
+
+`--vip-kind fake|replay|live` is required and labels existing log evidence; it never starts a live run. JSON records
+the caller declaration plus the actual engine/model/mode/pipeline labels. VIP text comes only from `patientHeard`,
+with a nonempty student turn before it. Empty heard text remains absent speech, never an invented denial. An
+opening with no clinician text remains a patient opening. The normalizer validates the shared `P-` persona-id
+shape while allowing Unicode suffixes; it does not invent an ASCII restriction on session/case ids.
+
+All sources pass through the same metric functions. Words use built-in English `Intl.Segmenter`; sentence and
+jargon checks import T-CM7's existing helpers unchanged. The initial jargon density is **distinct jargon hits
+per 100 patient words**, deduplicated within each turn by `findJargon`; it is not a term-occurrence rate. Corpus
+rates use total patient words, and answer distributions retain their sample counts. Median/p90 interpolate at
+`(n - 1) × q`. Disfluency/hedge counts and question-form groups are explicitly lexical heuristics, not validated
+clinical acts or emotion/realism scores. The shared `RuleAnalyzer` now exists, but its contract classifies student
+utterances using case/context inputs; it does not define a context-free patient-topic comparison. Applying it to
+patient speech with invented context would not establish volunteering, so volunteering and leak rates remain null
+with reasons. Reported negative gaps preserve real interval overlap; missing timing stays null.
+The VIP log normalizer never turns `ts`, `firstAudioMs` or other latency values into a speech timeline.
+
+Groups separate human sources and VIP case/persona/evidence kinds. Reports include denominators, input/provenance,
+source credits and caveats for differing settings, question mixes, segmentation and omitted unintelligible speech.
+No overall realism claim follows from these distributions. A static chart may be exported separately from the
+report JSON with a standard plotting tool; no plotting dependency or hand-written chart was added to this CLI.
+
+Observed free plumbing comparison (2026-11-28): 57 PriMock57 consultations / 2,666 patient turns / 33,919 patient
+words, versus eight **fake/template** angina script sessions (four per persona). Downplayer: 54 patient turns /
+471 words; worrier: 54 / 497. Answer-word median/p90: human 6 / 32, fake downplayer 6 / 23, fake worrier 6 / 23.
+Distinct-jargon density: human 0.0235856 hits per 100 words, both fake groups 0. Human response-gap sample count is
+2,649; both fake timing sample counts are 0 and their timing values are unavailable. These numbers exercise the
+analysis pipeline; they do not show the new actor anchors working or establish live-model quality. The actual
+report artifacts remain in gitignored `logs/benchmark/` with attribution.
+
+Remaining #7 work includes the requested jargon occurrence count once a shared helper defines it, a shared-analyzer
+volunteering proxy, real-engine/replay/live comparisons as authorized, a second human source (Fareez), the chart
+artifact and optional paid/human judges. The current form report does not close the full issue.
