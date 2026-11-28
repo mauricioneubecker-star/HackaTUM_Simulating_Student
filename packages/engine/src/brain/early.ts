@@ -16,7 +16,7 @@ import { OUTPUT_KEYS } from "./prompt.js";
 
 /** The top-level key whose start triggers the early resolve. */
 export const EARLY_RESOLVE_KEY = "reason";
-/** Event appended to `BrainDecision.events` when a decision was resolved early (CONTRACTS §3 0.2.13). */
+/** Event appended to `BrainDecision.events` when a decision was resolved early (CONTRACTS §3 0.2.14). */
 export const BRAIN_EARLY_EVENT = "brain_early";
 
 const KEY_RANK: ReadonlyMap<string, number> = new Map(OUTPUT_KEYS.map((k, i) => [k, i]));

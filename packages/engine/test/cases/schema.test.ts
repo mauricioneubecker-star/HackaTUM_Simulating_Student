@@ -207,6 +207,34 @@ describe("validateCase: semantic rules (errors)", () => {
   });
 });
 
+describe("validateCase: diagnostics for orders (OD-10 #77, CONTRACTS §1 0.3.0)", () => {
+  const xray = { modality: "xray", report: "Test film, nothing to see.", impression: "Normal test film." };
+  it("accepts labsPanel and report-only imaging and keeps them", () => {
+    const mri = { modality: "mri", report: "Test scan." };
+    const r = broken((c) => {
+      c.medical.diagnostics.labsPanel = "Test panel";
+      c.medical.diagnostics.imaging = [xray, mri];
+    });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.caseFile.medical.diagnostics.labsPanel).toBe("Test panel");
+      expect(r.caseFile.medical.diagnostics.imaging).toEqual([xray, mri]);
+    }
+  });
+  it("shape: modality must be xray or mri, report a string", () => {
+    const errors = expectRules(broken((c) => (c.medical.diagnostics.imaging = [{ ...xray, modality: "ct" }])), ["shape"]);
+    expect(errors[0]?.path).toBe("medical.diagnostics.imaging[0].modality");
+    expectRules(broken((c) => (c.medical.diagnostics.imaging = [{ modality: "xray" }])), ["shape"]);
+    expectRules(broken((c) => (c.medical.diagnostics.labsPanel = 3)), ["shape"]);
+  });
+  it("R10 at most one imaging entry per modality", () => {
+    const errors = expectRules(broken((c) => (c.medical.diagnostics.imaging = [xray, { ...xray, report: "Second film." }])), ["R10"]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.path).toBe("medical.diagnostics.imaging[1].modality");
+    expect(errors[0]?.message).toContain("xray");
+  });
+});
+
 describe("validateCase: body (T-LM1 #47, CONTRACTS §1 0.2.7)", () => {
   it("accepts an optional body on a fact and keeps it", () => {
     const body = { region: "abdomen", felt: "I've lost weight" };

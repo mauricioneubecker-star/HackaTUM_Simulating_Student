@@ -39,11 +39,13 @@ import {
   type TurnPlan,
 } from "@vip/shared";
 import { buildCaseLexicon, effectiveFacts, getPersona } from "../director/caseView.js";
-import { createKeywordFlagger, flagInfos, type TurnFlagger } from "../director/flags.js";
+import { flagInfos, type TurnFlagger } from "../director/flags.js";
+import { createDefaultFlagger } from "../director/fuzzyFlags.js";
 import { buildActorMonitorView, checkActorText, type ActorMonitorView } from "../speaker/actorMonitor.js";
 import { canaryLine, createCanary, withCanaryCut, withSystemLine } from "../speaker/canary.js";
 import { DEFAULT_HISTORY_TURNS } from "./config.js";
 import { buildSpeakerContext, plainSpeakerPrompt } from "./context.js";
+import { challengedUntruth } from "./lieStance.js";
 import { runDirector, type DirectorParts, type DirectorResult } from "./director.js";
 import { resolveMarked, resolveUnmarked, type HeardResolution } from "./heard.js";
 import { emptyReply, startReply, type ReplyBase, type ReplyRun } from "./replyStream.js";
@@ -246,12 +248,15 @@ export class RealPatientEngine implements PatientEngine {
       this.recordAddressed(plan.analysis, turn);
       this.previousTopics = [...plan.analysis.topics];
       this.applyAffect(plan);
-      return this.reply(plan, studentText, opts.signal, t0, {
+      const challenged = challengedUntruth(this.factMap, this.state, plan); // before the context, same state
+      const reply = this.reply(plan, studentText, opts.signal, t0, {
         ...result.timings,
         events: [...events, ...result.events],
         ...(result.director ? { director: result.director } : {}),
         ...(result.flags.length ? { flags: flagInfos(result.flags) } : {}),
       }, result.direction);
+      this.recordChallenge(challenged);
+      return reply;
     });
   }
 
@@ -410,6 +415,17 @@ export class RealPatientEngine implements PatientEngine {
       const fs = this.state.facts[id];
       if (fs && !fs.addressedTurns.includes(turn)) fs.addressedTurns.push(turn);
     }
+  }
+
+  /**
+   * Count a challenge of a heard, uncaught untruth (#84) after this turn's SpeakerContext was built, so the stance
+   * level reads the earlier challenges only. Rolled back with the turn's transaction.
+   * @param id The untruth challenged this turn (`challengedUntruth`), if any.
+   * @returns Nothing.
+   */
+  private recordChallenge(id: FactId | undefined): void {
+    const fs = id ? this.state.facts[id] : undefined;
+    if (fs) fs.challengeCount = (fs.challengeCount ?? 0) + 1;
   }
 
   /**
@@ -577,7 +593,7 @@ export function createRealEngine(
     profile: p,
     affect: deps.affectModel(p),
     speaker: deps.speakers[config.speaker ?? DEFAULT_SPEAKER_MODE](opts.llm, config),
-    flagger: deps.flagger ?? createKeywordFlagger(),
+    flagger: deps.flagger ?? createDefaultFlagger(),
     ...(brain ? { brain } : {}),
     canary,
   });

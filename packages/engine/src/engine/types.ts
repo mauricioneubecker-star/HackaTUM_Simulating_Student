@@ -72,7 +72,7 @@ export interface EngineExtras {
   /**
    * Turn flagger (D-CM30 / D-CM32, #46): runs once per student turn in both director modes, before planning; its
    * flags become `flag:<kind>` events and a blocking flag releases nothing. Optional and swappable (a local classifier
-   * later, alone or via `combineFlaggers`); missing = `createKeywordFlagger()`.
+   * later, alone or via `combineFlaggers`); missing = `createDefaultFlagger()`.
    */
   flagger?: TurnFlagger;
 }
