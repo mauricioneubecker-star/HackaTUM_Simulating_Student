@@ -4,6 +4,7 @@ import { initializeLogger, voice } from "@livekit/agents";
 import type { Room } from "@livekit/rtc-node";
 import {
   DEFAULT_ANAM_AVATAR_MODEL,
+  defaultDeps,
   isPublicLiveKitUrl,
   planAvatar,
   startAvatar,
@@ -96,20 +97,13 @@ describe("planAvatar", () => {
   });
 });
 
-/** Stands in for @livekit/agents 1.11.0's `AgentOutput`: `audio` is a prototype accessor (voice/io.js), not a field. */
-class FakeAgentOutput {
-  private sink: unknown = null;
-  get audio(): unknown {
-    return this.sink;
-  }
-  set audio(sink: unknown) {
-    this.sink = sink;
-  }
-}
-
-/** A session double: only `output.audio` is touched by startAvatar. */
+/**
+ * A real `AgentSession` (its `output` is the real `AgentOutput`, which `voice` does not export); only `output.audio`
+ * is touched by startAvatar. Needs the logger initialised (beforeAll).
+ * @returns The session.
+ */
 function fakeSession(): voice.AgentSession {
-  return { output: new FakeAgentOutput() } as unknown as voice.AgentSession;
+  return new voice.AgentSession({});
 }
 const room = {} as Room;
 const FAST = { start: 50, join: 50, lateJoin: 1_000 };
@@ -334,6 +328,27 @@ describe("startAvatar", () => {
     expect(session.output.audio).toBeNull();
     land();
     await tick();
+    expect(Object.getOwnPropertyDescriptor(session.output, "audio")).toBeUndefined(); // released afterwards
+  });
+
+  it("#126: warns (and leaves the output alone) when session.output.audio is not an accessor", async () => {
+    const session = { output: { audio: null } } as unknown as voice.AgentSession;
+    const { deps } = fakeDeps({ start: () => new Promise<void>(() => undefined) });
+    await startAvatar(session, room, planAvatar(anamEnv, "P-worrier"), deps, FAST);
+    expect(deps.warn).toHaveBeenCalledWith(expect.stringMatching(/not an accessor/));
+  });
+
+  it("#126: the installed @livekit/agents still exposes output.audio as a prototype accessor (guard precondition)", () => {
+    const proto = Object.getPrototypeOf(fakeSession().output) as object;
+    const d = Object.getOwnPropertyDescriptor(proto, "audio");
+    expect(typeof d?.get).toBe("function");
+    expect(typeof d?.set).toBe("function");
+  });
+
+  it("#126: the default isAvatarOutput matches the plugin's DataStreamAudioOutput only", () => {
+    expect(defaultDeps.isAvatarOutput(Object.create(voice.DataStreamAudioOutput.prototype))).toBe(true);
+    expect(defaultDeps.isAvatarOutput(new SinkOut("roomio"))).toBe(false);
+    expect(defaultDeps.isAvatarOutput(null)).toBe(false);
   });
 
   it("#126: releases the guard when the abandoned start finally rejects", async () => {
@@ -349,11 +364,13 @@ describe("startAvatar", () => {
 
   it("#126: the normal path installs no guard (audio wraps the avatar output as before)", async () => {
     const session = fakeSession();
-    const { deps, datastream } = fakeDeps();
+    const { deps, avatar } = fakeDeps();
     const handle = await startAvatar(session, room, planAvatar(anamEnv, "P-worrier"), deps, FAST);
     expect(handle.active).toBe(true);
     expect(Object.getOwnPropertyDescriptor(session.output, "audio")).toBeUndefined();
     expect(session.output.audio).toBeInstanceOf(FailoverAudioOutput);
-    expect(datastream).toBeDefined();
+    // Nothing was rolled back and the room-track fallback stays unused until the avatar leaves.
+    expect(avatar.aclose).not.toHaveBeenCalled();
+    expect(deps.createFallbackAudio).not.toHaveBeenCalled();
   });
 });

@@ -132,7 +132,8 @@ export interface StartAvatarDeps {
   info(line: string): void;
 }
 
-const defaultDeps: StartAvatarDeps = {
+/** Production deps (exported for tests). */
+export const defaultDeps: StartAvatarDeps = {
   create: (opts) => new anam.AvatarSession(opts),
   onParticipant: (room, kind, identity, cb) => {
     const event = kind === "joined" ? RoomEvent.ParticipantConnected : RoomEvent.ParticipantDisconnected;
@@ -207,13 +208,21 @@ function withDeadline<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
  * settled: it removes the shadow.
  * @param output `session.output`.
  * @param isAvatarOutput Recognises the avatar plugin's output.
+ * @param warn Logs when the accessor is not the one we know (e.g. after a @livekit/agents upgrade).
  * @returns Releases the guard.
  */
-function guardAudioOutput(output: voice.AgentSession["output"], isAvatarOutput: (out: unknown) => boolean): () => void {
+function guardAudioOutput(
+  output: voice.AgentSession["output"],
+  isAvatarOutput: (out: unknown) => boolean,
+  warn: (line: string) => void,
+): () => void {
   let proto: object | null = Object.getPrototypeOf(output);
   let original: PropertyDescriptor | undefined;
   while (proto && !(original = Object.getOwnPropertyDescriptor(proto, "audio"))) proto = Object.getPrototypeOf(proto);
-  if (!original?.get || !original.set) return () => undefined; // not the accessor we know: leave it alone
+  if (!original?.get || !original.set) {
+    warn("avatar: session.output.audio is not an accessor (@livekit/agents changed?); a late Anam start is not guarded (#126)");
+    return () => undefined; // fail open: leave the output alone
+  }
   const { get, set } = original;
   Object.defineProperty(output, "audio", {
     configurable: true,
@@ -230,7 +239,8 @@ function guardAudioOutput(output: voice.AgentSession["output"], isAvatarOutput: 
  * Start the avatar for this session, if planned. Call after `new AgentSession(...)` and before `session.start(...)`,
  * then `handle.afterSessionStart(...)` right after `session.start`.
  * On failure (refused, start over the deadline, no join in time) the audio output is reset to RoomIO's normal track,
- * a start landing late is kept from replacing it (#126), and a worker joining late is removed, so the web never shows a mute face.
+ * a start landing late is kept from replacing it (#126), and a worker joining late is removed, so the web never shows a
+ * mute face.
  * @param session The agent session (its audio output is redirected to the avatar on success).
  * @param room The job's room (connected).
  * @param plan From `planAvatar`.
@@ -283,7 +293,7 @@ export async function startAvatar(
   } catch (e) {
     abandoned = true;
     // The start may still land, also during session.start: ignore its audio output until it settles (#126).
-    releaseGuard = guardAudioOutput(session.output, deps.isAvatarOutput);
+    releaseGuard = guardAudioOutput(session.output, deps.isAvatarOutput, deps.warn);
     started.then(undefined, () => undefined).finally(() => releaseGuard?.()); // a late rejection is expected
     // Never log the key: the plugin's own errors carry only status and response body.
     deps.warn(`avatar off: Anam start failed: ${e instanceof Error ? e.message : String(e)}`);
