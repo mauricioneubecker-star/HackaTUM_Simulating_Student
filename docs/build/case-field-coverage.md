@@ -11,7 +11,7 @@ realtime prompt, SpeakerContext), persona-factory (derived PersonaProfile), voic
 debrief, monitor (leak checks), validation (validate.ts only). Reaches patient: yes = shapes what the patient
 says or does; indirect = only via a brain/director decision or a leak check; no = UI, validation or debrief only.
 
-Totals: 89 schema leaf fields, 12 GAP (read by nothing), 14 more that never reach the patient.
+Totals: 94 schema leaf fields, 8 GAP (read by nothing), 23 more that never reach the patient.
 
 | Field | Consumed by | Reaches patient | Note / gap |
 | --- | --- | --- | --- |
@@ -21,12 +21,17 @@ Totals: 89 schema leaf fields, 12 GAP (read by nothing), 14 more that never reac
 | `medical.conditions[].role` | validation: `engine/src/cases/validate.ts:semanticIssues` | no | R3: exactly one presenting/symptom_only; not used at runtime. |
 | `medical.constraints.ageRange[]` | validation: `engine/src/cases/validate.ts:semanticIssues` | no | R5: persona must satisfy it; authoring check only. |
 | `medical.constraints.sex[]` | validation: `engine/src/cases/validate.ts:semanticIssues` | no | R5: persona must satisfy it; authoring check only. |
-| `medical.diagnostics.ecg.record` | **GAP** (none) | no | Never read: no ECG ordering/display exists. (#91) |
-| `medical.diagnostics.ecg.report` | **GAP** (none) | no | Never read (see ecg.record). (#91) |
-| `medical.diagnostics.labs[].name` | **GAP** (none) | no | Never read: no lab ordering/lookup exists. Fix: diagnostics lookup for the student or drop it. Owner: packages/engine. (#91) |
-| `medical.diagnostics.labs[].ref` | **GAP** (none) | no | Never read (see labs[].name). (#91) |
-| `medical.diagnostics.labs[].unit` | **GAP** (none) | no | Never read (see labs[].name). (#91) |
-| `medical.diagnostics.labs[].value` | **GAP** (none) | no | Never read (see labs[].name). (#91) |
+| `medical.diagnostics.ecg.record` | **GAP** (none) | no | Never read: the ECG is shown as report text only, no trace is rendered (#21). (#91) |
+| `medical.diagnostics.ecg.report` | ui: `engine/src/diagnostics/lookup.ts:lookupDiagnostic` | no | Shown as the ECG result (findings). |
+| `medical.diagnostics.imaging[].imageBankId` | **GAP** (none) | no | Never read: results are report only; the image bank is Stage 3 (#38). (#38) |
+| `medical.diagnostics.imaging[].impression` | ui: `engine/src/diagnostics/lookup.ts:lookupDiagnostic` | no | Conclusion of the written report. |
+| `medical.diagnostics.imaging[].modality` | ui: `engine/src/diagnostics/lookup.ts:lookupDiagnostic`<br>validation: `engine/src/cases/validate.ts:semanticIssues` | no | Lookup key of an X-ray / MRI order; R10 allows one entry per modality. |
+| `medical.diagnostics.imaging[].report` | ui: `engine/src/diagnostics/lookup.ts:lookupDiagnostic` | no | Findings of the written report. |
+| `medical.diagnostics.labsPanel` | ui: `engine/src/diagnostics/lookup.ts:lookupDiagnostic` | no | Title of the lab result. |
+| `medical.diagnostics.labs[].name` | ui: `engine/src/diagnostics/lookup.ts:lookupDiagnostic` | no | Shown to the student as one row of the ordered lab result (no marker for abnormal values). |
+| `medical.diagnostics.labs[].ref` | ui: `engine/src/diagnostics/lookup.ts:lookupDiagnostic` | no |  |
+| `medical.diagnostics.labs[].unit` | ui: `engine/src/diagnostics/lookup.ts:lookupDiagnostic` | no |  |
+| `medical.diagnostics.labs[].value` | ui: `engine/src/diagnostics/lookup.ts:lookupDiagnostic` | no |  |
 | `medical.exam[].finding` | **GAP** (none) | no | Never read (see exam[].region); the student cannot obtain a finding. (#91) |
 | `medical.exam[].id` | validation: `engine/src/cases/validate.ts:semanticIssues` | no | Id uniqueness and the target of `exam:<id>` triggers (R2); no engine path fires an exam trigger. |
 | `medical.exam[].manoeuvre` | **GAP** (none) | no | Never read (see exam[].region). (#91) |
@@ -107,12 +112,8 @@ Totals: 89 schema leaf fields, 12 GAP (read by nothing), 14 more that never reac
 
 ## GAP list (fields read by no code)
 
-- `medical.diagnostics.ecg.record`: Never read: no ECG ordering/display exists.
-- `medical.diagnostics.ecg.report`: Never read (see ecg.record).
-- `medical.diagnostics.labs[].name`: Never read: no lab ordering/lookup exists. Fix: diagnostics lookup for the student or drop it. Owner: packages/engine.
-- `medical.diagnostics.labs[].ref`: Never read (see labs[].name).
-- `medical.diagnostics.labs[].unit`: Never read (see labs[].name).
-- `medical.diagnostics.labs[].value`: Never read (see labs[].name).
+- `medical.diagnostics.ecg.record`: Never read: the ECG is shown as report text only, no trace is rendered (#21).
+- `medical.diagnostics.imaging[].imageBankId`: Never read: results are report only; the image bank is Stage 3 (#38).
 - `medical.exam[].finding`: Never read (see exam[].region); the student cannot obtain a finding.
 - `medical.exam[].manoeuvre`: Never read (see exam[].region).
 - `medical.exam[].reaction`: Never read (see exam[].region); the patient reaction to an exam is never voiced.
@@ -131,7 +132,6 @@ beyond "must not be in the schema without a usage entry".
 - `medical.facts[].socrates`
 - `medical.facts[].layAlternatives`
 - `medical.exam[].painFact`
-- `medical.diagnostics.imaging[]`
 - `medical.differential[]`
 - `medical.scenario.specialty`
 - `personas[].person.occupation`

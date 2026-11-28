@@ -20,6 +20,9 @@ export { createUsageRecorder, formatSpendLine, usageKindOf, withUsageRecording }
 // T-CM6 S1.0: Encounter layer.
 export { createEncounter, buildTurnLogLine, buildCaseDebug } from "./encounter/index.js";
 
+// ── #77 (LM, OD-10): diagnostic orders ──
+export { lookupDiagnostic } from "./diagnostics/lookup.js";
+
 // ── T-CM3 (#2) ──
 export { personaDeps } from "./persona/deps.js";
 export { personaFactory } from "./persona/index.js";

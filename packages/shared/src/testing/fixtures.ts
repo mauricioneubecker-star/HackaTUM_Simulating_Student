@@ -5,7 +5,8 @@
  * angina-stable-001 case (P-downplayer). Browser-safe: no node:* imports.
  */
 import type { AffectState, SessionSnapshot } from "../runtime.js";
-import type { CaseSummary, TextTurnEvent, VipStateEvent } from "../protocol.js";
+import type { DiagnosticMethod } from "../case.js";
+import type { CaseSummary, DiagnosticResult, TextTurnEvent, VipStateEvent } from "../protocol.js";
 
 const AFFECT: AffectState = {
   anxiety: 0.35,
@@ -135,3 +136,38 @@ export const FIXTURE_VOICE_TURN: VipStateEvent[] = [
   // Student mode: no snapshot (CONTRACTS §2 0.3).
   { type: "session_ended", reason: "user" },
 ];
+
+/**
+ * One `DiagnosticResult` per method (OD-10, #77), for the web's order menu and result views. The text is invented
+ * for this fixture and matches no case file (the web leak check builds its patterns from the case result texts).
+ * Covers every shape: labs with a title, imaging with findings + impression, a method the case does not define,
+ * and an ECG with findings only.
+ */
+export const FIXTURE_DIAGNOSTIC_RESULTS: Record<DiagnosticMethod, DiagnosticResult> = {
+  labs: {
+    method: "labs",
+    available: true,
+    title: "Fixture panel",
+    labs: [
+      { name: "Sodium", value: 139, unit: "mmol/L", ref: "135-145" },
+      { name: "Potassium", value: 4.1, unit: "mmol/L", ref: "3.5-5.1" },
+      { name: "Urine dipstick", value: "negative", unit: "", ref: "negative" },
+    ],
+  },
+  xray: {
+    method: "xray",
+    available: true,
+    report: {
+      findings: "Fixture film of the left wrist in two views. Bones and joint spaces are intact.",
+      impression: "Fixture film without a fracture.",
+    },
+  },
+  mri: { method: "mri", available: false },
+  ecg: { method: "ecg", available: true, report: { findings: "Fixture tracing: regular rhythm, 70/min." } },
+};
+
+/** The `vip.state` event a voice-mode order is answered with (OD-10, #77). */
+export const FIXTURE_DIAGNOSTIC_EVENT: Extract<VipStateEvent, { type: "diagnostic_result" }> = {
+  type: "diagnostic_result",
+  result: FIXTURE_DIAGNOSTIC_RESULTS.xray,
+};
