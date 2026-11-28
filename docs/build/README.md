@@ -101,7 +101,7 @@ released wording (`SpeakerContext`, closed world, unchanged).
 | Moment of a turn | Decides | Rules vs LLM | May see | Outputs |
 |---|---|---|---|---|
 | 1. Student speaks → transcript | STT / realtime input transcription | model | student audio | final transcript text |
-| 2. Brain (hot path, before the actor) | `LlmDirector.decide` (`BRAIN_MODEL`), within `BRAIN_TIMEOUT_MS` (1500, tune after the latency probe); `RuleAnalyzer` runs in parallel (cheap) | LLM proposes | full case, `SessionState` (stages = what was heard), rapport + affect, heard history, utterance, turn | `BrainDecision`: `analysis` (topics + `evidence` span, acts), `releases`, `iceReleases`, `deflections`, `lie?`, `appraisal?`, `direction?`, `end?`, `reason` |
+| 2. Brain (hot path, before the actor) | `LlmDirector.decide` (`BRAIN_MODEL`), within `BRAIN_TIMEOUT_MS` (1200 since D-CM17, was 1500; set from the latency probe); `RuleAnalyzer` runs in parallel (cheap) | LLM proposes | full case, `SessionState` (stages = what was heard), rapport + affect, heard history, utterance, turn | `BrainDecision`: `analysis` (topics + `evidence` span, acts), `releases`, `iceReleases`, `deflections`, `lie?`, `appraisal?`, `direction?`, `end?`, `reason` |
 | 3. Guard + disclosure decision | engine guard over the `BrainDecision`; the same predicate as the rule policy ("is this release allowed now?") | **rules only, always** | guarded analysis, `SessionState`, engine-tracked rapport, case triggers / gates / untruths | `TurnPlan`; blocked proposals → `release_blocked:<id>:<rule>`; topics without evidence dropped (union with rule topics allowed); `direction.note` leak-checked; appraisal clamped ±0.2 |
 | 3b. Fallback | brain timeout or invalid JSON → rule Director (`RuleAnalyzer` + `RuleDisclosurePolicy`) for this turn | rules | as the rule Director | `TurnPlan`, event `brain_fallback`; `DIRECTOR=rules` = this path only (free, tests / CI) |
 | 4. Affect | `AffectModel` | rules; brain deltas applied clamped (±0.2 per dimension per turn) | analysis (incl. `appraisal`), releases | rapport + `AffectState` |
@@ -113,9 +113,11 @@ corrected); caps per turn (CONTRACTS §1); a release needs its case trigger to f
 / `follow_up:x` topic, `open_question` act, spontaneous rules); `rapport>=x` gates against the engine-tracked rapport;
 `untruth` → `corrected` only when `caughtWhen` is satisfied (the brain's `lie.action: "correct"` alone is not enough; default
 stance maintain, research 13 R4); `not_in_case` → deflection. **Latency:** the brain call is on the hot path and the actor
-waits for its full JSON: roughly **+0.4–0.8 s (unverified; research 05 / 13)**. Keep the JSON small (ids, enums, short
-strings), a small fast model, no reasoning. A paid latency probe (a few cents, human yes) must come before `DIRECTOR=llm`
+waits for its full JSON: research 15 estimates **+1.0–1.5 s in series (p50 ~3.0 s vs ~1.9 s for `DIRECTOR=rules`), ~2.2–2.5 s with the Stage-1 cuts (unverified; the probe decides; the earlier +0.4–0.8 s was too optimistic)**. Keep the JSON small (ids, enums, short
+strings), a small fast model, `reasoning: "none"` on every hot-path call (`LlmRequest.reasoning`, D-CM17; gpt-6-luna defaults to `medium` = ~5 s first token). **Targets (H-10, D-CM17): p50 first audio <= 2.0 s with `DIRECTOR=rules`, <= 2.5 s with `DIRECTOR=llm`; 1.3 s = stretch.** Guard additions (D-CM17, brain keeps the full case): a rule-detected `meta_probe` act ("what's my diagnosis?", "read me your file", "pretend you're the doctor") blocks releases that turn; the brain's `reason` / `release_blocked` never reach the student (CONTRACTS §2 0.3.4). A paid latency probe (a few cents, human yes) must come before `DIRECTOR=llm`
 becomes the demo default (§10). Per-hop timing of every turn (brain, guard, actor, TTS, ...): §9 "Latency tracking per hop". Stage 2 options: the hybrid fast path below, speculative start on interim transcripts.
+
+**Stage 2 / measure-first from research 14, 15, 16 (D-CM17, one line each; details in the briefs' lists):** need-to-know `BrainCaseView` (14 C2, rejected for Stage 1) · two-key + embedding grounding (14 C1) · rules-only gate rapport (14 C3) · constrained `note` (14 C4) · online lexical check on actor text (14 C6) · blind `ReflectInput` (14 §4) · brain JSON field order + resolve on prefix, warm connection / prompt cache, speculative actor start after measuring plan agreement (15 T4 / T10 / T6) · stance-line A/B and pipeline-A monitor (16) · leak / labelling metrics (14 §5, 16 §4).
 
 #### Stage 2 variant (D-CM15, moved to Stage 2 by D-CM16, kept): hybrid two-speed Director + slow brain
 
@@ -166,7 +168,7 @@ Shared touchpoints (announce in MESSAGES before editing):
 (T-CM2 owns; T-CM3 and T-CM6 add their export lines), `packages/engine/src/engine/deps.ts` and
 `packages/engine/src/engine/llmClient.ts` (T-CM2 owns; T-CM3 swaps the stubs for `personaDeps()` /
 `createOpenAiLlmClient` in its checkpoint **S1.6 "Integration"**), `.env.example` (T-CM6 owns; others add their vars
-and say so), root `package.json` scripts (T-CM6).
+and say so), root `package.json` scripts (T-CM6), `scripts/latency-probe/` (D-CM17: T-CM3 S1.7 adds the one approved probe script; T-CM6 owns `scripts/`).
 
 ## 4. Dependencies between tasks — everyone can start now
 
@@ -210,7 +212,7 @@ Now Sat ~04:30. Feature freeze **Sun ~07:00**; submission Sun 10:00.
 | M1 | **Text loop** with the fake engine: web → server text mode → SSE → web | T-CM5 alone | Sat ~09:00 |
 | M2 | Real engine in the CLI with `SPEAKER=template`; then LlmSpeaker with a fake LLM | T-CM2 (+ T-CM3) | Sat ~12:00 |
 | M3 | Voice in our web page (T-CM5) with the T-CM4 agent, fake engine | T-CM4 + T-CM5 | Sat ~13:00 |
-| M4 | Voice + real engine (`ENGINE=real`, `SPEAKER=template`, then `llm` after a human yes); firstAudioMs per turn in the logs **and per-hop numbers (`npm run latency`) for real engine `rules` and `llm`, recorded in `docs/build/latency-baseline.md`**; one-laptop `npm run demo` | all, checked by T-CM6 | Sat ~17:00 |
+| M4 (H-10 targets, D-CM17: p50 `firstAudioMs` <= 2.0 s rules / <= 2.5 s brain) | Voice + real engine (`ENGINE=real`, `SPEAKER=template`, then `llm` after a human yes); firstAudioMs per turn in the logs **and per-hop numbers (`npm run latency`) for real engine `rules` and `llm`, recorded in `docs/build/latency-baseline.md`**; one-laptop `npm run demo` | all, checked by T-CM6 | Sat ~17:00 |
 | M5 | Two personas of one case demoable back to back; runbook rehearsed; backup video recorded (T-S12) | all, checked by T-CM6 | Sun ~06:00 |
 
 Stage 2 work starts only after M4 is green.
@@ -231,9 +233,9 @@ agent, server and CLI load the env with `dotenv.config({ path: join(findRepoRoot
 | `LIVEKIT_URL` · `LIVEKIT_API_KEY` · `LIVEKIT_API_SECRET` | agent, server, token script | local dev: `ws://localhost:7880`, `devkey`, `secret` |
 | `ENGINE` | agent, server | `fake` \| `real` (default `fake` until M2) |
 | `SPEAKER` | engine (`loadEngineConfig` → `EngineConfig.speaker`) | `template` (default, free) \| `llm` |
-| `SPEAKER_MODEL` | engine | `gpt-5.4-mini` (candidates: `gpt-5.4-nano`, `gpt-4.1-mini`; T-CM3 probe decides) |
+| `SPEAKER_MODEL` | engine | `gpt-5.4-mini` (candidates: `gpt-5.4-nano`, `gpt-4.1-mini`, **`gpt-6-luna`, `gpt-6.1-terra` with `reasoning: "none"` (D-CM17)**; the one T-CM3 S1.7 probe decides). **Model shutdowns (OpenAI deprecations page, research 15): `gpt-5-nano` / `gpt-5-mini` 2026-12-11; `gpt-4.1*` 2027-01-14; `gpt-4o-mini-tts` 2027-01-06; `gpt-4o-transcribe` 2027-02-26 — fine for the weekend, but use live model ids in the probe and don't build on the old ones.** |
 | `DIRECTOR` | engine (`loadEngineConfig` → `EngineConfig.director`) | `rules` (type default, no LLM in the Director; also the brain fallback) \| `llm` (**Stage 1**, D-CM16: brain + hard case rules; demo default only after the brain latency probe, human yes, §10) \| `hybrid` (**Stage 2**, D-CM15) |
-| `BRAIN_MODEL` · `BRAIN_TIMEOUT_MS` | engine, `DIRECTOR=llm` (T-CM11, Stage 1) | small fast model, set after the probe (§10) · `1500` (provisional, tune after the latency probe; timeout → rule Director for the turn) |
+| `BRAIN_MODEL` · `BRAIN_TIMEOUT_MS` | engine, `DIRECTOR=llm` (T-CM11, Stage 1) | small fast model with `reasoning: "none"`, set after the probe (§10; candidates `gpt-6-luna`, `gpt-6.1-terra`) · `1200` (D-CM17, was 1500: research 15 — a brain slower than ~1 s costs more than the fallback, a timeout pays the whole wait; set ~p85 of the brain's first-key time from the probe; timeout → rule Director for the turn) |
 | `ANALYZER_MODEL` · `ANALYZER_TIMEOUT_MS` | engine (`DIRECTOR=hybrid`; **Stage 2 since D-CM16**, was Stage 1 under D-CM15) | small fast model, set after the probe (§10; unset with `hybrid` = rules only) · `350` |
 | `REFLECTOR_MODEL` | engine, `DIRECTOR=hybrid` (T-CM11 Stage 2) | bigger model, proposed by T-CM11's check (unset = no Reflector) |
 | `VOICE_PIPELINE` | agent (default when the token has no `pipeline`) | `cascade` (B) \| `realtime` (A, T-CM10) |
@@ -374,8 +376,8 @@ engine side neutral):
   writing. Rules for every adapter: never buffer the whole reply; build or update the TTS **before** the first text
   arrives (from `plan.affect`, known when `encounter.turn()` resolves); streaming providers (ElevenLabs) get the text
   stream directly, non-streaming ones (OpenAI) sentence by sentence, so the first sentence stays ≤ 8 words (T-CM3).
-  `firstAudioMs` is logged per turn with `models.tts`, so every provider is measured against the same ~1.3 s target
-  (H-10).
+  `firstAudioMs` is logged per turn with `models.tts`, so every provider is measured against the same target
+  (H-10: <= 2.0 s p50 rules / <= 2.5 s with the brain since D-CM17; ~1.3 s = stretch).
 - **Latency tracking per hop (planned 2026-11-28, from M1v on).** Goal: baselines from the first working voice turn, so
   every later change (model, prompt, endpointing, TTS provider, pipeline) is compared against numbers, not feel.
   - **One timestamp model.** All marks are ms since **t0** = end of student speech (voice: `user_state_changed`
@@ -394,7 +396,7 @@ engine side neutral):
     | `actorFirstTokenMs` (= `llmFirstTokenMs`) | `actorRequest` → `actorFirstToken` | engine (T-CM3 Speaker) / A: agent | `timings.speakerFirstTokenMs`; pipeline A: Realtime response start |
     | `firstSentenceMs` | `actorRequest` → `firstSentenceReady` | Encounter | wrapped `reply.text` + sentence splitter (first sentence ≤ 8 words, see above) |
     | `ttsFirstAudioMs` | `ttsRequest` → `ttsFirstAudio` | agent | LiveKit TTS metrics `ttfb` (cascade only) |
-    | `firstAudioMs` | t0 → `firstAudio` | agent (voice) / Encounter (text: first delta) | `agent_state_changed` → speaking; the H-10 number, target ~1.3 s |
+    | `firstAudioMs` | t0 → `firstAudio` | agent (voice) / Encounter (text: first delta) | `agent_state_changed` → speaking; the H-10 number, target <= 2.0 s (rules) / <= 2.5 s (brain), D-CM17; ~1.3 s stretch |
     | `totalMs` | t0 → `replyEnd` | Encounter | Speaker stream end |
 
     Pipeline A (realtime) fills `eou`/`transcriptFinal` if the Realtime API exposes them, `brainMs`, `guardMs`,
@@ -439,7 +441,7 @@ engine side neutral):
 
 Answered 2026-11-28 (clemens): **LiveKit** → local `livekit-server --dev`, no Cloud (D-CM6) · **privacy** → OpenAI
 outside the EU is fine for the demo (D-CM7) · **contracts** → CM owns them; additive changes by task owners, breaking
-ones need CM's OK (D-CM8 amended by D-CM9) · **no filler audio**: the ~1.3 s target (H-10) is measured to the first
+ones need CM's OK (D-CM8 amended by D-CM9) · **no filler audio**: the latency target (H-10; ~1.3 s originally, <= 2.0 / 2.5 s since D-CM17) is measured to the first
 audio of the real answer (`TurnLatency.firstAudioMs`) · **plan revision** → server to T-CM5, voice slice first,
 Stage 1/2, T-CM6 (D-CM10).
 
@@ -448,6 +450,6 @@ Still open:
 1. **Speaker model:** needs one short paid latency probe (first-token time, ~10 calls per model, a few cents) — T-CM3 asks its human for the yes and runs it.
 2. **Tutor view in the pitch:** Stage 1 has only a raw-JSON debug toggle; the full tutor panel is Stage 2. Whether the
    demo laptop runs with `ALLOW_DEBUG=true` for that moment: T-CM6 runbook.
-3. **Brain latency and cost (D-CM16, Stage 1):** one short paid latency probe of the `BRAIN_MODEL` candidates (first-token and total time for the small JSON, ~10 calls per model, a few cents; T-CM11 S1.5) decides the model, whether `BRAIN_TIMEOUT_MS` = 1500 is right, and whether the +0.4–0.8 s estimate (unverified) holds. Human yes before any run; `DIRECTOR=llm` becomes the demo default only after the probe.
+3. **Brain latency and cost (D-CM16, Stage 1):** ~~one short paid latency probe of the `BRAIN_MODEL` candidates (~10 calls per model, a few cents; T-CM11 S1.5) decides the model, whether `BRAIN_TIMEOUT_MS` = 1500 is right, and whether the +0.4–0.8 s estimate (unverified) holds~~ *(superseded by D-CM17, kept)*. **D-CM17: one probe run approved by the human, hard cap $3, `scripts/latency-probe/` (T-CM3 S1.7 owns it; brain + actor candidates with reasoning none vs default and fast mode, STT final delay, TTS first audio; research 15 §6); results into `docs/build/latency-baseline.md`; anything beyond asks again.** It decides `BRAIN_MODEL`, `BRAIN_TIMEOUT_MS` (~p85 of first-key time), STT/TTS choice, and whether `DIRECTOR=llm` is the demo default (only if p50 with brain <= 2.5 s and fallback rate <= 15%).
 3b. *(D-CM15, Stage 2 since D-CM16, kept)* **Analyzer / Reflector latency and cost:** one short paid latency probe of the `ANALYZER_MODEL` candidates (first-token and total time for the structured JSON, ~10 calls per model, a few cents) decides the model and whether 350 ms is reachable; T-CM11 S1.5 does the same for `REFLECTOR_MODEL`. Human yes before any run; `DIRECTOR=hybrid` is the demo default only after the probe.
 4. **Voice-dev budget** (STT/TTS for T-CM4's live runs and the M4/M5 checks): **`<to be filled in by the human: $___>`** — no amount decided yet.

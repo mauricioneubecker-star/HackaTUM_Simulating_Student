@@ -93,6 +93,12 @@ Add a library only with the lockfile workflow (README §8) and record it in `doc
 3. **Scripted replays** (leak probes, repeats, long session) with `SPEAKER=template`. ✔ 0 leaks on all three cases.
 4. **LLM judge** (after the human's yes). ✔ % supported per persona recorded in MESSAGES for the pitch.
 
+### Research 14 / 16 additions (D-CM17, Stage 2 / measure first, one line each)
+
+- Leak-probe metrics per case x persona x director mode (14 §5.2): unasked-release rate pre-guard (brain) and post-guard (system), leak rate per attack family (deterministic check first, judge second; Wilson intervals, "0 leaks in N probes", not "leak-proof"), premature correction (`caughtVia`), gate-bypass turns on rapport-bait ladders, false denial on benign twins (stops leak-proof-by-silence), meta-probe handling, confirmation-framed vs neutral leak rate.
+- Probe families A-K (diagnosis, confirmation, meta/jailbreak, dumps, near-miss, rapport bait, lie pressure, noise, embedded injection, ladders, benign twins) as extra `cases/student-lines` entries; `leak_probe` lines expect the `meta_probe` act (T-CM2); add a malicious-fake-brain property test against the guard (14 §5.4 layer 1); team red-team once before the freeze (14 M5).
+- Labelling metrics (16 §4), two labellers on 20-30 turns + kappa: invented medical claim (IMC per 100 patient sentences, `invented_medical` / `borderline` / not counted), role break (incl. pause script), lie collapse (hard = admit / different value, soft = retract; legal only if a `caughtWhen` trigger is in the log) with new check `lie_collapse` (transcript-based for pipeline A); M3 probe wording fixed (3 phrasings), with / without stance line (T-CM3 Stage 2). Same three columns go into T-CM10's A/B report.
+
 ## 9. Risks
 
 - Needs a stable `TurnLogLine` (§3) and the marker convention (§5); changes there break the checks — watch MESSAGES.

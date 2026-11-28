@@ -183,7 +183,7 @@ const turnHandling: Partial<TurnHandlingOptions> = {
   LiveKit Cloud inference (we have no Cloud, D-CM6).
 - `turnDetection` unset makes `AgentSession` build a default `inference.TurnDetector` (`agent_session.js` l. 354) —
   also Cloud. Always pass `EnglishModel` (files via `npx livekit-agents download-files`).
-- `preemptiveGeneration` would call `llmNode` before the turn is final → would call `engine.respond` twice. Keep it off.
+- `preemptiveGeneration` would call `llmNode` before the turn is final → would call `engine.respond` twice. Keep it off. **D-CM17 (research 15 L5): LiveKit 1.11's default is *on* (`defaultPreemptiveGenerationOptions.enabled = true`), so pass `preemptiveGeneration: { enabled: false }` explicitly (already in the session options above; the unit assertion in the test plan must stay).**
 - The old top-level `minEndpointingDelay` etc. are deprecated in 1.11.
 
 ### 4.5 ENGINE switch
@@ -251,7 +251,7 @@ wraps the engine, so nothing else changes.
 
 - Exact interruption commit: barge-in aborts the Speaker; verify in the log that unheard facts stay hidden.
 - p50/p95 `firstAudioMs` printed at session end; git SHA in the `engine` field.
-- STT model comparison (`gpt-4o-transcribe` vs `gpt-4o-mini-transcribe`), `keytermsOptions` for lay/medical terms.
+- STT model comparison (`gpt-4o-transcribe` vs `gpt-4o-mini-transcribe`), `keytermsOptions` for lay/medical terms. **D-CM17 / research 15:** the one approved probe (T-CM3 S1.7) also times STT final delay for `gpt-4o-transcribe` vs `gpt-realtime-whisper` vs `gpt-live-transcribe`; the placeholder `gpt-4.1-mini` above is never called (retires 2027-01-14, any live id works); data-channel / `vip.state` payloads in student mode carry no brain internals (CONTRACTS §2 0.3.4); streaming STT (~0.1 s final) + faster TTS = the route to the 1.3 s stretch (Stage 2, T-CM9); network RTT to `api.openai.com` vs `eu.api.openai.com` (15 M6).
 - Per-sentence TTS instructions (needs T-CM3 per-sentence tags); reconnect handling.
 - ElevenLabs TTS adapter: separate task **T-CM9** ([brief](T-CM9-elevenlabs-tts.md)); it only adds `src/providers/elevenlabs.ts`.
 

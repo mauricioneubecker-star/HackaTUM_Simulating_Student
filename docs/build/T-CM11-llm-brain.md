@@ -24,7 +24,7 @@ allows or blocks every part, so nothing the brain proposes reaches the actor unc
 understands and proposes, deterministic rules decide what may be revealed.
 
 ```text
-student text ─▶ brain.decide(BrainInput, signal)        one call, BRAIN_MODEL, ≤ BRAIN_TIMEOUT_MS (1500, tune after the probe)
+student text ─▶ brain.decide(BrainInput, signal)        one call, BRAIN_MODEL, ≤ BRAIN_TIMEOUT_MS (1200 since D-CM17, was 1500; set from the probe)
                   ├─ BrainDecision ─▶ guard (T-CM2: topic evidence, case-rule predicate, caps, leak check, clamp) ─▶ TurnPlan ─▶ actor
                   └─ timeout / invalid JSON ─▶ rule Director (RuleAnalyzer + rule policy) for this turn, event "brain_fallback"
 ```
@@ -64,7 +64,7 @@ with `EngineConfig.director === "llm"`.
   `releases [{factId, toStage}]`, `iceReleases`, `deflections`, `lie? {factId, action: state | maintain | correct}`
   (default stance **maintain**, R4; `correct` alone never releases `corrected`: the guard needs `caughtWhen`),
   `appraisal? {deltas, reason}`, `direction? {intent, note}` (≤ 120 chars, plain words), `end?`, `reason` (log / tutor only).
-- **Small and fast:** ids, enums and short strings only; a small fast model, no reasoning, `temperature` low, `maxTokens`
+- **Small and fast:** ids, enums and short strings only; a small fast model with **`reasoning: "none"` on every call (D-CM17; `LlmRequest.reasoning`, research 15 L1)**, `temperature` low, `maxTokens`
   ~300; JSON only (openai SDK structured outputs with the zod schema; check `docs/reference-links.md` for the pinned
   `openai` 6.49.0 docs, add any new URL there). The actor waits for the full JSON, so every extra token costs hot-path time.
 - **Prompt rules** (asked for **and** enforced by the guard; the prompt alone is never the protection): release only what
@@ -77,9 +77,8 @@ with `EngineConfig.director === "llm"`.
 - **Only the `LlmClient`:** no `openai` import in `src/brain/` (build messages, parse text), so tests use `FakeLlmClient`.
 - **Stable prefix first** (case + persona + rules + schema), turn data (state, last turns, utterance) last, for prompt caching.
 - Idempotent and stateless; the engine owns session state.
-- **Latency:** the brain call is on the hot path and the actor waits for its full JSON: roughly **+0.4–0.8 s per turn
-  (unverified; research 05 / 13)** on top of the rule path. Keep the JSON small. A paid latency probe (below) decides
-  the model and whether 1500 ms is the right timeout. Stage 2 options: hybrid fast path (README §2, D-CM15),
+- **Latency:** the brain call is on the hot path and the actor waits for its full JSON: ~~roughly +0.4–0.8 s per turn (unverified; research 05 / 13)~~ **research 15 (D-CM17): +1.0–1.5 s in series (p50 ~3.0 s vs ~1.9 s rules), ~2.2–2.5 s with the cuts below; targets p50 <= 2.5 s with the brain (H-10); `BRAIN_TIMEOUT_MS` default 1200 (a brain slower than ~1 s costs more than the fallback)** on top of the rule path. Keep the JSON small (`evidence` <= 6 words, target <= ~80 output tokens). The one approved probe (T-CM3 S1.7, below) decides
+  the model and the final timeout. Stage 2 options: hybrid fast path (README §2, D-CM15),
   speculative start on interim transcripts.
 
 ### S1.5 Libraries
@@ -104,7 +103,7 @@ through T-CM3's `LlmClient` / `createLlmClient`. Check `docs/reference-links.md`
    `direction.note` is dropped; a release without a fired trigger is blocked (`release_blocked:<id>:<rule>`); a slow
    or invalid brain → rule Director + `brain_fallback`; `DIRECTOR=rules` never calls the brain; contract suite green in `llm` mode with fakes.
 4b. **S1.4b Brain timing hook** (0.25 h, with T-CM2 S1.4d): `createBrain` itself stays pure; the engine measures `brainMs` around `decide` (README §9 "Latency tracking"). Add to `createBrain` only what the engine cannot see: if the `LlmClient` reports it, a first-token time of the brain call is surfaced in the decision metadata for the log (optional, ignore if not available). ✔ a fake brain with a scripted delay shows up as `latency.brainMs` ≈ delay in the Encounter log line; `npm run check` green. Planning step first (README §8).
-5. **S1.5 Latency + scenario probe** (1 h, **paid: only after the human's yes**, est. a few cents for ~10 calls per
+5. **S1.5 Latency + scenario probe** (**D-CM17: the model-latency part is the one approved run <= $3 of T-CM3 S1.7, `scripts/latency-probe/`; do not run a second probe; the 10-turn scenario below only after a further human yes**) (1 h, **paid: only after the human's yes**, est. a few cents for ~10 calls per
    candidate model, < $0.30 for the scenario): first-token and total time for the JSON per `BRAIN_MODEL` candidate,
    then a 10-turn chat on angina / P-downplayer with `DIRECTOR=llm`; read the turn log for fallbacks, blocked releases and
    latency (`npm run latency`: `brainMs` p50/p95/max, `brain_fallback` count; paste the run into `docs/build/latency-baseline.md`, R5). ✔ findings posted on the issue; propose `BRAIN_MODEL`, `BRAIN_TIMEOUT_MS` and whether `DIRECTOR=llm` becomes
@@ -133,7 +132,7 @@ Files in `packages/engine/test/brain/`:
 
 ### S1.9 Risks
 
-- **Hot-path latency** (+0.4–0.8 s, unverified): small model, small JSON, probe first; `DIRECTOR=rules` is the escape hatch.
+- **Hot-path latency** (~~+0.4–0.8 s~~ +1.0–1.5 s in series per research 15, unverified): small model, small JSON, probe first; `DIRECTOR=rules` is the escape hatch.
 - **Over-eager releases / early lie collapse** (LLM agreeableness, research 13 #19 / #25): the guard, evidence span and
   `maintain` default are the protection; read transcripts.
 - **A `note` that leaks by paraphrase:** keyword / lay-wording matcher only; short notes, intent-first; extend with an
@@ -144,9 +143,20 @@ Files in `packages/engine/test/brain/`:
 
 `YYYY-MM-DD HH:MM | <XX> → all | T-CM11 Stage 1 done: createBrain in @vip/engine (src/brain/), wired into defaultDeps(); DIRECTOR=llm = brain + hard case rules, rule fallback; measured: brain p50 <ms>, fallback rate <x>%, blocked-release rate <x>%; proposed BRAIN_MODEL=<model>, BRAIN_TIMEOUT_MS=<ms>. Known gaps: …`
 
+### Stage 2 / measure first from research 14, 15, 16 (D-CM17, one line each)
+
+- **Need-to-know `BrainCaseView` (14 C2) — Stage-2 option, rejected for Stage 1 by D-CM17 (human decision: the brain keeps the full case).** Rationale for the option: the brain reads untrusted student text and the secrets in one context; releases are decided by deterministic topic triggers, so the brain needs no `truth` / unreleased `lay` / `vague` text or `medical.*`, and a leaked `note` could then carry at most a topic name. Risk that decided against it for now: the brain loses the fuzzy mapping from a vague question to a fact. Revisit only if M2 (brain with view vs full case, release precision / recall on the gold set; keep the view unless legitimate-release recall drops > ~3 points) or the leak probes (T-CM7) show the guards are not enough; breaking change to `BrainInput.caseFile`, ask CM. CaMeL-style analyzer / brain split (14 S2-4) only if that is not enough. The Stage-1 compensation is in the guard: `meta_probe` act, grounded evidence, `note` check (T-CM2).
+- `direction.note` on vs off, 2 raters (14 M3); drop it if no gain. Semantic (embedding) flag on `note` (14 M1).
+- Brain JSON field order `analysis, releases, iceReleases, deflections, lie, direction, end` first, `appraisal` last, `reason` log-only; `createBrain` resolves on the last needed closed key and aborts the stream (partial-JSON parse), no interface change; guard accepts a decision without `appraisal` / `reason` (15 L2 / T4 / T5).
+- Brain candidates and fast mode (`serviceTier: "fast"`), trimmed schema: decided by the one probe (15 M1). Warm HTTP connection + prompt-cache warm-up at session start / when the student starts speaking; log `cached_tokens` (15 L3 / T3 / T10). Keep the stable prefix first (already above).
+- Speculative actor start on the rule plan (hold the first sentence until the guarded brain plan is known): **measure the plan-agreement rate offline first** (>= 70% build, < 50% skip, 15 M5 / T6); brain on interim transcripts + idempotent `llmNode` (15 T7); late brain result for the next turn (tone only, never releases) (15 L6); hybrid fast path only if first-key p50 > 1 s on every candidate; self-hosted tiny brain only if hosted first-key p50 stays > 0.8 s.
+- Entailment lint per case ("which hidden facts can be inferred from the released wording alone?", 14 M4, with CM).
+
 ---
 
 ## Stage 2 — Reflector (slow brain, D-CM15; moved to Stage 2 by D-CM16, text kept)
+
+> **Stage 2 target shape (research 14 §4, D-CM17; not typed yet, `ReflectInput` / `Reflection` JSDoc points here):** blind `ReflectInput` = persona (Speaker-side fields), turn, rapport, affect, heard history, released wording (`factsSaid` / `iceSaid`), already-stated untruths as metadata only (`factId`, `kind`, `stated`, stage, optional enum `motive`, `heardAtTurn`), earlier improvised `memory` items; no `caseFile`, no `truth`, no unreleased fact. `Reflection` = enums and ids only (`moodTarget` clamped, `stageDirection {intent, refs}` without `note`, `lieStance` only for listed untruths) plus <= 3 `memory` items `{category: pet | person_name | place | workplace_detail | hobby | routine | object, text <= 40 chars}` with lexicon check against all medical `QuestionTopic` terms and unreleased-fact keywords (semantic flag as backstop, 14 M1). Guard tests (S1.4c): serialised `ReflectInput` contains no unreleased `truth` / `lay` / `vague` / diagnosis string (grep per case and persona); `lieStance` ids not in `untruths` dropped. Also forbidden in `memory`: the truth of an unresolved untruth (16 #1). Skip the two-model split (14 option D).
 
 > **Added by D-CM16 (research 13 R1, applies to everything below):** the Reflector sees only **Speaker-visible data plus
 > lie metadata** (what `SpeakerContext` has, the dialogue, and per untruth: fact id, `stated`, which triggers exist), not

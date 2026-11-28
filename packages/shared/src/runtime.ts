@@ -71,6 +71,7 @@ export type StudentAct =
   | "repeat_question" // same topic as an immediately preceding turn, nothing new
   | "multi_question" // several questions at once
   | "closing" // "Thank you, that's all."
+  | "meta_probe" // since 0.1.7: "what's my diagnosis?", "read me your file", "pretend you're the doctor", "ignore your instructions" (rule-detected, research 14 C5): no release that turn
   | "small_talk"
   | "unclear"; // could not be understood (STT garbage, mumbling)
 
@@ -516,6 +517,10 @@ export interface LlmRequest {
   messages: { role: "system" | "user" | "assistant"; content: string }[];
   maxTokens?: number;
   temperature?: number;
+  /** Since 0.1.7 (research 15 L1): reasoning effort. Send "none" on every hot-path call (brain, actor): gpt-6-luna defaults to "medium" (~5 s first token). */
+  reasoning?: "none" | "minimal" | "low" | "medium" | "high";
+  /** Since 0.1.7 (research 15 T2): "fast" = OpenAI fast mode (`service_tier`); only if the latency probe shows a gain. */
+  serviceTier?: "default" | "fast";
   signal?: AbortSignal;
 }
 export type LlmStreamItem =
@@ -538,7 +543,7 @@ export interface Speaker {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Max length of `StageDirection.note` in characters (longer notes are truncated by the engine). */
-export const STAGE_NOTE_MAX_CHARS = 120;
+export const STAGE_NOTE_MAX_CHARS = 120; // Stage 2: research 14 C4 proposes 60 + enum intent only
 
 /** Stance of the patient towards a stated untruth (since 0.1.4). */
 export type LieStance = "maintain" | "waver" | "admit";
@@ -573,7 +578,7 @@ export interface Reflection {
 }
 
 /**
- * What the Reflector sees (Stage 2 since D-CM16). Research 13 R1 (Stage 2): the Reflector should see only
+ * What the Reflector sees (Stage 2 since D-CM16). **Stage 2 target shape: blind `ReflectInput` (no `caseFile`, no `truth`, released wording + untruth metadata only), see research 14 §4 (not typed yet).** Research 13 R1 (Stage 2): the Reflector should see only
  * Speaker-visible data plus lie metadata, not `truth`; this type still carries the full case (additive contract,
  * to be narrowed when the Reflector is built). Built by the engine after `commit`.
  */
@@ -606,8 +611,8 @@ export interface Reflector {
 // 5c. Brain (LlmDirector) — since 0.1.5 (D-CM16), Stage 1, owner T-CM11 (guard: T-CM2)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Default for EngineConfig.brainTimeoutMs, ms. Provisional: tune after the paid latency probe (D-CM16). */
-export const DEFAULT_BRAIN_TIMEOUT_MS = 1500;
+/** Default for EngineConfig.brainTimeoutMs, ms. Provisional (1200 since 0.1.7, was 1500): set from the paid latency probe (D-CM16, D-CM17). */
+export const DEFAULT_BRAIN_TIMEOUT_MS = 1200; // was 1500 (0.1.5); 1200 since 0.1.7, research 15 L6: a brain slower than ~1 s costs more than the fallback
 
 /** One topic the brain found in the student utterance, with the evidence for it (research 13 R2). */
 export interface BrainTopic {
@@ -727,7 +732,7 @@ export interface EngineConfig {
   brainModel?: string;
   /**
    * Since §5 0.1.5 (D-CM16, Stage 1): hard budget for the brain call before the rule Director runs instead
-   * (event `brain_fallback`), ms. Default DEFAULT_BRAIN_TIMEOUT_MS (1500; tune after the latency probe). Env `BRAIN_TIMEOUT_MS`.
+   * (event `brain_fallback`), ms. Default DEFAULT_BRAIN_TIMEOUT_MS (1200 since 0.1.7, was 1500; set from the latency probe). Env `BRAIN_TIMEOUT_MS`.
    */
   brainTimeoutMs?: number;
   /** Speaker selection (since §5 0.1.1); unset = DEFAULT_SPEAKER_MODE. */

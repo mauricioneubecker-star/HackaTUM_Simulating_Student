@@ -249,6 +249,8 @@ human before going on.
 
 ### Stage 2 (after the demo works)
 
+- **D-CM17 (research 14 C7):** in student mode the UI and `vip.state` never show the brain's `reason` / `release_blocked` / `direction.note` (tutor `turn_debug` only, CONTRACTS §2 0.3.4); keep it in mind for S1.8 and add the client-payload grep test when the tutor panel is built.
+
 - Full tutor panel: per-turn table, stage chips (`vague`, `full`, `untruth`, `corrected`) with `because`, rapport
   sparkline + affect bars, latency per turn with p50.
 - End screen with final fact stages (tutor mode) and latency p50/p95.

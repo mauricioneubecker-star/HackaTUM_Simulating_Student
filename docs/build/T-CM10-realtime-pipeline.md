@@ -77,7 +77,7 @@ All installed: `@livekit/agents` 1.11.0 + `@livekit/agents-plugin-openai` 1.11.0
    your status file, estimate per session from the OpenAI pricing page before each run.
 1. **S1.1 Spike** (1 h, after T-CM4 S1.1: local LiveKit + token script exist): standalone realtime worker with the fake
    engine (`externalSpeaker: true` → fake `speakerPrompt` = "Say exactly: <answer>"), answer the open question in §3.
-   ✔ say "Do you smoke?" → hear "Now and then."; `firstAudioMs` logged; findings posted on the issue.
+   ✔ say "Do you smoke?" → hear "Now and then."; `firstAudioMs` logged; findings posted on the issue. **D-CM17 (research 16 §6): also verify in the spike whether `response.create` / `generateReply({instructions})` per-turn instructions override or append to the session instructions (pinned version's API reference) and note it on the issue.**
 2. **S1.2 Pipeline in the seam** (1 h, after T-CM4 S1.3): `pipelines/realtime/` behind `VoicePipelineImpl`; typed input.
    ✔ `VOICE_PIPELINE=realtime` and `pipeline: "realtime"` in the token both work; unit tests for pure helpers (no network). Passes the marks it can observe (`marks.firstAudio` from the playback start, `transcriptFinal` / `eou` from the Realtime input-transcription events if available, README §9 "Latency tracking") in the commit's `latency`; absent marks stay absent. Planning step first (README §8).
 3. **S1.3 Real engine** (1 h, after T-CM2 S1.5b + T-CM3 S1.4b): commit → stages advance; interrupted reply leaves the
@@ -93,6 +93,10 @@ All installed: `@livekit/agents` 1.11.0 + `@livekit/agents-plugin-openai` 1.11.0
 - In gated mode the realtime model never receives anything outside `SpeakerContext` (prompt snapshot test, also with `direction` / `memory` set).
 - What was heard is committed every turn; the next plan reads it (log).
 - `npm run check` green; default tests make no network calls.
+
+## 7b. Research 16 (D-CM17) — Stage 2 / measure first for pipeline A, one line each
+
+- Per-turn closed-world non-answer line ("Student asked about X. You have nothing to add; say you are not sure / have not noticed anything") and "say only this, add nothing medical" for released facts (16 #2) · static session role block with NEVER lines (never ask the doctor about their symptoms; never name a diagnosis, test or treatment; not medically trained; capitals for the 3-4 key rules) + 2 non-medical few-shot lines, no conflict with the per-turn block (16 #4) · per-turn sentence cap + generous `max_output_tokens` (16 #5) · log-only monitor on the heard transcript: `out_of_role`, diagnosis / drug lexicon hit, `unprompted_reply` events like `leak_suspect` (16 #6, 14 C6) · medical-term allowlist monitor (false-positive rate first, 16 #10) · A/B report columns IMC / role break / lie collapse (T-CM7, 16 §4; A may be the demo pipeline only if it invents no more than B) · interrupt + truncate on `out_of_role` and next-turn repair line = Stage 2 behind a flag (16 #12-13) · embedding / NLI check of heard sentences off the audio path (16 #14) · A-gated is expected to be about as slow as B (~2.5 s, research 15 §2); only ungated A reaches ~1.0-1.4 s and loses the guard (15 M7).
 
 ## 8. Risks
 

@@ -3,7 +3,7 @@
 > Owner: T-CM6 (fills the template, keeps the table), every task that changes latency adds a row.
 > Plan and field definitions: [`README.md`](README.md) §9 "Latency tracking per hop"; contract: CONTRACTS §2 0.3.3,
 > §3 0.2.5, §5 0.1.6. Numbers come from `npm run latency` (reads `logs/**/*.jsonl`). t0 = end of student speech (voice) or
-> request arrival (text). All values ms. Target: p50 `firstAudioMs` ~1300 (H-10).
+> request arrival (text). All values ms. Target (H-10, D-CM17): p50 `firstAudioMs` <= 2000 with `DIRECTOR=rules`, <= 2500 with `DIRECTOR=llm`; ~1300 = stretch (the original target, kept). The one approved paid probe (<= $3, `scripts/latency-probe/`, T-CM3 S1.7, research 15 §6) writes its results under "Runs" as run P1.
 
 ## Protocol
 

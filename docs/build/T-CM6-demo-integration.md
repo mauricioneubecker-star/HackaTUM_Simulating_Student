@@ -148,7 +148,7 @@ rule analyzer missing a topic in live STT text. Changing a question later = post
    "npm run latency on main". Planning step first (README §8).
 4b. **S1.4b Per-hop baselines** (part of S1.4 / M4): run the baseline protocol (README §9: R1-R5, R6 with T-CM10) and fill
    `docs/build/latency-baseline.md`. ✔ at least R2 (M1v) and R3/R4 (M4) rows filled; `DIRECTOR=llm` row after the brain
-   probe; summary in the status file.
+   probe; summary in the status file. **D-CM17:** targets for the rows are p50 `firstAudioMs` <= 2.0 s (`rules`) / <= 2.5 s (`llm`); the one approved probe (T-CM3 S1.7, <= $3) adds its script under `scripts/latency-probe/` (announced touchpoint in `scripts/`, which you own) and its results as run P1.
 
 ### Stage 2 (after the demo works)
 
