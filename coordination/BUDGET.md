@@ -40,6 +40,6 @@ date time        | who | issue | what                                   | models
 2026-11-28 15:12 | MN  | #57   | brain latency probe P1, run 3: gpt-5.4-mini after the #59 fix (reasoning none) | gpt-5.4-mini | 28 calls | 0.05 (hard stop 0.30) | 0.053 (usage.jsonl) | mauricio (yes in session)
 ```
 
-**Spent so far: ~$0.10 of $30.00** (update with every line). `npm run usage`: $0.071 logged (MN #57); CM's voice runs (#3, #32) not yet in `usage.jsonl` (~$0.03 per CM).
+**Spent so far: ~$0.71 of $30.00** (+ CM live voice demo 15:35–15:55, not yet counted; #70 text runs $0.61 by runner estimate, not in usage.jsonl) (update with every line). `npm run usage`: $0.071 logged (MN #57); CM's voice runs (#3, #32) not yet in `usage.jsonl` (~$0.03 per CM).
 2026-11-28 15:58 | CM  | #70   | text scenario run: packages/engine/evals/* + RUNBOOK demo script × Frank + Linda (~130 turns) twice, DIRECTOR=rules and DIRECTOR=llm, SPEAKER=llm (actor + brain) | gpt-5.4-mini | ~390 calls | 0.50 (hard stop 1.00) | pending | clemens (yes in session)
 2026-11-28 16:09 | CM  | #70   | ACTUALS for the text scenario run line: rules run 130 turns 234852 tokens $0.194; llm run 130 turns 585846 tokens $0.418 (runner estimate from usage items, gpt-5.4-mini prices); both under hard stops (0.40 / 0.60) | gpt-5.4-mini | 130 actor + 260 actor/brain calls | 0.50 | 0.61 | clemens (yes in session)
