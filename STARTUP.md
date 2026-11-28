@@ -7,8 +7,8 @@
 > 2. **only with the voice and brain paid** → `voice`
 > 3. **with all paid additions** (voice, brain and the Anam avatar) → `full`
 >
-> `voice` and `full` are paid runs: they also need the human's explicit yes for this run and a BUDGET.md line
-> *before* the start (CLAUDE.md §4). Never pick a paid mode on your own.
+> `voice` and `full` are paid runs: they also need the human's explicit yes **for this run**, a planned BUDGET.md line
+> before the start and the actuals after it (CLAUDE.md §4). Never pick a paid mode on your own.
 
 ## One variable: `VIP_MODE`
 
@@ -23,9 +23,8 @@ The mode is chosen by **one variable**, `VIP_MODE`. Everything else follows from
 ## Start and stop
 
 ```bash
-VIP_MODE=voice npm run session      # this run only
-# or put VIP_MODE=voice in .env once, then just:
-npm run session
+VIP_MODE=voice npm run session      # recommended: the mode for this run only
+npm run session                     # VIP_MODE from .env (keep it at free there; a paid default makes every start paid)
 npm run session -- --dry-run        # print mode, processes and settings; start nothing
 ```
 
@@ -44,6 +43,8 @@ The mode's values override `.env` **for this run only** (the apps' dotenv never 
 | `LLM_MODE` | replay | live | live |
 | `AVATAR` | none | none | anam |
 | `LIVEKIT_URL` / `_API_KEY` / `_API_SECRET` | blank (text only) | from `.env` | from `.env` |
+| `VOICE_PIPELINE` | (no voice) | cascade | cascade (the avatar needs it) |
+| `CASE_FACTORY_LIVE` (Case lab live generate, paid) | blank (off) | blank (off) | from `.env` |
 
 For `voice` and `full` the script first runs `npm run agent:models` (the turn-detector model that `npm ci` wipes, #155).
 Other settings (`ALLOW_DEBUG` for the tutor view, `TTS_PER_SENTENCE`, `VIP_WHO`, models) still come from `.env`.
@@ -51,7 +52,7 @@ Other settings (`ALLOW_DEBUG` for the tutor view, `TTS_PER_SENTENCE`, `VIP_WHO`,
 ## Agent checklist
 
 1. Ask your human the three options above (verbatim is fine) and wait for the answer.
-2. Paid mode: state what runs and the estimated cost, get the yes, append the BUDGET.md line, check `VIP_WHO` in `.env`.
+2. Paid mode: state what runs and the estimated cost, get the yes, append the planned BUDGET.md line, check `VIP_WHO` in `.env`.
 3. Start `VIP_MODE=<mode> npm run session` in the background; wait for `[server] … config loaded`, `[web] … Local:` and,
    for voice, `[agent] … registered worker`.
 4. Afterwards: stop it, `npm run usage -- --collect --who XX --issue "#n" --append`, add the actuals line to BUDGET.md,

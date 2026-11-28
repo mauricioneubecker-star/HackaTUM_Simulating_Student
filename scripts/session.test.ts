@@ -22,13 +22,15 @@ describe("planSession", () => {
     const p = planSession({}, dot({}));
     expect(p.processes).toEqual(["server", "web"]);
     expect(p.errors).toEqual([]);
-    expect(p.spec.env).toMatchObject({ SPEAKER: "template", DIRECTOR: "rules", LLM_MODE: "replay", AVATAR: "none", LIVEKIT_URL: "" });
+    expect(p.spec.env).toMatchObject({ SPEAKER: "template", DIRECTOR: "rules", LLM_MODE: "replay", AVATAR: "none", LIVEKIT_URL: "", CASE_FACTORY_LIVE: "" });
     expect(p.spec.paid).toBe("");
   });
   it("voice: LLM brain + speaker, no avatar; starts local LiveKit when LIVEKIT_URL is local", () => {
     const local = planSession({ VIP_MODE: "voice" }, dot({ ...keys, LIVEKIT_URL: "ws://localhost:7880" }));
     expect(local.processes).toEqual(["livekit", "server", "agent", "web"]);
-    expect(local.spec.env).toMatchObject({ SPEAKER: "llm", DIRECTOR: "llm", LLM_MODE: "live", AVATAR: "none" });
+    expect(local.livekitPort).toBe(7880);
+    expect(local.spec.env).toMatchObject({ SPEAKER: "llm", DIRECTOR: "llm", LLM_MODE: "live", AVATAR: "none", VOICE_PIPELINE: "cascade", CASE_FACTORY_LIVE: "" });
+    expect(planSession({ VIP_MODE: "voice" }, dot({ ...keys, LIVEKIT_URL: "ws://127.0.0.1:7999" })).livekitPort).toBe(7999);
     expect(local.notes.join(" ")).toMatch(/human said yes/);
     const remote = planSession({ VIP_MODE: "voice" }, dot({ ...keys, LIVEKIT_URL: cloud }));
     expect(remote.processes).toEqual(["server", "agent", "web"]);
@@ -41,6 +43,16 @@ describe("planSession", () => {
     const { ANAM_API_KEY: _drop, ...noAnam } = keys;
     expect(planSession({ VIP_MODE: "full" }, dot({ ...noAnam, LIVEKIT_URL: cloud })).errors.join()).toMatch(/ANAM_API_KEY/);
   });
+  it("a paid mode from .env gets an extra warning; an empty LIVEKIT_URL is an error, not a local LiveKit", () => {
+    expect(planSession({}, dot({ ...keys, VIP_MODE: "voice", LIVEKIT_URL: cloud })).notes.join(" ")).toMatch(/comes from \.env/);
+    expect(planSession({ VIP_MODE: "voice" }, dot({ ...keys, VIP_MODE: "voice", LIVEKIT_URL: cloud })).notes.join(" ")).not.toMatch(/comes from \.env/);
+    const empty = planSession({ VIP_MODE: "voice" }, dot({ ...keys, LIVEKIT_URL: "" }));
+    expect(empty.errors.join()).toMatch(/LIVEKIT_URL is not set/);
+    expect(empty.processes).not.toContain("livekit");
+  });
+  it("full keeps the cascade pipeline (the avatar needs it)", () => {
+    expect(planSession({ VIP_MODE: "full" }, dot({ ...keys, LIVEKIT_URL: cloud })).spec.env.VOICE_PIPELINE).toBe("cascade");
+  });
   it("paid modes refuse to start without the OpenAI key or LiveKit credentials", () => {
     expect(planSession({ VIP_MODE: "voice" }, dot({ LIVEKIT_URL: cloud })).errors.join()).toMatch(/OPENAI_API_KEY.*LIVEKIT_API_KEY|LIVEKIT_API_KEY.*OPENAI/s);
   });
@@ -52,7 +64,7 @@ describe("planSession", () => {
 
 describe("helpers", () => {
   it("parseDotenv strips quotes and ignores comments; isLocalLiveKit", () => {
-    expect([...parseDotenv('# c\nVIP_MODE="voice"\nX=1 \n')]).toEqual([["VIP_MODE", "voice"], ["X", "1"]]);
+    expect([...parseDotenv('# c\nVIP_MODE="voice"\nX=1 \nKEY= # todo\n')]).toEqual([["VIP_MODE", "voice"], ["X", "1"], ["KEY", ""]]);
     expect(isLocalLiveKit("ws://localhost:7880")).toBe(true);
     expect(isLocalLiveKit("ws://127.0.0.1:7880")).toBe(true);
     expect(isLocalLiveKit(cloud)).toBe(false);
