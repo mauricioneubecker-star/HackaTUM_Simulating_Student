@@ -168,7 +168,7 @@ describe("buildBrainMessages: stable prefix", () => {
   });
 
   it(`stays within ${BRAIN_PREFIX_MAX_CHARS} characters for every case and persona`, () => {
-    expect(BRAIN_PREFIX_MAX_CHARS).toBe(11_000);
+    expect(BRAIN_PREFIX_MAX_CHARS).toBe(11_100);
     for (const c of CASES) {
       for (const p of c.personas) expect(prefixOf(c, p.id).length).toBeLessThanOrEqual(BRAIN_PREFIX_MAX_CHARS);
     }
@@ -496,11 +496,41 @@ describe("buildBrainMessages: tail", () => {
   it("#115: lists the not yet voiced ICE items with type, reveal mode and gate; released ones drop out", () => {
     const input = downplayerTurn4();
     const ice = disclosureLines(input).find((l) => l.startsWith("Not yet voiced ICE"))!;
-    expect(ice).toContain("I-concern concern (reveal rapport, gate rapport>=0.6)");
-    expect(ice).toContain("I-expect expectation (reveal specific_question)");
+    expect(ice).toMatch(/I-concern concern \(topics [^;]+; reveal rapport; gate (open|not yet)\)/);
+    expect(ice).not.toContain("rapport>="); // the numeric gate is on the Gates line only (#121)
+    expect(ice).toMatch(/I-expect expectation \(topics [^;]+; reveal specific_question\)/);
     expect(ice).not.toContain("I-idea"); // already voiced in this fixture
     expect(split(buildBrainMessages(input)).tail).toContain(ice);
     expect(split(buildBrainMessages(input)).prefix).toContain("Not yet voiced ICE line");
+  });
+
+  it("#121: leaves spontaneous ICE items out of the line after turn 1, keeps them on turn 1", () => {
+    const c = structuredClone(ANGINA);
+    const persona = c.personas.find((p) => p.id === "P-downplayer")!;
+    persona.ice.find((i) => i.id === "I-expect")!.reveal = "spontaneous";
+    const line = (turn: number): string | undefined =>
+      disclosureLines({ ...brainInput(c, "P-downplayer"), turn }).find((l) => l.startsWith("Not yet voiced ICE"));
+    expect(line(1)).toContain("I-expect");
+    expect(line(2)).not.toContain("I-expect");
+  });
+
+  it("#121: repeat rule is per persona style; deflection and ICE rules and appraisal shape", () => {
+    const rule = (style: string): string => {
+      const c = structuredClone(ANGINA);
+      c.personas.find((p) => p.id === "P-worrier")!.personality.behaviour.style = style as never;
+      return prefixOf(c, "P-worrier");
+    };
+    for (const st of ["anxious", "verbose"]) {
+      expect(rule(st)).toContain("direction intent neutral (after many repeats: worry, re-explain, never curt)");
+      expect(rule(st)).not.toContain("irritated after many repeats");
+    }
+    expect(rule("impatient")).toContain("direction intent neutral (irritated after many repeats)");
+    const prefix = prefixOf(ANGINA, "P-worrier");
+    expect(prefix).toContain("The deflection topic must also be in analysis.topics. A symptom from Pertinent negatives takes no deflection and no release; the patient simply denies it.");
+    expect(prefix).toContain("I- ids go only in iceReleases (a string list), never in releases.");
+    expect(prefix).toContain("Write reason always last.");
+    expect(prefix).not.toContain('"reason":"<few words>"');
+    expect(prefix).toContain('"appraisal":{"deltas":{"<key>":<-0.2..0.2>}},"reason":"<at most 12 words>"}');
   });
 
   it("#91 R3: a gated hidden fact shows its own gate; a malformed one shows closed", () => {
