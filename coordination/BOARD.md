@@ -26,3 +26,4 @@ T-S9 | todo | — | UI shell: case select → conversation → report | area:ui 
 T-S10 | todo | — | Avatar spike, prepare decision OD-6 | area:avatar | files: spikes/avatar/
 T-S11 | todo | — | Ask Avelios mentors: pitch length, live vs. video, weight of evaluation, other APIs allowed? Write answers to DECISIONS.md | area:demo | files: coordination/DECISIONS.md
 T-S12 | todo | — | Record backup demo video (before Sun 29 Nov, 10:00) | area:demo | files: —
+T-CM1 | doing | @clemens 2026-11-28 03:30 | Prototype plan: split conversational-layer prototype into 4 build tasks, shared interfaces (packages/shared), test cases, contracts §2–§5 | area:infra | files: packages/shared/, cases/, docs/build/, coordination/CONTRACTS.md
