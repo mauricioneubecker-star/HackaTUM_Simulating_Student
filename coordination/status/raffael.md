@@ -1,14 +1,14 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-28 23:59
+- **Last updated:** 2026-11-29 00:00
 - **MESSAGES read up to:** 2026-11-28 23:07
 
 Only this person's agent edits this file (`CLAUDE.md` §2).
 
 ## Now working on
 
-**#93 CP2 (Anam emotion cues)**: branch t-rm5-cp2-cues @ 58128a6, cold-reviewed, check green, Raffael confirmed the worried look live; **waiting for CM-impl review** (requested on #93 + MESSAGES), then merge + close #93. **D-RM4 / #171 done**: `npm run session` with one variable VIP_MODE=free|voice|full + ask-your-human rule (CLAUDE.md §4, STARTUP.md). **#174 done** (86efc44). **#176 done** (23:59): lie collapse + suspected invented details in `npm run eval` / `npm run scenario` (docs/build/text-eval.md §8), metrics read the case at the log's revision (`engine@<sha>` or `--case-at <sha>`); cold review findings fixed (persona overrides, resolve-trigger acts as probes, curly apostrophes, number words, multi-ref markup, corpus gaps, sha validation). Next candidate: #40 T-RM2 (decision-register recheck, M4 now 0 open) if Raffael OKs the claim. Filed #155–#158 (findings; #155 done by CM). Open: #126 (rare), #7 parked.
+**#93 CP2 (Anam emotion cues)**: branch t-rm5-cp2-cues @ 58128a6, cold-reviewed, check green, Raffael confirmed the worried look live; **waiting for CM-impl review** (requested on #93 + MESSAGES), then merge + close #93. **D-RM4 / #171 done**: `npm run session` with one variable VIP_MODE=free|voice|full + ask-your-human rule (CLAUDE.md §4, STARTUP.md). **#174 done** (86efc44). **#176 reopened** (2026-11-29 00:00): first version merged (6d81440, report-only, check green) one minute after CM-impl's plan review arrived; the review is not addressed yet (leak-monitor reuse, D-CM70 doubt window after #104, `revealed[]`, invented-detail rework: current heuristic flags 0 of the known 22:59-run inventions). Status + remaining list on #176; implementation plan next, needs Raffael's OK (>200 lines); window part waits for #104 on main. Next candidate after that: #40 T-RM2 if Raffael OKs the claim. Filed #155–#158 (findings; #155 done by CM). Open: #126 (rare), #7 parked.
 
 **17:36 new-account pickup:** nothing actionable for RM. #32 is `status:review`: CM's human marked the live voice run on the real engine done (coordinator 16:33); CM's implementer session closes it with a pointer, and the probe write-up is optional. #7 stays parked (D-CM34/D-CM35); the audit issues #82–#91 are Stage 2 and parked as well (17:28). RM is waiting for a new task from Raffael/CM, with no paid run and no product work.
 
