@@ -38,3 +38,4 @@
 {"date":"2026-11-28 19:41","who":"MN","issue":"#75 #92","what":"auto: agent session 228c19c4","model":"gpt-5.4-mini","key":"228c19c4-2b78-426e-9dea-c48bb49c711b|gpt-5.4-mini","inputTokens":1414,"cachedTokens":0,"outputTokens":67}
 {"date":"2026-11-28 19:41","who":"MN","issue":"#75 #92","what":"auto: agent session 228c19c4","model":"gpt-4o-transcribe","key":"228c19c4-2b78-426e-9dea-c48bb49c711b|gpt-4o-transcribe","audioMinutes":0.04466666666666667}
 {"date":"2026-11-28 19:44","who":"MN","issue":"#75 #92","what":"voice listen check TTS (not auto-logged with per-sentence TTS): 7 replies, 629 chars, ~0.7 audio min x $0.015/min (estimate)","model":"gpt-4o-mini-tts","inputTokens":0,"cachedTokens":0,"outputTokens":0,"usd":0.011,"note":"estimate"}
+{"date":"2026-11-28 19:41","who":"CM","issue":"114","what":"auto: scenario run scenario","model":"gpt-5.4-mini","key":"scenario-9bceb324|gpt-5.4-mini","inputTokens":721546,"cachedTokens":96768,"outputTokens":16349}
