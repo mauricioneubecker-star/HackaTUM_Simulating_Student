@@ -68,6 +68,19 @@ describe("fillers (#85)", () => {
     expect(bank.next()).toBeUndefined(); // 0.9 >= rate: this turn gets no sound
   });
 
+  it("rotates: none of the last three sounds comes back while others are ready", async () => {
+    const bank = new FillerBank(["A", "B", "C", "D", "E"], { rate: 1, random: () => 0 });
+    await bank.prepare(fakeTts().tts);
+    const picked = Array.from({ length: 10 }, () => bank.next()!.text);
+    for (let i = 3; i < picked.length; i++) expect(picked.slice(i - 3, i)).not.toContain(picked[i]);
+  });
+
+  it("every style has at least five sounds and the default rate is below one half", async () => {
+    const { FILLER_RATE } = await import("../src/pipelines/cascade/fillers.js");
+    for (const list of Object.values(FILLER_PHRASES)) expect(list.length).toBeGreaterThanOrEqual(5);
+    expect(FILLER_RATE).toBeLessThan(0.5);
+  });
+
   it("a single sound may repeat (no choice)", async () => {
     const bank = new FillerBank(["Hm."], { rate: 1, random: () => 0 });
     await bank.prepare(fakeTts().tts);

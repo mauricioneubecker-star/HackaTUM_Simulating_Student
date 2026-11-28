@@ -11,17 +11,19 @@ import type { AudioFrame } from "@livekit/rtc-node";
 
 /** Thinking sounds per persona style; each style keeps its character (anxious rushes in, stoic barely grunts). */
 export const FILLER_PHRASES: Readonly<Record<string, readonly string[]>> = {
-  anxious: ["Oh—", "Um…", "Oh, um…"],
-  stoic_minimiser: ["Mm.", "Hm."],
-  verbose: ["Oh, well…", "Ah, now…", "Hmm, let me think…"],
-  impatient: ["Hm.", "Right…"],
-  withdrawn: ["Mm…", "Um…"],
-  distrustful: ["Hm.", "Well…"],
+  anxious: ["Oh—", "Um…", "Oh, um…", "Oh gosh, um…", "Well, I— um…", "Hmm, let me think…", "Oh dear…"],
+  stoic_minimiser: ["Mm.", "Hm.", "Well…", "Hmm, let's see.", "Uh…"],
+  verbose: ["Oh, well…", "Ah, now…", "Hmm, let me think…", "Oh, now that you ask…", "Well, you know…", "Ooh, let me see…"],
+  impatient: ["Hm.", "Right…", "Uh, look…", "Well…", "Mm, okay…"],
+  withdrawn: ["Mm…", "Um…", "Hmm…", "I… um…", "Well…"],
+  distrustful: ["Hm.", "Well…", "Hmm. Why…", "Uh…", "Mm, let me think."],
 };
 /** Fallback for a style without its own list. */
-export const DEFAULT_FILLERS: readonly string[] = ["Hmm…", "Um…"];
-/** Share of turns that get a sound (every turn would become a tic). */
-export const FILLER_RATE = 0.7;
+export const DEFAULT_FILLERS: readonly string[] = ["Hmm…", "Um…", "Well…", "Let me think…"];
+/** Share of turns that get a sound (every turn would become a tic; Mauricio: "only now and then"). */
+export const FILLER_RATE = 0.45;
+/** A sound used in the last this-many turns with a sound is not picked again (when there is a choice). */
+export const FILLER_NO_REPEAT = 3;
 /** Appended to the persona's base TTS instructions when the sounds are synthesised. */
 export const FILLER_INSTRUCTIONS =
   "This is only a brief, quiet thinking sound before an answer, not a sentence: soft, natural, trailing off.";
@@ -56,7 +58,7 @@ export interface FillerClip {
 /** Synthesises the sounds once and hands one out per turn. */
 export class FillerBank {
   private readonly clips = new Map<string, AudioFrame[]>();
-  private last: string | undefined;
+  private readonly recent: string[] = [];
 
   /**
    * @param phrases The persona's sounds.
@@ -90,16 +92,19 @@ export class FillerBank {
   }
 
   /**
-   * The sound for this turn, if any: skipped on ~(1 - rate) of turns, never the same sound twice in a row (when there
-   * is a choice).
+   * The sound for this turn, if any: skipped on ~(1 - rate) of turns; none of the last FILLER_NO_REPEAT sounds again
+   * (as far as the bank has other sounds ready).
    * @returns A clip or undefined.
    */
   next(): FillerClip | undefined {
     const random = this.opts.random ?? Math.random;
     if (this.clips.size === 0 || random() >= (this.opts.rate ?? FILLER_RATE)) return undefined;
-    const choices = [...this.clips.keys()].filter((p) => p !== this.last || this.clips.size === 1);
+    const all = [...this.clips.keys()];
+    const fresh = all.filter((p) => !this.recent.includes(p));
+    const choices = fresh.length ? fresh : all.filter((p) => p !== this.recent.at(-1) || all.length === 1);
     const text = choices[Math.min(choices.length - 1, Math.floor(random() * choices.length))]!;
-    this.last = text;
+    this.recent.push(text);
+    if (this.recent.length > FILLER_NO_REPEAT) this.recent.shift();
     return { text, frames: this.clips.get(text)! };
   }
 }
