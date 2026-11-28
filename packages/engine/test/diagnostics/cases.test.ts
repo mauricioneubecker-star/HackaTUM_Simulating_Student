@@ -121,13 +121,14 @@ describe("images of the demo cases (#133, D-LM4)", () => {
     }
   });
 
-  it.each(CASE_IDS)("%s: every imageBankId names a bank image of the entry's modality and region; the case stays unreviewed", (caseId) => {
+  it.each(CASE_IDS)("%s: every imageBankId names a bank image of the entry's modality and region; the case is AI-reviewed (D-CM67, #170)", (caseId) => {
     const c = loadRepoCase(caseId);
     for (const img of c.medical.diagnostics.imaging ?? []) {
       if (img.imageBankId === undefined) continue;
       const bank = imageBankEntry(img.imageBankId);
       expect([bank?.modality, bank?.region], img.imageBankId).toEqual([img.modality, img.region]);
     }
-    expect(c.review).toBe("unreviewed");
+    expect(c.review).toBe("reviewed");
+    expect((c as { meta?: { reviewedBy?: string } }).meta?.reviewedBy).toBe("AI agent review (Claude Opus 5.5, 2026-11-28, #170)");
   });
 });

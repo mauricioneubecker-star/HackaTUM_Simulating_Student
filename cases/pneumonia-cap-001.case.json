@@ -1,7 +1,8 @@
 {
   "caseId": "pneumonia-cap-001",
   "schemaVersion": "0.2",
-  "review": "unreviewed",
+  "review": "reviewed",
+  "meta": { "reviewedBy": "AI agent review (Claude Opus 5.5, 2026-11-28, #170)" },
   "medical": {
     "scenario": {
       "setting": "ED",
