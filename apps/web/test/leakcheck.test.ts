@@ -4,7 +4,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { casePatterns, checkBundle, checkStudentInjection, FIXED_PATTERNS, loadPatterns, scan } from "../scripts/leakcheck.js";
+import {
+  casePatterns,
+  checkBundle,
+  checkStudentInjection,
+  checkUnorderedResult,
+  FIXED_PATTERNS,
+  loadPatterns,
+  MIN_TRUTH_CHARS,
+  scan,
+} from "../scripts/leakcheck.js";
 
 const CASES_DIR = fileURLToPath(new URL("../../../cases", import.meta.url));
 const CASE = {
@@ -78,5 +87,44 @@ describe("T-CM38 (#67): case file panel", () => {
 
   it("a student-mode injection of case_debug and of turn_debug with the #49 source / events / guard fields is dropped", () => {
     expect(checkStudentInjection()).toBe(false);
+  });
+});
+
+describe("#78: diagnostic results", () => {
+  const RESULT_CASE = {
+    medical: {
+      diagnostics: {
+        labs: [{ name: "Sodium", value: 139, unit: "mmol/L", ref: "135-145" }],
+        ecg: { record: "PTB-XL:x", report: "Planted tracing: sinus rhythm 61/min" },
+        imaging: [{ modality: "xray", report: "Planted film: clear lung fields", impression: "Planted: no consolidation" }],
+      },
+    },
+    other: { report: "short" },
+  };
+  const resultPatterns = casePatterns([RESULT_CASE]).filter((p) => p.label === "diagnostic result");
+
+  it("casePatterns makes patterns for strings under report and impression of at least MIN_TRUTH_CHARS", () => {
+    expect(resultPatterns).toHaveLength(3);
+    expect("short".length).toBeLessThan(MIN_TRUTH_CHARS);
+    expect(loadPatterns(CASES_DIR).filter((p) => p.label === "diagnostic result").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it.each([
+    "const r='Planted tracing: sinus rhythm 61/min'",
+    "x={findings:`planted film: clear lung fields`}",
+    "Planted: no consolidation",
+  ])("finds planted result text %s", (text) => {
+    expect(scan([["bundle.js", text]], resultPatterns).map((h) => h.label)).toEqual(["diagnostic result"]);
+  });
+
+  it.each(["Order X-ray", "Image not available in this case.", "Not available in this case.", "Findings", "Impression"])(
+    "passes the UI words %s",
+    (text) => {
+      expect(scan([["bundle.js", text]], [...FIXED_PATTERNS, ...resultPatterns])).toEqual([]);
+    },
+  );
+
+  it("checkUnorderedResult() returns false with the fixed reducer", () => {
+    expect(checkUnorderedResult()).toBe(false);
   });
 });

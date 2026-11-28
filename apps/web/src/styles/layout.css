@@ -147,11 +147,15 @@ body {
   min-height: 0;
 }
 
+/* scrolls when its parts (door note, figure, orders and their results, tutor block) need more than the panel */
 .encounter__side {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
 }
 
 .encounter__interview {

@@ -7,8 +7,14 @@
 import { StrictMode } from "react";
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CreateSessionResponse, HealthResponse, TextTurnEvent } from "@vip/shared";
-import { FIXTURE_CASES, FIXTURE_TEXT_OPEN_TURN, FIXTURE_VOICE_TURN } from "@vip/shared/testing";
+import type { CreateSessionResponse, DiagnosticMethod, HealthResponse, TextTurnEvent } from "@vip/shared";
+import {
+  FIXTURE_CASES,
+  FIXTURE_DIAGNOSTIC_EVENT,
+  FIXTURE_DIAGNOSTIC_RESULTS,
+  FIXTURE_TEXT_OPEN_TURN,
+  FIXTURE_VOICE_TURN,
+} from "@vip/shared/testing";
 import { App } from "../src/App.js";
 import { ApiRequestError, type ApiClient } from "../src/api/client.js";
 import { useSessionController } from "../src/state/useSessionController.js";
@@ -145,6 +151,7 @@ function fakeApi(overrides: Partial<ApiClient> = {}, health: HealthResponse = HE
     endSession: vi.fn(async () => {}),
     setSessionDebug: vi.fn(async (_id: string, debug: boolean) => ({ debug })),
     getScore: vi.fn(async () => ({ pending: true as const })),
+    order: vi.fn(async (_id: string, method: DiagnosticMethod) => FIXTURE_DIAGNOSTIC_RESULTS[method]),
     ...overrides,
   };
 }
@@ -594,7 +601,57 @@ describe("S1.8 end flows and typed input", () => {
   });
 });
 
+describe("diagnostic orders in a call (#78)", () => {
+  it("order sends vip.control {type:order,method}; a published diagnostic_result shows, an unsolicited one does not", async () => {
+    const { api, fakes } = await setup();
+    await joinCall(() => fakes[0]!);
+    await room(() => fakes[0]!.setAttrs(AGENT, { "lk.agent.state": "speaking" }));
+    // Unsolicited: nothing was ordered yet.
+    await room(() => fakes[0]!.stream(STATE, AGENT, [JSON.stringify(FIXTURE_DIAGNOSTIC_EVENT)]));
+    expect(document.querySelectorAll(".orders__result")).toHaveLength(0);
+
+    // Allowed while the patient speaks.
+    const button = screen.getByRole("button", { name: "Order X-ray" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    await click(button);
+    expect(fakes[0]!.sent).toContainEqual({ topic: "vip.control", text: JSON.stringify({ type: "order", method: "xray" }) });
+    expect(api.order).not.toHaveBeenCalled();
+    expect(document.querySelectorAll(".orders__result")).toHaveLength(0);
+    await room(() => fakes[0]!.stream(STATE, AGENT, [JSON.stringify(FIXTURE_DIAGNOSTIC_EVENT)]));
+    const xray = screen.getByRole("region", { name: "X-ray result" });
+    expect(xray.textContent).toContain(FIXTURE_DIAGNOSTIC_RESULTS.xray.report!.findings);
+    expect(screen.getByRole("heading", { name: "Patient Interview" })).toBeTruthy();
+  });
+});
+
 describe("useSessionController (voice)", () => {
+  it("no order is sent while the call ends", async () => {
+    const api = fakeApi();
+    const fakes: FakeRoom[] = [];
+    const createVoiceTransport = () => {
+      const fake = createFakeRoom(STUDENT);
+      fakes.push(fake);
+      holdDisconnect(fake);
+      return createLiveKitTransport({ createRoom: () => fake.room, warn: vi.fn() });
+    };
+    const { result } = renderHook(() => useSessionController(api, { createVoiceTransport }));
+    await settle();
+    act(() => result.current.start("angina-stable-001", "P-downplayer", "voice"));
+    await settle();
+    await room(() => fakes[0]!.join(AGENT, { "lk.agent.state": "listening" }));
+    expect(result.current.state.phase).toBe("active");
+    act(() => result.current.end());
+    await settle();
+    let sent = true;
+    act(() => {
+      sent = result.current.order("labs");
+    });
+    await settle();
+    expect(sent).toBe(false);
+    expect(fakes[0]!.sent.filter((m) => m.text.includes('"order"'))).toEqual([]);
+    expect(result.current.state.ordered).toEqual({});
+  });
+
   it("switchToText while the call ends is ignored: no text session is created or left running", async () => {
     const api = fakeApi();
     const fakes: FakeRoom[] = [];

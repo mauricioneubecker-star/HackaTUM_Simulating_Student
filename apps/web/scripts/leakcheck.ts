@@ -5,6 +5,8 @@
  * Patterns are precise on purpose (a minified bundle is full of short tokens like `I-e`):
  * - the exact fact / ICE ids of every case file (`F-alcohol`, `I-idea`) as whole tokens,
  * - every fact's clinical `truth` text (>= 10 chars),
+ * - every diagnostic result text of the cases (OD-10, #78: strings under `report` / `impression`, >= 10 chars): results
+ *   reach the student only as the answer to an order, never in the bundle,
  * - the word `truth` on its own ("untruth" is a UI word and passes),
  * - the persona style marker `stoic_minimiser`, and OpenAI-style keys (`sk-…`).
  *
@@ -12,13 +14,14 @@
  *   lazy chunk `CaseFilePanel-*.js` only (never in the main bundle); ids and truth texts stay forbidden everywhere.
  * - `checkStudentInjection()`: a student-mode session must drop an injected `case_debug` event, and an injected
  *   `turn_debug` with the #49 trail fields (`source`, `events`, `flags`, `blocked`; §2 0.3.9).
+ * - `checkUnorderedResult()` (#78): the client must not keep a diagnostic result nobody ordered.
  *
  * Usage: tsx scripts/leakcheck.ts [distDir] [casesDir]  (defaults: dist, ../../cases)
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { CaseDebug, VipStateEvent } from "@vip/shared";
+import type { CaseDebug, DiagnosticResult, VipStateEvent } from "@vip/shared";
 import { createInitialState, sessionReducer, type State } from "../src/state/session.js";
 
 /** One forbidden pattern and what it guards. */
@@ -54,38 +57,47 @@ function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+/** Keys whose string values are diagnostic result texts (ECG / imaging `report`, imaging `impression`; #78). */
+const RESULT_KEYS: ReadonlySet<string> = new Set(["report", "impression"]);
+
 /**
- * Collect fact / ICE ids and clinical truths from parsed case JSON (any depth, so persona overrides count too).
+ * Collect fact / ICE ids, clinical truths and diagnostic result texts from parsed case JSON (any depth, so persona
+ * overrides count too).
  * @param node Parsed JSON value.
  * @param ids Sink for `F-` / `I-` ids.
  * @param truths Sink for `truth` strings.
+ * @param results Sink for result texts (`report` / `impression` strings).
  * @returns Nothing.
  */
-function collect(node: unknown, ids: Set<string>, truths: Set<string>): void {
+function collect(node: unknown, ids: Set<string>, truths: Set<string>, results: Set<string>): void {
   if (Array.isArray(node)) {
-    for (const x of node) collect(x, ids, truths);
+    for (const x of node) collect(x, ids, truths, results);
     return;
   }
   if (!node || typeof node !== "object") return;
   for (const [key, value] of Object.entries(node)) {
     if (key === "id" && typeof value === "string" && /^[FI]-/.test(value)) ids.add(value);
     else if (key === "truth" && typeof value === "string" && value.trim().length >= MIN_TRUTH_CHARS) truths.add(value.trim());
-    else collect(value, ids, truths);
+    else if (RESULT_KEYS.has(key) && typeof value === "string" && value.trim().length >= MIN_TRUTH_CHARS) {
+      results.add(value.trim());
+    } else collect(value, ids, truths, results);
   }
 }
 
 /**
  * Build the case-derived patterns from parsed case files.
  * @param cases Parsed `*.case.json` contents.
- * @returns One pattern per id (whole token, not followed by `-` or a word char) and per truth text.
+ * @returns One pattern per id (whole token, not followed by `-` or a word char), per truth text and per result text.
  */
 export function casePatterns(cases: readonly unknown[]): LeakPattern[] {
   const ids = new Set<string>();
   const truths = new Set<string>();
-  for (const c of cases) collect(c, ids, truths);
+  const results = new Set<string>();
+  for (const c of cases) collect(c, ids, truths, results);
   return [
     ...[...ids].sort().map((id) => ({ label: `case id ${id}`, re: new RegExp(`(?<![\\w-])${escapeRe(id)}(?![\\w-])`) })),
     ...[...truths].sort().map((t) => ({ label: "clinical truth", re: new RegExp(escapeRe(t), "i") })),
+    ...[...results].sort().map((t) => ({ label: "diagnostic result", re: new RegExp(escapeRe(t), "i") })),
   ];
 }
 
@@ -189,12 +201,42 @@ export function checkStudentInjection(): boolean {
   return afterCase.caseDebug !== null || afterTurn.debugEvents.length > 0 || JSON.stringify(afterTurn).includes("inject-");
 }
 
+/**
+ * Feed a diagnostic result nobody ordered into an active student-mode session, once as a `diagnostic_result` state
+ * event (SSE / voice) and once as an `order_result` action, and report whether either was stored (#78).
+ * @returns True if the reducer stored a result (a leak), false if both were dropped.
+ */
+export function checkUnorderedResult(): boolean {
+  const result: DiagnosticResult = {
+    method: "xray",
+    available: true,
+    report: { findings: "inject-findings", impression: "inject-impression" },
+  };
+  const base = createInitialState(false);
+  const student: State = {
+    ...base,
+    phase: "active",
+    session: { sessionId: "s", caseId: "c", personaId: "P-x", personaName: "n", doorNote: "", setting: "GP", mode: "text", debug: false },
+  };
+  const afterEvent = sessionReducer(student, {
+    type: "turn_event",
+    event: { type: "state", event: { type: "diagnostic_result", result } },
+  });
+  const afterAction = sessionReducer(student, { type: "order_result", result });
+  return (
+    Object.keys(afterEvent.results).length > 0 ||
+    Object.keys(afterAction.results).length > 0 ||
+    JSON.stringify([afterEvent, afterAction]).includes("inject-")
+  );
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const here = fileURLToPath(new URL(".", import.meta.url));
   const distDir = resolve(process.argv[2] ?? join(here, "..", "dist"));
   const casesDir = resolve(process.argv[3] ?? join(here, "..", "..", "..", "cases"));
   const hits = checkBundle(distDir, casesDir);
   if (checkStudentInjection()) hits.push({ file: "state/session.ts", label: "case_debug / turn_debug stored in student mode", match: "case_debug|turn_debug" });
+  if (checkUnorderedResult()) hits.push({ file: "state/session.ts", label: "diagnostic result stored without an order", match: "diagnostic_result|order_result" });
   for (const h of hits) console.error(`${h.file}: ${h.label}: ${h.match}`);
   if (hits.length) {
     console.error(`leakcheck: FAILED (${hits.length} hit${hits.length === 1 ? "" : "s"})`);

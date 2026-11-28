@@ -7,8 +7,13 @@ import { StrictMode } from "react";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { HealthResponse, TextTurnEvent } from "@vip/shared";
-import { FIXTURE_CASES, FIXTURE_TEXT_OPEN_TURN, FIXTURE_TEXT_STUDENT_TURN } from "@vip/shared/testing";
+import type { DiagnosticMethod, DiagnosticResult, HealthResponse, TextTurnEvent } from "@vip/shared";
+import {
+  FIXTURE_CASES,
+  FIXTURE_DIAGNOSTIC_RESULTS,
+  FIXTURE_TEXT_OPEN_TURN,
+  FIXTURE_TEXT_STUDENT_TURN,
+} from "@vip/shared/testing";
 import { App } from "../src/App.js";
 import { ApiRequestError, type ApiClient } from "../src/api/client.js";
 import { createLiveKitTransport } from "../src/voice/livekitTransport.js";
@@ -59,6 +64,7 @@ function fakeApi(overrides: Partial<ApiClient> = {}, health: HealthResponse = HE
     endSession: vi.fn(async () => {}),
     setSessionDebug: vi.fn(async (_id: string, debug: boolean) => ({ debug })),
     getScore: vi.fn(async () => ({ pending: true as const })),
+    order: vi.fn(async (_id: string, method: DiagnosticMethod) => FIXTURE_DIAGNOSTIC_RESULTS[method]),
     ...overrides,
   };
 }
@@ -523,5 +529,155 @@ describe("App", () => {
     await screen.findByRole("alert");
     expect(vi.mocked(api.createSession).mock.calls.map((c) => c[0].mode)).toEqual(["voice", "voice"]);
     expect(api.endSession).not.toHaveBeenCalled();
+  });
+  describe("diagnostic orders (#78)", () => {
+    it("order shows the result, keeps it after the next turn, and is allowed while a turn runs", async () => {
+      let finish: (() => void) | undefined;
+      const api = fakeApi({
+        streamTurn: vi.fn(async (_id, req, onEvent, signal) => {
+          if (req.kind === "open") return replay(FIXTURE_TEXT_OPEN_TURN, onEvent, signal);
+          await new Promise<void>((resolve) => (finish = resolve));
+          return replay(FIXTURE_TEXT_STUDENT_TURN, onEvent, signal);
+        }),
+      });
+      await renderApp(api);
+      await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
+      await screen.findByText(OPENER);
+      expect(document.querySelectorAll(".orders__result")).toHaveLength(0);
+
+      await userEvent.click(screen.getByRole("button", { name: "Order X-ray" }));
+      const xray = await screen.findByRole("region", { name: "X-ray result" });
+      expect(xray.textContent).toContain(FIXTURE_DIAGNOSTIC_RESULTS.xray.report!.findings);
+      expect(api.order).toHaveBeenCalledWith("fixture-session", "xray");
+
+      // A running turn does not block an order, and the order does not touch the turn.
+      await ask("Do you smoke?");
+      expect(sendButton().disabled).toBe(true);
+      await userEvent.click(screen.getByRole("button", { name: "Order blood count" }));
+      expect(await screen.findByRole("region", { name: "Fixture panel result" })).toBeTruthy();
+      expect(sendButton().disabled).toBe(true);
+      await act(async () => finish?.());
+      await screen.findByText("Now and then.");
+      expect(screen.getByRole("region", { name: "X-ray result" })).toBeTruthy();
+      expect(screen.getByRole("region", { name: "Fixture panel result" })).toBeTruthy();
+      expect(api.streamTurn).toHaveBeenCalledTimes(2);
+
+      // The end screen does not show results; New session starts without them.
+      await userEvent.click(screen.getByRole("button", { name: "End Session" }));
+      await screen.findByRole("heading", { name: "Session ended" });
+      expect(document.querySelectorAll(".orders__result")).toHaveLength(0);
+      await userEvent.click(screen.getByRole("button", { name: /new session/i }));
+      await userEvent.click(await screen.findByRole("button", { name: /start interview/i }));
+      await screen.findByText(OPENER);
+      expect(document.querySelectorAll(".orders__result")).toHaveLength(0);
+    });
+
+    it("an unsolicited diagnostic_result event in a turn is not shown", async () => {
+      const unsolicited: TextTurnEvent = {
+        type: "state",
+        event: { type: "diagnostic_result", result: FIXTURE_DIAGNOSTIC_RESULTS.ecg },
+      };
+      const api = fakeApi({
+        streamTurn: vi.fn(async (_id, req, onEvent, signal) =>
+          replay(req.kind === "open" ? [...FIXTURE_TEXT_OPEN_TURN, unsolicited] : FIXTURE_TEXT_STUDENT_TURN, onEvent, signal),
+        ),
+      });
+      await renderApp(api);
+      await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
+      await screen.findByText(OPENER);
+      expect(document.querySelectorAll(".orders__result")).toHaveLength(0);
+      expect(document.body.textContent).not.toContain(FIXTURE_DIAGNOSTIC_RESULTS.ecg.report!.findings);
+    });
+
+    it("an order failure shows a notice and the interview goes on", async () => {
+      const api = fakeApi({
+        order: vi.fn(async () => {
+          throw new ApiRequestError(500, "internal", "internal");
+        }),
+      });
+      await renderApp(api);
+      await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
+      await screen.findByText(OPENER);
+      await userEvent.click(screen.getByRole("button", { name: "Order ECG" }));
+      expect((await screen.findByRole("status")).textContent).toBe("The order could not be sent. Please try again.");
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(document.querySelectorAll(".orders__result")).toHaveLength(0);
+      await ask("Do you smoke?");
+      expect(await screen.findByText("Now and then.")).toBeTruthy();
+    });
+
+    it("a 409 session_ended answer to an order ends the encounter like a turn would", async () => {
+      const api = fakeApi({
+        order: vi.fn(async () => {
+          throw new ApiRequestError(409, "session_ended", "session_ended");
+        }),
+      });
+      await renderApp(api);
+      await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
+      await screen.findByText(OPENER);
+      await userEvent.click(screen.getByRole("button", { name: "Order ECG" }));
+      await screen.findByRole("heading", { name: "Session ended" });
+      expect(screen.queryByText("The order could not be sent. Please try again.")).toBeNull();
+    });
+
+    it("ordering the same method twice while the first is pending shows one section and no notice", async () => {
+      const pending: Array<{ resolve(): void; reject(): void }> = [];
+      const api = fakeApi({
+        order: vi.fn(
+          (_id: string, method: DiagnosticMethod) =>
+            new Promise<DiagnosticResult>((resolve, reject) =>
+              pending.push({
+                resolve: () => resolve(FIXTURE_DIAGNOSTIC_RESULTS[method]),
+                reject: () => reject(new ApiRequestError(500, "internal", "internal")),
+              }),
+            ),
+        ),
+      });
+      await renderApp(api);
+      await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
+      await screen.findByText(OPENER);
+      await userEvent.click(screen.getByRole("button", { name: "Order X-ray" }));
+      await userEvent.click(screen.getByRole("button", { name: "Order X-ray" }));
+      expect(api.order).toHaveBeenCalledTimes(2);
+      expect(document.querySelectorAll(".orders__result")).toHaveLength(0);
+      await act(async () => pending[0]!.resolve());
+      await act(async () => pending[1]!.resolve());
+      expect(screen.getAllByRole("region", { name: "X-ray result" })).toHaveLength(1);
+      expect(screen.queryByRole("status")).toBeNull();
+
+      // First fails, second answers: the result shows and the failure notice is gone.
+      await userEvent.click(screen.getByRole("button", { name: "Order ECG" }));
+      await userEvent.click(screen.getByRole("button", { name: "Order ECG" }));
+      await act(async () => pending[2]!.reject());
+      expect((await screen.findByRole("status")).textContent).toBe("The order could not be sent. Please try again.");
+      await act(async () => pending[3]!.resolve());
+      expect(screen.getAllByRole("region", { name: "ECG result" })).toHaveLength(1);
+      expect(screen.queryByRole("status")).toBeNull();
+    });
+
+    it("a late answer to an order of an earlier encounter never shows in the next one", async () => {
+      const pending: Array<(result: DiagnosticResult) => void> = [];
+      const api = fakeApi({
+        order: vi.fn(() => new Promise<DiagnosticResult>((resolve) => pending.push(resolve))),
+      });
+      await renderApp(api);
+      await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
+      await screen.findByText(OPENER);
+      await userEvent.click(screen.getByRole("button", { name: "Order X-ray" }));
+      await userEvent.click(screen.getByRole("button", { name: "End Session" }));
+      await userEvent.click(await screen.findByRole("button", { name: /new session/i }));
+      await userEvent.click(await screen.findByRole("button", { name: /start interview/i }));
+      await screen.findByText(OPENER);
+      await userEvent.click(screen.getByRole("button", { name: "Order X-ray" }));
+      expect(pending).toHaveLength(2);
+
+      const old: DiagnosticResult = { method: "xray", available: true, report: { findings: "Old encounter findings." } };
+      await act(async () => pending[0]!(old));
+      expect(document.querySelectorAll(".orders__result")).toHaveLength(0);
+      expect(document.body.textContent).not.toContain("Old encounter findings.");
+      await act(async () => pending[1]!(FIXTURE_DIAGNOSTIC_RESULTS.xray));
+      const xray = screen.getByRole("region", { name: "X-ray result" });
+      expect(xray.textContent).toContain(FIXTURE_DIAGNOSTIC_RESULTS.xray.report!.findings);
+    });
   });
 });

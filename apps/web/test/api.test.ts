@@ -4,7 +4,7 @@
  * mapping. No network: fetch is injected. jsdom because @microsoft/fetch-event-source uses document/window.
  */
 import { describe, expect, it, vi } from "vitest";
-import { FIXTURE_CASES, FIXTURE_TEXT_OPEN_TURN } from "@vip/shared/testing";
+import { FIXTURE_CASES, FIXTURE_DIAGNOSTIC_RESULTS, FIXTURE_TEXT_OPEN_TURN } from "@vip/shared/testing";
 import type { TextTurnEvent } from "@vip/shared";
 import { ApiRequestError, createApiClient } from "../src/api/client.js";
 
@@ -159,6 +159,57 @@ describe("createSession / endSession", () => {
   it("endSession rejects on a non-2xx answer", async () => {
     const fetch = fakeFetch(JSON.stringify({ error: "session_not_found" }), { status: 404, headers: JSON_HEADERS });
     await expect(createApiClient(fetch).endSession("s1")).rejects.toMatchObject({ code: "session_not_found" });
+  });
+});
+
+describe("order (OD-10, #78)", () => {
+  it("order posts {method} to /sessions/:id/order and returns the result", async () => {
+    const fetch = fakeFetch(JSON.stringify({ result: FIXTURE_DIAGNOSTIC_RESULTS.labs }), { status: 200, headers: JSON_HEADERS });
+    const result = await createApiClient(fetch).order("s 1", "labs");
+    expect(result).toEqual(FIXTURE_DIAGNOSTIC_RESULTS.labs);
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(String(url)).toBe("/api/sessions/s%201/order");
+    expect(init?.method).toBe("POST");
+    expect(new Headers(init?.headers).get("content-type")).toBe("application/json");
+    expect(JSON.parse(String(init?.body))).toEqual({ method: "labs" });
+  });
+
+  it("a lab row with abnormal: true comes back without it", async () => {
+    const result = {
+      method: "labs",
+      available: true,
+      labs: [{ name: "Sodium", value: 150, unit: "mmol/L", ref: "135-145", abnormal: true }],
+    };
+    const fetch = fakeFetch(JSON.stringify({ result }), { status: 200, headers: JSON_HEADERS });
+    const got = await createApiClient(fetch).order("s1", "labs");
+    expect(got.labs).toEqual([{ name: "Sodium", value: 150, unit: "mmol/L", ref: "135-145" }]);
+    expect(JSON.stringify(got)).not.toContain("abnormal");
+  });
+
+  it("malformed labs, a missing result or a non-JSON body throws ApiRequestError", async () => {
+    for (const body of [
+      JSON.stringify({ result: { method: "labs", available: true, labs: "high" } }),
+      JSON.stringify({}),
+      JSON.stringify(null),
+      "not json",
+    ]) {
+      const fetch = fakeFetch(body, { status: 200, headers: JSON_HEADERS });
+      const error = await createApiClient(fetch).order("s1", "labs").catch((e: unknown) => e);
+      expect(error, body).toBeInstanceOf(ApiRequestError);
+      expect(error).toMatchObject({ status: 200, message: "Unexpected response from the server" });
+    }
+  });
+
+  it("400 / 404 / 409 become ApiRequestError with code", async () => {
+    for (const [status, code] of [
+      [400, "invalid_body"],
+      [400, "not_a_text_session"],
+      [404, "session_not_found"],
+      [409, "session_ended"],
+    ] as const) {
+      const fetch = fakeFetch(JSON.stringify({ error: code }), { status, headers: JSON_HEADERS });
+      await expect(createApiClient(fetch).order("s1", "xray")).rejects.toMatchObject({ status, code });
+    }
   });
 });
 

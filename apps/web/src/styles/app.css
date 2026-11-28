@@ -995,6 +995,205 @@
   }
 }
 
+/* diagnostic orders in the body panel (OD-10, #78): buttons, then the collapsible "Ordered diagnostics" group with one
+   collapsible card per result (the newest opens, the others close). Nothing in the
+   side panel gives way to them: the body figure has a fixed height (so it never jumps when a result arrives), the
+   tutor block keeps its own height, and the side panel scrolls instead (layout.css).
+   Lab values are plain text: no colour, weight or marker may ever single out a value. */
+.orders {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* The figure's height depends only on the viewport, never on what follows it (results, tutor block). */
+.encounter__side > .body-view {
+  flex: none;
+  height: clamp(200px, calc(100vh - 420px), 560px);
+}
+
+/* tutor view: a smaller figure leaves room for the tutor block (it keeps its height and scrolls on its own) */
+.encounter__side:has(> .tutor-block) > .body-view {
+  height: clamp(170px, calc(100vh - 560px), 320px);
+}
+
+.encounter__side > .tutor-block {
+  flex-shrink: 0;
+}
+
+.orders__results {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.orders__title {
+  flex: none;
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.orders__buttons {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.orders__button {
+  flex: 1 1 auto;
+  padding: 6px 10px;
+  font-size: var(--text-sm);
+}
+
+.orders__result {
+  flex: none;
+  padding: 10px 8px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-control);
+  background: var(--c-card);
+}
+
+.orders__result-title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+/* disclosure buttons: the "Ordered diagnostics" group and each result card. Plain text row with a chevron that
+   points right when closed and down when open. */
+.orders__toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.orders__toggle::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 3px 0 2px;
+  border-right: 2px solid var(--c-ink-3);
+  border-bottom: 2px solid var(--c-ink-3);
+  transform: rotate(-45deg);
+  transition: transform 120ms ease;
+}
+
+.orders__toggle[aria-expanded="true"]::before {
+  transform: rotate(45deg) translate(-1px, -1px);
+}
+
+.orders__toggle:focus-visible {
+  outline: 2px solid var(--c-accent, currentColor);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.orders__toggle--group {
+  margin-top: 2px;
+  color: var(--c-ink-2, inherit);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.orders__results[hidden],
+.orders__result-body[hidden] {
+  display: none;
+}
+
+.orders__result-body {
+  margin-top: 6px;
+}
+
+/* safety net for very long values: the table scrolls sideways inside its card, never the page */
+.orders__labs-wrap {
+  overflow-x: auto;
+}
+
+.orders__labs {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.orders__labs th,
+.orders__labs td {
+  padding: 3px 4px 3px 0;
+  border-bottom: 1px solid var(--c-line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.orders__labs th:last-child,
+.orders__labs td:last-child {
+  padding-right: 0;
+}
+
+.orders__labs td:nth-child(2),
+.orders__labs td:nth-child(3) {
+  white-space: nowrap;
+}
+
+.orders__labs th {
+  color: var(--c-ink-3);
+  font-weight: var(--weight-semibold);
+}
+
+.orders__labs td {
+  color: var(--c-ink);
+}
+
+.orders__labs tr:last-child td {
+  border-bottom: none;
+}
+
+.orders__report {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.orders__report dt {
+  margin-top: 4px;
+  color: var(--c-ink-3);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.orders__report dt:first-child {
+  margin-top: 0;
+}
+
+.orders__report dd {
+  margin: 2px 0 0;
+  color: var(--c-ink);
+}
+
+.orders__note {
+  margin: 6px 0 0;
+  color: var(--c-ink-3);
+  font-size: var(--text-sm);
+}
+
+.orders__result-body > .orders__note:first-child {
+  margin-top: 0;
+}
+
 /* notice above the composer (does not stop the interview) */
 .notice {
   margin: 0 0 8px;

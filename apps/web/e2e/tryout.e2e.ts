@@ -12,6 +12,9 @@
  * scripted text session whose SSE bodies are built from literal events in the fixtures' order; its first
  * student turn also carries a `patient_body` event (CONTRACTS §2 0.3.5), so the pain marker is checked.
  * Without it the spec runs against a running server (it must run with ENGINE=fake, the default is real since D-CM46) and only checks reply shapes.
+ * The diagnostic orders steps (T-LM3, #78) mock POST /api/sessions/:id/order in both modes, so the layout checks see
+ * the same fixture text everywhere; "orders: real route" runs only against a real server and checks the server route
+ * and the case data (#77, #79).
  */
 import { fileURLToPath } from "node:url";
 import { expect, test as base, type APIRequestContext, type Locator, type Page } from "@playwright/test";
@@ -20,10 +23,12 @@ import type {
   CaseSummary,
   CreateSessionRequest,
   HealthResponse,
+  OrderRequest,
   QuestionTopic,
   TextTurnEvent,
   TextTurnRequest,
 } from "@vip/shared";
+import { FIXTURE_DIAGNOSTIC_RESULTS } from "@vip/shared/testing";
 
 const CHECKPOINT = process.env.UI_LOOP_CHECKPOINT ?? "S1.3";
 const CYCLE = process.env.UI_LOOP_CYCLE ?? "1";
@@ -249,6 +254,20 @@ async function mockSession(page: Page): Promise<void> {
     return route.fulfill({ status: 200, headers: { "content-type": "text/event-stream" }, body });
   });
   await page.route("**/api/sessions/*/end", (route) => route.fulfill({ json: {} }));
+}
+
+/**
+ * Answer diagnostic orders in the browser with the shared fixture results (T-LM3, #78).
+ * @param page The page.
+ * @returns Promise resolved once the route is installed.
+ */
+async function mockOrders(page: Page): Promise<void> {
+  await page.route("**/api/sessions/*/order", (route) => {
+    const { method } = route.request().postDataJSON() as OrderRequest;
+    const result = FIXTURE_DIAGNOSTIC_RESULTS[method];
+    if (!result) return route.fulfill({ status: 400, json: { error: "invalid_body" } });
+    return route.fulfill({ json: { result } });
+  });
 }
 
 /**
@@ -687,6 +706,142 @@ test.describe("text interview (S1.4)", () => {
     await shoot(page, "text-student-3-followup");
 
     await endInterview(page, "text-student");
+  });
+
+  /**
+   * Fail unless the top of a result card shows inside the side panel (the panel scrolls, the card may be taller).
+   * @param page The page.
+   * @param card The result card.
+   * @returns Promise resolved after the check.
+   */
+  async function expectCardTopShown(page: Page, card: Locator): Promise<void> {
+    const c = await card.boundingBox();
+    const s = await page.locator(".encounter__side").boundingBox();
+    expect(c && s, "card and side panel rendered").toBeTruthy();
+    if (!c || !s) return;
+    expect(c.y, "card top below the panel top").toBeGreaterThanOrEqual(s.y - 1);
+    expect(c.y + 40, "card title inside the panel").toBeLessThanOrEqual(s.y + s.height);
+  }
+
+  /**
+   * Height of an element in px.
+   * @param page The page.
+   * @param selector CSS selector.
+   * @returns The height.
+   */
+  async function heightOf(page: Page, selector: string): Promise<number> {
+    return (await page.locator(selector).boundingBox())?.height ?? 0;
+  }
+
+  test("orders (T-LM3)", async ({ page, request }) => {
+    await prepare(page, request, false);
+    await mockOrders(page);
+    await startInterview(page, false);
+    const orders = page.getByRole("region", { name: "Diagnostics" });
+    const result = (name: string) => orders.getByRole("region", { name: `${name} result` });
+
+    // a) Before any order: four enabled buttons, no result, everything fits without scrolling.
+    for (const name of ["Order X-ray", "Order MRI", "Order blood count", "Order ECG"]) {
+      await expect(orders.getByRole("button", { name })).toBeEnabled();
+    }
+    await expect(orders.locator(".orders__result")).toHaveCount(0);
+    await checkEncounterLayout(page);
+    await expectInside(orders, page.locator(".encounter__side"));
+    const figure = await heightOf(page, ".body-view");
+    expect(figure, "body figure has room").toBeGreaterThanOrEqual(200);
+    await shoot(page, "orders-a-before");
+
+    // b) Blood count: a plain four-column table, nothing marks a value.
+    await orders.getByRole("button", { name: "Order blood count" }).click();
+    const labs = result("Fixture panel");
+    const table = labs.getByRole("table");
+    await expect(table).toBeVisible();
+    await expect(table.getByRole("columnheader")).toHaveText(["Name", "Value", "Unit", "Reference"]);
+    await expect(table.getByRole("row")).toHaveCount(1 + FIXTURE_DIAGNOSTIC_RESULTS.labs.labs!.length);
+    await expect(table.locator("tbody [class], tbody [style], tbody strong, tbody svg")).toHaveCount(0);
+    await expect(labs).not.toContainText(/abnormal/i);
+    await expectNoHorizontalOverflow(page, [".panel", ".orders", ".orders__result"]);
+    await expectCardTopShown(page, labs);
+    // The figure keeps its size when results arrive.
+    expect(await heightOf(page, ".body-view")).toBeCloseTo(figure, 0);
+    await shoot(page, "orders-b-labs");
+
+    // c) X-ray: findings, impression and the image placeholder.
+    const xrayReport = FIXTURE_DIAGNOSTIC_RESULTS.xray.report!;
+    await orders.getByRole("button", { name: "Order X-ray" }).click();
+    const xray = result("X-ray");
+    await expect(xray).toContainText(xrayReport.findings);
+    await expect(xray).toContainText(xrayReport.impression!);
+    await expect(xray).toContainText("Image not available in this case.");
+    await expectCardTopShown(page, xray);
+    await shoot(page, "orders-c-xray");
+
+    // d) MRI: the case defines none.
+    await orders.getByRole("button", { name: "Order MRI" }).click();
+    await expect(result("MRI")).toContainText("Not available in this case.");
+    await expectCardTopShown(page, result("MRI"));
+    await shoot(page, "orders-d-mri");
+
+    // e) ECG: findings only.
+    await orders.getByRole("button", { name: "Order ECG" }).click();
+    await expect(result("ECG")).toContainText(FIXTURE_DIAGNOSTIC_RESULTS.ecg.report!.findings);
+    await expectCardTopShown(page, result("ECG"));
+    await shoot(page, "orders-e-ecg");
+
+    // f) All four stay after one more question; the side panel scrolls, the page does not, the figure kept its size.
+    await ask(page, QUESTIONS[0], 2);
+    await expect(orders.locator(".orders__result")).toHaveCount(4);
+    await checkEncounterLayout(page);
+    await expectNoTutorData(page);
+    await expectNoHorizontalOverflow(page, [".panel", ".orders", ".orders__result"]);
+    expect(await heightOf(page, ".body-view")).toBeCloseTo(figure, 0);
+    await page.locator(".encounter__side").evaluate((el) => (el.scrollTop = 0));
+    await expect(page.getByRole("heading", { name: "Patient information" })).toBeInViewport();
+    await shoot(page, "orders-f-all");
+  });
+
+  test("orders: real route and case data (T-LM3)", async ({ page, request }) => {
+    test.skip(MOCK_API, "needs the real server route (#77) and the case data (#79)");
+    await prepare(page, request, false);
+    await startInterview(page, false);
+    const orders = page.getByRole("region", { name: "Diagnostics" });
+    for (const name of ["Order blood count", "Order X-ray", "Order MRI", "Order ECG"]) {
+      await orders.getByRole("button", { name }).click();
+    }
+    await expect(orders.locator(".orders__result")).toHaveCount(4);
+    await expect(orders.getByRole("button", { name: "Ordered diagnostics (4)" })).toBeVisible();
+    // Every demo case defines all four results (D-CM45): real text, never the fixture and never "not available".
+    await expect(orders).not.toContainText("Fixture");
+    await expect(orders).not.toContainText("Not available in this case.");
+    const labs = orders.locator('.orders__result[data-method="labs"]');
+    await expect(labs.getByRole("columnheader", { includeHidden: true })).toHaveText(["Name", "Value", "Unit", "Reference"]);
+    expect(await labs.locator("tbody tr").count()).toBeGreaterThanOrEqual(3);
+    for (const method of ["xray", "mri", "ecg"]) {
+      await expect(orders.locator(`.orders__result[data-method="${method}"] dd`).first()).toHaveText(/\S{3,}/);
+    }
+    await expectNoTutorData(page);
+    await shoot(page, "orders-real-all");
+  });
+
+  test("orders in the tutor view (T-LM3)", async ({ page, request }) => {
+    await prepare(page, request, true);
+    await mockOrders(page);
+    await startInterview(page, true);
+    const orders = page.getByRole("region", { name: "Diagnostics" });
+    for (const name of ["Order X-ray", "Order MRI", "Order blood count", "Order ECG"]) {
+      await orders.getByRole("button", { name }).click();
+    }
+    await expect(orders.locator(".orders__result")).toHaveCount(4);
+    // The tutor block is never squeezed by the orders: it shows its content up to its own cap (and at least 180 px
+    // of it when it has that much); the side panel scrolls instead.
+    const tutor = await page.locator(".tutor-block").evaluate((el) => ({ shown: el.clientHeight, content: el.scrollHeight }));
+    expect(tutor.shown).toBeGreaterThanOrEqual(Math.min(tutor.content, 180) - 1);
+    await checkEncounterLayout(page);
+    await expectNoHorizontalOverflow(page, [".panel", ".orders", ".orders__result", ".tutor-block"]);
+    await shoot(page, "orders-tutor-all");
+    await page.locator(".tutor-block").scrollIntoViewIfNeeded();
+    await expect(page.getByRole("region", { name: /revealed so far/i })).toBeInViewport();
+    await shoot(page, "orders-tutor-all-scrolled");
   });
 
   test("tutor view", async ({ page, request }) => {

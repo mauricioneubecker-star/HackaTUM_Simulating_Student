@@ -33,7 +33,7 @@ export interface AppProps {
  */
 export function App({ api, voice }: AppProps) {
   const controller = useSessionController(api, voice);
-  const { state, start, send, end, newSession, setDebug, setSessionDebug, setMode, setPipeline, toggleMic, switchToText, retry } =
+  const { state, start, send, order, end, newSession, setDebug, setSessionDebug, setMode, setPipeline, toggleMic, switchToText, retry } =
     controller;
   const { phase, session } = state;
   const offer = voiceOffer(state.health);
@@ -75,6 +75,7 @@ export function App({ api, voice }: AppProps) {
       <Encounter
         state={state}
         onSend={send}
+        onOrder={order}
         onEnd={end}
         onDebugChange={setSessionDebug}
         onToggleMic={toggleMic}

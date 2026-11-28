@@ -4,7 +4,16 @@
  * returns `undefined` and is logged once per kind. Only the discriminant and the fields the UI
  * reads are checked; extra fields pass through unchanged.
  */
-import type { BodyPoint, BodyRegion, EmotionLabel, TextTurnEvent, VipStateEvent } from "@vip/shared";
+import type {
+  BodyPoint,
+  BodyRegion,
+  DiagnosticMethod,
+  DiagnosticResult,
+  EmotionLabel,
+  LabValue,
+  TextTurnEvent,
+  VipStateEvent,
+} from "@vip/shared";
 
 /** Sink for parser warnings; `key` identifies the kind of problem (used to log each kind once). */
 export type WarnFn = (key: string, detail?: unknown) => void;
@@ -47,6 +56,18 @@ export const BODY_REGIONS = [
 // Compile-time check: BodyRegion has no member missing from BODY_REGIONS.
 const BODY_REGIONS_COMPLETE: [Exclude<BodyRegion, (typeof BODY_REGIONS)[number]>] extends [never] ? true : false = true;
 void BODY_REGIONS_COMPLETE;
+
+/**
+ * Every DiagnosticMethod of @vip/shared (case.ts `DIAGNOSTIC_METHODS`), as a local runtime list in the order the
+ * order menu shows them (OD-10, #78).
+ */
+export const ORDER_METHODS = ["xray", "mri", "labs", "ecg"] as const satisfies readonly DiagnosticMethod[];
+
+// Compile-time check: DiagnosticMethod has no member missing from ORDER_METHODS.
+const ORDER_METHODS_COMPLETE: [Exclude<DiagnosticMethod, (typeof ORDER_METHODS)[number]>] extends [never]
+  ? true
+  : false = true;
+void ORDER_METHODS_COMPLETE;
 
 /**
  * Wrap a warning sink so each key is forwarded only once.
@@ -192,6 +213,55 @@ function toBodyEvent(value: Json, warn: WarnFn): VipStateEvent | undefined {
 }
 
 /**
+ * Copy one lab row field by field (`name`, `value`, `unit`, `ref`), so no extra key (e.g. an abnormal marker) passes.
+ * @param value One entry of `labs`.
+ * @returns The row, or undefined if a field is missing or has the wrong type.
+ */
+function toLabValue(value: unknown): LabValue | undefined {
+  if (!isObject(value)) return undefined;
+  const { name, value: v, unit, ref } = value;
+  if (typeof name !== "string" || typeof unit !== "string" || typeof ref !== "string") return undefined;
+  if (typeof v !== "string" && !(typeof v === "number" && Number.isFinite(v))) return undefined;
+  return { name, value: v, unit, ref };
+}
+
+/**
+ * Validate one diagnostic result (§2 0.3.10 `diagnostic_result.result`, §4 0.2.3 `OrderResponse.result`) and copy it
+ * field by field: only `method`, `available`, `title`, `labs` rows (name, value, unit, ref) and `report`
+ * (findings, impression) are kept, so nothing that could mark a value as abnormal reaches the UI.
+ * @param value The parsed result.
+ * @param warn Warning sink (default: console.warn once per key).
+ * @returns A new result object, or undefined (warned) if the method is unknown or a field is malformed.
+ */
+export function toDiagnosticResult(value: unknown, warn: WarnFn = defaultWarn): DiagnosticResult | undefined {
+  const invalid = (): undefined => {
+    warn("invalid_diagnostic_result", value);
+    return undefined;
+  };
+  if (!isObject(value)) return invalid();
+  const { method, available, title, labs, report } = value;
+  if (!(ORDER_METHODS as readonly unknown[]).includes(method) || typeof available !== "boolean") return invalid();
+  const result: DiagnosticResult = { method: method as DiagnosticMethod, available };
+  if (title !== undefined) {
+    if (typeof title !== "string") return invalid();
+    result.title = title;
+  }
+  if (labs !== undefined) {
+    if (!Array.isArray(labs)) return invalid();
+    const rows = labs.map(toLabValue);
+    if (rows.some((r) => r === undefined)) return invalid();
+    result.labs = rows as LabValue[];
+  }
+  if (report !== undefined) {
+    if (!isObject(report) || typeof report.findings !== "string") return invalid();
+    if (report.impression !== undefined && typeof report.impression !== "string") return invalid();
+    result.report = { findings: report.findings };
+    if (typeof report.impression === "string") result.report.impression = report.impression;
+  }
+  return result;
+}
+
+/**
  * Validate a parsed `VipStateEvent` (voice: one `vip.state` message; text: the `event` of a `state` SSE event).
  * A `patient_emotion` with an unknown label is dropped (the face keeps its last state); its intensity is clamped to 0..1.
  * @param value Parsed JSON value.
@@ -227,6 +297,10 @@ export function toStateEvent(value: unknown, warn: WarnFn = defaultWarn): VipSta
       return isCaseDebug(value.case) ? (value as VipStateEvent) : invalid();
     case "patient_body":
       return toBodyEvent(value, warn);
+    case "diagnostic_result": {
+      const result = toDiagnosticResult(value.result, warn);
+      return result === undefined ? undefined : { type: "diagnostic_result", result };
+    }
     case "session_ended":
       return hasFields(value, { reason: "string" }) ? (value as VipStateEvent) : invalid();
     case "error":

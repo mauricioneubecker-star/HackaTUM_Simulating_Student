@@ -1,6 +1,6 @@
 /**
  * HTTP client for the server API (CONTRACTS §4, base path /api; Vite proxies it in dev).
- * Health, cases, text sessions and the turn stream (SSE over POST). Every non-2xx answer becomes
+ * Health, cases, text sessions, the turn stream (SSE over POST) and diagnostic orders. Every non-2xx answer becomes
  * an ApiRequestError; the turn stream never retries on its own.
  */
 import { fetchEventSource } from "@microsoft/fetch-event-source";
@@ -9,13 +9,16 @@ import type {
   CaseSummary,
   CreateSessionRequest,
   CreateSessionResponse,
+  DiagnosticMethod,
+  DiagnosticResult,
   HealthResponse,
+  OrderRequest,
   ScoreCardResponse,
   SetDebugResponse,
   TextTurnEvent,
   TextTurnRequest,
 } from "@vip/shared";
-import { parseTextTurnEvent } from "../protocol/parse.js";
+import { parseTextTurnEvent, toDiagnosticResult } from "../protocol/parse.js";
 
 /** A failed API request. `status` 0 = the server was not reached at all. */
 export class ApiRequestError extends Error {
@@ -61,6 +64,11 @@ export interface ApiClient {
   setSessionDebug(sessionId: string, debug: boolean): Promise<SetDebugResponse>;
   /** GET /api/sessions/:id/score (#119): the score card, or `{ pending: true }` while the log has no turns yet. */
   getScore(sessionId: string, signal?: AbortSignal): Promise<ScoreCardResponse>;
+  /**
+   * POST /api/sessions/:id/order (text mode, OD-10): the case's fixed result for one diagnostic method, copied field
+   * by field by the lenient parser. Rejects with ApiRequestError on a non-2xx answer or a malformed result.
+   */
+  order(sessionId: string, method: DiagnosticMethod): Promise<DiagnosticResult>;
 }
 
 const JSON_POST = { "content-type": "application/json", accept: "application/json" };
@@ -219,6 +227,15 @@ export function createApiClient(fetchImpl?: typeof fetch, base = "/api"): ApiCli
     async endSession(sessionId) {
       const response = await postJson(`/sessions/${encodeURIComponent(sessionId)}/end`, "{}");
       await response.body?.cancel().catch(() => undefined);
+    },
+
+    async order(sessionId, method) {
+      const req: OrderRequest = { method };
+      const response = await postJson(`/sessions/${encodeURIComponent(sessionId)}/order`, JSON.stringify(req));
+      const body = (await response.json().catch(() => null)) as { result?: unknown } | null;
+      const result = body === null || typeof body !== "object" ? undefined : toDiagnosticResult(body.result);
+      if (!result) throw new ApiRequestError(response.status, "Unexpected response from the server");
+      return result;
     },
   };
 }

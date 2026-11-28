@@ -8,12 +8,21 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import type { Room } from "livekit-client";
-import type { PersonaId, SessionMode, TextTurnRequest, VipStateEvent, VoicePipeline } from "@vip/shared";
+import type { DiagnosticMethod, PersonaId, SessionMode, TextTurnRequest, VipStateEvent, VoicePipeline } from "@vip/shared";
 import { ApiRequestError, type ApiClient } from "../api/client.js";
 import { createLazyTransport } from "../voice/lazyTransport.js";
 import type { AvatarVideo, VoiceTransport, VoiceTransportEvent, VoiceTransportFactory } from "../voice/transport.js";
 import { loadDebugPref, saveDebugPref } from "./prefs.js";
-import { canSend, createInitialState, effectiveDebug, isDebugAllowed, sessionReducer, type Action, type State } from "./session.js";
+import {
+  canSend,
+  createInitialState,
+  effectiveDebug,
+  isDebugAllowed,
+  NOTICE_ORDER_FAILED,
+  sessionReducer,
+  type Action,
+  type State,
+} from "./session.js";
 
 export interface SessionController {
   state: State;
@@ -24,6 +33,11 @@ export interface SessionController {
   start(caseId: string, personaId: PersonaId, mode?: SessionMode): void;
   /** Send the student's message; returns false (nothing sent) while a turn is open or no session runs. */
   send(text: string): boolean;
+  /**
+   * Order a diagnostic (OD-10): text mode over POST /order, voice mode over `vip.control`. Allowed while the patient
+   * answers; returns false (nothing sent) unless the encounter is active.
+   */
+  order(method: DiagnosticMethod): boolean;
   /** End the interview: stops a running turn or leaves the call, and tells the server (text). */
   end(): void;
   /** Leave the end screen or an error for the picker. */
@@ -476,6 +490,40 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
     [runTurn],
   );
 
+  const order = useCallback(
+    (method: DiagnosticMethod): boolean => {
+      if (stateRef.current.phase !== "active") return false;
+      const run = voiceRef.current;
+      if (run) {
+        // The result comes back as a vip.state diagnostic_result; during the End handshake nothing is sent.
+        if (run.ending) return false;
+        dispatch({ type: "order_sent", method });
+        run.transport.sendControl({ type: "order", method }).catch((error: unknown) => {
+          console.warn("[vip] sending the order failed", error);
+          if (voiceRef.current === run) dispatch({ type: "notice", message: NOTICE_ORDER_FAILED });
+        });
+        return true;
+      }
+      const sessionId = sessionIdRef.current;
+      if (!sessionId) return false;
+      const epoch = epochRef.current;
+      dispatch({ type: "order_sent", method });
+      // A running turn does not block an order; the result never touches the turn.
+      api
+        .order(sessionId, method)
+        .then((result) => epoch === epochRef.current && dispatch({ type: "order_result", result }))
+        .catch((error: unknown) => {
+          console.warn("[vip] the order failed", error);
+          if (epoch !== epochRef.current) return;
+          // The encounter has ended on the server: the same path as a turn that gets session_ended.
+          if (error instanceof ApiRequestError && error.code === "session_ended") dispatch(failedAction(error));
+          else dispatch({ type: "notice", message: NOTICE_ORDER_FAILED });
+        });
+      return true;
+    },
+    [api],
+  );
+
   /**
    * End click in a voice call: send `end_session` on `vip.control`, wait up to `endWaitMs` for the
    * agent's `session_ended` (or the room closing), leave the room, show the end screen. A failed send
@@ -633,6 +681,7 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
     state,
     start,
     send,
+    order,
     end,
     newSession,
     setDebug,

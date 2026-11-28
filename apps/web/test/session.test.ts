@@ -2,17 +2,19 @@
 import { describe, expect, it } from "vitest";
 import {
   FIXTURE_CASES,
+  FIXTURE_DIAGNOSTIC_RESULTS,
   FIXTURE_TEXT_OPEN_TURN,
   FIXTURE_TEXT_STUDENT_TURN,
   FIXTURE_VOICE_TURN,
 } from "@vip/shared/testing";
-import type { CaseDebug, HealthResponse, TextTurnEvent } from "@vip/shared";
+import type { CaseDebug, DiagnosticResult, HealthResponse, TextTurnEvent } from "@vip/shared";
 import {
   canSend,
   createInitialState,
   effectiveDebug,
   isDebugAllowed,
   isPatientSpeaking,
+  NOTICE_ORDER_FAILED,
   revealedSoFar,
   sessionReducer,
   toActivity,
@@ -683,6 +685,115 @@ describe("sessionReducer (voice encounter)", () => {
       { type: "end_requested" },
     ]);
     expect(state.transcript[0]?.final).toBe(true);
+  });
+});
+
+describe("sessionReducer (diagnostic orders, #78)", () => {
+  const XRAY = FIXTURE_DIAGNOSTIC_RESULTS.xray;
+  const LABS = FIXTURE_DIAGNOSTIC_RESULTS.labs;
+
+  /**
+   * A `diagnostic_result` state event wrapped as a turn event (SSE or voice).
+   * @param result The result.
+   * @returns The action.
+   */
+  function resultEvent(result = XRAY): Action {
+    return { type: "turn_event", event: { type: "state", event: { type: "diagnostic_result", result } } };
+  }
+
+  it("results and ordered are empty at start, after Start and after New session", () => {
+    expect(createInitialState(false)).toMatchObject({ results: {}, ordered: {} });
+    expect(opened()).toMatchObject({ results: {}, ordered: {} });
+    let state = run(opened(), [{ type: "order_sent", method: "xray" }, resultEvent()]);
+    expect(state.results.xray).toEqual(XRAY);
+    state = sessionReducer(state, { type: "new_session" });
+    expect(state).toMatchObject({ results: {}, ordered: {} });
+    // A new Start (here Retry after an error; the voice → text switch takes the same path) clears them too.
+    state = run(opened(), [
+      { type: "order_sent", method: "xray" },
+      { type: "order_result", result: XRAY },
+      { type: "failed", message: "boom" },
+      { type: "start_requested", caseId: "angina-stable-001", personaId: "P-downplayer", mode: "text" },
+    ]);
+    expect(state.phase).toBe("connecting");
+    expect(state).toMatchObject({ results: {}, ordered: {} });
+  });
+
+  it("diagnostic_result without order_sent is dropped (student and tutor mode)", () => {
+    for (const debug of [false, true]) {
+      const before = opened(debug);
+      const after = run(before, [resultEvent(), { type: "order_result", result: LABS }]);
+      expect(after.results).toEqual({});
+      // Ordering another method does not let this one through.
+      const other = run(before, [{ type: "order_sent", method: "ecg" }, resultEvent(), { type: "order_result", result: LABS }]);
+      expect(other.results).toEqual({});
+    }
+  });
+
+  it("order_sent then diagnostic_result or order_result is stored", () => {
+    const state = run(opened(), [
+      { type: "order_sent", method: "xray" },
+      resultEvent(),
+      { type: "order_sent", method: "labs" },
+      { type: "order_result", result: LABS },
+    ]);
+    expect(state.results).toEqual({ xray: XRAY, labs: LABS });
+    expect(state.ordered).toEqual({ xray: true, labs: true });
+  });
+
+  it("order_sent twice returns the same state", () => {
+    const once = sessionReducer(opened(), { type: "order_sent", method: "xray" });
+    expect(sessionReducer(once, { type: "order_sent", method: "xray" })).toBe(once);
+  });
+
+  it("the latest result for an ordered method wins (ordered is not consumed)", () => {
+    const other: DiagnosticResult = { method: "xray", available: true, report: { findings: "Second report." } };
+    const state = run(opened(), [{ type: "order_sent", method: "xray" }, resultEvent(), resultEvent(other)]);
+    expect(state.results).toEqual({ xray: other });
+  });
+
+  it("a stored result clears the order-failed notice, but no other notice", () => {
+    const failed = run(opened(), [
+      { type: "order_sent", method: "xray" },
+      { type: "notice", message: NOTICE_ORDER_FAILED },
+      resultEvent(),
+    ]);
+    expect(failed.notice).toBeNull();
+    const other = run(opened(), [
+      { type: "order_sent", method: "xray" },
+      { type: "notice", message: "Your message could not be sent. Please try again." },
+      { type: "order_result", result: XRAY },
+    ]);
+    expect(other.notice).toBe("Your message could not be sent. Please try again.");
+  });
+
+  it("order_sent and order_result are ignored outside live phases", () => {
+    const ended = run(opened(), [{ type: "order_sent", method: "xray" }, { type: "end_requested" }, { type: "end_done" }]);
+    expect(ended.phase).toBe("ended");
+    expect(sessionReducer(ended, { type: "order_result", result: XRAY })).toBe(ended);
+    expect(sessionReducer(ended, { type: "order_sent", method: "labs" })).toBe(ended);
+    const ending = run(opened(), [{ type: "order_sent", method: "xray" }, { type: "end_requested" }]);
+    expect(sessionReducer(ending, { type: "order_result", result: XRAY })).toBe(ending);
+    const idle = createInitialState(false);
+    expect(sessionReducer(idle, { type: "order_sent", method: "xray" })).toBe(idle);
+  });
+
+  it("an order_result does not change phase, activity or the open turn", () => {
+    const thinking = run(opened(), [{ type: "student_sent", text: "Do you smoke?" }, { type: "order_sent", method: "labs" }]);
+    const after = sessionReducer(thinking, { type: "order_result", result: LABS });
+    expect(after).toMatchObject({ phase: thinking.phase, activity: thinking.activity, turnOpen: true });
+    expect(after.transcript).toBe(thinking.transcript);
+  });
+
+  it("results survive later turn events", () => {
+    const state = run(opened(), [
+      { type: "order_sent", method: "xray" },
+      { type: "order_result", result: XRAY },
+      { type: "student_sent", text: "Do you smoke?" },
+      ...events(FIXTURE_TEXT_STUDENT_TURN),
+      { type: "turn_closed" },
+    ]);
+    expect(state.results).toEqual({ xray: XRAY });
   });
 });
 

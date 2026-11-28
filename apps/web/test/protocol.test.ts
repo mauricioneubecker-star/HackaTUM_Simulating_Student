@@ -4,6 +4,8 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import {
+  FIXTURE_DIAGNOSTIC_EVENT,
+  FIXTURE_DIAGNOSTIC_RESULTS,
   FIXTURE_PATIENT_BODY,
   FIXTURE_TEXT_OPEN_TURN,
   FIXTURE_TEXT_STUDENT_TURN,
@@ -12,9 +14,11 @@ import {
 import {
   BODY_REGIONS,
   EMOTION_LABELS,
+  ORDER_METHODS,
   createWarnOnce,
   parseStateEvent,
   parseTextTurnEvent,
+  toDiagnosticResult,
   toStateEvent,
 } from "../src/protocol/parse.js";
 
@@ -147,5 +151,91 @@ describe("parseStateEvent / toStateEvent", () => {
     expect([...EMOTION_LABELS].sort()).toEqual(
       ["anxious", "calm", "embarrassed", "guarded", "in_pain", "irritated", "relieved", "sad"],
     );
+  });
+});
+
+describe("diagnostic results (OD-10, #78)", () => {
+  it("diagnostic_result: valid labs / report / unavailable results pass unchanged", () => {
+    for (const result of Object.values(FIXTURE_DIAGNOSTIC_RESULTS)) {
+      const warn = vi.fn();
+      expect(toDiagnosticResult(result, warn)).toEqual(result);
+      expect(parseStateEvent(JSON.stringify({ type: "diagnostic_result", result }), warn)).toEqual({
+        type: "diagnostic_result",
+        result,
+      });
+      expect(warn).not.toHaveBeenCalled();
+    }
+    expect(parseStateEvent(JSON.stringify(FIXTURE_DIAGNOSTIC_EVENT), vi.fn())).toEqual(FIXTURE_DIAGNOSTIC_EVENT);
+  });
+
+  it("arrives inside a text-mode state event too", () => {
+    const event = { type: "state", event: FIXTURE_DIAGNOSTIC_EVENT };
+    expect(parseTextTurnEvent(JSON.stringify(event), vi.fn())).toEqual(event);
+  });
+
+  it("lab rows keep only name, value, unit, ref (an extra abnormal or flag key is dropped)", () => {
+    const warn = vi.fn();
+    const result = toDiagnosticResult(
+      {
+        method: "labs",
+        available: true,
+        title: "Panel",
+        severity: "high",
+        labs: [
+          { name: "Sodium", value: 150, unit: "mmol/L", ref: "135-145", abnormal: true, flag: "H" },
+          { name: "Dipstick", value: "negative", unit: "", ref: "negative" },
+        ],
+      },
+      warn,
+    );
+    expect(result).toEqual({
+      method: "labs",
+      available: true,
+      title: "Panel",
+      labs: [
+        { name: "Sodium", value: 150, unit: "mmol/L", ref: "135-145" },
+        { name: "Dipstick", value: "negative", unit: "", ref: "negative" },
+      ],
+    });
+    expect(Object.keys(result!.labs![0]!)).toEqual(["name", "value", "unit", "ref"]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("report keeps only findings and impression", () => {
+    const result = toDiagnosticResult(
+      { method: "xray", available: true, report: { findings: "F", impression: "I", grade: "bad" } },
+      vi.fn(),
+    );
+    expect(result).toEqual({ method: "xray", available: true, report: { findings: "F", impression: "I" } });
+  });
+
+  it("unknown method, missing available, non-array labs, bad rows or report: undefined plus a warn", () => {
+    const bad: unknown[] = [
+      null,
+      "labs",
+      { method: "ct", available: true },
+      { method: "labs" },
+      { method: "labs", available: "yes" },
+      { method: "labs", available: true, labs: "Sodium 139" },
+      { method: "labs", available: true, labs: [{ name: "Sodium", value: 139, unit: "mmol/L" }] },
+      { method: "labs", available: true, labs: [{ name: "Sodium", value: { v: 1 }, unit: "mmol/L", ref: "x" }] },
+      { method: "labs", available: true, title: 3 },
+      { method: "xray", available: true, report: "text" },
+      { method: "xray", available: true, report: { impression: "x" } },
+      { method: "xray", available: true, report: { findings: "x", impression: 2 } },
+    ];
+    for (const value of bad) {
+      const warn = vi.fn();
+      expect(toDiagnosticResult(value, warn), JSON.stringify(value)).toBeUndefined();
+      expect(warn).toHaveBeenCalled();
+    }
+    const warn = vi.fn();
+    expect(parseStateEvent(JSON.stringify({ type: "diagnostic_result", result: { method: "ct" } }), warn)).toBeUndefined();
+    expect(parseStateEvent(JSON.stringify({ type: "diagnostic_result" }), warn)).toBeUndefined();
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it("knows the four diagnostic methods of the shared case schema", () => {
+    expect([...ORDER_METHODS].sort()).toEqual(["ecg", "labs", "mri", "xray"]);
   });
 });

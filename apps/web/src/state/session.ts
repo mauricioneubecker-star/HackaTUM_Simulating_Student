@@ -6,12 +6,15 @@
  * agent joined; the agent state drives `activity` and live subtitles are upserted into the transcript.
  * Student mode never holds tutor data: `turn_debug` events are dropped unless the session runs with
  * debug, and `session_ended.snapshot` / the end response are never stored. `patient_body` is student-safe
- * (felt wordings only, CONTRACTS §2 0.3.5) and kept in both modes.
+ * (felt wordings only, CONTRACTS §2 0.3.5) and kept in both modes. Diagnostic results (OD-10, #78) are stored only
+ * for a method the student ordered in this encounter; an unsolicited result is dropped.
  */
 import type {
   BodyPoint,
   CaseDebug,
   CaseSummary,
+  DiagnosticMethod,
+  DiagnosticResult,
   EmotionLabel,
   HealthResponse,
   PersonaId,
@@ -105,6 +108,10 @@ export interface State {
   caseDebug: CaseDebug | null;
   /** Latest `patient_body` list (where the patient said it hurts): the only input of the body figure's points. */
   bodyPoints: BodyPoint[];
+  /** Diagnostic results of this encounter, one per ordered method (the latest answer wins). */
+  results: Partial<Record<DiagnosticMethod, DiagnosticResult>>;
+  /** Methods the student ordered in this encounter; a result for any other method is dropped. */
+  ordered: Partial<Record<DiagnosticMethod, true>>;
   endReason: EndReason | null;
   /** Short hint that does not stop the encounter (e.g. "Please wait for the patient."). */
   notice: string | null;
@@ -141,6 +148,10 @@ export type Action =
   | { type: "failed"; message: string; code?: string }
   /** A hint that does not stop the encounter (e.g. a typed message that could not be sent). */
   | { type: "notice"; message: string }
+  /** The student ordered a diagnostic (text: before the HTTP call; voice: before `vip.control`). */
+  | { type: "order_sent"; method: DiagnosticMethod }
+  /** The HTTP answer to a text-mode order (voice results arrive as a `diagnostic_result` state event). */
+  | { type: "order_result"; result: DiagnosticResult }
   | { type: "end_requested" }
   | { type: "end_done" }
   | { type: "new_session" };
@@ -159,6 +170,8 @@ export interface RevealedItem {
 
 const NOTICE_WAIT = "Please wait for the patient, then ask again.";
 const NOTICE_TURN_ERROR = "The patient could not answer that. Please try again.";
+/** Shown when a diagnostic order could not be sent; a later result of an order clears it. */
+export const NOTICE_ORDER_FAILED = "The order could not be sent. Please try again.";
 
 /** Fields of an encounter, cleared at Start and on New session. */
 const NO_ENCOUNTER = {
@@ -171,6 +184,8 @@ const NO_ENCOUNTER = {
   debugEvents: [],
   caseDebug: null,
   bodyPoints: [],
+  results: {},
+  ordered: {},
   endReason: null,
   notice: null,
   error: null,
@@ -318,6 +333,20 @@ function appendLine(
 }
 
 /**
+ * Store a diagnostic result, but only for a method the student ordered in this running encounter. `ordered` is never
+ * consumed: a later result for an ordered method (a second order of it, or a repeated message) replaces the stored
+ * one, so the latest answer wins. A stored result clears the "order could not be sent" notice.
+ * @param state Current state.
+ * @param result The result (already validated by the parser).
+ * @returns The state with the result stored, or the same state if it was not ordered or the encounter is over.
+ */
+function storeResult(state: State, result: DiagnosticResult): State {
+  if (!isLive(state.phase) || state.ordered[result.method] !== true) return state;
+  const notice = state.notice === NOTICE_ORDER_FAILED ? null : state.notice;
+  return { ...state, notice, results: { ...state.results, [result.method]: result } };
+}
+
+/**
  * Apply one `state` event of a text turn.
  * @param state Current state (phase active).
  * @param event The state event.
@@ -337,6 +366,8 @@ function applyStateEvent(state: State, event: VipStateEvent): State {
       return state.session?.debug ? { ...state, caseDebug: event.case } : state;
     case "patient_body":
       return { ...state, bodyPoints: event.points };
+    case "diagnostic_result":
+      return storeResult(state, event.result);
     case "session_ended":
       return {
         ...state,
@@ -609,6 +640,11 @@ export function sessionReducer(state: State, action: Action): State {
     }
     case "notice":
       return isLive(state.phase) ? { ...state, notice: action.message } : state;
+    case "order_sent":
+      if (!isLive(state.phase) || state.ordered[action.method] === true) return state;
+      return { ...state, ordered: { ...state.ordered, [action.method]: true } };
+    case "order_result":
+      return storeResult(state, action.result);
     case "end_requested":
       if (!isLive(state.phase)) return state;
       return {

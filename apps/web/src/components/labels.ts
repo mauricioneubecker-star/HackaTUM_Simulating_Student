@@ -1,5 +1,5 @@
 /** Display texts shared by several components. */
-import type { Setting, Sex, VoicePipeline } from "@vip/shared";
+import type { DiagnosticMethod, Setting, Sex, VoicePipeline } from "@vip/shared";
 
 const SETTING_LABELS: Record<Setting, string> = {
   GP: "GP practice",
@@ -68,4 +68,31 @@ const CALL_STATE_LABELS: Record<CallState, string> = {
  */
 export function callStateLabel(state: CallState): string {
   return CALL_STATE_LABELS[state];
+}
+
+const ORDER_LABELS: Record<DiagnosticMethod, string> = {
+  xray: "X-ray",
+  mri: "MRI",
+  labs: "Blood count",
+  ecg: "ECG",
+};
+
+/**
+ * Name of a diagnostic method as the order menu shows it (result section title fallback).
+ * @param method The method.
+ * @returns The label, e.g. "X-ray" or "Blood count".
+ */
+export function orderLabel(method: DiagnosticMethod): string {
+  return ORDER_LABELS[method];
+}
+
+/**
+ * Text and accessible name of an order button.
+ * @param method The method.
+ * @returns The label, e.g. "Order X-ray" or "Order blood count".
+ */
+export function orderButtonLabel(method: DiagnosticMethod): string {
+  const label = ORDER_LABELS[method];
+  // "Blood count" reads as a noun phrase after "Order"; abbreviations keep their capitals.
+  return `Order ${method === "labs" ? label.toLowerCase() : label}`;
 }

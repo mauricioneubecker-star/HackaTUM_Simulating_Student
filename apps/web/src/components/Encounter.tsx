@@ -1,11 +1,12 @@
 /**
- * The running interview: body panel (door note, body figure fed by `patient_body`; tutor view adds "Revealed
+ * The running interview: body panel (door note, body figure fed by `patient_body`, the diagnostic orders; tutor view adds "Revealed
  * so far", the #49 rapport / emotion strips and turn trail, the case file and the raw turn data) and the interview panel (header with End Session, the patient, in voice
  * the call bar, the conversation or live subtitles, the composer). The patient is drawn only by
  * PatientView, fed only by `patient_emotion` and whether the patient is talking.
  */
 import { useMemo } from "react";
 import type { Room } from "livekit-client";
+import type { DiagnosticMethod } from "@vip/shared";
 import type { AvatarVideo } from "../voice/transport.js";
 import { canSend, isDebugAllowed, isPatientSpeaking, revealedSoFar, type State } from "../state/session.js";
 import { BodyView, markersFromPoints } from "./BodyView.js";
@@ -19,6 +20,7 @@ import { RapportStrip } from "./RapportStrip.js";
 import { UntruthBadges } from "./UntruthBadges.js";
 import { DoorNote } from "./DoorNote.js";
 import { InterviewHeader } from "./InterviewHeader.js";
+import { OrdersPanel } from "./OrdersPanel.js";
 import { pipelineLabel } from "./labels.js";
 import { PatientView } from "./PatientView.js";
 import { RevealedList } from "./RevealedList.js";
@@ -30,6 +32,8 @@ export interface EncounterProps {
   state: State;
   /** Send the student's message; false if it was not accepted. */
   onSend(text: string): boolean;
+  /** Order a diagnostic (OD-10); false if it was not sent. */
+  onOrder(method: DiagnosticMethod): boolean;
   onEnd(): void;
   /** Tutor view switch in the header (#129); without it (or without server debug) no switch is shown. */
   onDebugChange?: (on: boolean) => void;
@@ -67,7 +71,7 @@ function noop(): void {}
  * @param props See EncounterProps.
  * @returns The screen, or null without a session.
  */
-export function Encounter({ state, onSend, onEnd, onDebugChange, onToggleMic, onUseText, room, avatarVideo }: EncounterProps) {
+export function Encounter({ state, onSend, onOrder, onEnd, onDebugChange, onToggleMic, onUseText, room, avatarVideo }: EncounterProps) {
   const session = state.session;
   const voice = session?.mode === "voice" ? state.voice : null;
   const tutor = session?.debug === true;
@@ -83,6 +87,8 @@ export function Encounter({ state, onSend, onEnd, onDebugChange, onToggleMic, on
           <DoorNote doorNote={session.doorNote} setting={session.setting} />
           {/* Points come only from patient_body: felt wordings of facts the student has heard in full. */}
           <BodyView points={markers} />
+          {/* Student-visible: only results the student ordered (the reducer drops any other). */}
+          <OrdersPanel results={state.results} onOrder={onOrder} disabled={state.phase !== "active"} />
           {tutor && (
             <div className="tutor-block">
               {/* Labels A/B runs (brief §5); only the tutor view knows which pipeline was asked for. */}

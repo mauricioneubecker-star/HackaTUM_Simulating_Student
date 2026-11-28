@@ -4,11 +4,13 @@
  * rendered and tried without LiveKit, STT, TTS or a server. Loaded only through a dynamic import inside
  * `import.meta.env.DEV` (main.tsx), so it never reaches the production bundle.
  * `?replay=voice&replayFail=join|connect` makes the call fail (agent never joins / connect rejects).
+ * An order (`vip.control {type:"order"}`, OD-10) is answered with the fixture's `diagnostic_result`.
  */
 import type { SessionControllerOptions } from "../state/useSessionController.js";
 import type { ApiClient } from "../api/client.js";
 import { createLiveKitTransport } from "../voice/livekitTransport.js";
-import { FIXTURE_CASES, FIXTURE_VOICE_TURN } from "@vip/shared/testing";
+import type { VipControlMessage } from "@vip/shared";
+import { FIXTURE_CASES, FIXTURE_DIAGNOSTIC_RESULTS, FIXTURE_VOICE_TURN } from "@vip/shared/testing";
 import { createFakeRoom, type FakeRoom } from "./fakeRoom.js";
 
 const AGENT = "agent-replay";
@@ -56,7 +58,8 @@ function say(fake: FakeRoom, from: string, id: string, text: string, final: bool
 
 /**
  * Play the scripted call on a connected fake room: agent joins, opener, a spoken question with a turn
- * (emotion, tutor data, listening). Typed text gets a canned reply; End plays `session_ended`.
+ * (emotion, tutor data, listening). Typed text gets a canned reply; End plays `session_ended`; an order gets the
+ * fixture result of its method; other control messages are ignored.
  * @param fake The fake room.
  * @returns Resolves when the opening script finished.
  */
@@ -66,7 +69,18 @@ export async function playReplay(fake: FakeRoom): Promise<void> {
   fake.room.localParticipant.sendText = (async (text: string, options?: { topic?: string }) => {
     const info = await send(text, options);
     if (options?.topic === "vip.control") {
-      void sleep(150).then(() => publish(fake, { type: "session_ended", reason: "user" }));
+      let msg: Partial<VipControlMessage> = {};
+      try {
+        msg = JSON.parse(text) as Partial<VipControlMessage>;
+      } catch {
+        // not JSON: ignored like an unknown control message
+      }
+      if (msg.type === "end_session") {
+        void sleep(150).then(() => publish(fake, { type: "session_ended", reason: "user" }));
+      } else if (msg.type === "order" && msg.method !== undefined && Object.hasOwn(FIXTURE_DIAGNOSTIC_RESULTS, msg.method)) {
+        const result = FIXTURE_DIAGNOSTIC_RESULTS[msg.method];
+        void sleep(150).then(() => publish(fake, { type: "diagnostic_result", result }));
+      }
     } else if (options?.topic === "lk.chat") {
       const n = ++typed;
       void (async () => {
@@ -120,6 +134,9 @@ export function createVoiceReplay(params: URLSearchParams): { api: ApiClient; vo
     endSession: async () => {},
     setSessionDebug: async (_id, debug) => ({ debug }),
     getScore: async () => ({ pending: true }),
+    order: async () => {
+      throw new Error("Replay supports voice sessions only.");
+    },
   };
   const createVoiceTransport = () => {
     const fake = createFakeRoom(STUDENT);

@@ -1,0 +1,202 @@
+/**
+ * Diagnostic orders (OD-10, #78): four order buttons and, per ordered method, its fixed result from the case file,
+ * grouped under a collapsible "Ordered diagnostics" list of collapsible result cards.
+ * Student-visible in both modes. Lab rows are shown exactly as name, value, unit and reference range: nothing marks a
+ * value as abnormal (reading it against the range is the student's job). Results never change what the patient says.
+ * Every field is rendered one by one, so an unexpected key on a result can never reach the screen.
+ */
+import { useEffect, useRef, useState } from "react";
+import type { DiagnosticMethod, DiagnosticResult, LabValue } from "@vip/shared";
+import { ORDER_METHODS } from "../protocol/parse.js";
+import type { State } from "../state/session.js";
+import { orderButtonLabel, orderLabel } from "./labels.js";
+
+/** Shown for an available X-ray / MRI result: the case has a written report only (no image bank in Stage 1). */
+export const IMAGE_NOT_AVAILABLE = "Image not available in this case.";
+/** Shown when the case defines no result for the ordered method (`available: false`). */
+export const RESULT_NOT_AVAILABLE = "Not available in this case.";
+
+export interface OrdersPanelProps {
+  /** Results of this encounter, one per ordered method. */
+  results: State["results"];
+  /** Order one method; false if it was not sent. */
+  onOrder(method: DiagnosticMethod): boolean;
+  /** True outside the active encounter (connecting, ending). */
+  disabled: boolean;
+}
+
+/**
+ * Scroll the nearest scrolling ancestor (the side panel) so the top of `el` shows. Unlike `scrollIntoView` this moves
+ * only that one container, never a clipped panel or the page.
+ * @param el The element to show.
+ */
+function scrollTopIntoView(el: HTMLElement): void {
+  for (let box = el.parentElement; box; box = box.parentElement) {
+    const { overflowY } = getComputedStyle(box);
+    if ((overflowY !== "auto" && overflowY !== "scroll") || box.scrollHeight <= box.clientHeight) continue;
+    const offset = el.getBoundingClientRect().top - box.getBoundingClientRect().top;
+    box.scrollTop = Math.max(0, box.scrollTop + offset - 8);
+    return;
+  }
+}
+
+/**
+ * The lab rows as a plain four-column table.
+ * @param props.rows The rows (name, value, unit, ref).
+ * @returns The table.
+ */
+function LabTable({ rows }: { rows: LabValue[] }) {
+  return (
+    <div className="orders__labs-wrap">
+      <table className="orders__labs">
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Value</th>
+            <th scope="col">Unit</th>
+            <th scope="col">Reference</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => (
+            <tr key={i}>
+              <td>{row.name}</td>
+              <td>{String(row.value)}</td>
+              <td>{row.unit}</td>
+              <td>{row.ref}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/**
+ * The body of one result section.
+ * @param props.result The result.
+ * @returns Lab table, report text, or the "not available" line.
+ */
+function ResultBody({ result }: { result: DiagnosticResult }) {
+  if (!result.available) return <p className="orders__note">{RESULT_NOT_AVAILABLE}</p>;
+  const imaging = result.method === "xray" || result.method === "mri";
+  return (
+    <>
+      {result.labs && <LabTable rows={result.labs} />}
+      {result.report && (
+        <dl className="orders__report">
+          <dt>Findings</dt>
+          <dd>{result.report.findings}</dd>
+          {result.report.impression !== undefined && (
+            <>
+              <dt>Impression</dt>
+              <dd>{result.report.impression}</dd>
+            </>
+          )}
+        </dl>
+      )}
+      {imaging && <p className="orders__note">{IMAGE_NOT_AVAILABLE}</p>}
+    </>
+  );
+}
+
+/**
+ * Render the order buttons and, under "Ordered diagnostics", the results so far (fixed order: X-ray, MRI, blood
+ * count, ECG). The group and each result collapse: a result that just arrived opens and the others close, so the side
+ * panel stays short; the student can open and close any of them by hand.
+ * @param props See OrdersPanelProps.
+ * @returns The panel.
+ */
+export function OrdersPanel({ results, onOrder, disabled }: OrdersPanelProps) {
+  const [last, setLast] = useState<DiagnosticMethod | null>(null);
+  const [groupOpen, setGroupOpen] = useState(true);
+  const [open, setOpen] = useState<Partial<Record<DiagnosticMethod, boolean>>>({});
+  const sections = useRef<Partial<Record<DiagnosticMethod, HTMLElement | null>>>({});
+  const lastResult = last === null ? undefined : results[last];
+  const count = ORDER_METHODS.filter((method) => results[method]).length;
+
+  // The result just ordered: open it alone, open the group, and bring its top into view (the side panel scrolls).
+  useEffect(() => {
+    if (last === null || lastResult === undefined) return;
+    setOpen(Object.fromEntries(ORDER_METHODS.map((method) => [method, method === last])));
+    setGroupOpen(true);
+  }, [last, lastResult]);
+  useEffect(() => {
+    if (last === null || lastResult === undefined) return;
+    const el = sections.current[last];
+    if (el) scrollTopIntoView(el);
+    // Only when a result arrives, not on every manual toggle.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [last, lastResult]);
+
+  return (
+    <section className="orders" aria-labelledby="orders-title">
+      <h3 className="orders__title" id="orders-title">
+        Diagnostics
+      </h3>
+      <div className="orders__buttons">
+        {ORDER_METHODS.map((method) => (
+          <button
+            key={method}
+            type="button"
+            className="btn btn--secondary orders__button"
+            disabled={disabled}
+            onClick={() => {
+              if (onOrder(method)) setLast(method);
+            }}
+          >
+            {orderButtonLabel(method)}
+          </button>
+        ))}
+      </div>
+      {count > 0 && (
+        <button
+          type="button"
+          className="orders__toggle orders__toggle--group"
+          aria-expanded={groupOpen}
+          aria-controls="orders-results"
+          onClick={() => setGroupOpen((v) => !v)}
+        >
+          <span>Ordered diagnostics ({count})</span>
+        </button>
+      )}
+      {/* Always rendered, so screen readers announce each result as it is added. */}
+      <div className="orders__results" id="orders-results" aria-live="polite" hidden={count > 0 && !groupOpen}>
+        {ORDER_METHODS.map((method) => {
+          const result = results[method];
+          if (!result) return null;
+          const title = result.title ?? orderLabel(method);
+          // Open unless closed by hand or by a newer result (a result this panel did not see ordered starts open).
+          const isOpen = open[method] ?? true;
+          return (
+            <section
+              key={method}
+              className="orders__result"
+              data-method={method}
+              data-open={isOpen || undefined}
+              aria-label={`${title} result`}
+              ref={(el) => {
+                sections.current[method] = el;
+              }}
+            >
+              <h4 className="orders__result-title">
+                <button
+                  type="button"
+                  className="orders__toggle"
+                  aria-expanded={isOpen}
+                  aria-controls={`orders-result-${method}`}
+                  onClick={() => setOpen((o) => ({ ...o, [method]: !isOpen }))}
+                >
+                  <span>{title}</span>
+                </button>
+              </h4>
+              <div className="orders__result-body" id={`orders-result-${method}`} hidden={!isOpen}>
+                <ResultBody result={result} />
+              </div>
+            </section>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
