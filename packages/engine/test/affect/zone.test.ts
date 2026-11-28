@@ -3,6 +3,7 @@
  * scale for voice and speaker) and undertone, and how the VoiceStyler and the speaker's feeling line consume them.
  */
 import { describe, expect, it } from "vitest";
+import { EMOTION_TAGS } from "@vip/shared";
 import type { AffectState, PersonaId, PersonaProfile } from "@vip/shared";
 import { loadRepoCase } from "@vip/shared/testing/contract";
 import {
@@ -15,7 +16,7 @@ import {
   ZONE_STRONG,
   type AffectDimsOf,
 } from "../../src/affect/zone.js";
-import { CALM_LINE, EASED_LINE, EASED_SPEED_SHIFT, TONE, voiceStyler } from "../../src/affect/voiceStyler.js";
+import { CALM_LINE, EASED_LINE, EASED_SPEED_SHIFT, MAX_INSTRUCTION_CHARS, TONE, VOICE_ANCHOR, voiceStyler } from "../../src/affect/voiceStyler.js";
 import { deriveLabel } from "../../src/affect/label.js";
 import { personaFactory, STYLE_PRESETS } from "../../src/persona/index.js";
 import { feelingLine } from "../../src/speaker/prompt.js";
@@ -152,6 +153,20 @@ describe("VoiceStyler renders relative to the persona's usual self (#166)", () =
     const frank = profile("angina-stable-001", "P-downplayer");
     const worried = affectOf({ ...frank.voice.baselineAffect!, anxiety: frank.baselineAffect.anxiety + 0.12 }, 0.5);
     expect(voiceStyler.instructions(frank.voice, worried)).toContain(TONE.anxious.mid);
+  });
+
+  it("strongest relative render (strongly stirred, two undertones, every tag) keeps the whole base and the voice anchor within MAX_INSTRUCTION_CHARS", () => {
+    for (const [c, id] of personas) {
+      const p = profile(c, id);
+      const b = p.voice.baselineAffect!;
+      const worst = affectOf({ ...b, irritation: b.irritation + 0.4, anxiety: Math.max(b.anxiety, 0.6), sadness: Math.max(b.sadness, 0.5), pain: 0.5 });
+      const text = voiceStyler.instructions(p.voice, worst, [...EMOTION_TAGS]);
+      expect(renderAffect(worst, b).zone, id).toBe("strongly_stirred");
+      expect(text.length, id).toBeLessThanOrEqual(MAX_INSTRUCTION_CHARS);
+      expect(text.startsWith(p.voice.baseInstructions), id).toBe(true);
+      expect(text.endsWith(VOICE_ANCHOR), id).toBe(true);
+      expect(text, id).toMatch(/Underneath, a hint of \w+/);
+    }
   });
 
   it("relieved → the eased line and a slightly slower speed", () => {

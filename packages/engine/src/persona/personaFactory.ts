@@ -48,12 +48,17 @@ const PAIN_FREE = /\bpain[\s-]*free\b|\bpainless\b/i;
 const CLAUSE_BREAK = /[,;.!?]|\b(?:but|and|though|although|yet)\b/i;
 /** How many words before the pain word a negation may stand ("doesn't really hurt much", "not in any pain"). */
 const NEGATION_WINDOW_WORDS = 4;
+/**
+ * A cause before the pain word ends the negation's reach: "doesn't sleep because of pain" is pain. Not "of" alone:
+ * "no sign of pain" stays negated.
+ */
+const CAUSE_BARRIER = /\b(?:because|due\s+to|owing\s+to)\b/gi;
 
 /**
  * Whether a free-text persona mood says the patient is in pain (#167, D-CM65). Negation-aware: the mood is split into
  * clauses (CLAUSE_BREAK), and a clause counts only when it has a pain word with no negation in the
- * NEGATION_WINDOW_WORDS words before it ("chest pain", "it hurts" → true; "no pain", "not in pain", "without pain",
- * "doesn't hurt", "pain-free" → false). Stage 2 replaces this free-text check with a structured case field.
+ * NEGATION_WINDOW_WORDS words before it and after the last CAUSE_BARRIER ("chest pain", "it hurts", "doesn't sleep
+ * because of pain" → true; "no pain", "not in pain", "without pain", "doesn't hurt", "pain-free" → false). Stage 2 replaces this free-text check with a structured case field.
  * @param mood `persona.mood`.
  * @returns True when some clause states pain without negating it.
  */
@@ -61,7 +66,10 @@ export function moodSaysPain(mood: string): boolean {
   return mood.split(CLAUSE_BREAK).some((clause) => {
     const hit = PAIN_WORD.exec(clause);
     if (!hit || PAIN_FREE.test(clause)) return false;
-    const before = clause.slice(0, hit.index).trim().split(/\s+/).slice(-NEGATION_WINDOW_WORDS).join(" ");
+    const head = clause.slice(0, hit.index);
+    const cause = [...head.matchAll(CAUSE_BARRIER)].at(-1);
+    const reach = cause ? head.slice(cause.index + cause[0].length) : head;
+    const before = reach.trim().split(/\s+/).slice(-NEGATION_WINDOW_WORDS).join(" ");
     return !PAIN_NEGATION.test(before);
   });
 }

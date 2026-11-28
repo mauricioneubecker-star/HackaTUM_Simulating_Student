@@ -88,12 +88,13 @@ describe("personaFactory", () => {
 
   it("#167 (D-CM65): the pain baseline is negation-aware ('no pain' is no pain)", () => {
     for (const m of ["in pain", "chest pain, scared", "it hurts when he breathes", "sore and in pain", "not sleeping, in a lot of pain",
-      "no fever and chest pain", "fine but hurting", "painful knee"]) {
+      "no fever and chest pain", "fine but hurting", "painful knee", "doesn't sleep because of pain", "can't walk due to the pain",
+      "not working owing to back pain"]) {
       expect(moodSaysPain(m), m).toBe(true);
     }
     for (const m of ["no pain", "No pain, just tired", "not in pain", "not in any pain right now", "without pain", "doesn't hurt",
       "doesn’t really hurt", "pain-free", "painless", "denies any chest pain", "never in pain", "free of pain", "painfully shy",
-      "calm, slightly annoyed", "neither tired nor in pain"]) {
+      "calm, slightly annoyed", "neither tired nor in pain", "no sign of pain", "not in pain because of the tablets"]) {
       expect(moodSaysPain(m), m).toBe(false);
     }
     const c = loadRepoCase("angina-stable-001");
