@@ -1,23 +1,57 @@
-/** T-CM14 (#22): read a session turn log (JSONL). */
+/** T-CM14 (#22): read a session turn log (JSONL) and the CLI arguments. */
 import type { TurnLogLine } from "@vip/shared";
+
+/** Array fields every turn log line must have. */
+const ARRAY_FIELDS = ["topics", "acts", "revealed", "iceRevealed", "deflections"] as const;
+
+/**
+ * Minimal shape check of one parsed line.
+ * @param v Parsed JSON value.
+ * @returns A problem description, or undefined when the line looks like a TurnLogLine.
+ */
+function shapeProblem(v: unknown): string | undefined {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return "not a JSON object";
+  const o = v as Record<string, unknown>;
+  if (typeof o.v !== "string") return 'missing "v"';
+  if (!Number.isInteger(o.turn)) return 'missing or invalid "turn"';
+  for (const k of ["personaId", "caseId", "sessionId", "student", "patientHeard"]) {
+    if (typeof o[k] !== "string") return `missing or invalid "${k}"`;
+  }
+  for (const k of ARRAY_FIELDS) if (!Array.isArray(o[k])) return `missing or invalid "${k}" (array expected)`;
+  return undefined;
+}
 
 /**
  * @param text JSONL content.
- * @returns The parsed turn log lines (blank lines skipped).
- * @throws On invalid JSON, naming the line number.
+ * @returns The parsed turn log lines (blank lines skipped), all from one session and persona.
+ * @throws On invalid JSON, a wrong shape, or a line whose sessionId / personaId / caseId differs from the first
+ *   line; the message names the line number.
  */
 export function parseTurnLog(text: string): TurnLogLine[] {
-  return text
-    .split("\n")
-    .map((l, n) => ({ l: l.trim(), n }))
-    .filter(({ l }) => l !== "")
-    .map(({ l, n }) => {
-      try {
-        return JSON.parse(l) as TurnLogLine;
-      } catch {
-        throw new Error(`line ${n + 1}: invalid JSON`);
+  const out: TurnLogLine[] = [];
+  text.split("\n").forEach((raw, n) => {
+    const l = raw.trim();
+    if (l === "") return;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(l);
+    } catch {
+      throw new Error(`line ${n + 1}: invalid JSON`);
+    }
+    const problem = shapeProblem(parsed);
+    if (problem) throw new Error(`line ${n + 1}: ${problem}`);
+    const line = parsed as TurnLogLine;
+    const first = out[0];
+    if (first) {
+      for (const k of ["sessionId", "personaId", "caseId"] as const) {
+        if (line[k] !== first[k]) {
+          throw new Error(`line ${n + 1}: ${k} "${line[k]}" differs from the first line's "${first[k]}" (one session per file)`);
+        }
       }
-    });
+    }
+    out.push(line);
+  });
+  return out;
 }
 
 /**

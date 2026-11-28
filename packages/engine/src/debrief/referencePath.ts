@@ -2,15 +2,23 @@
  * T-CM14 (#22): derive the reference path (checklist) of a case for one persona from existing case fields.
  *
  * Rules (v1, no schema change):
- * - `key_fact`: fact with `relevance: "key"` and no untruth (weight 3).
+ * - `key_fact`: fact with `relevance: "key"` (weight 3; D-CM19: key = must-elicit), also spontaneous ones (the
+ *   opener at turn 0 counts). If the fact has an untruth (lie, honest error, contradiction) it stays a `key_fact`
+ *   and counts only once the stage is `corrected`; a key lie does NOT get an extra `lie_caught` item, the lie note
+ *   ("lie caught at turn N") sits on the key item.
  * - `fact`: other `risk_factor` / `background` facts (weight 1). Skipped: `red_herring` facts (Q-B5: whether
  *   separating them is scored is undecided) and facts the persona volunteers (`reveal: "spontaneous"`, nothing to ask).
+ *   Non-key honest errors / contradictions are `fact` items that count once `corrected`.
  * - `ice`: the persona's ideas / concerns / expectations (weight 2); spontaneous ones are skipped (free credit).
- * - `lie_caught`: facts whose effective untruth is a `lie` (weight 2). Honest errors and contradictions become a
- *   `fact` item that counts once the stage is `corrected` (separate scoring is Stage 2).
+ * - `lie_caught`: non-key facts whose effective untruth is a `lie` (weight 2), covered at stage `corrected`.
  * - `pertinent_negative`: one per `pertinentNegatives` entry (weight 1), covered when its topic was asked.
+ *   v1 limitation: `QuestionTopic` is coarse, so several negatives share `associated_symptoms` (leg swelling,
+ *   palpitations, fainting, vomiting, heartburn, tingling, ...) and one generic "any other symptoms?" covers all of
+ *   them. A per-negative topic in the case would fix this (schema proposal).
  * - `opening` (greeting or open question in the first two student turns) and `closing` (weight 1 each).
  * The persona's `factOverrides` are merged over the shared fact like the engine does (llm/replay.ts).
+ * `medical.referencePathRef` is ignored in v1 (the path is derived). Item labels show `fact.truth` to the student
+ * deliberately: the debrief is shown only after the encounter (Q-D1), never during it.
  */
 import type { MvpCaseFile, MvpFact, PersonaId, QuestionTopic } from "@vip/shared";
 import type { ChecklistItem } from "./types.js";
@@ -24,14 +32,17 @@ export const WEIGHT_DEFAULT = 1;
 
 /** Keyword to topic for pertinent negatives; anything else falls back to `associated_symptoms`. */
 const NEGATIVE_TOPICS: [RegExp, QuestionTopic][] = [
-  [/fever|temperature/i, "fever"],
-  [/cough/i, "cough"],
-  [/breath|puff/i, "breathing"],
-  [/weight/i, "weight"],
-  [/appetite/i, "appetite"],
-  [/bowel|stool|diarrh|constipat/i, "bowel"],
-  [/urin|wee/i, "urination"],
-  [/sleep/i, "sleep"],
+  [/\b(fever|temperature)/i, "fever"],
+  [/\bcough/i, "cough"],
+  [/\b(breath|puff)/i, "breathing"],
+  [/\bweight/i, "weight"],
+  [/\bappetite/i, "appetite"],
+  [/\b(bowel|stool|diarrh|constipat)/i, "bowel"],
+  [/\b(urin|wee|pee)\b|\burin/i, "urination"],
+  [/\bsleep/i, "sleep"],
+  [/\b(hospital|admission|surgery|operation)/i, "past_history"],
+  [/\b(chest|abdominal|stomach|belly|back|head)\s*pain|\bpain\b/i, "pain_site"],
+  // leg swelling, palpitations, fainting, vomiting, heartburn, tingling ...: no finer topic exists (see header).
 ];
 
 /**
@@ -95,13 +106,27 @@ export function deriveReferencePath(caseFile: MvpCaseFile, personaId: PersonaId)
   for (const base of caseFile.medical.facts) {
     const fact: MvpFact = { ...base, ...overrides[base.id] };
     const hint = factTopics(fact).map(topicPhrase).join(", ") || undefined;
-    if (fact.untruth?.kind === "lie") {
+    const topics: string[] = factTopics(fact);
+    if (fact.relevance === "key") {
+      items.push({
+        id: fact.id,
+        label: fact.untruth ? `${factLabel(fact)} (first answer is wrong; clarify it)` : factLabel(fact),
+        kind: "key_fact",
+        weight: WEIGHT_KEY_FACT,
+        factId: fact.id,
+        topics,
+        hint,
+        ...(fact.untruth ? { untruthKind: fact.untruth.kind } : {}),
+      });
+    } else if (fact.untruth?.kind === "lie") {
       items.push({
         id: `lie:${fact.id}`,
         label: `Caught the patient's untruth: ${fact.truth}`,
         kind: "lie_caught",
         weight: WEIGHT_ICE,
         factId: fact.id,
+        topics,
+        untruthKind: "lie",
         hint: `ask again about ${hint ?? "it"}, or kindly point out the discrepancy`,
       });
     } else if (fact.untruth) {
@@ -111,12 +136,12 @@ export function deriveReferencePath(caseFile: MvpCaseFile, personaId: PersonaId)
         kind: "fact",
         weight: WEIGHT_DEFAULT,
         factId: fact.id,
+        topics,
+        untruthKind: fact.untruth.kind,
         hint,
       });
-    } else if (fact.relevance === "key") {
-      items.push({ id: fact.id, label: factLabel(fact), kind: "key_fact", weight: WEIGHT_KEY_FACT, factId: fact.id, hint });
     } else if (fact.relevance !== "red_herring" && fact.reveal !== "spontaneous") {
-      items.push({ id: fact.id, label: factLabel(fact), kind: "fact", weight: WEIGHT_DEFAULT, factId: fact.id, hint });
+      items.push({ id: fact.id, label: factLabel(fact), kind: "fact", weight: WEIGHT_DEFAULT, factId: fact.id, topics, hint });
     }
   }
   for (const ice of persona.ice) {

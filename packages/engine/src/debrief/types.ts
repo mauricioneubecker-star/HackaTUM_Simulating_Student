@@ -33,6 +33,10 @@ export interface ChecklistItem {
   iceId?: IceId;
   /** Question topic whose use covers the item (pertinent negatives only). */
   topic?: string;
+  /** Topics that release the fact (fact items): used to tell "asked but not heard" from "never asked". */
+  topics?: string[];
+  /** Kind of the fact's untruth, if any: such an item is covered only at stage `corrected`. */
+  untruthKind?: "lie" | "honest_error" | "contradiction";
   /** For missed items: what to ask next time. */
   hint?: string;
 }

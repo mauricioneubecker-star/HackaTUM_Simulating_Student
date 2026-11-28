@@ -16,11 +16,11 @@ import { renderDebriefMarkdown } from "./renderMarkdown.js";
  */
 export async function main(argv: string[]): Promise<number> {
   const { file, caseDir } = parseCliArgs(argv);
-  const casesDir = caseDir !== undefined ? resolve(caseDir) : join(findRepoRoot(), "cases");
-  if (!file) {
+  if (!file || (argv.includes("--case") && caseDir === undefined)) {
     console.error("usage: npm run debrief -w @vip/engine -- <session.jsonl> [--case <dir>]");
     return 2;
   }
+  const casesDir = caseDir !== undefined ? resolve(caseDir) : join(findRepoRoot(), "cases");
   const lines = parseTurnLog(readFileSync(resolve(file), "utf8"));
   const first = lines[0];
   if (!first) {
