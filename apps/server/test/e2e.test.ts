@@ -98,7 +98,7 @@ function hiddenTruths(c: MvpCaseFile): string[] {
   return c.medical.facts.map((f) => f.truth).filter((t) => !spoken.includes(t));
 }
 
-describe("text session end to end on the real engine (pneumonia, P-chatty)", () => {
+describe("text sessions end to end on the real engine", () => {
   const LINES = [
     "Hello, I'm Alex, a medical student. What brings you in today?",
     "When did the cough start?",
@@ -150,7 +150,7 @@ describe("text session end to end on the real engine (pneumonia, P-chatty)", () 
 
   it("menu orders mid-session return the case's results and a served bank image, no tutor data (student mode)", async () => {
     const a = await start();
-    const p = await play(a, "pneumonia-cap-001", "P-withdrawn", LINES.slice(0, 2));
+    const p = await play(a, "angina-stable-001", "P-worrier", LINES.slice(0, 1)); // angina: its chest X-ray carries a bank image (pneumonia is report-only since #170)
     const bodies: string[] = [];
     for (const payload of [{ method: "xray", region: "chest" }, { method: "labs" }, { method: "ecg" }, { method: "mri", region: "head" }]) {
       const res = await a.inject({ method: "POST", url: `/api/sessions/${p.sessionId}/order`, payload });

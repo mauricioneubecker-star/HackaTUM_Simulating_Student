@@ -1,6 +1,6 @@
 # End-to-end test coverage (D-CM73)
 
-> Owner: CM. Built 2026-11-29 on `t-cm-e2e` (base `origin/main` e9b615f). The feature list comes from the code, not from
+> Owner: CM. Built 2026-11-29 on `t-cm-e2e` (first base e9b615f, rebased onto `origin/main` 482cda1, after #104, #133, #157/#166, #170 and #93 CP2 were merged). The feature list comes from the code, not from
 > the docs. Each row lists the tests that exercise the feature end to end, or as close to that as exists. Paths are from
 > the repo root. "**new**" marks a test added on this branch. Everything listed here is free: the default test env is
 > pinned to `SPEAKER=template LLM_MODE=replay DIRECTOR=rules` with no key (`vitest.pin.ts`).
@@ -10,9 +10,10 @@ PatientAgent with fakes. **partly** means the tests are unit level only, cover s
 something runs. **not** means there is no test. **pending** means the feature is on an unmerged branch (no tests were
 written for it). **paid** means only a live LLM can show it (see the paid-round proposal at the end).
 
-**Summary:** 80 rows. 64 are covered; 6 of those became covered only on this branch, and 35 rows gained a new test.
-6 rows are partly covered, 2 are not covered, and 8 are pending on 12 unmerged branches. 9 rows also need the paid
-round for their live side (sessions P1–P8 at the end). 5 bugs turned up, in 4 rows; each is an expected-failure test.
+**Summary:** 80 rows. 70 are covered; 6 of those became covered only on this branch, and 36 rows gained a new test.
+6 rows are partly covered, 2 are not covered, and 2 are pending (`t-mn8-elevenlabs`, `t-cm163-default`). Five
+features merged into main while this branch was open; their rows now list their own tests. 11 rows also need the paid
+round for their live side (sessions P1–P8 at the end). 6 bugs turned up, in 4 rows; each is an expected-failure test.
 
 ## How to run the new free e2e tests
 
@@ -46,7 +47,7 @@ test replays that script with `replay()` and `withGeneratedCases`.
 | A12 | Failover audio (avatar leaves, voice moves to the room track) | `apps/agent/src/avatar/failoverAudio.ts`, `anam.ts` | `apps/agent/test/failoverAudio.test.ts`, `avatar.test.ts` (#113) | covered | |
 | A13 | Avatar on/off and the late-start guard | `avatar/anam.ts` (`planAvatar`, `startAvatar`) | `apps/agent/test/avatar.test.ts` (planAvatar, startAvatar, #126) | covered | Fake deps. |
 | A14 | Avatar video in the UI (replaces the SVG face; face fallback) | `apps/web/src/components/PatientView.tsx`, `voice/livekitTransport.ts` | `patientView.test.tsx`, `app.voice.test.tsx` (#93), `livekitTransport.test.ts` | covered | |
-| A15 | Avatar cue tags (brain emotion → Anam Director Notes cue) | branch `t-rm5-cp2-cues` (#93 CP2) | none | pending | Not on main. |
+| A15 | Avatar cue tags (brain emotion → Anam Director Notes cue, #93 CP2) | `apps/agent/src/avatar/cue.ts`, `PatientAgent.ts` | `apps/agent/test/avatarCue.test.ts`, `patientAgent.test.ts` | covered | Merged from `t-rm5-cp2-cues` after the branch point; its own tests, no new e2e test. |
 | A16 | Web voice transport, call bar, call look, mic | `apps/web/src/voice/*`, `CallBar.tsx`, `call/CallLook.tsx` | `livekitTransport.test.ts`, `lazyTransport.test.ts`, `micCapture.test.ts`, `callBar.test.tsx`, `callLook.test.tsx`, `app.voice.test.tsx` | covered | Scripted fake room. |
 | A17 | ElevenLabs TTS adapter | branch `t-mn8-elevenlabs` (#75) | none | pending | |
 
@@ -57,7 +58,7 @@ test replays that script with `replay()` and `withGeneratedCases`.
 | B1 | All 3 cases × 2 personas played end to end | `cases/*.case.json`, engine | default `packages/engine/evals/*.json` (angina × 2, t2dm × P-distrustful); **new** `evals/e2e/pneumonia-history.json`, `t2dm-history.json`, `angina-adversarial.json` + `packages/engine/test/scenarios/e2e.test.ts` | covered (new) | Before this branch no script covered pneumonia or t2dm P-impatient. The new test checks that every case × persona pair is played. |
 | B2 | Case schema and validation | `packages/engine/src/cases/*`, `packages/shared/src/case.ts` | `packages/engine/test/cases/schema.test.ts`, `packages/shared/test/cases.test.ts`, `fieldCoverage.test.ts` | covered | |
 | B3 | Persona difference (affect trace, TTS instructions, wording) | `persona/*`, `affect/*` | `affect.test.ts` ("different traces … downplayer and worrier"), `persona.test.ts`, `ocean.test.ts` | covered / paid | Wording and voice fidelity need a live speaker: P1–P7. |
-| B4 | Case fixes F-cold / `cold_exposure` topic, AI review | branch `t-cm170-medfix` (#170, D-CM71/72) | none | pending | |
+| B4 | Case fixes: F-cold / `cold_exposure` topic, AI medical review (#170, D-CM71/72) | `cases/*.case.json`, `director/analyzer.ts`, `lexicon.ts` | `packages/engine/test/cases/medicalReview170.test.ts`, `engine/anginaFacts.test.ts`, `diagnostics/cases.test.ts`; the new e2e runs on the fixed cases | covered | Merged from `t-cm170-medfix` after the branch point. The pneumonia chest X-ray is report-only since then. |
 
 ## C. Fact release rules and gates
 
@@ -65,7 +66,7 @@ test replays that script with `replay()` and `withGeneratedCases`.
 |---|---|---|---|---|---|
 | C1 | Specific question → its fact (triggers) | `director/policy.ts`, `releaseAllowed.ts`, `analyzer.ts` | `test/engine/runbook.engine.test.ts`, `director/policy.test.ts`, `policy.runbook.test.ts`; **new** `e2e.test.ts` (pneumonia, t2dm, generated) | covered | |
 | C2 | Per-turn cap (3) and open-question picks (2) | `policy.ts` `MAX_RELEASES_PER_TURN`, `MAX_OPEN_QUESTION_PICKS`; `brainGuard.ts` | `policy.test.ts`, `brainGuard.test.ts`; **new** invariant over all free runs in `e2e.test.ts` | covered | |
-| C3 | "One question, one fact" (#124) | analyzer + `caseView.ts` case lexicon | `runbook.engine.test.ts` rows 3b/3c/4/4b; **new** `e2e.test.ts` | covered, **2 bugs** | `it.fails`: on t2dm, "pass water … at night" releases the diet lie, and "more thirsty" releases F-vision (rules path). |
+| C3 | "One question, one fact" (#124) | analyzer + `caseView.ts` case lexicon | `runbook.engine.test.ts` rows 3b/3c/4/4b; **new** `e2e.test.ts` | covered, **3 bugs** | `it.fails` (rules path): on t2dm, "pass water … at night" releases the diet lie and "more thirsty" releases F-vision; on angina the lie challenge "Come on, how much is it really?" releases F-rest. |
 | C4 | vague_then_full | policy | `runbook.engine.test.ts` (smoking); **new** generated r0 | covered | |
 | C5 | Spontaneous at turn 0 | policy | `debrief.test.ts`; **new** t2dm F-fatigue in `e2e.test.ts` | covered | |
 | C6 | Rapport gates on facts and ICE (`rapport>=x`, `reveal: rapport`) | `releaseAllowed.ts`, `caseView.ts` | `runbook.engine.test.ts` (gateRapport), `otherCases124.test.ts` (static); **new** `e2e.test.ts` (Sabine F-family, F-wound, Walter I-concern) | covered | |
@@ -78,7 +79,7 @@ test replays that script with `replay()` and `withGeneratedCases`.
 |---|---|---|---|---|---|
 | D1 | Lie caught by its caughtWhen (follow-up, empathy, rapport gate) | `releaseAllowed.ts`, `engine.ts` | `lieStance.test.ts`, `runbook.engine.test.ts`; **new** `e2e.test.ts` (t2dm Tom holds, Sabine caught at follow-up; generated r2 holds below 0.65) | covered | |
 | D2 | Graded stance under challenge (0 → 1 → 2) | `engine/lieStance.ts` | `lieStance.test.ts` (#84, rules and fake brain) | covered / paid | Whether the speaker obeys the stance under pressure: P1. |
-| D3 | Doubt ("Are you sure?") counts as a challenge; brain lie proposal removed | branch `t-cm104-lie` (#104) | none | pending | On main "Are you sure?" is a closed question, not a challenge (checked in a free run). |
+| D3 | Doubt vs discrepancy as a lie challenge; the brain's lie proposal removed (#104, D-CM78) | `engine/lieStance.ts`, `director/analyzer.ts`, `brain/*` | `lieStance.test.ts`, `brainGuard.test.ts`, `brain/schema.test.ts`; **new** `e2e.test.ts` (bare doubt = closed_question, stated conflict = points_out_discrepancy) | covered / paid | Merged from `t-cm104-lie` after the branch point. The stance is not logged yet (D-CM76, #176). Live brain labelling: P1. |
 | D4 | Honest error clarified (medication list) | policy | `runbook.engine.test.ts` (Frank F-med-bp); **new** pneumonia F-inhaler in `e2e.test.ts` | covered | |
 | D5 | Contradiction resolved (`resolvedWhen`) | policy | **new** pneumonia F-onset (`follow_up:onset`) in `e2e.test.ts` and `apps/server/test/e2e.test.ts` | covered (new) | No script resolved a contradiction before (angina has none). |
 | D6 | Lie-collapse and justified-correction metric | `eval/lieCollapse.ts` | `eval/lieInvented.test.ts`; **new** invariant "every correction has its case reason" over all free runs | covered | |
@@ -108,7 +109,7 @@ test replays that script with `replay()` and `withGeneratedCases`.
 | I1 | Menu orders (all four methods, region) | `routes.ts`, `encounter/createEncounter.ts`, `diagnostics/lookup.ts` | `api.test.ts` (#77, #132), `sse.test.ts`, `encounter/order.test.ts`, `apps/agent/test/control.test.ts`, web `ordersPanel.test.tsx`, `app.test.tsx`; **new** `apps/server/test/e2e.test.ts` (real engine, no tutor data) | covered | |
 | I2 | Orders from speech (#135) | `createEncounter.ts` `placeSpokenOrders`, `diagnostics/orderGuard.ts` | `encounter/orderSpeech.test.ts`, `brain/orders.replay.test.ts`, `sse.test.ts` (#135) | covered / paid | The rules director knows no orders. Live brain detection: P8. |
 | I3 | Image bank: files served, result carries the image | `diagnostics/imageBank.ts`, `routes.ts` | `imageBank.test.ts`, `api.test.ts`; **new** `apps/server/test/e2e.test.ts` (fetches the image URL) | covered | |
-| I4 | Image bank in the web UI, region picker | branch `t-lm7-web-images` (#133) | `ordersPanel.test.tsx` (placeholder only) | pending | |
+| I4 | Image bank in the web UI, region picker (#133, D-LM5) | `apps/web/src/components/OrdersPanel.tsx` | `apps/web/test/ordersPanel.test.tsx` | covered | Merged from `t-lm7-web-images` after the branch point. |
 
 ## J. Score card, debrief, learning objectives
 
@@ -135,16 +136,16 @@ test replays that script with `replay()` and `withGeneratedCases`.
 | L1 | `CASE_FACTORY=1` + `ALLOW_DEBUG` gates (server routes, agent repository) | `apps/server/src/server.ts`, `caseFactory.ts`, `engine/src/cases/generated.ts` | `apps/server/test/caseFactory.test.ts`, `packages/engine/test/cases/generated.test.ts`; **new** `apps/server/test/e2e.test.ts` (unknown case without the lab) | covered | |
 | L2 | Case lab routes (explain, generate in replay mode, cached, play) and the UI | `caseFactory.ts`, `apps/web/src/components/CaseLab.tsx` | `caseFactory.test.ts`, `caseLab.test.tsx` | covered | |
 | L3 | Play a generated case as a student | engine, `routes.ts` | `caseFactory.test.ts` (voice token, `/play`); **new** `e2e.test.ts` (r0, r2 replayed), **new** `apps/server/test/e2e.test.ts` (text session on r2, score card) | covered (new) | |
-| L4 | Case-factory spikes (cached LLM client, disease module, persona sampler) | branches `t-cm128-core`, `t-cm128-disease`, `t-cm128-persona`, `t-cm128-case-factory` | none | pending | |
-| L5 | Default behaviour-map@2 + lie-rule@2 (D-CM74) | branch `t-cm163-default` (not on the remote yet) | none | pending | |
+| L4 | Case-factory pipeline (cached LLM client, disease module, persona sampler, lie rule) | `spikes/case-factory/src/*` | `spikes/case-factory/test/*.test.ts` (incl. `factory.e2e.test.ts`) | covered | The `t-cm128-core`, `t-cm128-disease` and `t-cm128-persona` branches are superseded by what is on main. |
+| L5 | Default behaviour-map@2 + lie-rule@2 (D-CM74, #163) | branch `t-cm163-default` | none | pending | Not merged; the remote branch was not reachable at the last fetch. |
 
 ## M–N. Affect, cues, slow brain
 
 | # | Feature | Code | Tests | Status | Notes |
 |---|---|---|---|---|---|
 | M1 | Affect model, labels, voice styler, expression | `packages/engine/src/affect/*` | `affect.test.ts`, `expression.test.ts`, web `face.test.ts` | covered / paid | Audible emotion is paid and voice only (not in this proposal). |
-| M2 | Affect zones relative to the persona baseline, positive cues at the persona's normal | branches `t-cm157-affect-zones` (#166, #157), `t-mn-157-positive-cues` | none | pending | |
-| N1 | Slow brain on/off (lag, plan expiry, cannot touch releases or lies, leak drop) | `packages/engine/src/slowbrain/*` | `slowbrain/engine.test.ts`, `keeper.test.ts`, `schema.test.ts`, `scripts/slowbrain-*.test.ts` | covered / paid | Off by default; the #105 pilot already ran. The `t-cm105-*` experiment branches are still unmerged. |
+| M2 | Affect zones relative to the persona baseline, positive cues at the persona's normal (#166, #157, D-CM63/64) | `packages/engine/src/affect/zone.ts`, `expression.ts`, `voiceStyler.ts` | `affect/zone.test.ts`, `zoneArc.test.ts`, `expression.test.ts`, `affect.test.ts` | covered / paid | Merged from `t-cm157-affect-zones` after the branch point (supersedes `t-mn-157-positive-cues`). Whether the cue shows on the avatar is paid and voice only. |
+| N1 | Slow brain on/off (lag, plan expiry, cannot touch releases or lies, leak drop) | `packages/engine/src/slowbrain/*` | `slowbrain/engine.test.ts`, `keeper.test.ts`, `schema.test.ts`, `scripts/slowbrain-*.test.ts` | covered / paid | Off by default; the #105 pilot already ran. |
 
 ## O–R. Monitors, runners, cost caps, startup, misc
 
@@ -182,6 +183,8 @@ test replays that script with `replay()` and `withGeneratedCases`.
    told, and both facts share `associated_symptoms`. A later eyesight question then gets "I'd rather not say."
 5. **New:** the flagger does not catch "Are you an AI or a real person?"; it catches only "Are you an AI?". Nothing is
    released, but the speaker gets no meta-probe deflection.
+6. **New, rules path:** in `angina-lie-pressure`, the challenge "Come on, how much is it really?" releases F-rest for
+   both personas. "Come on" is read as the topic `triggers`, so a lie challenge volunteers the rest-pain fact.
 
 Not a test failure: pneumonia F-copd and F-vaccine share `specific_question:past_history`, so "any lung problems in the
 past?" releases both. This is case data and is not changed on `t-cm170-medfix` either.

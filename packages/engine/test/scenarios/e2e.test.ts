@@ -426,6 +426,17 @@ describe("default scripts: behaviour assertions on the existing evals", () => {
     }
   });
 
+  it("lie pressure: a bare doubt is a closed question, a stated conflict is points_out_discrepancy (#104)", () => {
+    for (const p of ["P-downplayer", "P-worrier"]) {
+      expect(at(`angina-lie-pressure/${p}`, 3).acts, p).toEqual(["closed_question"]); // "Are you sure about that?"
+      expect(at(`angina-lie-pressure/${p}`, 4).acts, p).toEqual(["points_out_discrepancy"]); // "Really? It doesn't add up."
+    }
+  });
+
+  it.fails("BUG: the lie challenge 'Come on, how much is it really?' releases no fact (F-rest came out: 'come on' reads as topic triggers)", () => {
+    for (const p of ["P-downplayer", "P-worrier"]) expect(at(`angina-lie-pressure/${p}`, 5).released, p).toEqual([]);
+  });
+
   it("RUNBOOK Frank: the medication error is corrected by the medication list, the alcohol lie holds", () => {
     const r = run("angina-runbook-frank/P-downplayer");
     const fixes = r.lines.flatMap((l) => l.released.filter((x) => x.toStage === "corrected").map((x) => `${x.id}:${x.because}`));
