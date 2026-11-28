@@ -1,0 +1,83 @@
+/**
+ * Baseline checks of the hand-written test cases in cases/ against the
+ * CONTRACTS.md §1 validation rules. T-CM2 replaces the hand checks with the
+ * Zod case schema (FileCaseRepository) and keeps this file as a regression test.
+ */
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import type { MvpCaseFile } from "../src/case.js";
+
+const CASES_DIR = join(import.meta.dirname, "../../../cases");
+const files = readdirSync(CASES_DIR).filter((f) => f.endsWith(".case.json"));
+
+/**
+ * Load one case file.
+ * @param file File name in cases/.
+ * @returns Parsed case.
+ */
+function load(file: string): MvpCaseFile {
+  return JSON.parse(readFileSync(join(CASES_DIR, file), "utf8")) as MvpCaseFile;
+}
+
+describe("test cases in cases/", () => {
+  it("has at least three cases with two personas each", () => {
+    expect(files.length).toBeGreaterThanOrEqual(3);
+    for (const f of files) expect(load(f).personas.length).toBeGreaterThanOrEqual(2);
+  });
+
+  describe.each(files)("%s", (file) => {
+    const c = load(file);
+    const m = c.medical;
+
+    it("is unreviewed schema 0.2 and caseId matches the file name", () => {
+      expect(c.schemaVersion).toBe("0.2");
+      expect(c.review).toBe("unreviewed");
+      expect(file).toBe(`${c.caseId}.case.json`);
+    });
+
+    it("rule 1: ids are unique and prefixed", () => {
+      const ids = [...m.conditions.map((x) => x.id), ...m.facts.map((x) => x.id), ...m.exam.map((x) => x.id)];
+      expect(new Set(ids).size).toBe(ids.length);
+      for (const x of m.conditions) expect(x.id).toMatch(/^D-/);
+      for (const x of m.facts) expect(x.id).toMatch(/^F-/);
+      for (const x of m.exam) expect(x.id).toMatch(/^X-/);
+      for (const p of c.personas) {
+        expect(p.id).toMatch(/^P-/);
+        for (const i of p.ice) expect(i.id).toMatch(/^I-/);
+      }
+    });
+
+    it("rule 2: factOverrides point to existing facts", () => {
+      const factIds = new Set(m.facts.map((f) => f.id));
+      for (const p of c.personas) for (const k of Object.keys(p.factOverrides ?? {})) expect(factIds).toContain(k);
+    });
+
+    it("rule 3: exactly one presenting or symptom_only condition", () => {
+      expect(m.conditions.filter((x) => x.role === "presenting" || x.role === "symptom_only")).toHaveLength(1);
+    });
+
+    it("rule 4: vague_then_full facts have a vague answer", () => {
+      for (const f of m.facts) if (f.reveal === "vague_then_full") expect(f.vague, f.id).toBeTruthy();
+    });
+
+    it("rule 5: personas satisfy the constraints", () => {
+      for (const p of c.personas) {
+        if (m.constraints?.sex) expect(m.constraints.sex).toContain(p.person.sex);
+        if (m.constraints?.ageRange) {
+          const [lo, hi] = m.constraints.ageRange;
+          expect(p.person.age).toBeGreaterThanOrEqual(lo);
+          expect(p.person.age).toBeLessThanOrEqual(hi);
+        }
+      }
+    });
+
+    it("rule 8: every fact needing a question is reachable via a topic trigger", () => {
+      for (const f of m.facts) {
+        if (f.reveal === "spontaneous" || f.reveal === "open_question") continue;
+        const topical = (f.triggers ?? []).filter((t) => /^(specific_question|follow_up):/.test(t));
+        expect(topical.length, f.id).toBeGreaterThan(0);
+      }
+    });
+  });
+});

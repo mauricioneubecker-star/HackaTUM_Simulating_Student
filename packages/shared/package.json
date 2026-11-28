@@ -1,0 +1,15 @@
+{
+  "name": "@vip/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "VIP contracts: case schema, runtime interfaces, client protocol, turn log (CONTRACTS.md \u00a71-\u00a75)",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/fakeEngine.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run --passWithNoTests"
+  }
+}

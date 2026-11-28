@@ -1,0 +1,566 @@
+/**
+ * VIP patient runtime contract v0.1 (DRAFT): CONTRACTS.md §5.
+ *
+ * Interfaces between the parts of the conversational engine
+ * (packages/engine) and its callers (apps/agent, apps/server, CLI, eval).
+ * Framework-free: nothing here knows about LiveKit or OpenAI.
+ *
+ * Per student turn (one writer of session state: the engine):
+ *
+ *   studentText
+ *     → TurnAnalyzer.analyze        topics + acts                    (T-CM2, rules; LLM optional)
+ *     → AffectModel.onStudentTurn   rapport + affect after appraisal (T-CM3)
+ *     → DisclosurePolicy.plan       which facts/ICE may be said now  (T-CM2)
+ *     → AffectModel.onReleases      reaction to own disclosure       (T-CM3)
+ *     → SpeakerContext              built by the engine              (T-CM2 builds, T-CM3 defines prompt)
+ *     → Speaker.stream              patient markup text, streamed    (T-CM3)
+ *     → PatientReply                clean text + TTS instructions    → agent / server
+ *   …playback…
+ *     → PatientEngine.commit        what was actually heard → fact stages advance
+ *
+ * Hot path budget: analyze + plan ≤ 30 ms (rules only). Any LLM call before
+ * the Speaker must have a hard timeout (EngineConfig.analyzerTimeoutMs) and
+ * fall back to rules.
+ */
+
+import type {
+  FactId,
+  IceId,
+  MvpCaseFile,
+  MvpPerson,
+  PersonaId,
+  QuestionTopic,
+  Unit,
+} from "./case.js";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 1. Turn analysis (student side) — owner T-CM2
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * What the student did with an utterance (independent of topic).
+ * Acts drive affect (T-CM3) and act-triggers (T-CM2).
+ */
+export type StudentAct =
+  | "greeting"
+  | "open_question" // "What brings you in?", "Tell me more about …"
+  | "closed_question" // yes/no or one-word answer expected
+  | "empathy_statement" // "That sounds worrying."
+  | "reassurance" // "We'll find out what's going on."
+  | "summary" // "So, to summarise …"
+  | "asks_medication_list" // "Could you list all your medications?"
+  | "points_out_discrepancy" // "Earlier you said …"
+  | "jargon" // student used medical terms the patient wouldn't understand
+  | "repeat_question" // same topic as an immediately preceding turn, nothing new
+  | "multi_question" // several questions at once
+  | "closing" // "Thank you, that's all."
+  | "small_talk"
+  | "unclear"; // could not be understood (STT garbage, mumbling)
+
+/** The engine's reading of one student utterance. */
+export interface TurnAnalysis {
+  topics: QuestionTopic[];
+  acts: StudentAct[];
+  /** Which analyzer produced it (logged). */
+  source: "rules" | "llm" | "rules+llm";
+  /** Analyzer latency in ms (logged). */
+  ms: number;
+}
+
+/** Context an analyzer may use; built by the engine from the case. */
+export interface AnalyzerContext {
+  /** Topics of the previous student turn (for follow_up / repeat_question). */
+  previousTopics: QuestionTopic[];
+  /** Case-specific extra keywords per topic, from facts' keywords + triggers. */
+  caseLexicon: Partial<Record<QuestionTopic, string[]>>;
+  /** Last patient line, clean text (helps resolve "how many?" style follow-ups). */
+  lastPatientText?: string;
+}
+
+/** Maps a student utterance to topics and acts. Implementations: RuleAnalyzer (default), LlmAnalyzer (optional). */
+export interface TurnAnalyzer {
+  /**
+   * Analyse one utterance.
+   * @param utterance Final student transcript (or typed text).
+   * @param ctx Case lexicon and conversation context.
+   * @param signal Aborts when the student keeps talking or the turn is cancelled.
+   * @returns Topics and acts; never throws for "no match" (returns empty topics + "unclear" or "small_talk").
+   */
+  analyze(utterance: string, ctx: AnalyzerContext, signal?: AbortSignal): Promise<TurnAnalysis>;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 2. Session state — owner T-CM2 (affect fields: T-CM3)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Disclosure stage of one fact.
+ * hidden → (vague) → full, or hidden → untruth → corrected (lie caught,
+ * honest error clarified, contradiction resolved).
+ */
+export type FactStage = "hidden" | "vague" | "full" | "untruth" | "corrected";
+
+export interface FactState {
+  stage: FactStage;
+  /** Turns in which the student addressed this fact's topics. */
+  addressedTurns: number[];
+  /** Turn in which the current stage was actually heard (commit), if any. */
+  spokenAtTurn?: number;
+  /** For contradictions: index into statements[] said last. */
+  contradictionIndex?: number;
+}
+
+export interface IceState {
+  released: boolean;
+  spokenAtTurn?: number;
+}
+
+/** Coarse emotion label for UI, TTS and logs. */
+export type EmotionLabel =
+  | "calm"
+  | "anxious"
+  | "irritated"
+  | "sad"
+  | "in_pain"
+  | "embarrassed"
+  | "relieved"
+  | "guarded";
+
+/**
+ * Explicit affect model (T-CM3). Dimensions 0–1; `label` and `intensity`
+ * are derived from them after every update.
+ */
+export interface AffectState {
+  anxiety: Unit;
+  irritation: Unit;
+  sadness: Unit;
+  /** Physical discomfort the patient currently shows. */
+  pain: Unit;
+  /** Short-lived shame, e.g. after a caught lie; decays fast. */
+  embarrassment: Unit;
+  label: EmotionLabel;
+  intensity: Unit;
+}
+
+/** One dialogue line as actually heard. */
+export interface DialogueTurn {
+  role: "student" | "patient";
+  /** Clean text (no markup); for patient turns truncated at interruption. */
+  text: string;
+  turn: number;
+  interrupted?: boolean;
+}
+
+/** Full mutable state of one encounter. Only the engine writes it. */
+export interface SessionState {
+  sessionId: string;
+  caseId: string;
+  personaId: PersonaId;
+  /** 0 = opener; increments per student turn. */
+  turn: number;
+  rapport: Unit;
+  affect: AffectState;
+  facts: Record<FactId, FactState>;
+  ice: Record<IceId, IceState>;
+  history: DialogueTurn[];
+  ended: boolean;
+}
+
+/** Read-only view for debug panel, turn log and eval. */
+export type SessionSnapshot = Readonly<
+  Pick<SessionState, "sessionId" | "caseId" | "personaId" | "turn" | "rapport" | "affect" | "ended">
+> & {
+  facts: Readonly<Record<FactId, Readonly<Pick<FactState, "stage" | "spokenAtTurn">>>>;
+  ice: Readonly<Record<IceId, Readonly<IceState>>>;
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 3. Disclosure planning — owner T-CM2
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** A fact the patient may say this turn, with the exact wording to convey. */
+export interface FactRelease {
+  id: FactId;
+  /** Stage this release moves the fact to once heard. */
+  toStage: Exclude<FactStage, "hidden">;
+  /** Wording: lay, vague, persona override, untruth.stated or a contradiction statement. */
+  say: string;
+  /** Reaction cue for the Speaker, e.g. lie.onCaught ("embarrassed admission"). */
+  cue?: string;
+  /** Debug/log only, never sent to the Speaker: which rule or trigger fired. */
+  because: string;
+}
+
+export interface IceRelease {
+  id: IceId;
+  type: "idea" | "concern" | "expectation";
+  text: string;
+  because: string;
+}
+
+/** Topic the student asked about where the patient must not or cannot answer. */
+export interface Deflection {
+  topic: QuestionTopic;
+  /** rapport_too_low: fact exists but is gated → evasive answer. not_in_case: closed world → lay negative. */
+  reason: "rapport_too_low" | "not_in_case";
+}
+
+/** Output of the disclosure step for one turn. */
+export interface TurnPlan {
+  turn: number;
+  analysis: TurnAnalysis;
+  releases: FactRelease[];
+  iceReleases: IceRelease[];
+  deflections: Deflection[];
+  /** Rapport and affect after both appraisal steps. */
+  rapport: Unit;
+  affect: AffectState;
+  /** Set when an end trigger fired: the reply should end with this line. */
+  end?: { exitLine: string };
+}
+
+/** Decides releases from state + analysis. Pure: must not mutate state. */
+export interface DisclosurePolicy {
+  /**
+   * Plan which facts and ICE items may be said this turn.
+   * @param state Current session state (read-only).
+   * @param analysis Topics and acts of the student turn.
+   * @param rapport Rapport after AffectModel.onStudentTurn (gates use this value).
+   * @returns Releases, ICE releases, deflections and end trigger; affect filled in later by the engine.
+   */
+  plan(
+    state: Readonly<SessionState>,
+    analysis: TurnAnalysis,
+    rapport: Unit,
+  ): Omit<TurnPlan, "affect" | "rapport">;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 4. Persona & affect — owner T-CM3
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Emotion tag vocabulary the Speaker may emit, e.g. "[sighs]". Stripped before TTS. */
+export const EMOTION_TAGS = [
+  "sighs",
+  "hesitates",
+  "laughs",
+  "laughs_nervously",
+  "clears_throat",
+  "coughs",
+  "winces",
+  "breath",
+  "voice_shaky",
+  "pause",
+] as const;
+export type EmotionTag = (typeof EMOTION_TAGS)[number];
+
+/** Turn-taking parameters per persona; T-CM4 maps them onto LiveKit session options. */
+export interface TurnTimingProfile {
+  /** Speech the student needs before the patient stops talking (barge-in), ms. Assertive personas: higher. */
+  minInterruptionMs: number;
+  /** Silence before the patient's turn starts, ms. Impatient: low; withdrawn: high. */
+  minEndpointingMs: number;
+  maxEndpointingMs: number;
+}
+
+export interface VoiceProfile {
+  /** OpenAI TTS voice, from persona.personality.voice.ttsVoiceId. */
+  ttsVoice: string;
+  /** Persona-constant part of the TTS instructions (accent-free; never from origin). */
+  baseInstructions: string;
+  allowedTags: EmotionTag[];
+  /** TTS speed multiplier, 0.8–1.2. */
+  speed: number;
+}
+
+/** Everything derived once per session from the persona (and OCEAN if present). */
+export interface PersonaProfile {
+  personaId: PersonaId;
+  baselineAffect: AffectState;
+  baselineRapport: Unit;
+  /** Speaker prompt lines derived from behaviour.style / disclosurePolicy (+ persona rules.do). */
+  styleRules: string[];
+  /** Hard cap for the Speaker, from verbosity: terse 1–2, average 2–3, chatty 3–4 sentences. */
+  maxSentences: number;
+  voice: VoiceProfile;
+  timing: TurnTimingProfile;
+}
+
+/** Builds a PersonaProfile from case data. Pure. */
+export interface PersonaProfileFactory {
+  /**
+   * @param caseFile The validated case (MVP level; Level-2 fields used if present).
+   * @param personaId Which persona of the case.
+   * @returns Profile; throws if personaId is not in the case.
+   */
+  build(caseFile: MvpCaseFile, personaId: PersonaId): PersonaProfile;
+}
+
+/** Rapport + affect, updated twice per turn. */
+export interface AffectSnapshot {
+  rapport: Unit;
+  affect: AffectState;
+}
+
+export interface AffectModel {
+  /**
+   * Appraise the student's behaviour (acts, topics) before disclosure is planned,
+   * e.g. empathy → rapport up, anxiety down; jargon / repeat_question → irritation up.
+   * Also applies decay toward the baseline.
+   * @param prev Rapport and affect after the previous turn.
+   * @param analysis The student turn.
+   * @param ctx Extra signals (did the student interrupt the patient, turn number).
+   * @returns New rapport and affect.
+   */
+  onStudentTurn(
+    prev: AffectSnapshot,
+    analysis: TurnAnalysis,
+    ctx: { turn: number; studentInterrupted: boolean },
+  ): AffectSnapshot;
+  /**
+   * React to what the patient is about to disclose, e.g. lie caught → embarrassment,
+   * sensitive topic released → anxiety.
+   * @param prev Snapshot after onStudentTurn.
+   * @param releases This turn's fact releases.
+   * @returns Final snapshot for this turn.
+   */
+  onReleases(prev: AffectSnapshot, releases: FactRelease[]): AffectSnapshot;
+}
+
+/** Turns persona + affect into OpenAI TTS `instructions` text. */
+export interface VoiceStyler {
+  /**
+   * @param voice Persona voice profile.
+   * @param affect Current affect.
+   * @param tags Tags the Speaker emitted for the current sentence (optional, per-sentence styling).
+   * @returns Instruction text, e.g. "Speak like a tired man in his late fifties … sound slightly worried, short pauses."
+   */
+  instructions(voice: VoiceProfile, affect: AffectState, tags?: EmotionTag[]): string;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 5. Speaker — owner T-CM3 (context built by T-CM2's engine)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** A fact as the Speaker may say it: wording only, never the clinical truth. */
+export interface SpeakableFact {
+  id: FactId;
+  say: string;
+  cue?: string;
+}
+
+/**
+ * SpeakerContext v0.3 (supersedes v0.2 in case.ts). Built per turn by the
+ * engine. Contains no truth, diagnosis, differential or unreleased facts, so
+ * the Speaker cannot leak them.
+ */
+export interface SpeakerContext {
+  person: MvpPerson;
+  /** Prompt lines from PersonaProfile.styleRules. */
+  styleRules: string[];
+  /** persona.personality.rules (do / never) + persona.never. */
+  rules: { do: string[]; never: string[] };
+  maxSentences: number;
+  allowedTags: EmotionTag[];
+  /** persona.mood (static baseline description). */
+  mood: string;
+  /** Current affect, as label + intensity only. */
+  affect: Pick<AffectState, "label" | "intensity">;
+  rapport: Unit;
+  /** True for turn 0: say the opener (+ spontaneous facts). */
+  isOpening: boolean;
+  opener?: string;
+  /** What the student just said (absent on the opening turn). */
+  studentUtterance?: string;
+  /** Last N turns as heard (default N = 8). */
+  history: DialogueTurn[];
+  /** Facts to convey this turn. */
+  factsNow: SpeakableFact[];
+  /** Facts already heard earlier (cumulative), so "as I said …" stays consistent. */
+  factsSaid: SpeakableFact[];
+  iceNow: { id: IceId; text: string }[];
+  iceSaid: string[];
+  /** Symptoms the patient explicitly doesn't have (case pertinentNegatives). */
+  negatives: string[];
+  deflections: Deflection[];
+  end?: { exitLine: string };
+}
+
+/**
+ * Speaker output markup (v0.1). The Speaker streams plain text plus:
+ *   [tag]        emotion tag from EMOTION_TAGS, e.g. "[sighs]"
+ *   {F-id}       after the sentence that conveys fact F-id (one fact per sentence)
+ *   {I-id}       after the sentence that conveys ICE item I-id
+ * Markup never reaches TTS or the student transcript (MarkupParser strips it).
+ */
+export const MARKUP_PATTERNS = {
+  tag: /\[([a-z_]+)\]/g,
+  ref: /\{([FI]-[A-Za-z0-9_-]+)\}/g,
+} as const;
+
+/** One sentence of a reply after parsing. */
+export interface ParsedSentence {
+  /** Clean text as spoken. */
+  text: string;
+  tags: EmotionTag[];
+  refs: (FactId | IceId)[];
+}
+
+/** Incremental markup parser: feed raw deltas, get clean deltas. One instance per reply. */
+export interface MarkupParser {
+  /**
+   * @param rawDelta Raw Speaker text (may split markup across deltas).
+   * @returns Clean text safe to forward to TTS/transcript now (markup held back until complete).
+   */
+  push(rawDelta: string): string;
+  /** Flush the rest at end of stream. @returns Remaining clean text. */
+  end(): string;
+  /** Sentences parsed so far. @returns Sentences with tags and refs. */
+  sentences(): ParsedSentence[];
+}
+
+/** Chat-completion style LLM, kept tiny so tests can use a fake. */
+export interface LlmClient {
+  /**
+   * Stream a chat completion.
+   * @param req Model, messages, limits, abort signal.
+   * @returns Async iterable of text deltas, then one final usage item.
+   */
+  stream(req: LlmRequest): AsyncIterable<LlmStreamItem>;
+}
+export interface LlmRequest {
+  model: string;
+  messages: { role: "system" | "user" | "assistant"; content: string }[];
+  maxTokens?: number;
+  temperature?: number;
+  signal?: AbortSignal;
+}
+export type LlmStreamItem =
+  | { type: "delta"; text: string }
+  | { type: "usage"; inputTokens: number; outputTokens: number; cachedTokens?: number };
+
+/** Turns a SpeakerContext into streamed patient markup text. */
+export interface Speaker {
+  /**
+   * @param ctx Released facts, persona, affect, history.
+   * @param signal Aborted on barge-in / cancel; must stop the LLM request.
+   * @returns Raw markup deltas, then usage.
+   */
+  stream(ctx: SpeakerContext, signal: AbortSignal): AsyncIterable<LlmStreamItem>;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 6. Engine facade — owner T-CM2; used by T-CM4 (agent, server) and CLI
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface EngineConfig {
+  speakerModel: string;
+  /** Optional LLM analyzer model; unset = rules only. */
+  analyzerModel?: string;
+  /** Hard budget for the LLM analyzer before falling back to rules, ms (default 250). */
+  analyzerTimeoutMs?: number;
+  /** Dialogue turns passed to the Speaker (default 8). */
+  historyTurns?: number;
+  /** Seed for any randomness (tangents, phrasing choice) — eval reproducibility. */
+  seed?: number;
+}
+
+/** A reply in flight. */
+export interface PatientReply {
+  replyId: string;
+  turn: number;
+  /** Plan of this turn (debug panel, turn log). Never shown to the student. */
+  plan: TurnPlan;
+  /** OpenAI TTS settings for this reply (from VoiceStyler). */
+  tts: { voice: string; instructions: string; speed: number };
+  /** Clean text deltas (markup removed), ready for TTS and transcript. */
+  text: AsyncIterable<string>;
+  /** Resolves when the Speaker stream ended (or was aborted). */
+  done: Promise<ReplyResult>;
+}
+
+export interface ReplyResult {
+  /** Full raw markup as generated. */
+  raw: string;
+  /** Full clean text as generated (may be more than was heard). */
+  clean: string;
+  sentences: ParsedSentence[];
+  aborted: boolean;
+  usage: { inputTokens: number; outputTokens: number; cachedTokens?: number };
+  timings: { analyzeMs: number; planMs: number; speakerFirstTokenMs?: number; speakerTotalMs: number };
+}
+
+/** What actually happened to a reply after playback. */
+export interface SpokenReport {
+  /** Clean text the student actually heard (LiveKit truncates on interruption). Text mode: the full clean text. */
+  heardText: string;
+  interrupted: boolean;
+}
+
+export interface CommitResult {
+  /** Facts whose sentence was fully heard; their stage advanced. */
+  revealed: { id: FactId; stage: Exclude<FactStage, "hidden"> }[];
+  iceRevealed: IceId[];
+  /** Released but not heard (cut off): remain releasable next turn. */
+  unheard: (FactId | IceId)[];
+}
+
+/**
+ * One encounter with one persona. Not thread-safe: calls are sequential
+ * (open → commit → respond → commit → …). If respond() is called while a
+ * reply is uncommitted, the engine commits it as fully heard and logs a warning.
+ */
+export interface PatientEngine {
+  readonly sessionId: string;
+  readonly caseId: string;
+  readonly personaId: PersonaId;
+  readonly profile: PersonaProfile;
+  /**
+   * Produce the opening line (turn 0: opener + spontaneous facts).
+   * @param signal Abort signal.
+   * @returns Reply in flight.
+   */
+  open(signal?: AbortSignal): Promise<PatientReply>;
+  /**
+   * Handle one student turn.
+   * @param studentText Final transcript or typed text.
+   * @param opts signal: aborts the Speaker; studentInterrupted: the student cut the patient off before this turn.
+   * @returns Reply in flight.
+   */
+  respond(studentText: string, opts?: { signal?: AbortSignal; studentInterrupted?: boolean }): Promise<PatientReply>;
+  /**
+   * Report what was heard; advances fact stages and history.
+   * @param replyId Reply to commit.
+   * @param spoken Heard text and interruption flag.
+   * @returns Revealed / unheard items.
+   */
+  commit(replyId: string, spoken: SpokenReport): CommitResult;
+  /** @returns Read-only state for debug panel and logs. */
+  snapshot(): SessionSnapshot;
+}
+
+/** Creates engines; the agent and server depend only on this. */
+export interface PatientEngineFactory {
+  /**
+   * @param opts Validated case, persona, LLM client and config.
+   * @returns A fresh engine at turn 0.
+   */
+  create(opts: {
+    caseFile: MvpCaseFile;
+    personaId: PersonaId;
+    llm: LlmClient;
+    config: EngineConfig;
+    sessionId?: string;
+  }): PatientEngine;
+}
+
+/** Loads and validates case files (Zod, CONTRACTS §1 rules). Owner T-CM2. */
+export interface CaseRepository {
+  /** @returns All valid cases; invalid files are reported, not thrown. */
+  list(): Promise<{ cases: MvpCaseFile[]; errors: { file: string; issues: string[] }[] }>;
+  /**
+   * @param caseId Case id.
+   * @returns The case, or undefined.
+   */
+  get(caseId: string): Promise<MvpCaseFile | undefined>;
+}

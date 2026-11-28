@@ -1,27 +1,27 @@
 /**
- * VIP case schema v0.2 (DRAFT): reference types for CONTRACTS.md §1.
+ * VIP case schema v0.2 (DRAFT): normative types for CONTRACTS.md §1.
  *
- * Not an implementation decision: the runtime format and validation library
- * are open (OD-7, depends on OD-4). These types describe the data precisely;
- * any implementation (Zod, Pydantic, JSON Schema) must accept the same shape
- * and enforce the validation rules listed in CONTRACTS.md §1.
+ * Runtime validation: Zod schemas in packages/engine (task T-CM2) must accept
+ * exactly this shape and enforce the validation rules in CONTRACTS.md §1.
+ * Case files live in cases/*.case.json.
  *
  * Structure
  *   CaseFile = shared medical truth (MedicalCase) + one or more Personas.
  *   One case, several personas → "same disease, different feel" without
- *   copying the medical part (T-S5). Persona-specific wording of a fact
- *   (lay answer, vague answer, lie) lives in Persona.factOverrides.
+ *   copying the medical part. Persona-specific wording of a fact (lay answer,
+ *   vague answer, lie) lives in Persona.factOverrides.
  *
  * Levels (each block follows Mvp* → * → Full*)
- *   MvpCaseFile   what the Sunday demo needs
+ *   MvpCaseFile   what the prototype and the Sunday demo need
  *   CaseFile      current full design (adds Big Five, turn-taking, pain details …)
  *   FullCaseFile  later: provenance, difficulty, bias test, multi-visit …
  *   A FullCaseFile is always a valid CaseFile, a CaseFile a valid MvpCaseFile.
+ *   The runtime must work with MvpCaseFile and may use Level-2 fields if present.
  *
  * Visibility
  *   The Speaker (role-play model) never receives a CaseFile. It receives a
- *   SpeakerContext (bottom of file), built per turn by the Director. The
- *   compiler therefore prevents leaking truth, evaluation or hidden facts.
+ *   SpeakerContext (runtime.ts), built per turn by the engine. The compiler
+ *   therefore prevents leaking truth, evaluation or hidden facts.
  *
  * Conventions: property names camelCase; enum values and trigger strings
  * snake_case. Based on the GMA Rollenskript-Template v3.4 (Peters et al. 2026,
@@ -68,7 +68,17 @@ export type QuestionTopic =
   | "occupation" | "living_situation" | "travel" | "sexual_history" | "stress"
   | "feelings" | "ideas" | "concerns" | "expectations";
 
-/** Trigger that makes something sayable or resolves an untruth. */
+/**
+ * Trigger that makes something sayable or resolves an untruth.
+ * Semantics (CONTRACTS.md §1 "Release rules"):
+ *   specific_question:<t>  the student's utterance is about topic t
+ *   follow_up:<t>          topic t again, after the fact was already said once
+ *                          (vague stage or untruth)
+ *   rapport>=<x>           a gate, never fires alone: combined with a topic hit
+ *   open_question / empathy_statement / summary / asks_medication_list /
+ *   points_out_discrepancy  student acts; fire on their own
+ *   exam:<X-id>            the student performed that exam (later)
+ */
 export type Trigger =
   | "open_question"
   | "empathy_statement"
@@ -498,33 +508,6 @@ export interface FullCaseFile extends CaseFile {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// What the Speaker (role-play model) receives per turn
+// What the Speaker receives: see SpeakerContext in runtime.ts (v0.3 supersedes
+// the v0.2 SpeakerContext that used to live here).
 // ─────────────────────────────────────────────────────────────────────────────
-
-/** A fact as the Speaker may say it this turn: wording only, never the truth. */
-export interface SpeakableFact {
-  id: FactId;
-  /** Exactly what the patient says (lay, vague or the untruth's stated value). */
-  say: string;
-  alternatives?: string[];
-}
-
-/**
- * Built by the Director each turn. Contains no truth, evaluation, diagnosis or
- * unreleased facts, so the Speaker cannot leak them.
- */
-export interface SpeakerContext {
-  person: MvpPerson & Partial<Pick<Person, "tangentTopics" | "improvisationScope">>;
-  behaviour: MvpBehaviour;
-  rules: MvpBehaviourRules;
-  allowedTags: string[];
-  opener: string;
-  mood: string;
-  /** Facts released for this turn. */
-  facts: SpeakableFact[];
-  /** ICE items released so far (text only). */
-  ice: string[];
-  /** Current rapport 0–1 (from Director state). */
-  rapport: Unit;
-  never: string[];
-}

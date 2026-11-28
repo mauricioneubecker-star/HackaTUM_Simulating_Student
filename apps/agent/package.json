@@ -1,0 +1,23 @@
+{
+  "name": "@vip/agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "LiveKit Agents worker wrapping the engine (T-CM4)",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run --passWithNoTests",
+    "dev": "tsx src/main.ts dev"
+  },
+  "dependencies": {
+    "@livekit/agents": "^1.11.0",
+    "@livekit/agents-plugin-livekit": "^1.11.0",
+    "@livekit/agents-plugin-openai": "^1.11.0",
+    "@livekit/agents-plugin-silero": "^1.11.0",
+    "@livekit/rtc-node": "^1.2.3",
+    "@vip/engine": "^0.1.0",
+    "@vip/shared": "^0.1.0",
+    "dotenv": "^18.0.10",
+    "zod": "^4.6.7"
+  }
+}

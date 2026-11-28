@@ -180,6 +180,19 @@ This is a training tool, not medical advice.
 - **Latency:** measure end-to-end time per turn from the very first prototype (student stops speaking → first patient audio) and log it.
 - **Logging:** one structured line per conversation turn (format in `CONTRACTS.md`). These logs are our eval data.
 - **Language:** code, comments, commits, docs and patient dialogue in English. Talk to your human in whatever language they use.
+- **Libraries first:** anything a well-maintained library does easily (validation, parsing, HTTP/SSE, CLI args,
+  logging, retries, fuzzy/keyword matching, sentence splitting, seeded randomness, audio, UI components) is done
+  with that library, not hand-rolled. **Before writing any new module, check** whether a library already covers it:
+  first our existing dependencies (`package.json` files), then npm (maintained, typed, recent release). State the
+  choice in your task brief or commit message, and record library + version + docs URL in
+  [`docs/reference-links.md`](docs/reference-links.md). Use the docs for the pinned version, not memory.
+- **Tests:** vitest, one project per workspace package (`vitest.config.ts`); tests live in each package's `test/`.
+  `npm test` runs everything and never calls paid APIs (use fakes, e.g. `@vip/shared/testing`).
+  Live tests (real OpenAI/LiveKit) use `describe.skipIf(!process.env.VIP_LIVE)` and run with `npm run test:live`,
+  only after your human said yes. `npm run check` = typecheck + tests; run it before every push.
+- **Repo layout:** `packages/shared` (contracts, types only) · `packages/engine` (patient engine, no LiveKit) ·
+  `apps/agent` (LiveKit worker) · `apps/server` (HTTP API) · `apps/web` (React frontend) · `cases/` (case files) ·
+  `docs/` · `coordination/`. npm workspaces; Node ≥ 22. Build plan: [`docs/build/README.md`](docs/build/README.md).
 - **Done means:** it runs; there is a test or a written manual check; board and status file are updated; contracts are updated if touched; everything is pushed.
 
 ---
