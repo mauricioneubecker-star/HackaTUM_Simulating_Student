@@ -272,3 +272,12 @@ An edited derived file or stale unlisted transcript cannot silently enter the re
 archive SHA-256, source paths and CC0 citation. Fareez's manually edited grammar/punctuation and minimized
 disfluencies are stated in the report: its filler rates do not measure raw spoken naturalness. Timing remains
 unavailable. The full issue remains open for the outstanding metrics, chart and evidence checks described above.
+
+### Offline baseline figure (2026-11-28)
+
+The reviewed [answer-length baseline](benchmark-baseline/README.md) commits aggregate counts plus PNG/SVG exports,
+with source credits, segmentation caveats and the input report hash. It compares the two human sources with
+**fake/template fixtures only**; the graph is descriptive and is not live-model or medical-consistency evidence.
+Raw transcripts, VIP turn logs, the complete report and the optional matplotlib generator remain ignored local
+artifacts. Occurrence-based jargon, validated question acts/volunteering, real-engine/live evidence and optional
+judges remain unresolved or deferred as recorded above; this checkpoint leaves #7 open.

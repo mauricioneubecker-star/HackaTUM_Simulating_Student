@@ -1,0 +1,370 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="993.6pt" height="619.2pt" viewBox="0 0 993.6 619.2" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-11-28T13:00:22.641Z</dc:date>
+    <dc:description>Unmatched descriptive patient-turn summaries; VIP fake/template fixtures are not live-model evidence.</dc:description>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.10.7+dfsg1, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 619.2 
+L 993.6 619.2 
+L 993.6 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 402.408 411.768 
+L 933.984 411.768 
+L 933.984 164.088 
+L 402.408 164.088 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 402.408 342.771429 
+L 933.984 342.771429 
+L 933.984 292.056 
+L 402.408 292.056 
+z
+" clip-path="url(#p7feca78af1)" style="fill: #fbf4eb; stroke: #fbf4eb; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 402.408 401.742857 
+L 933.984 401.742857 
+L 933.984 351.027429 
+L 402.408 351.027429 
+z
+" clip-path="url(#p7feca78af1)" style="fill: #fbf4eb; stroke: #fbf4eb; stroke-linejoin: miter"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="xtick_1">
+     <g id="line2d_1">
+      <path d="M 402.408 411.768 
+L 402.408 164.088 
+" clip-path="url(#p7feca78af1)" style="fill: none; stroke: #e4e8eb; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_2">
+      <defs>
+       <path id="maadfad09f5" d="M 0 0 
+L 0 3 
+" style="stroke: #465560; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#maadfad09f5" x="402.408" y="411.768" style="fill: #465560; stroke: #465560; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_1">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #465560" x="402.408" y="426.626281" transform="rotate(-0 402.408 426.626281)">0</text>
+     </g>
+    </g>
+    <g id="xtick_2">
+     <g id="line2d_3">
+      <path d="M 515.992615 411.768 
+L 515.992615 164.088 
+" clip-path="url(#p7feca78af1)" style="fill: none; stroke: #e4e8eb; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_4">
+      <g>
+       <use xlink:href="#maadfad09f5" x="515.992615" y="411.768" style="fill: #465560; stroke: #465560; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_2">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #465560" x="515.992615" y="426.626281" transform="rotate(-0 515.992615 426.626281)">8</text>
+     </g>
+    </g>
+    <g id="xtick_3">
+     <g id="line2d_5">
+      <path d="M 629.577231 411.768 
+L 629.577231 164.088 
+" clip-path="url(#p7feca78af1)" style="fill: none; stroke: #e4e8eb; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_6">
+      <g>
+       <use xlink:href="#maadfad09f5" x="629.577231" y="411.768" style="fill: #465560; stroke: #465560; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_3">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #465560" x="629.577231" y="426.626281" transform="rotate(-0 629.577231 426.626281)">16</text>
+     </g>
+    </g>
+    <g id="xtick_4">
+     <g id="line2d_7">
+      <path d="M 743.161846 411.768 
+L 743.161846 164.088 
+" clip-path="url(#p7feca78af1)" style="fill: none; stroke: #e4e8eb; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_8">
+      <g>
+       <use xlink:href="#maadfad09f5" x="743.161846" y="411.768" style="fill: #465560; stroke: #465560; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_4">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #465560" x="743.161846" y="426.626281" transform="rotate(-0 743.161846 426.626281)">24</text>
+     </g>
+    </g>
+    <g id="xtick_5">
+     <g id="line2d_9">
+      <path d="M 856.746462 411.768 
+L 856.746462 164.088 
+" clip-path="url(#p7feca78af1)" style="fill: none; stroke: #e4e8eb; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_10">
+      <g>
+       <use xlink:href="#maadfad09f5" x="856.746462" y="411.768" style="fill: #465560; stroke: #465560; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_5">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #465560" x="856.746462" y="426.626281" transform="rotate(-0 856.746462 426.626281)">32</text>
+     </g>
+    </g>
+    <g id="text_6">
+     <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #25313b" x="668.196" y="448.272219" transform="rotate(-0 668.196 448.272219)">Words per patient turn</text>
+    </g>
+   </g>
+   <g id="matplotlib.axis_2"/>
+   <g id="line2d_11">
+    <path d="M 487.596462 199.470857 
+L 856.746462 199.470857 
+" clip-path="url(#p7feca78af1)" style="fill: none; stroke: #24628a; stroke-opacity: 0.4; stroke-width: 2; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_12">
+    <path d="M 487.596462 258.442286 
+L 828.350308 258.442286 
+" clip-path="url(#p7feca78af1)" style="fill: none; stroke: #24628a; stroke-opacity: 0.4; stroke-width: 2; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_13">
+    <path d="M 487.596462 317.413714 
+L 728.963769 317.413714 
+" clip-path="url(#p7feca78af1)" style="fill: none; stroke: #ad6a24; stroke-opacity: 0.4; stroke-width: 2; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_14">
+    <path d="M 487.596462 376.385143 
+L 728.963769 376.385143 
+" clip-path="url(#p7feca78af1)" style="fill: none; stroke: #ad6a24; stroke-opacity: 0.4; stroke-width: 2; stroke-linecap: square"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 402.408 411.768 
+L 933.984 411.768 
+" style="fill: none; stroke: #9ba7af; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_7">
+    <text style="font-weight: 700; font-size: 11.3px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #25313b" x="362.5398" y="196.691808" transform="rotate(-0 362.5398 196.691808)">PriMock57 · human SP</text>
+   </g>
+   <g id="text_8">
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #5c6871" x="362.5398" y="212.255375" transform="rotate(-0 362.5398 212.255375)">57 transcripts · 2,666 patient turns</text>
+   </g>
+   <g id="PathCollection_1">
+    <defs>
+     <path id="md144c286e1" d="M 0 4.358899 
+C 1.155994 4.358899 2.264796 3.899618 3.082207 3.082207 
+C 3.899618 2.264796 4.358899 1.155994 4.358899 0 
+C 4.358899 -1.155994 3.899618 -2.264796 3.082207 -3.082207 
+C 2.264796 -3.899618 1.155994 -4.358899 0 -4.358899 
+C -1.155994 -4.358899 -2.264796 -3.899618 -3.082207 -3.082207 
+C -3.899618 -2.264796 -4.358899 -1.155994 -4.358899 0 
+C -4.358899 1.155994 -3.899618 2.264796 -3.082207 3.082207 
+C -2.264796 3.899618 -1.155994 4.358899 0 4.358899 
+z
+" style="stroke: #24628a; stroke-width: 1.6"/>
+    </defs>
+    <g clip-path="url(#p7feca78af1)">
+     <use xlink:href="#md144c286e1" x="487.596462" y="199.470857" style="fill: #24628a; stroke: #24628a; stroke-width: 1.6"/>
+    </g>
+   </g>
+   <g id="text_9">
+    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #24628a" x="487.596462" y="190.711884" transform="rotate(-0 487.596462 190.711884)">6</text>
+   </g>
+   <g id="PathCollection_2">
+    <defs>
+     <path id="m12c5c06973" d="M -0 6.164414 
+L 6.164414 0 
+L 0 -6.164414 
+L -6.164414 -0 
+z
+" style="stroke: #24628a; stroke-width: 1.6"/>
+    </defs>
+    <g clip-path="url(#p7feca78af1)">
+     <use xlink:href="#m12c5c06973" x="856.746462" y="199.470857" style="fill: #ffffff; stroke: #24628a; stroke-width: 1.6"/>
+    </g>
+   </g>
+   <g id="text_10">
+    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #24628a" x="856.746462" y="215.479884" transform="rotate(-0 856.746462 215.479884)">32</text>
+   </g>
+   <g id="text_11">
+    <text style="font-weight: 700; font-size: 11.3px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #25313b" x="362.5398" y="255.663237" transform="rotate(-0 362.5398 255.663237)">Fareez · human SP (edited transcripts)</text>
+   </g>
+   <g id="text_12">
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #5c6871" x="362.5398" y="271.226804" transform="rotate(-0 362.5398 271.226804)">228 transcripts · 10,961 patient turns</text>
+   </g>
+   <g id="PathCollection_3">
+    <g clip-path="url(#p7feca78af1)">
+     <use xlink:href="#md144c286e1" x="487.596462" y="258.442286" style="fill: #24628a; stroke: #24628a; stroke-width: 1.6"/>
+    </g>
+   </g>
+   <g id="text_13">
+    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #24628a" x="487.596462" y="249.683312" transform="rotate(-0 487.596462 249.683312)">6</text>
+   </g>
+   <g id="PathCollection_4">
+    <g clip-path="url(#p7feca78af1)">
+     <use xlink:href="#m12c5c06973" x="828.350308" y="258.442286" style="fill: #ffffff; stroke: #24628a; stroke-width: 1.6"/>
+    </g>
+   </g>
+   <g id="text_14">
+    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #24628a" x="828.350308" y="274.451312" transform="rotate(-0 828.350308 274.451312)">30</text>
+   </g>
+   <g id="text_15">
+    <text style="font-weight: 700; font-size: 11.3px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #25313b" x="362.5398" y="314.590525" transform="rotate(-0 362.5398 314.590525)">VIP P-downplayer · fake/template</text>
+   </g>
+   <g id="text_16">
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #5c6871" x="362.5398" y="330.198232" transform="rotate(-0 362.5398 330.198232)">4 sessions · 54 patient turns</text>
+   </g>
+   <g id="PathCollection_5">
+    <defs>
+     <path id="m26d03ca5de" d="M 0 4.358899 
+C 1.155994 4.358899 2.264796 3.899618 3.082207 3.082207 
+C 3.899618 2.264796 4.358899 1.155994 4.358899 0 
+C 4.358899 -1.155994 3.899618 -2.264796 3.082207 -3.082207 
+C 2.264796 -3.899618 1.155994 -4.358899 0 -4.358899 
+C -1.155994 -4.358899 -2.264796 -3.899618 -3.082207 -3.082207 
+C -3.899618 -2.264796 -4.358899 -1.155994 -4.358899 0 
+C -4.358899 1.155994 -3.899618 2.264796 -3.082207 3.082207 
+C -2.264796 3.899618 -1.155994 4.358899 0 4.358899 
+z
+" style="stroke: #ad6a24; stroke-width: 1.6"/>
+    </defs>
+    <g clip-path="url(#p7feca78af1)">
+     <use xlink:href="#m26d03ca5de" x="487.596462" y="317.413714" style="fill: #ad6a24; stroke: #ad6a24; stroke-width: 1.6"/>
+    </g>
+   </g>
+   <g id="text_17">
+    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ad6a24" x="487.596462" y="308.654741" transform="rotate(-0 487.596462 308.654741)">6</text>
+   </g>
+   <g id="PathCollection_6">
+    <defs>
+     <path id="m81de46daeb" d="M -0 6.164414 
+L 6.164414 0 
+L 0 -6.164414 
+L -6.164414 -0 
+z
+" style="stroke: #ad6a24; stroke-width: 1.6"/>
+    </defs>
+    <g clip-path="url(#p7feca78af1)">
+     <use xlink:href="#m81de46daeb" x="728.963769" y="317.413714" style="fill: #ffffff; stroke: #ad6a24; stroke-width: 1.6"/>
+    </g>
+   </g>
+   <g id="text_18">
+    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ad6a24" x="728.963769" y="333.422741" transform="rotate(-0 728.963769 333.422741)">23</text>
+   </g>
+   <g id="text_19">
+    <text style="font-weight: 700; font-size: 11.3px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #25313b" x="362.5398" y="373.606094" transform="rotate(-0 362.5398 373.606094)">VIP P-worrier · fake/template</text>
+   </g>
+   <g id="text_20">
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #5c6871" x="362.5398" y="389.169661" transform="rotate(-0 362.5398 389.169661)">4 sessions · 54 patient turns</text>
+   </g>
+   <g id="PathCollection_7">
+    <g clip-path="url(#p7feca78af1)">
+     <use xlink:href="#m26d03ca5de" x="487.596462" y="376.385143" style="fill: #ad6a24; stroke: #ad6a24; stroke-width: 1.6"/>
+    </g>
+   </g>
+   <g id="text_21">
+    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ad6a24" x="487.596462" y="367.62617" transform="rotate(-0 487.596462 367.62617)">6</text>
+   </g>
+   <g id="PathCollection_8">
+    <g clip-path="url(#p7feca78af1)">
+     <use xlink:href="#m81de46daeb" x="728.963769" y="376.385143" style="fill: #ffffff; stroke: #ad6a24; stroke-width: 1.6"/>
+    </g>
+   </g>
+   <g id="text_22">
+    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ad6a24" x="728.963769" y="392.39417" transform="rotate(-0 728.963769 392.39417)">23</text>
+   </g>
+  </g>
+  <g id="text_23">
+   <text style="font-weight: 700; font-size: 22px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #182b3a" x="59.616" y="55.728" transform="rotate(-0 59.616 55.728)">Patient answer length: a descriptive baseline</text>
+  </g>
+  <g id="text_24">
+   <text style="font-size: 13.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #425463" x="59.616" y="83.592" transform="rotate(-0 59.616 83.592)">Human standardized patients and VIP fake/template fixtures</text>
+  </g>
+  <g id="text_25">
+   <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #7d532c" x="59.616" y="107.1216" transform="rotate(-0 59.616 107.1216)">Unmatched settings and cases · fixture plumbing only · no live-model quality claim</text>
+  </g>
+  <g id="text_26">
+   <text style="font-weight: 700; font-size: 10.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #25313b" x="59.616" y="466.8768" transform="rotate(-0 59.616 466.8768)">Reading the figure</text>
+  </g>
+  <g id="text_27">
+   <text style="font-size: 9.3px; font-family: 'DejaVu Sans'; fill: #53616c" transform="translate(59.616 489.423347)">Each point summarizes pooled nonempty patient turns; p90 is not a confidence interval. Counts differ across sources.</text>
+   <text style="font-size: 9.3px; font-family: 'DejaVu Sans'; fill: #53616c" transform="translate(59.616 502.310604)">PriMock57 merges adjacent same-speaker utterances and omits unintelligible spans; VIP uses committed replies.</text>
+   <text style="font-size: 9.3px; font-family: 'DejaVu Sans'; fill: #53616c" transform="translate(59.616 515.197861)">Fareez transcripts are edited; recorded fillers/disfluencies are not directly comparable across human sources.</text>
+   <text style="font-size: 9.3px; font-family: 'DejaVu Sans'; fill: #53616c" transform="translate(59.616 528.085118)">These summaries do not measure realism, medical consistency, leaks, volunteering, or live-model latency.</text>
+  </g>
+  <g id="text_28">
+   <text style="font-size: 8.2px; font-family: 'DejaVu Sans'; fill: #66747e" transform="translate(59.616 571.560319)">PriMock57: Papadopoulos Korfiatis et al. (2022), Babylon Health · CC BY 4.0 · normalized; unintelligible spans omitted</text>
+   <text style="font-size: 8.2px; font-family: 'DejaVu Sans'; fill: #66747e" transform="translate(59.616 582.611741)">Source: github.com/babylonhealth/primock57 (pin cd2ac707) · License: creativecommons.org/licenses/by/4.0/</text>
+   <text style="font-size: 8.2px; font-family: 'DejaVu Sans'; fill: #66747e" transform="translate(59.616 593.663162)">Fareez et al. (2022) · CC0 · doi:10.6084/m9.figshare.16550013.v1</text>
+  </g>
+  <g id="text_29">
+   <text style="font-size: 8.2px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #66747e" x="933.984" y="605.5776" transform="rotate(-0 933.984 605.5776)">Report 2026-11-28T13:00:22.641Z · SHA-256 e05e0ccd5a4e</text>
+  </g>
+  <g id="legend_1">
+   <g id="line2d_15">
+    <defs>
+     <path id="mba7685428d" d="M 0 3.5 
+C 0.928211 3.5 1.81853 3.131218 2.474874 2.474874 
+C 3.131218 1.81853 3.5 0.928211 3.5 0 
+C 3.5 -0.928211 3.131218 -1.81853 2.474874 -2.474874 
+C 1.81853 -3.131218 0.928211 -3.5 0 -3.5 
+C -0.928211 -3.5 -1.81853 -3.131218 -2.474874 -2.474874 
+C -3.131218 -1.81853 -3.5 -0.928211 -3.5 0 
+C -3.5 0.928211 -3.131218 1.81853 -2.474874 2.474874 
+C -1.81853 3.131218 -0.928211 3.5 0 3.5 
+z
+" style="stroke: #475866"/>
+    </defs>
+    <g>
+     <use xlink:href="#mba7685428d" x="747.002344" y="135.735759" style="fill: #475866; stroke: #475866"/>
+    </g>
+   </g>
+   <g id="text_30">
+    <text style="font-size: 10.5px; font-family: 'DejaVu Sans'; text-anchor: start" x="765.902344" y="139.410759" transform="rotate(-0 765.902344 139.410759)">Median</text>
+   </g>
+   <g id="line2d_16">
+    <defs>
+     <path id="md3e63540da" d="M -0 4.949747 
+L 4.949747 0 
+L 0 -4.949747 
+L -4.949747 -0 
+z
+" style="stroke: #475866; stroke-linejoin: miter"/>
+    </defs>
+    <g>
+     <use xlink:href="#md3e63540da" x="835.594453" y="135.735759" style="fill: #ffffff; stroke: #475866; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="text_31">
+    <text style="font-size: 10.5px; font-family: 'DejaVu Sans'; text-anchor: start" x="854.494453" y="139.410759" transform="rotate(-0 854.494453 139.410759)">90th percentile</text>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p7feca78af1">
+   <rect x="402.408" y="164.088" width="531.576" height="247.68"/>
+  </clipPath>
+ </defs>
+</svg>

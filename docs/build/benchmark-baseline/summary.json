@@ -1,0 +1,93 @@
+{
+  "v": "benchmark-answer-length-figure-1",
+  "inputReportVersion": "benchmark-form-1",
+  "inputReportGeneratedAt": "2026-11-28T13:00:22.641Z",
+  "inputReportSha256": "e05e0ccd5a4e3b3cd8c8ec171a3c3e45f385a489b9c4fbf470aeb0c5b2eb6d43",
+  "unit": "words per nonempty patient turn",
+  "aggregation": "pooled patient turns within each source/persona group",
+  "quantiles": "Linear interpolation at (n-1)*q; median q=0.5, p90 q=0.9. p90 is a percentile, not a confidence interval.",
+  "groups": [
+    {
+      "source": "primock57",
+      "evidenceKind": "human",
+      "personaId": null,
+      "caseId": null,
+      "label": "PriMock57 · human SP",
+      "transcripts": 57,
+      "patientTurns": 2666,
+      "patientWords": 33919,
+      "answerWords": {
+        "n": 2666,
+        "median": 6,
+        "p90": 32
+      }
+    },
+    {
+      "source": "fareez",
+      "evidenceKind": "human",
+      "personaId": null,
+      "caseId": null,
+      "label": "Fareez · human SP (edited transcripts)",
+      "transcripts": 228,
+      "patientTurns": 10961,
+      "patientWords": 127088,
+      "answerWords": {
+        "n": 10961,
+        "median": 6,
+        "p90": 30
+      }
+    },
+    {
+      "source": "vip",
+      "evidenceKind": "fake",
+      "personaId": "P-downplayer",
+      "caseId": "angina-stable-001",
+      "label": "VIP P-downplayer · fake/template",
+      "transcripts": 4,
+      "patientTurns": 54,
+      "patientWords": 471,
+      "answerWords": {
+        "n": 54,
+        "median": 6,
+        "p90": 23
+      }
+    },
+    {
+      "source": "vip",
+      "evidenceKind": "fake",
+      "personaId": "P-worrier",
+      "caseId": "angina-stable-001",
+      "label": "VIP P-worrier · fake/template",
+      "transcripts": 4,
+      "patientTurns": 54,
+      "patientWords": 497,
+      "answerWords": {
+        "n": 54,
+        "median": 6,
+        "p90": 23
+      }
+    }
+  ],
+  "limitations": [
+    "Unmatched settings, cases and question mixes; pooled turn summaries are descriptive, not a controlled comparison.",
+    "Fake/template fixtures test benchmark plumbing. They provide no live-model realism, medical-consistency or latency evidence.",
+    "Segmentation differs: PriMock57 merges adjacent same-speaker utterances and omits annotated unintelligible speech; VIP uses committed replies.",
+    "No timing, leak or volunteering results are shown. Missing measures are never converted to zero.",
+    "Fareez consists of edited transcripts; recorded fillers/disfluencies are not directly comparable with PriMock57.",
+    "Fareez includes only the strict D:/P: accepted subset; ambiguous role-labelled transcripts are excluded without repair."
+  ],
+  "sources": [
+    {
+      "source": "primock57",
+      "credit": "Papadopoulos Korfiatis et al. (2022), Babylon Health",
+      "licence": "CC BY 4.0",
+      "url": "https://github.com/babylonhealth/primock57/tree/cd2ac707ad03cb4d2531f4ec6b90c659bf4357c5"
+    },
+    {
+      "source": "fareez",
+      "credit": "Fareez et al. (2022)",
+      "licence": "CC0",
+      "url": "https://doi.org/10.6084/m9.figshare.16550013.v1"
+    }
+  ]
+}
