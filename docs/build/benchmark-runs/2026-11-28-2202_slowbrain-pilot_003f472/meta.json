@@ -1,0 +1,32 @@
+{
+  "kind": "slowbrain-pilot",
+  "issue": ["#105", "#18", "#120", "#121", "#122"],
+  "gitSha": "003f472",
+  "branch": "t-cm105-experiment",
+  "dirty": false,
+  "runStarted": "2026-11-28T20:32:16.914Z",
+  "analysedAt": "2026-11-28 22:02 (local, from `date`)",
+  "design": "docs/build/slowbrain-experiment.md",
+  "command": "npx tsx scripts/slowbrain-run.ts (all 6 steps, sequential, total cap $4.00)",
+  "commonEnv": "ENGINE=real SPEAKER=llm LLM_MODE=live DIRECTOR=llm SPEAKER_MODEL=gpt-5.4-mini BRAIN_MODEL=gpt-5.4-mini BRAIN_TIMEOUT_MS=2500 VIP_WHO=CM VIP_ISSUE=105",
+  "scripts": ["angina-long-session", "angina-detail-recall"],
+  "personas": ["P-downplayer", "P-worrier"],
+  "case": "angina-stable-001",
+  "turnsPerRun": 106,
+  "arms": {
+    "A-r1": { "env": "(none)", "logs": "logs/scenarios/sb-A-r1", "costUsd": 0.272 },
+    "A-r2": { "env": "(none)", "logs": "logs/scenarios/sb-A-r2", "costUsd": 0.269 },
+    "C1-r1": { "env": "SLOW_BRAIN=on SLOW_BRAIN_MODEL=gpt-5.4-mini SLOW_BRAIN_REASONING=medium SLOW_BRAIN_EVERY=4", "logs": "logs/scenarios/sb-C1-r1", "costUsd": 0.354 },
+    "C2-r1": { "env": "SLOW_BRAIN=on SLOW_BRAIN_MODEL=gpt-5.4 SLOW_BRAIN_REASONING=medium SLOW_BRAIN_EVERY=4", "logs": "logs/scenarios/sb-C2-r1", "costUsd": 0.525 },
+    "D-r1": { "env": "SPEAKER_ANTI_REPEAT=on", "logs": "logs/scenarios/sb-D-r1", "costUsd": 0.272 },
+    "B-probe": { "env": "npm run latency:brain -- --live --models gpt-5.4-mini --reasoning none,low --gap-ms 6000", "raw": "logs/latency-probe/brain-2026-11-28T20-57-02-907Z.json", "costUsd": 0.103, "upperBoundUsd": 0.393 }
+  },
+  "cost": { "actualUsd": 1.793, "runnerLedgerUsd": 2.0837, "note": "ledger charges the probe at its upper bound", "budgetLine": "coordination/BUDGET.md 2026-11-28 21:32 + 21:58 ACTUALS (main 435d43c)", "analysisUsd": 0, "analysisNote": "judges = Claude Sonnet subagents, no OpenAI call" },
+  "dataFix": "usage-calls.ndjson in each run folder was replaced by that run's own logs/usage/2026-11-28/scenario-<id>.jsonl (C1 800eac6f, A-r1 fd38dd37, C2 689ae816, A-r2 59e5ab3b, D aa184194): the runner's mtime-based collectUsageCalls also copied the previous step's file, doubling brain/speaker counts in every run after the first.",
+  "outputs": {
+    "summary": "summary.md not yet written (the subagent harness blocked report files); its text is in the #105 analysis handback",
+    "metrics": "metrics/slowbrain-metrics.{md,json} (kit), metrics/repetition-sb-*.txt, metrics/eval-sb-*.txt (deterministic eval; reports in logs/scenarios/sb-*/eval/)",
+    "judge": "judge/ (briefs, blind packs, key.json, J1-J4-pass1.json, J5-J8-pass2.json, JR.json, verdicts.tsv, tally.md)",
+    "scripts": "scripts/blind-pack.mjs (adds A-vs-A noise pairs, reshuffles, X/Y-swapped pass, blind recall pack), scripts/tally.mjs (unblind + tally)"
+  }
+}

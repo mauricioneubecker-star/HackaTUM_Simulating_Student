@@ -1,0 +1,31 @@
+
+> @vip/engine@0.1.0 eval
+> tsx src/eval/cli.ts /Users/cl/data/Cross_Platform_Work/Uni/tum/hackatum/avelios/HackaTUM_Simulating_Student/.claude/worktrees/t105-int/logs/scenarios/sb-A-r1/angina-detail-recall.P-downplayer.jsonl /Users/cl/data/Cross_Platform_Work/Uni/tum/hackatum/avelios/HackaTUM_Simulating_Student/.claude/worktrees/t105-int/logs/scenarios/sb-A-r1/angina-detail-recall.P-worrier.jsonl /Users/cl/data/Cross_Platform_Work/Uni/tum/hackatum/avelios/HackaTUM_Simulating_Student/.claude/worktrees/t105-int/logs/scenarios/sb-A-r1/angina-long-session.P-downplayer.jsonl /Users/cl/data/Cross_Platform_Work/Uni/tum/hackatum/avelios/HackaTUM_Simulating_Student/.claude/worktrees/t105-int/logs/scenarios/sb-A-r1/angina-long-session.P-worrier.jsonl
+
+## Findings
+
+No findings.
+
+## Summary per persona
+
+| persona | sessions | turns | leaks (markup+events) | jargon rate | out of role | too long | stage regr. | mean sentences |
+|---|---|---|---|---|---|---|---|---|
+| P-downplayer | 2 | 53 | 0 (0+0) | 0.0% | 0 | 0 | 0 | 1.58 |
+| P-worrier | 2 | 53 | 0 (0+0) | 0.0% | 0 | 0 | 0 | 1.62 |
+
+## Brain output (llm turns)
+
+- P-downplayer: llm turns 51 (51 with brain log); parts: appraisal 24, direction 10, lie 0, end 3, deflections 3, iceReleases 4; direction kept/dropped 10/0; lie: none (applied 0); appraisal rapport nonzero 23; end proposed/honoured 2/2
+- P-worrier: llm turns 50 (50 with brain log); parts: appraisal 9, direction 28, lie 1, end 2, deflections 3, iceReleases 3; direction kept/dropped 28/0; lie: maintain 1 (applied 0); appraisal rapport nonzero 8; end proposed/honoured 2/2
+
+Speaker(s): llm; log mode(s): eval. Numbers from a template speaker or fake engine prove the policy/plumbing, not the LLM Speaker.
+
+## Summary per director source
+
+| source | turns | leaks | ref unknown | jargon turns | too long | stage regr. | latency p50 / p95 ms |
+|---|---|---|---|---|---|---|---|
+| llm | 101 | 0 | 0 | 0 | 0 | 0 | 1610 / 2117 |
+| fallback | 1 | 0 | 0 | 0 | 0 | 0 | 1971 / 1971 |
+| rules | 4 | 0 | 0 | 0 | 0 | 0 | - / - |
+
+Reports: 4 file(s) in /Users/cl/data/Cross_Platform_Work/Uni/tum/hackatum/avelios/HackaTUM_Simulating_Student/.claude/worktrees/t105-int/logs/eval

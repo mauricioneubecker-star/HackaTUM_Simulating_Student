@@ -1,0 +1,43 @@
+{
+  "sessionId": "eval-angina-long-session-P-downplayer",
+  "caseId": "angina-stable-001",
+  "personaId": "P-downplayer",
+  "modes": [
+    "eval"
+  ],
+  "speakers": [
+    "llm"
+  ],
+  "metrics": {
+    "turns": 35,
+    "leaksMarkup": 0,
+    "leaksEvents": 0,
+    "leaks": 0,
+    "jargonTurns": 0,
+    "jargonRate": 0,
+    "outOfRole": 0,
+    "tooLong": 0,
+    "stageRegressions": 0,
+    "meanSentences": 1.4857142857142858
+  },
+  "findings": [],
+  "brain": {
+    "llmTurns": 34,
+    "withBrain": 34,
+    "parts": {
+      "appraisal": 6,
+      "direction": 9,
+      "lie": 0,
+      "end": 1,
+      "deflections": 1,
+      "iceReleases": 3
+    },
+    "directionKept": 9,
+    "directionDropped": 0,
+    "lieActions": {},
+    "lieApplied": 0,
+    "appraisalRapportNonzero": 5,
+    "endProposed": 1,
+    "endHonoured": 1
+  }
+}
