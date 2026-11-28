@@ -43,6 +43,7 @@
 import type {
   FactId,
   IceId,
+  MvpBehaviour,
   MvpCaseFile,
   MvpPerson,
   PersonaId,
@@ -336,6 +337,8 @@ export interface VoiceProfile {
 /** Everything derived once per session from the persona (and OCEAN if present). */
 export interface PersonaProfile {
   personaId: PersonaId;
+  /** Since 0.1.11: persona behaviour.style, so the AffectModel needn't infer it (T-CM3). Optional for older factories. */
+  style?: MvpBehaviour["style"];
   baselineAffect: AffectState;
   baselineRapport: Unit;
   /** Speaker prompt lines derived from behaviour.style / disclosurePolicy (+ persona rules.do). */
@@ -427,6 +430,8 @@ export interface SpeakableFact {
  * the Speaker cannot leak them.
  */
 export interface SpeakerContext {
+  /** Since 0.1.11: persona id, so `LlmRequest.meta.personaId` can be filled (replay phrase bank). Set by the engine (T-CM2). */
+  personaId?: PersonaId;
   person: MvpPerson;
   /** Prompt lines from PersonaProfile.styleRules. */
   styleRules: string[];
@@ -522,11 +527,11 @@ export interface LlmRequest {
   /** Since 0.1.7 (research 15 T2): "fast" = OpenAI fast mode (`service_tier`); only if the latency probe shows a gain. */
   serviceTier?: "default" | "fast";
   signal?: AbortSignal;
-  /** Since 0.1.x (T-CM3, issue #2): optional side channel for non-network clients; see `LlmRequestMeta`. */
+  /** Since 0.1.11 (T-CM3, issue #2): optional side channel for non-network clients; see `LlmRequestMeta`. */
   meta?: LlmRequestMeta;
 }
 /**
- * Structured context next to the chat messages (since 0.1.x). Real clients (OpenAI) ignore it; the
+ * Structured context next to the chat messages (since 0.1.11). Real clients (OpenAI) ignore it; the
  * `ReplayLlmClient` uses it to pick pregenerated phrases by persona / fact id / stage instead of parsing the
  * prompt. `LlmSpeaker` fills it for the actor; it is also the seam for the brain (`kind: "brain"`, T-CM11).
  */

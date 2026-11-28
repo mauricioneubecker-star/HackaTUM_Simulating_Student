@@ -51,7 +51,7 @@ function bound(x: number, max: number): number {
  */
 export function createAffectModel(profile: PersonaProfile): AffectModel {
   const base = profile.baselineAffect;
-  const style: PersonaStyle = inferStyle(base, profile.timing.minEndpointingMs);
+  const style: PersonaStyle = profile.style ?? inferStyle(base, profile.timing.minEndpointingMs);
   const expressiveness = STYLE_PRESETS[style].expressiveness;
   const impatient = style === "impatient";
   const anxious = style === "anxious";

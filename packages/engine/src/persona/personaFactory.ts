@@ -63,6 +63,7 @@ export const personaFactory: PersonaProfileFactory = {
     const policyRule = POLICY_RULES[behaviour.disclosurePolicy];
     return {
       personaId,
+      style: behaviour.style,
       baselineAffect: { ...dims, label, intensity },
       baselineRapport: behaviour.rapportStart,
       styleRules: [...preset.rules, ...(policyRule ? [policyRule] : []), ...rules.do],
