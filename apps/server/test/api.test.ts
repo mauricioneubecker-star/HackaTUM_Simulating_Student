@@ -170,9 +170,32 @@ describe("POST /api/sessions/:id/order (#77)", () => {
     expect(log.lines.get(id)).toBeUndefined(); // no turn line, the engine was never called
   });
 
+  it("answers an order with a region with that region's result and logs the region (#132)", async () => {
+    const { deps, log } = testDeps();
+    app = await buildServer(deps);
+    const caseFile = await deps.cases.get("angina-stable-001");
+    const id = await createText(app);
+    for (const [method, region] of [["xray", "chest"], ["mri", "knee"], ["labs", "chest"]] as const) {
+      const res = await order(app, id, { method, region });
+      expect(res.statusCode).toBe(200);
+      expect(res.json<OrderResponse>()).toEqual({ result: lookupDiagnostic(caseFile!, method, region) });
+    }
+    expect(log.orders.get(id)?.map((o) => [o.method, o.region, o.source])).toEqual([
+      ["xray", "chest", "button"],
+      ["mri", "knee", "button"],
+      ["labs", undefined, "button"],
+    ]);
+    // Tutor data stays out of the HTTP answer.
+    const res = await order(app, id, { method: "xray", region: "chest" });
+    expect(res.json<OrderResponse>().result.region).toBe("chest");
+    expect(res.body).not.toMatch(/indication|plausible|not_relevant/);
+  });
+
   it.each([
     ["unknown method", { method: "ct" }],
     ["missing method", {}],
+    ["unknown region", { method: "xray", region: "elbow" }],
+    ["region not a string", { method: "xray", region: 1 }],
   ])("answers %s with 400 invalid_body", async (_name, payload) => {
     const server = await start();
     const id = await createText(server);
@@ -362,9 +385,15 @@ describe("schemas", () => {
     for (const method of ["xray", "mri", "labs", "ecg"] as const) expect(parseOrder({ method, extra: 1 })).toEqual({ method });
   });
 
+  it("parses an order body with a region; no region key without one (#132)", () => {
+    expect(parseOrder({ method: "xray", region: "chest", extra: 1 })).toEqual({ method: "xray", region: "chest" });
+    expect("region" in parseOrder({ method: "xray" })).toBe(false);
+  });
+
   it.each([
     ["undefined", undefined],
     ["null", null],
+    ["unknown region", { method: "xray", region: "elbow" }],
     ["unknown method", { method: "ct" }],
     ["upper-case method", { method: "ECG" }],
     ["method not a string", { method: 1 }],

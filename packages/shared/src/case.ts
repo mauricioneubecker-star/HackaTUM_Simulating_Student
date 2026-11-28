@@ -272,17 +272,44 @@ export const IMAGING_MODALITIES = ["xray", "mri"] as const;
 export type ImagingModality = (typeof IMAGING_MODALITIES)[number];
 
 /**
+ * Since §1 0.3.3 (D-LM4, #132): the body regions an X-ray / MRI can be ordered for. The same fixed list in every
+ * case, so the choice is no hint. Separate from `BODY_REGIONS` (the body figure): joints and spine segments, no sides.
+ */
+export const IMAGING_REGIONS = ["chest", "head", "hand", "knee", "lumbar_spine"] as const;
+export type ImagingRegion = (typeof IMAGING_REGIONS)[number];
+
+/**
  * One imaging result as a radiology report. Since §1 0.3.0 `modality` is narrowed to `ImagingModality` (breaking,
  * D-CM50; no case file used the field before) and `impression?` is new.
  */
 export interface Imaging {
   modality: ImagingModality;
+  /**
+   * The region this entry is the result for. Absent = the case's answer for every region of this modality that has
+   * no entry of its own (and for an order without a region). Since §1 0.3.3 (#132).
+   */
+  region?: ImagingRegion;
   /** Hand-checked image-bank entry; omit for report only. */
   imageBankId?: string;
   /** Findings section of the report (the name predates the findings / impression split). */
   report: string;
   /** Short conclusion of the report. Since §1 0.3.0. */
   impression?: string;
+}
+
+/** Since §1 0.3.3 (D-LM4, #132): how much an order belongs to the work-up of the case. Not listed = not relevant. */
+export const INDICATION_LEVELS = ["must", "plausible"] as const;
+export type IndicationLevel = (typeof INDICATION_LEVELS)[number];
+
+/**
+ * One order the case author rates (since §1 0.3.3, #132). Tutor data: it goes into the order log, never into a
+ * `DiagnosticResult` and never to the student.
+ */
+export interface OrderIndication {
+  method: DiagnosticMethod;
+  /** Required for xray / mri, not allowed for labs / ecg (validator rule 11). */
+  region?: ImagingRegion;
+  level: IndicationLevel;
 }
 
 /** [director] Results the student can order; looked up, never generated live. */
@@ -294,9 +321,15 @@ export interface MvpDiagnostics {
   labsPanel?: string;
   /**
    * Report-only imaging, at most one entry per modality (validator rule 10). Since §1 0.3.0 at MVP level
-   * (moved down from Level 2 `Diagnostics`).
+   * (moved down from Level 2 `Diagnostics`). Since §1 0.3.3 (#132): at most one entry per (modality, region), where
+   * "no region" is one slot of its own.
    */
   imaging?: Imaging[];
+  /**
+   * Which orders belong to the work-up of this case (since §1 0.3.3, #132). An order that is not listed is "not
+   * relevant"; without the list no order is rated. Tutor data, never sent to the student.
+   */
+  indications?: OrderIndication[];
 }
 
 /** [system] Context; `doorNote` is the task card the student sees. */

@@ -25,6 +25,20 @@ describe("parseControlMessage", () => {
       expect(parseControlMessage(JSON.stringify({ type: "order", method }))).toEqual({ type: "order", method });
   });
 
+  it("parses an order with a region; an unknown region is dropped with one log line, the order stays (#132)", () => {
+    expect(parseControlMessage('{"type":"order","method":"mri","region":"lumbar_spine"}')).toEqual({ type: "order", method: "mri", region: "lumbar_spine" });
+    const log = vi.fn();
+    for (const region of ['"elbow"', "3", "null"]) {
+      const msg = parseControlMessage(`{"type":"order","method":"mri","region":${region}}`, log);
+      expect(msg).toEqual({ type: "order", method: "mri" });
+      expect(msg && "region" in msg).toBe(false);
+    }
+    expect(log).toHaveBeenCalledTimes(3);
+    expect(log.mock.calls[0]?.[0]).toMatch(/region "elbow"/);
+    // an unknown method still drops the whole message
+    expect(parseControlMessage('{"type":"order","method":"ct","region":"chest"}', log)).toBeUndefined();
+  });
+
   it("drops an order with an unknown or missing method, logging once each (#77)", () => {
     const log = vi.fn();
     expect(parseControlMessage('{"type":"order","method":"ct"}', log)).toBeUndefined();

@@ -1,6 +1,6 @@
 /** Request body validation (zod). Unknown keys are stripped, so newer clients with extra fields still work. */
 import { z } from "zod";
-import { DIAGNOSTIC_METHODS } from "@vip/shared";
+import { DIAGNOSTIC_METHODS, IMAGING_REGIONS } from "@vip/shared";
 import type { CreateSessionRequest, OrderRequest, PersonaId, SetDebugRequest, TextTurnRequest } from "@vip/shared";
 import { ApiHttpError } from "./errors.js";
 
@@ -22,7 +22,7 @@ const TextTurnSchema = z.discriminatedUnion("kind", [
 
 const SetDebugSchema = z.object({ debug: z.boolean() });
 
-const OrderSchema = z.object({ method: z.enum(DIAGNOSTIC_METHODS) });
+const OrderSchema = z.object({ method: z.enum(DIAGNOSTIC_METHODS), region: z.enum(IMAGING_REGIONS).optional() });
 
 /**
  * Validate a body against a schema.
@@ -63,13 +63,14 @@ export function parseTextTurn(body: unknown): TextTurnRequest {
 
 /**
  * Validate `POST /api/sessions/:id/order` (OD-10, #77): only a known `DiagnosticMethod` passes, so an unchecked string
- * never reaches `lookupDiagnostic`.
+ * never reaches `lookupDiagnostic`. Since §4 0.2.5 (#132): an optional `region` from `IMAGING_REGIONS`.
  * @param body Parsed request body.
- * @returns `{ method }`.
- * @throws ApiHttpError 400 `invalid_body` (missing body, unknown method).
+ * @returns `{ method }`, plus `region` when the body has one.
+ * @throws ApiHttpError 400 `invalid_body` (missing body, unknown method, unknown region).
  */
 export function parseOrder(body: unknown): OrderRequest {
-  return parseBody(OrderSchema, body);
+  const { method, region } = parseBody(OrderSchema, body);
+  return region === undefined ? { method } : { method, region };
 }
 
 /**

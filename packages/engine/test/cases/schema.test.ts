@@ -233,6 +233,85 @@ describe("validateCase: diagnostics for orders (OD-10 #77, CONTRACTS §1 0.3.0)"
     expect(errors[0]?.path).toBe("medical.diagnostics.imaging[1].modality");
     expect(errors[0]?.message).toContain("xray");
   });
+  it("R10 (#132): one entry per (modality, region), no region is one slot of its own", () => {
+    const chest = { ...xray, region: "chest" };
+    const knee = { ...xray, region: "knee" };
+    expect(broken((c) => (c.medical.diagnostics.imaging = [chest, xray, knee, { modality: "mri", region: "chest", report: "Test scan." }])).ok).toBe(true);
+    const errors = expectRules(broken((c) => (c.medical.diagnostics.imaging = [chest, knee, { ...chest, report: "Second chest film." }])), ["R10"]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.path).toBe("medical.diagnostics.imaging[2].modality");
+    expect(errors[0]?.message).toContain("xray");
+    expect(errors[0]?.message).toContain("chest");
+    expectRules(broken((c) => (c.medical.diagnostics.imaging = [chest, xray, { ...xray, report: "Second catch-all." }])), ["R10"]);
+  });
+  it("shape (#132): an unknown imaging region is rejected", () => {
+    const errors = expectRules(broken((c) => (c.medical.diagnostics.imaging = [{ ...xray, region: "elbow" }])), ["shape"]);
+    expect(errors[0]?.path).toBe("medical.diagnostics.imaging[0].region");
+  });
+});
+
+describe("validateCase: order indications (#132, R11)", () => {
+  const chest = { modality: "xray", region: "chest", report: "Test chest film." };
+  const catchAll = { modality: "xray", report: "Test film of any other part." };
+  /**
+   * The base case with test-only imaging and indications.
+   * @param indications The indications list.
+   * @param imaging The imaging entries (default: a chest X-ray and a region-less X-ray).
+   * @returns The validation result.
+   */
+  const withIndications = (indications: unknown, imaging: unknown[] = [chest, catchAll]) =>
+    broken((c) => {
+      c.medical.diagnostics.imaging = imaging;
+      c.medical.diagnostics.indications = indications;
+    });
+
+  it("accepts a list and keeps it; an empty list and no list are fine", () => {
+    const list = [
+      { method: "labs", level: "must" },
+      { method: "ecg", level: "plausible" },
+      { method: "xray", region: "chest", level: "must" },
+      { method: "mri", region: "knee", level: "plausible" },
+    ];
+    const r = withIndications(list);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.caseFile.medical.diagnostics.indications).toEqual(list);
+    expect(withIndications([]).ok).toBe(true);
+    expect(broken((c) => delete c.medical.diagnostics.indications).ok).toBe(true);
+  });
+  it("shape: method, region and level come from their lists", () => {
+    expectRules(withIndications([{ method: "ct", level: "must" }]), ["shape"]);
+    expectRules(withIndications([{ method: "labs", level: "nice" }]), ["shape"]);
+    expectRules(withIndications([{ method: "labs" }]), ["shape"]);
+    const errors = expectRules(withIndications([{ method: "xray", region: "elbow", level: "plausible" }]), ["shape"]);
+    expect(errors[0]?.path).toBe("medical.diagnostics.indications[0].region");
+  });
+  it("R11 a region on labs / ecg", () => {
+    const errors = expectRules(withIndications([{ method: "labs", region: "chest", level: "must" }]), ["R11"]);
+    expect(errors[0]?.path).toBe("medical.diagnostics.indications[0].region");
+    expectRules(withIndications([{ method: "ecg", region: "chest", level: "plausible" }]), ["R11"]);
+  });
+  it("R11 xray / mri without a region", () => {
+    const errors = expectRules(withIndications([{ method: "xray", level: "plausible" }]), ["R11"]);
+    expect(errors[0]?.path).toBe("medical.diagnostics.indications[0].region");
+    expectRules(withIndications([{ method: "mri", level: "plausible" }]), ["R11"]);
+  });
+  it("R11 duplicate (method, region)", () => {
+    const errors = expectRules(withIndications([{ method: "labs", level: "must" }, { method: "ecg", level: "must" }, { method: "labs", level: "plausible" }]), ["R11"]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.path).toBe("medical.diagnostics.indications[2]");
+    expectRules(withIndications([{ method: "xray", region: "chest", level: "must" }, { method: "xray", region: "chest", level: "plausible" }]), ["R11"]);
+    // same method, another region: no duplicate
+    expect(withIndications([{ method: "xray", region: "chest", level: "must" }, { method: "xray", region: "knee", level: "plausible" }]).ok).toBe(true);
+  });
+  it("R11 a must imaging indication needs the case's own entry for that region, the catch-all is not enough", () => {
+    const errors = expectRules(withIndications([{ method: "xray", region: "knee", level: "must" }]), ["R11"]);
+    expect(errors[0]?.path).toBe("medical.diagnostics.indications[0]");
+    expect(errors[0]?.message).toContain("knee");
+    expectRules(withIndications([{ method: "mri", region: "chest", level: "must" }]), ["R11"]); // right region, wrong modality
+    // plausible needs no entry; must with the entry is fine
+    expect(withIndications([{ method: "xray", region: "knee", level: "plausible" }]).ok).toBe(true);
+    expect(withIndications([{ method: "xray", region: "chest", level: "must" }]).ok).toBe(true);
+  });
 });
 
 describe("validateCase: body (T-LM1 #47, CONTRACTS §1 0.2.7)", () => {

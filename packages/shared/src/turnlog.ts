@@ -7,7 +7,7 @@
  * the engine (agent, server text mode, CLI, eval). These logs are our eval data.
  */
 
-import type { DiagnosticMethod, FactId, IceId, MvpBehaviour, Ocean, PersonaId, QuestionTopic } from "./case.js";
+import type { DiagnosticMethod, FactId, IceId, ImagingRegion, MvpBehaviour, Ocean, PersonaId, QuestionTopic } from "./case.js";
 import type {
   AffectState,
   LieAction,
@@ -244,6 +244,15 @@ export interface OrderLogLine {
   method: DiagnosticMethod;
   /** Whether the case defines a result for this method. The result itself is not logged (look it up in the case). */
   available: boolean;
+  /** X-ray / MRI: the region the student ordered; absent when none was given. Since §3 0.2.20 (#132). */
+  region?: ImagingRegion;
+  /**
+   * How the case rates this order (`medical.diagnostics.indications`; not listed = "not_relevant"). Absent when the
+   * case has no `indications` list. Tutor data for the debrief, never sent to the student. Since §3 0.2.20 (#132).
+   */
+  indication?: "must" | "plausible" | "not_relevant";
+  /** How the order was placed: the order menu or the doctor's words. Since §3 0.2.20 (#132). */
+  source?: "button" | "speech";
 }
 
 /** Writes TurnLogLines as JSONL (since §3 0.2.1). Implemented by `createTurnLogger` in @vip/engine (T-CM2). */

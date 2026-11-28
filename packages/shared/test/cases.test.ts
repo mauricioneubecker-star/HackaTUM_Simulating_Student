@@ -152,7 +152,8 @@ describe("test cases in cases/", () => {
       expect(d.labs.length).toBeGreaterThan(0);
       expect(d.labsPanel?.trim().length ?? 0).toBeGreaterThan(0);
       for (const l of d.labs) expect(Object.keys(l).sort(), l.name).toEqual(["name", "ref", "unit", "value"]);
-      const modalities = (d.imaging ?? []).map((i) => i.modality).sort();
+      // Since #132 a modality may have several entries (one per region), so compare the distinct modalities.
+      const modalities = [...new Set((d.imaging ?? []).map((i) => i.modality))].sort();
       expect(modalities).toEqual(["mri", "xray"]);
       for (const i of d.imaging ?? []) {
         expect(i.report.trim().length, i.modality).toBeGreaterThan(0);

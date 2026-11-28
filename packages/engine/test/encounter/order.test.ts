@@ -136,6 +136,8 @@ describe("Encounter.order", () => {
       turn: 0,
       method: "labs",
       available: true,
+      indication: "must",
+      source: "button",
     });
     expect(logger.orders.map((o) => [o.turn, o.method, o.available])).toEqual([
       [0, "labs", true],
@@ -177,6 +179,62 @@ describe("Encounter.order", () => {
     expect(() => enc.control({ type: "order", method: "labs" })).not.toThrow();
     expect(states().map((e) => e.type)).toEqual(["session_ended"]);
     expect(logger.orders).toEqual([]);
+  });
+
+  describe("regions, indication and source in the order line (#132)", () => {
+    it("order(method, region) returns and emits the region's result", () => {
+      const { enc, states } = setup();
+      const result = enc.order("xray", "chest");
+      expect(result).toEqual(lookupDiagnostic(CASE, "xray", "chest"));
+      expect(result.region).toBe("chest");
+      expect(states()).toEqual([{ type: "diagnostic_result", result }]);
+    });
+
+    it("the line has region (when given), the case's indication and source button", () => {
+      const { enc, logger } = setup();
+      enc.order("xray", "chest");
+      enc.order("xray", "knee");
+      enc.order("ecg");
+      enc.order("xray");
+      expect(logger.orders.map((o) => [o.method, o.region, o.indication, o.source, o.available])).toEqual([
+        ["xray", "chest", "plausible", "button", true],
+        ["xray", "knee", "not_relevant", "button", false],
+        ["ecg", undefined, "must", "button", true],
+        ["xray", undefined, "not_relevant", "button", true],
+      ]);
+      expect("region" in logger.orders[2]!).toBe(false);
+      expect("region" in logger.orders[3]!).toBe(false);
+    });
+
+    it("labs / ecg: a region is neither looked up nor logged", () => {
+      const { enc, logger } = setup();
+      expect(enc.order("labs", "knee")).toEqual(lookupDiagnostic(CASE, "labs"));
+      expect("region" in logger.orders[0]!).toBe(false);
+      expect(logger.orders[0]?.indication).toBe("must");
+    });
+
+    it("no indication key when the case has no indications list", () => {
+      const caseFile = structuredClone(CASE);
+      delete caseFile.medical.diagnostics.indications;
+      const { enc, logger } = setup({ caseFile });
+      enc.order("xray", "chest");
+      enc.order("labs");
+      expect(logger.orders.map((o) => "indication" in o)).toEqual([false, false]);
+      expect(logger.orders.map((o) => [o.region, o.source])).toEqual([["chest", "button"], [undefined, "button"]]);
+    });
+
+    it("the result and the state event never carry the indication or the source", () => {
+      const { enc, states } = setup();
+      for (const m of ["labs", "ecg", "xray", "mri"] as const) enc.order(m, "chest");
+      expect(JSON.stringify(states())).not.toMatch(/indication|must|plausible|not_relevant|source|button/);
+    });
+
+    it("control {type:'order', region} passes the region on", () => {
+      const { enc, logger, states } = setup();
+      enc.control({ type: "order", method: "xray", region: "chest" });
+      expect(states()).toEqual([{ type: "diagnostic_result", result: lookupDiagnostic(CASE, "xray", "chest") }]);
+      expect(logger.orders.map((o) => [o.method, o.region, o.source])).toEqual([["xray", "chest", "button"]]);
+    });
   });
 
   it("control {type:'order'} places the order", () => {

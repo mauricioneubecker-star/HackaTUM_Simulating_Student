@@ -11,7 +11,7 @@ realtime prompt, SpeakerContext), persona-factory (derived PersonaProfile), voic
 debrief, monitor (leak checks), validation (validate.ts only). Reaches patient: yes = shapes what the patient
 says or does; indirect = only via a brain/director decision or a leak check; no = UI, validation or debrief only.
 
-Totals: 109 schema leaf fields, 8 GAP (read by nothing), 30 more that never reach the patient.
+Totals: 113 schema leaf fields, 8 GAP (read by nothing), 34 more that never reach the patient.
 
 | Field | Consumed by | Reaches patient | Note / gap |
 | --- | --- | --- | --- |
@@ -25,8 +25,12 @@ Totals: 109 schema leaf fields, 8 GAP (read by nothing), 30 more that never reac
 | `medical.diagnostics.ecg.report` | ui: `engine/src/diagnostics/lookup.ts:lookupDiagnostic` | no | Shown as the ECG result (findings). |
 | `medical.diagnostics.imaging[].imageBankId` | **GAP** (none) | no | Never read: results are report only; the image bank is Stage 3 (#38). (#38) |
 | `medical.diagnostics.imaging[].impression` | ui: `engine/src/diagnostics/lookup.ts:lookupDiagnostic` | no | Conclusion of the written report. |
-| `medical.diagnostics.imaging[].modality` | ui: `engine/src/diagnostics/lookup.ts:lookupDiagnostic`<br>validation: `engine/src/cases/validate.ts:semanticIssues` | no | Lookup key of an X-ray / MRI order; R10 allows one entry per modality. |
+| `medical.diagnostics.imaging[].modality` | ui: `engine/src/diagnostics/lookup.ts:lookupDiagnostic`<br>validation: `engine/src/cases/validate.ts:semanticIssues` | no | Lookup key of an X-ray / MRI order; R10 allows one entry per modality and region. |
+| `medical.diagnostics.imaging[].region` | ui: `engine/src/diagnostics/lookup.ts:lookupDiagnostic`<br>validation: `engine/src/cases/validate.ts:semanticIssues` | no | Second lookup key of an X-ray / MRI order (#132); an entry without it answers every region that has no entry of its own. |
 | `medical.diagnostics.imaging[].report` | ui: `engine/src/diagnostics/lookup.ts:lookupDiagnostic` | no | Findings of the written report. |
+| `medical.diagnostics.indications[].level` | debrief: `engine/src/diagnostics/lookup.ts:indicationFor`<br>validation: `engine/src/cases/validate.ts:semanticIssues` | no | must / plausible; an order that is not listed is logged as not_relevant. |
+| `medical.diagnostics.indications[].method` | debrief: `engine/src/diagnostics/lookup.ts:indicationFor`<br>validation: `engine/src/cases/validate.ts:semanticIssues` | no | Tutor data (#132): which order is rated; written to the order log line, never sent to the student. R11 checks the list. |
+| `medical.diagnostics.indications[].region` | debrief: `engine/src/diagnostics/lookup.ts:indicationFor`<br>validation: `engine/src/cases/validate.ts:semanticIssues` | no | Region of a rated X-ray / MRI order (R11: required there, not allowed on labs / ecg). |
 | `medical.diagnostics.labsPanel` | ui: `engine/src/diagnostics/lookup.ts:lookupDiagnostic` | no | Title of the lab result. |
 | `medical.diagnostics.labs[].name` | ui: `engine/src/diagnostics/lookup.ts:lookupDiagnostic` | no | Shown to the student as one row of the ordered lab result (no marker for abnormal values). |
 | `medical.diagnostics.labs[].ref` | ui: `engine/src/diagnostics/lookup.ts:lookupDiagnostic` | no |  |

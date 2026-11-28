@@ -40,6 +40,21 @@ describe("vip.control order (#77)", () => {
     expect(control).toHaveBeenCalledWith({ type: "order", method: "ecg" });
   });
 
+  it("forwards an order with a region (#132)", () => {
+    const control = vi.fn();
+    expect(handleControlText('{"type":"order","method":"xray","region":"knee"}', { control })).toBe(true);
+    expect(control).toHaveBeenCalledWith({ type: "order", method: "xray", region: "knee" });
+  });
+
+  it("drops an unknown region with a log line, the order is still forwarded (#132)", () => {
+    const control = vi.fn();
+    const log = vi.fn();
+    expect(handleControlText('{"type":"order","method":"xray","region":"elbow"}', { control }, { log })).toBe(true);
+    expect(control).toHaveBeenCalledWith({ type: "order", method: "xray" });
+    expect(log).toHaveBeenCalledOnce();
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/region "elbow"/));
+  });
+
   it('drops method "ct" with a log line, never reaching the encounter', () => {
     const control = vi.fn();
     const log = vi.fn();
@@ -73,10 +88,14 @@ describe("vip.control order (#77)", () => {
     handleControlText('{"type":"order","method":"ecg"}', encounter);
     expect(published).toEqual([{ type: "diagnostic_result", result: lookupDiagnostic(caseFile, "ecg") }]);
     expect(orders.map((o) => [o.mode, o.method])).toEqual([["voice", "ecg"]]);
+    // #132: the region reaches the lookup and the order line.
+    handleControlText('{"type":"order","method":"xray","region":"chest"}', encounter);
+    expect(published[1]).toEqual({ type: "diagnostic_result", result: lookupDiagnostic(caseFile, "xray", "chest") });
+    expect(orders[1]).toMatchObject({ method: "xray", region: "chest", source: "button" });
     encounter.end("user");
     const log = vi.fn();
     expect(handleControlText('{"type":"order","method":"ecg"}', encounter, { log })).toBe(false);
-    expect(published.map((e) => e.type)).toEqual(["diagnostic_result", "session_ended"]);
+    expect(published.map((e) => e.type)).toEqual(["diagnostic_result", "diagnostic_result", "session_ended"]);
     expect(log).toHaveBeenCalledOnce();
   });
 });

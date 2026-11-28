@@ -29,7 +29,7 @@
  */
 
 import type { CommitResult, EmotionLabel, PatientEngine, PatientReply, ReplyResult, SpokenReport } from "./runtime.js";
-import type { DiagnosticMethod, MvpCaseFile, Unit } from "./case.js";
+import type { DiagnosticMethod, ImagingRegion, MvpCaseFile, Unit } from "./case.js";
 import type { DiagnosticResult, TurnLatency, VipControlMessage, VipStateEvent, VoicePipeline } from "./protocol.js";
 import type { TurnLogger, TurnLogLine } from "./turnlog.js";
 
@@ -178,11 +178,14 @@ export interface Encounter {
    * when the logger has it. Never calls the engine and never changes the snapshot, so a result cannot change what
    * the patient says. Allowed before `open()`, while a reply is in flight, and repeatedly (same result each time).
    * `control({type:"order"})` calls it, but is ignored after the end instead of throwing.
+   * Since §5 0.1.35 (#132): optional `region` for xray / mri (ignored for labs / ecg); the order line also gets
+   * `region`, `indication` (only when the case has an `indications` list) and `source`.
    * @param method What the student ordered.
+   * @param region X-ray / MRI: the region to image.
    * @returns The result (also sent as `diagnostic_result`).
    * @throws After the session ended (`Encounter <id> has ended`), like `turn()`.
    */
-  order(method: DiagnosticMethod): DiagnosticResult;
+  order(method: DiagnosticMethod, region?: ImagingRegion): DiagnosticResult;
   /**
    * End the encounter from the transport side (idempotent): emits `session_ended` once.
    * @param reason Why it ended.

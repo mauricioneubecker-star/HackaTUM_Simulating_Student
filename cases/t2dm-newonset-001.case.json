@@ -139,8 +139,14 @@
     "diagnostics": {
       "labsPanel": "Laboratory tests",
       "imaging": [
-        { "modality": "xray", "report": "Heart size and mediastinal contours normal. Lungs clear, no focal lesion.", "impression": "No acute cardiopulmonary abnormality." },
-        { "modality": "mri", "report": "No abnormality detected in the imaged region.", "impression": "No significant abnormality." }
+        { "modality": "xray", "region": "chest", "report": "Heart size and mediastinal contours normal. Lungs clear, no focal lesion.", "impression": "No acute cardiopulmonary abnormality." },
+        { "modality": "mri", "report": "No abnormality detected in the imaged region.", "impression": "No significant abnormality." },
+        { "modality": "xray", "region": "knee", "report": "Right knee in two views. Mild narrowing of the medial joint space with small marginal osteophytes. No fracture or joint effusion. Bone density normal.", "impression": "Mild degenerative changes of the right knee." },
+        { "modality": "mri", "region": "knee", "report": "Right knee. Mild thinning of the cartilage in the medial compartment with small marginal osteophytes. Menisci and ligaments intact. No joint effusion, no bone marrow oedema.", "impression": "Mild degenerative changes of the right knee, medial compartment." }
+      ],
+      "indications": [
+        { "method": "labs", "level": "must" },
+        { "method": "ecg", "level": "plausible" }
       ],
       "ecg": { "record": "PTB-XL:TBD", "report": "sinus rhythm 84/min, no abnormalities" },
       "labs": [

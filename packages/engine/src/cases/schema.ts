@@ -9,8 +9,8 @@
  */
 import { z } from "zod";
 import {
-  BODY_REGIONS, BUNDESLAENDER, EDUCATION_LEVELS, EMPLOYMENT_STATUSES, HOUSEHOLD_TYPES, HOUSING_TENURES, IMAGING_MODALITIES,
-  INDUSTRIES, JOB_POSITIONS, MARITAL_STATUSES, MIGRATION_BACKGROUNDS,
+  BODY_REGIONS, BUNDESLAENDER, DIAGNOSTIC_METHODS, EDUCATION_LEVELS, EMPLOYMENT_STATUSES, HOUSEHOLD_TYPES, HOUSING_TENURES, IMAGING_MODALITIES,
+  IMAGING_REGIONS, INDICATION_LEVELS, INDUSTRIES, JOB_POSITIONS, MARITAL_STATUSES, MIGRATION_BACKGROUNDS,
 } from "@vip/shared";
 import type { FactCategory, FactCategoryRoot, MvpCaseFile, QuestionTopic, Trigger } from "@vip/shared";
 
@@ -151,11 +151,15 @@ const MedicalSchema = z.looseObject({
       .array(
         z.looseObject({
           modality: z.enum(IMAGING_MODALITIES),
+          region: z.enum(IMAGING_REGIONS).optional(),
           imageBankId: z.string().optional(),
           report: z.string(),
           impression: z.string().optional(),
         }),
       )
+      .optional(),
+    indications: z
+      .array(z.looseObject({ method: z.enum(DIAGNOSTIC_METHODS), region: z.enum(IMAGING_REGIONS).optional(), level: z.enum(INDICATION_LEVELS) }))
       .optional(),
   }),
   referencePathRef: z.string(),

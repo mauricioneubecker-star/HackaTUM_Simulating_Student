@@ -136,6 +136,7 @@ const gap = (note: string): UnusedField => ({ unused: true, consumers: [], reach
 
 const VALID = c("validation", "engine/src/cases/validate.ts:semanticIssues");
 const LOOKUP = c("ui", "engine/src/diagnostics/lookup.ts:lookupDiagnostic");
+const INDICATION = c("debrief", "engine/src/diagnostics/lookup.ts:indicationFor");
 const SCHEMA_ONLY = "Only shape-checked by cases/schema.ts";
 const BRAIN_FACT = c("brain-prompt", "engine/src/brain/prompt.ts:factLine");
 const BRAIN_ICE = c("brain-prompt", "engine/src/brain/prompt.ts:iceLine");
@@ -224,9 +225,13 @@ export const CASE_FIELD_USAGE: Readonly<Record<string, FieldUsage>> = {
   "medical.diagnostics.labsPanel": used("no", [LOOKUP], "Title of the lab result."),
   "medical.diagnostics.ecg.record": gap("Never read: the ECG is shown as report text only, no trace is rendered (#21)."),
   "medical.diagnostics.ecg.report": used("no", [LOOKUP], "Shown as the ECG result (findings)."),
-  "medical.diagnostics.imaging[].modality": used("no", [LOOKUP, VALID], "Lookup key of an X-ray / MRI order; R10 allows one entry per modality."),
+  "medical.diagnostics.imaging[].modality": used("no", [LOOKUP, VALID], "Lookup key of an X-ray / MRI order; R10 allows one entry per modality and region."),
+  "medical.diagnostics.imaging[].region": used("no", [LOOKUP, VALID], "Second lookup key of an X-ray / MRI order (#132); an entry without it answers every region that has no entry of its own."),
   "medical.diagnostics.imaging[].report": used("no", [LOOKUP], "Findings of the written report."),
   "medical.diagnostics.imaging[].impression": used("no", [LOOKUP], "Conclusion of the written report."),
+  "medical.diagnostics.indications[].method": used("no", [INDICATION, VALID], "Tutor data (#132): which order is rated; written to the order log line, never sent to the student. R11 checks the list."),
+  "medical.diagnostics.indications[].region": used("no", [INDICATION, VALID], "Region of a rated X-ray / MRI order (R11: required there, not allowed on labs / ecg)."),
+  "medical.diagnostics.indications[].level": used("no", [INDICATION, VALID], "must / plausible; an order that is not listed is logged as not_relevant."),
   "medical.diagnostics.imaging[].imageBankId": { unused: true, consumers: [], reachesPatient: "no", issue: "#38", note: "Never read: results are report only; the image bank is Stage 3 (#38)." },
 
   // personas

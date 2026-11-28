@@ -21,7 +21,7 @@ export { createUsageRecorder, formatSpendLine, usageKindOf, withUsageRecording }
 export { createEncounter, buildTurnLogLine, buildCaseDebug, pickSwitches, SWITCH_ALLOWLIST, buildWithheld } from "./encounter/index.js";
 
 // ── #77 (LM, OD-10): diagnostic orders ──
-export { lookupDiagnostic } from "./diagnostics/lookup.js";
+export { indicationFor, lookupDiagnostic } from "./diagnostics/lookup.js";
 
 // ── T-CM3 (#2) ──
 export { personaDeps } from "./persona/deps.js";

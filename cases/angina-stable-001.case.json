@@ -166,8 +166,13 @@
     "diagnostics": {
       "labsPanel": "Laboratory tests",
       "imaging": [
-        { "modality": "xray", "report": "Heart size and mediastinal contours normal. Lungs clear, no consolidation, effusion or pneumothorax.", "impression": "No acute cardiopulmonary abnormality." },
+        { "modality": "xray", "region": "chest", "report": "Heart size and mediastinal contours normal. Lungs clear, no consolidation, effusion or pneumothorax.", "impression": "No acute cardiopulmonary abnormality." },
         { "modality": "mri", "report": "No abnormality detected in the imaged region.", "impression": "No significant abnormality." }
+      ],
+      "indications": [
+        { "method": "labs", "level": "must" },
+        { "method": "ecg", "level": "must" },
+        { "method": "xray", "region": "chest", "level": "plausible" }
       ],
       "labs": [
         { "name": "haemoglobin", "value": 14.2, "unit": "g/dL", "ref": "12.0-17.5" },

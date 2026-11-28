@@ -242,7 +242,7 @@ export function registerRoutes(app: FastifyInstance, deps: ServerDeps, sessions:
     const s = textSession(sessions, req.params.id);
     if (s.encounter.ended) throw new ApiHttpError(409, "session_ended");
     sessions.touch(s.id);
-    return { result: s.encounter.order(body.method) };
+    return { result: s.encounter.order(body.method, body.region) };
   });
 
   // #129: tutor view on/off during a running text session. Ignored (always off) when ALLOW_DEBUG is false. The

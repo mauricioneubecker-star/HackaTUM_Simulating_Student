@@ -25,9 +25,11 @@ import type {
   EncounterOptions,
   EncounterReply,
   EncounterTurnOptions,
+  ImagingRegion,
   MvpBehaviour,
   MvpFact,
   Ocean,
+  OrderLogLine,
   PatientReply,
   ReplyResult,
   SessionEndLine,
@@ -39,7 +41,7 @@ import type {
 } from "@vip/shared";
 import { DEFAULT_PENDING_COMMIT_WAIT_MS } from "@vip/shared";
 import { effectiveFacts } from "../director/caseView.js";
-import { lookupDiagnostic } from "../diagnostics/lookup.js";
+import { indicationFor, lookupDiagnostic } from "../diagnostics/lookup.js";
 import { ReleaseRules } from "../director/releaseAllowed.js";
 import { buildBodyPoints } from "./bodyPoints.js";
 import { buildCaseDebug } from "./caseDebug.js";
@@ -282,20 +284,37 @@ class EncounterImpl implements Encounter {
       // #129: every off -> on switch re-sends `case_debug` (the web drops it on off, so no tutor data is kept).
       if (!msg.debug) this.caseDebugSent = false;
       if (this.opened) this.maybeSendCaseDebug();
-    } else if (msg.type === "order" && !this.endedFlag) this.order(msg.method);
+    } else if (msg.type === "order" && !this.endedFlag) this.order(msg.method, msg.region);
   }
 
   /**
    * One diagnostic order (OD-10, #77): look the result up in the case, emit `diagnostic_result` (every mode, no debug
    * gate) and write one OrderLogLine if the logger supports it. Never calls the engine; the snapshot is only read
    * for the turn counter.
+   * Since #132: an optional region for xray / mri; the order line also says how the case rates the order.
    * @param method What the student ordered.
+   * @param region X-ray / MRI: the region to image (ignored for labs / ecg).
    * @returns The result.
    */
-  order(method: DiagnosticMethod): DiagnosticResult {
+  order(method: DiagnosticMethod, region?: ImagingRegion): DiagnosticResult {
+    return this.placeOrder(method, region, "button");
+  }
+
+  /**
+   * Place one order, whoever asked for it. `order()` is the menu path; an order taken from the doctor's words (a
+   * later checkpoint of #132) calls this with "speech", so the public `order()` needs no extra parameter.
+   * @param method What was ordered.
+   * @param region X-ray / MRI: the region to image; dropped for labs / ecg.
+   * @param source How the order was placed (logged only).
+   * @returns The result.
+   */
+  private placeOrder(method: DiagnosticMethod, region: ImagingRegion | undefined, source: NonNullable<OrderLogLine["source"]>): DiagnosticResult {
     if (this.endedFlag) throw new Error(`Encounter ${this.sessionId} has ended`);
     const { caseFile, engine, logger, mode } = this.opts;
-    const result = lookupDiagnostic(caseFile, method);
+    const imagingRegion = method === "xray" || method === "mri" ? region : undefined;
+    const result = lookupDiagnostic(caseFile, method, imagingRegion);
+    // Tutor data: goes into the log line only, never into the result or a state event.
+    const indication = indicationFor(caseFile, method, imagingRegion);
     this.emitState({ type: "diagnostic_result", result });
     logger.writeOrder?.({
       v: "0.2",
@@ -308,6 +327,9 @@ class EncounterImpl implements Encounter {
       turn: engine.snapshot().turn,
       method,
       available: result.available,
+      ...(imagingRegion ? { region: imagingRegion } : {}),
+      ...(indication ? { indication } : {}),
+      source,
     });
     return result;
   }

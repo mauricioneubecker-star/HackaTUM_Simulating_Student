@@ -30,7 +30,7 @@ import type {
 import type { QuestionTopic } from "./case.js";
 import type { FactBody, FactCategory, FactId, IceId, MvpFact, Reveal, Trigger } from "./case.js"; // §2 0.3.7 CaseDebug (#67)
 import type { TurnFlagInfo } from "./runtime.js"; // §2 0.3.6 TurnDebug guards (#49); own line to keep merges mechanical
-import type { DiagnosticMethod, LabValue } from "./case.js"; // §2 / §4 diagnostic orders (OD-10, #77)
+import type { DiagnosticMethod, ImagingRegion, LabValue } from "./case.js"; // §2 / §4 diagnostic orders (OD-10, #77)
 import type { ScoreCard } from "./scorecard.js"; // §2 0.3.11 ScoreCardResponse (#119)
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -274,6 +274,11 @@ export type ScoreCardResponse = { card: ScoreCard } | { pending: true };
  */
 export interface DiagnosticResult {
   method: DiagnosticMethod;
+  /**
+   * X-ray / MRI only: the region that was ordered, or the region of the case entry that answered an order without
+   * one. Never set for labs / ecg. Since §2 0.3.13 / §4 0.2.5 (#132).
+   */
+  region?: ImagingRegion;
   /** False = the case defines no result for this method; the web shows its own "not available in this case" text. */
   available: boolean;
   /** Labs only: display label of the panel (case `diagnostics.labsPanel`). */
@@ -290,6 +295,8 @@ export interface DiagnosticResult {
 /** POST /api/sessions/:id/order (text mode; voice mode orders via vip.control). Since §4 0.2.3. */
 export interface OrderRequest {
   method: DiagnosticMethod;
+  /** X-ray / MRI: the region to image; ignored for labs / ecg. An unknown value is 400 `invalid_body`. Since §4 0.2.5 (#132). */
+  region?: ImagingRegion;
 }
 
 /** 200 response of POST /api/sessions/:id/order. Since §4 0.2.3. */
@@ -599,5 +606,7 @@ export type VipControlMessage =
   /**
    * Since §2 0.3.10 (OD-10, #77): order one diagnostic result in voice mode; the agent answers with
    * `vip.state {type:"diagnostic_result"}`. Dropped (and logged) after the session ended or for an unknown `method`.
+   * Since §2 0.3.13 (#132): optional `region` for xray / mri; an unknown region is dropped (and logged) while the
+   * order itself still goes through.
    */
-  | { type: "order"; method: DiagnosticMethod };
+  | { type: "order"; method: DiagnosticMethod; region?: ImagingRegion };

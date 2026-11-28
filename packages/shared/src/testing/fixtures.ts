@@ -166,6 +166,12 @@ export const FIXTURE_DIAGNOSTIC_RESULTS: Record<DiagnosticMethod, DiagnosticResu
   ecg: { method: "ecg", available: true, report: { findings: "Fixture tracing: regular rhythm, 70/min." } },
 };
 
+/**
+ * The X-ray fixture as the answer to an order with a region (#132; its text is a wrist film, so "hand"). A fixture of
+ * its own, so `FIXTURE_DIAGNOSTIC_RESULTS` keeps the exact shape clients without region support round-trip.
+ */
+export const FIXTURE_DIAGNOSTIC_RESULT_WITH_REGION: DiagnosticResult = { ...FIXTURE_DIAGNOSTIC_RESULTS.xray, region: "hand" };
+
 /** The `vip.state` event a voice-mode order is answered with (OD-10, #77). */
 export const FIXTURE_DIAGNOSTIC_EVENT: Extract<VipStateEvent, { type: "diagnostic_result" }> = {
   type: "diagnostic_result",

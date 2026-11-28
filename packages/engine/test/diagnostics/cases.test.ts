@@ -3,10 +3,11 @@
  * asserts: the texts are agent-drafted and unreviewed, so the medical teammate may reword them.
  */
 import { describe, expect, it } from "vitest";
-import { DIAGNOSTIC_METHODS } from "@vip/shared";
+import { DIAGNOSTIC_METHODS, IMAGING_MODALITIES, IMAGING_REGIONS } from "@vip/shared";
+import type { Imaging, ImagingModality, ImagingRegion, MvpCaseFile } from "@vip/shared";
 import { loadRepoCase } from "@vip/shared/testing/contract";
 import { validateCase } from "../../src/cases/validate.js";
-import { lookupDiagnostic } from "../../src/diagnostics/lookup.js";
+import { indicationFor, lookupDiagnostic } from "../../src/diagnostics/lookup.js";
 
 const CASE_IDS = ["angina-stable-001", "pneumonia-cap-001", "t2dm-newonset-001"];
 
@@ -21,5 +22,65 @@ describe.each(CASE_IDS)("diagnostics of %s (#79)", (caseId) => {
 
   it("lookupDiagnostic finds a result for every method", () => {
     for (const method of DIAGNOSTIC_METHODS) expect(lookupDiagnostic(c, method).available, method).toBe(true);
+  });
+
+  it("every imaging order with a region is answered with that region; the MRI catch-all covers every region (#132)", () => {
+    for (const method of IMAGING_MODALITIES)
+      for (const region of IMAGING_REGIONS) {
+        const r = lookupDiagnostic(c, method, region);
+        expect(r.region, `${method} ${region}`).toBe(region);
+        // X-ray has no region-less entry: other regions stay "not available" until the image bank (#133).
+        if (method === "mri" || region === "chest") expect(r.available, `${method} ${region}`).toBe(true);
+      }
+  });
+
+  it("has an indications list, and every must imaging indication resolves to a case entry of that region (#132)", () => {
+    const d = c.medical.diagnostics;
+    expect(d.indications?.length).toBeGreaterThan(0);
+    for (const ind of d.indications ?? []) {
+      expect(indicationFor(c, ind.method, ind.region)).toBe(ind.level);
+      if (ind.level !== "must" || (ind.method !== "xray" && ind.method !== "mri")) continue;
+      expect(caseEntry(c, ind.method, ind.region), `${ind.method} ${ind.region}`).toBeDefined();
+    }
+  });
+});
+
+/**
+ * The case's own imaging entry for one region (not the region-less catch-all).
+ * @param c Case file.
+ * @param modality X-ray or MRI.
+ * @param region Region the entry must name.
+ * @returns The entry, or undefined.
+ */
+function caseEntry(c: MvpCaseFile, modality: ImagingModality, region: ImagingRegion | undefined): Imaging | undefined {
+  return c.medical.diagnostics.imaging?.find((i) => i.modality === modality && i.region !== undefined && i.region === region);
+}
+
+describe("region entries that keep a normal fallback from contradicting the case (#132)", () => {
+  it.each([
+    ["t2dm-newonset-001", "xray", "knee"],
+    ["t2dm-newonset-001", "mri", "knee"],
+    ["pneumonia-cap-001", "mri", "chest"],
+    ["pneumonia-cap-001", "xray", "chest"],
+    ["angina-stable-001", "xray", "chest"],
+  ] as const)("%s: %s %s is the case's own entry, not the catch-all", (caseId, modality, region) => {
+    const c = loadRepoCase(caseId);
+    const entry = caseEntry(c, modality, region);
+    expect(entry).toBeDefined();
+    const catchAll = c.medical.diagnostics.imaging?.find((i) => i.modality === modality && i.region === undefined);
+    const r = lookupDiagnostic(c, modality, region);
+    expect(r.report?.findings).toBe(entry?.report);
+    if (catchAll) expect(r.report?.findings).not.toBe(catchAll.report);
+  });
+
+  it.each([
+    ["angina-stable-001", { labs: "must", ecg: "must", "xray:chest": "plausible" }],
+    ["pneumonia-cap-001", { "xray:chest": "must", labs: "must", ecg: "plausible" }],
+    ["t2dm-newonset-001", { labs: "must", ecg: "plausible" }],
+  ] as const)("%s: the indications are the agreed table (#132 plan)", (caseId, want) => {
+    const got = Object.fromEntries(
+      (loadRepoCase(caseId).medical.diagnostics.indications ?? []).map((i) => [i.region ? `${i.method}:${i.region}` : i.method, i.level]),
+    );
+    expect(got).toEqual(want);
   });
 });
