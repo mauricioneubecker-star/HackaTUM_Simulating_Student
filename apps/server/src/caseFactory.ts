@@ -47,6 +47,8 @@ export interface CaseFactoryOptions {
   maxUsd: number;
   /** Optional cap on the ledger total across processes (live only). */
   maxUsdTotal?: number;
+  /** Usage log directory for live calls (default: the recorder's `logs/usage/<day>`); tests point it at a temp dir. */
+  usageDir?: string;
   /** Folder of generated cases (default `<repo>/cases/generated`). */
   generatedDir: string;
   /** Spend ledger of the spike (default: the spike's committed one). */
@@ -224,7 +226,7 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
     if (!live) return { llm: createCachedLlm({ mode: "replay", ...(opts.cacheDir ? { cacheDir: opts.cacheDir } : {}) }), flush: async () => {}, settle: () => {} };
     const left = opts.maxUsd - processSpent;
     if (left <= 0) throw new BudgetExceededError(processSpent, 0, opts.maxUsd);
-    const recorder = createUsageRecorder({ source: "server", runId: "case-factory-lab" });
+    const recorder = createUsageRecorder({ source: "server", runId: "case-factory-lab", ...(opts.usageDir ? { dir: opts.usageDir } : {}) });
     const llm = createCachedLlm({
       mode: "live",
       maxUsd: left,

@@ -288,7 +288,7 @@ describe("Case lab live path (fake transport, free)", () => {
     scratch = mkdtempSync(join(tmpdir(), "case-lab-live-"));
     const ledgerPath = join(scratch, "ledger.json");
     const { stages } = stagesThatSpend(fail);
-    const a = await start(true, { live: true, maxUsd: CALL_USD * 1.5, stages, transport, ledgerPath, cacheDir: join(scratch, "cache") });
+    const a = await start(true, { live: true, maxUsd: CALL_USD * 1.5, stages, transport, ledgerPath, cacheDir: join(scratch, "cache"), usageDir: join(scratch, "usage") });
     return { a, ledgerPath };
   }
 
