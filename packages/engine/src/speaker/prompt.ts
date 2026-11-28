@@ -172,10 +172,8 @@ export function personaRuleLines(ctx: SpeakerContext): string[] {
   ];
   // #74: style and habits are traits to show, not orders for every reply (they were echoed as tics every turn).
   if (ctx.styleRules.length) {
-    // styleRules already contains rules.do (personaFactory); those lines are printed once, under "Habits" below.
-    const habits = new Set(ctx.rules.do);
-    const manner = ctx.styleRules.filter((s) => !habits.has(s));
-    if (manner.length) lines.push("", "Your manner (show it through attitude and word choice; put a trait into words at most once every five replies):", ...manner.map((s) => `- ${s}`));
+    // rules.do is not part of styleRules (personaFactory); it is printed once, under "Habits" below.
+    lines.push("", "Your manner (show it through attitude and word choice; put a trait into words at most once every five replies):", ...ctx.styleRules.map((s) => `- ${s}`));
   }
   const examples = (ctx.examplePhrases ?? []).map((text) => text.trim()).filter(Boolean).slice(0, 3);
   if (examples.length) {

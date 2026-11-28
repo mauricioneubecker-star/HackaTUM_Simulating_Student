@@ -167,8 +167,19 @@ describe("buildBrainMessages: stable prefix", () => {
     }
   });
 
+  it("#124: fact lines carry no keywords or category and the persona section no Does line", () => {
+    for (const c of CASES) {
+      for (const p of c.personas) {
+        const prefix = prefixOf(c, p.id);
+        expect(prefix).not.toMatch(/\| keywords /);
+        expect(prefix).not.toMatch(/\| (symptom|social|history)\.\w+/);
+        expect(prefix).not.toContain("\nDoes: ");
+      }
+    }
+  });
+
   it(`stays within ${BRAIN_PREFIX_MAX_CHARS} characters for every case and persona`, () => {
-    expect(BRAIN_PREFIX_MAX_CHARS).toBe(11_100);
+    expect(BRAIN_PREFIX_MAX_CHARS).toBe(10_400);
     for (const c of CASES) {
       for (const p of c.personas) expect(prefixOf(c, p.id).length).toBeLessThanOrEqual(BRAIN_PREFIX_MAX_CHARS);
     }

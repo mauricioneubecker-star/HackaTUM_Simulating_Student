@@ -21,7 +21,7 @@ describe("personaFactory", () => {
         expect(prof.voice.speed).toBeGreaterThanOrEqual(0.8);
         expect(prof.voice.speed).toBeLessThanOrEqual(1.2);
         for (const t of prof.voice.allowedTags) expect(EMOTION_TAGS).toContain(t);
-        expect(prof.styleRules.slice(-p.personality.rules.do.length)).toEqual(p.personality.rules.do);
+        for (const line of p.personality.rules.do) expect(prof.styleRules).not.toContain(line); // #124: do-lines are printed once, as Habits
         expect(prof.baselineRapport).toBe(p.personality.behaviour.rapportStart);
         n++;
       }

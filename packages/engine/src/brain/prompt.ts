@@ -45,9 +45,9 @@ import {
 /**
  * Upper bound for the system prefix of any shipped case (tested); keeps the per-turn input small. 10 000 until #91,
  * whose closed-world / gate index and rules took the largest prefix (angina worrier) to ~10 100 characters (~2.5k
- * tokens; the prefix is byte-stable, so the provider caches it). 10 700 since the demographics line and bias rules (#101); 11 000 since the ICE rule line (#115); 11 100 since #121 (ICE id rule, deflection rule, reason-last).
+ * tokens; the prefix is byte-stable, so the provider caches it). 10 700 since the demographics line and bias rules (#101); 11 000 since the ICE rule line (#115); 11 100 since #121 (ICE id rule, deflection rule, reason-last); 10 400 since #124 (no keywords, category or Does line; largest prefix ~10 290).
  */
-export const BRAIN_PREFIX_MAX_CHARS = 11_100;
+export const BRAIN_PREFIX_MAX_CHARS = 10_400;
 
 /**
  * Keys of a BrainDecision in the order the model writes them (matches BrainDecisionSchema). `appraisal` and `reason`
@@ -246,14 +246,13 @@ function untruthText(untruth: Untruth): string {
 function factLine(fact: MvpFact): string {
   const topics = topicsOfFact(fact);
   return (
-    `- ${fact.id} ${isTeachingPoint(fact) ? "[TP] " : ""}| ${fact.category} | ${fact.relevance}` +
+    `- ${fact.id} ${isTeachingPoint(fact) ? "[TP] " : ""}| ${fact.relevance}` +
     gateText(rapportGateOfFact(fact)) +
     (fact.reveal ? ` | reveal ${fact.reveal}` : "") +
     (topics.length ? ` | topics ${topics.join(", ")}` : "") +
     otherTriggersText(fact.triggers) +
     ` | truth: ${fact.truth} | lay: "${fact.lay}"` +
     (fact.vague ? ` | vague: "${fact.vague}"` : "") +
-    (fact.keywords?.length ? ` | keywords ${fact.keywords.join(", ")}` : "") +
     (fact.untruth ? untruthText(fact.untruth) : "")
   );
 }
@@ -305,7 +304,6 @@ function personaLines(persona: MvpPersona): string[] {
     `Behaviour: style ${b.style}, verbosity ${b.verbosity}, disclosure ${b.disclosurePolicy}, rapport at start ${b.rapportStart}.`,
     ...(ocean ? [ocean] : []),
     `Mood: ${mood}`,
-    `Does: ${personality.rules.do.join("; ")}`,
     `Ends when: ${endTriggers.map((t) => t.if).join(", ")}`,
     "Ideas, concerns, expectations (release with iceReleases):",
     ...ice.map(iceLine),

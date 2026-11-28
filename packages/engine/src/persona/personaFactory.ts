@@ -38,7 +38,7 @@ export const personaFactory: PersonaProfileFactory = {
   build(caseFile: MvpCaseFile, personaId: PersonaId): PersonaProfile {
     const persona = caseFile.personas.find((p) => p.id === personaId);
     if (!persona) throw new Error(`Unknown personaId ${personaId} in case ${caseFile.caseId}`);
-    const { behaviour, rules, voice } = persona.personality;
+    const { behaviour, voice } = persona.personality;
     const preset = STYLE_PRESETS[behaviour.style];
 
     // Review #2 (finding 2): baseline pain only if the mood explicitly says pain or hurting.
@@ -69,7 +69,7 @@ export const personaFactory: PersonaProfileFactory = {
       style: behaviour.style,
       baselineAffect: { ...dims, label, intensity },
       baselineRapport: behaviour.rapportStart,
-      styleRules: [...preset.rules, ...(policyRule ? [policyRule] : []), ...oceanTraitLines(persona.personality.ocean), ...rules.do],
+      styleRules: [...preset.rules, ...(policyRule ? [policyRule] : []), ...oceanTraitLines(persona.personality.ocean)],
       maxSentences: MAX_SENTENCES[behaviour.verbosity] ?? 3,
       voice: {
         ttsVoice: voice.ttsVoiceId,

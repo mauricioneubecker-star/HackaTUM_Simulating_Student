@@ -251,7 +251,7 @@ describe("buildSpeakerMessages", () => {
   });
 
   it("#122: persona do-lines are printed once, under Habits only", () => {
-    const ctx = { ...downplayerMidTurn, rules: { do: ["Mentions his wife Petra now and then."], never: [] }, styleRules: ["Short answers.", "Mentions his wife Petra now and then."] };
+    const ctx = { ...downplayerMidTurn, rules: { do: ["Mentions his wife Petra now and then."], never: [] }, styleRules: ["Short answers."] };
     const sys = buildSpeakerMessages(ctx)[0]!.content;
     expect(sys.split("Mentions his wife Petra now and then.").length - 1).toBe(1);
     expect(sys).toContain("Habits (at most one per reply; not one you used in your last three replies):\n- Mentions his wife Petra now and then.");

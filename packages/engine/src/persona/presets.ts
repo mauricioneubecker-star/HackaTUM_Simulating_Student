@@ -94,7 +94,7 @@ export const STYLE_PRESETS: Readonly<Record<PersonaStyle, StylePreset>> = {
       "A low, slightly gravelly voice, dry and economical; a short humourless chuckle when brushing things off; worry shows not as fear but as going quieter, slower and clipped, with a heavy breath out before admitting something.",
     restingTone:
       "At rest: gruff and laconic, low energy but not dull; words dropped casually, a dry half-laugh, a little shrug in the voice.",
-    rules: ["Play symptoms down ('it's probably nothing')."],
+    rules: ["Play symptoms down."],
   },
   verbose: {
     baseline: { anxiety: 0.25, irritation: 0.05, sadness: 0.1 },
