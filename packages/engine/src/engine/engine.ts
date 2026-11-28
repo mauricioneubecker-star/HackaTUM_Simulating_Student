@@ -39,7 +39,8 @@ import {
   type TurnPlan,
 } from "@vip/shared";
 import { buildCaseLexicon, effectiveFacts, getPersona } from "../director/caseView.js";
-import { createKeywordFlagger, flagInfos, type TurnFlagger } from "../director/flags.js";
+import { flagInfos, type TurnFlagger } from "../director/flags.js";
+import { createDefaultFlagger } from "../director/fuzzyFlags.js";
 import { buildActorMonitorView, checkActorText, type ActorMonitorView } from "../speaker/actorMonitor.js";
 import { canaryLine, createCanary, withCanaryCut, withSystemLine } from "../speaker/canary.js";
 import { DEFAULT_HISTORY_TURNS } from "./config.js";
@@ -577,7 +578,7 @@ export function createRealEngine(
     profile: p,
     affect: deps.affectModel(p),
     speaker: deps.speakers[config.speaker ?? DEFAULT_SPEAKER_MODE](opts.llm, config),
-    flagger: deps.flagger ?? createKeywordFlagger(),
+    flagger: deps.flagger ?? createDefaultFlagger(),
     ...(brain ? { brain } : {}),
     canary,
   });

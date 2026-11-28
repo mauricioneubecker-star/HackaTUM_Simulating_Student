@@ -5,12 +5,12 @@
  * the two-phase brain guard (S1.2c, D-CM30) and the keyword TurnFlagger (D-CM30 / D-CM32, #46); so is the T-CM11
  * brain (createBrain, #15, used only with director llm). The stubs in `stubs.ts` stay for the skip-guard and
  * fallback tests only. Remaining one-line swap:
- *   flagger:  `flagger: combineFlaggers(createKeywordFlagger(), <classifier>),`   (Stage 2, same TurnFlagger seam)
+ *   flagger:  `flagger: combineFlaggers(createDefaultFlagger(), <classifier>),`   (Stage 2, same TurnFlagger seam)
  */
 import { createBrain } from "../brain/index.js";
 import { createRuleAnalyzer } from "../director/analyzer.js";
 import { createBrainGuard } from "../director/brainGuard.js";
-import { createKeywordFlagger } from "../director/flags.js";
+import { createDefaultFlagger } from "../director/fuzzyFlags.js";
 import { createRulePolicy } from "../director/policy.js";
 import { personaDeps } from "../persona/deps.js";
 import { TemplateSpeaker } from "./stubs.js";
@@ -32,7 +32,7 @@ export function defaultDeps(): EngineInternalDeps {
     analyzer: () => createRuleAnalyzer(), // T-CM2 S1.2: RuleAnalyzer
     policy: createRulePolicy, // T-CM2 S1.3a: RuleDisclosurePolicy
     brainGuard, // T-CM2 S1.2c: structural brain guard (D-CM30)
-    flagger: createKeywordFlagger(), // D-CM30 / D-CM32 (#46): story-layer bypass flags
+    flagger: createDefaultFlagger(), // D-CM30 / D-CM32 (#46, #88): story-layer bypass flags (keyword + fuzzy)
     brain: createBrain, // T-CM11 (#15): used when config.director === "llm"
     // reflector: …,       // Stage 2 (T-CM11b, #18)
     ...persona,
