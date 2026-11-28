@@ -313,24 +313,30 @@ class EncounterImpl implements Encounter {
   /**
    * Place the orders the brain heard in the student's words this turn (#135; `TurnPlan.orders`, already guarded).
    * Labs / ECG and imaging with a region are placed like a menu order, logged with source "speech". Imaging without a
-   * region places nothing (the patient asks back, a later step). Never throws: a failed order becomes an event.
+   * region places nothing (the patient asks back), unless the student named a body part that is no `ImagingRegion`
+   * (`regionUnknown`): that order is placed without a region and answered by the case's region-less entry, else
+   * "not available" (event `order_region_unknown:<method>` next to `order:<method>`), so nobody is asked "of what?"
+   * in a loop. Never throws: a failed order becomes an event.
    * Not called for a turn whose signal is already aborted when the engine returns (see `turn()`).
    * @param orders The plan's orders, if any.
    * @returns Events for this turn's log line: `order:<method>[:<region>]`, `order_incomplete:<method>`,
-   *   `order_failed:<method>`; empty when there is no order or `orderDetection` is false.
+   *   `order_region_unknown:<method>`, `order_failed:<method>`; empty when there is no order or `orderDetection` is
+   *   false.
    */
   private placeSpokenOrders(orders: TurnPlan["orders"]): string[] {
     const events: string[] = [];
     if (!orders || this.opts.orderDetection === false) return events;
     for (const o of orders) {
       const imaging = o.method === "xray" || o.method === "mri";
-      if (imaging && !o.region) {
+      const otherRegion = imaging && !o.region && o.regionUnknown === true;
+      if (imaging && !o.region && !otherRegion) {
         events.push(`order_incomplete:${o.method}`);
         continue;
       }
       try {
-        const result = this.placeOrder(o.method, imaging ? o.region : undefined, "speech");
+        const result = this.placeOrder(o.method, imaging ? o.region : undefined, "speech", otherRegion);
         events.push(`order:${o.method}${result.region ? `:${result.region}` : ""}`);
+        if (otherRegion) events.push(`order_region_unknown:${o.method}`);
       } catch (err) {
         // E.g. the session ended while the engine was answering: the student's turn must still get its reply.
         console.error(`[encounter ${this.sessionId}] spoken order failed`, err);
@@ -346,13 +352,19 @@ class EncounterImpl implements Encounter {
    * @param method What was ordered.
    * @param region X-ray / MRI: the region to image; dropped for labs / ecg.
    * @param source How the order was placed (logged only).
+   * @param otherRegion #135: an X-ray / MRI of a body part that is no `ImagingRegion` (see `lookupDiagnostic`).
    * @returns The result.
    */
-  private placeOrder(method: DiagnosticMethod, region: ImagingRegion | undefined, source: NonNullable<OrderLogLine["source"]>): DiagnosticResult {
+  private placeOrder(
+    method: DiagnosticMethod,
+    region: ImagingRegion | undefined,
+    source: NonNullable<OrderLogLine["source"]>,
+    otherRegion = false,
+  ): DiagnosticResult {
     if (this.endedFlag) throw new Error(`Encounter ${this.sessionId} has ended`);
     const { caseFile, engine, logger, mode } = this.opts;
     const imagingRegion = method === "xray" || method === "mri" ? region : undefined;
-    const result = lookupDiagnostic(caseFile, method, imagingRegion);
+    const result = lookupDiagnostic(caseFile, method, imagingRegion, otherRegion ? { otherRegion } : {});
     // Tutor data: goes into the log line only, never into the result or a state event. Rated with the result's region
     // (the ordered one, or the region of the entry that answered an order without one), so the line and the result
     // the student got describe the same study.

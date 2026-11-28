@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { DIAGNOSTIC_METHODS, IMAGING_REGIONS } from "@vip/shared";
 import type { DiagnosticResult, OrderLogLine, PatientEngine, TurnLogLine } from "@vip/shared";
 import { collectText, loadRepoCase } from "@vip/shared/testing/contract";
-import { createEncounter } from "../../src/encounter/index.js";
+import { createEncounter, orderSpeechFromEnv } from "../../src/encounter/index.js";
 import { findRepoRoot, loadEngineConfig } from "../../src/engine/config.js";
 import { createEngineFactory } from "../../src/engine/factory.js";
 import { createLlmClient } from "../../src/engine/llmClient.js";
@@ -43,11 +43,10 @@ function linesOf(caseId: string, suffix: "lines" | "orders"): OrderLine[] {
   return (JSON.parse(readFileSync(join(LINES_DIR, `${caseId}.${suffix}.json`), "utf8")) as { lines: OrderLine[] }).lines;
 }
 
-/** The engine config as the server reads it from the environment (explicit env object, never process.env). */
-const CONFIG = loadEngineConfig(
-  { ENGINE: "real", DIRECTOR: "llm", LLM_MODE: "replay", BRAIN_MODEL: "replay", SPEAKER: "template" },
-  { repoRoot: REPO },
-);
+/** The free environment of these tests (explicit env object, never process.env). */
+const ENV = { ENGINE: "real", DIRECTOR: "llm", LLM_MODE: "replay", BRAIN_MODEL: "replay", SPEAKER: "template" };
+/** The engine config as the server reads it from the environment. */
+const CONFIG = loadEngineConfig(ENV, { repoRoot: REPO });
 const LLM = createLlmClient(CONFIG);
 
 /**
@@ -184,13 +183,17 @@ describe("orders through the replay brain (real engine, template speaker)", () =
 
 describe("orders through the Encounter (text mode, as the server builds it)", () => {
   /**
-   * A text Encounter on the real engine with an in-memory log.
-   * @param orderDetection The kill switch (`ORDER_SPEECH`).
+   * A text Encounter on the real engine with an in-memory log, both built from the environment as the server does:
+   * `ORDER_SPEECH` reaches the engine through `loadEngineConfig` and the Encounter through `orderSpeechFromEnv`.
+   * @param orderSpeech Env `ORDER_SPEECH` (the kill switch); unset = on.
    * @returns Encounter, a function for one heard turn, the results and the turn lines.
    */
-  async function encounter(orderDetection = true) {
+  async function encounter(orderSpeech?: string) {
+    const env = { ...ENV, ...(orderSpeech !== undefined ? { ORDER_SPEECH: orderSpeech } : {}) };
+    const config = loadEngineConfig(env, { repoRoot: REPO });
+    const orderDetection = orderSpeechFromEnv(env);
     const caseFile = loadRepoCase("angina-stable-001");
-    const engine = createEngineFactory().create({ caseFile, personaId: "P-downplayer", llm: LLM, config: CONFIG });
+    const engine = createEngineFactory().create({ caseFile, personaId: "P-downplayer", llm: LLM, config });
     const lines: TurnLogLine[] = [];
     const orders: OrderLogLine[] = [];
     const enc = createEncounter({
@@ -298,18 +301,57 @@ describe("orders through the Encounter (text mode, as the server builds it)", ()
     expect(results.map((r) => [r.method, r.region])).toEqual([["xray", "chest"]]);
   });
 
-  it("A2: with the kill switch the patient still asks back, but the follow-up places nothing", async () => {
-    const { say, results, lines } = await encounter(false);
-    expect(await say("Let's get an X-ray.")).toBe("An X-ray of what, doctor?");
-    await say("Of your chest.");
+  it("review of A2: any short body-part answer completes the ask-back ('The chest.'), and its body word releases nothing", async () => {
+    for (const [answer, region] of [["The chest.", "chest"], ["My knee.", "knee"], ["Lower back.", "lumbar_spine"]] as const) {
+      const { say, results, lines, orders } = await encounter();
+      expect(await say("Let's get an X-ray.")).toBe("An X-ray of what, doctor?");
+      expect(await say(answer), answer).toBe("Okay, doctor.");
+      expect(results.map((r) => [r.method, r.region]), answer).toEqual([["xray", region]]);
+      expect(orders).toEqual([expect.objectContaining({ method: "xray", region, source: "speech" })]);
+      const line = lines.at(-1)!;
+      expect(line.events, answer).toContain(`order:xray:${region}`);
+      expect(line.events.filter((e) => e === "brain_fallback" || e.startsWith("brain_error")), answer).toEqual([]);
+      expect(line.topics).toEqual([]);
+      expect(line.released).toEqual([]);
+      // Answered once: the same words a turn later order nothing.
+      await say(answer);
+      expect(results).toHaveLength(1);
+    }
+  });
+
+  it("review of A2: 'The chest.' with no ask-back pending orders nothing", async () => {
+    const { say, results, orders, lines } = await encounter();
+    await say("The chest.");
     expect(results).toEqual([]);
+    expect(orders).toEqual([]);
     expect((lines.at(-1)?.events ?? []).filter((e) => e.startsWith("order"))).toEqual([]);
   });
 
-  it("kill switch: nothing is placed", async () => {
-    const { say, results, lines } = await encounter(false);
-    await say("Let's get an ECG.");
+  it("review of A2: the MRI round trip: 'Let's get an MRI.' → the patient asks back → 'The knee.' → the knee MRI", async () => {
+    const { say, results, lines, orders } = await encounter();
+    expect(await say("Let's get an MRI.")).toBe("An MRI of what, doctor?");
     expect(results).toEqual([]);
-    expect((lines.at(-1)?.events ?? []).filter((e) => e.startsWith("order"))).toEqual([]);
+    expect(lines.at(-1)?.events).toContain("order_incomplete:mri");
+    expect(await say("The knee.")).toBe("Okay, doctor.");
+    expect(results.map((r) => [r.method, r.region, r.available])).toEqual([["mri", "knee", true]]);
+    expect(orders).toEqual([expect.objectContaining({ method: "mri", region: "knee", source: "speech" })]);
+    expect(lines.at(-1)?.events).toContain("order:mri:knee");
+  });
+
+  it("review of A2: with the kill switch (ORDER_SPEECH=off) the patient neither asks back nor acknowledges a test nobody places", async () => {
+    const { say, results, lines, orders } = await encounter("off");
+    const silent = async (text: string): Promise<void> => {
+      const heard = await say(text);
+      expect(heard, text).not.toContain("of what, doctor?");
+      expect(heard, text).not.toBe("Okay, doctor.");
+      expect((lines.at(-1)?.events ?? []).filter((e) => e.startsWith("order")), text).toEqual([]);
+      expect(lines.at(-1)?.released, text).toEqual([]); // the order words still release nothing
+    };
+    await silent("Let's get an ECG.");
+    await silent("Let's get an X-ray.");
+    await silent("Of your chest.");
+    await silent("I'm going to order a chest X-ray.");
+    expect(results).toEqual([]);
+    expect(orders).toEqual([]);
   });
 });

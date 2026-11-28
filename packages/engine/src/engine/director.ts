@@ -10,7 +10,10 @@
  * - `llm` (brain present): the brain runs within `brainTimeoutMs`, in parallel with the RuleAnalyzer; its decision
  *   goes through the two-phase BrainGuard (analysis → affect → plan), both phases get the flags. Timeout, abort,
  *   rejection or a throwing guard → the rule path for this turn, events `brain_fallback` + `brain_error:<code>`,
- *   `director.source = "fallback"`.
+ *   `director.source = "fallback"`. #135: when the patient's reply before asked back for a body part
+ *   (`DirectorTurn.askBackPending`) and the utterance is only a body part ("The chest."), the fallback plans from no
+ *   topics (event `ask_back_answer_unplaced`): the rule Director knows no orders, and the body part is the answer to
+ *   "of what?", not a question about it, so it releases nothing. No order is placed on such a turn.
  *
  * Timings (ms; marks are relative to `t0` = the moment `respond()` was called): `brainEnd` = the Director's reading
  * of the turn is ready (rules: analyzer done; llm: decision or fallback analysis), `guardEnd` = plan ready.
@@ -36,6 +39,7 @@ import type {
 import { flagEvents, withFlags, type TurnFlag, type TurnFlagger } from "../director/flags.js";
 import { buildBrainLog } from "../director/brainLog.js";
 import { nextGateRapport } from "../director/releaseAllowed.js";
+import { regionAnswer } from "../diagnostics/regionAnswer.js";
 import { recentHistory } from "./context.js";
 import type { BrainGuard } from "./types.js";
 
@@ -66,6 +70,8 @@ export interface DirectorTurn {
   signal?: AbortSignal;
   /** `now()` when respond() was called. */
   t0: number;
+  /** #135: the plan of the turn before held an X-ray / MRI order without a body part (the patient asked back). */
+  askBackPending?: boolean;
 }
 
 /** Result of the Director step. */
@@ -86,6 +92,12 @@ export interface DirectorResult {
     marks: { brainEnd: number; guardEnd: number };
   };
 }
+
+/**
+ * Event of a brain-fallback turn (#135) whose utterance only answers the patient's "of what?" with a body part: it
+ * releases nothing, and the order stays unplaced (the student repeats it or uses the menu).
+ */
+export const ASK_BACK_ANSWER_UNPLACED = "ask_back_answer_unplaced";
 
 /** Rejection used when the engine's own brain timer fires or the turn is aborted. */
 class BrainStop extends Error {
@@ -317,9 +329,13 @@ export async function runDirector(parts: DirectorParts, turn: DirectorTurn): Pro
   }
 
   events.push("brain_fallback", `brain_error:${brainErrorCode(failure)}`);
-  const analysis = await ruleAnalysis.catch((err: unknown) => {
+  const heard = await ruleAnalysis.catch((err: unknown) => {
     throw new RuleAnalyzerError(err);
   });
+  // #135: a bare body part right after the patient's "of what?" is the answer to it, not a question about that part.
+  const regionOnly = turn.askBackPending === true && regionAnswer(turn.utterance) !== undefined;
+  if (regionOnly) events.push(ASK_BACK_ANSWER_UNPLACED);
+  const analysis: TurnAnalysis = regionOnly ? { ...heard, topics: [] } : heard;
   const tBrainEnd = now();
   const gated = advanceGate(turn, analysis);
   const plan = rulePlan(parts, gated.turn, withFlags(analysis, flags));

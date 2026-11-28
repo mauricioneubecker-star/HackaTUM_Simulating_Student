@@ -113,6 +113,14 @@ describe("lookupDiagnostic (#77, OD-10)", () => {
     it("without a region and without a region-less entry: the first entry of the modality, with that entry's region", () => {
       expect(lookupDiagnostic(testCase(REGIONAL), "mri")).toEqual({ method: "mri", region: "knee", available: true, report: { findings: "Test knee scan." } });
     });
+    it("#135 otherRegion (a body part that is no region): the region-less entry, else not available, never another region's entry", () => {
+      const c = testCase(REGIONAL);
+      expect(lookupDiagnostic(c, "xray", undefined, { otherRegion: true })).toEqual({ method: "xray", available: true, report: { findings: "Test film of any other part." } });
+      expect(lookupDiagnostic(c, "mri", undefined, { otherRegion: true })).toEqual({ method: "mri", available: false });
+      // A known region is looked up as always; labs / ecg ignore the option.
+      expect(lookupDiagnostic(c, "mri", "knee", { otherRegion: true })).toEqual(lookupDiagnostic(c, "mri", "knee"));
+      expect(lookupDiagnostic(testCase(FULL), "ecg", undefined, { otherRegion: true })).toEqual(lookupDiagnostic(testCase(FULL), "ecg"));
+    });
     it("labs and ecg ignore a region and never return one", () => {
       const c = testCase(REGIONAL);
       for (const method of ["labs", "ecg"] as const) {

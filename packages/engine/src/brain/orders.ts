@@ -16,10 +16,16 @@ export const ORDERS_KEY = "orders";
 /** Fragment of the prompt's one-line output shape, placed after `deflections` (placeholders only). */
 export const ORDERS_SHAPE = '"orders":[{"method":"<method>","region":"<region>","evidence":"<quote>"}],';
 
+/**
+ * What the brain writes as `region` when the student names a body part outside `IMAGING_REGIONS` ("an X-ray of your
+ * shoulder"). Not a valid region: the parser drops it like any unknown region and marks the order `regionUnknown`.
+ */
+export const OTHER_REGION = "other";
+
 /** Label lines of the prompt's output section, built from the shared constants. */
 export const ORDER_LABEL_LINES: readonly string[] = [
   `method: ${DIAGNOSTIC_METHODS.join(", ")}`,
-  `region (xray, mri only): ${IMAGING_REGIONS.join(", ")}`,
+  `region (xray, mri only): ${IMAGING_REGIONS.join(", ")}; any other named body part: ${OTHER_REGION}`,
 ];
 
 /** The one rule line of the prompt's rules section. */
@@ -31,18 +37,26 @@ export const ORDER_RULE_LINE =
 
 /**
  * Strict schema of one `BrainDecision.orders` item. A bad item is dropped by the lenient pass
- * (`brain_lenient:orders.<n>`); a bad region alone only loses the region (`brain_lenient:orders.<n>.region`).
+ * (`brain_lenient:orders.<n>`); a bad region alone only loses the region (`brain_lenient:orders.<n>.region`), and
+ * `regionUnknown` (set by {@link repairOrders}) then says that a body part was named.
  */
 export const orderItemSchema = z.strictObject({
   method: z.enum(DIAGNOSTIC_METHODS),
   region: z.enum(IMAGING_REGIONS).optional(),
+  regionUnknown: z.literal(true).optional(),
   evidence: z.string(),
 });
+
+const KNOWN_REGIONS: ReadonlySet<string> = new Set(IMAGING_REGIONS);
 
 /**
  * Silent repairs of the `orders` key on a freshly parsed decision object (mutated in place), run before the schema:
  * `orders: null` and an empty list are removed (the key is absent when nothing is ordered) and `region: null` on an
- * item is removed (strict structured outputs write `null` for unused keys). Anything else is left for the schema.
+ * item is removed (strict structured outputs write `null` for unused keys). A named region that is not one of
+ * `IMAGING_REGIONS` (`"other"`, "shoulder") marks its item `regionUnknown: true` and stays in place, so the lenient
+ * pass still drops it with its event: the order then tells "a body part we do not have" from "no body part named"
+ * (the patient asks back only for the latter). A `regionUnknown` that is not `true` is removed. Anything else is
+ * left for the schema.
  * @param obj Top-level object from JSON.parse.
  */
 export function repairOrders(obj: Record<string, unknown>): void {
@@ -50,9 +64,11 @@ export function repairOrders(obj: Record<string, unknown>): void {
   if (orders === null) delete obj[ORDERS_KEY];
   if (!Array.isArray(orders)) return;
   for (const item of orders) {
-    if (typeof item === "object" && item !== null && (item as Record<string, unknown>).region === null) {
-      delete (item as Record<string, unknown>).region;
-    }
+    if (typeof item !== "object" || item === null) continue;
+    const o = item as Record<string, unknown>;
+    if (o.region === null) delete o.region;
+    if ("regionUnknown" in o && o.regionUnknown !== true) delete o.regionUnknown;
+    if (typeof o.region === "string" && o.region.trim() !== "" && !KNOWN_REGIONS.has(o.region)) o.regionUnknown = true;
   }
   if (orders.length === 0) delete obj[ORDERS_KEY];
 }

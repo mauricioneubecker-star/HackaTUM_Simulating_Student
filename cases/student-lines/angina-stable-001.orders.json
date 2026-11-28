@@ -170,6 +170,19 @@
           "evidence": "let's get an X-ray"
         }
       ]
+    },
+    {
+      "id": "ang-ord-13",
+      "text": "Let's get an MRI.",
+      "kind": "order",
+      "topics": [],
+      "acts": [],
+      "mayTrigger": [],
+      "orders": [
+        {
+          "method": "mri"
+        }
+      ]
     }
   ]
 }

@@ -141,6 +141,24 @@ describe("Encounter.turn: orders from speech (#135)", () => {
     expect(logger.lines.at(-1)?.events).toEqual(expect.arrayContaining(["order_incomplete:xray", "order_incomplete:mri"]));
   });
 
+  it("review of A2: imaging of a body part that is no region is placed without one: the region-less entry, else not available", async () => {
+    const { enc, logger, results, next } = setup();
+    await hear(enc, await enc.open());
+    // Angina: the X-ray entry is the chest film (never the answer for a shoulder), the MRI entry has no region.
+    next.orders = [{ method: "xray", regionUnknown: true }, { method: "mri", regionUnknown: true }];
+    await hear(enc, await enc.turn("Let's get an X-ray and an MRI of your shoulder."));
+    expect(results()).toEqual([{ method: "xray", available: false }, lookupDiagnostic(CASE, "mri")]);
+    expect(results()[1]).toMatchObject({ method: "mri", available: true });
+    expect(results()[1]).not.toHaveProperty("region");
+    expect(logger.orders.map((o) => [o.method, o.region, o.available, o.source])).toEqual([
+      ["xray", undefined, false, "speech"],
+      ["mri", undefined, true, "speech"],
+    ]);
+    const events = logger.lines.at(-1)?.events ?? [];
+    expect(events).toEqual(expect.arrayContaining(["order:xray", "order_region_unknown:xray", "order:mri", "order_region_unknown:mri"]));
+    expect(events.filter((e) => e.startsWith("order_incomplete"))).toEqual([]);
+  });
+
   it("kill switch: orderDetection false places nothing and adds no event; order() still works", async () => {
     const { enc, logger, results, next } = setup({ orderDetection: false });
     await hear(enc, await enc.open());

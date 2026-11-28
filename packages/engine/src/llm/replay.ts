@@ -8,7 +8,9 @@
  * Ask-back (#135 step A2): the actor says the fixed lines of `speaker/orderLines.ts` for `ctx.orders` ("An X-ray of
  * what, doctor?", "Okay, doctor."). A line with `answersAskBack` ("Of your chest.") is an order only when the
  * patient's reply of the turn before, as heard in `BrainInput.history`, holds that fixed ask-back; otherwise it
- * orders nothing. Limit: this reads the fixed wording, so it only works with the free speakers (template speaker,
+ * orders nothing. Any other wording of that answer ("The chest.", "My knee.": a short utterance that is only a body
+ * part, `diagnostics/regionAnswer.ts`) has no labelled line; with an ask-back pending it completes the order the same
+ * way (reason `replay:ask_back_answer`), without one it is a miss like before. Limit: this reads the fixed wording, so it only works with the free speakers (template speaker,
  * replay actor); behind an LLM speaker, whose question is worded freely, the replay brain places no follow-up order.
  */
 import { readdirSync, readFileSync } from "node:fs";
@@ -18,6 +20,7 @@ import { DIAGNOSTIC_METHODS, IMAGING_REGIONS } from "@vip/shared";
 import type {
   BrainDecision, BrainInput, FactStage, LlmClient, LlmRequest, LlmRequestMeta, LlmStreamItem, SpeakerContext,
 } from "@vip/shared";
+import { regionAnswer } from "../diagnostics/regionAnswer.js";
 import { askBackMethods, orderReplyLines } from "../speaker/orderLines.js";
 import { abortableSleep, chunkWords, estimateTokens } from "./util.js";
 
@@ -198,6 +201,36 @@ export function createReplayLlmClient(opts: ReplayLlmOptions): LlmClient {
   };
 
   /**
+   * The imaging tests the patient asked back for in the reply of the turn before (#135 A2), read from the fixed wording.
+   * @param input BrainInput (turn, history as heard).
+   * @returns E.g. `["xray"]`; empty when no ask-back is pending.
+   */
+  const pendingAskBack = (input: BrainInput): ReturnType<typeof askBackMethods> => {
+    const before = [...input.history].reverse().find((t) => t.role === "patient");
+    return before && before.turn === input.turn - 1 ? askBackMethods(before.text) : [];
+  };
+
+  /**
+   * The decision for an utterance without a labelled line that is only a body part ("The chest."), right after the
+   * patient's ask-back (#135 A2): the pending order with that region, no topic, no release.
+   * @param input BrainInput.
+   * @returns The decision, or undefined when no ask-back is pending or the utterance is not a bare body part.
+   */
+  const askBackAnswer = (input: BrainInput): BrainDecision | undefined => {
+    const pending = pendingAskBack(input);
+    const region = pending.length ? regionAnswer(input.utterance) : undefined;
+    if (!region) return undefined;
+    return {
+      analysis: { topics: [], acts: [] },
+      releases: [],
+      iceReleases: [],
+      deflections: [],
+      orders: pending.map((method) => ({ method, region, evidence: input.utterance })),
+      reason: "replay:ask_back_answer",
+    };
+  };
+
+  /**
    * The orders of a labelled line (#135): its `orders`, or, for a line that answers the patient's "of what?"
    * (`answersAskBack`), one order per imaging test the patient asked back for in the reply of the turn before.
    * @param line The matched line.
@@ -207,9 +240,7 @@ export function createReplayLlmClient(opts: ReplayLlmOptions): LlmClient {
   const ordersOf = (line: Line, input: BrainInput): NonNullable<BrainDecision["orders"]> => {
     const answer = line.answersAskBack;
     if (answer) {
-      const before = [...input.history].reverse().find((t) => t.role === "patient");
-      const pending = before && before.turn === input.turn - 1 ? askBackMethods(before.text) : [];
-      return pending.map((method) => ({ method, region: answer.region, evidence: input.utterance }));
+      return pendingAskBack(input).map((method) => ({ method, region: answer.region, evidence: input.utterance }));
     }
     return (line.orders ?? []).map((o) => ({ method: o.method, ...(o.region ? { region: o.region } : {}), evidence: o.evidence ?? input.utterance }));
   };
@@ -263,7 +294,7 @@ export function createReplayLlmClient(opts: ReplayLlmOptions): LlmClient {
         const rnd = mulberry32(seed ^ hashString(`${meta.personaId ?? ""}|${meta.ctx?.studentUtterance ?? ""}|${meta.ctx?.factsNow.map((f) => f.id).join(",") ?? ""}`));
         text = composeActor(meta, rnd) ?? "Not that I've noticed.";
       } else if (meta?.kind === "brain" && meta.brain) {
-        const hit = matchBrain(meta.brain);
+        const hit = matchBrain(meta.brain) ?? askBackAnswer(meta.brain); // #135 A2: "The chest." after the ask-back
         // On a miss: the injected rule fallback, else an empty decision (reason `replay_miss`).
         const d = hit
           ?? (opts.ruleFallback ? await opts.ruleFallback(meta.brain) : undefined)

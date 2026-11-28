@@ -1473,9 +1473,29 @@ describe("diagnostic orders (#135)", () => {
       { method: "mri", evidence: 7 },
     ] as unknown as Orders;
     const r = frank1(dec({ orders }), "Let's get an X-ray.", { ruleFloor: false });
-    expect(r.orders).toEqual([{ method: "xray" }]);
+    // Review of A2: "ankle" is a named body part that is no region, so the order says so (nobody asks back for it).
+    expect(r.orders).toEqual([{ method: "xray", regionUnknown: true }]);
     expect(r.events).toEqual(["order_dropped_no_evidence:mri"]);
     expect(frank1(dec({ orders: "ecg" as unknown as Orders }), "Let's get an ECG.").orders).toBeUndefined();
+  });
+
+  it("review of A2: regionUnknown stays on imaging without a valid region only; it is its own order next to the region-less one", () => {
+    const orders = [
+      { method: "xray", evidence: "an X-ray" },
+      { method: "xray", regionUnknown: true, evidence: "an X-ray" },
+      { method: "xray", regionUnknown: true, evidence: "an X-ray" },
+      { method: "mri", region: "knee", regionUnknown: true, evidence: "an MRI" },
+      { method: "ecg", regionUnknown: true, evidence: "an ECG" },
+      { method: "labs", region: "shoulder", evidence: "bloods" },
+      { method: "mri", region: " ", evidence: "an MRI" },
+    ] as unknown as Orders;
+    const r = frank1(dec({ orders }), "Let's get an X-ray, an MRI, an ECG and bloods.", { ruleFloor: false });
+    expect(r.orders).toEqual([
+      { method: "xray" },
+      { method: "xray", regionUnknown: true },
+      { method: "mri", region: "knee" },
+      { method: "ecg" },
+    ]);
   });
 
   it("two-phase seam: plan() carries the orders when it gets the utterance, none without it", () => {

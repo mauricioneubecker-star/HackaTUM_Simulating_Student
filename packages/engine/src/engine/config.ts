@@ -6,6 +6,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { z } from "zod";
+import { orderSpeechFromEnv } from "../encounter/switches.js";
 import {
   DEFAULT_BRAIN_TIMEOUT_MS,
   DEFAULT_DIRECTOR_MODE,
@@ -87,7 +88,8 @@ function pickSetValues(env: Record<string, string | undefined>): Partial<Record<
 /**
  * Read the engine's env vars (README §6), fill defaults and resolve paths against the repo root.
  * Reads SPEAKER, SPEAKER_MODEL, LLM_MODE, DIRECTOR, BRAIN_MODEL, BRAIN_TIMEOUT_MS, ANALYZER_MODEL,
- * ANALYZER_TIMEOUT_MS, REFLECTOR_MODEL, CASES_DIR, VIP_LOG_DIR, ALLOW_DEBUG; everything else is ignored.
+ * ANALYZER_TIMEOUT_MS, REFLECTOR_MODEL, CASES_DIR, VIP_LOG_DIR, ALLOW_DEBUG and (#135) ORDER_SPEECH (off →
+ * `orderSpeech: false`, `orderSpeechFromEnv`); everything else is ignored.
  * Defaults (D-CM46): speaker `llm`, llmMode `live` (paid, needs OPENAI_API_KEY), director `llm` (brain `gpt-5.4-mini`); tests pin `replay`/`template`.
  * @param env Usually `process.env` after dotenv has loaded `<root>/.env`.
  * @param opts repoRoot: absolute repo root; default `findRepoRoot()` from the cwd.
@@ -122,5 +124,7 @@ export const loadEngineConfig: LoadEngineConfig = (env, opts = {}) => {
     casesDir: absolute(e.CASES_DIR),
     logDir: absolute(e.VIP_LOG_DIR),
     allowDebug: e.ALLOW_DEBUG === "true" || e.ALLOW_DEBUG === "1",
+    // #135: only the kill switch is written (`ORDER_SPEECH=off`); unset = on, so every other config is unchanged.
+    ...(orderSpeechFromEnv(env) ? {} : { orderSpeech: false }),
   } satisfies EngineEnvConfig;
 };

@@ -70,10 +70,18 @@ function caseEntryResult(method: "xray" | "mri", img: Imaging, region: ImagingRe
  * @param caseFile The case being played (not mutated).
  * @param method What the student ordered.
  * @param region X-ray / MRI only: the region to image. Ignored for labs / ecg, whose results never carry a region.
+ * @param opts `otherRegion` (#135, X-ray / MRI without `region` only): the order names a body part that is no
+ *   `ImagingRegion` ("shoulder"). It resolves to the case's region-less entry (which answers every region nobody
+ *   defined), else not available; never to the entry of another region.
  * @returns The result; `available: false` (plus the ordered region for imaging, nothing else) when the case defines
  *   none for this order.
  */
-export function lookupDiagnostic(caseFile: MvpCaseFile, method: DiagnosticMethod, region?: ImagingRegion): DiagnosticResult {
+export function lookupDiagnostic(
+  caseFile: MvpCaseFile,
+  method: DiagnosticMethod,
+  region?: ImagingRegion,
+  opts: { otherRegion?: boolean } = {},
+): DiagnosticResult {
   const d = caseFile.medical.diagnostics;
   if (method === "labs") {
     if (d.labs.length === 0) return { method, available: false };
@@ -89,7 +97,7 @@ export function lookupDiagnostic(caseFile: MvpCaseFile, method: DiagnosticMethod
   const entries = (d.imaging ?? []).filter((i) => i.modality === method);
   const catchAll = entries.find((i) => i.region === undefined);
   if (region === undefined) {
-    const img = catchAll ?? entries[0];
+    const img = catchAll ?? (opts.otherRegion ? undefined : entries[0]);
     return img ? caseEntryResult(method, img, img.region) : { method, available: false };
   }
   // (1) The case's own entry for this region.

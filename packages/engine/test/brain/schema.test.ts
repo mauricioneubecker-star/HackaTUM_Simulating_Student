@@ -437,14 +437,34 @@ describe("parseBrainDecision: diagnostic orders (#135)", () => {
   });
 
   it.each([
-    ["an unknown region", "lungs"],
-    ["an empty region", ""],
-    ["a region that is not a string", 3],
-  ])("review: %s is removed with brain_lenient:orders.<n>.region, the order stays without a region", (_name, region) => {
+    ["an unknown region", "lungs", true],
+    ["the prompt's word for another body part", "other", true],
+    ["an empty region", "", false],
+    ["a blank region", "  ", false],
+    ["a region that is not a string", 3, false],
+  ])("review: %s is removed with brain_lenient:orders.<n>.region, the order stays without a region (named part: regionUnknown)", (_name, region, named) => {
     const parsed = parseBrainDecision(validDecisionJson({ orders: [order, { method: "xray", region, evidence: "X-ray of your lungs" }] }));
-    expect(parsed.orders).toEqual([order, { method: "xray", evidence: "X-ray of your lungs" }]);
+    // Review of A2: a named body part we have no region for is told apart from "no body part named".
+    expect(parsed.orders).toEqual([order, { method: "xray", ...(named ? { regionUnknown: true } : {}), evidence: "X-ray of your lungs" }]);
     expect(parsed.events).toEqual(["brain_lenient:orders.1.region"]);
     expect(parsed.releases).toEqual(fullDecision().releases);
+  });
+
+  it("review of A2: regionUnknown is kept only as true; a valid region is never marked", () => {
+    const parsed = parseBrainDecision(validDecisionJson({
+      orders: [
+        { method: "mri", regionUnknown: true, evidence: "an MRI" },
+        { method: "xray", regionUnknown: false, evidence: "an X-ray" },
+        { method: "labs", regionUnknown: null, evidence: "some bloods" },
+      ],
+    }));
+    expect(parsed.orders).toEqual([
+      { method: "mri", regionUnknown: true, evidence: "an MRI" },
+      { method: "xray", evidence: "an X-ray" },
+      { method: "labs", evidence: "some bloods" },
+    ]);
+    expect(parsed.events).toBeUndefined();
+    expect(parseBrainDecision(validDecisionJson({ orders: [order] })).orders).toEqual([order]);
   });
 
   it.each([

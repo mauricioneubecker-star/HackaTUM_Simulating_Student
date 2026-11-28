@@ -6,6 +6,8 @@
  *  - an order is kept only when its `evidence` is found in the utterance (the brain guard's own evidence check,
  *    passed in as {@link OrderGuardText}); else event `order_dropped_no_evidence:<method>`;
  *  - a region on labs / ecg is dropped (the order stays);
+ *  - an X-ray / MRI order whose named region is not an `ImagingRegion` keeps `regionUnknown` (the parser's mark, or a
+ *    non-empty unknown `region` from a brain that bypasses the parser): a body part was named, so nobody asks back;
  *  - duplicates on (method, region) are dropped; at most {@link MAX_ORDERS_PER_TURN} orders per turn;
  *  - a topic or a release whose evidence stands only in a kept order's words is dropped by the caller
  *    ({@link insideOrderEvidence}; events `topic_dropped_order:<topic>`, `release_dropped_order:<id>`), so
@@ -67,7 +69,7 @@ export function guardOrders(
   const seen = new Set<string>();
   for (const item of raw as unknown[]) {
     if (typeof item !== "object" || item === null) continue;
-    const { method, region, evidence } = item as Record<string, unknown>;
+    const { method, region, regionUnknown, evidence } = item as Record<string, unknown>;
     if (typeof method !== "string" || !METHODS.has(method)) continue;
     const m = method as DiagnosticMethod;
     if (!text.inUtterance(evidence, utterance)) {
@@ -75,10 +77,12 @@ export function guardOrders(
       continue;
     }
     const r = isImagingMethod(m) && typeof region === "string" && REGIONS.has(region) ? (region as ImagingRegion) : undefined;
-    const key = `${m}:${r ?? ""}`;
+    const named = regionUnknown === true || (typeof region === "string" && region.trim() !== "" && !REGIONS.has(region));
+    const unknown = isImagingMethod(m) && !r && named;
+    const key = `${m}:${r ?? (unknown ? "?" : "")}`;
     if (seen.has(key) || orders.length >= MAX_ORDERS_PER_TURN) continue;
     seen.add(key);
-    orders.push({ method: m, ...(r ? { region: r } : {}), evidence: evidence as string });
+    orders.push({ method: m, ...(r ? { region: r } : {}), ...(unknown ? { regionUnknown: true as const } : {}), evidence: evidence as string });
   }
   return { orders, events };
 }
@@ -185,11 +189,15 @@ export function insideOrderEvidence(
 }
 
 /**
- * The orders as they travel on the plan: method and region only, never the evidence.
+ * The orders as they travel on the plan: method, region and `regionUnknown` only, never the evidence.
  * @param orders Kept orders.
  * @returns `TurnPlan.orders`, or undefined when there is none (the field is set only when non-empty).
  */
 export function planOrders(orders: readonly BrainOrder[]): TurnPlan["orders"] {
   if (orders.length === 0) return undefined;
-  return orders.map((o) => ({ method: o.method, ...(o.region ? { region: o.region } : {}) }));
+  return orders.map((o) => ({
+    method: o.method,
+    ...(o.region ? { region: o.region } : {}),
+    ...(o.regionUnknown ? { regionUnknown: true as const } : {}),
+  }));
 }

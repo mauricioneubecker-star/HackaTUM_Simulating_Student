@@ -62,8 +62,17 @@ describe("loadEngineConfig", () => {
       casesDir: join(ROOT, "cases"),
       logDir: join(ROOT, "logs"),
     });
-    for (const key of ["analyzerModel", "reflectorModel"]) {
+    for (const key of ["analyzerModel", "reflectorModel", "orderSpeech"]) {
       expect(cfg, `${key} is left out, not undefined`).not.toHaveProperty(key);
+    }
+  });
+
+  it("#135: ORDER_SPEECH off is the engine's kill switch (orderSpeech false); on / unset leaves the field out", () => {
+    for (const v of ["off", "0", "false", "no", " OFF "]) {
+      expect(loadEngineConfig({ ORDER_SPEECH: v }, { repoRoot: ROOT }).orderSpeech, v).toBe(false);
+    }
+    for (const v of ["on", "1", ""]) {
+      expect(loadEngineConfig({ ORDER_SPEECH: v }, { repoRoot: ROOT }), v).not.toHaveProperty("orderSpeech");
     }
   });
 

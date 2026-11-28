@@ -180,7 +180,7 @@ describe("buildBrainMessages: stable prefix", () => {
   });
 
   it(`stays within ${BRAIN_PREFIX_MAX_CHARS} characters for every case and persona`, () => {
-    expect(BRAIN_PREFIX_MAX_CHARS).toBe(11_550); // #135: +524 characters for the diagnostic orders, largest prefix 11 495
+    expect(BRAIN_PREFIX_MAX_CHARS).toBe(11_550); // #135: +524 characters for the diagnostic orders, largest prefix 11 495; review of A2: +34 for the region label "other"
     for (const c of CASES) {
       for (const p of c.personas) expect(prefixOf(c, p.id).length).toBeLessThanOrEqual(BRAIN_PREFIX_MAX_CHARS);
     }
@@ -193,7 +193,8 @@ describe("buildBrainMessages: stable prefix", () => {
         expect(prefix).toMatch(/Key order: .*deflections, orders, lie, /);
         expect(prefix).toContain('"orders":[{"method":"<method>","region":"<region>","evidence":"<quote>"}],"lie":');
         expect(prefix).toContain(`\nmethod: ${DIAGNOSTIC_METHODS.join(", ")}\n`);
-        expect(prefix).toContain(`\nregion (xray, mri only): ${IMAGING_REGIONS.join(", ")}\n`);
+        // Review of A2: a named body part outside the list is "other" (dropped by the parser, marked regionUnknown).
+        expect(prefix).toContain(`\nregion (xray, mri only): ${IMAGING_REGIONS.join(", ")}; any other named body part: other\n`);
         const rule = prefix.split("\n").filter((l) => l.startsWith("- Orders: "));
         expect(rule).toHaveLength(1);
         expect(rule[0]).toContain("past_history, never orders");

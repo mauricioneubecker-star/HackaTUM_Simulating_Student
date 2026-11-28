@@ -18,7 +18,7 @@ stage: vague, full, untruth, corrected
 how: direct, follow_up, open_question, volunteered
 reason (deflection): rapport_too_low, not_in_case
 method: xray, mri, labs, ecg
-region (xray, mri only): chest, head, hand, knee, lumbar_spine
+region (xray, mri only): chest, head, hand, knee, lumbar_spine; any other named body part: other
 action: state, maintain, correct
 intent: open_up, deflect, minimise, worry, irritated, joke, hesitate, neutral
 deltas keys: anxiety, irritation, sadness, pain, embarrassment, rapport

@@ -46,7 +46,7 @@ import { createDefaultFlagger } from "../director/fuzzyFlags.js";
 import { buildActorMonitorView, checkActorText, type ActorMonitorView } from "../speaker/actorMonitor.js";
 import { canaryLine, createCanary, withCanaryCut, withSystemLine } from "../speaker/canary.js";
 import { DEFAULT_HISTORY_TURNS } from "./config.js";
-import { buildSpeakerContext, plainSpeakerPrompt } from "./context.js";
+import { buildSpeakerContext, plainSpeakerPrompt, speakerOrders, withoutOrders } from "./context.js";
 import { challengedUntruth } from "./lieStance.js";
 import { runDirector, type DirectorParts, type DirectorResult } from "./director.js";
 import { resolveMarked, resolveUnmarked, type HeardResolution } from "./heard.js";
@@ -152,6 +152,8 @@ export class RealPatientEngine implements PatientEngine {
   private readonly state: SessionState;
   private readonly pending = new Map<string, Pending>();
   private previousTopics: QuestionTopic[] = [];
+  /** #135: the last turn whose plan held an X-ray / MRI order without a body part (the patient asked back); 0 = none. */
+  private askBackTurn = 0;
   /** True while open()/respond() runs (until its reply is returned or rolled back); see EngineBusyError. */
   private busy = false;
   private readonly historyTurns: number;
@@ -245,7 +247,8 @@ export class RealPatientEngine implements PatientEngine {
       const lastPatient = [...this.state.history].reverse().find((t) => t.role === "patient");
       this.state.history.push({ role: "student", text: studentText, turn });
       const result: DirectorResult = await this.runDirectorFor(studentText, lastPatient?.text, opts, t0);
-      // #95: a positive / reactive Anam cue when no negative feeling is on (expression.ts); dimensions unchanged.
+      // #95: a positive / reactive Anam cue when no negative feeling is on (expression.ts); dimensions unchanged. #135: with the kill switch (`config.orderSpeech === false`) the plan carries no orders, so the patient does
+      // not ask back or acknowledge a test that nobody places.
       const plan: TurnPlan = {
         ...result.plan,
         affect: expressCue(result.plan.affect, {
@@ -254,7 +257,8 @@ export class RealPatientEngine implements PatientEngine {
           rapport: result.plan.rapport,
           style: this.profile.style ?? inferStyle(this.profile.baselineAffect, this.profile.timing.minEndpointingMs),
         }),
-      };
+      }; plan = this.parts.config.orderSpeech === false ? withoutOrders(result.plan) : result.plan;
+      if (speakerOrders(plan)?.some((o) => o.needsRegion)) this.askBackTurn = turn;
       if (result.gateRapport !== undefined) this.state.gateRapport = result.gateRapport; // #31, rule acts only
       this.recordAddressed(plan.analysis, turn);
       this.previousTopics = [...plan.analysis.topics];
@@ -283,12 +287,14 @@ export class RealPatientEngine implements PatientEngine {
     this.busy = true;
     const backup = structuredClone(this.state);
     const topics = [...this.previousTopics];
+    const askBackTurn = this.askBackTurn;
     const pendingBefore = new Set(this.pending.keys());
     try {
       return await body();
     } catch (err) {
       Object.assign(this.state, backup);
       this.previousTopics = topics;
+      this.askBackTurn = askBackTurn;
       for (const [id, p] of [...this.pending]) {
         if (pendingBefore.has(id)) continue;
         this.pending.delete(id);
@@ -329,6 +335,7 @@ export class RealPatientEngine implements PatientEngine {
       historyTurns: this.historyTurns,
       ...(opts.signal ? { signal: opts.signal } : {}),
       t0,
+      ...(this.askBackTurn > 0 && this.askBackTurn === this.state.turn - 1 ? { askBackPending: true } : {}),
     });
   }
 

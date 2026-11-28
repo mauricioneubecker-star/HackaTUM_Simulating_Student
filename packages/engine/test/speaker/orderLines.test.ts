@@ -40,6 +40,12 @@ describe("speakerOrders (engine: needsRegion is set deterministically from the g
     expect(of([{ method: "mri", region: "knee" }])).toEqual([{ method: "mri", region: "knee" }]);
   });
 
+  it("review of A2: a named body part that is no region (regionUnknown) is not asked back for; it is acknowledged", () => {
+    const orders = of([{ method: "xray", regionUnknown: true }, { method: "mri" }]);
+    expect(orders).toEqual([{ method: "xray" }, { method: "mri", needsRegion: true }]);
+    expect(orderReplyLines({ orders: of([{ method: "xray", regionUnknown: true }]) }, true)).toEqual(["Okay, doctor."]);
+  });
+
   it("labs and ECG never need a region and never carry one", () => {
     expect(of([{ method: "labs" }, { method: "ecg", region: "chest" }])).toEqual([{ method: "labs" }, { method: "ecg" }]);
   });

@@ -71,6 +71,8 @@ export interface EncounterOptions {
    * Since §5 0.1.37 (#135, additive): place the diagnostic orders the brain heard in the student's words
    * (`TurnPlan.orders`) after each `turn()`. Default true; false = the kill switch (env `ORDER_SPEECH=off` in server
    * and agent): nothing is placed from speech, `order()` and the `order` control message still work.
+   * Since §5 0.1.40 the engine has the same switch (`EngineConfig.orderSpeech`, set by `loadEngineConfig` from the
+   * same env var), so with it off the patient does not react to a spoken order either.
    */
   orderDetection?: boolean;
   /** Pending commit rule wait, ms (default DEFAULT_PENDING_COMMIT_WAIT_MS). */

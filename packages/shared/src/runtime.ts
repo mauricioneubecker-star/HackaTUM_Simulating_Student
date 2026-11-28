@@ -334,8 +334,11 @@ export interface TurnPlan {
    * placed by speaking this turn, after the guard (evidence found in the utterance, no region on labs / ecg, no
    * duplicates, at most 4). The Encounter places them after `respond` (X-ray / MRI only with a region). Orders never
    * change what the patient knows.
+   * Since §5 0.1.40: `regionUnknown: true` on an X-ray / MRI order without `region` = the student named a body part
+   * that is not an `ImagingRegion` ("an X-ray of your shoulder"). The patient does not ask back; the Encounter
+   * answers with the case's region-less entry of that modality, else "not available".
    */
-  orders?: { method: DiagnosticMethod; region?: ImagingRegion }[];
+  orders?: { method: DiagnosticMethod; region?: ImagingRegion; regionUnknown?: true }[];
 }
 
 /** Decides releases from state + analysis. Pure: must not mutate state. */
@@ -804,6 +807,12 @@ export interface BrainOrder {
   method: DiagnosticMethod;
   /** X-ray / MRI only, and only when the student named the body part; dropped by the guard on labs / ecg. */
   region?: ImagingRegion;
+  /**
+   * Since §5 0.1.40, optional: the brain named a region that is not an `ImagingRegion` (`"other"`, "shoulder"). Set
+   * by the parser when it drops such a region (`brain_lenient:orders.<n>.region`); kept by the guard for X-ray / MRI
+   * without a valid `region` only.
+   */
+  regionUnknown?: true;
   /** Quote of the student's words that place the order. Topics and releases quoted from inside it are dropped. */
   evidence: string;
 }
@@ -956,6 +965,13 @@ export interface EngineConfig {
    * for the external model. Default false (cascade, pipeline B).
    */
   externalSpeaker?: boolean;
+  /**
+   * Since §5 0.1.40 (#135), optional: false = the kill switch for diagnostic orders from the student's words (env
+   * `ORDER_SPEECH=off`, read by `loadEngineConfig`). The engine then drops the guarded orders from the plan, so
+   * `TurnPlan.orders` and `SpeakerContext.orders` stay unset: the patient neither asks back nor acknowledges a test
+   * that nobody places. Unset / true = on. The order words still release nothing.
+   */
+  orderSpeech?: boolean;
 }
 
 /** A reply in flight. */
