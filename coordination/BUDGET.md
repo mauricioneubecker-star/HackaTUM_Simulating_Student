@@ -34,6 +34,7 @@ date time        | who | issue | what                                   | models
 2026-11-28 14:32 | CM  | #32   | RM's small probe set in the P1 session: 4 pause/interruption controls + 10 STT sentences, Frank, fake engine, default detector | gpt-4o-transcribe, gpt-4o-mini-tts | ~+5 min | 0.15 | (pending) | CM (yes in session)
 2026-11-28 14:54 | CM  | #3 #32 | ACTUALS for the 14:26 and 14:33 lines: 4 short P1 sessions (14:45-14:49, fake engine, ~3 min audio in total, 3 openers); real-engine run and probe set NOT done (postponed by CM until brain + UI are in) | gpt-4o-transcribe, gpt-4o-mini-tts | ~3 min | — | ~0.03 (est. from durations, no billing view) | CM
 2026-11-28 15:01 | MN  | #57   | brain latency probe P1: 14 RUNBOOK lines × Frank + Linda × 3 brain models, DIRECTOR=llm, TemplateSpeaker (brain only) | gpt-4.1-nano, gpt-4.1-mini, gpt-5.4-mini | 84 calls | 0.15 (hard stop 1.00) | (pending) | mauricio (yes in session)
+2026-11-28 15:05 | MN  | #57   | brain latency probe P1, rerun of the two models whose calls were all rejected (no tokens) in run 1, with error messages logged | gpt-4.1-nano, gpt-5.4-mini | 56 calls | 0.05 (hard stop 0.50) | (pending) | mauricio (yes in session)
 ```
 
 **Spent so far: ~$0.03 of $30.00** (update with every line).
