@@ -1,7 +1,9 @@
 /**
  * Slow brain (#105): the strict zod schema of its JSON plan and the parser in front of it. Strict means: unknown keys,
  * out-of-range numbers and over-long strings reject the whole plan (`SlowBrainError` `schema`); a rejected plan is
- * never partly used. Only missing optional lists default to empty.
+ * never partly used. Only missing optional lists default to empty. Since #159 (D-CM61) the plan has no `avoidPhrases`:
+ * the deterministic anti-repeat list (`antiRepeat.ts`) covers repetition, so a plan that still carries the key is
+ * rejected like any other unknown key.
  */
 import { z } from "zod";
 
@@ -9,8 +11,6 @@ import { z } from "zod";
 export const MOOD_KEYS = ["anxiety", "irritation", "sadness", "pain", "embarrassment"] as const;
 /** Max characters of the directing note. */
 export const NOTE_MAX_CHARS = 200;
-/** Max phrases in `avoidPhrases`. */
-export const AVOID_PHRASES_MAX = 8;
 /** Max entries in `improvised` per plan. */
 export const IMPROVISED_MAX = 8;
 
@@ -35,8 +35,6 @@ export const SlowPlanSchema = z.strictObject({
     .array(z.strictObject({ key: z.string().min(1).max(40), value: z.string().min(1).max(120) }))
     .max(IMPROVISED_MAX)
     .default([]),
-  /** Phrases the patient keeps repeating and should avoid. */
-  avoidPhrases: z.array(z.string().min(1).max(60)).max(AVOID_PHRASES_MAX).default([]),
 });
 
 /** A validated slow-brain plan. */
@@ -84,4 +82,4 @@ export function parseSlowPlan(text: string): SlowPlan {
 }
 
 /** Plan JSON with nothing to say; what the free `replay` client answers a slow-brain request with. */
-export const EMPTY_PLAN_JSON = JSON.stringify({ moodTarget: {}, note: "", improvised: [], avoidPhrases: [] });
+export const EMPTY_PLAN_JSON = JSON.stringify({ moodTarget: {}, note: "", improvised: [] });

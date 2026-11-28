@@ -17,6 +17,7 @@ import {
   type DisclosurePolicy,
   type EngineConfig,
   type FactId,
+  type AffectState,
   type FactStage,
   type IceId,
   type LlmClient,
@@ -34,6 +35,7 @@ import {
   type Speaker,
   type SpeakerContext,
   type SpokenReport,
+  type StageIntent,
   type TurnAnalysis,
   type TurnAnalyzer,
   type TurnLogLine,
@@ -45,11 +47,11 @@ import { buildCaseLexicon, effectiveFacts, getPersona } from "../director/caseVi
 import { flagInfos, type TurnFlagger } from "../director/flags.js";
 import { createDefaultFlagger } from "../director/fuzzyFlags.js";
 import { buildActorMonitorView, checkActorText, type ActorMonitorView } from "../speaker/actorMonitor.js";
-import { mostRepeatedGrams } from "../slowbrain/antiRepeat.js";
+import { ANTI_REPEAT_MAX, mostRepeatedGrams } from "../slowbrain/antiRepeat.js";
 import { SlowPlanKeeper } from "../slowbrain/keeper.js";
+import { caseStems, caseWording } from "../slowbrain/memoryChecks.js";
 import type { AffectTrailEntry, SlowBrainInput } from "../slowbrain/prompt.js";
 import { SlowBrain } from "../slowbrain/slowBrain.js";
-import { AVOID_PHRASES_MAX } from "../slowbrain/schema.js";
 import { canaryLine, createCanary, withCanaryCut, withSystemLine } from "../speaker/canary.js";
 import { DEFAULT_HISTORY_TURNS } from "./config.js";
 import { buildSpeakerContext, plainSpeakerPrompt, speakerOrders, withoutOrders } from "./context.js";
@@ -193,7 +195,12 @@ export class RealPatientEngine implements PatientEngine {
           cacheKey: `vip:${parts.caseFile.caseId}:${parts.personaId}:slow`,
         })
       : undefined;
-    this.slowKeeper = new SlowPlanKeeper(sb?.every ?? 3, (text) => this.leakCheck(text));
+    // #159: memory checks: grounding in heard patient lines, case wording, social history (memoryChecks.ts).
+    this.slowKeeper = new SlowPlanKeeper(sb?.every ?? 3, {
+      leaks: (text) => this.leakCheck(text),
+      patientLines: () => this.state.history.filter((t) => t.role === "patient").map((t) => t.text),
+      caseStems: this.slow ? caseStems(caseWording(parts.caseFile, parts.personaId)) : [],
+    });
     this.state = createSessionState({
       sessionId: parts.sessionId,
       caseId: parts.caseFile.caseId,
@@ -290,7 +297,7 @@ export class RealPatientEngine implements PatientEngine {
       if (result.gateRapport !== undefined) this.state.gateRapport = result.gateRapport; // #31, rule acts only
       this.recordAddressed(plan.analysis, turn);
       this.previousTopics = [...plan.analysis.topics];
-      this.applyAffect(plan);
+      this.applyAffect(plan, result.direction?.intent);
       const challenged = challengedUntruth(this.factMap, this.state, plan); // before the context, same state
       const reply = this.reply(plan, studentText, opts.signal, t0, {
         ...result.timings,
@@ -484,14 +491,21 @@ export class RealPatientEngine implements PatientEngine {
    * advances it from the RuleAnalyzer's acts before planning (so this turn's gates read it) and `respond()` stores
    * the value from the Director's result.
    * @param plan Plan with rapport/affect after both affect steps.
+   * @param intent #159: the fast brain's stage intent of the turn (kept direction), for the slow brain's trail.
    * @returns Nothing.
    */
-  private applyAffect(plan: TurnPlan): void {
+  private applyAffect(plan: TurnPlan, intent?: StageIntent): void {
     this.state.rapport = plan.rapport;
     this.state.affect = { ...plan.affect };
     if (this.slow) {
       if (this.trail.at(-1)?.turn === plan.turn) this.trail.pop();
-      this.trail.push({ turn: plan.turn, rapport: plan.rapport, affect: { ...plan.affect } });
+      this.trail.push({
+        turn: plan.turn,
+        rapport: plan.rapport,
+        affect: { ...plan.affect },
+        acts: [...plan.analysis.acts],
+        ...(intent ? { intent } : {}),
+      });
     }
   }
 
@@ -505,7 +519,7 @@ export class RealPatientEngine implements PatientEngine {
     if (!this.slow) return { events: [] };
     const lag = this.parts.config.slowBrain?.lockstep ? turn - 2 : Infinity;
     const result = this.slow.take(lag);
-    const events = result ? this.slowKeeper.ingest(result).events : [];
+    const events = result ? this.slowKeeper.ingest(result, turn).events : [];
     const applied = this.slowKeeper.applied(turn);
     return { events: [...events, ...applied.events], ...(applied.block ? { block: applied.block } : {}) };
   }
@@ -529,8 +543,10 @@ export class RealPatientEngine implements PatientEngine {
   }
 
   /**
-   * #105: what the slow brain may see: the heard dialogue, the wording of facts already said, released ICE as opaque
-   * ids, the affect trail, its improvised details and previous plan. Never hidden facts, stages, truths or the case.
+   * #105: what the slow brain may see: the heard dialogue, the wording of facts already said, the affect trail, its
+   * improvised details and previous plan. Never hidden facts, stages, truths or the case. #159 (D-CM61): no ICE ids
+   * (they name topics); adds the persona's behaviour fields, its normal mood (the trail is shown relative to it) and,
+   * per trail turn, the student's acts and the fast brain's intent.
    * @param turn The committed turn.
    * @returns The call's input.
    */
@@ -544,10 +560,15 @@ export class RealPatientEngine implements PatientEngine {
     return {
       turn,
       person: { name: this.persona.person.name, age: this.persona.person.age, biography: this.persona.person.biography, mood: this.persona.mood },
+      behaviour: {
+        style: this.persona.personality.behaviour.style,
+        verbosity: this.persona.personality.behaviour.verbosity,
+        disclosure: this.persona.personality.behaviour.disclosurePolicy,
+      },
+      normal: { ...pickDims(this.profile.baselineAffect), rapport: this.profile.baselineRapport },
       history: this.state.history.map((t) => ({ ...t })),
       saidFacts,
-      iceSaidIds: Object.entries(this.state.ice).filter(([, v]) => v.released).map(([id]) => id),
-      trail: this.trail.map((e) => ({ ...e })),
+      trail: this.trail.map((e) => ({ ...e, ...(e.acts ? { acts: [...e.acts] } : {}) })),
       improvised: this.slowKeeper.improvisedPairs(),
       ...(previous ? { previous } : {}),
     };
@@ -601,15 +622,16 @@ export class RealPatientEngine implements PatientEngine {
   }
 
   /**
-   * #105: the per-turn extras of the speaker context: the plan's note, improvised memory, and the avoid list (the plan's
-   * phrases, then with `speakerAntiRepeat` the patient's most repeated 3/4-grams; at most 8). Empty with both features off.
+   * #105: the per-turn extras of the speaker context: the plan's note, improvised memory, and with `speakerAntiRepeat`
+   * the avoid list (the patient's most repeated 3/4-grams, at most 8; #159: the slow brain no longer adds phrases).
+   * Empty with both features off.
    * @param turn The turn.
    * @returns Fields for `buildSpeakerContext`.
    */
   private slowExtras(turn: number): { memory?: string[]; slowNote?: string; avoidPhrases?: string[] } {
     const active = this.slowKeeper.active(turn);
-    const avoid = [...(active?.avoidPhrases ?? []), ...(this.parts.config.speakerAntiRepeat ? mostRepeatedGrams(this.state.history) : [])];
-    const unique = [...new Set(avoid)].slice(0, AVOID_PHRASES_MAX);
+    const avoid = this.parts.config.speakerAntiRepeat ? mostRepeatedGrams(this.state.history) : [];
+    const unique = [...new Set(avoid)].slice(0, ANTI_REPEAT_MAX);
     const memory = this.slowKeeper.memory();
     return {
       ...(memory.length ? { memory } : {}),
@@ -758,4 +780,13 @@ export function createRealEngine(
     ...(brain ? { brain } : {}),
     canary,
   });
+}
+
+/**
+ * #159: the five mood dimensions of an affect state (label and intensity left out).
+ * @param a Affect state.
+ * @returns The dimensions.
+ */
+function pickDims(a: AffectState): Pick<AffectState, "anxiety" | "irritation" | "sadness" | "pain" | "embarrassment"> {
+  return { anxiety: a.anxiety, irritation: a.irritation, sadness: a.sadness, pain: a.pain, embarrassment: a.embarrassment };
 }

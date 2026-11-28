@@ -593,9 +593,9 @@ export interface SpeakerContext {
    */
   slowNote?: string;
   /**
-   * Since 0.1.35 (#105): phrases the patient should not repeat: the slow brain's `avoidPhrases` and / or, with
-   * `SPEAKER_ANTI_REPEAT=on`, the patient's most repeated 3/4-grams of the session so far (deterministic, no LLM).
-   * At most 8. Unset when empty.
+   * Since 0.1.35 (#105): phrases the patient should not repeat: with `SPEAKER_ANTI_REPEAT=on`, the patient's most
+   * repeated 3/4-grams of the session so far (deterministic, no LLM). At most 8. Unset when empty. Since #159
+   * (D-CM61) the slow brain adds no phrases.
    */
   avoidPhrases?: string[];
 }

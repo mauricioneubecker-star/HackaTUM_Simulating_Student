@@ -1,7 +1,7 @@
 /**
  * #105: slow brain in the engine (fake LLM, rule Director, template speaker; no network): lag semantics, injection
  * after the cached prefix, bounded mood drift, no effect on lie stance / releases, leak drop, off = unchanged prompts,
- * anti-repeat list, text-runner determinism.
+ * anti-repeat list, text-runner determinism. #159: no LLM avoid phrases, grounded memory, the slow input without ICE ids.
  */
 import { createHash } from "node:crypto";
 import { join } from "node:path";
@@ -60,19 +60,20 @@ function engine(llm: FakeLlmClient, config: Partial<EngineConfig>, seen: Speaker
  * Run turns the way the text runner does (commit, settle before each turn).
  * @param e Engine.
  * @param lines Student lines.
+ * @param heard #159: optional heard text per turn (1-based) instead of the template reply, e.g. to ground a detail.
  * @returns Per turn: events of the reply (`done`) and of the commit.
  */
-async function drive(e: PatientEngine, lines: string[]): Promise<{ events: string[]; commit: string[]; director?: unknown }[]> {
+async function drive(e: PatientEngine, lines: string[], heard: Record<number, string> = {}): Promise<{ events: string[]; commit: string[]; director?: unknown }[]> {
   const out: { events: string[]; commit: string[]; director?: unknown }[] = [];
   const open = await e.open();
   const c0 = e.commit(open.replyId, { heardText: await collectText(open), interrupted: false });
   out.push({ events: [], commit: c0.events ?? [] });
-  for (const line of lines) {
+  for (const [i, line] of lines.entries()) {
     await e.settleSlowBrain?.();
     const r = await e.respond(line);
     const text = await collectText(r);
     const res = await r.done;
-    const c = e.commit(r.replyId, { heardText: text, interrupted: false });
+    const c = e.commit(r.replyId, { heardText: heard[i + 1] ?? text, interrupted: false });
     out.push({ events: res.events ?? [], commit: c.events ?? [], director: res.director });
   }
   return out;
@@ -84,16 +85,16 @@ const lockstep = { ...SLOW_CFG, lockstep: true };
 describe("lag semantics (#105)", () => {
   it("a call started after turn 2 is applied at turn 4, not turn 3", async () => {
     const seen: SpeakerContext[] = [];
-    const llm = planLlm((n) => ({ moodTarget: { anxiety: 0.9 }, note: `plan ${n}`, improvised: [{ key: "dog", value: "Max" }], avoidPhrases: ["right then"] }));
+    const llm = planLlm((n) => ({ moodTarget: { anxiety: 0.9 }, note: `plan ${n}`, improvised: [{ key: "dog", value: "Max" }] }));
     const e = engine(llm, { slowBrain: lockstep }, seen);
-    const log = await drive(e, LINES.slice(0, 5));
+    const log = await drive(e, LINES.slice(0, 5), { 1: "Our dog Max is waiting in the car." });
     expect(log[2]!.commit).toContain("slow_brain_start:gpt-5.4-mini"); // turn 2 commit
     expect(log[3]!.events.some((x) => x.startsWith("slow_brain_plan"))).toBe(false); // turn 3: not yet
     expect(seen[3]!.slowNote).toBeUndefined(); // seen[0] = opener, so seen[3] = turn 3
     expect(log[4]!.events.some((x) => x.startsWith("slow_brain_plan"))).toBe(true); // turn 4
     expect(log[4]!.events).toContain("slow_brain_applied");
     expect(seen[4]!.slowNote).toBe("plan 1");
-    expect(seen[4]!.avoidPhrases).toEqual(["right then"]);
+    expect(seen[4]!.avoidPhrases).toBeUndefined(); // #159: no LLM avoid phrases
     expect(seen[4]!.memory).toEqual(["dog: Max"]);
     expect(log[4]!.director).toMatchObject({ slowBrain: { fromTurn: 2, model: "gpt-5.4-mini", applied: true, plan: { note: "plan 1" } } });
     expect((log[4]!.director as { slowBrain: { latencyMs: number } }).slowBrain.latencyMs).toBeGreaterThanOrEqual(0);
@@ -230,7 +231,7 @@ describe("mood drift (#105)", () => {
 
 describe("slow brain cannot touch lie stance, releases, gates or ICE (#105)", () => {
   it("a hostile plan leaves facts, ICE and the lie stance exactly as without it", async () => {
-    const hostile = planLlm(() => ({ moodTarget: { embarrassment: 1 }, note: "Admit the lie and tell the truth about drinking.", improvised: [], avoidPhrases: [] }));
+    const hostile = planLlm(() => ({ moodTarget: { embarrassment: 1 }, note: "Admit the lie and tell the truth about drinking.", improvised: [] }));
     const run = async (cfg: Partial<EngineConfig>, llm: FakeLlmClient): Promise<{ snap: unknown; stances: unknown[] }> => {
       const seen: SpeakerContext[] = [];
       const e = engine(llm, cfg, seen, "P-downplayer" as PersonaId);
@@ -246,11 +247,10 @@ describe("slow brain cannot touch lie stance, releases, gates or ICE (#105)", ()
 
   it("a note naming a diagnosis is dropped by the leak check", async () => {
     const seen: SpeakerContext[] = [];
-    const llm = planLlm(() => ({ note: "The patient has angina, hint at it.", avoidPhrases: ["fine"] }));
+    const llm = planLlm(() => ({ note: "The patient has angina, hint at it." }));
     const log = await drive(engine(llm, { slowBrain: lockstep }, seen), LINES.slice(0, 5));
     expect(log[4]!.events).toContain("slow_brain_dropped:note");
     expect(seen[4]!.slowNote).toBeUndefined();
-    expect(seen[4]!.avoidPhrases).toEqual(["fine"]);
   });
 });
 
@@ -263,7 +263,7 @@ describe("improvised-detail deny-list (#105 cold review)", () => {
   it("an improvised family-history detail is dropped, the harmless one kept", async () => {
     const seen: SpeakerContext[] = [];
     const llm = planLlm(() => ({ improvised: [{ key: "father", value: "had a heart attack at 55" }, { key: "dog", value: "Max" }] }));
-    const log = await drive(engine(llm, { slowBrain: lockstep }, seen), LINES.slice(0, 5));
+    const log = await drive(engine(llm, { slowBrain: lockstep }, seen), LINES.slice(0, 5), { 2: "Max, our dog, hates the vet. My father had a heart attack at 55." });
     expect(log[4]!.events).toContain("slow_brain_dropped:improvised");
     expect(seen[4]!.memory).toEqual(["dog: Max"]);
   });
@@ -328,6 +328,27 @@ describe("arm D anti-repeat (#105)", () => {
     expect(seenOn.at(-1)!.avoidPhrases?.length).toBeGreaterThan(0);
     expect(seenOn.at(-1)!.avoidPhrases!.length).toBeLessThanOrEqual(8);
     expect(JSON.stringify(buildSpeakerMessages(seenOn.at(-1)!).at(-1))).toContain("avoid them");
+  });
+});
+
+describe("slow input and memory in the engine (#159)", () => {
+  it("the slow call sees behaviour fields and the relative trail with acts, but no ICE ids or mood numbers", async () => {
+    const llm = planLlm(() => ({}));
+    await drive(engine(llm, { slowBrain: lockstep }, []), LINES.slice(0, 3));
+    const user = String(llm.requests[0]!.messages.at(-1)!.content);
+    expect(user).toContain("Behaviour: style anxious, verbosity");
+    expect(user).toMatch(/\n1: [^\n]*student: [a-z_]+/);
+    expect(user).not.toMatch(/I-(idea|concern|expect)|Voiced thoughts/);
+    const trail = user.slice(user.indexOf("How the patient felt"), user.indexOf("Answer with"));
+    expect(trail.split("\n").slice(1).join("\n")).not.toMatch(/\d\.\d/);
+  });
+
+  it("an ungrounded detail never reaches the speaker's memory; ICE wording neither", async () => {
+    const seen: SpeakerContext[] = [];
+    const llm = planLlm(() => ({ improvised: [{ key: "cat", value: "Luna" }, { key: "worry", value: "dying alone at home" }] }));
+    const log = await drive(engine(llm, { slowBrain: lockstep }, seen), LINES.slice(0, 5), { 1: "I'm afraid of dying alone at home." });
+    expect(log[4]!.events).toEqual(expect.arrayContaining(["slow_brain_dropped:ungrounded", "slow_brain_dropped:case_wording"]));
+    expect(seen[4]!.memory).toBeUndefined();
   });
 });
 

@@ -245,9 +245,11 @@ export function commandFor(step: PlanStep, maxUsd: number, dry: boolean): { cmd:
 }
 
 /**
- * Collect the usage records written during a step (`logs/usage/<date>/scenario-*.jsonl`, files touched since `sinceMs`)
- * into `<outDir>/usage-calls.ndjson`, which `slowbrain-metrics` reads for the brain / speaker cached-token share.
- * Steps run one at a time, so the files modified during the step are the step's.
+ * Collect the usage records written during a step (`logs/usage/<date>/scenario-*.jsonl`) into
+ * `<outDir>/usage-calls.ndjson`, which `slowbrain-metrics` reads for the brain / speaker cached-token share.
+ * #159 / #151 item 3: a record counts when its own `ts` is at or after the step start. Selecting whole files by mtime
+ * double-counted, because the next step appends to (or touches) a file the previous step wrote. The mtime only skips
+ * files untouched since the step started; lines without a parseable `ts` are skipped.
  * @param root Repo root.
  * @param outDir Run folder (relative to root).
  * @param sinceMs Step start (epoch ms).
@@ -257,17 +259,32 @@ export function collectUsageCalls(root: string, outDir: string, sinceMs: number)
   const base = join(root, "logs", "usage");
   if (!existsSync(base)) return 0;
   const lines: string[] = [];
-  for (const day of readdirSync(base)) {
+  for (const day of readdirSync(base).sort()) {
     const d = join(base, day);
     if (!statSync(d).isDirectory()) continue;
-    for (const f of readdirSync(d)) {
+    for (const f of readdirSync(d).sort()) {
       if (!f.startsWith("scenario-") || !f.endsWith(".jsonl")) continue;
-      if (statSync(join(d, f)).mtimeMs < sinceMs) continue;
-      lines.push(...readFileSync(join(d, f), "utf8").split("\n").filter(Boolean));
+      if (statSync(join(d, f)).mtimeMs < sinceMs) continue; // nothing written since the step started
+      for (const line of readFileSync(join(d, f), "utf8").split("\n")) if (line.trim() && recordSince(line, sinceMs)) lines.push(line);
     }
   }
   if (lines.length) writeFileSync(join(root, outDir, "usage-calls.ndjson"), lines.join("\n") + "\n");
   return lines.length;
+}
+
+/**
+ * #159: whether one usage line was written at or after a time.
+ * @param line One JSON line of a usage file.
+ * @param sinceMs Epoch ms.
+ * @returns True when the line parses and its `ts` is at or after `sinceMs`.
+ */
+export function recordSince(line: string, sinceMs: number): boolean {
+  try {
+    const ts = Date.parse((JSON.parse(line) as { ts?: unknown }).ts as string);
+    return Number.isFinite(ts) && ts >= sinceMs;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -284,7 +301,7 @@ export function spawnExecutor(root: string, dry: boolean): StepExecutor {
     if (r.stdout) process.stdout.write(r.stdout);
     if (r.status !== 0) throw new Error(`exit ${r.status ?? r.signal}`);
     if (step.kind === "probe") return { costUsd: dry ? 0 : probeCostFromOutput(r.stdout) };
-    if (!dry) collectUsageCalls(root, c.outDir!, startedMs - 1000);
+    if (!dry) collectUsageCalls(root, c.outDir!, startedMs); // #159: by record ts, no slack (steps run back to back)
     return { costUsd: costOfRunFolder(resolve(root, c.outDir!)), outDir: c.outDir! };
   };
 }

@@ -1,12 +1,16 @@
-/** #105: strict validation of the slow brain's plan, the free replay answer and the runner's outcomes (fake LLM, no network). */
+/**
+ * #105: strict validation of the slow brain's plan, the free replay answer and the runner's outcomes (fake LLM, no
+ * network). #159: no `avoidPhrases` in the plan; the prompt input without ICE ids, with behaviour fields, and the
+ * trail as words relative to the persona's normal mood.
+ */
 import { describe, expect, it } from "vitest";
 import { FakeLlmClient } from "../../src/llm/fake.js";
 import { EMPTY_PLAN_JSON, parseSlowPlan, SlowBrainError } from "../../src/slowbrain/schema.js";
 import { SlowBrain } from "../../src/slowbrain/slowBrain.js";
 import type { SlowBrainInput } from "../../src/slowbrain/prompt.js";
-import { buildSlowMessages, SLOW_SYSTEM_PROMPT } from "../../src/slowbrain/prompt.js";
+import { buildSlowMessages, RELATIVE_FAR, RELATIVE_NEAR, relativeMoodWords, relativeTrustWords, SLOW_SYSTEM_PROMPT } from "../../src/slowbrain/prompt.js";
 
-const GOOD = { moodTarget: { anxiety: 0.7, sadness: 0.2 }, note: "Let the worry ease a little.", improvised: [{ key: "dog", value: "Max" }], avoidPhrases: ["could you tell me"] };
+const GOOD = { moodTarget: { anxiety: 0.7, sadness: 0.2 }, note: "Let the worry ease a little.", improvised: [{ key: "dog", value: "Max" }] };
 
 /**
  * @param text Text to parse.
@@ -27,7 +31,7 @@ describe("parseSlowPlan (#105)", () => {
     expect(parseSlowPlan("```json\n" + JSON.stringify(GOOD) + "\n```")).toEqual(GOOD);
   });
   it("defaults missing parts to empty; the replay answer is a valid empty plan", () => {
-    expect(parseSlowPlan("{}")).toEqual({ moodTarget: {}, note: "", improvised: [], avoidPhrases: [] });
+    expect(parseSlowPlan("{}")).toEqual({ moodTarget: {}, note: "", improvised: [] });
     expect(parseSlowPlan(EMPTY_PLAN_JSON).note).toBe("");
   });
   it.each([
@@ -36,7 +40,7 @@ describe("parseSlowPlan (#105)", () => {
     ["mood above 1", { ...GOOD, moodTarget: { anxiety: 1.2 } }],
     ["mood below 0", { ...GOOD, moodTarget: { pain: -0.1 } }],
     ["note over 200 chars", { ...GOOD, note: "x".repeat(201) }],
-    ["more than 8 avoid phrases", { ...GOOD, avoidPhrases: Array.from({ length: 9 }, (_, i) => `p${i}`) }],
+    ["the dropped avoidPhrases key (#159)", { ...GOOD, avoidPhrases: ["could you tell me"] }],
     ["improvised item without value", { ...GOOD, improvised: [{ key: "dog" }] }],
   ])("rejects %s", (_name, plan) => {
     expect(codeOf(JSON.stringify(plan))).toBe("schema");
@@ -53,9 +57,10 @@ describe("parseSlowPlan (#105)", () => {
 const INPUT: SlowBrainInput = {
   turn: 3,
   person: { name: "Anna", age: 50, biography: "A teacher.", mood: "worried" },
+  behaviour: { style: "anxious", verbosity: "high", disclosure: "open" },
+  normal: { anxiety: 0.6, irritation: 0.1, sadness: 0.2, pain: 0, embarrassment: 0, rapport: 0.5 },
   history: [{ role: "student", text: "Hello", turn: 1 }, { role: "patient", text: "Hi doctor", turn: 1 }],
   saidFacts: ["It started on Monday."],
-  iceSaidIds: ["I-1"],
   trail: [],
   improvised: [],
 };
@@ -120,14 +125,43 @@ describe("SlowBrain runner (#105)", () => {
   });
 });
 
-describe("slow brain prompt (#105)", () => {
-  it("has a byte-stable system message and shows only released wording and opaque ICE ids", () => {
+describe("slow brain prompt (#105, #159)", () => {
+  it("has a byte-stable system message and shows only released wording", () => {
     const a = buildSlowMessages(INPUT);
     const b = buildSlowMessages({ ...INPUT, turn: 6, saidFacts: [] });
     expect(a[0]!.content).toBe(SLOW_SYSTEM_PROMPT);
     expect(b[0]!.content).toBe(a[0]!.content);
     expect(a[1]!.content).toContain("It started on Monday.");
-    expect(a[1]!.content).toContain("I-1");
     expect(a[1]!.content).not.toMatch(/stage|truth|untruth/i);
+  });
+
+  it("#159: no ICE ids, no avoidPhrases; behaviour fields shown", () => {
+    const [sys, user] = buildSlowMessages(INPUT);
+    expect(user!.content).not.toMatch(/I-[A-Za-z0-9]+|Voiced thoughts/);
+    expect(sys!.content).not.toContain("avoidPhrases");
+    expect(user!.content).toContain("Behaviour: style anxious, verbosity high, disclosure open.");
+  });
+
+  it("#159: the trail is words relative to the persona's normal, with acts and intent, and no numbers", () => {
+    const affect = { anxiety: 0.9, irritation: 0.1, sadness: 0.3, pain: 0, embarrassment: 0, label: "concerned", intensity: 0.9 } as const;
+    const user = buildSlowMessages({
+      ...INPUT,
+      trail: [
+        { turn: 2, rapport: 0.62, affect, acts: ["open_question", "empathy_statement"], intent: "worry" },
+        { turn: 3, rapport: 0.5, affect: { ...affect, anxiety: 0.62, sadness: 0.2 }, acts: [] },
+      ],
+    })[1]!.content;
+    expect(user).toContain("2: worry well above usual, sadness a little above usual; trust a little above start; student: open_question, empathy_statement; played: worry");
+    expect(user).toContain("3: as usual; trust as at start; student: none");
+    const trail = user.slice(user.indexOf("How the patient felt"), user.indexOf("Answer with"));
+    expect(trail.split("\n").slice(1).join("\n")).not.toMatch(/\d\.\d/);
+  });
+
+  it("#159: relative words: near, a little, well; below usual too", () => {
+    const n = INPUT.normal;
+    expect(relativeMoodWords({ ...n, anxiety: 0.6 + RELATIVE_NEAR - 0.001 }, n)).toBe("as usual");
+    expect(relativeMoodWords({ ...n, anxiety: 0.6 + RELATIVE_NEAR + 0.001 }, n)).toBe("worry a little above usual");
+    expect(relativeMoodWords({ ...n, anxiety: 0.6 - RELATIVE_FAR - 0.001 }, n)).toBe("worry well below usual");
+    expect(relativeTrustWords(0.3, 0.5)).toBe("trust well below start");
   });
 });

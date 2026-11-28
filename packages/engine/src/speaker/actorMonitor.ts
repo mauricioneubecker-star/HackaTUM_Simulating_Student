@@ -170,6 +170,25 @@ function stems(text: string): string[] {
 }
 
 /**
+ * #159: the content stems of a text (the monitor's tokeniser and stemmer, stop words and single digits dropped), for
+ * the slow brain's memory checks against case wording.
+ * @param text Free text.
+ * @returns Distinct content stems.
+ */
+export function contentStems(text: string): Set<string> {
+  return new Set(stems(text).filter((s) => !STOP_STEMS.has(s) && !/^\d$/.test(s)));
+}
+
+/**
+ * #159: the monitor's light stemmer for one lower-case word, for the slow brain's memory grounding check.
+ * @param word Lower-case word (any length; words under 4 letters come back unchanged).
+ * @returns Stem.
+ */
+export function lightStem(word: string): string {
+  return word.length >= MIN_WORD_LEN ? stem(word) : word;
+}
+
+/**
  * Escape a string for use inside a RegExp.
  * @param s Raw text.
  * @returns Escaped text.

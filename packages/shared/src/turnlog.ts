@@ -113,9 +113,11 @@ export interface TurnLogLine {
         moodTarget?: Partial<Record<"anxiety" | "irritation" | "sadness" | "pain" | "embarrassment", number>>;
         note?: string;
         improvised?: { key: string; value: string }[];
-        avoidPhrases?: string[];
       };
-      /** Error code (`timeout`, `llm_error`, `invalid_json`, `schema`, `aborted`) when there is no plan. */
+      /**
+       * Error code (`timeout`, `llm_error`, `invalid_json`, `schema`, `aborted`) when there is no plan; #159: `stale`
+       * when the plan arrived more than 3 turns after its call started and was dropped.
+       */
       error?: string;
       /** True when the plan guides this turn. */
       applied: boolean;

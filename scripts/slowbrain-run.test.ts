@@ -2,11 +2,11 @@
  * Tests for scripts/slowbrain-run.ts with a fake executor: total cap, per-step budget, skipping, resume, sequential,
  * failure handling, command lines. No process is spawned, nothing is paid.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { commandFor, costOfRunFolder, ledgerSpent, PLAN, probeCostFromOutput, runPlan, SAFETY_USD, spendTable, stepBudget, TOTAL_CAP_USD, type StepExecutor } from "./slowbrain-run.js";
+import { collectUsageCalls, commandFor, costOfRunFolder, recordSince, ledgerSpent, PLAN, probeCostFromOutput, runPlan, SAFETY_USD, spendTable, stepBudget, TOTAL_CAP_USD, type StepExecutor } from "./slowbrain-run.js";
 
 const tmp = mkdtempSync(join(tmpdir(), "sbrun-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -130,5 +130,42 @@ describe("helpers", () => {
     expect(b.args.join(" ")).toContain("--reasoning none,low");
     expect(b.args.join(" ")).toContain("--gap-ms 6000");
     expect(commandFor(PLAN.at(-1)!, 0.6, true).args.join(" ")).not.toContain("--gap-ms"); // dry must not sleep
+  });
+});
+
+describe("collectUsageCalls by record ts (#159, #151 item 3)", () => {
+  it("copies only records written at or after the step start, whatever the file mtimes", () => {
+    const root = mkdtempSync(join(tmp, "usage-"));
+    const day = join(root, "logs", "usage", "2026-11-28");
+    mkdirSync(day, { recursive: true });
+    mkdirSync(join(root, "out"));
+    const start = Date.parse("2026-11-28T21:00:00.000Z");
+    const rec = (ts: string, kind: string): string => JSON.stringify({ ts, kind, model: "m", inputTokens: 1, outputTokens: 1 });
+    // the previous step's file, appended to by this step (mtime is new, so mtime selection took both lines)
+    writeFileSync(join(day, "scenario-a.jsonl"), [rec("2026-11-28T20:59:59.999Z", "brain"), rec("2026-11-28T21:00:00.000Z", "speaker")].join("\n") + "\n");
+    // a file touched now that holds only old records
+    writeFileSync(join(day, "scenario-b.jsonl"), rec("2026-11-28T20:30:00.000Z", "slow_brain") + "\n" + "not json\n" + JSON.stringify({ kind: "no ts" }) + "\n");
+    // a new record in a file untouched since before the start is skipped by the mtime pre-filter
+    writeFileSync(join(day, "scenario-c.jsonl"), rec("2026-11-28T21:05:00.000Z", "brain") + "\n");
+    utimesSync(join(day, "scenario-c.jsonl"), new Date(start - 60_000), new Date(start - 60_000));
+    writeFileSync(join(day, "other.jsonl"), rec("2026-11-28T21:01:00.000Z", "brain") + "\n");
+    expect(collectUsageCalls(root, "out", start)).toBe(1);
+    const out = readFileSync(join(root, "out", "usage-calls.ndjson"), "utf8").trim().split("\n");
+    expect(out.map((l) => (JSON.parse(l) as { kind: string }).kind)).toEqual(["speaker"]);
+  });
+
+  it("writes nothing and returns 0 without matching records", () => {
+    const root = mkdtempSync(join(tmp, "usage0-"));
+    mkdirSync(join(root, "logs", "usage", "2026-11-28"), { recursive: true });
+    mkdirSync(join(root, "out"));
+    expect(collectUsageCalls(root, "out", Date.now())).toBe(0);
+    expect(existsSync(join(root, "out", "usage-calls.ndjson"))).toBe(false);
+  });
+
+  it("recordSince: ts at the boundary counts, unparsable lines and missing ts do not", () => {
+    expect(recordSince(JSON.stringify({ ts: "2026-11-28T21:00:00.000Z" }), Date.parse("2026-11-28T21:00:00.000Z"))).toBe(true);
+    expect(recordSince(JSON.stringify({ ts: "2026-11-28T20:59:59.999Z" }), Date.parse("2026-11-28T21:00:00.000Z"))).toBe(false);
+    expect(recordSince("{", 0)).toBe(false);
+    expect(recordSince(JSON.stringify({}), 0)).toBe(false);
   });
 });

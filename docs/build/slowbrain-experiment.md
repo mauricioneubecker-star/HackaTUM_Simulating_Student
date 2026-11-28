@@ -182,3 +182,34 @@ grep (`grep -rE 'sk-[A-Za-z0-9_-]{20,}' docs/build/benchmark-runs/`), put the ki
 `.json`) and the judge verdicts into one extra folder `..._slowbrain-comparison_<sha7>/`, append the usage with
 `VIP_WHO=CM npm run usage -- --collect --append` (labels `who=CM`, `issue=#105`) and the BUDGET actuals line. Finish with an
 issue comment on #105 and #18 with the table and the verdict (keep, drop, or go to gpt-5.5).
+
+## 9. #159 iteration (D-CM61): what changed before the next run
+
+The pilot above ran on 003f472 (pre-#94 labels). D-CM61 narrows the slow brain (Fable plan, #159 comment 7246159518);
+the free parts below are on `t-cm159-slowbrain`. The enum arc, arm E (deterministic slow mood layer), dropping
+`SLOW_MOOD_STEP` and the cue work (#157) wait for the D-CM62 review.
+
+- **No LLM avoid phrases.** The plan has no `avoidPhrases` (a plan that still sends the key is rejected by the strict
+  schema); `SpeakerContext.avoidPhrases` is only the deterministic `SPEAKER_ANTI_REPEAT` list (`antiRepeat.ts`).
+- **Slow input** (`slowbrain/prompt.ts`): no released ICE ids (they name topics); the persona's behaviour fields (style,
+  verbosity, disclosure); the affect trail as words relative to the persona's normal mood ("worry well above usual",
+  below 0.08 = as usual, from 0.2 = well), trust relative to the starting rapport, and per turn the student's acts and the
+  fast brain's intent. No numbers in the trail. Until the enum arc lands, `moodTarget` is still numeric while the slow
+  brain no longer sees mood numbers: do not run a paid C arm on this state.
+- **Memory** (`slowbrain/keeper.ts`, `memoryChecks.ts`): first-write-wins per key (a later plan cannot overwrite a
+  detail; `slow_brain_dropped:overwrite`), at most 12 (`full`). A detail is stored only if its value is grounded in a heard
+  patient line (names and numbers verbatim, two thirds of the other words; `ungrounded`), it shares no wording with any fact,
+  ICE item, biography, opener or inner monologue of the persona (released or not; `case_wording`), and it touches no
+  D-CM38 social-history topic (`social_history`). The pilot's "daughter's wedding" entry is now dropped.
+- **Staleness:** a plan taken more than 3 turns after its call started is dropped (`slow_brain_dropped:stale`, block
+  `error: "stale"`); the previous plan stays in force. Lockstep text runs take plans at t+2, so this only bites in live voice.
+- **Usage collector** (`scripts/slowbrain-run.ts`): records are selected by their own `ts` ≥ step start; the mtime only
+  skips untouched files (#151 item 3; the pilot's per-run usage files had to be fixed by hand).
+- **Offline replay** (`scripts/slowbrain-replay.ts`, free): replays logged turn lines (acts, interruptions, applied
+  appraisals, releases and, optionally, the logged slow-brain targets) through the current affect model and counts distinct
+  (fine mood × voice band) states per session. On the pilot logs (`t105-int/logs/scenarios/sb-<arm>`, `--every 4`) the
+  plans-on replay reproduces the logs exactly (fidelity 0), so variants of the mood layer can be compared on the same inputs
+  before a paid run. Pilot baseline (states logged / replay with plans / replay without plans), long session: A r1 Frank
+  3/3/3, Linda 2/2/2; C1 Frank 4/4/4, Linda 3/3/2; C2 Frank 3/3/5, Linda 1/1/1.
+- The "distinct labels" metric in `slowbrain-metrics.ts` cannot be compared across pre- and post-#94 runs; use the replay's
+  state count instead.
