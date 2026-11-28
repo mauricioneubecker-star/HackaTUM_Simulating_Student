@@ -140,6 +140,10 @@ const SCHEMA_ONLY = "Only shape-checked by cases/schema.ts";
 const BRAIN_FACT = c("brain-prompt", "engine/src/brain/prompt.ts:factLine");
 const BRAIN_ICE = c("brain-prompt", "engine/src/brain/prompt.ts:iceLine");
 const OCEAN_USED = used("yes", [c("persona-factory", "engine/src/persona/ocean.ts:oceanTraitLines"), c("brain-prompt", "engine/src/persona/ocean.ts:oceanBrainLine")], "Salient traits (|T-50| >= 12, max 3) become manner lines in the speaker prompt (via personaFactory styleRules) and one Personality line in the brain prompt (#86).");
+/** Nemotron demographics (#101): brain prompt only (life context for social-history questions), never the Speaker. */
+const DEMOGRAPHIC = used("indirect", [c("brain-prompt", "engine/src/brain/demographics.ts:demographicsLine")], "Nemotron-Personas-Germany feature (#101, sampler #24). Brain prompt only, as a short English life-context line; never in the Speaker prompt, never changes disclosure, rapport or personality.");
+/** Nemotron demographics kept out of the prompt line (free text or no value for the brain): shape check only. */
+const DEMOGRAPHIC_STORED = used("no", [VALID], "Nemotron-Personas-Germany feature (#101, sampler #24). Stored and validated only: not in any prompt (German free text or no use for the brain; the biography carries the story).");
 const BRAIN_PERSONA = c("brain-prompt", "engine/src/brain/prompt.ts:personaLines");
 const UI_FACT = c("ui", "engine/src/encounter/caseDebug.ts:factOf");
 const RELEASE = c("rules-director", "engine/src/director/releaseAllowed.ts:ReleaseRules");
@@ -231,6 +235,21 @@ export const CASE_FIELD_USAGE: Readonly<Record<string, FieldUsage>> = {
   "personas[].person.age": used("yes", [c("speaker-prompt", "engine/src/speaker/prompt.ts:personaRuleLines"), c("persona-factory", "engine/src/persona/personaFactory.ts:personaFactory")]),
   "personas[].person.sex": used("indirect", [c("persona-factory", "engine/src/persona/personaFactory.ts:personaFactory"), BRAIN_PERSONA], "Voice instructions and brain prompt; deliberately not in the speaker prompt (demographics never drive behaviour)."),
   "personas[].person.biography": used("yes", [c("speaker-prompt", "engine/src/speaker/prompt.ts:personaRuleLines"), BRAIN_PERSONA]),
+  "personas[].person.maritalStatus": DEMOGRAPHIC,
+  "personas[].person.migrationBackground": DEMOGRAPHIC,
+  "personas[].person.householdType": DEMOGRAPHIC,
+  "personas[].person.housingTenure": DEMOGRAPHIC,
+  "personas[].person.education": DEMOGRAPHIC,
+  "personas[].person.employmentStatus": DEMOGRAPHIC,
+  "personas[].person.jobPosition": DEMOGRAPHIC,
+  "personas[].person.industry": DEMOGRAPHIC_STORED,
+  "personas[].person.occupation": DEMOGRAPHIC_STORED,
+  "personas[].person.kreis": DEMOGRAPHIC_STORED,
+  "personas[].person.region": DEMOGRAPHIC,
+  "personas[].person.country": DEMOGRAPHIC_STORED,
+  "personas[].person.personaSource.dataset": used("no", [VALID], "Provenance of the demographics (#101); never sent to a prompt."),
+  "personas[].person.personaSource.rowId": used("no", [VALID], "Provenance (#101); never sent to a prompt."),
+  "personas[].person.personaSource.licence": used("no", [VALID], "Provenance (#101); never sent to a prompt."),
   "personas[].opener": used("yes", [c("speaker-prompt", "engine/src/engine/context.ts:buildSpeakerContext")]),
   "personas[].mood": used("yes", [c("speaker-prompt", "engine/src/speaker/prompt.ts:personaRuleLines"), c("persona-factory", "engine/src/persona/personaFactory.ts:personaFactory"), BRAIN_PERSONA], "Also sets baseline pain when it mentions pain/hurt."),
   "personas[].innerMonologue": used("yes", [c("speaker-prompt", "engine/src/engine/context.ts:buildSpeakerContext")]),
@@ -281,7 +300,7 @@ export const LEVEL2_TYPE_ONLY_FIELDS: readonly string[] = [
   "medical.exam[].painFact",
   "medical.differential[]",
   "medical.scenario.specialty",
-  "personas[].person.occupation", "personas[].person.tangentTopics", "personas[].person.improvisationScope",
+  "personas[].person.tangentTopics", "personas[].person.improvisationScope",
   "personas[].personality.oceanSource", "personas[].personality.preset",
   "personas[].personality.behaviour.tangentRate", "personas[].personality.behaviour.recall", "personas[].personality.behaviour.healthLiteracy",
   "personas[].personality.turnTaking",

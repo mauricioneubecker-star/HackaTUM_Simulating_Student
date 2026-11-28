@@ -330,8 +330,99 @@ export interface MvpMedicalCase {
   referencePathRef: string;
 }
 
-/** [speaker] Who the patient is. Demographics never drive behaviour. */
-export interface MvpPerson {
+/**
+ * Value sets of the Nemotron-Personas-Germany demographic columns (CC BY 4.0, https://huggingface.co/datasets/nvidia/Nemotron-Personas-Germany),
+ * exactly as observed in the data (German strings, shards 0 and 1, 200 000 rows, #101). Runtime lists (since 0.3.1) so the
+ * Zod schema and the K2 persona sampler (#24) share one source; `kreis` (400 values) and `occupation` (>13 000) stay free strings.
+ */
+export const MARITAL_STATUSES = [
+  "Verheiratet", "Ledig", "Geschieden", "Verwitwet", "Ohne Angabe", "Eingetragene Lebenspartnerschaften",
+  "Eingetragene Lebenspartnerschaft aufgehoben", "Eingetr. Lebenspartner/-in verstorben",
+] as const;
+export type MaritalStatus = (typeof MARITAL_STATUSES)[number];
+export const MIGRATION_BACKGROUNDS = ["Ohne Einwanderungsgeschichte", "Mit Einwanderungsgeschichte"] as const;
+export type MigrationBackground = (typeof MIGRATION_BACKGROUNDS)[number];
+export const HOUSEHOLD_TYPES = [
+  "Paare mit Kind(ern)", "Paare ohne Kind(er)", "Einpersonenhaushalte (Singlehaushalte)", "Alleinerziehende Elternteile",
+  "Mehrpersonenhaushalte ohne Kernfamilie",
+] as const;
+export type HouseholdType = (typeof HOUSEHOLD_TYPES)[number];
+export const HOUSING_TENURES = ["Von Eigentümer/-in bewohnt", "Zu Wohnzwecken vermietet (auch mietfrei)"] as const;
+export type HousingTenure = (typeof HOUSING_TENURES)[number];
+export const EDUCATION_LEVELS = [
+  "Lehre, Berufsausbildung im dualen System", "Ohne beruflichen Bildungsabschluss", "Bachelor, Master, Diplom, Promotion", "Fachschulabschluss",
+] as const;
+export type EducationLevel = (typeof EDUCATION_LEVELS)[number];
+export const EMPLOYMENT_STATUSES = ["Erwerbstätig", "Ruhestand", "Sonstige Nichterwerbstätigkeit", "Erwerbslos", "In Ausbildung"] as const;
+export type EmploymentStatus = (typeof EMPLOYMENT_STATUSES)[number];
+/** "Nicht zutreffend" for everybody without a job (retired, in training ...). */
+export const JOB_POSITIONS = [
+  "Angestellte/Arbeiter/-innen", "Nicht zutreffend", "Beamte/-innen", "Selbstständige mit Beschäftigten", "Selbstständige ohne Beschäftigte",
+  "Mithelfende Familienangehörige",
+] as const;
+export type JobPosition = (typeof JOB_POSITIONS)[number];
+/** "Nicht zutreffend" for everybody without a job. */
+export const INDUSTRIES = [
+  "Nicht zutreffend", "Verarbeitendes Gewerbe", "Gesundheits- und Sozialwesen", "Handel, Instandhaltung u. Rep. v. Kraftfahrzeugen",
+  "Öfftl. Verw., Verteidigung, Sozialversicherung", "Erziehung und Unterricht", "Baugewerbe", "Erbringung von sonstigen Dienstleistungen",
+  "Information und Kommunikation", "Verkehr und Lagerei", "Freiberufliche, wiss. u. techn. Dienstleistg.", "Gastgewerbe",
+  "Finanz- und Versicherungsdienstleistungen", "Sonstige wirtschaftliche Dienstleistg.", "Land- und Forstwirtschaft, Fischerei",
+  "Kunst, Unterhaltung und Erholung", "Grundstücks- und Wohnungswesen", "Energieversorgung", "Private Haushalte",
+  "Wasserversorg., Entsorg., Bes. v. Umweltverschm.", "Bergbau und Gewinnung von Steinen und Erden", "Exterritoriale Organisationen und Körperschaften",
+] as const;
+export type Industry = (typeof INDUSTRIES)[number];
+export const BUNDESLAENDER = [
+  "Nordrhein-Westfalen", "Bayern", "Baden-Württemberg", "Niedersachsen", "Hessen", "Rheinland-Pfalz", "Sachsen", "Berlin",
+  "Schleswig-Holstein", "Brandenburg", "Sachsen-Anhalt", "Thüringen", "Hamburg", "Mecklenburg-Vorpommern", "Saarland", "Bremen",
+] as const;
+export type Bundesland = (typeof BUNDESLAENDER)[number];
+
+/** Which dataset row grounds a persona's demographics (since 0.3.1, #101). Never sent to any prompt. */
+export interface PersonaSource {
+  /** e.g. `"nvidia/Nemotron-Personas-Germany"`. */
+  dataset: string;
+  /** The row's `uuid` column. */
+  rowId: string;
+  /** e.g. `"CC BY 4.0"`. */
+  licence: string;
+}
+
+/**
+ * Demographics with the same features as Nemotron-Personas-Germany (since 0.3.1, #101; mapping table in CONTRACTS §1).
+ * All optional. `age` and `sex` stay on `MvpPerson` (`sex` "male"/"female" = `Männlich`/`Weiblich`). `occupation` is
+ * the dataset column (`"Nicht zutreffend"` for retired people; use `biography` for the former job), `education` =
+ * `education_level`, `region` = `bundesland`.
+ */
+export interface PersonDemographics {
+  /** `marital_status`. */
+  maritalStatus?: MaritalStatus;
+  /** `migration_background`. */
+  migrationBackground?: MigrationBackground;
+  /** `household_type`. */
+  householdType?: HouseholdType;
+  /** `housing_tenure`. */
+  housingTenure?: HousingTenure;
+  /** `education_level` (was Level-3 `FullPerson.education`, moved down). */
+  education?: EducationLevel;
+  /** `employment_status`. */
+  employmentStatus?: EmploymentStatus;
+  /** `job_position`. */
+  jobPosition?: JobPosition;
+  /** `industry`. */
+  industry?: Industry;
+  /** `occupation` (free German string, >13 000 values; moved down from Level-2 `Person`). */
+  occupation?: string;
+  /** `kreis` (free string, 400 values, e.g. `"Warendorf"`, `"Köln, Stadt"`). */
+  kreis?: string;
+  /** `bundesland` (was Level-3 `FullPerson.region`, moved down). */
+  region?: Bundesland;
+  /** `country`; always `"Deutschland"` in the dataset. */
+  country?: string;
+  personaSource?: PersonaSource;
+}
+
+/** [brain] Who the patient is. Demographics never drive behaviour (the brain prompt gets them as life context only). */
+export interface MvpPerson extends PersonDemographics {
   name: string;
   age: number;
   sex: Sex;
@@ -479,7 +570,6 @@ export interface MedicalCase extends MvpMedicalCase {
 }
 
 export interface Person extends MvpPerson {
-  occupation?: string;
   /** Unrelated topics the patient drifts into; never medical. */
   tangentTopics: string[];
   /** Non-medical areas where the patient may invent details. */
@@ -581,8 +671,6 @@ export interface FullMedicalCase extends MedicalCase {
 
 export interface FullPerson extends Person {
   genderIdentity?: string;
-  education?: string;
-  region?: string;
   deprivationQuintile?: 1 | 2 | 3 | 4 | 5;
   /** Phase-2 avatar. */
   appearance?: string;

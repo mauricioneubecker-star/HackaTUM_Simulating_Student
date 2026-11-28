@@ -103,3 +103,11 @@ marketing latency, unknown runtime results and vendor terms. API options were ch
 - [Anam own-TTS protocol](https://anam.ai/docs/javascript-sdk/examples/custom-tts.md), [Director Notes](https://anam.ai/docs/personas/director-notes), [LiveAvatar LITE events](https://docs.liveavatar.com/docs/lite-mode/events.md), [Simli audio format](https://docs.simli.com/api-reference/audio-info).
 - [Audio2Face SDK](https://github.com/NVIDIA/Audio2Face-3D-SDK), [MuseTalk](https://github.com/TMElyralab/MuseTalk), [TalkingHead](https://github.com/met4citizen/TalkingHead), [HeadAudio](https://github.com/met4citizen/HeadAudio).
 - [Anam terms](https://anam.ai/terms-of-service), [HeyGen terms](https://www.heygen.com/terms), [LemonSlice terms](https://lemonslice.com/terms): benchmark/publication restrictions must be resolved before a future public measured spike; research does not approve one.
+
+## Datasets
+
+| Dataset | Version / licence | Used by | Link |
+|---|---|---|---|
+| Nemotron-Personas-Germany (`nvidia/Nemotron-Personas-Germany`, 10 Parquet shards, 27 columns) | CC BY 4.0, ungated; read 2026-11-28 (shards 0 and 1) (#101) | persona demographics in `cases/*.case.json` (`person.personaSource`), 6 rows in `cases/sources/nemotron-personas-germany.rows.json`, matcher `scripts/nemotron-match.py`; the shards are never committed. Attribution: "Nemotron-Personas-Germany, (c) NVIDIA Corporation, CC BY 4.0" | https://huggingface.co/datasets/nvidia/Nemotron-Personas-Germany · https://creativecommons.org/licenses/by/4.0/ |
+| pyarrow (Python, `scripts/nemotron-match.py` only, not an npm dep) | 21.0.0 (local) | read Parquet (`pyarrow.parquet.read_table(path, columns=[...])`) | https://arrow.apache.org/docs/21.0/python/parquet.html |
+| pandas (Python, same script) | 2.3.3 (local) | filter / rank rows | https://pandas.pydata.org/pandas-docs/version/2.3.3/ |

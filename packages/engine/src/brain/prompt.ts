@@ -5,6 +5,7 @@
  * Left out on purpose: diagnosis labels (`conditions`), exam, diagnostics, learning objectives, the door note and
  * the other personas; none of them is a fact the decision can name.
  */
+import { demographicsLine } from "./demographics.js";
 import type {
   BrainInput,
   DialogueTurn,
@@ -135,6 +136,15 @@ export function topicIndexLines(rules: ReleaseRules): string[] {
 }
 
 /** Rules section (c). */
+/**
+ * Bias-prevention rules of the brain prompt (research 07, H3): behaviour comes from the persona's behaviour fields and
+ * the case only, and the "Life context" line is understanding, never a fact to release. Exported for tests.
+ */
+export const BRAIN_BIAS_RULES: readonly string[] = [
+  "- Fairness: honesty, lying, disclosure, cooperativeness, rapport changes and pain behaviour follow only the persona's behaviour fields and the case, never age, sex, origin, education, job, household or region.",
+  "- A Life context line is background for understanding social-history questions only; it is not a fact to release and never changes disclosure, rapport or personality.",
+];
+
 const RULE_LINES = [
   "## Rules",
   "- Topics: for each topic the utterance asks about, quote at most 6 words of the current utterance as evidence. No quote, no topic.",
@@ -151,6 +161,7 @@ const RULE_LINES = [
   "- Never invent medical facts, symptoms, drugs, results or diagnoses: only the case below exists.",
   "- Social history: smoking, alcohol, drugs, job exposures, travel, family history, stress, sleep and sexual history are case-only medical content. With no relevant case fact, propose no release and direct the actor to say they don't know of anything. Harmless non-medical details (pets, hobbies, small talk) may be improvised, stay fixed for the session, and must never imply a symptom or risk factor.",
   "- appraisal deltas stay within -0.2 and 0.2. end only when the student closes the consultation. reason: at most 12 words.",
+  ...BRAIN_BIAS_RULES,
 ];
 
 /**
@@ -259,9 +270,11 @@ function personaLines(persona: MvpPersona): string[] {
   const { person, personality, mood, ice, endTriggers } = persona;
   const b = personality.behaviour;
   const ocean = oceanBrainLine(personality.ocean);
+  const demographics = demographicsLine(person);
   return [
     "## Persona",
     `${person.name}, ${person.age}, ${person.sex}. ${person.biography}`,
+    ...(demographics ? [demographics] : []),
     `Behaviour: style ${b.style}, verbosity ${b.verbosity}, disclosure ${b.disclosurePolicy}, rapport at start ${b.rapportStart}.`,
     ...(ocean ? [ocean] : []),
     `Mood: ${mood}`,

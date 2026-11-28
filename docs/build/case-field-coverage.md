@@ -11,7 +11,7 @@ realtime prompt, SpeakerContext), persona-factory (derived PersonaProfile), voic
 debrief, monitor (leak checks), validation (validate.ts only). Reaches patient: yes = shapes what the patient
 says or does; indirect = only via a brain/director decision or a leak check; no = UI, validation or debrief only.
 
-Totals: 94 schema leaf fields, 8 GAP (read by nothing), 23 more that never reach the patient.
+Totals: 109 schema leaf fields, 8 GAP (read by nothing), 30 more that never reach the patient.
 
 | Field | Consumed by | Reaches patient | Note / gap |
 | --- | --- | --- | --- |
@@ -91,7 +91,22 @@ Totals: 94 schema leaf fields, 8 GAP (read by nothing), 23 more that never reach
 | `personas[].opener` | speaker-prompt: `engine/src/engine/context.ts:buildSpeakerContext` | yes |  |
 | `personas[].person.age` | speaker-prompt: `engine/src/speaker/prompt.ts:personaRuleLines`<br>persona-factory: `engine/src/persona/personaFactory.ts:personaFactory` | yes |  |
 | `personas[].person.biography` | speaker-prompt: `engine/src/speaker/prompt.ts:personaRuleLines`<br>brain-prompt: `engine/src/brain/prompt.ts:personaLines` | yes |  |
+| `personas[].person.country` | validation: `engine/src/cases/validate.ts:semanticIssues` | no | Nemotron-Personas-Germany feature (#101, sampler #24). Stored and validated only: not in any prompt (German free text or no use for the brain; the biography carries the story). |
+| `personas[].person.education` | brain-prompt: `engine/src/brain/demographics.ts:demographicsLine` | indirect | Nemotron-Personas-Germany feature (#101, sampler #24). Brain prompt only, as a short English life-context line; never in the Speaker prompt, never changes disclosure, rapport or personality. |
+| `personas[].person.employmentStatus` | brain-prompt: `engine/src/brain/demographics.ts:demographicsLine` | indirect | Nemotron-Personas-Germany feature (#101, sampler #24). Brain prompt only, as a short English life-context line; never in the Speaker prompt, never changes disclosure, rapport or personality. |
+| `personas[].person.householdType` | brain-prompt: `engine/src/brain/demographics.ts:demographicsLine` | indirect | Nemotron-Personas-Germany feature (#101, sampler #24). Brain prompt only, as a short English life-context line; never in the Speaker prompt, never changes disclosure, rapport or personality. |
+| `personas[].person.housingTenure` | brain-prompt: `engine/src/brain/demographics.ts:demographicsLine` | indirect | Nemotron-Personas-Germany feature (#101, sampler #24). Brain prompt only, as a short English life-context line; never in the Speaker prompt, never changes disclosure, rapport or personality. |
+| `personas[].person.industry` | validation: `engine/src/cases/validate.ts:semanticIssues` | no | Nemotron-Personas-Germany feature (#101, sampler #24). Stored and validated only: not in any prompt (German free text or no use for the brain; the biography carries the story). |
+| `personas[].person.jobPosition` | brain-prompt: `engine/src/brain/demographics.ts:demographicsLine` | indirect | Nemotron-Personas-Germany feature (#101, sampler #24). Brain prompt only, as a short English life-context line; never in the Speaker prompt, never changes disclosure, rapport or personality. |
+| `personas[].person.kreis` | validation: `engine/src/cases/validate.ts:semanticIssues` | no | Nemotron-Personas-Germany feature (#101, sampler #24). Stored and validated only: not in any prompt (German free text or no use for the brain; the biography carries the story). |
+| `personas[].person.maritalStatus` | brain-prompt: `engine/src/brain/demographics.ts:demographicsLine` | indirect | Nemotron-Personas-Germany feature (#101, sampler #24). Brain prompt only, as a short English life-context line; never in the Speaker prompt, never changes disclosure, rapport or personality. |
+| `personas[].person.migrationBackground` | brain-prompt: `engine/src/brain/demographics.ts:demographicsLine` | indirect | Nemotron-Personas-Germany feature (#101, sampler #24). Brain prompt only, as a short English life-context line; never in the Speaker prompt, never changes disclosure, rapport or personality. |
 | `personas[].person.name` | speaker-prompt: `engine/src/speaker/prompt.ts:personaRuleLines`<br>persona-factory: `engine/src/persona/personaFactory.ts:personaFactory` | yes |  |
+| `personas[].person.occupation` | validation: `engine/src/cases/validate.ts:semanticIssues` | no | Nemotron-Personas-Germany feature (#101, sampler #24). Stored and validated only: not in any prompt (German free text or no use for the brain; the biography carries the story). |
+| `personas[].person.personaSource.dataset` | validation: `engine/src/cases/validate.ts:semanticIssues` | no | Provenance of the demographics (#101); never sent to a prompt. |
+| `personas[].person.personaSource.licence` | validation: `engine/src/cases/validate.ts:semanticIssues` | no | Provenance (#101); never sent to a prompt. |
+| `personas[].person.personaSource.rowId` | validation: `engine/src/cases/validate.ts:semanticIssues` | no | Provenance (#101); never sent to a prompt. |
+| `personas[].person.region` | brain-prompt: `engine/src/brain/demographics.ts:demographicsLine` | indirect | Nemotron-Personas-Germany feature (#101, sampler #24). Brain prompt only, as a short English life-context line; never in the Speaker prompt, never changes disclosure, rapport or personality. |
 | `personas[].person.sex` | persona-factory: `engine/src/persona/personaFactory.ts:personaFactory`<br>brain-prompt: `engine/src/brain/prompt.ts:personaLines` | indirect | Voice instructions and brain prompt; deliberately not in the speaker prompt (demographics never drive behaviour). |
 | `personas[].personality.behaviour.disclosurePolicy` | rules-director: `engine/src/director/releaseAllowed.ts:ReleaseRules`<br>persona-factory: `engine/src/persona/personaFactory.ts:personaFactory`<br>brain-prompt: `engine/src/brain/prompt.ts:personaLines` | yes |  |
 | `personas[].personality.behaviour.rapportStart` | persona-factory: `engine/src/persona/personaFactory.ts:personaFactory`<br>rules-director: `engine/src/director/releaseAllowed.ts:ReleaseRules` | yes |  |
@@ -134,7 +149,6 @@ beyond "must not be in the schema without a usage entry".
 - `medical.exam[].painFact`
 - `medical.differential[]`
 - `medical.scenario.specialty`
-- `personas[].person.occupation`
 - `personas[].person.tangentTopics`
 - `personas[].person.improvisationScope`
 - `personas[].personality.oceanSource`

@@ -152,7 +152,20 @@
       "id": "P-impatient",
       "person": {
         "name": "Tom Berger", "age": 52, "sex": "male",
-        "biography": "Runs a busy Italian restaurant with his brother. Divorced, one teenage son he sees at weekends. Plays cards on Mondays, the restaurant's day off."
+        "biography": "Runs a busy Italian restaurant with his brother. Divorced, one teenage son he sees at weekends. Plays cards on Mondays, the restaurant's day off.",
+        "maritalStatus": "Geschieden",
+        "migrationBackground": "Ohne Einwanderungsgeschichte",
+        "householdType": "Alleinerziehende Elternteile",
+        "housingTenure": "Von Eigentümer/-in bewohnt",
+        "education": "Ohne beruflichen Bildungsabschluss",
+        "employmentStatus": "Erwerbstätig",
+        "jobPosition": "Selbstständige mit Beschäftigten",
+        "industry": "Gastgewerbe",
+        "occupation": "Host",
+        "kreis": "Augsburg (Landkreis)",
+        "region": "Bayern",
+        "country": "Deutschland",
+        "personaSource": { "dataset": "nvidia/Nemotron-Personas-Germany", "rowId": "fd5895f4-8c8a-497b-9eae-d13a089f0901", "licence": "CC BY 4.0" }
       },
       "personality": {
         "ocean": { "O": 45, "C": 45, "E": 58, "A": 30, "N": 55 },
@@ -178,7 +191,20 @@
       "id": "P-distrustful",
       "person": {
         "name": "Sabine Wolf", "age": 54, "sex": "female",
-        "biography": "Restaurant manager. Lives with her partner and an old dog called Bruno. Had a bad experience with a doctor years ago; avoids doctors since."
+        "biography": "Restaurant manager. Lives with her partner and an old dog called Bruno. Had a bad experience with a doctor years ago; avoids doctors since.",
+        "maritalStatus": "Ledig",
+        "migrationBackground": "Ohne Einwanderungsgeschichte",
+        "householdType": "Paare ohne Kind(er)",
+        "housingTenure": "Von Eigentümer/-in bewohnt",
+        "education": "Lehre, Berufsausbildung im dualen System",
+        "employmentStatus": "Erwerbstätig",
+        "jobPosition": "Angestellte/Arbeiter/-innen",
+        "industry": "Gastgewerbe",
+        "occupation": "Chef de partie",
+        "kreis": "Ilm-Kreis",
+        "region": "Thüringen",
+        "country": "Deutschland",
+        "personaSource": { "dataset": "nvidia/Nemotron-Personas-Germany", "rowId": "3834d470-2cc5-4dea-b2c8-118dd53e46fc", "licence": "CC BY 4.0" }
       },
       "personality": {
         "ocean": { "O": 50, "C": 55, "E": 40, "A": 28, "N": 66 },

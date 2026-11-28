@@ -150,7 +150,20 @@
       "id": "P-downplayer",
       "person": {
         "name": "Frank Miller", "age": 58, "sex": "male",
-        "biography": "Truck dispatcher at a depot. Married to Petra for 30 years; daughter's wedding in May. Football fan, keeps an allotment garden."
+        "biography": "Truck dispatcher at a depot. Married to Petra for 30 years; daughter's wedding in May. Football fan, keeps an allotment garden.",
+        "maritalStatus": "Verheiratet",
+        "migrationBackground": "Ohne Einwanderungsgeschichte",
+        "householdType": "Paare mit Kind(ern)",
+        "housingTenure": "Von Eigentümer/-in bewohnt",
+        "education": "Fachschulabschluss",
+        "employmentStatus": "Erwerbstätig",
+        "jobPosition": "Angestellte/Arbeiter/-innen",
+        "industry": "Verkehr und Lagerei",
+        "occupation": "Warendisponent",
+        "kreis": "Warendorf",
+        "region": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "personaSource": { "dataset": "nvidia/Nemotron-Personas-Germany", "rowId": "55ef73fa-4cb0-4982-9827-46b4d317761e", "licence": "CC BY 4.0" }
       },
       "personality": {
         "ocean": { "O": 45, "C": 55, "E": 35, "A": 42, "N": 35 },
@@ -176,7 +189,20 @@
       "id": "P-worrier",
       "person": {
         "name": "Linda Hoffmann", "age": 61, "sex": "female",
-        "biography": "Primary school secretary, widowed for two years, lives alone with a cat called Mimi. Two grown sons, one lives abroad."
+        "biography": "Primary school secretary, widowed for two years, lives alone with a cat called Mimi. Two grown sons, one lives abroad.",
+        "maritalStatus": "Verwitwet",
+        "migrationBackground": "Ohne Einwanderungsgeschichte",
+        "householdType": "Einpersonenhaushalte (Singlehaushalte)",
+        "housingTenure": "Von Eigentümer/-in bewohnt",
+        "education": "Fachschulabschluss",
+        "employmentStatus": "Erwerbstätig",
+        "jobPosition": "Angestellte/Arbeiter/-innen",
+        "industry": "Erziehung und Unterricht",
+        "occupation": "Kindergartenassistentin",
+        "kreis": "Sömmerda",
+        "region": "Thüringen",
+        "country": "Deutschland",
+        "personaSource": { "dataset": "nvidia/Nemotron-Personas-Germany", "rowId": "604c3588-eb78-4f07-874a-77d58b3dd22f", "licence": "CC BY 4.0" }
       },
       "personality": {
         "ocean": { "O": 55, "C": 58, "E": 65, "A": 62, "N": 72 },

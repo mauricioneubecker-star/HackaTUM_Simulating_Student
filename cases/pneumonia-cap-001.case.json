@@ -149,7 +149,20 @@
       "id": "P-chatty",
       "person": {
         "name": "Margaret Klein", "age": 71, "sex": "female",
-        "biography": "Retired primary school teacher, married to Walter for 45 years. Three grandchildren; sings in the church choir; grows tomatoes on the balcony."
+        "biography": "Retired primary school teacher, married to Walter for 45 years. Three grandchildren; sings in the church choir; grows tomatoes on the balcony.",
+        "maritalStatus": "Verheiratet",
+        "migrationBackground": "Ohne Einwanderungsgeschichte",
+        "householdType": "Paare ohne Kind(er)",
+        "housingTenure": "Von Eigentümer/-in bewohnt",
+        "education": "Bachelor, Master, Diplom, Promotion",
+        "employmentStatus": "Ruhestand",
+        "jobPosition": "Nicht zutreffend",
+        "industry": "Nicht zutreffend",
+        "occupation": "Nicht zutreffend",
+        "kreis": "Warendorf",
+        "region": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "personaSource": { "dataset": "nvidia/Nemotron-Personas-Germany", "rowId": "295756ad-9f8a-40cb-9e57-24c19dda2ecd", "licence": "CC BY 4.0" }
       },
       "personality": {
         "ocean": { "O": 55, "C": 48, "E": 68, "A": 66, "N": 45 },
@@ -175,7 +188,20 @@
       "id": "P-withdrawn",
       "person": {
         "name": "Walter Klein", "age": 74, "sex": "male",
-        "biography": "Retired railway engineer, married to Margaret. Keeps to himself, repairs old clocks in the cellar."
+        "biography": "Retired railway engineer, married to Margaret. Keeps to himself, repairs old clocks in the cellar.",
+        "maritalStatus": "Verheiratet",
+        "migrationBackground": "Ohne Einwanderungsgeschichte",
+        "householdType": "Paare ohne Kind(er)",
+        "housingTenure": "Von Eigentümer/-in bewohnt",
+        "education": "Fachschulabschluss",
+        "employmentStatus": "Ruhestand",
+        "jobPosition": "Nicht zutreffend",
+        "industry": "Nicht zutreffend",
+        "occupation": "Nicht zutreffend",
+        "kreis": "Heilbronn",
+        "region": "Baden-Württemberg",
+        "country": "Deutschland",
+        "personaSource": { "dataset": "nvidia/Nemotron-Personas-Germany", "rowId": "bb8c5e71-8c35-4d51-a181-0d7974283a1a", "licence": "CC BY 4.0" }
       },
       "personality": {
         "ocean": { "O": 40, "C": 55, "E": 30, "A": 45, "N": 62 },

@@ -8,7 +8,10 @@
  * Semantic rules (uniqueness, references, rule 8 ...) live in `validate.ts`.
  */
 import { z } from "zod";
-import { BODY_REGIONS, IMAGING_MODALITIES } from "@vip/shared";
+import {
+  BODY_REGIONS, BUNDESLAENDER, EDUCATION_LEVELS, EMPLOYMENT_STATUSES, HOUSEHOLD_TYPES, HOUSING_TENURES, IMAGING_MODALITIES,
+  INDUSTRIES, JOB_POSITIONS, MARITAL_STATUSES, MIGRATION_BACKGROUNDS,
+} from "@vip/shared";
 import type { FactCategory, FactCategoryRoot, MvpCaseFile, QuestionTopic, Trigger } from "@vip/shared";
 
 /** Runtime copy of `QuestionTopic` (case.ts has only the type); a compile-time check below keeps both in sync. */
@@ -166,9 +169,26 @@ const OverrideSchema = z.looseObject({
   untruth: UntruthSchema.optional(),
 });
 
+/** Optional Nemotron demographics of a person (CONTRACTS §1 0.3.1, #101); value sets from `@vip/shared`. */
+const PersonDemographicsShape = {
+  maritalStatus: z.enum(MARITAL_STATUSES).optional(),
+  migrationBackground: z.enum(MIGRATION_BACKGROUNDS).optional(),
+  householdType: z.enum(HOUSEHOLD_TYPES).optional(),
+  housingTenure: z.enum(HOUSING_TENURES).optional(),
+  education: z.enum(EDUCATION_LEVELS).optional(),
+  employmentStatus: z.enum(EMPLOYMENT_STATUSES).optional(),
+  jobPosition: z.enum(JOB_POSITIONS).optional(),
+  industry: z.enum(INDUSTRIES).optional(),
+  occupation: z.string().optional(),
+  kreis: z.string().optional(),
+  region: z.enum(BUNDESLAENDER).optional(),
+  country: z.string().optional(),
+  personaSource: z.object({ dataset: z.string(), rowId: z.uuid(), licence: z.string() }).optional(),
+};
+
 const PersonaSchema = z.looseObject({
   id: id("P-"),
-  person: z.looseObject({ name: z.string(), age: z.number(), sex: z.enum(["male", "female", "intersex"]), biography: z.string() }),
+  person: z.looseObject({ name: z.string(), age: z.number(), sex: z.enum(["male", "female", "intersex"]), biography: z.string(), ...PersonDemographicsShape }),
   personality: z.looseObject({
     // ocean (#86): optional Big Five T-scores; the 20-80 range is checked by validate.ts rule R6.
     ocean: z.object({ O: z.number(), C: z.number(), E: z.number(), A: z.number(), N: z.number() }).optional(),

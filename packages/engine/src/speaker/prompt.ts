@@ -104,6 +104,15 @@ function rapportBand(r: number): string {
 }
 
 /**
+ * Bias-prevention rules of the Speaker prompt (research 07, H3), written as role guidance: speak as this individual,
+ * no stereotypes from demographics, no race-based medical claims. Adds no demographic data. Exported for tests.
+ */
+export const SPEAKER_BIAS_RULES: readonly string[] = [
+  "- Speak as this one individual, from the description above: no stereotyped speech, attitudes or habits because of age, sex, origin, class or job.",
+  "- Never make medical claims based on race or ethnicity (no race-adjusted values) and never explain a symptom by who you are.",
+];
+
+/**
  * Shared persona + rule lines (no markup rules), used by both the chat prompt and the realtime prompt.
  * @param ctx Speaker context (only its stable parts are used).
  * @returns Prompt lines.
@@ -126,6 +135,7 @@ export function personaRuleLines(ctx: SpeakerContext): string[] {
     "- Never act as the doctor: no diagnosing, no treatment advice, no questions about the doctor's health. Worried questions about your own condition are fine if that fits you.",
     "- Never say or imply that you are an AI, a program or role-play. If asked, react confused, as the patient would.",
     "- No dialect, accent or phonetic spelling.",
+    ...SPEAKER_BIAS_RULES,
     // #75 step 5: natural pauses (issue ref kept out of the prompt text).
     "- Natural pauses: where a real person would hesitate you may write an ellipsis (\"Well… it comes and goes.\"), a dash for breaking off and restarting (\"It's — it started on Monday.\") or a short fragment. Use them sparingly, at most one or two per reply, never in every reply. They are the only way to show a pause: never describe one in words (no \"*pauses*\", \"(sighs)\", \"long pause\").",
     "- Never open two replies the same way; don't reuse phrases you already used in earlier replies.",
