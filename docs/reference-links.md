@@ -79,3 +79,18 @@ The CC0 archive (file 30598530) is pinned to 1,034,153,474 bytes, MD5
 The offline adapter uses Node built-ins and the installed system `unzip` through `execFile`; no npm dependency was
 added. Only whitelisted text members are read; source audio is not extracted. The primary paper's edited-text /
 minimized-disfluency caveat accompanies the strict accepted subset and every comparison report that includes it.
+
+## Live avatar research (#63, D-CM41; checked 2026-11-28)
+
+Research only; no avatar dependency installed. The [comparison and full primary-source audit](vip-design/research/18-live-avatar-options.md)
+distinguishes installed LiveKit Agents JS **1.11.0**, matching published plugin artifacts, Python-only guidance,
+marketing latency, unknown runtime results and vendor terms. API options were checked from the exact artifact:
+[Anam 1.11.0](https://registry.npmjs.org/@livekit/agents-plugin-anam/-/agents-plugin-anam-1.11.0.tgz),
+[Tavus 1.11.0](https://registry.npmjs.org/@livekit/agents-plugin-tavus/-/agents-plugin-tavus-1.11.0.tgz),
+[LiveAvatar 1.11.0](https://registry.npmjs.org/@livekit/agents-plugin-liveavatar/-/agents-plugin-liveavatar-1.11.0.tgz),
+[LemonSlice 1.11.0](https://registry.npmjs.org/@livekit/agents-plugin-lemonslice/-/agents-plugin-lemonslice-1.11.0.tgz).
+
+- [LiveKit avatar worker overview](https://docs.livekit.io/agents/models/avatar/), [Anam guide](https://docs.livekit.io/agents/models/avatar/plugins/anam/), [Tavus guide](https://docs.livekit.io/agents/models/avatar/plugins/tavus/), [LiveAvatar guide](https://docs.livekit.io/agents/models/avatar/plugins/liveavatar/), [Simli guide](https://docs.livekit.io/agents/models/avatar/plugins/simli/).
+- [Anam own-TTS protocol](https://anam.ai/docs/javascript-sdk/examples/custom-tts.md), [Director Notes](https://anam.ai/docs/personas/director-notes), [LiveAvatar LITE events](https://docs.liveavatar.com/docs/lite-mode/events.md), [Simli audio format](https://docs.simli.com/api-reference/audio-info).
+- [Audio2Face SDK](https://github.com/NVIDIA/Audio2Face-3D-SDK), [MuseTalk](https://github.com/TMElyralab/MuseTalk), [TalkingHead](https://github.com/met4citizen/TalkingHead), [HeadAudio](https://github.com/met4citizen/HeadAudio).
+- [Anam terms](https://anam.ai/terms-of-service), [HeyGen terms](https://www.heygen.com/terms), [LemonSlice terms](https://lemonslice.com/terms): benchmark/publication restrictions must be resolved before a future public measured spike; research does not approve one.

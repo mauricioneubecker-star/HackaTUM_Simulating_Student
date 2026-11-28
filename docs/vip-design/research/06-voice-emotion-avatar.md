@@ -106,6 +106,10 @@ Evidence that this matters: judges score "naturalness"; and the Nova Sonic VSP s
 
 ### 2.3 R8 - Avatar and facial expressions
 
+> **2026-11-28 update (#63, D-CM41):** [report 18](18-live-avatar-options.md) supersedes the technical-option, pricing and integration assumptions below with current primary documents and exact JS 1.11.0 artifact checks. This dated material is kept. In particular, “LiveKit plugin” must not imply JS support, and a frame-rate / first-frame claim is not added end-to-end voice latency. Report 18 also checks synthetic appearance, emotion mapping, data terms, session limits and permission to publish benchmarks. No avatar provider is adopted and no trial was run.
+>
+> **Evidence correction:** the opened MPathic-VR paper's 206 students are its **intervention-arm secondary analysis**, not the total RCT sample; the reported OSCE difference belongs to the bundled intervention. It does not isolate face versus voice-only history taking (report 18 §5). Earlier snippet-only uncanny-valley claims remain unverified in that follow-up.
+
 #### 2.3.1 Evidence (read with caution: no study isolates face versus voice-only for history taking)
 
 - **Embodied virtual humans can improve communication training.** MPathic-VR (JMIR 2019): 206 second-year students at three US medical schools; the virtual-human group scored higher on OSCE (0.806 vs 0.752); trained students said they were more aware of facial expressions (eyebrows, nodding, smiling) [S: search summary of JMIR paper; self-report; gain attributed to the whole intervention]. https://www.jmir.org/2019/11/e15459
