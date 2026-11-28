@@ -41,7 +41,7 @@ const worrierBase: typeof downplayerBase = {
 /** P-downplayer, turn 0. */
 export const downplayerOpening: SpeakerContext = {
   ...downplayerBase,
-  affect: { label: "neutral", intensity: 0.3 },
+  affect: { label: "concerned", intensity: 0.17, anxiety: 0.35, embarrassment: 0 },
   rapport: 0.35,
   isOpening: true,
   history: [],
@@ -55,7 +55,7 @@ export const downplayerOpening: SpeakerContext = {
 /** P-downplayer, mid-interview: the student asks about alcohol (an unresolved lie: `say` is the stated wording only). */
 export const downplayerMidTurn: SpeakerContext = {
   ...downplayerBase,
-  affect: { label: "neutral", intensity: 0.45 },
+  affect: { label: "concerned", intensity: 0.2, anxiety: 0.4, embarrassment: 0 },
   rapport: 0.4,
   isOpening: false,
   studentUtterance: "And how much do you drink?",

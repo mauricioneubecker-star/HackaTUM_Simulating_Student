@@ -39,6 +39,7 @@ import {
   type TurnPlan,
 } from "@vip/shared";
 import { expressCue } from "../affect/expression.js";
+import { inferStyle } from "../persona/presets.js";
 import { buildCaseLexicon, effectiveFacts, getPersona } from "../director/caseView.js";
 import { flagInfos, type TurnFlagger } from "../director/flags.js";
 import { createDefaultFlagger } from "../director/fuzzyFlags.js";
@@ -251,7 +252,7 @@ export class RealPatientEngine implements PatientEngine {
           acts: result.plan.analysis.acts,
           intent: result.direction?.intent,
           rapport: result.plan.rapport,
-          style: this.profile.style,
+          style: this.profile.style ?? inferStyle(this.profile.baselineAffect, this.profile.timing.minEndpointingMs),
         }),
       };
       if (result.gateRapport !== undefined) this.state.gateRapport = result.gateRapport; // #31, rule acts only

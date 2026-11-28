@@ -82,7 +82,7 @@ P: "Pulled a muscle lifting boxes, I reckon. Let's not make a fuss."
 S: "Do you smoke at all?"
 P: "Now and then." (cut off)
 
-State before turn 4: rapport 0.42; affect concerned 0.17.
+State before turn 4: rapport 0.42; affect anxious 0.17.
 Next stage if asked: F-relief full; F-duration full; F-severity full; F-radiation full; F-onset full; F-rest full; F-breath full; F-neg-infection full; F-smoking full (told vague); F-alcohol untruth; F-med-bp untruth; F-bp-history full; F-family full; F-allergy full; F-headache full; F-work full.
 Already told: F-pain, I-idea (repeat question: propose no release and no deflection).
 Gates (gate rapport before this turn): F-alcohol corrected: rapport 0.42 < 0.55, not yet; I-concern: rapport 0.42 < 0.55, not yet.

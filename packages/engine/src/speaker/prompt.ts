@@ -30,6 +30,11 @@ export function pauseLine(ctx: SpeakerContext): string {
   return "Pauses this turn: speak evenly; at most one small ellipsis or dash, and only if it feels natural.";
 }
 
+/** Positive cues (#95): no distress tags in their feeling line. */
+const POSITIVE_MOODS = new Set<FineMood>(["happy", "warm", "playful", "curious", "supportive", "surprised", "laughter"]);
+/** Positive cues that may carry a [laughs] tag. */
+const LAUGHING_MOODS = new Set<FineMood>(["happy", "playful", "laughter"]);
+
 /** Mood words for the per-turn feeling line (#75, MN: "more focus on emotions"); #94: keyed by `fineMood`. */
 const MOOD_WORDS: Readonly<Partial<Record<FineMood, string>>> = {
   anxious: "worried and on edge",
@@ -60,11 +65,16 @@ export function feelingLine(ctx: SpeakerContext, withTags = true): string {
   const fine = fineMood(ctx.affect);
   const mood = MOOD_WORDS[fine];
   if (!mood || intensity < 0.3 || (fine === "in_pain" && !((ctx.affect.pain ?? 0) > 0))) return "";
-  const tags = withTags && ctx.allowedTags.length
-    ? ` Start the sentence where it shows with one fitting tag (${ctx.allowedTags.map((t) => `[${t}]`).join(" ")}); at most two tags in this reply.`
+  // #94 review: positive cues get no sigh / cough hints; laughing moods may use [laughs] only.
+  const usable = POSITIVE_MOODS.has(fine) ? ctx.allowedTags.filter((t) => LAUGHING_MOODS.has(fine) && t === "laughs") : ctx.allowedTags;
+  const tags = withTags && usable.length
+    ? ` Start the sentence where it shows with one fitting tag (${usable.map((t) => `[${t}]`).join(" ")}); at most two tags in this reply.`
     : "";
   return `Feeling this turn: you are ${mood}${intensity >= 0.67 ? ", strongly" : ""}. Let it show in your word choice and rhythm, not by naming it.${tags}`;
 }
+
+/** Adjective for moods whose name is not one (#94 review: "quite laughter"). */
+const AFFECT_ADJECTIVE: Readonly<Partial<Record<FineMood, string>>> = { neutral: "calm", laughter: "amused" };
 
 /** Matches a fact that is about pain (id or wording). */
 const PAIN_FACT = /pain|hurt|ache|aching|sore/i;
@@ -89,7 +99,8 @@ function affectWords(ctx: SpeakerContext): string {
   const { intensity } = ctx.affect;
   const mood = fineMood(ctx.affect);
   const painFact = [...ctx.factsSaid, ...ctx.factsNow].some((f) => PAIN_FACT.test(`${f.id} ${f.say}`));
-  const word = mood === "in_pain" && !painFact ? "under the weather" : mood === "neutral" ? "calm" : mood.replace("_", " ");
+  const word =
+    mood === "in_pain" && !painFact ? "under the weather" : (AFFECT_ADJECTIVE[mood] ?? mood.replace("_", " "));
   return `${intensityWord(intensity)} ${word}`;
 }
 

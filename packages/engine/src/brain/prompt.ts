@@ -6,6 +6,8 @@
  * the other personas; none of them is a fact the decision can name.
  */
 import { demographicsLine } from "./demographics.js";
+import { deriveLabel } from "../affect/label.js";
+import { fineMood } from "../affect/mood.js";
 import type {
   BrainInput,
   DialogueTurn,
@@ -425,13 +427,27 @@ export function disclosureLines(input: Pick<BrainInput, "caseFile" | "personaId"
  * @param input Brain input; reads turn, history, utterance and state.{facts, ice, rapport, gateRapport, affect}.
  * @returns The tail text.
  */
+/**
+ * The affect words of the brain's state line (#94 review): the mood from the dimensions in the pre-#94 vocabulary
+ * (anxious / embarrassed / in pain, calm), never a positive cue the cue step (#95) stored, so a `laughter` turn does
+ * not echo into the next brain call. Same text as before #94 for every non-cue turn.
+ * @param affect The affect state before the turn.
+ * @returns E.g. "anxious 0.17" or "calm 0.10".
+ */
+export function brainAffectWords(affect: BrainInput["state"]["affect"]): string {
+  const negative = ["concerned", "angry", "sad", "distressed", "neutral"].includes(affect.label);
+  const shown = negative ? affect : { ...affect, ...deriveLabel(affect) };
+  const mood = fineMood(shown);
+  return `${mood === "neutral" ? "calm" : mood} ${shown.intensity.toFixed(2)}`;
+}
+
 function buildTail(input: BrainInput): string {
   const { state } = input;
   return [
     "Heard so far (S = student, P = patient):",
     ...historyLines(input.history, input.turn),
     "",
-    `State before turn ${input.turn}: rapport ${state.rapport.toFixed(2)}; affect ${state.affect.label} ${state.affect.intensity.toFixed(2)}.`,
+    `State before turn ${input.turn}: rapport ${state.rapport.toFixed(2)}; affect ${brainAffectWords(state.affect)}.`,
     ...disclosureLines(input),
     "",
     `Student utterance, turn ${input.turn} (a JSON string):`,

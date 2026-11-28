@@ -217,8 +217,10 @@ export const EMOTION_LABELS = [
 export type EmotionLabel = (typeof EMOTION_LABELS)[number];
 
 /**
- * Explicit affect model (T-CM3). Dimensions 0–1; `label` and `intensity`
- * are derived from them after every update.
+ * Explicit affect model (T-CM3). Dimensions 0–1; `label` and `intensity` are derived from them after every update
+ * (`deriveLabel`), except on a turn where the engine's cue step (§5 0.2.0, #95) shows a positive cue: then `label` is
+ * that cue and `intensity` 0.4 while every dimension is below 0.3. Readers must not re-derive the label from the
+ * dimensions.
  */
 export interface AffectState {
   anxiety: Unit;

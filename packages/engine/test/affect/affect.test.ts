@@ -2,7 +2,7 @@
  * Affect model, label and voice styler tests (T-CM3 S1.2).
  */
 import { describe, expect, it } from "vitest";
-import { APPRAISAL_MAX_DELTA, APPRAISAL_RAPPORT_MAX_DELTA } from "@vip/shared";
+import { APPRAISAL_MAX_DELTA, APPRAISAL_RAPPORT_MAX_DELTA, EMOTION_LABELS } from "@vip/shared";
 import type {
   AffectSnapshot,
   EmotionLabel,
@@ -13,7 +13,6 @@ import type {
   TurnAnalysis,
 } from "@vip/shared";
 import { loadRepoCase } from "@vip/shared/testing/contract";
-import { EMOTION_LABELS } from "@vip/shared";
 import { createAffectModel, deriveLabel, fineMood, voiceStyler } from "../../src/affect/index.js";
 import { personaFactory } from "../../src/persona/index.js";
 

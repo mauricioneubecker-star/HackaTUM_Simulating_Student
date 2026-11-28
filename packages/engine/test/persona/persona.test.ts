@@ -75,15 +75,15 @@ describe("personaFactory", () => {
       for (const p of c.personas) {
         const a = personaFactory.build(c, p.id).baselineAffect;
         if (!/pain|hurt/i.test(p.mood)) {
-          expect(a.label, `${id} ${p.id}`).not.toBe("in_pain");
+          expect(a.label, `${id} ${p.id}`).not.toBe("distressed");
           expect(a.pain, `${id} ${p.id}`).toBe(0);
         }
       }
     }
     const chatty = personaFactory.build(loadRepoCase("pneumonia-cap-001"), "P-chatty" as PersonaId).baselineAffect;
     const distrustful = personaFactory.build(loadRepoCase("t2dm-newonset-001"), "P-distrustful" as PersonaId).baselineAffect;
-    expect(chatty.label).not.toBe("in_pain");
-    expect(distrustful.label).not.toBe("in_pain");
+    expect(chatty.label).not.toBe("distressed");
+    expect(distrustful.label).not.toBe("distressed");
   });
 
   it("is deterministic", () => {

@@ -1,6 +1,8 @@
 /** #95: positive / reactive emotion cues (src/affect/expression.ts) and their engine hook. */
 import { describe, expect, it } from "vitest";
-import type { AffectModel, AffectState, PersonaId } from "@vip/shared";
+import type { AffectModel, AffectState, PersonaId, Speaker, SpeakerContext } from "@vip/shared";
+import { brainAffectWords } from "../../src/brain/prompt.js";
+import { TemplateSpeaker } from "../../src/engine/stubs.js";
 import { collectText, loadRepoCase } from "@vip/shared/testing/contract";
 import { expressCue, positiveCue, POSITIVE_CUE_INTENSITY } from "../../src/affect/expression.js";
 import { defaultDeps } from "../../src/engine/deps.js";
@@ -48,6 +50,24 @@ describe("expressCue", () => {
   });
 });
 
+describe("#94 review: no broken words, no distress tags on positive cues", () => {
+  it("affect words say amused for laughter; the feeling line offers only [laughs] on laughing cues", async () => {
+    const { feelingLine } = await import("../../src/speaker/prompt.js");
+    const tags = ["sighs", "coughs", "laughs", "breath"] as const;
+    const laugh = feelingLine({ affect: { ...calm, label: "laughter", intensity: 0.4 }, allowedTags: [...tags] } as never);
+    expect(laugh).toContain("[laughs]");
+    expect(laugh).not.toMatch(/\[sighs\]|\[coughs\]/);
+    const warm = feelingLine({ affect: { ...calm, label: "warm", intensity: 0.4 }, allowedTags: [...tags] } as never);
+    expect(warm).toContain("warm and grateful");
+    expect(warm).not.toContain("[");
+  });
+  it("the brain line shows the dimensions' mood, never a cue", () => {
+    expect(brainAffectWords({ ...calm, label: "laughter", intensity: 0.4 })).toBe("calm 0.10");
+    expect(brainAffectWords({ ...calm, anxiety: 0.6, label: "concerned", intensity: 0.66 })).toBe("anxious 0.66");
+    expect(brainAffectWords({ ...calm, embarrassment: 0.7, label: "concerned", intensity: 0.7 })).toBe("embarrassed 0.70");
+  });
+});
+
 describe("engine hook (#95): the turn's emitted emotion carries the cue", () => {
   const caseFile = loadRepoCase("angina-stable-001");
   /** Affect model that keeps every negative dimension low (rapport 0.6), so the cue step decides the label. */
@@ -55,8 +75,17 @@ describe("engine hook (#95): the turn's emitted emotion carries the cue", () => 
     onStudentTurn: () => ({ rapport: 0.6, affect: { ...calm } }),
     onReleases: (prev) => prev,
   };
+  const seen: SpeakerContext[] = [];
+  const template = new TemplateSpeaker();
+  const recorder: Speaker = {
+    stream(ctx, signal) {
+      seen.push(structuredClone(ctx));
+      return template.stream(ctx, signal);
+    },
+  };
+  const speakers = { ...defaultDeps().speakers, template: () => recorder };
   const engine = (affectModel?: AffectModel) =>
-    createEngineFactory({ ...defaultDeps(), ...(affectModel ? { affectModel: () => affectModel } : {}) }).create({
+    createEngineFactory({ ...defaultDeps(), speakers, ...(affectModel ? { affectModel: () => affectModel } : {}) }).create({
       caseFile,
       personaId: "P-downplayer" as PersonaId,
       llm: NOOP_LLM_CLIENT,
@@ -79,6 +108,11 @@ describe("engine hook (#95): the turn's emitted emotion carries the cue", () => 
     const reassured = await turn(e, "Don't worry, we'll find out what's going on.");
     expect(reassured.plan.analysis.acts).toContain("reassurance");
     expect(reassured.plan.affect.label).toBe("warm");
+    // The cue reaches the voice (TTS instructions) and the actor (SpeakerContext), not only the wire.
+    expect(reassured.tts.instructions).toMatch(/warm/i);
+    expect(seen.at(-1)?.affect.label).toBe("warm");
+    // The next brain call does not see the cue echoed back (brain state line from the dimensions).
+    expect(brainAffectWords(reassured.plan.affect)).toBe("calm 0.10");
     const plain = await turn(e, "Do you smoke?");
     expect(plain.plan.affect.label).toBe("neutral");
   });
