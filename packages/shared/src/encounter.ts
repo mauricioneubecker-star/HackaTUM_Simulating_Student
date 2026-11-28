@@ -59,7 +59,7 @@ export interface EncounterOptions {
    * every `TurnLogLine.pipeline`. Omit in text / cli / eval mode.
    */
   pipeline?: VoicePipeline;
-  /** `TurnLogLine.engine`, default "engine@dev" (stage 2: "engine@" + git SHA). */
+  /** `TurnLogLine.engine`, default "engine@dev"; server and agent pass `engineLabel()` = "engine@" + git short SHA (#66). */
   engineLabel?: string;
   /** Pending commit rule wait, ms (default DEFAULT_PENDING_COMMIT_WAIT_MS). */
   pendingCommitWaitMs?: number;

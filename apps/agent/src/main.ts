@@ -16,6 +16,7 @@ import {
   createLlmClient,
   createTurnLogger,
   defaultDeps,
+  engineLabel,
   findRepoRoot,
   loadEngineConfig,
 } from "@vip/engine";
@@ -104,6 +105,7 @@ export default defineAgent({
         allowDebug: cfg.allowDebug,
         pipeline: pipeline.name,
         models: voiceModelLabels(pipeline.name, cfg, providers, process.env),
+        engineLabel: engineLabel(env.engine === "fake" ? "fake" : "engine"), // #66: engine@<sha>, CONTRACTS §3
       });
       encounter.on(forwardStateEvents(publish));
 

@@ -11,6 +11,7 @@ export { FileCaseRepository } from "./cases/repository.js";
 export { toCaseSummary } from "./cases/summary.js";
 export { validateCase, formatIssue } from "./cases/validate.js";
 export { createTurnLogger } from "./log/turnLogger.js";
+export { engineLabel, gitShortSha } from "./engine/engineLabel.js"; // #66 (MN): engine@<sha> in turn logs
 
 // ── T-CM6 (#5) ──
 // T-CM6 S1.0: Encounter layer.
