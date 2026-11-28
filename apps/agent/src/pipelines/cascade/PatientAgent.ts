@@ -180,11 +180,21 @@ export class PatientAgent extends voice.Agent {
   }
 
   /**
-   * Start the conversation: `generateReply()` makes `llmNode` open the encounter.
+   * Start the conversation: `generateReply()` makes `llmNode` open the encounter. The opener can't be interrupted, and
+   * whatever the microphone picked up while the patient introduced themselves is dropped when it ends (Mauricio,
+   * 2026-11-29: "lock the mic while the character introduces itself"), so a half-heard greeting or room noise does not
+   * become the student's first turn.
    * @returns Resolves when the request was queued.
    */
   override async onEnter(): Promise<void> {
-    this.session.generateReply();
+    const opener = this.session.generateReply({ allowInterruptions: false });
+    opener.addDoneCallback(() => {
+      try {
+        this.session.clearUserTurn();
+      } catch (err) {
+        this.log(`opener: clearUserTurn failed: ${String(err)}`); // session already closing: nothing to drop
+      }
+    });
   }
 
   /**

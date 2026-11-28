@@ -1266,3 +1266,38 @@ describe("#93 CP2: Anam cue tags in the transcript", () => {
     expect(commit).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ heardText: text }), expect.anything());
   });
 });
+
+describe("opener locks the microphone (2026-11-29)", () => {
+  it("onEnter asks for a non-interruptible opener and drops the user turn heard during it", async () => {
+    const h = setup();
+    const calls: unknown[] = [];
+    let done: (() => void) | undefined;
+    let cleared = 0;
+    Object.assign(h.agent.session, {
+      generateReply: (o: unknown) => {
+        calls.push(o);
+        return { addDoneCallback: (cb: () => void) => (done = cb) };
+      },
+      clearUserTurn: () => cleared++,
+    });
+    await h.agent.onEnter();
+    expect(calls).toEqual([{ allowInterruptions: false }]);
+    expect(cleared).toBe(0); // not before the opener ended
+    done?.();
+    expect(cleared).toBe(1);
+  });
+
+  it("a failing clearUserTurn (session closing) is logged, not thrown", async () => {
+    const h = setup();
+    let done: (() => void) | undefined;
+    Object.assign(h.agent.session, {
+      generateReply: () => ({ addDoneCallback: (cb: () => void) => (done = cb) }),
+      clearUserTurn: () => {
+        throw new Error("not running");
+      },
+    });
+    await h.agent.onEnter();
+    expect(() => done?.()).not.toThrow();
+    expect(h.logs.some((l) => l.includes("clearUserTurn failed"))).toBe(true);
+  });
+});
