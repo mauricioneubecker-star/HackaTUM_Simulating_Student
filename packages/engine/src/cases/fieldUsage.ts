@@ -1,0 +1,277 @@
+import { caseSchema } from "./schema.js";
+import type { z } from "zod";
+
+/**
+ * Collect every leaf field path of a zod schema (zod 4 `_zod.def` introspection).
+ * Arrays add `[]`, records add `*` for the key, optional/nullable wrappers are looked through, unions and
+ * discriminated unions contribute the paths of all their options.
+ * @param schema Zod schema to walk.
+ * @param prefix Path of `schema` itself ("" for the root).
+ * @param out Accumulator.
+ * @returns Sorted unique leaf paths, e.g. `medical.facts[].reveal`.
+ */
+export function schemaLeafPaths(schema: z.ZodType, prefix = "", out = new Set<string>()): string[] {
+  walk(schema as unknown as ZodLike, prefix, out);
+  return [...out].sort();
+}
+
+interface ZodLike {
+  _zod: { def: { type: string; shape?: Record<string, ZodLike>; element?: ZodLike; items?: ZodLike[]; rest?: ZodLike | null; innerType?: ZodLike; valueType?: ZodLike; options?: ZodLike[]; in?: ZodLike } };
+}
+
+/**
+ * Recursive worker of `schemaLeafPaths`.
+ * @param s Zod schema node.
+ * @param path Path so far.
+ * @param out Accumulator.
+ */
+function walk(s: ZodLike, path: string, out: Set<string>): void {
+  const d = s._zod.def;
+  switch (d.type) {
+    case "object":
+      for (const [k, v] of Object.entries(d.shape ?? {})) walk(v, path ? `${path}.${k}` : k, out);
+      return;
+    case "array":
+      walk(d.element!, `${path}[]`, out);
+      return;
+    case "tuple":
+      for (const item of [...(d.items ?? []), ...(d.rest ? [d.rest] : [])]) walk(item, `${path}[]`, out);
+      return;
+    case "record":
+      walk(d.valueType!, `${path}.*`, out);
+      return;
+    case "optional":
+    case "nullable":
+    case "default":
+      walk(d.innerType!, path, out);
+      return;
+    case "union":
+      for (const o of d.options ?? []) walk(o, path, out);
+      return;
+    case "pipe":
+      walk(d.in!, path, out);
+      return;
+    default:
+      out.add(path);
+  }
+}
+
+/** All leaf paths of the case schema. */
+export const CASE_SCHEMA_PATHS: readonly string[] = schemaLeafPaths(caseSchema);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Usage declaration (issue #91): who reads each case field
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Who consumes a case field. */
+export type ConsumerKind =
+  | "rules-director" // release rules / policy / session state (deterministic Director)
+  | "brain-prompt" // LLM brain (analysis) prompt
+  | "speaker-prompt" // Speaker / realtime prompt and SpeakerContext
+  | "persona-factory" // PersonaProfile derived from the persona (baseline affect, style, caps, voice)
+  | "voice" // TTS / realtime voice selection in apps/agent
+  | "ui" // web app (case file panel, picker, door note, body figure)
+  | "debrief" // debrief and reference path
+  | "monitor" // actor monitor / brain guard leak checks
+  | "validation"; // schema / semantic validation only (validate.ts)
+
+/** One place that reads a field: `kind` plus `at` = repo-relative `file:function` (under packages/ or apps/). */
+export interface FieldConsumer {
+  kind: ConsumerKind;
+  /** `path/under/repo/from/packages-or-apps.ts:functionOrClassName`. */
+  at: string;
+}
+
+/** How a field reaches (or does not reach) what the patient says or does. */
+export type PatientReach = "yes" | "indirect" | "no";
+
+/** A field that something reads. */
+export interface UsedField {
+  unused?: false;
+  consumers: readonly [FieldConsumer, ...FieldConsumer[]];
+  /** yes = shapes the patient's behaviour directly; indirect = only through the brain or director decision; no = UI / validation / debrief only. */
+  reachesPatient: PatientReach;
+  /** Optional remark (shown in the matrix doc). */
+  note?: string;
+}
+
+/** A field nothing reads (a GAP). Allowed only with an issue reference. */
+export interface UnusedField {
+  unused: true;
+  consumers: readonly [];
+  reachesPatient: "no";
+  /** Issue that tracks the gap, e.g. `#91`. */
+  issue: `#${number}`;
+  /** Why it matters and what to do. */
+  note: string;
+}
+
+export type FieldUsage = UsedField | UnusedField;
+
+/**
+ * Consumer shorthand.
+ * @param kind Consumer kind.
+ * @param at `file:function` under packages/ or apps/.
+ * @returns The consumer entry.
+ */
+const c = (kind: ConsumerKind, at: string): FieldConsumer => ({ kind, at });
+/**
+ * Used-field shorthand.
+ * @param reachesPatient Reach of the field.
+ * @param consumers At least one consumer.
+ * @param note Optional remark.
+ * @returns The entry.
+ */
+const used = (reachesPatient: PatientReach, consumers: [FieldConsumer, ...FieldConsumer[]], note?: string): UsedField => ({
+  consumers,
+  reachesPatient,
+  ...(note ? { note } : {}),
+});
+/**
+ * Gap shorthand.
+ * @param note Why it matters / suggested fix.
+ * @returns The entry (issue #91).
+ */
+const gap = (note: string): UnusedField => ({ unused: true, consumers: [], reachesPatient: "no", issue: "#91", note });
+
+const VALID = c("validation", "engine/src/cases/validate.ts:semanticIssues");
+const SCHEMA_ONLY = "Only shape-checked by cases/schema.ts";
+const BRAIN_FACT = c("brain-prompt", "engine/src/brain/prompt.ts:factLine");
+const BRAIN_ICE = c("brain-prompt", "engine/src/brain/prompt.ts:iceLine");
+const BRAIN_PERSONA = c("brain-prompt", "engine/src/brain/prompt.ts:personaLines");
+const UI_FACT = c("ui", "engine/src/encounter/caseDebug.ts:factOf");
+const RELEASE = c("rules-director", "engine/src/director/releaseAllowed.ts:ReleaseRules");
+const VIEW = c("rules-director", "engine/src/director/caseView.ts:effectiveFacts");
+const ACTOR = c("monitor", "engine/src/speaker/actorMonitor.ts:buildActorMonitorView");
+
+/**
+ * Untruth sub-fields; the same block applies to `medical.facts[]` and (via `factOverrides`) to personas.
+ * @param p Path prefix ending in `untruth`.
+ * @returns Entries keyed by full path.
+ */
+function untruthEntries(p: string): Record<string, FieldUsage> {
+  return {
+    [`${p}.kind`]: used("yes", [c("rules-director", "engine/src/director/releaseAllowed.ts:ReleaseRules"), BRAIN_FACT]),
+    [`${p}.stated`]: used("yes", [c("rules-director", "engine/src/director/policy.ts:wordingFor"), c("speaker-prompt", "engine/src/engine/lieStance.ts:lieStanceFor")]),
+    [`${p}.statements[]`]: used("yes", [c("rules-director", "engine/src/director/policy.ts:wordingFor"), c("brain-prompt", "engine/src/brain/prompt.ts:untruthText")]),
+    [`${p}.caughtWhen[]`]: used("yes", [RELEASE]),
+    [`${p}.clarifiedWhen[]`]: used("yes", [RELEASE]),
+    [`${p}.resolvedWhen[]`]: used("yes", [RELEASE]),
+    [`${p}.onCaught`]: used("yes", [c("rules-director", "engine/src/director/policy.ts:cueFor")]),
+    [`${p}.maintainStance`]: used("yes", [c("speaker-prompt", "engine/src/engine/lieStance.ts:lieStanceFor")]),
+    [`${p}.doNotAdd[]`]: used("yes", [c("speaker-prompt", "engine/src/engine/lieStance.ts:lieStanceFor"), c("speaker-prompt", "engine/src/speaker/prompt.ts:turnLines")]),
+  };
+}
+
+/**
+ * Declared consumers of every leaf field of the case schema (`CASE_SCHEMA_PATHS`). Adding a case field without
+ * adding it here fails `test/cases/fieldCoverage.test.ts`; a field nothing reads must be `gap(...)` with an issue.
+ * The matrix doc `docs/build/case-field-coverage.md` is generated from this map (`scripts/case-field-coverage.ts`).
+ */
+export const CASE_FIELD_USAGE: Readonly<Record<string, FieldUsage>> = {
+  caseId: used("no", [c("debrief", "engine/src/debrief/renderMarkdown.ts:renderDebriefMarkdown")], "Identifier only (case lookup, logs, debrief title)."),
+  schemaVersion: used("no", [c("validation", "engine/src/cases/schema.ts:caseSchema")], `${SCHEMA_ONLY} (literal "0.2"); no behaviour by design.`),
+  review: used("no", [c("ui", "engine/src/cases/summary.ts:toCaseSummary")], 'Picker chip "unreviewed".'),
+
+  // medical.scenario
+  "medical.scenario.setting": used("no", [c("ui", "engine/src/cases/summary.ts:toCaseSummary")], "Door note / picker only; the patient is not told the setting."),
+  "medical.scenario.task": used("no", [c("ui", "engine/src/cases/summary.ts:toCaseSummary")], "Door note only; no code branches on breaking_bad_news vs history_taking."),
+  "medical.scenario.doorNote": used("no", [c("ui", "engine/src/cases/summary.ts:toCaseSummary")], "Task card for the student."),
+  "medical.scenario.chiefComplaint": used("indirect", [c("brain-prompt", "engine/src/brain/prompt.ts:caseLines"), c("ui", "engine/src/encounter/caseDebug.ts:buildCaseDebug")], "Not in the speaker prompt; the patient's wording comes from the persona opener."),
+  "medical.scenario.learningObjectives[]": gap("No code reads it (not UI, debrief or prompts). Matters: debrief could grade against the objectives. Fix: show in debrief/door note or drop from the schema. Owner: packages/engine/src/debrief."),
+  "medical.constraints.sex[]": used("no", [VALID], "R5: persona must satisfy it; authoring check only."),
+  "medical.constraints.ageRange[]": used("no", [VALID], "R5: persona must satisfy it; authoring check only."),
+  "medical.pertinentNegatives[]": used("yes", [c("speaker-prompt", "engine/src/engine/context.ts:buildSpeakerContext"), c("brain-prompt", "engine/src/brain/prompt.ts:caseLines"), c("debrief", "engine/src/debrief/referencePath.ts:deriveReferencePath")]),
+  "medical.referencePathRef": gap("Ignored on purpose in v1 (debrief/referencePath.ts derives the path from facts). Fix: drop the field or implement the lookup. Owner: packages/engine/src/debrief/referencePath.ts."),
+
+  // medical.conditions
+  "medical.conditions[].id": used("no", [VALID], "Id uniqueness (R1)."),
+  "medical.conditions[].label": used("indirect", [ACTOR], "Source of banned diagnosis terms the Speaker must not say; excluded from both prompts on purpose."),
+  "medical.conditions[].role": used("no", [VALID], "R3: exactly one presenting/symptom_only; not used at runtime."),
+
+  // medical.facts
+  "medical.facts[].id": used("yes", [RELEASE, c("rules-director", "engine/src/engine/session.ts:createSessionState")]),
+  "medical.facts[].category": used("indirect", [BRAIN_FACT, ACTOR, UI_FACT], "Family-history facts feed the diagnosis-term leak check; not in the speaker prompt."),
+  "medical.facts[].relevance": used("yes", [VIEW, c("rules-director", "engine/src/director/policy.ts:RuleDisclosurePolicy"), c("debrief", "engine/src/debrief/referencePath.ts:deriveReferencePath")], "key => teaching point (hard release rule); orders candidates."),
+  "medical.facts[].truth": used("indirect", [BRAIN_FACT, c("monitor", "engine/src/director/brainGuard.ts:leakSource"), c("speaker-prompt", "engine/src/engine/lieStance.ts:lieStanceFor")], "Never spoken as is; leak source and brain context."),
+  "medical.facts[].lay": used("yes", [c("speaker-prompt", "engine/src/engine/session.ts:wordingOf"), c("rules-director", "engine/src/director/policy.ts:wordingFor")]),
+  "medical.facts[].vague": used("yes", [c("speaker-prompt", "engine/src/engine/session.ts:wordingOf"), c("rules-director", "engine/src/director/policy.ts:wordingFor")]),
+  "medical.facts[].reveal": used("yes", [RELEASE, VIEW]),
+  "medical.facts[].triggers[]": used("yes", [RELEASE, VIEW]),
+  "medical.facts[].keywords[]": used("indirect", [c("rules-director", "engine/src/director/caseView.ts:buildCaseLexicon"), c("speaker-prompt", "engine/src/engine/heard.ts:keywordHits"), BRAIN_FACT], "Analyzer fallback lexicon and heard-matching; ambiguous keywords are filtered out."),
+  "medical.facts[].body.region": used("no", [c("ui", "engine/src/encounter/bodyPoints.ts:buildBodyPoints")], "Student body figure only."),
+  "medical.facts[].body.felt": used("no", [c("ui", "engine/src/encounter/bodyPoints.ts:buildBodyPoints")], "Student body figure only; R9 length check."),
+  ...untruthEntries("medical.facts[].untruth"),
+
+  // medical.exam / diagnostics
+  "medical.exam[].id": used("no", [VALID], "Id uniqueness and the target of `exam:<id>` triggers (R2); no engine path fires an exam trigger."),
+  "medical.exam[].region": gap("Never read. There is no physical-exam interaction, so the patient never reacts to being examined. Fix: exam-lookup in the engine (student action -> finding + reaction) or drop exam from the case schema. Owner: packages/engine/src/director + engine."),
+  "medical.exam[].manoeuvre": gap("Never read (see exam[].region)."),
+  "medical.exam[].finding": gap("Never read (see exam[].region); the student cannot obtain a finding."),
+  "medical.exam[].reaction": gap("Never read (see exam[].region); the patient reaction to an exam is never voiced."),
+  "medical.diagnostics.labs[].name": gap("Never read: no lab ordering/lookup exists. Fix: diagnostics lookup for the student or drop it. Owner: packages/engine."),
+  "medical.diagnostics.labs[].value": gap("Never read (see labs[].name)."),
+  "medical.diagnostics.labs[].unit": gap("Never read (see labs[].name)."),
+  "medical.diagnostics.labs[].ref": gap("Never read (see labs[].name)."),
+  "medical.diagnostics.ecg.record": gap("Never read: no ECG ordering/display exists."),
+  "medical.diagnostics.ecg.report": gap("Never read (see ecg.record)."),
+
+  // personas
+  "personas[].id": used("no", [c("rules-director", "engine/src/director/caseView.ts:getPersona"), c("persona-factory", "engine/src/persona/personaFactory.ts:personaFactory")]),
+  "personas[].person.name": used("yes", [c("speaker-prompt", "engine/src/speaker/prompt.ts:personaRuleLines"), c("persona-factory", "engine/src/persona/personaFactory.ts:personaFactory")]),
+  "personas[].person.age": used("yes", [c("speaker-prompt", "engine/src/speaker/prompt.ts:personaRuleLines"), c("persona-factory", "engine/src/persona/personaFactory.ts:personaFactory")]),
+  "personas[].person.sex": used("indirect", [c("persona-factory", "engine/src/persona/personaFactory.ts:personaFactory"), BRAIN_PERSONA], "Voice instructions and brain prompt; deliberately not in the speaker prompt (demographics never drive behaviour)."),
+  "personas[].person.biography": used("yes", [c("speaker-prompt", "engine/src/speaker/prompt.ts:personaRuleLines"), BRAIN_PERSONA]),
+  "personas[].opener": used("yes", [c("speaker-prompt", "engine/src/engine/context.ts:buildSpeakerContext")]),
+  "personas[].mood": used("yes", [c("speaker-prompt", "engine/src/speaker/prompt.ts:personaRuleLines"), c("persona-factory", "engine/src/persona/personaFactory.ts:personaFactory"), BRAIN_PERSONA], "Also sets baseline pain when it mentions pain/hurt."),
+  "personas[].innerMonologue": used("yes", [c("speaker-prompt", "engine/src/engine/context.ts:buildSpeakerContext")]),
+  "personas[].never[]": used("yes", [c("speaker-prompt", "engine/src/engine/context.ts:buildSpeakerContext")], "Deprecated (D-CM19), merged into rules.never."),
+  "personas[].endTriggers[].if": used("yes", [c("rules-director", "engine/src/director/policy.ts:RuleDisclosurePolicy"), BRAIN_PERSONA]),
+  "personas[].endTriggers[].exitLine": used("yes", [c("rules-director", "engine/src/director/policy.ts:RuleDisclosurePolicy")]),
+
+  // personas[].personality
+  "personas[].personality.behaviour.style": used("yes", [c("persona-factory", "engine/src/persona/personaFactory.ts:personaFactory"), BRAIN_PERSONA], "Selects the style preset (baseline affect, delivery, speed, timing)."),
+  "personas[].personality.behaviour.verbosity": used("yes", [c("persona-factory", "engine/src/persona/personaFactory.ts:personaFactory"), BRAIN_PERSONA], "Max sentences per reply."),
+  "personas[].personality.behaviour.disclosurePolicy": used("yes", [RELEASE, c("persona-factory", "engine/src/persona/personaFactory.ts:personaFactory"), BRAIN_PERSONA]),
+  "personas[].personality.behaviour.rapportStart": used("yes", [c("persona-factory", "engine/src/persona/personaFactory.ts:personaFactory"), RELEASE]),
+  "personas[].personality.rules.do[]": used("yes", [c("persona-factory", "engine/src/persona/personaFactory.ts:personaFactory"), c("speaker-prompt", "engine/src/engine/context.ts:buildSpeakerContext"), BRAIN_PERSONA]),
+  "personas[].personality.rules.never[]": used("yes", [c("speaker-prompt", "engine/src/engine/context.ts:buildSpeakerContext")], "Not shown to the brain."),
+  "personas[].personality.rules.examplePhrases[]": used("yes", [c("speaker-prompt", "engine/src/speaker/prompt.ts:personaRuleLines"), c("speaker-prompt", "engine/src/engine/context.ts:buildSpeakerContext")]),
+  "personas[].personality.voice.ttsVoiceId": used("yes", [c("voice", "agent/src/providers/openai.ts:parseOpenAiVoice"), c("voice", "agent/src/pipelines/realtime/voices.ts:realtimeVoiceFor"), c("persona-factory", "engine/src/persona/personaFactory.ts:personaFactory")]),
+  "personas[].personality.voice.allowedTags[]": used("yes", [c("persona-factory", "engine/src/persona/personaFactory.ts:personaFactory"), c("speaker-prompt", "engine/src/speaker/markupParser.ts:createMarkupParser")]),
+
+  // personas[].ice
+  "personas[].ice[].id": used("yes", [RELEASE, c("rules-director", "engine/src/engine/session.ts:createSessionState")]),
+  "personas[].ice[].type": used("indirect", [BRAIN_ICE, c("ui", "engine/src/encounter/caseDebug.ts:buildCaseDebug")], "Label for the brain; no rule branches on it."),
+  "personas[].ice[].text": used("yes", [c("speaker-prompt", "engine/src/engine/context.ts:buildSpeakerContext"), BRAIN_ICE]),
+  "personas[].ice[].reveal": used("yes", [RELEASE, VIEW]),
+  "personas[].ice[].unlock[]": used("yes", [RELEASE, VIEW]),
+
+  // personas[].factOverrides
+  "personas[].factOverrides.*.lay": used("yes", [VIEW]),
+  "personas[].factOverrides.*.vague": used("yes", [VIEW]),
+  "personas[].factOverrides.*.reveal": used("yes", [VIEW]),
+  "personas[].factOverrides.*.triggers[]": used("yes", [VIEW]),
+  ...untruthEntries("personas[].factOverrides.*.untruth"),
+};
+
+/**
+ * Level-2/3 fields that `shared/src/case.ts` declares but the runtime schema (`cases/schema.ts`, looseObject) does
+ * not know: they pass through untouched and no code reads them, and no case file uses them. Not leaf paths of the
+ * schema, so not in `CASE_FIELD_USAGE`; the guard test fails if one is added to the schema without moving it there.
+ */
+// (`bannedTerms` is the exception: speaker/actorMonitor.ts reads it without a schema entry.)
+export const LEVEL2_TYPE_ONLY_FIELDS: readonly string[] = [
+  "medical.conditions[].knownToPatient",
+  "medical.facts[].condition", "medical.facts[].socrates", "medical.facts[].layAlternatives",
+  "medical.exam[].painFact",
+  "medical.diagnostics.imaging[]",
+  "medical.differential[]",
+  "medical.scenario.specialty",
+  "personas[].person.occupation", "personas[].person.tangentTopics", "personas[].person.improvisationScope",
+  "personas[].personality.ocean", "personas[].personality.oceanSource", "personas[].personality.preset",
+  "personas[].personality.behaviour.tangentRate", "personas[].personality.behaviour.recall", "personas[].personality.behaviour.healthLiteracy",
+  "personas[].personality.turnTaking",
+  "personas[].deflections[]",
+  "meta", "medical.visits[]", "medical.biasLinks[]", "personas[].companion", "personas[].attitudes[]",
+];

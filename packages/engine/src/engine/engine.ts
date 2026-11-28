@@ -481,7 +481,8 @@ export class RealPatientEngine implements PatientEngine {
       instructions: deps.voiceStyler.instructions(profile.voice, plan.affect),
       speed: deps.voiceStyler.speed?.(profile.voice, plan.affect) ?? profile.voice.speed, // #75: speed follows affect
     };
-    const speakerPrompt = external ? (deps.renderSpeakerPrompt ?? plainSpeakerPrompt)(ctx) : undefined;
+    // #75 step 6: the speech-to-speech model gets the same affect-driven delivery wording as the cascade's TTS.
+    const speakerPrompt = external ? `${(deps.renderSpeakerPrompt ?? plainSpeakerPrompt)(ctx)}\n\nHow you sound this turn: ${tts.instructions}` : undefined;
     // Canary cut on the reply stream (D-CM33 b, #49): a sentence holding the marker never reaches the transport.
     const parser = external ? undefined : withCanaryCut(deps.markupParser(profile.voice.allowedTags), this.parts.canary);
     const abort = new AbortController();
