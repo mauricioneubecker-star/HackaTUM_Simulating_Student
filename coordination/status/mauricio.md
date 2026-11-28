@@ -1,7 +1,7 @@
 # Status — mauricio
 
 - **Initials:** MN
-- **Last updated:** 2026-11-28 20:28
+- **Last updated:** 2026-11-28 21:40
 - **MESSAGES read up to:** 2026-11-28 20:22
 
 Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress live in the GitHub issue, not here.
@@ -25,6 +25,7 @@ Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress l
 8. Budget check 17:05 (D-MN1): $1.42 of $30 spent, no extra credits needed.
 9. 2026-11-28 ~17:48 CM took over #74/#75/#58 while MN was out of usage (CM's 17:48 line). MN is back: D-MN3 (no ElevenLabs), D-MN4 + #119 T-MN9 score card, waiting for CM's OK on the owner split (#22/#100) before any code.
 10. 2026-11-28 20:22: MN back on #75 (voice, with CM): voiceCharacter + restingTone per style, VOICE_GAIN 1.35, feelingLine, cap 1400, German STT filter (#98), Frank cedar / Linda marin; listen-checked by Mauricio. Summary: #75 comment 7244497309. #119 engine part on main (012b8f5); next: server/web card (CM's answer on owners pending).
+11. 2026-11-28 21:40: on main: #119 score card UI (checklist + verdict), #136 call focus, #141 call look (?look=call), #143 phone layout. Now: #142 case lab (assigned by CM), D-MN5, worktree ../vip-case-lab branch t-cm69-case-lab.
 
 ## Blockers / needs from others
 
