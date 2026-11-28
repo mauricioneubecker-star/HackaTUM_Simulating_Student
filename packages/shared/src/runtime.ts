@@ -214,6 +214,9 @@ export interface AffectState {
   intensity: Unit;
 }
 
+/** The numeric mood dimensions of {@link AffectState} (since §5 0.1.29, #84). */
+export type AffectDimension = "anxiety" | "irritation" | "sadness" | "pain" | "embarrassment";
+
 /** One dialogue line as actually heard. */
 export interface DialogueTurn {
   role: "student" | "patient";
@@ -493,8 +496,11 @@ export interface SpeakerContext {
   examplePhrases?: string[];
   /** Optional mood-only primer from persona.innerMonologue; never a hidden fact or ICE item, never spoken aloud. */
   innerMonologue?: string;
-  /** Current affect, as label + intensity only. */
-  affect: Pick<AffectState, "label" | "intensity">;
+  /**
+   * Current affect, as label + intensity. Since §5 0.1.29 (#84) also the optional numeric dimensions (set by the
+   * engine), so prompt code can read mood without branching on label names.
+   */
+  affect: Pick<AffectState, "label" | "intensity"> & Partial<Pick<AffectState, AffectDimension>>;
   rapport: Unit;
   /** True for turn 0: say the opener (+ spontaneous facts). */
   isOpening: boolean;

@@ -5,7 +5,7 @@
  * per-topic deflection text; Level-2 `personas[].deflections[]` is a flat list and type-only). Every line is generic
  * lay speech: no case data goes in, so no hidden fact can leak through it.
  */
-import type { EmotionLabel, QuestionTopic, SpeakerContext } from "@vip/shared";
+import type { QuestionTopic, SpeakerContext } from "@vip/shared";
 
 /**
  * How a topic is answered when the case has nothing on it. `open` = no example: the chief complaint is why the
@@ -69,7 +69,7 @@ export const NOT_IN_CASE_LINE: Readonly<Record<Exclude<TopicKind, "open">, strin
   inner: "I don't really know, to be honest.",
 };
 
-/** Evasive register of the current affect (persona-fitting: Frank tends to guarded, Linda to anxious). */
+/** Evasive register of the current mood (persona-fitting via the affect dimensions; Linda runs anxious, Frank flat). */
 export type EvasiveTone = "flustered" | "curt" | "vague";
 
 /** `rapport_too_low` example per tone: evasive, no content, never a denial (a later reveal must not contradict it). */
@@ -79,47 +79,50 @@ export const EVASIVE_LINE: Readonly<Record<EvasiveTone, string>> = {
   vague: "Hard to say, really.",
 };
 
-/** Affect labels with a flustered evasion. */
-const FLUSTERED = new Set<EmotionLabel>(["anxious", "sad", "in_pain", "embarrassed"]);
-/** Affect labels with a curt evasion. */
-const CURT = new Set<EmotionLabel>(["irritated", "guarded"]);
+/** A mood dimension at or above this picks its register (the "quite" band of the prompt's intensity words). */
+export const EVASIVE_THRESHOLD = 0.4;
 
 /**
- * Evasive tone for the current affect.
- * @param label Affect label of this turn.
- * @returns `flustered` (anxious / sad / in pain / embarrassed), `curt` (irritated / guarded) or `vague`.
+ * Evasive tone from the numeric affect dimensions (never from label names, D-CM51 renames them).
+ * @param affect This turn's affect; missing dimensions count as 0.
+ * @returns `curt` when irritation leads and reaches the threshold, `flustered` when anxiety / sadness / pain /
+ *   embarrassment does, else `vague`.
  */
-export function evasiveTone(label: EmotionLabel): EvasiveTone {
-  return FLUSTERED.has(label) ? "flustered" : CURT.has(label) ? "curt" : "vague";
+export function evasiveTone(affect: SpeakerContext["affect"]): EvasiveTone {
+  const irritation = affect.irritation ?? 0;
+  const distress = Math.max(affect.anxiety ?? 0, affect.sadness ?? 0, affect.pain ?? 0, affect.embarrassment ?? 0);
+  if (irritation >= EVASIVE_THRESHOLD && irritation >= distress) return "curt";
+  if (distress >= EVASIVE_THRESHOLD) return "flustered";
+  return "vague";
 }
 
 /**
  * The example non-answer for one deflected topic.
  * @param topic Deflected topic.
  * @param reason `not_in_case` or `rapport_too_low`.
- * @param label Affect label of this turn (picks the evasive register).
+ * @param affect This turn's affect (its dimensions pick the evasive register).
  * @returns A short generic lay line, never case wording; undefined for an `open` topic (no example).
  */
 export function nonAnswerLine(
   topic: QuestionTopic,
   reason: "not_in_case" | "rapport_too_low",
-  label: EmotionLabel,
+  affect: SpeakerContext["affect"],
 ): string | undefined {
   const kind = TOPIC_KIND[topic];
   if (kind === "open") return undefined;
-  return reason === "not_in_case" ? NOT_IN_CASE_LINE[kind] : EVASIVE_LINE[evasiveTone(label)];
+  return reason === "not_in_case" ? NOT_IN_CASE_LINE[kind] : EVASIVE_LINE[evasiveTone(affect)];
 }
 
 /**
  * Speaker instruction tail for one deflected topic: an example to paraphrase, not fixed output text.
  * @param d The deflection (meta_probe has no per-topic line).
- * @param ctx Speaker context (affect label).
+ * @param ctx Speaker context (affect dimensions).
  * @returns E.g. `; on this topic say only something like "No, I don't." and never add details`; "" for an `open` topic.
  */
 export function nonAnswerInstruction(
   d: { topic: QuestionTopic; reason: "not_in_case" | "rapport_too_low" },
   ctx: Pick<SpeakerContext, "affect">,
 ): string {
-  const line = nonAnswerLine(d.topic, d.reason, ctx.affect.label);
+  const line = nonAnswerLine(d.topic, d.reason, ctx.affect);
   return line ? `; on this topic say only something like "${line}" and never add details` : "";
 }
