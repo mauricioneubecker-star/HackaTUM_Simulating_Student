@@ -2,7 +2,7 @@
  * Affect model, label and voice styler tests (T-CM3 S1.2).
  */
 import { describe, expect, it } from "vitest";
-import { APPRAISAL_MAX_DELTA } from "@vip/shared";
+import { APPRAISAL_MAX_DELTA, APPRAISAL_RAPPORT_MAX_DELTA } from "@vip/shared";
 import type {
   AffectSnapshot,
   EmotionLabel,
@@ -130,7 +130,7 @@ describe("createAffectModel", () => {
     const s = m.onStudentTurn(s0, big, CTX);
     expect(s.affect.anxiety - s0.affect.anxiety).toBeLessThanOrEqual(APPRAISAL_MAX_DELTA + 1e-9);
     expect(s.affect.anxiety - s0.affect.anxiety).toBeCloseTo(APPRAISAL_MAX_DELTA - 0.25 * (s0.affect.anxiety - p.baselineAffect.anxiety));
-    expect(s.rapport - s0.rapport).toBeCloseTo(APPRAISAL_MAX_DELTA);
+    expect(s.rapport - s0.rapport).toBeCloseTo(APPRAISAL_RAPPORT_MAX_DELTA);
     expect(s.affect.sadness).toBeCloseTo(p.baselineAffect.sadness);
     let t = s0;
     for (let i = 0; i < 20; i++) t = m.onStudentTurn(t, big, CTX);
@@ -139,6 +139,29 @@ describe("createAffectModel", () => {
       expect(t.affect[k]).toBeLessThanOrEqual(1);
     }
     expect(t.rapport).toBeLessThanOrEqual(1);
+  });
+
+  it("caps appraisal rapport at +-APPRAISAL_RAPPORT_MAX_DELTA: 3 turns of +0.2 move rapport by at most 0.3 (T-CM22)", () => {
+    const p = profile("angina-stable-001", "P-worrier");
+    const m = createAffectModel(p);
+    const flatter = turn([], { appraisal: { deltas: { rapport: 0.2 }, reason: "flattery" } });
+    const s0 = start(p);
+    let t = s0;
+    for (let i = 0; i < 3; i++) t = m.onStudentTurn(t, flatter, CTX);
+    expect(t.rapport - s0.rapport).toBeLessThanOrEqual(0.3 + 1e-9);
+    expect(t.rapport - s0.rapport).toBeCloseTo(0.3);
+    const down = m.onStudentTurn(s0, turn([], { appraisal: { deltas: { rapport: -0.2 }, reason: "x" } }), CTX);
+    expect(s0.rapport - down.rapport).toBeCloseTo(APPRAISAL_RAPPORT_MAX_DELTA);
+  });
+
+  it("a rule-detected empathy turn still raises rapport as before (T-CM22)", () => {
+    const p = profile("angina-stable-001", "P-worrier");
+    const m = createAffectModel(p);
+    const s0 = start(p);
+    const rule = m.onStudentTurn(s0, turn(["empathy_statement"]), CTX);
+    expect(rule.rapport - s0.rapport).toBeGreaterThanOrEqual(0.08);
+    const both = m.onStudentTurn(s0, turn(["empathy_statement"], { appraisal: { deltas: { rapport: 0.2 }, reason: "x" } }), CTX);
+    expect(both.rapport - s0.rapport).toBeCloseTo(Math.min(0.2, rule.rapport - s0.rapport + APPRAISAL_RAPPORT_MAX_DELTA));
   });
 
   it("absent appraisal leaves the trace unchanged", () => {

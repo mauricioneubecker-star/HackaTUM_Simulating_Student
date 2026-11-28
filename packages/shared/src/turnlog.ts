@@ -86,7 +86,9 @@ export interface TurnLogLine {
    * (the reflection events are Stage 2 since D-CM16); since 0.2.4 (D-CM16, Stage 1) also "brain_fallback" (brain
    * timeout / invalid JSON, rule Director used) and "release_blocked:<factId>:<rule>" (a brain-proposed release
    * the hard case rules blocked; `<rule>` names the rule, e.g. "no_trigger", "rapport_gate", "illegal_step",
-   * "cap", "unknown_id", "caught_when", "not_in_case"), "topic_dropped_no_evidence:<topic>".
+   * "cap", "unknown_id", "caught_when", "not_in_case"), "topic_dropped_no_evidence:<topic>"; since 0.2.7 (T-CM22,
+   * actor-text monitor) also "out_of_role", "diagnosis_term:<conditionId>", "banned_term:<factId>" and
+   * "leak_suspect:<factId>" (the engine's marker-free commit rule emits the same name: dedupe at commit).
    */
   events: string[];
 }

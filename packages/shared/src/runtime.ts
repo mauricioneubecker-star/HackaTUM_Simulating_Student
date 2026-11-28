@@ -105,6 +105,13 @@ export interface TurnAnalysis {
 /** Max change of one affect dimension (or rapport) per turn from appraisal / moodTarget (since 0.1.4). */
 export const APPRAISAL_MAX_DELTA = 0.2;
 
+/**
+ * Max change of rapport per turn contributed by the brain's `appraisal` (since 0.1.16, T-CM22): tighter than
+ * {@link APPRAISAL_MAX_DELTA} so a flattered or manipulated brain cannot unlock rapport-gated facts quickly.
+ * Mood dimensions keep the ±APPRAISAL_MAX_DELTA clamp; rule-detected rapport deltas are unaffected.
+ */
+export const APPRAISAL_RAPPORT_MAX_DELTA = 0.1;
+
 /** How a student turn affects the patient's mood (LLM output since 0.1.4; Stage 1 since D-CM16: `BrainDecision.appraisal`). */
 export interface Appraisal {
   /** Signed change per affect dimension or rapport, typically −1…1 before clamping. */
