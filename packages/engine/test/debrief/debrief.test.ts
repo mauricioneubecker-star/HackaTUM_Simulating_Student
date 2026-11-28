@@ -80,7 +80,7 @@ const frankLog = (): TurnLogLine[] => [
     acts: ["closed_question"],
     revealed: [rev("F-radiation", "full")],
   }),
-  line(FRANK, 3, "When did this start?", "About six weeks ago.", {
+  line(FRANK, 3, "When did this start?", "A few months now, maybe four.", {
     topics: ["onset"],
     revealed: [rev("F-onset", "full")],
   }),

@@ -53,7 +53,7 @@ describe("#124 angina: one question, one fact (Frank)", () => {
   it.each([
     ["How bad is it, out of ten?", "F-severity", /five out of ten/i],
     ["How long does one episode last?", "F-duration", /five, ten minutes/i],
-    ["When did this start?", "F-onset", /six weeks ago/i],
+    ["When did this start?", "F-onset", /four months|few months/i],
     ["Does anything make it better?", "F-relief", /stand still/i],
     ["Does it ever come on when you're resting, or at night?", "F-rest", /only when I'm moving/i],
   ] as const)("%s releases only %s", async (question, id, wording) => {
@@ -113,5 +113,20 @@ describe("#124 angina: the openers", () => {
     const text = await hear(e, opener);
     expect(opener.plan.releases.map((r) => r.id)).toEqual(["F-headache"]);
     expect(text).toMatch(/head/i);
+  });
+});
+
+describe("angina-stable-001 history is stable (#138, D-CM60)", () => {
+  /**
+   * #138 regression: F-onset described crescendo angina ("6 weeks ago, more often lately"), which reads as
+   * unstable angina. The history must be long-standing and unchanged: no new-onset or worsening wording.
+   */
+  it("F-onset truth and lay carry no new-onset or worsening wording", () => {
+    const f = CASE.medical.facts.find((x) => x.id === "F-onset");
+    expect(f).toBeDefined();
+    const text = `${f!.truth} ${f!.lay}`;
+    expect(text).not.toMatch(/weeks? ago|six weeks|6 weeks|more often|more frequent|worse|worsen|getting|increas|lately|couple of weeks/i);
+    expect(text).toMatch(/month/i);
+    expect(text).toMatch(/same|unchanged/i);
   });
 });

@@ -42,12 +42,12 @@ deltas keys: anxiety, irritation, sadness, pain, embarrassment, rapport
 
 ## Case facts (the only medical facts that exist)
 Chief complaint: chest tightness when climbing stairs
-- F-pain [TP] | key | reveal open_question | topics chief_complaint, pain_site, pain_character | truth: retrosternal pressure on exertion (stairs, cold air) for 6 weeks, 5-10 min, relieved by rest within minutes | lay: "It's like a tight band round my chest when I take the stairs."
+- F-pain [TP] | key | reveal open_question | topics chief_complaint, pain_site, pain_character | truth: retrosternal pressure on exertion (stairs, cold air) for 4 months, 5-10 min, relieved by rest within minutes | lay: "It's like a tight band round my chest when I take the stairs."
 - F-relief [TP] | key | reveal specific_question | topics relief | truth: relieved by rest within a few minutes | lay: "It goes off if I stand still for a few minutes."
 - F-duration [TP] | key | reveal specific_question | topics duration | truth: each episode lasts 5-10 minutes | lay: "Five, ten minutes, then it eases."
 - F-severity [TP] | key | reveal specific_question | topics pain_severity | truth: about 5/10 at its worst | lay: "Maybe a five out of ten when it's at its worst."
 - F-radiation [TP] | key | reveal specific_question | topics pain_radiation | truth: pain radiates to the left arm | lay: "Sometimes it goes down into my left arm."
-- F-onset [TP] | key | reveal open_question | topics onset, timing | truth: first noticed about 6 weeks ago, more frequent over the last 2 weeks | lay: "About six weeks ago, and it's been coming more often the last couple of weeks."
+- F-onset [TP] | key | reveal open_question | topics onset, timing | truth: about 4 months, same pattern throughout, only on exertion, settles with rest | lay: "A few months, maybe four. Always the same, only when I push myself."
 - F-rest [TP] | key | reveal specific_question | topics triggers | truth: never at rest, never at night | lay: "Only when I'm moving, never sitting down or at night."
 - F-breath [TP] | key | reveal specific_question | topics breathing, associated_symptoms | truth: mild breathlessness together with the chest pressure | lay: "I get a bit out of puff with it, yes."
 - F-neg-infection | background | reveal specific_question | topics fever, cough | truth: no fever, no cough | lay: "No, no fever or cough."

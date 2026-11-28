@@ -19,7 +19,7 @@
     "facts": [
       {
         "id": "F-pain", "category": "symptom", "relevance": "key",
-        "truth": "retrosternal pressure on exertion (stairs, cold air) for 6 weeks, 5-10 min, relieved by rest within minutes",
+        "truth": "retrosternal pressure on exertion (stairs, cold air) for 4 months, 5-10 min, relieved by rest within minutes",
         "lay": "It's like a tight band round my chest when I take the stairs.",
         "reveal": "open_question",
         "triggers": ["specific_question:chief_complaint", "specific_question:pain_site", "specific_question:pain_character"],
@@ -58,11 +58,11 @@
       },
       {
         "id": "F-onset", "category": "symptom.onset", "relevance": "key",
-        "truth": "first noticed about 6 weeks ago, more frequent over the last 2 weeks",
-        "lay": "About six weeks ago, and it's been coming more often the last couple of weeks.",
+        "truth": "about 4 months, same pattern throughout, only on exertion, settles with rest",
+        "lay": "A few months, maybe four. Always the same, only when I push myself.",
         "reveal": "specific_question",
         "triggers": ["specific_question:onset", "specific_question:timing"],
-        "keywords": ["when", "start", "how long", "weeks"]
+        "keywords": ["when", "start", "how long", "weeks", "months"]
       },
       {
         "id": "F-rest", "category": "symptom", "relevance": "key",

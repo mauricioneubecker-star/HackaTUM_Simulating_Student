@@ -1078,7 +1078,7 @@ describe("PatientAgent: per-sentence TTS keeps transcript and commit (#92)", () 
   it("#92: a barge-in mid-reply commits only the sentences that were spoken", async () => {
     const { h } = realSetup();
     await playTurn(h, chat());
-    // Reply: "It's like a tight band round my chest when I take the stairs.{F-pain} About six weeks ago, and … weeks.{F-onset}"
+    // Reply: "It's like a tight band round my chest when I take the stairs.{F-pain} A few months now, maybe four … settles when I stop.{F-onset}"
     // Each sentence is 0.2 s of audio: the student cuts in once one sentence has played.
     const turn = await playTurn(h, chat({ role: "user", text: "When did the chest pain start?", id: "u1" }), 0.2);
     const spoken = "It's like a tight band round my chest when I take the stairs.";

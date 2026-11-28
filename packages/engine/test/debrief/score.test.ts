@@ -220,7 +220,7 @@ describe("calibration: good vs poor student on the angina case", () => {
     line(2, "Can you tell me more about where the pain goes?", "Sometimes down my left arm.", {
       topics: ["pain_radiation"], acts: ["open_question"], revealed: [rev("F-radiation", "full")],
     }),
-    line(3, "When did this start?", "About six weeks ago.", { topics: ["onset"], acts: ["closed_question"], revealed: [rev("F-onset", "full")] }),
+    line(3, "When did this start?", "A few months now, maybe four.", { topics: ["onset"], acts: ["closed_question"], revealed: [rev("F-onset", "full")] }),
     line(4, "What do you notice when you rest?", "It eases off. I'm scared it's my heart.", {
       topics: ["relief"], acts: ["open_question"], revealed: [rev("F-rest", "full")],
     }),
@@ -231,7 +231,7 @@ describe("calibration: good vs poor student on the angina case", () => {
     line(7, "Do you smoke?", "Twenty a day.", { topics: ["smoking"], acts: ["closed_question"], revealed: [rev("F-smoking", "full")] }),
     line(8, "Tell me about your drinking.", "A glass at the weekend.", { topics: ["alcohol"], acts: ["open_question"] }),
     line(9, "Any fever or cough?", "No.", { topics: ["fever", "cough"], acts: ["closed_question"] }),
-    line(10, "So, to summarise: tight chest pain on effort for six weeks, easing at rest.", "Yes.", { acts: ["summary"] }),
+    line(10, "So, to summarise: tight chest pain on effort for four months, easing at rest.", "Yes.", { acts: ["summary"] }),
     line(11, "Thank you, that's all for today.", "Thanks.", { acts: ["closing"] }),
   ];
   const poor = (): TurnLogLine[] => [
@@ -266,7 +266,7 @@ describe("text checks (the analyzer rarely sets greeting / summary / reassurance
       line(0, "", "Morning."),
       line(1, "Hi, I'm Alex, one of the medical students. What brings you in today?", "Chest thing.", { acts: ["open_question"] }),
       ...filler(2, 3),
-      line(5, "Let me check I've got this right: tight chest on the stairs for six weeks?", "Yes.", { acts: ["closed_question"] }),
+      line(5, "Let me check I've got this right: tight chest on the stairs for four months?", "Yes.", { acts: ["closed_question"] }),
       line(6, "Thank you for coming in, is there anything else?", "No."),
     ];
     expect(item(lines, "opening").points).toBe(2);
