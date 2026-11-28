@@ -12,8 +12,8 @@
  * Since #104 (D-CM69) the brain no longer writes `lie`; a stray or recorded `lie` key is a legacy key, removed silently
  * (no event, no error), so old recordings replay unchanged.
  * Since the #135 follow-up (T-LM13) `analysis.acts` itself is lenient too (live log: `brain_error:schema:analysis.acts`
- * rejected a whole order turn): a missing / `null` / non-list value becomes a list (a string is split into labels,
- * anything else gives `[]`), an object item `{act|label|type|name: "<act>"}` becomes its label, and labels are
+ * rejected a whole order turn): a missing / `null` / non-list value becomes a list (a string is split into labels on
+ * `, ; |` and line breaks, anything else gives `[]`), an object item `{act|label|type|name: "<act>"}` becomes its label, and labels are
  * lower-cased with spaces / hyphens as `_`; each such coercion adds `brain_lenient:analysis.acts`. Unknown labels are
  * dropped as before. An act releases nothing on its own, so a lost act never reveals anything.
  */
@@ -211,8 +211,8 @@ function normaliseActLabel(label: string): string {
 
 /**
  * T-LM13: makes `analysis.acts` a list of label strings where the model wrote something else (mutates `analysis`).
- * Missing / `null` / not a list -> a list (a string is split on spaces, commas, semicolons or bars; anything else
- * `[]`); an object item with a string `act` / `label` / `type` / `name` -> that string; string items normalised
+ * Missing / `null` / not a list -> a list (a string is split on commas, semicolons, bars or line breaks, never on
+ * spaces, so "open question" stays one label; anything else `[]`); an object item with a string `act` / `label` / `type` / `name` -> that string; string items normalised
  * ({@link normaliseActLabel}). Other bad items stay for the lenient pass (`brain_lenient:analysis.acts.<n>`).
  * @param analysis The decision's `analysis` object.
  * @returns True when the value or an item had to be coerced (the caller adds `brain_lenient:analysis.acts`); the mere
@@ -221,7 +221,14 @@ function normaliseActLabel(label: string): string {
 function coerceActs(analysis: Record<string, unknown>): boolean {
   const raw = analysis.acts;
   if (!Array.isArray(raw)) {
-    analysis.acts = typeof raw === "string" ? raw.split(/[\s,;|]+/).filter(Boolean).map(normaliseActLabel) : [];
+    analysis.acts =
+      typeof raw === "string"
+        ? raw
+            .split(/[,;|\r\n]+/)
+            .map((piece) => piece.trim())
+            .filter(Boolean)
+            .map(normaliseActLabel)
+        : [];
     return true;
   }
   let coerced = false;
