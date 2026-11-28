@@ -217,7 +217,7 @@ Earlier solution ideas are parked in `ideas-backlog.md` and are not decided.
 | Avatar | phase 1 voice (+ optional 2D face); phase 2 live-generated avatar |
 | Persona source | Nemotron-Personas-Germany (HF) for demographics; OCEAN sampled by us N(50,10) |
 | Population data | US data acceptable where German data isn't free, labelled |
-| Non-functional | speed ≤ ~1.3 s to first audio (F8); voice-data privacy (F9); consistency test suite (G4) |
+| Non-functional | speed ≤ ~1.3 s to first audio (F8) *(prototype: p50 <= 2.0 s rules / <= 2.5 s llm, D-CM17 / H-10; 1.3 s = stretch)*; voice-data privacy (F9); consistency test suite (G4) |
 
 ### 3. Research questions
 
