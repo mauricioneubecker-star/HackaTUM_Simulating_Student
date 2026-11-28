@@ -653,6 +653,7 @@ export class RealPatientEngine implements PatientEngine {
       flagger,
       ...(llmMode && brain ? { brain } : {}),
       ...(llmMode && !brain ? { brainMissing: true } : {}),
+      ...(config.orderSpeech === false ? { orderSpeech: false } : {}), // T-LM13: kill switch, no matcher at all
       now: deps.now,
     };
   }

@@ -22,6 +22,7 @@ import { loadRepoCase } from "@vip/shared/testing/contract";
 import { parseBrainDecision } from "../../src/brain/schema.js";
 import { createEncounter } from "../../src/encounter/index.js";
 import { createEngineFactory } from "../../src/engine/factory.js";
+import { NO_ORDER_PROBES } from "../fixtures/orderProbes.js";
 
 const CASE = loadRepoCase("angina-stable-001");
 /** Encounter mode (text / voice). */
@@ -43,7 +44,7 @@ type Step = BrainDecision | { modelText: string } | "timeout" | "fail";
  * @param mode Encounter mode.
  * @returns A function for one heard turn, the diagnostic results, the turn lines and the order lines.
  */
-async function encounter(script: Step[], mode: EncounterMode = "text") {
+async function encounter(script: Step[], mode: EncounterMode = "text", config: EngineConfig = CONFIG) {
   let n = 0;
   const engine = createEngineFactory({
     brain: () => ({
@@ -56,7 +57,7 @@ async function encounter(script: Step[], mode: EncounterMode = "text") {
         return "modelText" in step ? parseBrainDecision(step.modelText) : step;
       },
     }),
-  }).create({ caseFile: CASE, personaId: "P-downplayer", llm: { stream: async function* () {} }, config: CONFIG, sessionId: "order-fallback" });
+  }).create({ caseFile: CASE, personaId: "P-downplayer", llm: { stream: async function* () {} }, config, sessionId: "order-fallback" });
   const lines: TurnLogLine[] = [];
   const orders: OrderLogLine[] = [];
   const enc = createEncounter({
@@ -209,5 +210,80 @@ describe("live order failures, replayed through the Encounter (T-LM13)", () => {
     await say("Let's get an ECG and some bloods.");
     expect(results.map((r) => r.method)).toEqual(["ecg"]);
     expect(orderEvents(last()).filter((e) => e.startsWith("order_fallback"))).toEqual([]);
+  });
+
+  it.each<["brain no-order", Step] | ["brain failed", Step]>([
+    ["brain no-order", NOTHING],
+    ["brain failed", "fail"],
+  ])("review probes (%s): questions and history talk place no order", async (_label, step) => {
+    const { say, results, orders, lines } = await encounter(NO_ORDER_PROBES.map(() => step));
+    for (const text of NO_ORDER_PROBES) {
+      await say(text);
+      expect(orderEvents(lines.at(-1)!), text).toEqual([]);
+    }
+    expect(results).toEqual([]);
+    expect(orders).toEqual([]);
+  });
+
+  it("brain path: the brain's no-order wins over a non-explicit phrasing; an explicit proposal still orders", async () => {
+    const { say, results, last } = await encounter([NOTHING, NOTHING, NOTHING]);
+    await say("Get a chest X-ray, please.");
+    expect(orderEvents(last())).toEqual([]);
+    await say("You need an X-ray of your lower back.");
+    expect(orderEvents(last())).toEqual([]);
+    expect(results).toEqual([]);
+    await say("Can we get an ECG?");
+    expect(orderEvents(last())).toEqual(expect.arrayContaining(["order_fallback:ecg", "order:ecg"]));
+    expect(results.map((r) => r.method)).toEqual(["ecg"]);
+  });
+
+  it("fallback path: the full phrase list ('Get a chest X-ray, please.' on a brain failure)", async () => {
+    const { say, results, last } = await encounter(["fail"]);
+    await say("Get a chest X-ray, please.");
+    expect(orderEvents(last())).toEqual(expect.arrayContaining(["order_fallback:xray:chest", "order:xray:chest"]));
+    expect(results.map((r) => [r.method, r.region])).toEqual([["xray", "chest"]]);
+  });
+
+  it("fallback path: a history question before the trigger in the same sentence is still answered", async () => {
+    const { say, results, last } = await encounter(["timeout"]);
+    await say("Tell me about your smoking, then let's do a chest x-ray.");
+    expect(last().topics).toContain("smoking");
+    expect(last().released.map((r) => r.id)).toContain("F-smoking");
+    expect(results.map((r) => [r.method, r.region])).toEqual([["xray", "chest"]]);
+  });
+
+  it("region guard: a body part after a spoken filler keeps the brain's region", async () => {
+    const chest: BrainDecision = { ...NOTHING, orders: [{ method: "xray", region: "chest", evidence: "X-ray" }] };
+    const { say, results, last } = await encounter([chest]);
+    expect(await say("Let's do an X-ray, um, of your chest.")).toBe("Okay, doctor.");
+    expect(results.map((r) => [r.method, r.region])).toEqual([["xray", "chest"]]);
+    expect(orderEvents(last()).filter((e) => e.startsWith("order_region"))).toEqual([]);
+  });
+
+  it("pending ask-back: a brain region that differs from the body-part answer is replaced by the answer", async () => {
+    const wrong: BrainDecision = { ...NOTHING, orders: [{ method: "xray", region: "chest", evidence: "knee" }] };
+    const { say, results, last } = await encounter([NOTHING, wrong]);
+    expect(await say("Let's do an X-ray.")).toBe("An X-ray of what, doctor?");
+    await say("My knee.");
+    expect(orderEvents(last())).toEqual(expect.arrayContaining(["order_region_set:xray:knee", "order:xray:knee"]));
+    expect(results.map((r) => [r.method, r.region])).toEqual([["xray", "knee"]]);
+  });
+
+  it("ORDER_SPEECH=off: no matcher, no region guard, no topic stripping (the pre-T-LM13 behaviour)", async () => {
+    const off: EngineConfig = { ...CONFIG, orderSpeech: false };
+    const on = await encounter(["timeout"]);
+    await on.say("lets do a chest xray");
+    const { say, results, orders, lines } = await encounter(["timeout", { ...NOTHING, orders: [{ method: "xray", region: "chest", evidence: "x-ray" }] }], "text", off);
+    await say("lets do a chest xray");
+    const first = lines.at(-1)!;
+    expect(orderEvents(first)).toEqual([]);
+    expect(first.events).toContain("brain_fallback");
+    // The topics come from the whole utterance again (the matcher would have read them without the order words).
+    expect(on.last().topics).toEqual([]);
+    expect(first.topics).not.toEqual([]);
+    await say("lets do an x-ray");
+    expect(orderEvents(lines.at(-1)!)).toEqual([]);
+    expect(results).toEqual([]);
+    expect(orders).toEqual([]);
   });
 });

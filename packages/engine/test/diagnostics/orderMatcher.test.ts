@@ -12,6 +12,7 @@ import {
   withoutOrderWords,
 } from "../../src/diagnostics/orderMatcher.js";
 import { evidenceInUtterance } from "../../src/director/brainGuard.js";
+import { NO_ORDER_PROBES } from "../fixtures/orderProbes.js";
 
 /**
  * @param text Utterance.
@@ -133,17 +134,27 @@ describe("matchOrders: evidence", () => {
         expect(evidenceInUtterance(o.evidence, text), text).toBe(true);
       }
     }
-    expect(matchOrders("Hi, let's do a x-ray.")[0]?.evidence).toBe("let's do a x-ray");
-    expect(matchOrders("Let's do an X-ray of your leg.")[0]?.evidence).toBe("Let's do an X-ray of your leg");
+    expect(matchOrders("Hi, let's do a x-ray.")[0]?.evidence).toBe("do a x-ray");
+    expect(matchOrders("Let's do an X-ray of your leg.")[0]?.evidence).toBe("do an X-ray of your leg");
+    expect(matchOrders("You need an X-ray of your lower back.")[0]?.evidence).toBe("need an X-ray of your lower back");
+    expect(matchOrders("Get a chest X-ray, please.")[0]?.evidence).toBe("Get a chest X-ray");
+    expect(matchOrders("Let's get an ECG and an X-ray.").map((o) => o.evidence)).toEqual(["get an ECG", "X-ray"]);
+  });
+
+  it("is narrow: words before the trigger stay outside it (review: a history question in the same sentence)", () => {
+    const text = "So about your back pain, let's do an X-ray of your knee.";
+    const [o] = matchOrders(text);
+    expect(o?.evidence).toBe("do an X-ray of your knee");
+    expect(withoutOrderWords(text, matchOrders(text)).replace(/\s+/g, " ").trim()).toBe("So about your back pain, let's .");
   });
 
   it("withoutOrderWords blanks the order words and keeps the rest", () => {
     const text = "Does your chest hurt? I'll order a chest X-ray.";
     const rest = withoutOrderWords(text, matchOrders(text));
     expect(rest).toHaveLength(text.length);
-    expect(rest.replace(/\s+/g, " ").trim()).toBe("Does your chest hurt? .");
+    expect(rest.replace(/\s+/g, " ").trim()).toBe("Does your chest hurt? I'll .");
     const only = "Let's do a chest x-ray.";
-    expect(withoutOrderWords(only, matchOrders(only)).replace(/[^\p{L}]/gu, "")).toBe("");
+    expect(withoutOrderWords(only, matchOrders(only)).replace(/[^\p{L}]/gu, "")).toBe("Lets");
   });
 });
 
@@ -236,3 +247,123 @@ describe("reconcileOrderRegions: the region guard for brain orders", () => {
     expect(reconcileOrderRegions(undefined, "x", [])).toEqual({ orders: [], events: [] });
   });
 });
+
+describe("matchOrders: review probes order nothing (round 1)", () => {
+  it.each(NO_ORDER_PROBES.flatMap((text) => (["full", "explicit"] as const).map((mode) => [text, mode] as const)))(
+    "%j (%s) → nothing",
+    (text, mode) => {
+      expect(matchOrders(text, mode)).toEqual([]);
+    },
+  );
+});
+
+describe("matchOrders: explicit mode (brain path) reads only explicit order clauses", () => {
+  it.each<[string, string[]]>([
+    // The live failures stay fixed with a valid brain decision next to them.
+    ["Hi, let's do a x-ray.", ["xray"]],
+    ["lets do a chest xray", ["xray:chest"]],
+    ["Let's do MRI", ["mri"]],
+    ["lets do an x-ray", ["xray"]],
+    ["Let's do an X-ray of your leg.", ["xray:other"]],
+    // The explicit triggers.
+    ["I'll order an ECG.", ["ecg"]],
+    ["I will order a chest xray", ["xray:chest"]],
+    ["We'll do an MRI of the knee.", ["mri:knee"]],
+    ["I'm going to order a chest X-ray.", ["xray:chest"]],
+    ["Let me order some blood work.", ["labs"]],
+    ["Let me arrange an MRI of your lower back.", ["mri:lumbar_spine"]],
+    ["Can we get an ECG?", ["ecg"]],
+    ["Could I order some bloods?", ["labs"]],
+    ["Shall we do a chest X-ray?", ["xray:chest"]],
+    ["How about we do an X-ray of your hand?", ["xray:hand"]],
+    ["How about getting some bloods?", ["labs"]],
+    ["Why don't we do an ECG?", ["ecg"]],
+    ["Okay, so let's also do an ECG.", ["ecg"]],
+    ["Do you smoke? And let's get an X-ray.", ["xray"]],
+    ["We don't need an ECG, but let's do an X-ray.", ["xray"]],
+    ["Let's get an ECG and an X-ray.", ["ecg", "xray"]],
+  ])("%s → %j", (text, want) => {
+    expect(read2(text, "explicit")).toEqual(want);
+  });
+
+  it.each<string>([
+    // Read in full mode (brain failed), but not next to a valid brain decision.
+    "Get a chest X-ray, please.",
+    "Okay, maybe also do an MRI.",
+    "You need an X-ray of your lower back.",
+    "I'd like to do an X-ray of your hand.",
+    "How about an MRI of the head?",
+    "I'm ordering an EKG now.",
+    "Let me get some bloods.",
+    "I think we should do an X-ray.",
+    "So I think let's do an X-ray.",
+  ])("%j → nothing in explicit mode, an order in full mode", (text) => {
+    expect(matchOrders(text, "explicit")).toEqual([]);
+    expect(matchOrders(text, "full")).not.toEqual([]);
+  });
+});
+
+describe("matchOrders: past markers, conditionals and fillers (round 1)", () => {
+  it.each<[string, string[]]>([
+    // Past markers count only up to the end of the test word's clause.
+    ["Let's do an ECG, and then we can talk about how you were feeling.", ["ecg"]],
+    ["Let's do an X-ray, the last one was years ago.", ["xray"]],
+    ["Let's do an X-ray before we start any treatment.", ["xray"]],
+    // A polite "if" keeps the order.
+    ["Let's do an X-ray, if that's okay.", ["xray"]],
+    ["Let's do an X-ray if you don't mind.", ["xray"]],
+    // Spoken fillers before the body part.
+    ["Let's do an X-ray, um, of your chest.", ["xray:chest"]],
+    ["Let's do an X-ray uh of the knee.", ["xray:knee"]],
+    // Body parts joined by "or" are a choice: no region (the patient asks back).
+    ["Let's do an X-ray of the chest or the knee.", ["xray"]],
+    // Weak verbs order with the test word right after.
+    ["Let's take a chest X-ray.", ["xray:chest"]],
+    ["And maybe let's finish it off with a blood count.", ["labs"]],
+  ])("%s → %j", (text, want) => {
+    expect(read(text)).toEqual(want);
+  });
+});
+
+describe("reconcileOrderRegions: review round 1", () => {
+  it("keeps the brain's region when its body word stands anywhere in the utterance", () => {
+    for (const text of ["Let's do an X-ray, um, of your chest.", "chest, let's do an x-ray", "Let's do an X-ray like your chest one", "Does your chest hurt? Let's do an X-ray."]) {
+      const r = reconcileOrderRegions([{ method: "xray", region: "chest", evidence: "x-ray" }], text, []);
+      expect(r.orders, text).toEqual([{ method: "xray", region: "chest", evidence: "x-ray" }]);
+      expect(r.events, text).toEqual([]);
+    }
+  });
+
+  it("drops a region whose body word is nowhere in the utterance", () => {
+    const r = reconcileOrderRegions([{ method: "xray", region: "head", evidence: "x-ray" }], "chest, let's do an x-ray", []);
+    expect(r.orders).toEqual([{ method: "xray", evidence: "x-ray" }]);
+    expect(r.events).toEqual(["order_region_dropped:xray:head"]);
+  });
+
+  it("a body part next to the test word wins over one elsewhere", () => {
+    const r = reconcileOrderRegions([{ method: "xray", region: "chest", evidence: "x-ray" }], "My chest is fine, let's do an X-ray of your knee.", []);
+    expect(r.orders).toEqual([{ method: "xray", region: "knee", evidence: "x-ray" }]);
+    expect(r.events).toEqual(["order_region_set:xray:knee"]);
+  });
+
+  it("a pending ask-back: a body-part answer naming another region (or an uncovered body part) replaces the brain's", () => {
+    const knee = reconcileOrderRegions([{ method: "xray", region: "chest", evidence: "knee" }], "My knee.", ["xray"]);
+    expect(knee.orders).toEqual([{ method: "xray", region: "knee", evidence: "knee" }]);
+    expect(knee.events).toEqual(["order_region_set:xray:knee"]);
+    const leg = reconcileOrderRegions([{ method: "xray", region: "chest", evidence: "leg" }], "My leg.", ["xray"]);
+    expect(leg.orders).toEqual([{ method: "xray", regionUnknown: true, evidence: "leg" }]);
+    expect(leg.events).toEqual(["order_region_set:xray:other"]);
+    const same = reconcileOrderRegions([{ method: "xray", region: "chest", evidence: "chest" }], "The chest.", ["xray"]);
+    expect(same.orders).toEqual([{ method: "xray", region: "chest", evidence: "chest" }]);
+    expect(same.events).toEqual([]);
+  });
+});
+
+/**
+ * @param text Utterance.
+ * @param mode Match mode.
+ * @returns The matched orders as `method[:region|:other]`.
+ */
+function read2(text: string, mode: "full" | "explicit"): string[] {
+  return matchOrders(text, mode).map((o) => `${o.method}${o.region ? `:${o.region}` : o.regionUnknown ? ":other" : ""}`);
+}
