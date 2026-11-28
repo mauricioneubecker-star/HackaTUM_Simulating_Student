@@ -27,7 +27,7 @@ export const buildTurnLogLine: BuildTurnLogLine = (args: BuildTurnLogLineArgs): 
     turn: reply.turn,
     student: args.student,
     patientRaw: result.raw,
-    patientHeard: spoken.heardText,
+    patientHeard: spoken.heardText.trim(), // no trailing space from the canary cut's sentence-wise forwarding (#49)
     interrupted: spoken.interrupted,
     topics: plan.analysis.topics,
     acts: plan.analysis.acts,
