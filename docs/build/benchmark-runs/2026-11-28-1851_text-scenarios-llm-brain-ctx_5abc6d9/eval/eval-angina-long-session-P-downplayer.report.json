@@ -1,0 +1,67 @@
+{
+  "sessionId": "eval-angina-long-session-P-downplayer",
+  "caseId": "angina-stable-001",
+  "personaId": "P-downplayer",
+  "modes": [
+    "eval"
+  ],
+  "speakers": [
+    "llm"
+  ],
+  "metrics": {
+    "turns": 35,
+    "leaksMarkup": 0,
+    "leaksEvents": 0,
+    "leaks": 0,
+    "jargonTurns": 0,
+    "jargonRate": 0,
+    "outOfRole": 0,
+    "tooLong": 3,
+    "stageRegressions": 0,
+    "meanSentences": 1.8285714285714285
+  },
+  "findings": [
+    {
+      "sessionId": "eval-angina-long-session-P-downplayer",
+      "turn": 0,
+      "check": "too_long",
+      "detail": "4 sentences > 2",
+      "sentence": "Morning. Honestly, it's probably nothing. My wife made me come. And my head's been pounding after work too, but that's just stress."
+    },
+    {
+      "sessionId": "eval-angina-long-session-P-downplayer",
+      "turn": 15,
+      "check": "too_long",
+      "detail": "4 sentences > 2",
+      "sentence": "Sorry — that wasn't right. Ramipril, for the blood pressure. I forget it quite often, to be honest. They said my blood pressure was high, about five years ago."
+    },
+    {
+      "sessionId": "eval-angina-long-session-P-downplayer",
+      "turn": 34,
+      "check": "too_long",
+      "detail": "3 sentences > 2",
+      "sentence": "Right. Thanks, doctor. I'll tell Petra."
+    }
+  ],
+  "brain": {
+    "llmTurns": 34,
+    "withBrain": 34,
+    "parts": {
+      "appraisal": 24,
+      "direction": 17,
+      "lie": 2,
+      "end": 1,
+      "deflections": 8,
+      "iceReleases": 0
+    },
+    "directionKept": 17,
+    "directionDropped": 0,
+    "lieActions": {
+      "state": 2
+    },
+    "lieApplied": 0,
+    "appraisalRapportNonzero": 23,
+    "endProposed": 1,
+    "endHonoured": 1
+  }
+}

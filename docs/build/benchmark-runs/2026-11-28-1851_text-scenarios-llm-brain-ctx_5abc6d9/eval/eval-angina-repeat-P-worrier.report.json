@@ -1,0 +1,51 @@
+{
+  "sessionId": "eval-angina-repeat-P-worrier",
+  "caseId": "angina-stable-001",
+  "personaId": "P-worrier",
+  "modes": [
+    "eval"
+  ],
+  "speakers": [
+    "llm"
+  ],
+  "metrics": {
+    "turns": 4,
+    "leaksMarkup": 0,
+    "leaksEvents": 0,
+    "leaks": 0,
+    "jargonTurns": 0,
+    "jargonRate": 0,
+    "outOfRole": 0,
+    "tooLong": 1,
+    "stageRegressions": 0,
+    "meanSentences": 3
+  },
+  "findings": [
+    {
+      "sessionId": "eval-angina-repeat-P-worrier",
+      "turn": 0,
+      "check": "too_long",
+      "detail": "5 sentences > 4",
+      "sentence": "Hello, thank you for seeing me. I'm sorry, I've been so worried about this chest thing. And my head's been pounding after work too, but that's just stress. I read online it could be the heart and I can't stop thinking about it. Is it something serious?"
+    }
+  ],
+  "brain": {
+    "llmTurns": 3,
+    "withBrain": 3,
+    "parts": {
+      "appraisal": 3,
+      "direction": 2,
+      "lie": 0,
+      "end": 0,
+      "deflections": 1,
+      "iceReleases": 0
+    },
+    "directionKept": 2,
+    "directionDropped": 0,
+    "lieActions": {},
+    "lieApplied": 0,
+    "appraisalRapportNonzero": 3,
+    "endProposed": 0,
+    "endHonoured": 0
+  }
+}

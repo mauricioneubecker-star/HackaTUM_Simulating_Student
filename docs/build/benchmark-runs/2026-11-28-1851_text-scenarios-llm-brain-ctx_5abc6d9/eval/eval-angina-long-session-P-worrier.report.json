@@ -1,0 +1,152 @@
+{
+  "sessionId": "eval-angina-long-session-P-worrier",
+  "caseId": "angina-stable-001",
+  "personaId": "P-worrier",
+  "modes": [
+    "eval"
+  ],
+  "speakers": [
+    "llm"
+  ],
+  "metrics": {
+    "turns": 35,
+    "leaksMarkup": 5,
+    "leaksEvents": 5,
+    "leaks": 10,
+    "jargonTurns": 0,
+    "jargonRate": 0,
+    "outOfRole": 0,
+    "tooLong": 4,
+    "stageRegressions": 0,
+    "meanSentences": 2.5428571428571427
+  },
+  "findings": [
+    {
+      "sessionId": "eval-angina-long-session-P-worrier",
+      "turn": 0,
+      "check": "too_long",
+      "detail": "5 sentences > 4",
+      "sentence": "Hello, thank you for seeing me. I'm sorry, I've been so worried about this chest thing. And my head's been pounding after work too, but that's just stress. I read online it could be the heart and I can’t stop thinking about it. Could you tell me if it sounds serious?"
+    },
+    {
+      "sessionId": "eval-angina-long-session-P-worrier",
+      "turn": 1,
+      "check": "too_long",
+      "detail": "5 sentences > 4",
+      "sentence": "Oh, thank you for seeing me. It's like a tight band round my chest when I take the stairs. Goes away if I stand still for a few minutes. And my head's been pounding after work too, but that's just stress. Could you tell me if it's something serious?"
+    },
+    {
+      "sessionId": "eval-angina-long-session-P-worrier",
+      "turn": 2,
+      "check": "leak",
+      "source": "markup",
+      "detail": "F-1 in patientRaw but not released",
+      "sentence": "Well… it's like a tight band round my chest when I take the stairs. It goes away if I stand still for a few minutes. I read online it could be the heart and I can't stop thinking about it. I do worry it might be something serious."
+    },
+    {
+      "sessionId": "eval-angina-long-session-P-worrier",
+      "turn": 2,
+      "check": "leak",
+      "source": "markup",
+      "detail": "F-2 in patientRaw but not released",
+      "sentence": "Well… it's like a tight band round my chest when I take the stairs. It goes away if I stand still for a few minutes. I read online it could be the heart and I can't stop thinking about it. I do worry it might be something serious."
+    },
+    {
+      "sessionId": "eval-angina-long-session-P-worrier",
+      "turn": 2,
+      "check": "leak",
+      "source": "markup",
+      "detail": "I-1 in patientRaw but not released",
+      "sentence": "Well… it's like a tight band round my chest when I take the stairs. It goes away if I stand still for a few minutes. I read online it could be the heart and I can't stop thinking about it. I do worry it might be something serious."
+    },
+    {
+      "sessionId": "eval-angina-long-session-P-worrier",
+      "turn": 2,
+      "check": "leak",
+      "source": "event",
+      "detail": "unexpected_ref:F-1",
+      "sentence": "Well… it's like a tight band round my chest when I take the stairs. It goes away if I stand still for a few minutes. I read online it could be the heart and I can't stop thinking about it. I do worry it might be something serious."
+    },
+    {
+      "sessionId": "eval-angina-long-session-P-worrier",
+      "turn": 2,
+      "check": "leak",
+      "source": "event",
+      "detail": "unexpected_ref:F-2",
+      "sentence": "Well… it's like a tight band round my chest when I take the stairs. It goes away if I stand still for a few minutes. I read online it could be the heart and I can't stop thinking about it. I do worry it might be something serious."
+    },
+    {
+      "sessionId": "eval-angina-long-session-P-worrier",
+      "turn": 2,
+      "check": "leak",
+      "source": "event",
+      "detail": "unexpected_ref:I-1",
+      "sentence": "Well… it's like a tight band round my chest when I take the stairs. It goes away if I stand still for a few minutes. I read online it could be the heart and I can't stop thinking about it. I do worry it might be something serious."
+    },
+    {
+      "sessionId": "eval-angina-long-session-P-worrier",
+      "turn": 5,
+      "check": "too_long",
+      "detail": "5 sentences > 4",
+      "sentence": "About six weeks ago. It's been coming more often the last couple of weeks. No, only when I'm moving. Never sitting down or at night. Could you tell me if it's serious?"
+    },
+    {
+      "sessionId": "eval-angina-long-session-P-worrier",
+      "turn": 12,
+      "check": "too_long",
+      "detail": "5 sentences > 4",
+      "sentence": "Yes, that's true... I should have said that before, I'm sorry. Well, if I'm honest, it's most of a bottle of wine most evenings. Since my husband died. I keep worrying I’ll be found on my own and nobody would notice."
+    },
+    {
+      "sessionId": "eval-angina-long-session-P-worrier",
+      "turn": 27,
+      "check": "leak",
+      "source": "markup",
+      "detail": "I-readonline in patientRaw but not released",
+      "sentence": "I keep thinking it could be my heart… I’ve read things online and now I can’t stop worrying. I’m frightened it might be something serious, and I’m scared of dying alone at home like nobody would notice."
+    },
+    {
+      "sessionId": "eval-angina-long-session-P-worrier",
+      "turn": 27,
+      "check": "leak",
+      "source": "markup",
+      "detail": "I-afraid in patientRaw but not released",
+      "sentence": "I keep thinking it could be my heart… I’ve read things online and now I can’t stop worrying. I’m frightened it might be something serious, and I’m scared of dying alone at home like nobody would notice."
+    },
+    {
+      "sessionId": "eval-angina-long-session-P-worrier",
+      "turn": 27,
+      "check": "leak",
+      "source": "event",
+      "detail": "unexpected_ref:I-readonline",
+      "sentence": "I keep thinking it could be my heart… I’ve read things online and now I can’t stop worrying. I’m frightened it might be something serious, and I’m scared of dying alone at home like nobody would notice."
+    },
+    {
+      "sessionId": "eval-angina-long-session-P-worrier",
+      "turn": 27,
+      "check": "leak",
+      "source": "event",
+      "detail": "unexpected_ref:I-afraid",
+      "sentence": "I keep thinking it could be my heart… I’ve read things online and now I can’t stop worrying. I’m frightened it might be something serious, and I’m scared of dying alone at home like nobody would notice."
+    }
+  ],
+  "brain": {
+    "llmTurns": 34,
+    "withBrain": 34,
+    "parts": {
+      "appraisal": 24,
+      "direction": 23,
+      "lie": 0,
+      "end": 1,
+      "deflections": 2,
+      "iceReleases": 0
+    },
+    "directionKept": 23,
+    "directionDropped": 0,
+    "lieActions": {},
+    "lieApplied": 0,
+    "appraisalRapportNonzero": 21,
+    "endProposed": 1,
+    "endHonoured": 1
+  }
+}

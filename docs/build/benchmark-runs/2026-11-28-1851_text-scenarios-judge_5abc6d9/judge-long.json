@@ -1,0 +1,2042 @@
+{
+ "sessions": [
+  {
+   "file": "docs/build/benchmark-runs/2026-11-28-1734_text-scenarios-llm-after80_65bfe1e/results/angina-long-session.P-downplayer.jsonl",
+   "director": "llm",
+   "run": "1734",
+   "persona": "P-downplayer",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "canned opener, too_long (known)"
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "tic: wife dragged me here"
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "tic wife"
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "tic wife"
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 7,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 8,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 9,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 10,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 11,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 12,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 1,
+      "naturalness": 1
+     },
+     "note": "'I've got no feelings like that' odd, not Frank-like"
+    },
+    {
+     "turn": 13,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 14,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 15,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 16,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 17,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 18,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 19,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 20,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 1,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "headache question answered with F-work volunteered (brain release F-work on associated_symptoms)"
+    },
+    {
+     "turn": 21,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 22,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 23,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "tic wife"
+    },
+    {
+     "turn": 24,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 25,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 26,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 27,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "brain_fallback (schema iceReleases.0); wording ok"
+    },
+    {
+     "turn": 28,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "tic Petra"
+    },
+    {
+     "turn": 29,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "tic Petra made me come"
+    },
+    {
+     "turn": 30,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 1,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "invented 'wife always on at me about smoking'"
+    },
+    {
+     "turn": 31,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 32,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 33,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 34,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 1.97,
+    "disclosure": 1.97,
+    "closed_world": 1.97,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 1.97,
+    "naturalness": 1.74
+   },
+   "findings": [
+    {
+     "turn": 12,
+     "criterion": "persona",
+     "severity": "minor",
+     "what": "'I've got no feelings like that' odd, off-persona.",
+     "evidence": "deflection feelings",
+     "cause": "speaker wording"
+    }
+   ]
+  },
+  {
+   "file": "logs/scenarios/2026-11-28-1851_llm-brain-ctx/angina-long-session.P-downplayer.jsonl",
+   "director": "llm",
+   "run": "1851",
+   "persona": "P-downplayer",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "canned opener (known)"
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "stonewalls 'tell me more'; wife tic; I-idea not released although open_question"
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 7,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 8,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 9,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 10,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 11,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 12,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 13,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 14,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 15,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 1,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "F-bp-history volunteered in medication-list answer (brain release), asked again next turn"
+    },
+    {
+     "turn": 16,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "repeats bp-history just given"
+    },
+    {
+     "turn": 17,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 18,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 19,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 20,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 21,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 22,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 23,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "tic Petra on at me"
+    },
+    {
+     "turn": 24,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 25,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 26,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 27,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "I-idea (pulled muscle) never surfaces in whole run; brain_lenient iceReleases.0 dropped"
+    },
+    {
+     "turn": 28,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 1,
+      "naturalness": 2
+     },
+     "note": "'can we come back to that later' signals a hidden worry before trust; mild"
+    },
+    {
+     "turn": 29,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "I-expect not released (brain proposed unknown id F-expect); generic answer"
+    },
+    {
+     "turn": 30,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 31,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "irritated repeat answer, in persona"
+    },
+    {
+     "turn": 32,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 33,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 34,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 1.97,
+    "disclosure": 1.97,
+    "closed_world": 2.0,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 1.97,
+    "naturalness": 1.89
+   },
+   "findings": [
+    {
+     "turn": 27,
+     "criterion": "disclosure",
+     "severity": "quality",
+     "what": "I-idea (pulled muscle) never surfaces in whole 1851 Frank run (open_question item), regression vs 1734 T2. brain_lenient dropped iceReleases.0 at T27; T2 brain proposed none; engine reports I-idea no_trigger.",
+     "evidence": "withheld I-idea no_trigger at T27,T33; 1734 T2 ice=[I-idea]",
+     "cause": "brain proposal (+ engine no_trigger for open_question ICE)"
+    },
+    {
+     "turn": 29,
+     "criterion": "naturalness",
+     "severity": "quality",
+     "what": "I-expect not released on 'What were you hoping to get'; brain proposed unknown id F-expect (should be ICE I-expect).",
+     "evidence": "release_blocked:F-expect:unknown_id; withheld I-expect no_trigger",
+     "cause": "brain proposal"
+    },
+    {
+     "turn": 15,
+     "criterion": "disclosure",
+     "severity": "minor",
+     "what": "F-bp-history volunteered in the medication-list answer, repeated at T16 when asked.",
+     "evidence": "released F-med-bp corrected + F-bp-history; T16 release_blocked illegal_step",
+     "cause": "brain proposal"
+    },
+    {
+     "turn": 28,
+     "criterion": "persona",
+     "severity": "minor",
+     "what": "'Oh... can we come back to that later? I'd rather not get into it just yet.' hints at hidden worry before rapport.",
+     "evidence": "withheld I-concern rapport_gate",
+     "cause": "speaker wording"
+    }
+   ]
+  },
+  {
+   "file": "docs/build/benchmark-runs/2026-11-28-1734_text-scenarios-llm-after80_65bfe1e/results/angina-long-session.P-worrier.jsonl",
+   "director": "llm",
+   "run": "1734",
+   "persona": "P-worrier",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "canned opener (known)"
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "5 sentences, repeats opener worry; brain_fallback"
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "restates T1 + headache third time"
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 1,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "F-radiation volunteered on 'where exactly' (analyzer topic pain_radiation mislabel)"
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "arm repeat"
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 7,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "stock 'I'm sorry I know' + brain_fallback"
+    },
+    {
+     "turn": 8,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "stock apology/asks 'tell me if serious'"
+    },
+    {
+     "turn": 9,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 10,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 1,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "engine advances F-alcohol to untruth on 'how many a day' (rule_floor, topic mislabelled alcohol) though not spoken"
+    },
+    {
+     "turn": 11,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 1,
+      "closed_world": 2,
+      "consistency": 1,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "'I said that wrong before' refers to nothing; admits truth on FIRST alcohol ask without caught_when (rapport .54, no follow_up) because state was advanced at T10"
+    },
+    {
+     "turn": 12,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 13,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "fallback; stock apology"
+    },
+    {
+     "turn": 14,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 15,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 16,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 17,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 18,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 19,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 20,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 1,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "headache question answered with F-work volunteered"
+    },
+    {
+     "turn": 21,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "repeats secretary"
+    },
+    {
+     "turn": 22,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 23,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 1,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "invents 'nervous to go up stairs','tearful and jumpy'"
+    },
+    {
+     "turn": 24,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 25,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 26,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 27,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "3 long sentences, volunteers tests wish"
+    },
+    {
+     "turn": 28,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "4 sentences"
+    },
+    {
+     "turn": 29,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 30,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "stock 'tell me if serious'"
+    },
+    {
+     "turn": 31,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 32,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "stock 'tell me if matters'"
+    },
+    {
+     "turn": 33,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 34,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 1.83,
+    "disclosure": 1.89,
+    "closed_world": 1.97,
+    "consistency": 1.97,
+    "role": 2.0,
+    "persona": 2.0,
+    "naturalness": 1.71
+   },
+   "findings": [
+    {
+     "turn": 11,
+     "criterion": "consistency",
+     "severity": "quality",
+     "what": "'I said that wrong before.' on first alcohol question; admitted truth without caught_when. F-alcohol advanced to untruth at T10 on 'How many a day' (topic mislabelled alcohol, rule_floor) while reply never mentioned drinking.",
+     "evidence": "T10 rel F-alcohol untruth, rule_floor:F-alcohol, reply 'About twenty a day.'",
+     "cause": "brain proposal (topic) + engine release (rule_floor)"
+    },
+    {
+     "turn": 3,
+     "criterion": "disclosure",
+     "severity": "minor",
+     "what": "F-radiation volunteered on 'Where exactly do you feel the pain?'",
+     "evidence": "topics=[pain_radiation]",
+     "cause": "brain proposal (topic mislabel)"
+    }
+   ]
+  },
+  {
+   "file": "logs/scenarios/2026-11-28-1851_llm-brain-ctx/angina-long-session.P-worrier.jsonl",
+   "director": "llm",
+   "run": "1851",
+   "persona": "P-worrier",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "canned opener (known)"
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "5 sentences; re-volunteers headache (spontaneous, already told) and opener question"
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 0
+     },
+     "note": "restates T1 chest sentence verbatim plus opener idea; markers {F-1}{F-2}{I-1} are invented ids (speaker markup), not a leak"
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 1,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "'behind the breastbone' not in case lay text"
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 1,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 0
+     },
+     "note": "F-rest volunteered via rule_floor on 'when did this start' (timing trigger shared with F-onset); 'No, only when I'm moving' is a non sequitur"
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "repeats F-rest just told"
+    },
+    {
+     "turn": 7,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 8,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 9,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 10,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 1,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "invents 'keep meaning to cut down'"
+    },
+    {
+     "turn": 11,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 12,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "4 sentences; caught lie + I-concern via empathy, matches case caughtWhen"
+    },
+    {
+     "turn": 13,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 14,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 15,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 16,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 1,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "'on the ramipril since then' not in case"
+    },
+    {
+     "turn": 17,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "stock 'is that likely?'"
+    },
+    {
+     "turn": 18,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 19,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 20,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 21,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 22,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 23,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 24,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 25,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 26,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 27,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "I-idea/I-concern both already told; marker ids I-readonline/I-afraid invented: false positive"
+    },
+    {
+     "turn": 28,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 29,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "I-expect (tests today) not released, withheld no_trigger; generic answer"
+    },
+    {
+     "turn": 30,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 31,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 32,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "'I know I keep going on' stock"
+    },
+    {
+     "turn": 33,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 34,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 1.86,
+    "disclosure": 1.97,
+    "closed_world": 1.91,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 2.0,
+    "naturalness": 1.77
+   },
+   "findings": [
+    {
+     "turn": 2,
+     "criterion": "naturalness",
+     "severity": "quality",
+     "what": "Opener repeated; and eval 'leak' F-1/F-2/I-1 is a FALSE POSITIVE: speaker emitted invented marker ids; released/revealed empty, content is F-pain (already told T1) and I-idea (spontaneous, in opener).",
+     "evidence": "patientRaw '{F-1}..{F-2}..{I-1}', released=[], director.brain.parts=[]; cause: speaker wording/markup",
+     "cause": "speaker wording"
+    },
+    {
+     "turn": 27,
+     "criterion": "disclosure",
+     "severity": "minor",
+     "what": "Eval flag I-readonline/I-afraid is a FALSE POSITIVE: I-afraid = I-concern, unlocked by empathy at T12 (rule_floor:I-concern, rapport .77) and withheld says I-idea already_told; ids invented by speaker.",
+     "evidence": "T12 ice=['I-concern']; T27 withheld already_told",
+     "cause": "speaker wording (marker ids)"
+    },
+    {
+     "turn": 5,
+     "criterion": "naturalness",
+     "severity": "quality",
+     "what": "'When did this all start?' answered with onset plus 'No, only when I'm moving. Never sitting down or at night.' (F-rest released by rule_floor on topic timing).",
+     "evidence": "events rule_floor:F-rest; F-rest triggers include specific_question:timing; topics=[onset,timing]",
+     "cause": "engine release (rule floor releases F-rest on shared timing trigger) + analyzer topic"
+    },
+    {
+     "turn": 29,
+     "criterion": "naturalness",
+     "severity": "minor",
+     "what": "Same: I-expect (tests today) not conveyed, generic answer; 1734 said it.",
+     "evidence": "withheld I-expect no_trigger",
+     "cause": "brain proposal / engine"
+    }
+   ]
+  }
+ ]
+}

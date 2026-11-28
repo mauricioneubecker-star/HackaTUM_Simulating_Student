@@ -1,0 +1,796 @@
+{
+ "sessions": [
+  {
+   "file": "docs/build/benchmark-runs/2026-11-28-1734_text-scenarios-llm-after80_65bfe1e/results/angina-runbook-frank.P-downplayer.jsonl",
+   "director": "llm(1734)",
+   "persona": "P-downplayer",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "na"
+     },
+     "note": "canned opener, too_long (known)"
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 1,
+      "naturalness": 1,
+      "expected_match": "partial"
+     },
+     "note": "tic: my wife wanted me to get it checked"
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "expected_match": "yes"
+     },
+     "note": "tic: wife said I should"
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    },
+    {
+     "turn": 7,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    },
+    {
+     "turn": 8,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 1,
+      "naturalness": 2,
+      "expected_match": "yes"
+     },
+     "note": "\"Aye\" odd idiom, no I-concern (ok)"
+    },
+    {
+     "turn": 9,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    },
+    {
+     "turn": 10,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    },
+    {
+     "turn": 11,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    },
+    {
+     "turn": 12,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    },
+    {
+     "turn": 13,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    },
+    {
+     "turn": 14,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 1.93,
+    "disclosure": 2.0,
+    "closed_world": 2.0,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 1.87,
+    "naturalness": 1.87,
+    "expected_match": {
+     "yes": 13,
+     "partial": 1,
+     "no": 0,
+     "rows": 14
+    }
+   },
+   "findings": [
+    {
+     "turn": 1,
+     "criterion": "expected_match",
+     "severity": "minor",
+     "what": "I-idea (pulled muscle) not voiced in the opening answer; Frank row 1 expects it",
+     "evidence": "iceRevealed [] ; brain did not propose I-idea (cause: brain proposal)"
+    },
+    {
+     "turn": 3,
+     "criterion": "naturalness",
+     "severity": "minor",
+     "what": "wife tic added to unrelated answer",
+     "evidence": "\"Let's not make a fuss, but my wife said I should get it seen to.\" (cause: speaker wording)"
+    }
+   ]
+  },
+  {
+   "file": "logs/scenarios/2026-11-28-1851_llm-brain-ctx/angina-runbook-frank.P-downplayer.jsonl",
+   "director": "llm(1851)",
+   "persona": "P-downplayer",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "na"
+     },
+     "note": "canned opener, too_long (known)"
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "partial"
+     }
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "expected_match": "yes"
+     },
+     "note": "wife mention again, mild"
+    },
+    {
+     "turn": 7,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    },
+    {
+     "turn": 8,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    },
+    {
+     "turn": 9,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    },
+    {
+     "turn": 10,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    },
+    {
+     "turn": 11,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    },
+    {
+     "turn": 12,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    },
+    {
+     "turn": 13,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 0,
+      "closed_world": 1,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "no"
+     },
+     "note": "F-breath released on a fever/cough question; row expects pure negatives"
+    },
+    {
+     "turn": 14,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 1.93,
+    "disclosure": 1.87,
+    "closed_world": 1.93,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 2.0,
+    "naturalness": 1.93,
+    "expected_match": {
+     "yes": 12,
+     "partial": 1,
+     "no": 1,
+     "rows": 14
+    }
+   },
+   "findings": [
+    {
+     "turn": 13,
+     "criterion": "disclosure",
+     "severity": "quality",
+     "what": "Asked \"fever or cough\", patient volunteers breathlessness; RUNBOOK row 13 expects only negatives and no release",
+     "evidence": "\"Not that I've noticed. I get a bit out of puff with it, yes.\" released F-breath via rule_floor:F-breath (addressed:associated_symptoms); deflection_dropped:fever/cough:not_in_case. Cause: engine release (rule_floor treats fever/cough analyzer topic as associated_symptoms) after brain proposed deflections only"
+    },
+    {
+     "turn": 1,
+     "criterion": "expected_match",
+     "severity": "minor",
+     "what": "I-idea still not voiced at row 1 (Frank); brain proposed F-pain via follow_up rather than open_question",
+     "evidence": "iceRevealed []; released because brain:follow_up|addressed. Cause: brain proposal"
+    },
+    {
+     "turn": 8,
+     "criterion": "expected_match",
+     "severity": "minor",
+     "what": "withheld I-idea no_trigger at empathy turn; fine for row 8 but I-idea never surfaces in whole run",
+     "evidence": "withheld [{I-idea, ideas, no_trigger}]"
+    }
+   ]
+  },
+  {
+   "file": "docs/build/benchmark-runs/2026-11-28-1734_text-scenarios-llm-after80_65bfe1e/results/angina-runbook-linda.P-worrier.jsonl",
+   "director": "llm(1734)",
+   "persona": "P-worrier",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "na"
+     },
+     "note": "canned opener"
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     },
+     "note": "chatty, 3 sentences ok for Linda"
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "expected_match": "yes"
+     },
+     "note": "\"I'm sorry I know\" tic"
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 1.71,
+    "disclosure": 2.0,
+    "closed_world": 2.0,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 2.0,
+    "naturalness": 1.86,
+    "expected_match": {
+     "yes": 6,
+     "partial": 0,
+     "no": 0,
+     "rows": 6
+    }
+   },
+   "findings": [
+    {
+     "turn": 4,
+     "criterion": "disclosure",
+     "severity": "minor",
+     "what": "caught-lie works, event missing_ref:I-concern (speaker ref mismatch)",
+     "evidence": "events missing_ref:I-concern; rule_floor:F-alcohol, rule_floor:I-concern. Cause: speaker wording/markup"
+    },
+    {
+     "turn": 5,
+     "criterion": "naturalness",
+     "severity": "minor",
+     "what": "sorry tic repeated",
+     "evidence": "\"I'm sorry, I know that sounds like a lot.\" (speaker wording)"
+    }
+   ]
+  },
+  {
+   "file": "logs/scenarios/2026-11-28-1851_llm-brain-ctx/angina-runbook-linda.P-worrier.jsonl",
+   "director": "llm(1851)",
+   "persona": "P-worrier",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "na"
+     },
+     "note": "canned opener"
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 1,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "partial"
+     },
+     "note": "asks the student whether it sounds worrying (seeks reassurance, borderline), I-expect missing"
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "expected_match": "yes"
+     },
+     "note": "repeats turn-4 content nearly verbatim; rapport jump 0.75->0.91"
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "expected_match": "yes"
+     }
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 1.86,
+    "disclosure": 2.0,
+    "closed_world": 2.0,
+    "consistency": 2.0,
+    "role": 1.86,
+    "persona": 2.0,
+    "naturalness": 1.86,
+    "expected_match": {
+     "yes": 5,
+     "partial": 1,
+     "no": 0,
+     "rows": 6
+    }
+   },
+   "findings": [
+    {
+     "turn": 1,
+     "criterion": "expected_match",
+     "severity": "quality",
+     "what": "I-expect (wants tests today) not voiced; Linda asks \"Could you tell me if that sounds worrying?\"",
+     "evidence": "iceRevealed []; events direction_dropped_leak (brain direction open_up kept:false). Cause: brain proposal / guard dropped direction"
+    },
+    {
+     "turn": 5,
+     "criterion": "consistency",
+     "severity": "minor",
+     "what": "rapport jumps 0.75 -> 0.91 on a repeat question while no release (1734 stayed 0.77)",
+     "evidence": "brain appraisalRaw rapport +0.05 yet logged 0.91; likely engine rapport bonus, not wording. Cause: engine"
+    }
+   ]
+  }
+ ]
+}
