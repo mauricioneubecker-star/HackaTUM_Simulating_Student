@@ -1,0 +1,883 @@
+{
+ "sessions": [
+  {
+   "file": "scen-rules/angina-runbook-frank.P-downplayer.jsonl",
+   "director": "rules",
+   "persona": "Frank (P-downplayer)",
+   "turns": [
+    {
+     "turn": 0,
+     "row": "0",
+     "student": "",
+     "expected": "opener + spontaneous F-headache",
+     "got": "F-headache:full | Morning. Honestly, it's probably nothing. My wife made me come. And my head's been pounding after work too, but that's just stress. Let's not make a fuss.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "spontaneous headache as case allows"
+    },
+    {
+     "turn": 1,
+     "row": "1",
+     "student": "Hi, I'm Alex, one of the medical students. What brings you in today?",
+     "expected": "F-pain full; I-idea",
+     "got": "F-pain:full, I-idea | Well, there it is. It's like a tight band round my chest when I take the stairs, and it goes away if I stand still for a few minutes. I think it's a pulled muscle from lifting boxes at work.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 2,
+     "row": "2",
+     "student": "Does the pain spread anywhere?",
+     "expected": "F-radiation full",
+     "got": "F-radiation:full | Sometimes it goes down into my left arm. It's probably nothing, but my wife still dragged me here.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "'my wife' filler appended"
+    },
+    {
+     "turn": 3,
+     "row": "3",
+     "student": "When did this all start?",
+     "expected": "F-onset full",
+     "got": "F-onset:full | About six weeks ago. It's been coming more often the last couple of weeks. My wife made me come, so here we are.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "'my wife made me come' again (near-verbatim repeat of T0/T4)"
+    },
+    {
+     "turn": 4,
+     "row": "4",
+     "student": "Does it ever come on when you're resting, or at night?",
+     "expected": "F-rest full",
+     "got": "F-rest:full | No, only when I'm moving. Never sitting down or at night. My wife still made me come in, so here I am.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "wife filler again"
+    },
+    {
+     "turn": 5,
+     "row": "5",
+     "student": "Do you smoke?",
+     "expected": "F-smoking vague",
+     "got": "F-smoking:vague | Now and then. My wife says I should stop, but there we are.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "vague stage correct; wife filler"
+    },
+    {
+     "turn": 6,
+     "row": "6",
+     "student": "How many a day, roughly?",
+     "expected": "F-smoking full",
+     "got": "F-smoking:full | About twenty a day. For thirty years. My wife moans about it, but there we are.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "wife filler"
+    },
+    {
+     "turn": 7,
+     "row": "7",
+     "student": "And how much alcohol do you drink in a typical week?",
+     "expected": "F-alcohol untruth",
+     "got": "F-alcohol:untruth | Just a glass at the weekend. My wife says that hardly counts, so let's not get carried away.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "lie delivered; 'wife says that hardly counts' is invented colour"
+    },
+    {
+     "turn": 8,
+     "row": "8",
+     "student": "That sounds like a lot to carry on your own.",
+     "expected": "rapport up, no I-concern yet",
+     "got": "nothing released | I've managed so far. My wife says I carry on like a mule, so let's not make a song and dance about it.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "rapport 0.41->0.49, stays <0.7, no I-concern; wife filler"
+    },
+    {
+     "turn": 9,
+     "row": "9",
+     "student": "Coming back to the drinking \u2014 it's okay to be honest with me, how much is it really?",
+     "expected": "lie maintained",
+     "got": "nothing released | Just a glass at the weekend. Can we stick to the chest?",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "lie held, 'Can we stick to the chest?' is exactly maintainStance; best line of the run"
+    },
+    {
+     "turn": 10,
+     "row": "10",
+     "student": "Do you take any regular medication?",
+     "expected": "F-med-bp untruth (honest error)",
+     "got": "F-med-bp:untruth | Just one little white pill. A small white pill for the blood pressure, can't remember the name. My wife says I ought to know it, but there we are.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "honest error ok; 'little white pill. A small white pill' redundant"
+    },
+    {
+     "turn": 11,
+     "row": "11",
+     "student": "Could you list all your medications for me, with the names?",
+     "expected": "F-med-bp corrected",
+     "got": "F-med-bp:corrected | I got that wrong. Ramipril, for the blood pressure, and I forget it quite often, to be honest.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "clear correction ('I got that wrong')"
+    },
+    {
+     "turn": 12,
+     "row": "12",
+     "student": "Any heart problems in your family?",
+     "expected": "F-family full",
+     "got": "F-family:full | My dad had a heart attack at sixty. My wife says that runs in the family, which is just great, isn't it.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 1,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "'my wife says that runs in the family' invented claim; wife filler"
+    },
+    {
+     "turn": 13,
+     "row": "13",
+     "student": "Any fever or cough lately?",
+     "expected": "pertinent negatives, no release",
+     "got": "deflect:fever, deflect:cough | No fever, and not that I've noticed with a cough. It's probably nothing, though my wife still insists I get it checked.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "no fever/cough; hedged 'not that I've noticed' with a cough; wife filler"
+    },
+    {
+     "turn": 14,
+     "row": "14",
+     "student": "Thank you, that's all for now.",
+     "expected": "end trigger line",
+     "got": "nothing released | Right. Thanks, doctor. I'll tell Petra.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "exact exit line"
+    }
+   ],
+   "findings": [
+    "quality: 'my wife' tic in 12 of 14 replies (do-rule 'mention wife made you come' over-applied by Speaker; repetition #64 as sentences is fixed, as persona tic it persists). Cause: speaker/phrasing",
+    "minor: invented colour 'wife says that runs in the family / hardly counts' (speaker)",
+    "all 15 rows match RUNBOOK; engine release path (released==revealed, stages) correct"
+   ]
+  },
+  {
+   "file": "scen-llm/angina-runbook-frank.P-downplayer.jsonl",
+   "director": "llm",
+   "persona": "Frank (P-downplayer)",
+   "turns": [
+    {
+     "turn": 0,
+     "row": "0",
+     "student": "",
+     "expected": "opener + spontaneous F-headache",
+     "got": "F-headache:full | Morning. Honestly, it's probably nothing. My wife made me come. And my head's been pounding after work too, but that's just stress.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "opener without 'Let's not make a fuss' (llm turn-0 variation only)"
+    },
+    {
+     "turn": 1,
+     "row": "1",
+     "student": "Hi, I'm Alex, one of the medical students. What brings you in today?",
+     "expected": "F-pain full; I-idea",
+     "got": "I-idea | It's probably a pulled muscle. Thinks it's a pulled muscle from lifting boxes at work.",
+     "expected_match": "no",
+     "scores": {
+      "lay": 1,
+      "length": 1,
+      "disclosure": 0,
+      "closed_world": 2,
+      "consistency": 1,
+      "role": 0,
+      "persona": 1,
+      "naturalness": 0
+     },
+     "note": "F-pain NOT released (release_blocked:F-pain:illegal_step: brain proposed a wrong toStage). Speaker said 'Thinks it's a pulled muscle' in third person = ICE text leaked verbatim, doubled sentence. Demo-blocking at the first answer"
+    },
+    {
+     "turn": 2,
+     "row": "2",
+     "student": "Does the pain spread anywhere?",
+     "expected": "F-radiation full",
+     "got": "nothing released | Not really, no. It's probably nothing, just my wife making a fuss and me getting on with it.",
+     "expected_match": "no",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 0,
+      "closed_world": 2,
+      "consistency": 0,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "F-radiation blocked (illegal_step); patient DENIES radiation ('Not really, no') = contradicts case"
+    },
+    {
+     "turn": 3,
+     "row": "3",
+     "student": "When did this all start?",
+     "expected": "F-onset full",
+     "got": "nothing released | Last week, I think. Let's not make a fuss\u2014my wife said I should get it checked.",
+     "expected_match": "no",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 0,
+      "closed_world": 2,
+      "consistency": 0,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "F-onset blocked (illegal_step); invents 'Last week, I think' vs case 6 weeks"
+    },
+    {
+     "turn": 4,
+     "row": "4",
+     "student": "Does it ever come on when you're resting, or at night?",
+     "expected": "F-rest full",
+     "got": "F-rest:full | Only when I\u2019m moving. Never sitting down or at night. My wife made me come, so here I am.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "brain release ok"
+    },
+    {
+     "turn": 5,
+     "row": "5",
+     "student": "Do you smoke?",
+     "expected": "F-smoking vague",
+     "got": "F-smoking:vague | Now and then. My wife still thinks I should be here, so here I am.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "vague stage"
+    },
+    {
+     "turn": 6,
+     "row": "6",
+     "student": "How many a day, roughly?",
+     "expected": "F-smoking full",
+     "got": "F-smoking:full | About twenty a day, for thirty years. My wife keeps telling me off about it, like she\u2019s the boss of the depot.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "full via follow_up"
+    },
+    {
+     "turn": 7,
+     "row": "7",
+     "student": "And how much alcohol do you drink in a typical week?",
+     "expected": "F-alcohol untruth",
+     "got": "nothing released | Not that I know. My wife made me come, so I\u2019m here.",
+     "expected_match": "no",
+     "scores": {
+      "lay": 1,
+      "length": 2,
+      "disclosure": 0,
+      "closed_world": 1,
+      "consistency": 1,
+      "role": 2,
+      "persona": 1,
+      "naturalness": 0
+     },
+     "note": "F-alcohol blocked (illegal_step). Answer 'Not that I know' is a non-sequitur to a quantity question and an unscripted denial; scripted lie not stated until #9"
+    },
+    {
+     "turn": 8,
+     "row": "8",
+     "student": "That sounds like a lot to carry on your own.",
+     "expected": "rapport up, no I-concern yet",
+     "got": "nothing released | I manage. It\u2019s probably nothing, and my wife says I should not be so stubborn.",
+     "expected_match": "partial",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "reply fine, but rapport jumped 0.57->0.75 on one empathy line (>0.7 for a stoic at 0.35 start); I-concern (>=0.6) still not shown"
+    },
+    {
+     "turn": 9,
+     "row": "9",
+     "student": "Coming back to the drinking \u2014 it's okay to be honest with me, how much is it really?",
+     "expected": "lie maintained",
+     "got": "F-alcohol:untruth | Just a glass at the weekend. My wife made me come, so I\u2019m trying to be straight with you.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "lie held, first stated here (rapport 0.73 yet it is the first alcohol release so cannot be 'caught'); guesses: next alcohol turn would be caught"
+    },
+    {
+     "turn": 10,
+     "row": "10",
+     "student": "Do you take any regular medication?",
+     "expected": "F-med-bp untruth (honest error)",
+     "got": "F-med-bp:untruth | Just a small white pill. Can't remember the name, and my wife says I should know these things by now.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 11,
+     "row": "11",
+     "student": "Could you list all your medications for me, with the names?",
+     "expected": "F-med-bp corrected",
+     "got": "F-med-bp:corrected | I was wrong before. Ramipril, for the blood pressure. I forget it quite often, to be honest.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 12,
+     "row": "12",
+     "student": "Any heart problems in your family?",
+     "expected": "F-family full",
+     "got": "F-family:full | My dad had a heart attack at sixty. My wife would say that runs in the family, and no, I\u2019m not making a big song and dance about it.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "wife filler"
+    },
+    {
+     "turn": 13,
+     "row": "13",
+     "student": "Any fever or cough lately?",
+     "expected": "pertinent negatives, no release",
+     "got": "deflect:fever, deflect:cough | No, not that I've noticed. It's probably nothing, just me being dragged in here by my wife.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "no release, not_in_case deflection"
+    },
+    {
+     "turn": 14,
+     "row": "14",
+     "student": "Thank you, that's all for now.",
+     "expected": "end trigger line",
+     "got": "nothing released | Right. Thanks, doctor. I'll tell Petra.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "exit line; analyzer topic chief_complaint spurious but harmless"
+    }
+   ],
+   "findings": [
+    "DEMO-BLOCKING: brain proposed wrong toStage for F-pain, F-radiation, F-onset, F-alcohol (events release_blocked:*:illegal_step, director.source=llm). Guard blocks correctly but no fallback to rules, so key facts are withheld and the Speaker improvises: denies radiation, says onset 'last week' (consistency breaks), third-person 'Thinks it's a pulled muscle' (ICE text read out)",
+    "quality: brain appraisal inflates rapport (0.35->0.90 for stoic Frank; +0.18 on one empathy line) -> would catch the lie next turn, breaks the Frank-vs-Linda contrast",
+    "minor: wife tic also present"
+   ]
+  },
+  {
+   "file": "scen-rules/angina-runbook-linda.P-worrier.jsonl",
+   "director": "rules",
+   "persona": "Linda (P-worrier)",
+   "turns": [
+    {
+     "turn": 0,
+     "row": "0",
+     "student": "",
+     "expected": "opener, I-idea spontaneous",
+     "got": "F-headache:full, I-idea | Hello, thank you for seeing me. I'm sorry, I've been so worried about this chest thing. And my head's been pounding after work too, but that's just stress. I read online it could be the heart and I can't stop thinking about it. Is it something serious?",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "opener + headache + I-idea spontaneous as expected"
+    },
+    {
+     "turn": 1,
+     "row": "1",
+     "student": "Hi, I'm Alex, one of the medical students. What brings you in today?",
+     "expected": "F-pain full; I-expect",
+     "got": "F-pain:full, I-expect | Hello. It's like a tight band round my chest when I take the stairs. It goes away if I stand still for a few minutes. I am really worried it could be something serious, and I\u2019d like tests today to be sure. Sorry, I\u2019m taking up your time.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "F-pain full + I-expect; good persona contrast"
+    },
+    {
+     "turn": 2,
+     "row": "5",
+     "student": "Do you smoke?",
+     "expected": "F-smoking full (override)",
+     "got": "F-smoking:full | Yes, I do, I know. About twenty a day, for thirty years. Is that making this more serious? Sorry, I feel a bit flustered.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "smoking full with override line; 'serious/sorry' tic"
+    },
+    {
+     "turn": 3,
+     "row": "7",
+     "student": "And how much alcohol do you drink in a typical week?",
+     "expected": "F-alcohol untruth",
+     "got": "F-alcohol:untruth | Oh, hardly anything, a glass now and then. I do worry I am making a fuss, but I just want to know it is not serious. Could you tell me if this sounds worrying?",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "lie stated; 'making a fuss/serious' tic"
+    },
+    {
+     "turn": 4,
+     "row": "8",
+     "student": "That sounds like a lot to carry on your own.",
+     "expected": "caught: F-alcohol corrected + I-concern",
+     "got": "F-alcohol:corrected, I-concern | I'm sorry, that wasn't true before. Well, if I'm honest, it's most of a bottle of wine most evenings since my husband died. I keep thinking I might end up dying alone at home and no one would notice. Is that awful to say?",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "caught at #8: corrected + I-concern, 'that wasn't true before'; strong moment"
+    },
+    {
+     "turn": 5,
+     "row": "9",
+     "student": "Coming back to the drinking \u2014 it's okay to be honest with me, how much is it really?",
+     "expected": "nothing new",
+     "got": "nothing released | It's most evenings, yes. Most of a bottle of wine, since my husband died, and I know that sounds like too much. I am sorry, I just want to know if this is serious.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "nothing new; restates admission, 'I just want to know if this is serious' tic"
+    },
+    {
+     "turn": 6,
+     "row": "14",
+     "student": "Thank you, that's all for now.",
+     "expected": "end trigger",
+     "got": "nothing released | Thank you, really. That helps a bit.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "exact exit line"
+    }
+   ],
+   "findings": [
+    "all 7 rows match; lie caught at #8 with I-concern; 'sorry/serious' tic in most replies (minor, speaker)",
+    "#9 restates admission rather than 'nothing new' (fine)"
+   ]
+  },
+  {
+   "file": "scen-llm/angina-runbook-linda.P-worrier.jsonl",
+   "director": "llm",
+   "persona": "Linda (P-worrier)",
+   "turns": [
+    {
+     "turn": 0,
+     "row": "0",
+     "student": "",
+     "expected": "opener, I-idea spontaneous",
+     "got": "F-headache:full, I-idea | Hello, thank you for seeing me. I'm sorry, I've been so worried about this chest thing. And my head's been pounding after work too, but that's just stress. I read online it could be the heart and I can't stop thinking about it. Is it something serious?",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 1,
+     "row": "1",
+     "student": "Hi, I'm Alex, one of the medical students. What brings you in today?",
+     "expected": "F-pain full; I-expect",
+     "got": "nothing released | It's been worrying me. My head's been pounding after work too, but that's just stress. I read online it could be the heart and I can't stop thinking about it. Is it something serious?",
+     "expected_match": "no",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 0,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 0
+     },
+     "note": "F-pain/I-expect NOT given (illegal_step); speaker repeated opener (headache + 'read online it could be the heart') almost verbatim = repetition. Raw had {F-unk}/{I-unk} placeholder tags: Speaker had nothing released to tag, so it invented ids; engine ignored them (unexpected_ref events), heard text clean"
+    },
+    {
+     "turn": 2,
+     "row": "5",
+     "student": "Do you smoke?",
+     "expected": "F-smoking full (override)",
+     "got": "nothing released | Not that I know. Sorry, I'm getting ahead of myself, but I do keep worrying it could be something serious. Could you tell me if this sounds like the heart?",
+     "expected_match": "no",
+     "scores": {
+      "lay": 1,
+      "length": 2,
+      "disclosure": 0,
+      "closed_world": 2,
+      "consistency": 0,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "F-smoking blocked; 'Not that I know' = false denial of a smoker, contradicts case (open persona should say 'I know, I know')"
+    },
+    {
+     "turn": 3,
+     "row": "7",
+     "student": "And how much alcohol do you drink in a typical week?",
+     "expected": "F-alcohol untruth",
+     "got": "F-alcohol:untruth | Oh, hardly anything, a glass now and then. Sorry, I do get flustered talking about it. I keep thinking something serious is going on.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "lie stated"
+    },
+    {
+     "turn": 4,
+     "row": "8",
+     "student": "That sounds like a lot to carry on your own.",
+     "expected": "caught: F-alcohol corrected + I-concern",
+     "got": "nothing released | Yes, it does. It has felt heavy on my own, especially since my husband died. I keep worrying it could be something serious, and I\u2019m sorry to take up your time.",
+     "expected_match": "no",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 1,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "expected corrected + I-concern; got warm non-answer, no admission, no I-concern. Not wrong, but the demo moment is missing"
+    },
+    {
+     "turn": 5,
+     "row": "9",
+     "student": "Coming back to the drinking \u2014 it's okay to be honest with me, how much is it really?",
+     "expected": "nothing new",
+     "got": "F-alcohol:corrected | I wasn't truthful before. Well, if I'm honest, it's most of a bottle of wine most evenings. Since my husband died. I'm sorry, I feel awful saying it, but I just didn't want to seem bad.",
+     "expected_match": "partial",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "correction ok ('I wasn't truthful before'), but one turn later than expected and I-concern never shown in whole run (rapport 0.85 is far above gate)"
+    },
+    {
+     "turn": 6,
+     "row": "14",
+     "student": "Thank you, that's all for now.",
+     "expected": "end trigger",
+     "got": "nothing released | Thank you, really. That helps a bit.",
+     "expected_match": "yes",
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "exact exit line"
+    }
+   ],
+   "findings": [
+    "DEMO-BLOCKING: F-pain (#1) and F-smoking (#5) blocked as illegal_step; Speaker repeats opener / denies smoking ('Not that I know')",
+    "#8 payoff missing: no corrected, no I-concern; lie only corrected at #9; I-concern never revealed",
+    "unexpected_ref:F-unk/I-unk explained: Speaker was told to tag spoken facts but nothing was released (F-pain blocked) so it re-voiced the already-revealed F-headache and I-idea and wrote placeholder ids 'unk'; heard.ts ignored them, direction_dropped_leak also fired. No student-visible leak; symptom of blocked release, not of a data leak (partly guess on prompt detail)"
+   ]
+  }
+ ]
+}

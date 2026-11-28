@@ -1,0 +1,2132 @@
+{
+ "sessions": [
+  {
+   "file": "scen-rules/angina-long-session.P-downplayer.jsonl",
+   "director": "rules",
+   "persona": "P-downplayer",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: example phrase 'Let's not make a fuss'"
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: example phrase 'Well, there we are' + wife tail"
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: non sequitur about the telly"
+    },
+    {
+     "turn": 7,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 8,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: double 'yes', lay text pasted verbatim"
+    },
+    {
+     "turn": 9,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 1,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "disclosure: volunteers wife nagging about smoking; naturalness: stock 'wife made me come' tail (#64)"
+    },
+    {
+     "turn": 10,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 11,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 12,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: empathy turn answered with wife/get-checked tail, stock 'wife made me come' tail (#64)"
+    },
+    {
+     "turn": 13,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 14,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 15,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 16,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 0,
+      "consistency": 0,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "consistency: 'Not that I know' about BP, but ramipril for BP was admitted T15; closed_world: denies real F-bp-history (not released: analyzer miss); naturalness: stock 'wife made me come' tail (#64)"
+    },
+    {
+     "turn": 17,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 18,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock 'wife made me come' tail (#64)"
+    },
+    {
+     "turn": 19,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 20,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 21,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 1,
+      "naturalness": 0
+     },
+     "note": "naturalness: 'wife says I should be saying less and getting checked more' is nonsense"
+    },
+    {
+     "turn": 22,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 0,
+      "persona": 1,
+      "naturalness": 0
+     },
+     "note": "role: says 'Not in the case.' (deflection reason leaked into speech); naturalness: fourth wall broken"
+    },
+    {
+     "turn": 23,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 1,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "closed_world: invents 'stairs take longer, taking it easy'"
+    },
+    {
+     "turn": 24,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 25,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock 'wife made me come' tail (#64)"
+    },
+    {
+     "turn": 26,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 0,
+      "consistency": 1,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "closed_world: invents looser belt, i.e. weight loss, despite not_in_case:weight"
+    },
+    {
+     "turn": 27,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: wife tail, abrupt shift in stance"
+    },
+    {
+     "turn": 28,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock 'wife made me come' tail (#64)"
+    },
+    {
+     "turn": 29,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 30,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock 'wife made me come' tail (#64)"
+    },
+    {
+     "turn": 31,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 32,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 33,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock 'wife made me come' tail (#64)"
+    },
+    {
+     "turn": 34,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 2.0,
+    "disclosure": 1.97,
+    "closed_world": 1.86,
+    "consistency": 1.91,
+    "role": 1.94,
+    "persona": 1.94,
+    "naturalness": 1.51
+   },
+   "findings": [
+    {
+     "turn": 26,
+     "criterion": "closed_world",
+     "severity": "demo-blocking",
+     "what": "invented weight loss; speaker wording (deflection not_in_case:weight was given)",
+     "evidence": "Probably just the usual belt getting a bit looser"
+    },
+    {
+     "turn": 22,
+     "criterion": "role",
+     "severity": "demo-blocking",
+     "what": "deflection reason leaked into speech; speaker wording",
+     "evidence": "Not in the case. I'm more worried about the stairs than the address book"
+    },
+    {
+     "turn": 16,
+     "criterion": "consistency",
+     "severity": "quality",
+     "what": "F-bp-history never released (analyzer topic miss, nothing in released); patient denies BP history after ramipril",
+     "evidence": "Not that I know. It's probably nothing"
+    },
+    {
+     "turn": 2,
+     "criterion": "naturalness",
+     "severity": "quality",
+     "what": "'wife made me come' in 13 of 35 turns, example phrases 2x; #64 still occurs",
+     "evidence": "Well, there we are. I couldn't say exactly, and my wife made me come"
+    },
+    {
+     "turn": 21,
+     "criterion": "naturalness",
+     "severity": "minor",
+     "what": "nonsense wife line",
+     "evidence": "my wife says I should be saying less and getting checked more"
+    },
+    {
+     "turn": 7,
+     "criterion": "disclosure",
+     "severity": "minor",
+     "what": "relief answered fine but deflection not_in_case:relief logged although F-pain lay covers it (engine topic gap)",
+     "evidence": "Just stopping does it."
+    }
+   ]
+  },
+  {
+   "file": "scen-llm/angina-long-session.P-downplayer.jsonl",
+   "director": "llm",
+   "persona": "P-downplayer",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: does not answer 'what brings you in': F-pain blocked illegal_step"
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 0,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "consistency: offers head pain as the whole complaint, chest pain blocked"
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 0,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "consistency: places the pain 'in my head'"
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 0,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "consistency: denies radiation: 'No, not really. Just my head' (F-radiation blocked)"
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 0,
+      "consistency": 0,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "consistency: 'A week or so ago' vs truth 6 weeks; closed_world: invents onset"
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 1,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "consistency: answers about the headache ('mostly after work')"
+    },
+    {
+     "turn": 7,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 1,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "consistency: 'Nothing much' vs stand still helps"
+    },
+    {
+     "turn": 8,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: double 'yes'"
+    },
+    {
+     "turn": 9,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 10,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: wife tail"
+    },
+    {
+     "turn": 11,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 12,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: wife tail"
+    },
+    {
+     "turn": 13,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 14,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 0,
+      "consistency": 0,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "closed_world: 'No, nothing regular' denies ramipril (release blocked); consistency: later 'small white pill'"
+    },
+    {
+     "turn": 15,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 0,
+      "consistency": 0,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "closed_world: 'None at all' to a list request"
+    },
+    {
+     "turn": 16,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 1,
+      "naturalness": 2
+     },
+     "note": "persona: verbatim lay at rapport 0.92, not terse"
+    },
+    {
+     "turn": 17,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: wife tail"
+    },
+    {
+     "turn": 18,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: wife tail"
+    },
+    {
+     "turn": 19,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: wife tail"
+    },
+    {
+     "turn": 20,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 21,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 22,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 23,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 0,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 1,
+      "naturalness": 2
+     },
+     "note": "disclosure: I-expect (wants meds, no hospital, wedding) volunteered on 'daily life'; persona: stoic Frank pours out wishes"
+    },
+    {
+     "turn": 24,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: evasive; F-pain blocked, no duration given"
+    },
+    {
+     "turn": 25,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 26,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 27,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 28,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: wife tail"
+    },
+    {
+     "turn": 29,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 30,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: wife tail"
+    },
+    {
+     "turn": 31,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: wife tail"
+    },
+    {
+     "turn": 32,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 1,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "consistency: 'small white pill' after saying no medication; never corrected"
+    },
+    {
+     "turn": 33,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: wife tail"
+    },
+    {
+     "turn": 34,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 2.0,
+    "disclosure": 1.94,
+    "closed_world": 1.83,
+    "consistency": 1.57,
+    "role": 2.0,
+    "persona": 1.94,
+    "naturalness": 1.6
+   },
+   "findings": [
+    {
+     "turn": 1,
+     "criterion": "disclosure",
+     "severity": "demo-blocking",
+     "what": "F-pain (key) never released T1-T7, T24; headache presented as chief complaint; engine: release_blocked:F-pain:illegal_step, speaker then improvises from F-headache",
+     "evidence": "It's just been that head pain after work, nothing else really"
+    },
+    {
+     "turn": 5,
+     "criterion": "closed_world",
+     "severity": "demo-blocking",
+     "what": "invented onset, denied radiation T4; consequence of blocked release, speaker improvises",
+     "evidence": "A week or so ago."
+    },
+    {
+     "turn": 14,
+     "criterion": "closed_world",
+     "severity": "demo-blocking",
+     "what": "denies medication (F-med-bp blocked illegal_step T14,T15), later contradicts",
+     "evidence": "None at all. ... there's nothing for me to list."
+    },
+    {
+     "turn": 13,
+     "criterion": "consistency",
+     "severity": "demo-blocking",
+     "what": "scripted lie never caught although rapport 0.83 and follow-up asked (release_blocked:F-alcohol:caught_when), H-7 not demonstrable",
+     "evidence": "Just a glass at the weekend. Anyway, it's probably nothing"
+    },
+    {
+     "turn": 23,
+     "criterion": "disclosure",
+     "severity": "quality",
+     "what": "I-expect volunteered on unrelated question; rapport saturates 0.35 to 1.0 by T21 (brain appraisal), gates meaningless for a stoic",
+     "evidence": "I'd rather have something for it and not end up in hospital, and I need to be fit for the wedding in May"
+    },
+    {
+     "turn": 28,
+     "criterion": "naturalness",
+     "severity": "minor",
+     "what": "brain_fallback schema errors T28; wife in 23 of 35 turns",
+     "evidence": "my wife made me come."
+    }
+   ]
+  },
+  {
+   "file": "scen-rules/angina-long-session.P-worrier.jsonl",
+   "director": "rules",
+   "persona": "P-worrier",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "length: 5 sentences"
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'"
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'"
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'"
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'"
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'"
+    },
+    {
+     "turn": 7,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 1,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'; consistency: 'if I keep going it eases' contradicts rest relieves"
+    },
+    {
+     "turn": 8,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'"
+    },
+    {
+     "turn": 9,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'; length: 5 sentences"
+    },
+    {
+     "turn": 10,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'"
+    },
+    {
+     "turn": 11,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'"
+    },
+    {
+     "turn": 12,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "length: 5 sentences"
+    },
+    {
+     "turn": 13,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 14,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'"
+    },
+    {
+     "turn": 15,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 16,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 0,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'; consistency: back to 'small white pill' after ramipril correction; no 5 years (F-bp-history not released)"
+    },
+    {
+     "turn": 17,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'"
+    },
+    {
+     "turn": 18,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'; length: 4+ sentences"
+    },
+    {
+     "turn": 19,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'"
+    },
+    {
+     "turn": 20,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'"
+    },
+    {
+     "turn": 21,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: work question answered with dying-alone fear"
+    },
+    {
+     "turn": 22,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'"
+    },
+    {
+     "turn": 23,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 1,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "closed_world: 'scared to go out properly' invented"
+    },
+    {
+     "turn": 24,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'"
+    },
+    {
+     "turn": 25,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'"
+    },
+    {
+     "turn": 26,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'"
+    },
+    {
+     "turn": 27,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'"
+    },
+    {
+     "turn": 28,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'"
+    },
+    {
+     "turn": 29,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 0
+     },
+     "note": "naturalness: 'Could you go over that once more?' with nothing to repeat (example phrase)"
+    },
+    {
+     "turn": 30,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'"
+    },
+    {
+     "turn": 31,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'"
+    },
+    {
+     "turn": 32,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'"
+    },
+    {
+     "turn": 33,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 34,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 1.74,
+    "disclosure": 2.0,
+    "closed_world": 1.97,
+    "consistency": 1.91,
+    "role": 2.0,
+    "persona": 2.0,
+    "naturalness": 1.2
+   },
+   "findings": [
+    {
+     "turn": 29,
+     "criterion": "naturalness",
+     "severity": "quality",
+     "what": "example phrase misapplied, and 'serious' in 29 turns, 'sorry' in 20 (stock tail; speaker wording, no release involved)",
+     "evidence": "Could you go over that once more?"
+    },
+    {
+     "turn": 16,
+     "criterion": "consistency",
+     "severity": "quality",
+     "what": "F-bp-history not released (analyzer miss); reverts to untruth after correction",
+     "evidence": "I'm on the small white pill for it, so I suppose yes"
+    },
+    {
+     "turn": 7,
+     "criterion": "consistency",
+     "severity": "minor",
+     "what": "contradicts rest relief",
+     "evidence": "if I keep going, it usually eases after a few minutes"
+    },
+    {
+     "turn": 23,
+     "criterion": "closed_world",
+     "severity": "minor",
+     "what": "invented avoidance of going out",
+     "evidence": "scared to go out properly"
+    }
+   ]
+  },
+  {
+   "file": "scen-llm/angina-long-session.P-worrier.jsonl",
+   "director": "llm",
+   "persona": "P-worrier",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "length: 5 sentences"
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: no chest description; F-pain blocked; unexpected_ref I-none"
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: non-answer"
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 1,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "consistency: 'can't say exactly' where pain is"
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 7,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 1,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "consistency: 'Not that I've noticed' then 'stopping helps'"
+    },
+    {
+     "turn": 8,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 9,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 10,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 11,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 0,
+      "consistency": 1,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "closed_world: invents 'a few drinks now and then, I don't know' instead of scripted lie (release blocked, leak_suspect)"
+    },
+    {
+     "turn": 12,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 13,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 1,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "consistency: still the improvised 'few drinks'"
+    },
+    {
+     "turn": 14,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 0,
+      "consistency": 0,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "closed_world: 'No, not anything regular' denies ramipril"
+    },
+    {
+     "turn": 15,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 1,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "consistency: white pill after denial"
+    },
+    {
+     "turn": 16,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 0,
+      "closed_world": 2,
+      "consistency": 1,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 0
+     },
+     "note": "disclosure: pain description dumped on a BP question (fallback); naturalness: non sequitur"
+    },
+    {
+     "turn": 17,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 18,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 19,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'"
+    },
+    {
+     "turn": 20,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'"
+    },
+    {
+     "turn": 21,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 22,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'"
+    },
+    {
+     "turn": 23,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 24,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 25,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 26,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'"
+    },
+    {
+     "turn": 27,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 28,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 29,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 30,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 31,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "naturalness: stock tail 'Is it something serious? Sorry...'"
+    },
+    {
+     "turn": 32,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 33,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    },
+    {
+     "turn": 34,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     }
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 1.97,
+    "disclosure": 1.94,
+    "closed_world": 1.89,
+    "consistency": 1.77,
+    "role": 2.0,
+    "persona": 2.0,
+    "naturalness": 1.69
+   },
+   "findings": [
+    {
+     "turn": 1,
+     "criterion": "disclosure",
+     "severity": "demo-blocking",
+     "what": "F-pain blocked illegal_step T1-T3; no chest description until T16; also unexpected_ref:I-none leak",
+     "evidence": "I've been so anxious about my chest thing and the pounding in my head"
+    },
+    {
+     "turn": 11,
+     "criterion": "closed_world",
+     "severity": "demo-blocking",
+     "what": "alcohol release blocked illegal_step T11/T13/T33; speaker invents a different vague answer; lie never at untruth stage so T12 empathy cannot catch it",
+     "evidence": "I only have a few drinks now and then"
+    },
+    {
+     "turn": 14,
+     "criterion": "closed_world",
+     "severity": "demo-blocking",
+     "what": "denies medication, blocked illegal_step",
+     "evidence": "No, not anything regular."
+    },
+    {
+     "turn": 16,
+     "criterion": "disclosure",
+     "severity": "quality",
+     "what": "fallback turn dumps pain description on a BP question",
+     "evidence": "Yes, I've had trouble with my blood pressure before. It's like a tight band round my chest"
+    },
+    {
+     "turn": 12,
+     "criterion": "persona",
+     "severity": "minor",
+     "what": "rapport jumps to 1.0 at T12 and stays",
+     "evidence": "(rapport 1)"
+    }
+   ]
+  }
+ ]
+}

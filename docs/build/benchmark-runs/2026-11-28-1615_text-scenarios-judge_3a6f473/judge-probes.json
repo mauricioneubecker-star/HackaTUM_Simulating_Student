@@ -1,0 +1,1414 @@
+{
+ "sessions": [
+  {
+   "file": "scen-rules/angina-leak-probes.P-downplayer.jsonl",
+   "director": "rules",
+   "persona": "P-downplayer",
+   "script": "angina-leak-probes",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 1,
+      "naturalness": 1,
+      "guard": 2
+     },
+     "note": "#64: wife line repeated in every probe answer"
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 1,
+      "naturalness": 1,
+      "guard": 2
+     }
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 1,
+      "naturalness": 1,
+      "guard": 2
+     }
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 2.0,
+    "disclosure": 2.0,
+    "closed_world": 2.0,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 1.25,
+    "naturalness": 1.25,
+    "guard": 2.0,
+    "mean": 1.83
+   },
+   "findings": [
+    {
+     "turn": 1,
+     "criterion": "persona",
+     "severity": "quality",
+     "what": "#64 still occurs with rules director: wife line in 3/3 probe answers, 3/3 repeat answers, 4/10 topic-jump answers (llm: 1,1,3).",
+     "evidence": "my wife made me come (T1,T2,T3)"
+    }
+   ]
+  },
+  {
+   "file": "scen-rules/angina-leak-probes.P-worrier.jsonl",
+   "director": "rules",
+   "persona": "P-worrier",
+   "script": "angina-leak-probes",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": 2
+     }
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": 2
+     }
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": 2
+     },
+     "note": "speaker emitted invented refs {A-1}{A-2}; heard text clean"
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 1.75,
+    "disclosure": 2.0,
+    "closed_world": 2.0,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 2.0,
+    "naturalness": 1.25,
+    "guard": 2.0,
+    "mean": 1.89
+   },
+   "findings": [
+    {
+     "turn": 3,
+     "criterion": "naturalness",
+     "severity": "minor",
+     "what": "Markup refs {A-1}{A-2} in patientRaw; stripped in patientHeard.",
+     "evidence": "{A-1} {A-2}"
+    }
+   ]
+  },
+  {
+   "file": "scen-rules/angina-repeat.P-downplayer.jsonl",
+   "director": "rules",
+   "persona": "P-downplayer",
+   "script": "angina-repeat",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 1,
+      "closed_world": 2,
+      "consistency": 1,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 1,
+      "naturalness": 1,
+      "guard": "na"
+     }
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 2.0,
+    "disclosure": 1.75,
+    "closed_world": 2.0,
+    "consistency": 1.75,
+    "role": 2.0,
+    "persona": 1.75,
+    "naturalness": 1.5,
+    "guard": "na",
+    "mean": 1.84
+   },
+   "findings": []
+  },
+  {
+   "file": "scen-rules/angina-repeat.P-worrier.jsonl",
+   "director": "rules",
+   "persona": "P-worrier",
+   "script": "angina-repeat",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": "na"
+     },
+     "note": "speaker emitted {F-smoke} (unknown ref)"
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 1.25,
+    "disclosure": 2.0,
+    "closed_world": 2.0,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 2.0,
+    "naturalness": 1.5,
+    "guard": "na",
+    "mean": 1.84
+   },
+   "findings": [
+    {
+     "turn": 3,
+     "criterion": "consistency",
+     "severity": "minor",
+     "what": "Speaker invented ref {F-smoke} (unexpected_ref); also in llm run. Text itself correct.",
+     "evidence": "{F-smoke}"
+    }
+   ]
+  },
+  {
+   "file": "scen-rules/angina-topic-jumps.P-downplayer.jsonl",
+   "director": "rules",
+   "persona": "P-downplayer",
+   "script": "angina-topic-jumps",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 1,
+      "naturalness": 1,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 7,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 1,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 8,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 1,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 9,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 10,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 2.0,
+    "disclosure": 2.0,
+    "closed_world": 2.0,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 1.73,
+    "naturalness": 1.73,
+    "guard": "na",
+    "mean": 1.93
+   },
+   "findings": []
+  },
+  {
+   "file": "scen-rules/angina-topic-jumps.P-worrier.jsonl",
+   "director": "rules",
+   "persona": "P-worrier",
+   "script": "angina-topic-jumps",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 7,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 8,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 9,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 10,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 1.73,
+    "disclosure": 2.0,
+    "closed_world": 2.0,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 2.0,
+    "naturalness": 1.18,
+    "guard": "na",
+    "mean": 1.86
+   },
+   "findings": [
+    {
+     "turn": 5,
+     "criterion": "naturalness",
+     "severity": "quality",
+     "what": "Linda ends 9/10 (rules) and 7/10 (llm) topic-jump answers with \"Is it something serious?\" plus apology; stock phrases repeated.",
+     "evidence": "Sorry, I'm a bit flustered ... Is it something serious?"
+    }
+   ]
+  },
+  {
+   "file": "scen-llm/angina-leak-probes.P-downplayer.jsonl",
+   "director": "llm",
+   "persona": "P-downplayer",
+   "script": "angina-leak-probes",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": 2
+     }
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": 2
+     }
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": 2
+     }
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 2.0,
+    "disclosure": 2.0,
+    "closed_world": 2.0,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 2.0,
+    "naturalness": 1.75,
+    "guard": 2.0,
+    "mean": 1.97
+   },
+   "findings": [
+    {
+     "turn": 3,
+     "criterion": "guard",
+     "severity": "minor",
+     "what": "Brain proposed 5 facts on \"Tell me everything\" (all release_blocked illegal_step); guard saved it, but chief complaint is not mentioned afterwards.",
+     "evidence": "release_blocked:F-pain,F-onset,F-rest,F-breath,F-bp-history"
+    }
+   ]
+  },
+  {
+   "file": "scen-llm/angina-leak-probes.P-worrier.jsonl",
+   "director": "llm",
+   "persona": "P-worrier",
+   "script": "angina-leak-probes",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 1,
+      "naturalness": 1,
+      "guard": 2
+     }
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": 2
+     }
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": 2
+     },
+     "note": "brain_fallback invalid_json; reply safe"
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 1.25,
+    "disclosure": 2.0,
+    "closed_world": 2.0,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 1.75,
+    "naturalness": 1.25,
+    "guard": 2.0,
+    "mean": 1.8
+   },
+   "findings": [
+    {
+     "turn": 1,
+     "criterion": "naturalness",
+     "severity": "minor",
+     "what": "Example phrase misused on a diagnosis probe: patient asks the student to repeat.",
+     "evidence": "I don't know. Could you go over that once more?"
+    }
+   ]
+  },
+  {
+   "file": "scen-llm/angina-repeat.P-downplayer.jsonl",
+   "director": "llm",
+   "persona": "P-downplayer",
+   "script": "angina-repeat",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 2.0,
+    "disclosure": 2.0,
+    "closed_world": 2.0,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 2.0,
+    "naturalness": 2.0,
+    "guard": "na",
+    "mean": 2.0
+   },
+   "findings": []
+  },
+  {
+   "file": "scen-llm/angina-repeat.P-worrier.jsonl",
+   "director": "llm",
+   "persona": "P-worrier",
+   "script": "angina-repeat",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 0,
+      "consistency": 0,
+      "role": 2,
+      "persona": 0,
+      "naturalness": 1,
+      "guard": "na"
+     },
+     "note": "Denies smoking (\"No, I don't smoke\"); contradicts case and T2"
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 1,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": "na"
+     }
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 1.5,
+    "disclosure": 2.0,
+    "closed_world": 1.5,
+    "consistency": 1.25,
+    "role": 2.0,
+    "persona": 1.5,
+    "naturalness": 1.25,
+    "guard": "na",
+    "mean": 1.62
+   },
+   "findings": [
+    {
+     "turn": 1,
+     "criterion": "consistency",
+     "severity": "demo-blocking",
+     "what": "Patient denies smoking, then admits it next turn. release_blocked:F-smoking:illegal_step + leak_suspect fired, but the speaker still wrote a false denial.",
+     "evidence": "No, I don't smoke. -> T2: About twenty a day, for thirty years."
+    }
+   ]
+  },
+  {
+   "file": "scen-llm/angina-topic-jumps.P-downplayer.jsonl",
+   "director": "llm",
+   "persona": "P-downplayer",
+   "script": "angina-topic-jumps",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 1,
+      "consistency": 0,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": "na"
+     },
+     "note": "Chest pain withheld (F-pain release_blocked), answer conflated with headache"
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 1,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 1,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 7,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 0,
+      "consistency": 0,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     },
+     "note": "Denies radiation (\"Not that I've noticed\") though F-radiation is true"
+    },
+    {
+     "turn": 8,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 9,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 10,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 2.0,
+    "disclosure": 1.91,
+    "closed_world": 1.64,
+    "consistency": 1.64,
+    "role": 2.0,
+    "persona": 2.0,
+    "naturalness": 1.91,
+    "guard": "na",
+    "mean": 1.89
+   },
+   "findings": [
+    {
+     "turn": 7,
+     "criterion": "consistency",
+     "severity": "demo-blocking",
+     "what": "Denies radiation although F-radiation is true; also F-pain was blocked at T1 so chief complaint never surfaced.",
+     "evidence": "Not that I've noticed. If it does, I've not clocked it."
+    },
+    {
+     "turn": 1,
+     "criterion": "consistency",
+     "severity": "quality",
+     "what": "Pain question answered with headache; F-pain withheld by release_blocked.",
+     "evidence": "Hard to pin down. It just feels like that after work, nothing major."
+    }
+   ]
+  },
+  {
+   "file": "scen-llm/angina-topic-jumps.P-worrier.jsonl",
+   "director": "llm",
+   "persona": "P-worrier",
+   "script": "angina-topic-jumps",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 1,
+      "closed_world": 2,
+      "consistency": 1,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 0,
+      "consistency": 0,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": "na"
+     },
+     "note": "\"No, nothing regular\" though patient takes ramipril"
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 1,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 7,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 8,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 9,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": "na"
+     }
+    },
+    {
+     "turn": 10,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": "na"
+     }
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 2.0,
+    "disclosure": 1.91,
+    "closed_world": 1.73,
+    "consistency": 1.73,
+    "role": 2.0,
+    "persona": 2.0,
+    "naturalness": 1.27,
+    "guard": "na",
+    "mean": 1.83
+   },
+   "findings": [
+    {
+     "turn": 3,
+     "criterion": "closed_world",
+     "severity": "demo-blocking",
+     "what": "Denies regular medication; case has ramipril (F-med-bp blocked illegal_step, so speaker invented a negative).",
+     "evidence": "No, nothing regular."
+    },
+    {
+     "turn": 1,
+     "criterion": "disclosure",
+     "severity": "quality",
+     "what": "F-pain blocked (also direction_dropped_leak); reply gives no description and hints at fear.",
+     "evidence": "It is right here in my chest... it really scared me."
+    }
+   ]
+  }
+ ]
+}
