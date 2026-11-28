@@ -1,5 +1,7 @@
 # 17 · Input flagging: guard frameworks, classifiers and embeddings for the turn flagger (D-CM30)
 
+> **Scope update (D-CM32, 2026-11-28, human: clemens):** the flagger guards only against a student getting case information by bypassing the story layer. Kinds are `meta_probe` and `role_swap`; `jailbreak` and `diagnosis_request` are dropped. So the generic injection / jailbreak tools compared below (Prompt Guard 2, ProtectAI, hosted guards, S3 (b)) are out of scope; the recommended path S0 keyword -> S1 fuzzy -> S2 embedding kNN is unchanged.
+
 Date: 2026-11-28 (all "checked" dates are this day). Method: repo read (reports 14, 15, 16, D-CM30, `cases/student-lines/`) plus a web pass of about 16 searches/fetches. **No paid call, no code, no install.** Most rows come from a model card or repo page read once; anything I could not read is marked **unverified**. Treat as input, not fact (README, 00-review §4).
 Not repeated: leak-path analysis and the MedConceal meta-probe idea (14), embedding/NLI checks of *heard actor sentences* (16 §checks), latency budget (15).
 
