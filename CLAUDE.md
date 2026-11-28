@@ -55,8 +55,9 @@ the `CONTRACTS.md` sections your task touches → brief your human in 3–5 line
 → agree on the task(s) (no issue → create it) → **claim it (§2.2) before any work**.
 
 **During:** stay inside the task; overlap with someone else's issue → stop, tell your human. Commit small and often;
-push at every working checkpoint, at least every ~60 min. Contract or architecture change → §2.4. Check new comments on
-your own issues (`gh issue view <n> --comments`) at every checkpoint, at least every ~30 min; answer or act on them.
+push at every working checkpoint, at least every ~60 min. Contract or architecture change → §2.4. Read new comments on
+the issues assigned to you (`gh issue list --assignee @me`, then `gh issue view <n> --comments`) at every checkpoint,
+at least every ~30 min; answer or act on them.
 **Before every new planning or implementation run** (new checkpoint, new subagent, new issue): `git pull --rebase`
 (worktree: rebase onto `origin/main`), then `npm ci` if the lockfile changed, so you plan and build on current main.
 
@@ -89,8 +90,9 @@ handoff is pushed** — another agent may continue with nothing but these files.
   an issue with all fields, even if you take it at once (assign yourself); trivial fixes inside your task are just
   noted in its issue. Scope/brief/checkpoint change → comment, retitle, fix labels + milestone; checkpoint done →
   progress comment; blocked → `status:blocked`; done → `Closes #<n>` (never close partly done ones). Before
-  committing, list the issues the change touches and update each. **Close issues as soon as they are done**: after
-  the push, check the issue really closed (`Closes #<n>` only fires on the default branch; else `gh issue close <n>
+  committing, list the issues the change touches and update each. **Close issues as soon as they are done**: before
+  closing, read all comments on the issue and handle open questions or requests (answer, fix, or a follow-up issue);
+  after the push, check the issue really closed (`Closes #<n>` only fires on the default branch; else `gh issue close <n>
   --comment "<commit>"`) and drop `status:doing`; superseded or obsolete issues get closed with a reason too.
 
 ### 2.3 Messages
