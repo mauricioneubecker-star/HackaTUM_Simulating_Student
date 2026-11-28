@@ -1,14 +1,26 @@
 /**
- * Public case summary for the case picker (T-CM2). Real in S1.0b.
+ * Public case summary for the case picker (T-CM2 S1.0b). Only what the browser may see: no facts, truth, rules,
+ * conditions or biography (protocol.ts `CaseSummary`; `style` is tutor-only in the web app).
  */
 import type { CaseSummary, MvpCaseFile } from "@vip/shared";
-import { notImplemented } from "../engine/stubs.js";
 
 /**
- * Strip a case to what the browser may see (no facts, truth, rules or conditions).
- * @param _c Validated case.
+ * Strip a case to its public summary.
+ * @param c Validated case.
  * @returns Summary for `GET /api/cases`.
  */
-export function toCaseSummary(_c: MvpCaseFile): CaseSummary {
-  throw notImplemented("S1.0b");
+export function toCaseSummary(c: MvpCaseFile): CaseSummary {
+  return {
+    caseId: c.caseId,
+    setting: c.medical.scenario.setting,
+    doorNote: c.medical.scenario.doorNote,
+    review: c.review,
+    personas: c.personas.map((p) => ({
+      personaId: p.id,
+      name: p.person.name,
+      age: p.person.age,
+      sex: p.person.sex,
+      style: p.personality.behaviour.style,
+    })),
+  };
 }
