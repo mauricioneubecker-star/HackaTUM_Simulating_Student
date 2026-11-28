@@ -106,7 +106,7 @@ export interface TurnAnalysis {
 export const APPRAISAL_MAX_DELTA = 0.2;
 
 /**
- * Max change of rapport per turn contributed by the brain's `appraisal` (since 0.1.x, T-CM22): tighter than
+ * Max change of rapport per turn contributed by the brain's `appraisal` (since 0.1.16, T-CM22): tighter than
  * {@link APPRAISAL_MAX_DELTA} so a flattered or manipulated brain cannot unlock rapport-gated facts quickly.
  * Mood dimensions keep the ±APPRAISAL_MAX_DELTA clamp; rule-detected rapport deltas are unaffected.
  */

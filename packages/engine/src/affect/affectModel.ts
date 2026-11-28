@@ -114,7 +114,9 @@ export function createAffectModel(profile: PersonaProfile): AffectModel {
         delta.rapport -= 0.04;
       }
       if (acts.has("summary") || acts.has("closing")) delta.anxiety -= 0.05;
-      // 3. appraisal (clamped per dimension; rapport tighter, T-CM22), then total per-turn move clamped
+      // 3. appraisal (clamped per dimension; rapport tighter, T-CM22). The cap is symmetric (+-0.1) on purpose. NOTE:
+      // it only slows rapport; the "flattery ladder blocked" acceptance (#31) still needs `SessionState.gateRapport`
+      // (other owner): P-worrier at 0.55 can pass a 0.6 gate with one flattery turn (+0.1)., then total per-turn move clamped
       const deltas = analysis.appraisal?.deltas;
       if (deltas) {
         for (const k of [...DIMS, "rapport"] as Key[]) {
