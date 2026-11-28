@@ -138,6 +138,7 @@ const VALID = c("validation", "engine/src/cases/validate.ts:semanticIssues");
 const SCHEMA_ONLY = "Only shape-checked by cases/schema.ts";
 const BRAIN_FACT = c("brain-prompt", "engine/src/brain/prompt.ts:factLine");
 const BRAIN_ICE = c("brain-prompt", "engine/src/brain/prompt.ts:iceLine");
+const OCEAN_USED = used("yes", [c("persona-factory", "engine/src/persona/ocean.ts:oceanTraitLines"), c("brain-prompt", "engine/src/persona/ocean.ts:oceanBrainLine")], "Salient traits (|T-50| >= 12, max 3) become manner lines in the speaker prompt (via personaFactory styleRules) and one Personality line in the brain prompt (#86).");
 const BRAIN_PERSONA = c("brain-prompt", "engine/src/brain/prompt.ts:personaLines");
 const UI_FACT = c("ui", "engine/src/encounter/caseDebug.ts:factOf");
 const RELEASE = c("rules-director", "engine/src/director/releaseAllowed.ts:ReleaseRules");
@@ -234,6 +235,11 @@ export const CASE_FIELD_USAGE: Readonly<Record<string, FieldUsage>> = {
   "personas[].personality.behaviour.verbosity": used("yes", [c("persona-factory", "engine/src/persona/personaFactory.ts:personaFactory"), BRAIN_PERSONA], "Max sentences per reply."),
   "personas[].personality.behaviour.disclosurePolicy": used("yes", [RELEASE, c("persona-factory", "engine/src/persona/personaFactory.ts:personaFactory"), BRAIN_PERSONA]),
   "personas[].personality.behaviour.rapportStart": used("yes", [c("persona-factory", "engine/src/persona/personaFactory.ts:personaFactory"), RELEASE]),
+  "personas[].personality.ocean.O": OCEAN_USED,
+  "personas[].personality.ocean.C": OCEAN_USED,
+  "personas[].personality.ocean.E": OCEAN_USED,
+  "personas[].personality.ocean.A": OCEAN_USED,
+  "personas[].personality.ocean.N": OCEAN_USED,
   "personas[].personality.rules.do[]": used("yes", [c("persona-factory", "engine/src/persona/personaFactory.ts:personaFactory"), c("speaker-prompt", "engine/src/engine/context.ts:buildSpeakerContext"), BRAIN_PERSONA]),
   "personas[].personality.rules.never[]": used("yes", [c("speaker-prompt", "engine/src/engine/context.ts:buildSpeakerContext")], "Not shown to the brain."),
   "personas[].personality.rules.examplePhrases[]": used("yes", [c("speaker-prompt", "engine/src/speaker/prompt.ts:personaRuleLines"), c("speaker-prompt", "engine/src/engine/context.ts:buildSpeakerContext")]),
@@ -269,7 +275,7 @@ export const LEVEL2_TYPE_ONLY_FIELDS: readonly string[] = [
   "medical.differential[]",
   "medical.scenario.specialty",
   "personas[].person.occupation", "personas[].person.tangentTopics", "personas[].person.improvisationScope",
-  "personas[].personality.ocean", "personas[].personality.oceanSource", "personas[].personality.preset",
+  "personas[].personality.oceanSource", "personas[].personality.preset",
   "personas[].personality.behaviour.tangentRate", "personas[].personality.behaviour.recall", "personas[].personality.behaviour.healthLiteracy",
   "personas[].personality.turnTaking",
   "personas[].deflections[]",

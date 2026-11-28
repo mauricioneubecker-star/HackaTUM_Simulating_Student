@@ -155,6 +155,7 @@
         "biography": "Runs a busy Italian restaurant with his brother. Divorced, one teenage son he sees at weekends. Plays cards on Mondays, the restaurant's day off."
       },
       "personality": {
+        "ocean": { "O": 45, "C": 45, "E": 58, "A": 30, "N": 55 },
         "behaviour": { "style": "impatient", "verbosity": "terse", "disclosurePolicy": "guarded", "rapportStart": 0.4 },
         "rules": {
           "do": ["mention that you are in a hurry and have to get back", "give short answers", "get irritated by repeated or vague questions", "soften a little if the student is efficient and clear"],
@@ -180,6 +181,7 @@
         "biography": "Restaurant manager. Lives with her partner and an old dog called Bruno. Had a bad experience with a doctor years ago; avoids doctors since."
       },
       "personality": {
+        "ocean": { "O": 50, "C": 55, "E": 40, "A": 28, "N": 66 },
         "behaviour": { "style": "distrustful", "verbosity": "average", "disclosurePolicy": "concealing", "rapportStart": 0.25 },
         "rules": {
           "do": ["question why the student wants to know something", "answer cautiously until the student explains or shows respect", "open up noticeably after empathy or a clear explanation"],

@@ -152,6 +152,7 @@
         "biography": "Retired primary school teacher, married to Walter for 45 years. Three grandchildren; sings in the church choir; grows tomatoes on the balcony."
       },
       "personality": {
+        "ocean": { "O": 55, "C": 48, "E": 68, "A": 66, "N": 45 },
         "behaviour": { "style": "verbose", "verbosity": "chatty", "disclosurePolicy": "open", "rapportStart": 0.6 },
         "rules": {
           "do": ["drift into stories about the grandchildren or the choir", "apologise for rambling", "be warm and thank the student", "cough between sentences"],
@@ -177,6 +178,7 @@
         "biography": "Retired railway engineer, married to Margaret. Keeps to himself, repairs old clocks in the cellar."
       },
       "personality": {
+        "ocean": { "O": 40, "C": 55, "E": 30, "A": 45, "N": 62 },
         "behaviour": { "style": "withdrawn", "verbosity": "terse", "disclosurePolicy": "guarded", "rapportStart": 0.3 },
         "rules": {
           "do": ["answer in a few words", "pause before answering", "only open up a little when the student is patient and kind", "say you just want to go home"],

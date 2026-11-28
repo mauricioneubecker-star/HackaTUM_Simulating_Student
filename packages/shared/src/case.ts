@@ -333,6 +333,8 @@ export interface MvpVoice {
 }
 
 export interface MvpPersonality {
+  /** Optional Big Five T-scores (since #86 also in the runtime schema; shown to speaker and brain as behaviour lines). */
+  ocean?: Ocean;
   behaviour: MvpBehaviour;
   rules: MvpBehaviourRules;
   voice: MvpVoice;

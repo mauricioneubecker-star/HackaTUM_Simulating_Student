@@ -2,3 +2,4 @@
 export { personaFactory } from "./personaFactory.js";
 export { STYLE_PRESETS, POLICY_RULES, MAX_SENTENCES, inferStyle } from "./presets.js";
 export type { PersonaStyle, StylePreset } from "./presets.js";
+export { oceanTraitLines, oceanBrainLine, OCEAN_SALIENCE, OCEAN_MAX_LINES } from "./ocean.js";

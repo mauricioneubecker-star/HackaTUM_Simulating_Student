@@ -11,7 +11,7 @@ realtime prompt, SpeakerContext), persona-factory (derived PersonaProfile), voic
 debrief, monitor (leak checks), validation (validate.ts only). Reaches patient: yes = shapes what the patient
 says or does; indirect = only via a brain/director decision or a leak check; no = UI, validation or debrief only.
 
-Totals: 84 schema leaf fields, 12 GAP (read by nothing), 14 more that never reach the patient.
+Totals: 89 schema leaf fields, 12 GAP (read by nothing), 14 more that never reach the patient.
 
 | Field | Consumed by | Reaches patient | Note / gap |
 | --- | --- | --- | --- |
@@ -92,6 +92,11 @@ Totals: 84 schema leaf fields, 12 GAP (read by nothing), 14 more that never reac
 | `personas[].personality.behaviour.rapportStart` | persona-factory: `engine/src/persona/personaFactory.ts:personaFactory`<br>rules-director: `engine/src/director/releaseAllowed.ts:ReleaseRules` | yes |  |
 | `personas[].personality.behaviour.style` | persona-factory: `engine/src/persona/personaFactory.ts:personaFactory`<br>brain-prompt: `engine/src/brain/prompt.ts:personaLines` | yes | Selects the style preset (baseline affect, delivery, speed, timing). |
 | `personas[].personality.behaviour.verbosity` | persona-factory: `engine/src/persona/personaFactory.ts:personaFactory`<br>brain-prompt: `engine/src/brain/prompt.ts:personaLines` | yes | Max sentences per reply. |
+| `personas[].personality.ocean.A` | persona-factory: `engine/src/persona/ocean.ts:oceanTraitLines`<br>brain-prompt: `engine/src/persona/ocean.ts:oceanBrainLine` | yes | Salient traits (\|T-50\| >= 12, max 3) become manner lines in the speaker prompt (via personaFactory styleRules) and one Personality line in the brain prompt (#86). |
+| `personas[].personality.ocean.C` | persona-factory: `engine/src/persona/ocean.ts:oceanTraitLines`<br>brain-prompt: `engine/src/persona/ocean.ts:oceanBrainLine` | yes | Salient traits (\|T-50\| >= 12, max 3) become manner lines in the speaker prompt (via personaFactory styleRules) and one Personality line in the brain prompt (#86). |
+| `personas[].personality.ocean.E` | persona-factory: `engine/src/persona/ocean.ts:oceanTraitLines`<br>brain-prompt: `engine/src/persona/ocean.ts:oceanBrainLine` | yes | Salient traits (\|T-50\| >= 12, max 3) become manner lines in the speaker prompt (via personaFactory styleRules) and one Personality line in the brain prompt (#86). |
+| `personas[].personality.ocean.N` | persona-factory: `engine/src/persona/ocean.ts:oceanTraitLines`<br>brain-prompt: `engine/src/persona/ocean.ts:oceanBrainLine` | yes | Salient traits (\|T-50\| >= 12, max 3) become manner lines in the speaker prompt (via personaFactory styleRules) and one Personality line in the brain prompt (#86). |
+| `personas[].personality.ocean.O` | persona-factory: `engine/src/persona/ocean.ts:oceanTraitLines`<br>brain-prompt: `engine/src/persona/ocean.ts:oceanBrainLine` | yes | Salient traits (\|T-50\| >= 12, max 3) become manner lines in the speaker prompt (via personaFactory styleRules) and one Personality line in the brain prompt (#86). |
 | `personas[].personality.rules.do[]` | persona-factory: `engine/src/persona/personaFactory.ts:personaFactory`<br>speaker-prompt: `engine/src/engine/context.ts:buildSpeakerContext`<br>brain-prompt: `engine/src/brain/prompt.ts:personaLines` | yes |  |
 | `personas[].personality.rules.examplePhrases[]` | speaker-prompt: `engine/src/speaker/prompt.ts:personaRuleLines`<br>speaker-prompt: `engine/src/engine/context.ts:buildSpeakerContext` | yes |  |
 | `personas[].personality.rules.never[]` | speaker-prompt: `engine/src/engine/context.ts:buildSpeakerContext` | yes | Not shown to the brain. |
@@ -132,7 +137,6 @@ beyond "must not be in the schema without a usage entry".
 - `personas[].person.occupation`
 - `personas[].person.tangentTopics`
 - `personas[].person.improvisationScope`
-- `personas[].personality.ocean`
 - `personas[].personality.oceanSource`
 - `personas[].personality.preset`
 - `personas[].personality.behaviour.tangentRate`

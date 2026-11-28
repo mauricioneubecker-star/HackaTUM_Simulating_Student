@@ -159,6 +159,8 @@ const PersonaSchema = z.looseObject({
   id: id("P-"),
   person: z.looseObject({ name: z.string(), age: z.number(), sex: z.enum(["male", "female", "intersex"]), biography: z.string() }),
   personality: z.looseObject({
+    // ocean (#86): optional Big Five T-scores; the 20-80 range is checked by validate.ts rule R6.
+    ocean: z.object({ O: z.number(), C: z.number(), E: z.number(), A: z.number(), N: z.number() }).optional(),
     behaviour: z.looseObject({
       style: z.enum(["neutral", "anxious", "distrustful", "impatient", "stoic_minimiser", "verbose", "withdrawn"]),
       verbosity: z.enum(["terse", "average", "chatty"]),

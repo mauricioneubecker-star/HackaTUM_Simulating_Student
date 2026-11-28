@@ -30,6 +30,7 @@ import {
   topicsOfIce,
 } from "../director/caseView.js";
 import { factStateOf, ReleaseRules } from "../director/releaseAllowed.js";
+import { oceanBrainLine } from "../persona/ocean.js";
 import {
   ADDRESSED_BY,
   APPRAISAL_KEYS,
@@ -218,10 +219,12 @@ function caseLines(caseFile: MvpCaseFile, personaId: PersonaId): string[] {
 function personaLines(persona: MvpPersona): string[] {
   const { person, personality, mood, ice, endTriggers } = persona;
   const b = personality.behaviour;
+  const ocean = oceanBrainLine(personality.ocean);
   return [
     "## Persona",
     `${person.name}, ${person.age}, ${person.sex}. ${person.biography}`,
     `Behaviour: style ${b.style}, verbosity ${b.verbosity}, disclosure ${b.disclosurePolicy}, rapport at start ${b.rapportStart}.`,
+    ...(ocean ? [ocean] : []),
     `Mood: ${mood}`,
     `Does: ${personality.rules.do.join("; ")}`,
     `Ends when: ${endTriggers.map((t) => t.if).join(", ")}`,

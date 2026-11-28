@@ -4,6 +4,7 @@
 import { EMOTION_TAGS } from "@vip/shared";
 import type { EmotionTag, MvpCaseFile, PersonaId, PersonaProfile, PersonaProfileFactory } from "@vip/shared";
 import { deriveLabel } from "../affect/label.js";
+import { oceanTraitLines } from "./ocean.js";
 import { MAX_SENTENCES, POLICY_RULES, STYLE_PRESETS } from "./presets.js";
 
 /**
@@ -67,7 +68,7 @@ export const personaFactory: PersonaProfileFactory = {
       style: behaviour.style,
       baselineAffect: { ...dims, label, intensity },
       baselineRapport: behaviour.rapportStart,
-      styleRules: [...preset.rules, ...(policyRule ? [policyRule] : []), ...rules.do],
+      styleRules: [...preset.rules, ...(policyRule ? [policyRule] : []), ...oceanTraitLines(persona.personality.ocean), ...rules.do],
       maxSentences: MAX_SENTENCES[behaviour.verbosity] ?? 3,
       voice: {
         ttsVoice: voice.ttsVoiceId,
