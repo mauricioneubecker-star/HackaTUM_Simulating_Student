@@ -51,7 +51,7 @@
   left: 50%;
   bottom: 120px;
   transform: translateX(-50%);
-  width: min(720px, calc(100% - 32px));
+  width: min(60vw, 1100px);
   display: grid;
   gap: 6px;
   justify-items: center;
@@ -62,8 +62,9 @@
   max-width: 100%;
   padding: 6px 14px;
   border-radius: 12px;
-  background: rgba(8, 12, 22, 0.66);
-  font-size: 1.05rem;
+  background: rgba(8, 12, 22, 0.78);
+  color: #fff;
+  font-size: clamp(1rem, 1.6vw, 1.5rem);
   line-height: 1.35;
   text-align: center;
   display: -webkit-box;
@@ -73,7 +74,7 @@
   animation: call-caption-in 0.25s ease-out;
 }
 .call-look__caption--student {
-  font-size: 0.95rem;
+  font-size: clamp(0.95rem, 1.35vw, 1.25rem);
   font-style: italic;
   opacity: 0.8;
 }
@@ -109,6 +110,26 @@
   border-radius: 999px;
   background: rgba(24, 30, 46, 0.72);
   backdrop-filter: blur(14px);
+}
+.call-look__ctl {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.call-look__label {
+  display: none;
+  font-size: 0.75rem;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.85);
+}
+@media (min-width: 700px) {
+  .call-look__label {
+    display: block;
+  }
+  .call-look__controls {
+    align-items: start;
+    padding: 10px 20px 8px;
+  }
 }
 .call-look__btn {
   display: grid;

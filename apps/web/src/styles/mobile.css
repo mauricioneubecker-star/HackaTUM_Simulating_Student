@@ -213,6 +213,14 @@
   .encounter__interview[data-call][data-chat="closed"] .patient-frame {
     width: 100%;
     flex: none;
+    aspect-ratio: 16 / 9;
+    height: auto;
+    max-height: none;
+  }
+
+  /* folded voice call: the panel is only as tall as its content, no empty area below the composer */
+  .encounter__interview[data-call][data-chat="closed"] {
+    flex: 0 0 auto;
   }
 
   .encounter__transcript {
@@ -373,6 +381,9 @@
   .encounter__interview[data-call] .patient-frame,
   .encounter__interview[data-call][data-chat="closed"] .patient-frame {
     width: min(100%, calc(50dvh * 16 / 9));
+    aspect-ratio: 16 / 9;
+    height: auto;
+    max-height: none;
     align-self: center;
     justify-self: center;
   }

@@ -180,7 +180,12 @@ body {
 }
 
 .encounter__interview[data-call][data-chat="closed"] .patient-frame {
-  width: min(100%, calc(var(--frame-max-vh-call-focus) * 16 / 9));
+  width: 100%;
+  /* the frame is width-limited at 16:9, so it grows taller (never wider than 4:3 of its width) to use the free height:
+     panel height minus header, call bar, toggle, composer and gaps */
+  aspect-ratio: auto;
+  height: clamp(var(--frame-min-h-call-focus), calc(100dvh - var(--frame-chrome-call-focus)), 75vw);
+  max-height: 100%;
   align-self: center;
 }
 

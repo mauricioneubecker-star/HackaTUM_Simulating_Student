@@ -79,6 +79,22 @@ function useCallTimer(active: boolean): number {
 }
 
 /**
+ * A round control with a small visible label (shown on wide screens only, CSS); the button keeps its aria-label.
+ * @param props Visible label and the button.
+ * @returns The wrapped control.
+ */
+function Ctl({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="call-look__ctl">
+      {children}
+      <span className="call-look__label" aria-hidden="true">
+        {label}
+      </span>
+    </div>
+  );
+}
+
+/**
  * Render the call look.
  * @param props See CallLookProps.
  * @returns The full-screen call.
@@ -140,40 +156,51 @@ export function CallLook(props: CallLookProps) {
       )}
 
       <nav className="call-look__controls" aria-label="Call controls">
-        <button
-          type="button"
-          className="call-look__btn"
-          data-mic={mic}
-          aria-label={MIC_LABEL[mic]}
-          aria-pressed={mic === "off" || mic === "blocked"}
-          disabled={disabled || mic === "pending"}
-          onClick={onToggleMic}
-        >
-          <Icon name={mic === "on" || mic === "pending" ? "mic" : "micOff"} />
-        </button>
-        <button
-          type="button"
-          className="call-look__btn"
-          aria-label="Conversation"
-          aria-expanded={drawer === "conversation"}
-          aria-controls="call-drawer-conversation"
-          onClick={() => toggle("conversation")}
-        >
-          <Icon name="interview" />
-        </button>
-        <button
-          type="button"
-          className="call-look__btn"
-          aria-label="Info"
-          aria-expanded={drawer === "info"}
-          aria-controls="call-drawer-info"
-          onClick={() => toggle("info")}
-        >
-          <Icon name="info" />
-        </button>
-        <button type="button" className="call-look__btn call-look__btn--end" aria-label="End" disabled={disabled} onClick={onEnd}>
-          <Icon name="phoneEnd" />
-        </button>
+        <Ctl label={mic === "off" || mic === "blocked" ? "Unmute" : "Mute"}>
+          <button
+            type="button"
+            className="call-look__btn"
+            data-mic={mic}
+            aria-label={MIC_LABEL[mic]}
+            title={MIC_LABEL[mic]}
+            aria-pressed={mic === "off" || mic === "blocked"}
+            disabled={disabled || mic === "pending"}
+            onClick={onToggleMic}
+          >
+            <Icon name={mic === "on" || mic === "pending" ? "mic" : "micOff"} />
+          </button>
+        </Ctl>
+        <Ctl label="Chat">
+          <button
+            type="button"
+            className="call-look__btn"
+            aria-label="Conversation"
+            title="Conversation"
+            aria-expanded={drawer === "conversation"}
+            aria-controls="call-drawer-conversation"
+            onClick={() => toggle("conversation")}
+          >
+            <Icon name="interview" />
+          </button>
+        </Ctl>
+        <Ctl label="Info">
+          <button
+            type="button"
+            className="call-look__btn"
+            aria-label="Info"
+            title="Patient information"
+            aria-expanded={drawer === "info"}
+            aria-controls="call-drawer-info"
+            onClick={() => toggle("info")}
+          >
+            <Icon name="info" />
+          </button>
+        </Ctl>
+        <Ctl label="End">
+          <button type="button" className="call-look__btn call-look__btn--end" aria-label="End" title="End the call" disabled={disabled} onClick={onEnd}>
+            <Icon name="phoneEnd" />
+          </button>
+        </Ctl>
       </nav>
       {mic === "blocked" && <p className="call-look__hint">Microphone blocked: allow it in the browser and click the mic, or use text.</p>}
 

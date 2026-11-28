@@ -118,6 +118,18 @@ describe("CallLook", () => {
     expect(screen.getByRole("button", { name: /Microphone blocked/ })).toBeTruthy();
   });
 
+  it("round controls have tooltips and visible labels", () => {
+    renderCall();
+    const container = document.body;
+    const labels = [...container.querySelectorAll(".call-look__label")].map((e) => e.textContent);
+    expect(labels).toEqual(["Mute", "Chat", "Info", "End"]);
+    for (const b of container.querySelectorAll(".call-look__controls button")) expect(b.getAttribute("title")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Info" }).getAttribute("title")).toBe("Patient information");
+    cleanup();
+    renderCall({ mic: "off" });
+    expect(document.querySelector(".call-look__label")?.textContent).toBe("Unmute");
+  });
+
   it("End calls onEnd", () => {
     const h = renderCall();
     fireEvent.click(screen.getByRole("button", { name: "End" }));
