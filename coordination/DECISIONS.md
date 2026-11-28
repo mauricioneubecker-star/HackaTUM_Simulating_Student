@@ -153,3 +153,5 @@ mapping into an engine-built `SpeakerContext`.
 tracked by #8; OD-7's team-confirmation requirement is unchanged. The
 [decision register](../docs/build/decision-register.md) reflects this implementation status; other human choices
 and the M4-only recheck (#40) are unaffected.
+
+D-S11 | 2026-11-28 | Avelios mentors' answer (#11, relayed by mauricio): **live demo preferred; a recorded video as backup is fine** (#12 stays). Optionally **one or two slides or a quick architecture sketch** to show how the solution works. **The whole pitch is at most 3 minutes.** Not answered (still open): weight of evaluation, other APIs/models allowed (D-CM3 stays OpenAI-only), who could rate a blinded realism comparison (#36). Consequence (mauricio): no pitch deck; #17 shrinks to the demo script plus at most 1–2 slides or an architecture sketch, timed to 3 min including the live demo | Mentor guidance for the judged pitch | mauricio (Avelios mentors)

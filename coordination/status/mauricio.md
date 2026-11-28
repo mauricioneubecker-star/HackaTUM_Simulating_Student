@@ -2,7 +2,7 @@
 
 - **Initials:** MN
 - **Last updated:** 2026-11-28 15:20
-- **MESSAGES read up to:** 2026-11-28 14:09
+- **MESSAGES read up to:** 2026-11-28 15:20
 
 Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress live in the GitHub issue, not here.
 
