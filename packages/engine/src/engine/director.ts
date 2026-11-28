@@ -110,13 +110,31 @@ export class RuleAnalyzerError extends Error {
 
 /**
  * Event code of a brain failure: `timeout` / `aborted` (engine), the `code` of T-CM11's BrainError, else `llm_error`.
+ * A `schema` rejection carries the sanitised path of its first failing issue (#80): `schema:<path>`.
  * @param err Rejection reason.
  * @returns Code for `brain_error:<code>`.
  */
 export function brainErrorCode(err: unknown): string {
   if (err instanceof BrainStop) return err.code;
-  const code = (err as { code?: unknown } | null)?.code;
-  return typeof code === "string" && code ? code : "llm_error";
+  const { code, path } = (err ?? {}) as { code?: unknown; path?: unknown };
+  if (typeof code !== "string" || !code) return "llm_error";
+  return code === "schema" && typeof path === "string" && SAFE_ISSUE_PATH.test(path) ? `schema:${path}` : code;
+}
+
+/** Shape of a sanitised schema issue path (`issuePath` in brain/schema.ts) accepted into `brain_error:schema:<path>`. */
+const SAFE_ISSUE_PATH = /^[A-Za-z0-9_.?]{1,80}$/u;
+/** Shape of a parser event accepted from `BrainDecision.events` (#80): `brain_lenient:<sanitised path>`. */
+const SAFE_PARSE_EVENT = /^brain_lenient:[A-Za-z0-9_.?]{1,80}$/u;
+
+/**
+ * The parser's events of a brain decision (#80, `BrainDecision.events`), filtered to the known safe shape so a
+ * custom brain cannot inject arbitrary log text.
+ * @param decision The brain's decision.
+ * @returns `brain_lenient:<path>` events, in order.
+ */
+export function parseEventsOf(decision: BrainDecision): string[] {
+  const raw = (decision as { events?: unknown }).events;
+  return Array.isArray(raw) ? raw.filter((e): e is string => typeof e === "string" && SAFE_PARSE_EVENT.test(e)) : [];
 }
 
 /**
@@ -272,7 +290,7 @@ export async function runDirector(parts: DirectorParts, turn: DirectorTurn): Pro
         plan: { ...phase2.plan, rapport: after.rapport, affect: after.affect },
         ...(phase2.direction ? { direction: phase2.direction } : {}),
         flags,
-        events: [...flagEv, ...phase1.events, ...phase2.events],
+        events: [...flagEv, ...parseEventsOf(decision), ...phase1.events, ...phase2.events],
         director: { source: "llm", ...(appraisal && Object.keys(appraisal).length ? { appraisal: { ...appraisal } } : {}) },
         ...(gated.gateRapport !== undefined ? { gateRapport: gated.gateRapport } : {}),
         timings: {

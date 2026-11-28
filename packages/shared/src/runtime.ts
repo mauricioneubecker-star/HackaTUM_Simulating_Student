@@ -686,8 +686,12 @@ export interface Reflector {
 // 5c. Brain (LlmDirector) — since 0.1.5 (D-CM16), Stage 1, owner T-CM11 (guard: T-CM2)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Default for EngineConfig.brainTimeoutMs, ms. Provisional (1200 since 0.1.7, was 1500): set from the paid latency probe (D-CM16, D-CM17). */
-export const DEFAULT_BRAIN_TIMEOUT_MS = 1200; // was 1500 (0.1.5); 1200 since 0.1.7, research 15 L6: a brain slower than ~1 s costs more than the fallback
+/**
+ * Default for EngineConfig.brainTimeoutMs, ms. 2500 since 0.1.26 (#80, matches `.env.example`; the #71 re-run measured
+ * brainMs p95 1604 / max 1741, so with 1200 an `.env` without the line falls back on many turns). Was 1500 (0.1.5),
+ * 1200 (0.1.7, D-CM17).
+ */
+export const DEFAULT_BRAIN_TIMEOUT_MS = 2500;
 
 /** One topic the brain found in the student utterance, with the evidence for it (research 13 R2). */
 export interface BrainTopic {
@@ -770,6 +774,12 @@ export interface BrainDecision {
   end?: boolean;
   /** Short reason for log / tutor only; never sent to the actor. */
   reason: string;
+  /**
+   * Since 0.1.26 (#80), optional, set by the engine's parser, never by the model (a model-written `events` key is
+   * stripped): turn-log events about the parse, e.g. `brain_lenient:<path>` when an invalid optional part or an
+   * unknown key was dropped instead of rejecting the decision. The engine appends them to the turn's events.
+   */
+  events?: string[];
 }
 
 /**
@@ -830,7 +840,7 @@ export interface EngineConfig {
   brainModel?: string;
   /**
    * Since §5 0.1.5 (D-CM16, Stage 1): hard budget for the brain call before the rule Director runs instead
-   * (event `brain_fallback`), ms. Default DEFAULT_BRAIN_TIMEOUT_MS (1200 since 0.1.7, was 1500; set from the latency probe). Env `BRAIN_TIMEOUT_MS`.
+   * (event `brain_fallback`), ms. Default DEFAULT_BRAIN_TIMEOUT_MS (2500 since 0.1.26, #80; was 1200 since 0.1.7, 1500 before). Env `BRAIN_TIMEOUT_MS`.
    */
   brainTimeoutMs?: number;
   /**

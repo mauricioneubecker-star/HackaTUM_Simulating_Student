@@ -28,13 +28,14 @@ export interface BrainCallOptions {
 
 /**
  * Error code of a rejected brain call: `err.code` when it is a short snake_case string (T-CM11's `BrainError`),
- * else `llm_error`.
+ * else `llm_error`; a `schema` error with a sanitised `path` gives `schema:<path>` (#80).
  * @param err Rejection value.
  * @returns Code.
  */
 export function brainErrorCode(err: unknown): string {
-  const code = (err as { code?: unknown } | null)?.code;
-  return typeof code === "string" && /^[a-z][a-z_]{0,31}$/.test(code) ? code : "llm_error";
+  const { code, path } = (err ?? {}) as { code?: unknown; path?: unknown };
+  if (typeof code !== "string" || !/^[a-z][a-z_]{0,31}$/.test(code)) return "llm_error";
+  return code === "schema" && typeof path === "string" && /^[A-Za-z0-9_.?]{1,80}$/u.test(path) ? `schema:${path}` : code;
 }
 
 /**

@@ -2,6 +2,11 @@
  * T-CM11: the zod schema of the brain's JSON output and the parser in front of it.
  * Principle: label lists are repaired (unknown labels dropped), structure is strict (unknown keys, bad enums and
  * wrong types reject). Content rules (evidence found, ids known, stage steps, ranges) belong to the engine guard.
+ * Since #80 (T-CM42) the parser is lenient where that is safe: unknown keys are stripped and an invalid optional
+ * part (`lie`, `appraisal` or one of its deltas, `direction` or its `refs`, `end`, `reason`, one analysis topic or
+ * act, one deflection) is dropped, each with a `brain_lenient:<path>` event on `BrainDecision.events`. Releases,
+ * ICE releases and the analysis structure stay strict: any other defect rejects the decision (`schema`, with the
+ * first such issue's path on `BrainError.path`).
  */
 import { z } from "zod";
 import { STAGE_NOTE_MAX_CHARS, type BrainDecision, type QuestionTopic } from "@vip/shared";
@@ -35,16 +40,44 @@ export class BrainError extends Error {
   override readonly name = "BrainError";
   /** Machine-readable reason. */
   readonly code: BrainErrorCode;
+  /**
+   * `schema` only (#80): the sanitised path of the first issue that rejected the decision ({@link issuePath}, e.g.
+   * `releases.0.toStage`, `root`); the engine logs it as `brain_error:schema:<path>`.
+   */
+  readonly path?: string;
 
   /**
    * @param code Machine-readable reason.
    * @param message Human-readable detail (never contains a key).
-   * @param options Standard error options; `cause` keeps the underlying error.
+   * @param options Standard error options; `cause` keeps the underlying error; `path` (schema only) see above.
    */
-  constructor(code: BrainErrorCode, message: string, options?: ErrorOptions) {
+  constructor(code: BrainErrorCode, message: string, options?: ErrorOptions & { path?: string }) {
     super(message, options);
     this.code = code;
+    if (options?.path !== undefined) this.path = options.path;
   }
+}
+
+/** Prefix of the leniency event (#80): an invalid optional part or an unknown key was dropped. */
+export const BRAIN_LENIENT_EVENT = "brain_lenient:";
+/** Max length of a sanitised issue path in an event. */
+export const ISSUE_PATH_MAX_CHARS = 80;
+/** Max lenient repair passes before the parser gives up (each pass fixes every droppable issue zod reported). */
+const MAX_LENIENT_PASSES = 4;
+
+/**
+ * Sanitises a zod issue path for a turn-log event (#80): segments joined with `.`, array indices as digits, keys kept
+ * only when they are short word characters (model-written keys can hold anything), else `?`; `root` for the empty
+ * path; cut to ISSUE_PATH_MAX_CHARS.
+ * @param path The issue path (possibly with an extra trailing key, e.g. an unrecognised one).
+ * @returns The safe path string.
+ */
+export function issuePath(path: readonly PropertyKey[]): string {
+  if (path.length === 0) return "root";
+  const parts = path.map((seg) =>
+    typeof seg === "number" ? String(seg) : typeof seg === "string" && /^[A-Za-z0-9_]{1,40}$/u.test(seg) ? seg : "?",
+  );
+  return parts.join(".").slice(0, ISSUE_PATH_MAX_CHARS);
 }
 
 const factId = z.templateLiteral(["F-", z.string()]);
@@ -203,10 +236,13 @@ function repair(obj: Record<string, unknown>): void {
 /**
  * Parses raw brain output into a BrainDecision: trims, strips one code fence, parses JSON, applies the silent
  * repairs, then validates with BrainDecisionSchema (defaults filled). Well-formed but unknown fact / ICE ids,
- * empty evidence, duplicates and out-of-range deltas pass through to the engine guard.
+ * empty evidence, duplicates and out-of-range deltas pass through to the engine guard. On a failed validation the
+ * lenient pass (#80, {@link applyLeniency}) strips unknown keys and drops invalid optional parts, then validates
+ * again; each fix adds a `brain_lenient:<path>` event to `BrainDecision.events` (absent when nothing was fixed).
  * @param raw Complete model output text.
  * @returns The validated decision.
- * @throws {BrainError} `invalid_json` when the text is not JSON; `schema` when the JSON does not match the schema.
+ * @throws {BrainError} `invalid_json` when the text is not JSON; `schema` when the JSON does not match the schema
+ *   in a strict part (releases, ICE releases, analysis structure, root), with `path` = the sanitised issue path.
  */
 export function parseBrainDecision(raw: string): BrainDecision {
   const text = stripFence(raw.trim());
@@ -216,12 +252,100 @@ export function parseBrainDecision(raw: string): BrainDecision {
   } catch (err) {
     throw new BrainError("invalid_json", `brain output is not JSON: ${(err as Error).message}`, { cause: err });
   }
-  if (isRecord(value)) repair(value);
-  const result = BrainDecisionSchema.safeParse(value);
-  if (!result.success) {
-    throw new BrainError("schema", `brain output does not match the schema:\n${z.prettifyError(result.error)}`, {
-      cause: result.error,
-    });
+  const events: string[] = [];
+  for (let pass = 0; ; pass += 1) {
+    if (isRecord(value)) repair(value);
+    const result = BrainDecisionSchema.safeParse(value);
+    if (result.success) {
+      return events.length ? { ...result.data, events: [...new Set(events)] } : result.data;
+    }
+    const fatal = isRecord(value) && pass < MAX_LENIENT_PASSES ? applyLeniency(value, result.error.issues, events) : result.error.issues[0];
+    if (fatal) {
+      throw new BrainError("schema", `brain output does not match the schema:\n${z.prettifyError(result.error)}`, {
+        cause: result.error,
+        path: issuePath(fatal.path),
+      });
+    }
   }
-  return result.data;
+}
+
+/** One zod issue as the leniency pass reads it. */
+type Issue = z.core.$ZodIssue;
+
+/**
+ * Lenient pass (#80) over one failed parse: strips unknown keys and drops invalid optional parts (see the file
+ * header), recording `brain_lenient:<path>` events. Mutates `obj` only when every issue is droppable.
+ * @param obj The decision object (already repaired).
+ * @param issues The zod issues of the failed parse.
+ * @param events Event sink.
+ * @returns The first issue that cannot be dropped (the decision is rejected; `obj` is left unchanged), or undefined
+ *   when all issues were handled and the caller should parse again.
+ */
+function applyLeniency(obj: Record<string, unknown>, issues: readonly Issue[], events: string[]): Issue | undefined {
+  const fatal = issues.find((i) => i.code !== "unrecognized_keys" && dropTarget(i.path) === undefined);
+  if (fatal) return fatal;
+  const targets = issues.filter((i) => i.code !== "unrecognized_keys").map((i) => dropTarget(i.path)!);
+  const insideDropped = (path: readonly PropertyKey[]): boolean =>
+    targets.some((t) => t.length <= path.length && t.every((seg, k) => seg === path[k]));
+  const removals = new Map<unknown[], Set<number>>();
+  for (const issue of issues) {
+    if (issue.code === "unrecognized_keys") {
+      if (insideDropped(issue.path)) continue; // the whole part goes; one event for it is enough
+      const holder = at(obj, issue.path);
+      for (const key of issue.keys) {
+        if (isRecord(holder)) delete holder[key];
+        events.push(`${BRAIN_LENIENT_EVENT}${issuePath([...issue.path, key])}`);
+      }
+      continue;
+    }
+    const target = dropTarget(issue.path)!;
+    const parent = at(obj, target.slice(0, -1));
+    const last = target[target.length - 1]!;
+    if (Array.isArray(parent) && typeof last === "number") {
+      const set = removals.get(parent) ?? new Set<number>();
+      set.add(last);
+      removals.set(parent, set);
+    } else if (isRecord(parent) && typeof last === "string") {
+      delete parent[last];
+    }
+    events.push(`${BRAIN_LENIENT_EVENT}${issuePath(target)}`);
+  }
+  for (const [arr, idx] of removals) for (const i of [...idx].sort((a, b) => b - a)) arr.splice(i, 1);
+  return undefined;
+}
+
+/**
+ * The optional part to drop for an issue at `path` (#80), or undefined when the issue is in a strict part (releases,
+ * ICE releases, the analysis structure, the root) and must reject the decision.
+ * @param path The issue path.
+ * @returns Path of the part to delete (object key or array element).
+ */
+function dropTarget(path: readonly PropertyKey[]): PropertyKey[] | undefined {
+  const [head, second, third] = path;
+  if (head === "lie" || head === "end") return [head];
+  if (head === "reason" && path.length === 1) return ["reason"];
+  if (head === "appraisal") {
+    return second === "deltas" && typeof third === "string" && path.length === 3 ? ["appraisal", "deltas", third] : ["appraisal"];
+  }
+  if (head === "direction") return second === "refs" ? ["direction", "refs"] : ["direction"];
+  if (head === "analysis" && (second === "topics" || second === "acts") && typeof third === "number") {
+    return ["analysis", second, third];
+  }
+  if (head === "deflections" && typeof second === "number") return ["deflections", second];
+  return undefined;
+}
+
+/**
+ * Value at a path inside a parsed JSON value.
+ * @param root The value.
+ * @param path Keys / indices.
+ * @returns The nested value, or undefined.
+ */
+function at(root: unknown, path: readonly PropertyKey[]): unknown {
+  let cur: unknown = root;
+  for (const seg of path) {
+    if (cur === null || typeof cur !== "object") return undefined;
+    cur = (cur as Record<PropertyKey, unknown>)[seg];
+  }
+  return cur;
 }
