@@ -199,7 +199,7 @@ describe("voiceStyler", () => {
   it("covers every label x band within MAX_INSTRUCTION_CHARS (1400, #75) and is deterministic", () => {
     const seen = new Set<string>();
     for (const label of LABELS) {
-      for (const intensity of [0.1, 0.5, 0.9]) {
+      for (const intensity of [0.1, 0.4, 0.9]) { // voiced (x VOICE_GAIN): low, mid, high
         const aff = { ...p.baselineAffect, label, intensity, pain: intensity };
         const text = voiceStyler.instructions(p.voice, aff, ["sighs", "voice_shaky"]);
         expect(text.length).toBeLessThanOrEqual(1400);
@@ -265,5 +265,28 @@ describe("#75: voice character per style", () => {
     const calm = voiceStyler.instructions(p.voice, { ...p.baselineAffect, label: "calm", intensity: 0.3 });
     expect(calm).toContain(STYLE_PRESETS[p.style as keyof typeof STYLE_PRESETS].restingTone);
     expect(calm).not.toContain("friendly, easy warmth");
+  });
+});
+
+describe("#75: more audible emotion (voice gain, feeling line)", () => {
+  it("the voice shows a mood one step stronger than the affect model rates it; speed follows", async () => {
+    const { voicedIntensity, bandOf } = await import("../../src/affect/voiceStyler.js");
+    expect(bandOf(0.3)).toBe("low");
+    expect(bandOf(voicedIntensity(0.3))).toBe("mid");
+    expect(voicedIntensity(0.9)).toBe(1);
+  });
+
+  it("the speaker gets a per-turn feeling line with tags only when the mood is clearly on", async () => {
+    const { feelingLine } = await import("../../src/speaker/prompt.js");
+    const p = profile("angina-stable-001", "P-worrier");
+    const base = { affect: { ...p.baselineAffect, label: "anxious", intensity: 0.7, pain: 0 }, allowedTags: ["sighs", "voice_shaky"] } as never;
+    const line = feelingLine(base);
+    expect(line).toContain("worried");
+    expect(line).toContain("strongly");
+    expect(line).toContain("[sighs]");
+    expect(feelingLine(base, false)).not.toMatch(/\[/);
+    expect(feelingLine({ affect: { ...p.baselineAffect, label: "calm", intensity: 0.8 }, allowedTags: [] } as never)).toBe("");
+    expect(feelingLine({ affect: { ...p.baselineAffect, label: "anxious", intensity: 0.1 }, allowedTags: [] } as never)).toBe("");
+    expect(feelingLine({ affect: { ...p.baselineAffect, label: "in_pain", intensity: 0.8, pain: 0 }, allowedTags: [] } as never)).toBe("");
   });
 });

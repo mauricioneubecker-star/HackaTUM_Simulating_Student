@@ -29,6 +29,35 @@ export function pauseLine(ctx: SpeakerContext): string {
   return "Pauses this turn: speak evenly; at most one small ellipsis or dash, and only if it feels natural.";
 }
 
+/** Mood words for the per-turn feeling line (#75, MN: "more focus on emotions"). */
+const MOOD_WORDS: Readonly<Record<string, string>> = {
+  anxious: "worried and on edge",
+  irritated: "annoyed",
+  sad: "low and sad",
+  in_pain: "physically uncomfortable", // "pain" is named only with a pain fact (review #2)
+  embarrassed: "embarrassed",
+  relieved: "relieved",
+  guarded: "wary and closed",
+};
+
+/**
+ * Per-turn feeling line (#75, MN): when the mood is clearly on, let it show in the words and with a fitting tag (the
+ * voice turns tags into audible sighs / a shaky voice per sentence). Calm or faint moods get no line (the static rule
+ * "rarely" applies). Kept out of the cached system prefix.
+ * @param ctx Speaker context.
+ * @param withTags False for external speakers (realtime prompt: no tag markup there).
+ * @returns One line, or "" when calm / faint.
+ */
+export function feelingLine(ctx: SpeakerContext, withTags = true): string {
+  const { label, intensity } = ctx.affect;
+  const mood = MOOD_WORDS[label];
+  if (!mood || intensity < 0.3 || (label === "in_pain" && !((ctx.affect.pain ?? 0) > 0))) return "";
+  const tags = withTags && ctx.allowedTags.length
+    ? ` Start the sentence where it shows with one fitting tag (${ctx.allowedTags.map((t) => `[${t}]`).join(" ")}); at most two tags in this reply.`
+    : "";
+  return `Feeling this turn: you are ${mood}${intensity >= 0.67 ? ", strongly" : ""}. Let it show in your word choice and rhythm, not by naming it.${tags}`;
+}
+
 /** Matches a fact that is about pain (id or wording). */
 const PAIN_FACT = /pain|hurt|ache|aching|sore/i;
 
@@ -178,7 +207,7 @@ function systemPrompt(ctx: SpeakerContext): string {
   );
   if (ctx.allowedTags.length) {
     lines.push(
-      `- You may start a sentence with one emotion tag in square brackets, rarely (at most one per reply): ${ctx.allowedTags.map((t) => `[${t}]`).join(" ")}. No other tags.`,
+      `- You may start a sentence with one emotion tag in square brackets, rarely (at most one per reply, unless the turn's "Feeling this turn" line allows two): ${ctx.allowedTags.map((t) => `[${t}]`).join(" ")}. No other tags.`,
     );
   } else {
     lines.push("- Do not use square-bracket tags.");
@@ -215,6 +244,8 @@ export function turnLines(ctx: SpeakerContext, withIds: boolean): string[] {
   const out: string[] = [];
   out.push(`You feel ${affectWords(ctx)}. Trust in the doctor: ${rapportBand(ctx.rapport)}.`);
   out.push(pauseLine(ctx));
+  const feeling = feelingLine(ctx, withIds);
+  if (feeling) out.push(feeling);
   if (ctx.direction) out.push(`Play this turn: ${ctx.direction.intent}${ctx.direction.note ? ` (${ctx.direction.note})` : ""}. This is acting advice only; it adds no medical facts.`);
   if (ctx.lieStance) out.push(lieStanceLine(ctx.lieStance));
   if (ctx.memory?.length) out.push("Details you improvised earlier (stay consistent):", ...ctx.memory.map((m) => `- ${m}`));

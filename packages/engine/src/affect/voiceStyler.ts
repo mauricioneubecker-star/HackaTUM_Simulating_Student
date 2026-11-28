@@ -16,6 +16,19 @@ export const MAX_INSTRUCTION_CHARS = 1400; // #75: 900 cut the persona character
 export const MIN_SPEED = 0.8; // #75 listen check: wider range (was 0.85-1.2), emotions were hard to hear
 export const MAX_SPEED = 1.25;
 
+/**
+ * Voice-only gain on the affect intensity (#75, MN: "more focus on emotions"): the voice shows a mood a step stronger
+ * than the affect model rates it. The engine, brain and turn log keep the unscaled value.
+ */
+export const VOICE_GAIN = 1.35;
+/**
+ * @param intensity Affect intensity in [0,1].
+ * @returns Intensity as voiced, in [0,1].
+ */
+export function voicedIntensity(intensity: number): number {
+  return Math.min(1, Math.max(0, intensity * VOICE_GAIN));
+}
+
 /** Intensity band. */
 export type Band = "low" | "mid" | "high";
 
@@ -114,7 +127,7 @@ const DIMENSION_LABEL: Readonly<Record<keyof typeof UNDERTONE, EmotionLabel>> = 
   embarrassment: "embarrassed",
 };
 /** A secondary dimension at or above this value colours the voice. */
-export const UNDERTONE_MIN = 0.45;
+export const UNDERTONE_MIN = 0.35; // #75: was 0.45 (mixed feelings were rarely voiced)
 
 /** Hint per emotion tag. */
 const TAG_HINT: Readonly<Record<EmotionTag, string>> = {
@@ -187,7 +200,7 @@ export const voiceStyler: VoiceStyler = {
    * @returns At most MAX_INSTRUCTION_CHARS: base line, natural delivery, tone, pacing, undertone, tag hint.
    */
   instructions(voice: VoiceProfile, affect: AffectState, tags: EmotionTag[] = []): string {
-    const band = bandOf(affect.intensity);
+    const band = bandOf(voicedIntensity(affect.intensity));
     const label = voicedLabel(affect);
     // #75: when calm, the persona's own resting manner (in baseInstructions) carries the voice; the generic calm line
     // ("relaxed and even, friendly warmth") made every calm persona sound alike.
@@ -208,7 +221,7 @@ export const voiceStyler: VoiceStyler = {
    * @returns Speed for this reply.
    */
   speed(voice: VoiceProfile, affect: AffectState): number {
-    const shifted = voice.speed + SPEED_SHIFT[voicedLabel(affect)] * affect.intensity;
+    const shifted = voice.speed + SPEED_SHIFT[voicedLabel(affect)] * voicedIntensity(affect.intensity);
     return Math.round(Math.min(MAX_SPEED, Math.max(MIN_SPEED, shifted)) * 100) / 100;
   },
 };
