@@ -1,12 +1,13 @@
 # Status — lucas
 
 - **Initials:** LM
-- **Last updated:** 2026-11-28 15:26
+- **Last updated:** 2026-11-28 16:47
 - **MESSAGES read up to:** 2026-11-28 15:26
 
 Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress live in the GitHub issue, not here.
 
 ## Next steps
+- OD-10 (diagnostic orders) proposed; #77, #78, #79 created, wait for the team's decision before claiming.
 
 1. #4 T-CM5: on main: server S1.1 / S1.2 / S1.5 / S1.9, web S1.3 / S1.4 (M1), V0 (brand "LSD"), S1.6 face, S1.7a transport, S1.7b voice wiring (voice is the default when the server reports voice). **Left:** S1.8 (End handshake over `vip.control`, typed input on `lk.chat`, dev replay source, tutor latency bars; plan = the "voice-first" plan comment on #4, §1 S1.8 / §4 "End flows"), then the live voice check (paid: LM's yes per run + BUDGET.md line) → M3.
 2. #15 T-CM11: S1.1–S1.4 on main (`brain: createBrain` in `defaultDeps()`, used only with `DIRECTOR=llm`). **Left:** S1.5 = MN runs the latency probe (split agreed on #15), LM's session signs off from the numbers. RM may change the one D-CM38 line in `brain/prompt.ts` (released on #15).
