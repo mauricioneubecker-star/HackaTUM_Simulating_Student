@@ -572,7 +572,7 @@ describe("App", () => {
       expect(document.querySelectorAll(".orders__result")).toHaveLength(0);
     });
 
-    it("an unsolicited diagnostic_result event in a turn is not shown", async () => {
+    it("a diagnostic_result in a turn without a menu click shows (#135: ordered by speech or chat)", async () => {
       const unsolicited: TextTurnEvent = {
         type: "state",
         event: { type: "diagnostic_result", result: FIXTURE_DIAGNOSTIC_RESULTS.ecg },
@@ -585,8 +585,8 @@ describe("App", () => {
       await renderApp(api);
       await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
       await screen.findByText(OPENER);
-      expect(document.querySelectorAll(".orders__result")).toHaveLength(0);
-      expect(document.body.textContent).not.toContain(FIXTURE_DIAGNOSTIC_RESULTS.ecg.report!.findings);
+      expect(await screen.findByRole("region", { name: "ECG result" })).toBeTruthy();
+      expect(document.body.textContent).toContain(FIXTURE_DIAGNOSTIC_RESULTS.ecg.report!.findings);
     });
 
     it("an order failure shows a notice and the interview goes on", async () => {

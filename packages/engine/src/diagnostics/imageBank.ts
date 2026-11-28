@@ -64,7 +64,7 @@ export const IMAGE_BANK: readonly ImageBankEntry[] = [
     view: "PA",
     normal: true,
     report:
-      "PA view. Lungs clear, no consolidation, pleural effusion or pneumothorax. Heart size and mediastinal contours normal. Costophrenic angles sharp. No bony injury seen.",
+      "PA view. Lungs clear, no consolidation, pleural effusion or pneumothorax. Heart size and mediastinal contours normal. Costophrenic angles sharp. Bony thorax unremarkable.",
     impression: "No acute cardiopulmonary abnormality.",
     sourceUrl: "https://commons.wikimedia.org/wiki/File:Normal_posteroanterior_(PA)_chest_radiograph_(X-ray).jpg",
     licence: "CC0",
@@ -72,7 +72,7 @@ export const IMAGE_BANK: readonly ImageBankEntry[] = [
     attribution: "Mikael Häggström, CC0",
     note:
       "Normal by the uploader's description (21-year-old woman). Burned-in side markers Dx / Sin (right / left). Faint breast shadows: the film is also shown for male personas (angina, t2dm), open point for the medical check.",
-    checked: null,
+    checked: { who: "AI agent review (Claude Opus 5.5), #165 (D-CM67)", date: "2026-11-28" },
   },
   {
     id: "ib-a41f",
@@ -90,7 +90,7 @@ export const IMAGE_BANK: readonly ImageBankEntry[] = [
     attribution: "Mikael Häggström, M.D., CC0",
     note:
       "Normal by the uploader's description (31-year-old man, normal anatomy, no injuries). Mirrored lead marker 'Sin' (left) top left. The Commons title says 'dorsoplantar', meant is dorsopalmar.",
-    checked: null,
+    checked: { who: "AI agent review (Claude Opus 5.5), #165 (D-CM67)", date: "2026-11-28" },
   },
   {
     id: "ib-0d93",
@@ -108,7 +108,7 @@ export const IMAGE_BANK: readonly ImageBankEntry[] = [
     attribution: "Mikael Häggström, M.D., CC0",
     note:
       "Normal by the uploader's description (31-year-old man, normal anatomy, no injuries). Small lead marker 'Dx' (right) at the left edge. One view only (AP).",
-    checked: null,
+    checked: { who: "AI agent review (Claude Opus 5.5), #165 (D-CM67)", date: "2026-11-28" },
   },
   {
     id: "ib-e58b",
@@ -126,7 +126,7 @@ export const IMAGE_BANK: readonly ImageBankEntry[] = [
     attribution: "Sean Novak, CC BY-SA 4.0",
     note:
       "Normal by the uploader's description ('Normal axial T2-weighted MR image of the brain'). One slice only, so the report speaks about this image, not the whole study.",
-    checked: null,
+    checked: { who: "AI agent review (Claude Opus 5.5), #165 (D-CM67)", date: "2026-11-28" },
   },
   {
     id: "ib-63a7",
@@ -136,7 +136,7 @@ export const IMAGE_BANK: readonly ImageBankEntry[] = [
     view: "sagittal T1 TSE, through the lateral compartment (not the cruciate plane)",
     normal: true,
     report:
-      "Sagittal T1-weighted image through the lateral part of the knee. Femoral condyle and tibial plateau with normal bone marrow signal, joint surfaces smooth. Meniscus of normal shape and low signal. No fracture line, no focal bone lesion. The cruciate ligaments are not on this image.",
+      "Sagittal T1-weighted image through the lateral part of the knee. Femoral condyle and tibial plateau with normal bone marrow signal, joint surfaces smooth. Posterior horn of the lateral meniscus of normal shape. Cartilage, menisci and bone marrow oedema need fluid-sensitive sequences (PD/T2 fat-sat), which are not shown. No fracture line, no focal bone lesion. The cruciate ligaments are not on this image.",
     impression: "No abnormality on this image.",
     sourceUrl: "https://commons.wikimedia.org/wiki/File:Knee_MRI_T1_TSE_Sagittal.jpg",
     licence: "CC BY-SA 4.0",
@@ -144,7 +144,7 @@ export const IMAGE_BANK: readonly ImageBankEntry[] = [
     attribution: "Ptrump16, CC BY-SA 4.0",
     note:
       "NORMALITY UNCONFIRMED: the Commons description gives sequence and device only ('Knee MRI (sagittal T1 TSE)', Siemens MAGNETOM Aera 1.5T) and makes no normal claim. The image looked unremarkable to a non-radiologist (agent draft). Needs a medical check before it is shown as a normal study; if it fails, set normal to false or remove the entry (the knee MRI then falls back to the case's region-less text).",
-    checked: null,
+    checked: { who: "AI agent review (Claude Opus 5.5), #165 (D-CM67)", date: "2026-11-28" },
   },
   {
     id: "ib-b90c",
@@ -154,15 +154,15 @@ export const IMAGE_BANK: readonly ImageBankEntry[] = [
     view: "PA (cropped from a PA + lateral pair)",
     normal: false,
     report:
-      "PA view. Ill-defined area of increased density in the right mid to lower zone, lateral to the hilum. The right heart border and the right hemidiaphragm stay visible. Left lung clear. No pleural effusion, no cavity. Heart size normal.",
-    impression: "Airspace opacity in the right mid to lower zone, in keeping with consolidation in the right lower lobe. Clinical correlation advised.",
+      "PA view. Ill-defined area of increased density in the right mid zone, lateral to the hilum. The right heart border and the right hemidiaphragm stay visible. Left lung clear. No pleural effusion, no cavity. Heart size normal.",
+    impression: "Airspace consolidation in the right mid zone; the right heart border is preserved (not middle lobe), in keeping with the superior segment of the right lower lobe. Clinical correlation advised.",
     sourceUrl: "https://commons.wikimedia.org/wiki/File:Pneumokokkenpneumonie_apikaler_Unterlappen_rechts_59W_-_CR_pa_und_seitlich_-_001.jpg",
     licence: "CC BY-SA 4.0",
     author: "Hellerhoff",
     attribution: "Hellerhoff, CC BY-SA 4.0",
     note:
       "Not a normal study. Uploader's description (German): pneumococcal pneumonia of the apical segment of the right lower lobe, 59-year-old woman; the lateral view (cropped away here) assigns the opacity to segment VI. On the PA view the opacity lies in the mid zone rather than at the base, and breast shadows show a female patient. The source URL and title name the diagnosis: never send them to a student.",
-    checked: null,
+    checked: { who: "AI agent review (Claude Opus 5.5), #165 (D-CM67)", date: "2026-11-28" },
   },
 ];
 

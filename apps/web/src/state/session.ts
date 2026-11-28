@@ -6,8 +6,9 @@
  * agent joined; the agent state drives `activity` and live subtitles are upserted into the transcript.
  * Student mode never holds tutor data: `turn_debug` events are dropped unless the session runs with
  * debug, and `session_ended.snapshot` / the end response are never stored. `patient_body` is student-safe
- * (felt wordings only, CONTRACTS §2 0.3.5) and kept in both modes. Diagnostic results (OD-10, #78) are stored only
- * for a method the student ordered in this encounter; an unsolicited result is dropped.
+ * (felt wordings only, CONTRACTS §2 0.3.5) and kept in both modes. Diagnostic results (OD-10, #78) are stored while
+ * the encounter runs, also when the student ordered by speech or chat (#135: the patient side places the order and
+ * sends the result without a menu click), and the method then counts as ordered.
  */
 import type {
   BodyPoint,
@@ -340,17 +341,27 @@ function appendLine(
 }
 
 /**
- * Store a diagnostic result, but only for a method the student ordered in this running encounter. `ordered` is never
- * consumed: a later result for an ordered method (a second order of it, or a repeated message) replaces the stored
- * one, so the latest answer wins. A stored result clears the "order could not be sent" notice.
+ * Store a diagnostic result of the running encounter; the latest result per method wins and a stored result clears
+ * the "order could not be sent" notice.
+ * - `fromPatientSide` (a `diagnostic_result` state event from the server / agent): stored even without a menu click,
+ *   because since #135 (D-CM53) the patient side places orders it heard in the student's words; the method is then
+ *   marked ordered. The server only sends results of orders it placed.
+ * - Otherwise (the HTTP answer to a menu order): stored only for a method the student ordered (#78).
  * @param state Current state.
  * @param result The result (already validated by the parser).
- * @returns The state with the result stored, or the same state if it was not ordered or the encounter is over.
+ * @param fromPatientSide Whether it came as a state event from the server / agent.
+ * @returns The state with the result stored, or the same state if the encounter is over (or, for an HTTP answer,
+ *   the method was not ordered).
  */
-function storeResult(state: State, result: DiagnosticResult): State {
-  if (!isLive(state.phase) || state.ordered[result.method] !== true) return state;
+function storeResult(state: State, result: DiagnosticResult, fromPatientSide: boolean): State {
+  if (!isLive(state.phase) || (!fromPatientSide && state.ordered[result.method] !== true)) return state;
   const notice = state.notice === NOTICE_ORDER_FAILED ? null : state.notice;
-  return { ...state, notice, results: { ...state.results, [result.method]: result } };
+  return {
+    ...state,
+    notice,
+    ordered: { ...state.ordered, [result.method]: true },
+    results: { ...state.results, [result.method]: result },
+  };
 }
 
 /**
@@ -374,7 +385,7 @@ function applyStateEvent(state: State, event: VipStateEvent): State {
     case "patient_body":
       return { ...state, bodyPoints: event.points };
     case "diagnostic_result":
-      return storeResult(state, event.result);
+      return storeResult(state, event.result, true);
     case "session_ended":
       return {
         ...state,
@@ -651,7 +662,7 @@ export function sessionReducer(state: State, action: Action): State {
       if (!isLive(state.phase) || state.ordered[action.method] === true) return state;
       return { ...state, ordered: { ...state.ordered, [action.method]: true } };
     case "order_result":
-      return storeResult(state, action.result);
+      return storeResult(state, action.result, false);
     case "end_requested":
       if (!isLive(state.phase)) return state;
       return {

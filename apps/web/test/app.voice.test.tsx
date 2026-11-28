@@ -625,13 +625,18 @@ describe("S1.8 end flows and typed input", () => {
 });
 
 describe("diagnostic orders in a call (#78)", () => {
-  it("order sends vip.control {type:order,method}; a published diagnostic_result shows, an unsolicited one does not", async () => {
+  it("a result the agent sends for a spoken order shows without a menu click (#135)", async () => {
+    const { fakes } = await setup();
+    await joinCall(() => fakes[0]!);
+    await room(() => fakes[0]!.stream(STATE, AGENT, [JSON.stringify(FIXTURE_DIAGNOSTIC_EVENT)]));
+    const xray = screen.getByRole("region", { name: "X-ray result" });
+    expect(xray.textContent).toContain(FIXTURE_DIAGNOSTIC_RESULTS.xray.report!.findings);
+  });
+
+  it("order sends vip.control {type:order,method}; the published diagnostic_result shows", async () => {
     const { api, fakes } = await setup();
     await joinCall(() => fakes[0]!);
     await room(() => fakes[0]!.setAttrs(AGENT, { "lk.agent.state": "speaking" }));
-    // Unsolicited: nothing was ordered yet.
-    await room(() => fakes[0]!.stream(STATE, AGENT, [JSON.stringify(FIXTURE_DIAGNOSTIC_EVENT)]));
-    expect(document.querySelectorAll(".orders__result")).toHaveLength(0);
 
     // Allowed while the patient speaks.
     const button = screen.getByRole("button", { name: "Order X-ray" }) as HTMLButtonElement;

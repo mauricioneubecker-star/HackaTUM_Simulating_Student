@@ -9,6 +9,7 @@ npm ci                    # Node >= 22; after every pull, never `npm install`
 npm run agent:models      # voice: after every npm ci (turn-detector model files, #155)
 cp .env.example .env      # add the key from MN; never commit .env
 npm run check             # typecheck + tests + web leakcheck, no paid calls
+npm run session           # start a local session; VIP_MODE=free|voice|full picks the mode (STARTUP.md)
 ```
 
 ## Where to read next
