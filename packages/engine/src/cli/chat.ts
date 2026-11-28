@@ -2,7 +2,8 @@
  * `npm run chat -w @vip/engine -- --case angina-stable-001 --persona P-downplayer [--debug]` (T-CM2 S1.5, brief §4.6).
  * Text chat with the real engine through the Encounter (`mode: "cli"`): it writes the turn log
  * (`${VIP_LOG_DIR}/<date>/<sessionId>.jsonl`) and prints `turn_debug` while debug is on. Free by default
- * (`SPEAKER=template`, `LLM_MODE=replay`, `DIRECTOR=rules`); `--speaker llm --llm live` costs money (human's yes first).
+ * (`SPEAKER=template`, `LLM_MODE=replay`, `DIRECTOR=rules`); a config that makes paid calls (`LLM_MODE=live` with
+ * `SPEAKER=llm` or `DIRECTOR=llm`) refuses to start without `--live` (human's yes first).
  */
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -16,7 +17,7 @@ import { findRepoRoot, loadEngineConfig } from "../engine/config.js";
 import { createEngineFactory, type EngineDepsOverrides } from "../engine/factory.js";
 import { createLlmClient } from "../engine/llmClient.js";
 import { createTurnLogger } from "../log/turnLogger.js";
-import { CHAT_USAGE, parseChatArgs, runChat, type ChatArgs } from "./chatCore.js";
+import { CHAT_USAGE, paidRunReason, parseChatArgs, runChat, type ChatArgs } from "./chatCore.js";
 
 /** A ready chat session. */
 export interface ChatSession {
@@ -32,7 +33,7 @@ export interface ChatSession {
  * Build engine, logger and Encounter for one chat (the same setup every caller uses).
  * @param args Parsed command line.
  * @param opts Environment, repo root, optional dependency overrides (tests).
- * @returns The session; throws for an unknown case or persona.
+ * @returns The session; throws for an unknown case or persona, and for a paid config without `--live`.
  */
 export async function createChatSession(
   args: ChatArgs,
@@ -45,6 +46,10 @@ export async function createChatSession(
     ...(args.llm ? { llmMode: args.llm } : {}),
     ...(args.director ? { director: args.director } : {}),
   };
+  const paid = paidRunReason(config);
+  if (paid && !args.live) {
+    throw new Error(`${paid}. Refusing to start without --live (get your human's yes first, CLAUDE.md §4).`);
+  }
   const repo = new FileCaseRepository(config.casesDir);
   const caseFile = await repo.get(args.caseId);
   if (!caseFile) {

@@ -6,9 +6,12 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { TurnLogLine } from "@vip/shared";
+import type { LlmStreamItem, Speaker, TurnLogLine } from "@vip/shared";
 import { createChatSession } from "../../src/cli/chat.js";
-import { formatSnapshot, parseChatArgs, runChat } from "../../src/cli/chatCore.js";
+import { formatSnapshot, paidRunReason, parseChatArgs, runChat } from "../../src/cli/chatCore.js";
+import { defaultDeps } from "../../src/engine/deps.js";
+import type { EngineDepsOverrides } from "../../src/engine/factory.js";
+import { TemplateSpeaker } from "../../src/engine/stubs.js";
 import { findRepoRoot } from "../../src/engine/config.js";
 import { fakeDirectorDeps } from "./fakes.js";
 
@@ -32,14 +35,15 @@ async function* feed(lines: string[]): AsyncIterable<string> {
  * Run a chat with the fake director into a temp log dir.
  * @param lines Student input.
  * @param debug Start with debug on.
+ * @param deps Engine overrides (default: the fake director).
  * @returns Output text, turn-log lines and the number of turns sent.
  */
-async function chat(lines: string[], debug = false) {
+async function chat(lines: string[], debug = false, deps: EngineDepsOverrides = fakeDirectorDeps) {
   const logDir = mkdtempSync(join(tmpdir(), "vip-chat-"));
   dirs.push(logDir);
   const session = await createChatSession(
     { ...parseChatArgs(["--persona", "P-downplayer"]), debug },
-    { env: { VIP_LOG_DIR: logDir }, repoRoot: ROOT, deps: fakeDirectorDeps },
+    { env: { VIP_LOG_DIR: logDir }, repoRoot: ROOT, deps },
   );
   let out = "";
   const turns = await runChat(
@@ -55,10 +59,11 @@ async function chat(lines: string[], debug = false) {
 
 describe("parseChatArgs", () => {
   it("defaults and values", () => {
-    expect(parseChatArgs([])).toEqual({ caseId: "angina-stable-001", debug: false, help: false });
+    expect(parseChatArgs([])).toEqual({ caseId: "angina-stable-001", debug: false, live: false, help: false });
     expect(
       parseChatArgs(["--case", "x", "--persona", "P-a", "--speaker", "llm", "--llm", "fake", "--director", "llm", "--debug"]),
-    ).toEqual({ caseId: "x", personaId: "P-a", speaker: "llm", llm: "fake", director: "llm", debug: true, help: false });
+    ).toEqual({ caseId: "x", personaId: "P-a", speaker: "llm", llm: "fake", director: "llm", debug: true, live: false, help: false });
+    expect(parseChatArgs(["--live"]).live).toBe(true);
   });
 
   it("rejects unknown flags and values", () => {
@@ -101,6 +106,41 @@ describe("chat session (fake director)", () => {
     expect(out).toContain("F-smoking:vague@1");
     expect(out).toContain("-- session ended (user) --");
     expect(log).toHaveLength(2);
+  });
+
+  it("a Speaker error is shown, the played part is committed as interrupted, and the chat goes on (review fix 6, #1)", async () => {
+    const template = new TemplateSpeaker();
+    const speaker: Speaker = {
+      async *stream(ctx, signal): AsyncIterable<LlmStreamItem> {
+        if (ctx.studentUtterance === "Do you smoke?") {
+          yield { type: "delta", text: "Now and " };
+          throw new Error("stream cut");
+        }
+        yield* template.stream(ctx, signal);
+      },
+    };
+    const { out, log, turns } = await chat(["Do you smoke?", "Any allergies?"], false, {
+      ...fakeDirectorDeps,
+      speakers: { ...defaultDeps().speakers, template: () => speaker },
+    });
+    expect(turns).toBe(2);
+    expect(out).toContain("[speaker error: stream cut]");
+    expect(out).toContain("No allergies that I know of.");
+    expect(log).toHaveLength(3);
+    expect(log[1]).toMatchObject({ interrupted: true, revealed: [] });
+    expect(log[1]!.events).toContain("speaker_error");
+  });
+
+  it("refuses a paid config without --live and says why (review fix 6, #1)", async () => {
+    const env = { SPEAKER: "llm", LLM_MODE: "live" };
+    await expect(
+      createChatSession(parseChatArgs([]), { env, repoRoot: ROOT, deps: fakeDirectorDeps }),
+    ).rejects.toThrow(/LLM_MODE=live with SPEAKER=llm .*--live/);
+    await expect(
+      createChatSession(parseChatArgs(["--director", "llm", "--llm", "live"]), { env: {}, repoRoot: ROOT, deps: fakeDirectorDeps }),
+    ).rejects.toThrow(/DIRECTOR=llm/);
+    expect(paidRunReason({ llmMode: "replay", speaker: "llm", director: "llm" })).toBeUndefined();
+    expect(paidRunReason({ llmMode: "live", speaker: "template", director: "rules" })).toBeUndefined();
   });
 
   it("unknown case or persona fails with the valid choices", async () => {

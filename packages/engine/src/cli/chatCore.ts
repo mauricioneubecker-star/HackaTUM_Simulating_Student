@@ -25,14 +25,32 @@ export interface ChatArgs {
   llm?: LlmMode;
   director?: "rules" | "llm";
   debug: boolean;
+  /** Allow paid LLM calls (`LLM_MODE=live` with `SPEAKER=llm` or `DIRECTOR=llm`); needs the human's yes first. */
+  live: boolean;
   help: boolean;
+}
+
+/**
+ * Why a resolved config would make paid LLM calls, or undefined if it is free.
+ * @param config Resolved engine config.
+ * @returns A one-line reason, or undefined.
+ */
+export function paidRunReason(config: { llmMode?: LlmMode; speaker?: SpeakerMode; director?: string }): string | undefined {
+  if (config.llmMode !== "live") return undefined;
+  const parts = [
+    ...(config.speaker === "llm" ? ["SPEAKER=llm"] : []),
+    ...(config.director === "llm" ? ["DIRECTOR=llm"] : []),
+  ];
+  return parts.length ? `LLM_MODE=live with ${parts.join(" and ")} calls the paid OpenAI API` : undefined;
 }
 
 /** Usage text. */
 export const CHAT_USAGE = `Usage: npm run chat -w @vip/engine -- [--case <caseId>] [--persona <P-id>]
-       [--speaker template|llm] [--llm replay|fake|live] [--director rules|llm] [--debug]
+       [--speaker template|llm] [--llm replay|fake|live] [--director rules|llm] [--debug] [--live]
 Commands: /debug (toggle plan view), /state (snapshot), /end (end the session), /quit (exit).
-Defaults: case angina-stable-001, first persona, env SPEAKER / LLM_MODE / DIRECTOR (template, replay, rules).`;
+Defaults: case angina-stable-001, first persona, env SPEAKER / LLM_MODE / DIRECTOR (template, replay, rules).
+--live is required whenever the resolved config makes paid calls (live LLM mode with an LLM speaker or brain);
+get your human's yes first (CLAUDE.md §4).`;
 
 /**
  * Check a flag value against its allowed values.
@@ -62,6 +80,7 @@ export function parseChatArgs(argv: string[]): ChatArgs {
       llm: { type: "string" },
       director: { type: "string" },
       debug: { type: "boolean", default: false },
+      live: { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
     },
     strict: true,
@@ -77,6 +96,7 @@ export function parseChatArgs(argv: string[]): ChatArgs {
     ...(llm ? { llm } : {}),
     ...(director ? { director } : {}),
     debug: values.debug ?? false,
+    live: values.live ?? false,
     help: values.help ?? false,
   };
 }
@@ -137,7 +157,8 @@ export interface ChatIo {
 }
 
 /**
- * Stream a reply to the output and commit it as fully heard (text mode).
+ * Stream a reply to the output and commit it as fully heard (text mode); after a Speaker error, commit the shown
+ * prefix as interrupted and go on.
  * @param enc Encounter.
  * @param reply Reply in flight.
  * @param io Output.
@@ -147,9 +168,16 @@ export interface ChatIo {
 async function playReply(enc: Encounter, reply: EncounterReply, io: ChatIo, name: string): Promise<void> {
   io.write(`${name}: `);
   let text = "";
-  for await (const d of reply.text) {
-    text += d;
-    io.write(d);
+  try {
+    for await (const d of reply.text) {
+      text += d;
+      io.write(d);
+    }
+  } catch (err) {
+    // Speaker error (`speaker_error`): keep the session, commit only what was shown as an interrupted reply.
+    io.write(`\n[speaker error: ${err instanceof Error ? err.message : String(err)}]\n`);
+    await enc.commit(reply.replyId, { heardText: text, interrupted: true });
+    return;
   }
   if (reply.speakerPrompt !== undefined) io.write(`(external speaker prompt)\n${reply.speakerPrompt}`);
   io.write("\n");
