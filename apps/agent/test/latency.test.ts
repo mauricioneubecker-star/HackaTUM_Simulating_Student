@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LatencyTracker } from "../src/latency.js";
+import { LatencyTracker, ReplyLatencies } from "../src/latency.js";
 
 describe("LatencyTracker", () => {
   it("reports marks in ms since t0, rounded", () => {
@@ -31,6 +31,33 @@ describe("LatencyTracker", () => {
     t.onAgentSpeaking(60);
     expect(t.take()).toEqual({ marks: { firstAudio: 50 } });
     expect(t.take()).toEqual({ marks: {} });
+  });
+
+  it("review #3: a measured first TTS frame wins over ttfb metrics", () => {
+    const t = new LatencyTracker();
+    t.setT0(0);
+    t.onTtsRequest(1000);
+    t.onTtsMetrics(400);
+    t.onTtsFirstAudio(1150);
+    expect(t.take().marks).toMatchObject({ ttsRequest: 1000, ttsFirstAudio: 1150 });
+  });
+
+  it("review #3: ReplyLatencies keeps marks per reply", () => {
+    const book = new ReplyLatencies();
+    const a = new LatencyTracker();
+    a.setT0(0);
+    a.onAgentSpeaking(100);
+    const b = new LatencyTracker();
+    b.setT0(1000);
+    b.onAgentSpeaking(1300);
+    book.set("r1", a);
+    book.set("r2", b);
+    expect(book.take("r2")).toEqual({ marks: { firstAudio: 300 } });
+    expect(book.take("r1")).toEqual({ marks: { firstAudio: 100 } });
+    expect(book.take("r1")).toEqual({ marks: {} });
+    book.set("r3", new LatencyTracker());
+    book.discard("r3");
+    expect(book.size).toBe(0);
   });
 
   it("keeps a transcript that arrives before t0 (clamped to 0)", () => {

@@ -8,12 +8,13 @@ type VoiceMarks = NonNullable<NonNullable<EncounterCommitExtra["latency"]>["mark
  * timestamps; nothing reads a clock. Marks keep the first observation per turn and are reported
  * in ms since t0 by `take()`, which also resets the tracker.
  *
- * LiveKit event to method:
- * - `user_state_changed` speaking to listening: `setT0(ev.createdAt)`
- * - `metrics_collected` with `type: "eou_metrics"`: `onEou(m.endOfUtteranceDelayMs)`
- * - `user_input_transcribed` with `isFinal`: `onFinalTranscript(ev.createdAt)`
+ * One tracker per reply (review #3): `PatientAgent` creates it in `llmNode` and keeps it in a {@link ReplyLatencies}
+ * map keyed by replyId, so marks of turn N+1 never land in turn N's `take()`. Sources:
+ * - user `ChatMessage.metrics` (seconds) of the turn: `setT0(stoppedSpeakingAt * 1000)` (typed input: `Date.now()`),
+ *   `onEou(endOfTurnDelay * 1000)`, `onFinalTranscript(t0 + transcriptionDelay * 1000)`
  * - agent `ttsNode` entry (first text to TTS): `onTtsRequest(Date.now())`
- * - `metrics_collected` with `type: "tts_metrics"`: `onTtsMetrics(m.ttfbMs)`
+ * - first audio frame inside `ttsNode`: `onTtsFirstAudio(Date.now())`
+ * - `metrics_collected` with `type: "tts_metrics"` (session TTS only): `onTtsMetrics(m.ttfbMs)` (fallback)
  * - `agent_state_changed` to speaking: `onAgentSpeaking(ev.createdAt)`
  */
 export class LatencyTracker {
@@ -22,7 +23,13 @@ export class LatencyTracker {
   private transcriptAt: number | undefined;
   private ttsRequestAt: number | undefined;
   private ttsTtfbMs: number | undefined;
+  private ttsFirstAudioAt: number | undefined;
   private firstAudioAt: number | undefined;
+
+  /** @returns t0 in epoch ms, if set. */
+  get t0Value(): number | undefined {
+    return this.t0;
+  }
 
   /**
    * Set t0: the user stopped speaking. Does not clear marks (a final transcript may precede it).
@@ -70,6 +77,15 @@ export class LatencyTracker {
   }
 
   /**
+   * Record the first audio frame the TTS produced (measured in `ttsNode`); wins over `onTtsMetrics`.
+   * @param at Epoch ms.
+   * @returns Nothing.
+   */
+  onTtsFirstAudio(at: number): void {
+    this.ttsFirstAudioAt ??= at;
+  }
+
+  /**
    * Record the agent starting to speak (first audio).
    * @param at Epoch ms.
    * @returns Nothing.
@@ -93,7 +109,9 @@ export class LatencyTracker {
     const req = rel(this.ttsRequestAt);
     if (req !== undefined) {
       marks.ttsRequest = req;
-      if (this.ttsTtfbMs !== undefined) marks.ttsFirstAudio = Math.round(req + this.ttsTtfbMs);
+      const direct = rel(this.ttsFirstAudioAt);
+      if (direct !== undefined) marks.ttsFirstAudio = direct;
+      else if (this.ttsTtfbMs !== undefined) marks.ttsFirstAudio = Math.round(req + this.ttsTtfbMs);
     }
     const fa = rel(this.firstAudioAt);
     if (fa !== undefined) marks.firstAudio = fa;
@@ -106,6 +124,56 @@ export class LatencyTracker {
    * @returns Nothing.
    */
   private reset(): void {
-    this.t0 = this.eouMs = this.transcriptAt = this.ttsRequestAt = this.ttsTtfbMs = this.firstAudioAt = undefined;
+    this.t0 = this.eouMs = this.transcriptAt = this.ttsRequestAt = this.ttsTtfbMs = undefined;
+    this.ttsFirstAudioAt = this.firstAudioAt = undefined;
+  }
+}
+
+/** Per-reply latency trackers keyed by replyId (review #3: no cross-turn marks). */
+export class ReplyLatencies {
+  private readonly byReply = new Map<string, LatencyTracker>();
+
+  /**
+   * Attach a turn's tracker to its reply.
+   * @param replyId Reply id from the Encounter.
+   * @param tracker The tracker created for this turn.
+   * @returns Nothing.
+   */
+  set(replyId: string, tracker: LatencyTracker): void {
+    this.byReply.set(replyId, tracker);
+  }
+
+  /**
+   * The tracker of a reply, if it is still open.
+   * @param replyId Reply id.
+   * @returns The tracker or undefined.
+   */
+  get(replyId: string | undefined): LatencyTracker | undefined {
+    return replyId === undefined ? undefined : this.byReply.get(replyId);
+  }
+
+  /**
+   * Take a reply's marks and forget the reply.
+   * @param replyId Reply id.
+   * @returns The marks (empty if the reply had no tracker).
+   */
+  take(replyId: string): NonNullable<EncounterCommitExtra["latency"]> {
+    const t = this.byReply.get(replyId);
+    this.byReply.delete(replyId);
+    return t ? t.take() : { marks: {} };
+  }
+
+  /**
+   * Forget a reply without reading its marks (reply dropped, never committed by us).
+   * @param replyId Reply id.
+   * @returns Nothing.
+   */
+  discard(replyId: string): void {
+    this.byReply.delete(replyId);
+  }
+
+  /** @returns Number of open replies (tests, leak checks). */
+  get size(): number {
+    return this.byReply.size;
   }
 }

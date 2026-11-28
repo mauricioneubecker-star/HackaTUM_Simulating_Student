@@ -14,6 +14,27 @@ export function forwardStateEvents(publish: (e: VipStateEvent) => void): (e: Enc
   };
 }
 
+/** The part of LiveKit's `voice.AgentSession` that {@link stopSessionOnEnd} uses (1.11 `shutdown`). */
+export interface ShutdownableSession {
+  shutdown(options?: { drain?: boolean; reason?: string }): void;
+}
+
+/**
+ * Build the Encounter listener that stops the voice session once the encounter has ended (review #3): on
+ * `session_ended`, `session.shutdown()` (idempotent in LiveKit 1.11: a second call while closing is ignored).
+ * An end trigger drains, so the exit line already queued finishes; user / timeout / error ends stop at once.
+ * @param getSession Returns the running session, or undefined while it is still starting (main then checks
+ *   `encounter.ended` after start).
+ * @returns Listener for `encounter.on`.
+ */
+export function stopSessionOnEnd(getSession: () => ShutdownableSession | undefined): (e: EncounterEvent) => void {
+  return (e) => {
+    if (e.kind !== "state" || e.event.type !== "session_ended") return;
+    const reason = e.event.reason;
+    getSession()?.shutdown({ drain: reason === "end_trigger", reason: `vip_${reason}` });
+  };
+}
+
 /**
  * Handle one `vip.control` text: parse leniently, then apply to the Encounter.
  * @param text Raw message text.
