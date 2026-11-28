@@ -2,7 +2,9 @@
  * Validation of the labelled student-utterance sets in cases/student-lines/ (analyzer table, leak probes,
  * T-CM7 eval input). No network. The labels describe the analysis, not the final release.
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -73,6 +75,24 @@ function topicsOf(ts: Trigger[] | undefined): string[] {
 }
 
 describe("cases/student-lines", () => {
+  it("committed lines files equal the generator output (#137: no drift, never hand-edited)", () => {
+    const out = mkdtempSync(join(tmpdir(), "student-lines-"));
+    try {
+      execFileSync(process.execPath, [join(LINES_DIR, "generate.mjs")], {
+        env: { ...process.env, STUDENT_LINES_OUT: out },
+        stdio: "pipe",
+      });
+      expect(readdirSync(out).sort()).toEqual([...files].sort());
+      for (const f of files) {
+        expect(readFileSync(join(out, f), "utf8"), `${f} differs: rerun node cases/student-lines/generate.mjs`).toBe(
+          readFileSync(join(LINES_DIR, f), "utf8"),
+        );
+      }
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  });
+
   it("has one lines file per case", () => {
     const cases = readdirSync(join(ROOT, "cases")).filter((f) => f.endsWith(".case.json"));
     expect(files.length).toBe(cases.length);

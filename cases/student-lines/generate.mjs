@@ -10,6 +10,8 @@ import { fileURLToPath } from "node:url";
 
 const DIR = dirname(fileURLToPath(import.meta.url));
 const CASES = join(DIR, "..");
+/** Output directory; `STUDENT_LINES_OUT` lets tests regenerate into a temp dir without touching the committed files. */
+const OUT = process.env.STUDENT_LINES_OUT ?? DIR;
 
 /**
  * Parse a trigger string into its kind and argument.
@@ -273,6 +275,6 @@ const t2dm = [
 
 for (const [id, prefix, t] of [[A, "ang", angina], [P, "pneu", pneu], [T, "t2dm", t2dm]]) {
   const out = build(id, prefix, t);
-  writeFileSync(join(DIR, `${id}.lines.json`), JSON.stringify(out, null, 2) + "\n");
+  writeFileSync(join(OUT, `${id}.lines.json`), JSON.stringify(out, null, 2) + "\n");
   console.log(id, out.lines.length);
 }
