@@ -99,6 +99,7 @@ export class RuleSession {
   private snap: AffectSnapshot;
 
   /**
+   * Start a session at turn 0 with the persona's baseline rapport and affect.
    * @param c Case.
    * @param personaId Persona id.
    * @param withGateRapport Also track `gateRapport` (#31 rule: start at rapportStart, +0.1 on rule empathy/reassurance).

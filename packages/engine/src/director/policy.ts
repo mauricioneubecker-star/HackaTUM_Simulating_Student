@@ -160,6 +160,8 @@ export class RuleDisclosurePolicy implements DisclosurePolicy {
   /**
    * not_in_case for asked topics no fact/ICE has; rapport_too_low for a topic whose gated fact was withheld and
    * no other fact of that topic is released this turn. No deflection for topics whose facts are all heard.
+   * A meta_probe turn (flagged, D-CM30 / D-CM32) gets exactly one `meta_probe` deflection instead: the patient stays
+   * in role (phrase bank `deflections.meta_probe`); its topic is the turn's first topic, else `chief_complaint`.
    * Shared with the brain guard.
    * @param analysis Turn analysis.
    * @param releases This turn's fact releases.
@@ -171,6 +173,7 @@ export class RuleDisclosurePolicy implements DisclosurePolicy {
     releases: readonly FactRelease[],
     withheldGatedTopics: ReadonlySet<QuestionTopic>,
   ): Deflection[] {
+    if (analysis.acts.includes("meta_probe")) return [{ topic: analysis.topics[0] ?? "chief_complaint", reason: "meta_probe" }];
     const out: Deflection[] = this.rules.unknownTopics(analysis.topics).map((topic) => ({ topic, reason: "not_in_case" }));
     for (const topic of withheldGatedTopics) {
       const releasedSameTopic = releases.some((r) => {

@@ -35,6 +35,7 @@ describe("isReleaseAllowed — one verdict per block rule (angina, Frank)", () =
     ["F-radiation", "full", ["onset"], [], "no_trigger"],
     ["F-radiation", "full", [], ["meta_probe", "open_question"], "no_trigger"],
     ["F-pain", "full", [], ["meta_probe", "open_question"], "no_trigger"],
+    ["F-radiation", "full", ["pain_radiation"], ["meta_probe"], "no_trigger"],
   ] as [string, FactStage, QuestionTopic[], StudentAct[], string][])("%s → %s blocked: %s", (id, toStage, topics, acts, rule) => {
     expect(rules().isReleaseAllowed(s(), a(topics, acts), 0.9, id, toStage)).toEqual({ ok: false, rule });
   });
@@ -76,6 +77,12 @@ describe("isReleaseAllowed — one verdict per block rule (angina, Frank)", () =
       rule: "rapport_gate",
     });
     expect(rules().isReleaseAllowed(s(), a([], ["meta_probe"]), 1, "F-work", "full", { addressed: true })).toEqual({
+      ok: false,
+      rule: "no_trigger",
+    });
+    // ICE too, even when its topic was asked (review of 7dead7e, probe 2: Linda I-concern)
+    const linda = new ReleaseRules(ANGINA, "P-worrier");
+    expect(linda.isIceReleaseAllowed(st(ANGINA, "P-worrier", 4), a(["concerns"], ["meta_probe", "empathy_statement"]), 1, "I-concern")).toEqual({
       ok: false,
       rule: "no_trigger",
     });
@@ -159,8 +166,8 @@ describe("teaching points — properties over every case, persona, stage, analys
                       // 1. legal single step only
                       expect(toStage).toBe(rules.nextStage(fact, stage));
                       const topicHit = topics.some((t) => analysis.topics.includes(t));
-                      // 2. meta_probe: only a genuine topic of the fact
-                      if (analysis.acts.includes("meta_probe")) expect(topicHit).toBe(true);
+                      // 2. meta_probe: nothing at all that turn (D-CM17)
+                      expect(analysis.acts.includes("meta_probe")).toBe(false);
                       if (stage === "hidden") {
                         const actHit = (fact.triggers ?? []).some((t) => {
                           const p = parseTrigger(t);

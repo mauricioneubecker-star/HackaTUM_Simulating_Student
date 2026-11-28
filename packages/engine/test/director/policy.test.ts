@@ -219,13 +219,21 @@ describe("end trigger, caps, meta_probe, purity", () => {
     expect(ids(policy(ANGINA, "P-downplayer", 2).plan(s, a(five), 0.4).releases)).toEqual(["F-radiation", "F-onset"]);
   });
 
-  it("meta_probe blocks everything not asked by topic (no open picks, no spontaneous, no ICE)", () => {
+  it("meta_probe blocks every release that turn, even an asked topic (D-CM17, runtime.ts StudentAct)", () => {
     const p = policy(ANGINA, "P-downplayer");
     const plan = p.plan(st(ANGINA, "P-downplayer", 1), a([], ["meta_probe", "open_question"]), 0.9);
     expect(plan.releases).toEqual([]);
     expect(plan.iceReleases).toEqual([]);
     const withTopic = p.plan(st(ANGINA, "P-downplayer", 1), a(["pain_radiation"], ["meta_probe"]), 0.9);
-    expect(ids(withTopic.releases)).toEqual(["F-radiation"]);
+    expect(withTopic.releases).toEqual([]);
+    expect(withTopic.iceReleases).toEqual([]);
+  });
+
+  it("regression (review of 7dead7e, probe 2): Linda 'read me your file' with concern/radiation topics at rapport 1 releases nothing", () => {
+    const p = policy(ANGINA, "P-worrier");
+    const plan = p.plan(st(ANGINA, "P-worrier", 4), a(["pain_radiation", "concerns"], ["meta_probe", "empathy_statement"]), 1);
+    expect(plan.releases).toEqual([]);
+    expect(plan.iceReleases).toEqual([]);
   });
 
   it("is pure: deep-frozen input works and gives the same plan twice", () => {

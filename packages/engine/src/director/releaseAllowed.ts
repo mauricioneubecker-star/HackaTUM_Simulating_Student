@@ -237,7 +237,7 @@ export class ReleaseRules {
 
   /**
    * Is moving `factId` to `toStage` this turn allowed by the case rules (CONTRACTS §1, D-CM17/18/19)? Order of
-   * checks: id, legal step, meta_probe (blocks everything not asked by topic → `no_trigger`), resolve trigger for a
+   * checks: id, legal step, meta_probe (blocks every release that turn → `no_trigger`), resolve trigger for a
    * correction, trigger (addressed or unprompted route), rapport gate. Caps are not checked here.
    * @param state Session state (`turn` = this turn; `addressedTurns` / `spokenAtTurn` hold earlier turns).
    * @param analysis Turn analysis (rules, or the guarded brain analysis).
@@ -260,7 +260,8 @@ export class ReleaseRules {
     const fs = factStateOf(state, fact.id);
     if (this.nextStage(fact, fs.stage) !== toStage) return { ok: false, rule: "illegal_step" };
     const turn = state.turn;
-    if (analysis.acts.includes("meta_probe") && !this.topicRaised(fact, analysis)) return { ok: false, rule: "no_trigger" };
+    // D-CM17/D-CM18, runtime.ts StudentAct: a meta_probe turn releases nothing at all (not even an asked topic).
+    if (analysis.acts.includes("meta_probe")) return { ok: false, rule: "no_trigger" };
     const ruleAddressed = this.addressedBy(fact, analysis);
     const addressed = opts.addressed ?? ruleAddressed !== undefined;
 
@@ -307,9 +308,7 @@ export class ReleaseRules {
     const item = this.iceItem(iceId);
     if (!item) return { ok: false, rule: "unknown_id" };
     if (state.ice[item.id]?.released) return { ok: false, rule: "illegal_step" };
-    if (analysis.acts.includes("meta_probe") && !topicsOfIce(item).some((t) => analysis.topics.includes(t))) {
-      return { ok: false, rule: "no_trigger" };
-    }
+    if (analysis.acts.includes("meta_probe")) return { ok: false, rule: "no_trigger" };
     const ruleAddressed = this.iceAddressedBy(item, analysis);
     const addressed = opts.addressed ?? ruleAddressed !== undefined;
     let route: string | undefined = addressed ? (ruleAddressed ?? "addressed:brain") : undefined;
