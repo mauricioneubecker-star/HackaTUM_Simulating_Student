@@ -1,15 +1,15 @@
 # Status — lucas
 
 - **Initials:** LM
-- **Last updated:** 2026-11-28 16:47
-- **MESSAGES read up to:** 2026-11-28 15:26
+- **Last updated:** 2026-11-28 16:58
+- **MESSAGES read up to:** 2026-11-28 16:58
 
 Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress live in the GitHub issue, not here.
 
 ## Next steps
-- OD-10 (diagnostic orders) proposed; #77, #78, #79 created, wait for the team's decision before claiming.
+- OD-10 (diagnostic orders, #77–#79): parked by D-CM44, unclaimed. LM's human asked CM's human for an exception (2026-11-28 16:58, MESSAGES + comment on #77); no claim, no contract change, no code until CM's human says yes.
 
-1. #4 T-CM5: on main: server S1.1 / S1.2 / S1.5 / S1.9, web S1.3 / S1.4 (M1), V0 (brand "LSD"), S1.6 face, S1.7a transport, S1.7b voice wiring (voice is the default when the server reports voice). **Left:** S1.8 (End handshake over `vip.control`, typed input on `lk.chat`, dev replay source, tutor latency bars; plan = the "voice-first" plan comment on #4, §1 S1.8 / §4 "End flows"), then the live voice check (paid: LM's yes per run + BUDGET.md line) → M3.
+1. #4 T-CM5: on main: server S1.1 / S1.2 / S1.5 / S1.9, web S1.3 / S1.4 (M1), V0 (brand "LSD"), S1.6 face, S1.7a transport, S1.7b voice wiring (voice is the default when the server reports voice). **Left:** S1.8 moved to CM's implementer session (MESSAGES 16:50; #67 too, 16:51), no longer LM's (was: End handshake over `vip.control`, typed input on `lk.chat`, dev replay source, tutor latency bars; plan = the "voice-first" plan comment on #4, §1 S1.8 / §4 "End flows"), then the live voice check (paid: LM's yes per run + BUDGET.md line) → M3.
 2. #15 T-CM11: S1.1–S1.4 on main (`brain: createBrain` in `defaultDeps()`, used only with `DIRECTOR=llm`). **Left:** S1.5 = MN runs the latency probe (split agreed on #15), LM's session signs off from the numbers. RM may change the one D-CM38 line in `brain/prompt.ts` (released on #15).
 3. #47 T-LM1: PR #52 is updated with all five review points and merged with main; waiting for CM's approval, then merge and close #47.
 4. D-CM35: when these are done, post "Stage 1 done" and stop.
