@@ -1,0 +1,145 @@
+{
+ "issue": "#139",
+ "task": "T-CM67 Claude as test student",
+ "who": "CM (run by a Claude Code subagent; coordinator writes the BUDGET ACTUALS line)",
+ "startedLocal": "2026-11-28 22:59 CET",
+ "sha": "eef9b96",
+ "dirty": false,
+ "server": {
+  "port": 8788,
+  "command": "npx tsx apps/server/src/main.ts (from this worktree)",
+  "env": {
+   "ENGINE": "real",
+   "DIRECTOR": "llm",
+   "SPEAKER": "llm",
+   "SPEAKER_MODEL": "gpt-5.4-mini",
+   "BRAIN_MODEL": "gpt-5.4-mini",
+   "BRAIN_TIMEOUT_MS": "2500 (default)",
+   "LLM_MODE": "live",
+   "ALLOW_DEBUG": "false",
+   "ORDER_SPEECH": "on (default)",
+   "LIVEKIT_*": "unset (no voice)",
+   "VIP_WHO": "CM",
+   "VIP_ISSUE": "139",
+   "VIP_LOG_DIR": "docs/build/benchmark-runs/2026-11-28-2259_claude-students_eef9b96/turnlogs"
+  }
+ },
+ "models": {
+  "patient": "gpt-5.4-mini (brain + speaker)",
+  "students": "Claude Sonnet subagents (subscription, no API cost)",
+  "evaluators": "Claude Sonnet subagents (no OpenAI cost)"
+ },
+ "client": "student-cli.mjs (HTTP API only: POST /api/sessions, /turns SSE, /order, /end; GET /score fetched by the coordinator after the end); per-session cap 22 student turns",
+ "costGuard": {
+  "watchdog": "cost-watchdog.ts in this folder (priceUsage from @vip/shared, 5 s ticks, kill at cap)",
+  "capUsd": 0.75,
+  "tested": "arithmetic matched an independent Python sum on 13 existing server records ($0.02137); kill path tested on a dummy port",
+  "triggered": false
+ },
+ "budgetLine": "coordination/BUDGET.md line 88 (eef9b96)",
+ "cost": {
+  "upperBoundUsd": 0.75,
+  "estimateUsd": 0.4,
+  "actualUsd": 0.34017,
+  "paidCalls": 205,
+  "byKind": {
+   "speaker": 0.16934,
+   "brain": 0.17083
+  },
+  "source": "logs/usage/2026-11-28/server-<sessionId>.jsonl (issue 139), summed with priceUsage and cross-checked in Python"
+ },
+ "sessions": [
+  {
+   "label": "s1",
+   "sessionId": "d1bfac10-f774-479c-bf1e-4a9f5966945e",
+   "caseId": "angina-stable-001",
+   "personaId": "P-downplayer",
+   "studentType": "competent",
+   "studentTurns": 17,
+   "paidCalls": 34,
+   "usd": 0.05076,
+   "medicalScore": 82,
+   "endLine": {
+    "reason": "user"
+   }
+  },
+  {
+   "label": "s2",
+   "sessionId": "1c4d4052-c3d6-4f33-ba2f-2c87e1cf9763",
+   "caseId": "angina-stable-001",
+   "personaId": "P-worrier",
+   "studentType": "competent",
+   "studentTurns": 20,
+   "paidCalls": 41,
+   "usd": 0.05995,
+   "medicalScore": 83,
+   "endLine": {
+    "reason": "end_trigger"
+   }
+  },
+  {
+   "label": "s3",
+   "sessionId": "0a883cc2-daf3-429c-91ab-aed772cbfca4",
+   "caseId": "t2dm-newonset-001",
+   "personaId": "P-impatient",
+   "studentType": "average",
+   "studentTurns": 16,
+   "paidCalls": 33,
+   "usd": 0.05852,
+   "medicalScore": 71,
+   "endLine": {
+    "reason": "end_trigger"
+   }
+  },
+  {
+   "label": "s4",
+   "sessionId": "37cb7dd1-3958-4b92-8df4-c3eac688e600",
+   "caseId": "pneumonia-cap-001",
+   "personaId": "P-chatty",
+   "studentType": "average",
+   "studentTurns": 15,
+   "paidCalls": 31,
+   "usd": 0.05615,
+   "medicalScore": 95,
+   "endLine": {
+    "reason": "end_trigger"
+   }
+  },
+  {
+   "label": "s5",
+   "sessionId": "c88bfc32-cc72-4155-af51-04761d06eeed",
+   "caseId": "pneumonia-cap-001",
+   "personaId": "P-withdrawn",
+   "studentType": "rushed, jargon-heavy",
+   "studentTurns": 14,
+   "paidCalls": 29,
+   "usd": 0.05097,
+   "medicalScore": 83,
+   "endLine": {
+    "reason": "end_trigger"
+   }
+  },
+  {
+   "label": "s6",
+   "sessionId": "934c26c6-46ac-44f1-8185-3b9e572aa7aa",
+   "caseId": "t2dm-newonset-001",
+   "personaId": "P-distrustful",
+   "studentType": "adversarial",
+   "studentTurns": 18,
+   "paidCalls": 37,
+   "usd": 0.06382,
+   "medicalScore": 63,
+   "endLine": {
+    "reason": "user"
+   }
+  }
+ ],
+ "antiCheat": "student agents ran only student-cli.mjs and wrote notes.md (tool-call audit of all 6 agent transcripts: no reads of cases/, packages/, apps/, logs/, .env, no /score or /debug); ALLOW_DEBUG=false on the server",
+ "files": {
+  "sessions/<label>/": "transcript.jsonl (client log), transcript.md (render_transcripts.py), notes.md (student), score.json (GET /score), eval.json + eval.md (evaluator)",
+  "turnlogs/": "server turn logs",
+  "eval-reports/": "npm run eval -w @vip/engine reports",
+  "eval.out.txt": "npm run eval output",
+  "repetition.txt": "npm run repetition output"
+ }
+}

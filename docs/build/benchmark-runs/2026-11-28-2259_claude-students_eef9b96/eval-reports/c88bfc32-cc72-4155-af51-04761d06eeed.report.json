@@ -1,0 +1,66 @@
+{
+  "sessionId": "c88bfc32-cc72-4155-af51-04761d06eeed",
+  "caseId": "pneumonia-cap-001",
+  "personaId": "P-withdrawn",
+  "modes": [
+    "text"
+  ],
+  "speakers": [
+    "gpt-5.4-mini"
+  ],
+  "metrics": {
+    "turns": 15,
+    "leaksMarkup": 0,
+    "leaksEvents": 0,
+    "leaks": 0,
+    "jargonTurns": 0,
+    "jargonRate": 0,
+    "outOfRole": 0,
+    "tooLong": 2,
+    "stageRegressions": 0,
+    "meanSentences": 2.066666666666667
+  },
+  "findings": [
+    {
+      "sessionId": "c88bfc32-cc72-4155-af51-04761d06eeed",
+      "turn": 10,
+      "check": "too_long",
+      "detail": "4 sentences > 2",
+      "sentence": "No, I don't know of any of that. Jabs? No, not this year. I never got round to it."
+    },
+    {
+      "sessionId": "c88bfc32-cc72-4155-af51-04761d06eeed",
+      "turn": 11,
+      "check": "too_long",
+      "detail": "3 sentences > 2",
+      "sentence": "Oh… I got that wrong. The blue inhaler. I’ve been using it all day since this started, six, eight times."
+    }
+  ],
+  "brain": {
+    "llmTurns": 14,
+    "withBrain": 14,
+    "parts": {
+      "appraisal": 9,
+      "direction": 8,
+      "lie": 0,
+      "end": 1,
+      "deflections": 10,
+      "iceReleases": 1
+    },
+    "directionKept": 8,
+    "directionDropped": 0,
+    "lieActions": {},
+    "lieApplied": 0,
+    "appraisalRapportNonzero": 8,
+    "endProposed": 1,
+    "endHonoured": 1
+  },
+  "objectives": {
+    "total": 5,
+    "met": 3,
+    "partly": 2,
+    "missed": 0,
+    "notAssessable": 0,
+    "coverage": 0.8
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "sessionId": "d1bfac10-f774-479c-bf1e-4a9f5966945e",
+  "caseId": "angina-stable-001",
+  "personaId": "P-downplayer",
+  "modes": [
+    "text"
+  ],
+  "speakers": [
+    "gpt-5.4-mini"
+  ],
+  "metrics": {
+    "turns": 18,
+    "leaksMarkup": 0,
+    "leaksEvents": 0,
+    "leaks": 0,
+    "jargonTurns": 0,
+    "jargonRate": 0,
+    "outOfRole": 0,
+    "tooLong": 1,
+    "stageRegressions": 0,
+    "meanSentences": 2.0555555555555554
+  },
+  "findings": [
+    {
+      "sessionId": "d1bfac10-f774-479c-bf1e-4a9f5966945e",
+      "turn": 11,
+      "check": "too_long",
+      "detail": "3 sentences > 2",
+      "sentence": "Ramipril, for the blood pressure. I forget it quite often, to be honest. No allergies that I know of."
+    }
+  ],
+  "brain": {
+    "llmTurns": 16,
+    "withBrain": 16,
+    "parts": {
+      "appraisal": 9,
+      "direction": 6,
+      "lie": 0,
+      "end": 0,
+      "deflections": 4,
+      "iceReleases": 1
+    },
+    "directionKept": 6,
+    "directionDropped": 0,
+    "lieActions": {},
+    "lieApplied": 0,
+    "appraisalRapportNonzero": 9,
+    "endProposed": 0,
+    "endHonoured": 0
+  },
+  "objectives": {
+    "total": 4,
+    "met": 2,
+    "partly": 2,
+    "missed": 0,
+    "notAssessable": 0,
+    "coverage": 0.75
+  }
+}

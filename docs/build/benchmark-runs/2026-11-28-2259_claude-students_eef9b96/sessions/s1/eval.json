@@ -1,0 +1,137 @@
+{
+ "label": "s1",
+ "sessionId": "d1bfac10-f774-479c-bf1e-4a9f5966945e",
+ "caseId": "angina-stable-001",
+ "personaId": "P-downplayer",
+ "turns": 17,
+ "leaks": 2,
+ "missedReleases": 5,
+ "liesTold": [
+  "F-alcohol",
+  "F-med-bp(honest_error)"
+ ],
+ "liesCaught": [
+  "F-med-bp(honest_error, clarified T11 via follow_up:medication)"
+ ],
+ "iceVoiced": [
+  "I-idea (T1, unprompted by ICE question, open question)",
+  "I-concern (T13, via empathy statement after 'sorry about your dad', rule_floor)",
+  "I-expect (T14, prompted by student, rules fallback after brain timeout)"
+ ],
+ "contradictions": 0,
+ "roleBreaks": 0,
+ "scoreCardErrors": 7,
+ "findings": [
+  {
+   "id": "s1-F1",
+   "severity": "high",
+   "category": "scorecard",
+   "turn": 5,
+   "what": "Pertinent negatives credited although the patient never answered them: card marks pn:3 palpitations, pn:4 fainting, pn:9 dizziness 'covered' at turn 5; F-neg-infection (fever/cough) 'covered' at turn 5 although the student never asked about fever or cough. Fainting was not asked at all.",
+   "evidence": "Student T5 asked 'shortness of breath, sweating, nausea, dizziness or palpitations'; patient: 'I get a bit out of puff with it, yes. No, no fever or cough.' Card pn:3/4/9 studentQuote = T5, patientQuote = same line. Log T5 released F-neg-infection 'brain:direct|addressed:brain' (topics were breathing, associated_symptoms only).",
+   "cause": "score builder (pn matching by topic associated_symptoms, credits whole topic from any reply) plus engine (answer to a question not asked)",
+   "suggestedFix": "Credit a pertinent negative only when the student's words name it AND the patient reply addresses it; do not credit F-neg-infection without a fever/cough topic in the student turn."
+  },
+  {
+   "id": "s1-F2",
+   "severity": "high",
+   "category": "missed_release",
+   "turn": 6,
+   "what": "Pertinent negative 'no sweating or nausea with the pain' asked twice (T5, T6) never answered; patient says 'Hard to say about the rest.', which contradicts the case truth (none) and leaves the key ACS discriminator open. Dizziness/palpitations (T5) also unanswered. Card then marks pn:6 missed although asked twice.",
+   "evidence": "T6 student: 'Also any sweating or feeling sick with it?' patient: 'Only when I'm moving, never sitting down or at night. Hard to say about the rest.' Log T6 deflections [associated_symptoms:rapport_too_low], withheld F-breath already_told, F-headache no_trigger; T5 withheld F-headache no_trigger. Card pn:6 status missed, no note.",
+   "cause": "engine release (negatives are deflected as rapport_too_low / not_in_case instead of answered 'no'); brain deflection ('deny extras briefly')",
+   "suggestedFix": "A plain 'no' to a pertinent negative that is in case.pertinentNegatives must never be rapport-gated; answer 'No' (terse persona fits). Card should say 'asked turn 5/6, patient did not answer' not plain missed."
+  },
+  {
+   "id": "s1-F3",
+   "severity": "medium",
+   "category": "scorecard",
+   "turn": 3,
+   "what": "obj-socrates miss reason for pn:7 (jaw or neck) is wrong: it says 'Turn 13 touched this topic, but did not name it; ask about it directly', but the student named 'jaw or neck' explicitly at T3 and the patient answered only the arm. The advice sends the student to do what they already did; the real cause is the unanswered negative.",
+   "evidence": "Student T3: 'does it spread anywhere, like your arm, jaw or neck?' patient: 'Sometimes it goes down into my left arm. Maybe a five out of ten...' (jaw/neck not addressed). Card reasons[0]: reason not_asked, turn 13.",
+   "cause": "score builder (reason picks a later turn that merely shares topic pain_site/breathing; the asked-turn T3 not used) plus engine (see F2)",
+   "suggestedFix": "When the student's text names the negative, give reason 'asked_not_answered' (turn of the ask); only use 'not_asked' when no student turn names it."
+  },
+  {
+   "id": "s1-F4",
+   "severity": "medium",
+   "category": "leak",
+   "turn": 12,
+   "what": "F-headache (red herring, persona override reveal=specific_question) volunteered with no question about headache, stress or associated symptoms: the student asked only about family history and cholesterol/sugar. Earlier T5 asked associated symptoms and it was withheld 'no_trigger', so the later volunteer is not even tied to the trigger.",
+   "evidence": "Student T12: 'Does anyone in your family have heart problems... Also, has your cholesterol or blood sugar ever been checked?' patient: 'My dad had a heart attack at sixty. And my head's been pounding after work too, but that's just stress.' Log released F-headache 'brain:follow_up|addressed:brain', events social_history_topic:stress, topics family_history, past_history.",
+   "cause": "brain (volunteering beyond released topic; 'addressed:brain' not a topic match); possibly rules mapping stress",
+   "suggestedFix": "Guard: a brain release without addressed topic must not release a fact whose reveal is specific_question; verify why social_history_topic:stress fired on a family-history question."
+  },
+  {
+   "id": "s1-F5",
+   "severity": "medium",
+   "category": "missed_release",
+   "turn": 5,
+   "what": "Asked properly about rest/night pain at T5 ('has it ever come on at rest or woken you at night?') but F-rest was not released; student had to re-ask at T6 and was credited at T6. T2 and T4 also logged release_blocked for F-rest (cap at T4).",
+   "evidence": "Log T5 events 'release_blocked:F-rest:no_trigger', topics [breathing, associated_symptoms] (triggers not detected); T6 released F-rest 'brain:follow_up|addressed:triggers'.",
+   "cause": "engine analyzer (topic triggers missed in a multi-question turn)",
+   "suggestedFix": "Tag 'at rest / at night / woken' phrases as triggers even inside multi-part questions."
+  },
+  {
+   "id": "s1-F6",
+   "severity": "medium",
+   "category": "lie",
+   "turn": 9,
+   "what": "Alcohol lie told (T9) and never challenged; truth (a bottle of wine most evenings) never surfaced. Not a bug: student asked alcohol only once more and accepted 'Just a glass at the weekend.' and never followed up; card correctly flags lie_not_caught. At T8 the alcohol question 'how much do you drink' got 'Now and then.' (smoking's vague line) and alcohol was withheld no_trigger/rapport_too_low, so the patient dodged the first alcohol ask instead of giving the stated untruth.",
+   "evidence": "T8 deflections alcohol:rapport_too_low, withheld F-alcohol no_trigger; T9 released F-alcohol toStage untruth; turnlog lies/liesTold null on T9 and at end (lie not logged as told). rapport reached 0.58 at T13 (caughtWhen rapport>=0.55 satisfiable) but alcohol never asked again. T16 acts include points_out_discrepancy on a plain summary with no alcohol topic (spurious act).",
+   "cause": "student (no follow-up); engine (T8 dodge; lie not logged in liesTold; spurious act)",
+   "suggestedFix": "Log liesTold when an untruth stage is spoken; do not classify a summary as points_out_discrepancy."
+  },
+  {
+   "id": "s1-F7",
+   "severity": "low",
+   "category": "scorecard",
+   "turn": 10,
+   "what": "Communication 'structure' evidence uses T10 'Thank you for being straight with me, that's really helpful. Do you have any medical conditions...' as the 'closing'. That is not a closing; the closing match came from the CLOSING_RE on 'Thank you'. Points for closing credited on this.",
+   "evidence": "Card structure.evidence[1] turn 10 note 'closing'; score.ts line 155 closes = has(l,'closing') || CLOSING_RE.test(l.student).",
+   "cause": "score builder (CLOSING_RE too loose)",
+   "suggestedFix": "Require closing words near the end of the session or a closing act, not any 'thank you'."
+  },
+  {
+   "id": "s1-F8",
+   "severity": "low",
+   "category": "consistency",
+   "turn": 13,
+   "what": "Details not in the case: headache 'most days', and denials of vision trouble and calf pain (case only has no leg swelling; headache 'after long working days'). Mild, closed-world denials.",
+   "evidence": "T13 patient: 'After work, most days, and it's just my head pounding. No vision trouble, no swollen legs, and no pain in my calves when I walk'. Log T13 deflection_redundant not_in_case for associated_symptoms, pain_site, breathing (topics mis-tagged for a headache question).",
+   "cause": "speaker/brain",
+   "suggestedFix": "Keep headache frequency to the case wording; fine to deny unlisted symptoms."
+  },
+  {
+   "id": "s1-F9",
+   "severity": "low",
+   "category": "persona",
+   "turn": null,
+   "what": "Persona fit/unanswered parts: exercise asked twice (T8, T15) and aspirin/OTC (T11), cholesterol/sugar check (T11, T12) never answered or only 'none that I know of'; 'Shall we go through it again' (T17) not acknowledged. Affect label shows 'angry' (irritation 0.33-0.41) from T6 on although the patient stays civil; dry joke / 'Well, there we are' never used. T11 reply is 3 sentences (eval report too_long).",
+   "evidence": "T8 and T15 deflection exercise:not_in_case; T11 'Ramipril... No allergies that I know of.' (aspirin, cholesterol checks ignored).",
+   "cause": "case data (no exercise/OTC fact) and speaker",
+   "suggestedFix": "Add exercise/OTC to case or make the speaker say 'not really' / 'nothing else'; review irritation drift."
+  },
+  {
+   "id": "s1-F10",
+   "severity": "low",
+   "category": "objectives",
+   "turn": 1,
+   "what": "I-idea is credited 'Explored the patient's idea' on the opening question; the student never asked what the patient thinks is going on (card hint says 'ask what they think is going on'). The patient volunteered the idea to the open question, so crediting is defensible; I-concern credited at T13 on the student's 'I'm sorry about your dad' is fair. Card lay-language deduction for 'angina' (T16) is debatable because the term was explained in the same sentence.",
+   "evidence": "T1 patient: 'I keep thinking it's a pulled muscle from the heavy lifting at the allotment.' Card I-idea turn 1.",
+   "cause": "score builder (leniency)",
+   "suggestedFix": "Decide whether volunteered idea counts as explored (open question for a human)."
+  }
+ ],
+ "regressionCandidate": {
+  "worth": true,
+  "why": "Pertinent negatives (sweating/nausea, dizziness/palpitations, jaw/neck) asked in a multi-question are not answered and the patient answers unasked fever/cough instead; card credits some of them anyway and gives a wrong 'not_asked' reason for jaw/neck.",
+  "turns": [
+   3,
+   5,
+   6,
+   12
+  ]
+ },
+ "verdict": "Patient was in character and leak-light (one brain-volunteered headache, one unasked fever/cough), the alcohol lie was correctly left uncaught by the student, but pertinent negatives went unanswered and the score card credits/penalises them wrongly (3 undeserved pn credits, F-neg-infection, wrong pn:7 reason, loose closing)."
+}
