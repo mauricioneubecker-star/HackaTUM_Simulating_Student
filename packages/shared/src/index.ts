@@ -10,3 +10,4 @@ export * from "./turnlog.js";
 export * from "./encounter.js";
 export * from "./pricing.js";
 export * from "./usage.js";
+export * from "./scorecard.js";

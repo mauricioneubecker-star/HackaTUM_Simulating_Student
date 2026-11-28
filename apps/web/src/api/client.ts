@@ -10,6 +10,7 @@ import type {
   CreateSessionRequest,
   CreateSessionResponse,
   HealthResponse,
+  ScoreCardResponse,
   TextTurnEvent,
   TextTurnRequest,
 } from "@vip/shared";
@@ -55,6 +56,8 @@ export interface ApiClient {
   ): Promise<void>;
   /** POST /api/sessions/:id/end; the response (snapshot only in tutor mode) is ignored. */
   endSession(sessionId: string): Promise<void>;
+  /** GET /api/sessions/:id/score (#119): the score card, or `{ pending: true }` while the log has no turns yet. */
+  getScore(sessionId: string, signal?: AbortSignal): Promise<ScoreCardResponse>;
 }
 
 const JSON_POST = { "content-type": "application/json", accept: "application/json" };
@@ -191,6 +194,14 @@ export function createApiClient(fetchImpl?: typeof fetch, base = "/api"): ApiCli
           throw new ApiRequestError(0, "Connection to the server lost", undefined, String(error));
         },
       });
+    },
+
+    async getScore(sessionId, signal) {
+      const body = await getJson(`/sessions/${encodeURIComponent(sessionId)}/score`, signal);
+      if (typeof body !== "object" || body === null || !("card" in body || "pending" in body)) {
+        throw new ApiRequestError(200, "Unexpected response from the server");
+      }
+      return body as ScoreCardResponse;
     },
 
     async endSession(sessionId) {

@@ -143,6 +143,7 @@ function fakeApi(overrides: Partial<ApiClient> = {}, health: HealthResponse = HE
     ),
     streamTurn: vi.fn(async (_id, _req, onEvent, signal) => replay(FIXTURE_TEXT_OPEN_TURN, onEvent, signal)),
     endSession: vi.fn(async () => {}),
+    getScore: vi.fn(async () => ({ pending: true as const })),
     ...overrides,
   };
 }

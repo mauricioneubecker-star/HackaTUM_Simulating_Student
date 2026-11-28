@@ -1232,3 +1232,20 @@
 .affect__swatch--sadness, .affect__bar--sadness { background: var(--affect-sadness); }
 .affect__swatch--pain, .affect__bar--pain { background: var(--affect-pain); }
 .affect__swatch--embarrassment, .affect__bar--embarrassment { background: var(--affect-embarrassment); }
+
+/* score card on the end screen (#119) */
+.score { background: var(--c-card); border: 1px solid var(--c-line); border-radius: var(--r-card); padding: 16px 20px; color: var(--c-ink); }
+.score--status { color: var(--c-ink-3); margin: 0; }
+.score__numbers { display: flex; gap: 16px; flex-wrap: wrap; }
+.score__big { flex: 1 1 200px; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: var(--r-card); padding: 12px 16px; display: flex; flex-direction: column; }
+.score__label { font-size: var(--text-sm); color: var(--c-ink-2); }
+.score__value { font-size: 2.25rem; font-weight: 700; line-height: 1.2; }
+.score__rapport, .score__note, .score__msg { margin: 8px 0 0; font-size: var(--text-sm); color: var(--c-ink-2); }
+.score__block { margin-top: 12px; }
+.score__h { font-size: 1.05rem; margin: 8px 0 4px; }
+.score__h3 { font-size: 0.95rem; margin: 8px 0 2px; color: var(--c-ink-2); }
+.score__list, .score__quotes { margin: 0; padding-left: 1.2rem; }
+.score__item { margin: 4px 0; }
+.score__quotes { font-size: var(--text-sm); color: var(--c-ink-2); }
+.score__hint { font-size: var(--text-sm); color: var(--c-ink-3); }
+.score__key { font-size: 0.75rem; font-weight: 600; color: var(--c-end-ink); background: var(--c-end-bg); border-radius: 4px; padding: 0 6px; margin-left: 4px; }

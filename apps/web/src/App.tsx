@@ -83,7 +83,7 @@ export function App({ api, voice }: AppProps) {
       />
     );
   } else if (phase === "ended" && session) {
-    content = <EndScreen lines={state.transcript} patientName={session.personaName} onNew={newSession} debugEvents={state.debugEvents} />;
+    content = <EndScreen lines={state.transcript} patientName={session.personaName} onNew={newSession} debugEvents={state.debugEvents} api={api} sessionId={session.sessionId} />;
   } else if (phase === "error") {
     content = (
       <ErrorView

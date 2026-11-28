@@ -1,0 +1,69 @@
+// @vitest-environment jsdom-web
+/** #119: score card panel (fake client). */
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ScoreCard, ScoreCardResponse } from "@vip/shared";
+import { ScoreCardPanel } from "../src/components/ScoreCardPanel.js";
+
+afterEach(cleanup);
+
+const CARD: ScoreCard = {
+  caseId: "c", personaId: "P-x", scoredTurns: 8, enough: true, rapportEnd: 0.62,
+  note: "Judged from the words in the transcript, not your tone of voice.",
+  medical: {
+    score: 64,
+    missed: [{ id: "F-a", label: "Smoking history", kind: "key_fact", weight: 3, status: "missed", hint: "Ask about smoking." }],
+    covered: [{ id: "F-b", label: "Chest pain", kind: "fact", weight: 1, status: "covered", turn: 2, studentQuote: "Any pain?", patientQuote: "A bit." }],
+  },
+  communication: {
+    score: 75,
+    items: [
+      { id: "opening", label: "Opening", points: 2, max: 2, evidence: [{ turn: 1, student: "Hi, I'm Alex" }] },
+      { id: "emotional_cues", label: "Emotional cues", points: null, max: 2, evidence: [] },
+      { id: "lay_language", label: "Lay language", points: 1, max: 2, evidence: [{ turn: 4, student: "Any dyspnoea?", patient: "Pardon?", note: "jargon" }], tip: "Say shortness of breath." },
+    ],
+  },
+};
+
+/** @returns A client answering the given responses in order (the last repeats). */
+function client(...res: ScoreCardResponse[]) {
+  let i = 0;
+  return { getScore: vi.fn(async () => res[Math.min(i++, res.length - 1)] as ScoreCardResponse) };
+}
+
+describe("ScoreCardPanel", () => {
+  it("renders the card", async () => {
+    render(<ScoreCardPanel api={client({ card: CARD })} sessionId="s" />);
+    expect(await screen.findByText("64/100")).toBeTruthy();
+    expect(screen.getByText("75/100")).toBeTruthy();
+    expect(screen.getByText(/not scored\): 62%/)).toBeTruthy();
+    expect(screen.getByText("Ask about smoking.")).toBeTruthy();
+    expect(screen.getByText("key fact")).toBeTruthy();
+    expect(screen.getByText("n/a")).toBeTruthy();
+    expect(screen.getByText("1/2")).toBeTruthy();
+    expect(screen.getByText(/turn 4: you: "Any dyspnoea\?" → patient: "Pardon\?", jargon/)).toBeTruthy();
+    expect(screen.getByText("Say shortness of breath.")).toBeTruthy();
+    expect(screen.getByText(/Judged from the words/)).toBeTruthy();
+  });
+
+  it("polls while pending, then shows the card", async () => {
+    const api = client({ pending: true }, { pending: true }, { card: CARD });
+    render(<ScoreCardPanel api={api} sessionId="s" pollMs={5} />);
+    expect(await screen.findByText("64/100")).toBeTruthy();
+    expect(api.getScore).toHaveBeenCalledTimes(3);
+  });
+
+  it("gives up after maxTries", async () => {
+    const api = client({ pending: true });
+    render(<ScoreCardPanel api={api} sessionId="s" pollMs={5} maxTries={3} />);
+    expect(await screen.findByText("Score not available")).toBeTruthy();
+    expect(api.getScore).toHaveBeenCalledTimes(3);
+  });
+
+  it("shows the not-enough message with n/a numbers", async () => {
+    const card: ScoreCard = { ...CARD, enough: false, message: "Not enough conversation to score (2 questions).", medical: null, communication: null };
+    render(<ScoreCardPanel api={client({ card })} sessionId="s" />);
+    expect(await screen.findByText(/Not enough conversation/)).toBeTruthy();
+    expect(screen.getAllByText("n/a")).toHaveLength(2);
+  });
+});

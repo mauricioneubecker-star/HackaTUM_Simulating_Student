@@ -118,6 +118,7 @@ export function createVoiceReplay(params: URLSearchParams): { api: ApiClient; vo
       throw new Error("Replay supports voice sessions only.");
     },
     endSession: async () => {},
+    getScore: async () => ({ pending: true }),
   };
   const createVoiceTransport = () => {
     const fake = createFakeRoom(STUDENT);

@@ -5,7 +5,7 @@
  */
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { createEncounter, engineLabel, pickSwitches, toCaseSummary } from "@vip/engine";
+import { buildScoreCard, createEncounter, engineLabel, pickSwitches, toCaseSummary } from "@vip/engine";
 import type {
   CaseSummary,
   CreateSessionRequest,
@@ -16,9 +16,17 @@ import type {
   MvpCaseFile,
   OrderResponse,
   PatientEngine,
+  ScoreCardResponse,
 } from "@vip/shared";
 import { speakerLabel } from "./config.js";
 import { ApiHttpError } from "./errors.js";
+import { readSessionLog, SESSION_ID_RE } from "./scoreLog.js";
+
+/**
+ * A voice session's last lines arrive a moment after "End" (the agent commits the last reply first): the score waits
+ * for the session end line, or until the log was quiet this long (a crashed session never writes one).
+ */
+export const SCORE_SETTLE_MS = 8000;
 import { parseCreateSession, parseOrder, parseTextTurn } from "./schemas.js";
 import type { ServerDeps } from "./server.js";
 import type { SessionStore, TextSession } from "./sessions.js";
@@ -232,6 +240,19 @@ export function registerRoutes(app: FastifyInstance, deps: ServerDeps, sessions:
     if (s.encounter.ended) throw new ApiHttpError(409, "session_ended");
     sessions.touch(s.id);
     return { result: s.encounter.order(body.method) };
+  });
+
+  // #119 (D-MN4): score card from the turn log, so it also works for voice sessions and after the session was removed.
+  app.get<{ Params: SessionParams }>("/api/sessions/:id/score", async (req): Promise<ScoreCardResponse> => {
+    if (!SESSION_ID_RE.test(req.params.id)) throw new ApiHttpError(400, "invalid_body", "invalid session id");
+    const log = await readSessionLog(deps.engineConfig.logDir, req.params.id);
+    const lines = log.turns;
+    const first = lines[0];
+    if (!first) return { pending: true };
+    if (!log.ended && deps.now() - log.lastWriteMs < SCORE_SETTLE_MS) return { pending: true };
+    const caseFile = await deps.cases.get(first.caseId);
+    if (!caseFile) throw new ApiHttpError(404, "unknown_case");
+    return { card: buildScoreCard(lines, caseFile, first.personaId) };
   });
 
   app.post<{ Params: SessionParams }>("/api/sessions/:id/end", async (req): Promise<EndSessionResponse> => {

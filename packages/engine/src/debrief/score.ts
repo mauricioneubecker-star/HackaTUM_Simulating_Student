@@ -5,7 +5,7 @@
  * `reassurance` or `jargon`, which would turn those items into free points or into a zero the student did not earn),
  * not from the tone of voice. Reuses `buildDebrief` for the medical history score.
  */
-import type { MvpCaseFile, PersonaId, StudentAct, TurnLogLine } from "@vip/shared";
+import type { CommunicationItem, MedicalScore, MvpCaseFile, PersonaId, ScoreCard, ScoreEvidence, StudentAct, TurnLogLine } from "@vip/shared";
 import { buildDebrief, shortQuote } from "./buildDebrief.js";
 import type { DebriefItem } from "./types.js";
 import { findJargon } from "../eval/lexicon.js";
@@ -57,55 +57,7 @@ function negativePattern(label: string): RegExp {
   return new RegExp(`\\b${escaped}`, "i");
 }
 
-/** One quoted exchange. */
-export interface ScoreEvidence {
-  turn: number;
-  /** What the student said (in `turn`, or in the turn after a cue). */
-  student?: string;
-  /** What the patient said. */
-  patient?: string;
-  /** Short role of this quote, e.g. "missed cue", "responded". */
-  note?: string;
-}
-
-/** One communication item. */
-export interface CommunicationItem {
-  id: "opening" | "question_style" | "emotional_cues" | "lay_language" | "structure";
-  label: string;
-  /** 0..max, or null when the item does not apply (e.g. no emotional cue came up). */
-  points: number | null;
-  max: 2;
-  evidence: ScoreEvidence[];
-  tip?: string;
-}
-
-/** What the card says about the medical history. */
-export interface MedicalScore {
-  /** 0..100: weighted coverage of the checklist without opening / closing. */
-  score: number;
-  /** Missed key facts first, then the other missed items. */
-  missed: DebriefItem[];
-  covered: DebriefItem[];
-  /** E.g. "lie caught at turn 9". */
-  lieCaught?: string;
-}
-
-/** The score card of one session. */
-export interface ScoreCard {
-  caseId: string;
-  personaId: PersonaId;
-  sessionId?: string;
-  /** Scored student turns (turn >= 1, without `unclear`). */
-  scoredTurns: number;
-  /** False when fewer than MIN_TURNS turns: then both scores are null. */
-  enough: boolean;
-  message?: string;
-  medical: MedicalScore | null;
-  communication: { score: number | null; items: CommunicationItem[] } | null;
-  /** Context only, never scored: the patient's trust at the end (0..1). */
-  rapportEnd?: number;
-  note: string;
-}
+export type { CommunicationItem, MedicalScore, ScoreCard, ScoreEvidence } from "@vip/shared";
 
 /**
  * @param points Points per item.

@@ -197,11 +197,12 @@ body {
   display: flex;
   flex-direction: column;
   gap: var(--gap);
+  overflow-y: auto;
 }
 
 .end-screen__transcript {
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: 1 0 auto;
+  min-height: 280px;
   display: flex;
   flex-direction: column;
   background: var(--c-card);

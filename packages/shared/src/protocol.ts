@@ -31,6 +31,7 @@ import type { QuestionTopic } from "./case.js";
 import type { FactBody, FactCategory, FactId, IceId, MvpFact, Reveal, Trigger } from "./case.js"; // §2 0.3.7 CaseDebug (#67)
 import type { TurnFlagInfo } from "./runtime.js"; // §2 0.3.6 TurnDebug guards (#49); own line to keep merges mechanical
 import type { DiagnosticMethod, LabValue } from "./case.js"; // §2 / §4 diagnostic orders (OD-10, #77)
+import type { ScoreCard } from "./scorecard.js"; // §2 0.3.11 ScoreCardResponse (#119)
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HTTP API (apps/server, T-CM5) — base path /api, JSON
@@ -128,6 +129,13 @@ export type TextTurnEvent =
 export interface EndSessionResponse {
   snapshot?: SessionSnapshot;
 }
+
+/**
+ * Answer of GET /api/sessions/:id/score: the score card, or `pending` while the session's turn log has no student
+ * turn yet (voice: the agent writes its last lines a moment after "End"; poll).
+ * Since §2 0.3.11 (#119): GET /api/sessions/:id/score
+ */
+export type ScoreCardResponse = { card: ScoreCard } | { pending: true };
 
 /**
  * One diagnostic result as the student sees it (OD-10 / D-CM45, D-CM50, #77; since §2 0.3.10 / §4 0.2.3).
