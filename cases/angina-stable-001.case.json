@@ -228,7 +228,7 @@
       "id": "P-worrier",
       "person": {
         "name": "Linda Hoffmann", "age": 61, "sex": "female",
-        "biography": "Primary school secretary, widowed for two years, lives alone with a cat called Mimi. Two grown sons, one lives abroad.",
+        "biography": "Kindergarten assistant, widowed for two years, lives alone with a cat called Mimi. Two grown sons, one lives abroad.",
         "maritalStatus": "Verwitwet",
         "migrationBackground": "Ohne Einwanderungsgeschichte",
         "householdType": "Einpersonenhaushalte (Singlehaushalte)",
@@ -269,7 +269,7 @@
           "untruth": { "kind": "lie", "stated": "Oh, hardly anything, a glass now and then.", "caughtWhen": ["follow_up:alcohol", "empathy_statement"], "onCaught": "tearful admission", "maintainStance": "Plays it down lightly and carries on", "doNotAdd": ["what she drinks", "how much", "since when"] }
         },
         "F-family": { "lay": "My father had a heart attack at sixty." },
-        "F-work": { "lay": "I'm a secretary at a primary school, mostly at my desk." }
+        "F-work": { "lay": "I assist at a kindergarten, mostly sitting down with the little ones." }
       },
       "endTriggers": [{ "if": "closing", "exitLine": "Thank you, really. That helps a bit." }]
     }

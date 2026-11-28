@@ -58,11 +58,11 @@ Chief complaint: chest tightness when climbing stairs
 - F-family | risk_factor | reveal specific_question | topics family_history | truth: father had a myocardial infarction at 60 | lay: "My father had a heart attack at sixty."
 - F-allergy | background | reveal specific_question | topics allergies | truth: no known drug allergies | lay: "No allergies that I know of."
 - F-headache | red_herring | reveal spontaneous | topics associated_symptoms, stress | truth: dull band-like headache after long working days, no red flags | lay: "And my head's been pounding after work too, but that's just stress."
-- F-work | background | reveal specific_question | topics occupation | truth: works full time, long shifts, mostly sitting | lay: "I'm a secretary at a primary school, mostly at my desk."
+- F-work | background | reveal specific_question | topics occupation | truth: works full time, long shifts, mostly sitting | lay: "I assist at a kindergarten, mostly sitting down with the little ones."
 Pertinent negatives (the patient does not have these): no fever; no cough; no leg swelling; no palpitations; no fainting; no heartburn; no sweating or nausea with the pain; no pain in jaw or neck; no pain on pressing the chest or on deep breath; no dizziness; no weight loss
 
 ## Persona
-Linda Hoffmann, 61, female. Primary school secretary, widowed for two years, lives alone with a cat called Mimi. Two grown sons, one lives abroad.
+Linda Hoffmann, 61, female. Kindergarten assistant, widowed for two years, lives alone with a cat called Mimi. Two grown sons, one lives abroad.
 Life context: widowed, lives alone, owns home, technical college diploma, working, employee, Thuringia.
 Behaviour: style anxious, verbosity chatty, disclosure open, rapport at start 0.55.
 Personality: worries easily, talkative, agreeable.

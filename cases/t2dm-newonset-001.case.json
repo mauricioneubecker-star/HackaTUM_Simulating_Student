@@ -161,7 +161,7 @@
       "id": "P-impatient",
       "person": {
         "name": "Tom Berger", "age": 52, "sex": "male",
-        "biography": "Runs a busy Italian restaurant with his brother. Divorced, one teenage son he sees at weekends. Plays cards on Mondays, the restaurant's day off.",
+        "biography": "Self-employed host and owner of a busy Italian restaurant, which he runs with his brother. Divorced, raises his teenage son on his own. Plays cards on Mondays, the restaurant's day off.",
         "maritalStatus": "Geschieden",
         "migrationBackground": "Ohne Einwanderungsgeschichte",
         "householdType": "Alleinerziehende Elternteile",
@@ -200,7 +200,7 @@
       "id": "P-distrustful",
       "person": {
         "name": "Sabine Wolf", "age": 54, "sex": "female",
-        "biography": "Restaurant manager. Lives with her partner and an old dog called Bruno. Had a bad experience with a doctor years ago; avoids doctors since.",
+        "biography": "Chef de partie in a restaurant kitchen. Lives with her partner and an old dog called Bruno. Had a bad experience with a doctor years ago; avoids doctors since.",
         "maritalStatus": "Ledig",
         "migrationBackground": "Ohne Einwanderungsgeschichte",
         "householdType": "Paare ohne Kind(er)",
@@ -235,7 +235,7 @@
       ],
       "factOverrides": {
         "F-family": { "lay": "My mother had diabetes. They found it far too late.", "reveal": "rapport", "triggers": ["specific_question:family_history", "rapport>=0.45"] },
-        "F-work": { "lay": "I manage a restaurant. Long days." },
+        "F-work": { "lay": "I am a chef de partie in a restaurant kitchen. Long days." },
         "F-diet": { "untruth": { "kind": "lie", "stated": "I eat normally. Why does that matter?", "caughtWhen": ["follow_up:diet", "empathy_statement"], "onCaught": "reluctant admission", "maintainStance": "Distrustful: asks why that matters and gives nothing more", "doNotAdd": ["exact foods", "sweets or soft drinks", "portion sizes"] } }
       },
       "endTriggers": [{ "if": "closing", "exitLine": "Hm. Okay. At least you listened." }]

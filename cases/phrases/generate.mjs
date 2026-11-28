@@ -98,7 +98,7 @@ const cases = {
         "F-family": ["My father had a heart attack at sixty."],
         "F-allergy": ["No allergies, as far as I know."],
         "F-headache": ["And my head's been pounding after work too, but that's probably just stress."],
-        "F-work": ["I'm a secretary at a primary school, mostly at my desk."],
+        "F-work": ["I assist at a kindergarten, mostly sitting down with the little ones."],
       },
       ice: {
         "I-idea": ["I read online it could be my heart and I can't stop thinking about it.", "[laughs_nervously] I looked it up, I shouldn't have, and it said heart."],
@@ -248,7 +248,7 @@ const cases = {
         "F-knee": ["My knee's been bad for years. It's nothing new."],
         "F-smoking": ["I've never smoked."],
         "F-alcohol": ["A couple of beers at the weekend. Why?"],
-        "F-work": ["I manage a restaurant. Long days."],
+        "F-work": ["I am a chef de partie in a restaurant kitchen. Long days."],
       },
       ice: {
         "I-idea": ["I think it's the menopause and stress.", "Menopause, probably. And stress."],
