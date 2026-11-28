@@ -1,0 +1,60 @@
+/** `npm run session` (scripts/session.ts, STARTUP.md, D-RM4): one variable, three cost modes. */
+import { describe, expect, it } from "vitest";
+import { COMMANDS, MODES, isLocalLiveKit, parseDotenv, planSession, readMode } from "./session.js";
+
+const keys = { OPENAI_API_KEY: "k", LIVEKIT_API_KEY: "k", LIVEKIT_API_SECRET: "s", ANAM_API_KEY: "a" };
+const cloud = "wss://example.livekit.cloud";
+const dot = (o: Record<string, string>) => new Map(Object.entries(o));
+
+describe("readMode", () => {
+  it("environment beats .env, default free, case-insensitive", () => {
+    expect(readMode({}, dot({}))).toBe("free");
+    expect(readMode({}, dot({ VIP_MODE: "voice" }))).toBe("voice");
+    expect(readMode({ VIP_MODE: "FULL" }, dot({ VIP_MODE: "voice" }))).toBe("full");
+  });
+  it("rejects an unknown mode with the allowed values", () => {
+    expect(() => readMode({ VIP_MODE: "cheap" }, dot({}))).toThrow(/free, voice, full/);
+  });
+});
+
+describe("planSession", () => {
+  it("free: server + web only, no paid settings, LiveKit credentials blanked (text only)", () => {
+    const p = planSession({}, dot({}));
+    expect(p.processes).toEqual(["server", "web"]);
+    expect(p.errors).toEqual([]);
+    expect(p.spec.env).toMatchObject({ SPEAKER: "template", DIRECTOR: "rules", LLM_MODE: "replay", AVATAR: "none", LIVEKIT_URL: "" });
+    expect(p.spec.paid).toBe("");
+  });
+  it("voice: LLM brain + speaker, no avatar; starts local LiveKit when LIVEKIT_URL is local", () => {
+    const local = planSession({ VIP_MODE: "voice" }, dot({ ...keys, LIVEKIT_URL: "ws://localhost:7880" }));
+    expect(local.processes).toEqual(["livekit", "server", "agent", "web"]);
+    expect(local.spec.env).toMatchObject({ SPEAKER: "llm", DIRECTOR: "llm", LLM_MODE: "live", AVATAR: "none" });
+    expect(local.notes.join(" ")).toMatch(/human said yes/);
+    const remote = planSession({ VIP_MODE: "voice" }, dot({ ...keys, LIVEKIT_URL: cloud }));
+    expect(remote.processes).toEqual(["server", "agent", "web"]);
+    expect(remote.errors).toEqual([]);
+  });
+  it("full: avatar on; needs a public LiveKit URL and the Anam key", () => {
+    expect(planSession({ VIP_MODE: "full" }, dot({ ...keys, LIVEKIT_URL: cloud })).spec.env.AVATAR).toBe("anam");
+    expect(planSession({ VIP_MODE: "full" }, dot({ ...keys, LIVEKIT_URL: cloud })).errors).toEqual([]);
+    expect(planSession({ VIP_MODE: "full" }, dot({ ...keys, LIVEKIT_URL: "ws://localhost:7880" })).errors.join()).toMatch(/public LIVEKIT_URL/);
+    const { ANAM_API_KEY: _drop, ...noAnam } = keys;
+    expect(planSession({ VIP_MODE: "full" }, dot({ ...noAnam, LIVEKIT_URL: cloud })).errors.join()).toMatch(/ANAM_API_KEY/);
+  });
+  it("paid modes refuse to start without the OpenAI key or LiveKit credentials", () => {
+    expect(planSession({ VIP_MODE: "voice" }, dot({ LIVEKIT_URL: cloud })).errors.join()).toMatch(/OPENAI_API_KEY.*LIVEKIT_API_KEY|LIVEKIT_API_KEY.*OPENAI/s);
+  });
+  it("every process has a command; the modes only differ in the documented switches", () => {
+    for (const m of Object.values(MODES)) for (const p of m.processes) expect(COMMANDS[p]).toBeTruthy();
+    expect(Object.keys(MODES)).toEqual(["free", "voice", "full"]);
+  });
+});
+
+describe("helpers", () => {
+  it("parseDotenv strips quotes and ignores comments; isLocalLiveKit", () => {
+    expect([...parseDotenv('# c\nVIP_MODE="voice"\nX=1 \n')]).toEqual([["VIP_MODE", "voice"], ["X", "1"]]);
+    expect(isLocalLiveKit("ws://localhost:7880")).toBe(true);
+    expect(isLocalLiveKit("ws://127.0.0.1:7880")).toBe(true);
+    expect(isLocalLiveKit(cloud)).toBe(false);
+  });
+});

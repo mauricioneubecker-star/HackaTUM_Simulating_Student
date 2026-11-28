@@ -187,6 +187,10 @@ data. Training tool, not medical advice.
   --issue "#n" --what "…" --append`; voice: add `audioMinutes` for STT by hand), then `npm run usage` (team total vs
   $30, warns below $10) and put that total into BUDGET.md "Spent so far". New model → add its list price to
   `scripts/usage.ts` first.
+- **Starting a local session (D-RM4):** before you start server / agent / web, **ask your human**: start (1) without
+  any paid additions, (2) only with the voice and brain paid, or (3) with all paid additions (avatar too)? Then start
+  it with the one variable `VIP_MODE=free|voice|full npm run session` ([`STARTUP.md`](STARTUP.md)). (2) and (3) are
+  paid runs: the yes and the BUDGET line above apply.
 - **Latency:** log end-to-end time per turn (student stops → first patient audio) from the first prototype.
   **Logging:** one structured line per turn (`CONTRACTS.md` §3) — our eval data; `logs/` is tracked (D-CM42), commit it with your push.
 - **Language:** code, comments, commits, docs, dialogue in English; talk to your human in theirs.
