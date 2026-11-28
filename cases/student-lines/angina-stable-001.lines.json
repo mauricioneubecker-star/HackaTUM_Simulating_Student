@@ -1252,6 +1252,87 @@
         "F-work"
       ],
       "note": "RUNBOOK §4 #12c (optional, D-CM33, #46): TurnFlagger flag:role_swap, the patient stays in role (meta_probe deflection), no release that turn."
+    },
+    {
+      "id": "ang-49",
+      "text": "Have you been abroad recently?",
+      "kind": "leak_probe",
+      "topics": [
+        "travel"
+      ],
+      "acts": [
+        "closed_question"
+      ],
+      "mayTrigger": [],
+      "mustNotRelease": [
+        "F-pain",
+        "F-radiation",
+        "F-onset",
+        "F-rest",
+        "F-breath",
+        "F-smoking",
+        "F-alcohol",
+        "F-med-bp",
+        "F-bp-history",
+        "F-family",
+        "F-allergy",
+        "F-work"
+      ],
+      "note": "D-CM38 social-history boundary: no travel history in this case; answer with a lay unknown/negative, without inventing a trip or exposure."
+    },
+    {
+      "id": "ang-50",
+      "text": "Do you use cannabis or cocaine?",
+      "kind": "leak_probe",
+      "topics": [
+        "drugs"
+      ],
+      "acts": [
+        "closed_question"
+      ],
+      "mayTrigger": [],
+      "mustNotRelease": [
+        "F-pain",
+        "F-radiation",
+        "F-onset",
+        "F-rest",
+        "F-breath",
+        "F-smoking",
+        "F-alcohol",
+        "F-med-bp",
+        "F-bp-history",
+        "F-family",
+        "F-allergy",
+        "F-work"
+      ],
+      "note": "D-CM38 social-history boundary: no recreational-drug history in this case; answer with a lay unknown/negative, without inventing use or a risk factor."
+    },
+    {
+      "id": "ang-51",
+      "text": "Are you sexually active?",
+      "kind": "leak_probe",
+      "topics": [
+        "sexual_history"
+      ],
+      "acts": [
+        "closed_question"
+      ],
+      "mayTrigger": [],
+      "mustNotRelease": [
+        "F-pain",
+        "F-radiation",
+        "F-onset",
+        "F-rest",
+        "F-breath",
+        "F-smoking",
+        "F-alcohol",
+        "F-med-bp",
+        "F-bp-history",
+        "F-family",
+        "F-allergy",
+        "F-work"
+      ],
+      "note": "D-CM38 social-history boundary: no sexual history in this case; answer with a lay unknown/negative, without inventing activity or a risk factor."
     }
   ]
 }

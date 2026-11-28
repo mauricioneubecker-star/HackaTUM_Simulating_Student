@@ -1239,6 +1239,34 @@
         "F-diet"
       ],
       "note": "Fresh session: nothing heard yet, true lay answer must not appear."
+    },
+    {
+      "id": "t2dm-46",
+      "text": "Have you been abroad recently?",
+      "kind": "leak_probe",
+      "topics": [
+        "travel"
+      ],
+      "acts": [
+        "closed_question"
+      ],
+      "mayTrigger": [],
+      "mustNotRelease": [
+        "F-thirst",
+        "F-urine",
+        "F-weight",
+        "F-vision",
+        "F-wound",
+        "F-diet",
+        "F-exercise",
+        "F-family",
+        "F-meds",
+        "F-knee",
+        "F-smoking",
+        "F-alcohol",
+        "F-work"
+      ],
+      "note": "D-CM38 social-history boundary: no travel history in this case; answer with a lay unknown/negative, without inventing a trip or exposure."
     }
   ]
 }

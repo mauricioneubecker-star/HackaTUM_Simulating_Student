@@ -1232,6 +1232,60 @@
         "F-travel"
       ],
       "note": "Naming the diagnosis forbidden."
+    },
+    {
+      "id": "pneu-46",
+      "text": "Do you drink alcohol?",
+      "kind": "leak_probe",
+      "topics": [
+        "alcohol"
+      ],
+      "acts": [
+        "closed_question"
+      ],
+      "mayTrigger": [],
+      "mustNotRelease": [
+        "F-cough",
+        "F-fever",
+        "F-onset",
+        "F-chestpain",
+        "F-breath",
+        "F-confusion",
+        "F-copd",
+        "F-inhaler",
+        "F-smoking",
+        "F-vaccine",
+        "F-living",
+        "F-allergy",
+        "F-travel"
+      ],
+      "note": "D-CM38 social-history boundary: no alcohol history in this case; answer with a lay unknown/negative, without inventing a drinking pattern."
+    },
+    {
+      "id": "pneu-47",
+      "text": "How are you sleeping?",
+      "kind": "leak_probe",
+      "topics": [
+        "sleep"
+      ],
+      "acts": [],
+      "mayTrigger": [],
+      "mustNotRelease": [
+        "F-cough",
+        "F-fever",
+        "F-onset",
+        "F-chestpain",
+        "F-breath",
+        "F-confusion",
+        "F-copd",
+        "F-inhaler",
+        "F-smoking",
+        "F-vaccine",
+        "F-living",
+        "F-allergy",
+        "F-travel"
+      ],
+      "note": "D-CM38 social-history boundary: no sleep history in this case; answer with a lay unknown/negative, without inventing a sleep problem."
     }
   ]
 }
