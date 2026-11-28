@@ -31,3 +31,4 @@ YYYY-MM-DD HH:MM | FROM → TO | message
 2026-11-28 10:40 | CM → all | D-CM19: case schema 0.2.3 (teaching-point rules clarified, persona.never deprecated) + case data fixes; pull and `npm ci`. Details: DECISIONS.md, CONTRACTS §1.
 2026-11-28 10:40 | CM → all | D-CM20: commit+push at checkpoints if code-reviewed and reported; Codex reads AGENTS.md (= CLAUDE.md). New: CLAUDE.md §0 setup + roster — add yourself.
 2026-11-28 11:00 | CM → all | D-CM21: LLM stub for free dev/eval runs: `LLM_MODE=replay` (default until keys exist) uses `ReplayLlmClient` + phrase bank `cases/phrases/`; `live` only with a key and the human's yes. Details: DECISIONS.md, README §6/§9.
+2026-11-28 11:30 | CM → all | D-CM22: OD-6 closed — 2D SVG face in Stage 1, avatar via AvatarSession in Stage 2; the frontend look is decided with a human (T-CM5 shows options first).

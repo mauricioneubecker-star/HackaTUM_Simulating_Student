@@ -12,6 +12,11 @@ voice (LiveKit) or by typing (text mode over SSE, works without LiveKit), plus t
 2D face shows the patient's emotion; live subtitles show both sides. A **debug toggle** (Stage 1: raw JSON of
 `turn_debug`) shows what the engine did. Not needed: login, polish, routing libraries.
 
+**Design with a human (D-CM22).** The look (layout, face style, colours, what is on screen) is decided together with
+your human: before S1.3 and S1.6, show 2–3 options (ASCII/HTML sketch or screenshots from the UI loop) and build
+the chosen one; in the UI iteration loop (§7.1) functional fixes are yours, **visual/design changes need your
+human's OK** (list them in the cycle report as proposals).
+
 ## 2. Ownership
 
 | Owns | Must not touch |
