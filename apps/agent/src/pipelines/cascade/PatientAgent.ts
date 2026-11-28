@@ -64,6 +64,8 @@ export interface PatientAgentOptions {
    * (`sttJunkFilter.ts`; env `STT_JUNK_FILTER`, default on). Typed `lk.chat` never passes `sttNode`.
    */
   sttJunkFilter?: boolean;
+  /** Active STT prompt (`STT_PROMPT`, opt-in); transcripts echoing it are dropped as `stt_dropped:prompt_echo` (#98). */
+  sttPrompt?: string;
 }
 
 /** A TTS `error` event (`TTSError` in tts/tts.d.ts; read through the exported `TTSCallbacks`). */
@@ -185,7 +187,7 @@ export class PatientAgent extends voice.Agent {
   ): Promise<ReadableStream<stt.SpeechEvent | string> | null> {
     const events = await voice.Agent.default.sttNode(this, audio, modelSettings);
     if (!events || this.opts.sttJunkFilter === false) return events;
-    return filterJunkTranscripts(events, (reason, text) => this.noteSttDropped(reason, text));
+    return filterJunkTranscripts(events, (reason, text) => this.noteSttDropped(reason, text), this.opts.sttPrompt);
   }
 
   /**

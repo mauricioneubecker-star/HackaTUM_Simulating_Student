@@ -149,3 +149,37 @@ describe("filterJunkTranscripts (#98)", () => {
     expect(cancelled).toBe(true);
   });
 });
+
+describe("prompt echo (#98)", () => {
+  const PROMPT =
+    "A medical student takes a patient's history in a doctor's office: chest pain, cough, fever, breathing, " +
+    "medication, allergies, smoking, alcohol, family history, work, sleep, diet.";
+
+  it("drops the echoed prompt, and a large part of it, with reason prompt_echo", () => {
+    expect(junkReason(PROMPT, PROMPT)).toBe("prompt_echo");
+    expect(junkReason("A medical student takes a patient's history in a doctor's office.", PROMPT)).toBe("prompt_echo");
+    expect(junkReason(`${PROMPT} Thank you.`, PROMPT)).toBe("prompt_echo");
+  });
+
+  it("keeps real answers and short overlaps, and does nothing without a prompt", () => {
+    expect(junkReason("Do you have any allergies?", PROMPT)).toBeUndefined();
+    expect(junkReason("Any chest pain?", PROMPT)).toBeUndefined();
+    expect(junkReason(PROMPT)).toBeUndefined();
+  });
+
+  it("filterJunkTranscripts drops the echoed final and logs the reason", async () => {
+    const mk = (text: string): stt.SpeechEvent => ev(stt.SpeechEventType.FINAL_TRANSCRIPT, text);
+    const source = new ReadableStream<stt.SpeechEvent | string>({
+      start(c) {
+        c.enqueue(mk(PROMPT));
+        c.enqueue(mk("Hello, how are you?"));
+        c.close();
+      },
+    });
+    const drops: string[] = [];
+    const out: unknown[] = [];
+    for await (const ev of filterJunkTranscripts(source, (r) => drops.push(r), PROMPT)) out.push(ev);
+    expect(drops).toEqual(["prompt_echo"]);
+    expect(out).toHaveLength(1);
+  });
+});

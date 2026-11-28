@@ -194,3 +194,30 @@ describe("contextFromCase", () => {
     expect(ctx.maxSentences("nope")).toBeUndefined();
   });
 });
+
+describe("ref_unknown and opener (#117)", () => {
+  const ctx: CheckContext = { ...CTX, knownRefs: new Set(["F-pain", "F-smoking", "I-idea"]) };
+  it("an invented id is ref_unknown, not a leak (markup and event)", () => {
+    const line = makeLine({ patientRaw: "Chest. {F-pain} Hm. {F-1}", events: ["unexpected_ref:F-1"] });
+    const f = checkTurn(line, ctx);
+    expect(f.filter((x) => x.check === "leak")).toEqual([]);
+    expect(f.filter((x) => x.check === "ref_unknown").map((x) => x.source)).toEqual(["markup", "event"]);
+  });
+  it("an already told fact re-tagged later is ref_unknown; a never-told known one stays a leak", () => {
+    const line = makeLine({ turn: 3, patientRaw: "Sure. {F-smoking}", events: ["unexpected_ref:F-smoking"] });
+    expect(checkTurn(line, ctx, new Set(["F-smoking"])).map((x) => x.check)).toEqual(["ref_unknown", "ref_unknown"]);
+    expect(checkTurn(line, ctx).map((x) => x.check)).toEqual(["leak", "leak"]);
+  });
+  it("checkSession tracks told ids across turns", () => {
+    const l1 = makeLine({ turn: 1, patientRaw: "Smoke. {F-smoking}", released: [{ id: "F-smoking", toStage: "full", because: "asked" }] });
+    const l2 = makeLine({ turn: 2, patientRaw: "Again. {F-smoking}", released: [], events: ["unexpected_ref:F-smoking"] });
+    const r = checkSession([l1, l2], ctx);
+    expect(r.metrics.leaks).toBe(0);
+    expect(r.findings.some((x) => x.check === "ref_unknown")).toBe(true);
+  });
+  it("turn 0 (canned opener) is exempt from too_long", () => {
+    const long = "Hello there. I am here. My chest hurts. I came today. It is odd. Well then.";
+    expect(kinds(makeLine({ turn: 0, personaId: "P-downplayer", patientHeard: long, patientRaw: long, released: [] }))).not.toContain("too_long");
+    expect(kinds(makeLine({ turn: 1, personaId: "P-downplayer", patientHeard: long, patientRaw: long, released: [] }))).toContain("too_long");
+  });
+});

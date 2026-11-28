@@ -135,3 +135,13 @@ describe("#75 natural pauses: ellipses and dashes", () => {
     expect(chars.sentences()).toEqual(whole.sentences());
   });
 });
+
+describe("invented ref ids (#117)", () => {
+  it("never reach the spoken text: {F-1}, {I-1} are stripped like any marker", () => {
+    const r = run(["It's tight.{F-1} I think it's a muscle.{I-1}"]);
+    expect(r.out).toBe("It's tight. I think it's a muscle.");
+    expect(r.out).not.toMatch(/[{}]/);
+    // The engine logs them as `unexpected_ref:<id>` (resolveMarked).
+    expect(r.sentences.flatMap((s) => s.refs)).toEqual(["F-1", "I-1"]);
+  });
+});

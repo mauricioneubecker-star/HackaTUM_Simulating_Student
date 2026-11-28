@@ -2,6 +2,7 @@
 import { voice } from "@livekit/agents";
 import { planAvatar, startAvatar } from "../../avatar/anam.js";
 import { placeholderLlm } from "../../providers/index.js";
+import { sttPrompt } from "../../providers/openai.js";
 import { sttJunkFilterEnabled } from "../../sttJunkFilter.js";
 import { makeTurnDetector, timingToTurnHandling } from "../../turnHandling.js";
 import { usageMetricsHandler } from "../../usageMetrics.js";
@@ -80,6 +81,7 @@ export const cascadePipeline: VoicePipelineImpl = {
       tts: providers.tts,
       perSentenceTts: env.TTS_PER_SENTENCE?.trim() === "1", // #75 step 4, off until the listen check
       sttJunkFilter: sttJunkFilterEnabled(env), // #98, default on
+      sttPrompt: sttPrompt(env), // #98: an echo of the opt-in STT prompt is dropped
       publish: ctx.publish,
       onTtsError: (e) => ctx.publish({ type: "error", message: "The patient's voice had a problem.", recoverable: e.recoverable }),
     });

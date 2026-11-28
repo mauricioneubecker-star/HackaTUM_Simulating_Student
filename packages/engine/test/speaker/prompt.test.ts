@@ -288,3 +288,17 @@ describe("#75 natural pauses", () => {
     expect(renderSpeakerPrompt(anxious)).toContain("Pauses this turn");
   });
 });
+
+describe("allowed ref ids (#117)", () => {
+  it("lists the Say-now ids and forbids others when ids are on", () => {
+    const text = turnLines(downplayerMidTurn, true).join("\n");
+    expect(text).toContain("Allowed ids this turn:");
+    expect(text).toContain("do not invent ids");
+    for (const f of downplayerMidTurn.factsNow) expect(text).toContain(`{${f.id}}`);
+  });
+  it("says none when nothing is released, and is absent without ids", () => {
+    const none = { ...downplayerMidTurn, factsNow: [], iceNow: [] };
+    expect(turnLines(none, true).join("\n")).toContain("Allowed ids this turn: none");
+    expect(turnLines(downplayerMidTurn, false).join("\n")).not.toContain("Allowed ids");
+  });
+});

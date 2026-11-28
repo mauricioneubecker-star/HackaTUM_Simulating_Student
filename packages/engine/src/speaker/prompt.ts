@@ -190,6 +190,18 @@ function systemPrompt(ctx: SpeakerContext): string {
 }
 
 /**
+ * The line that lists the ref ids the reply may carry this turn (#117): the "Say now" ids, or none. The model invented
+ * ids like {F-1} / {I-1} when the prompt only showed the format.
+ * @param ctx Speaker context.
+ * @returns One prompt line.
+ */
+export function allowedRefsLine(ctx: SpeakerContext): string {
+  const ids = [...ctx.factsNow.map((f) => f.id), ...ctx.iceNow.map((i) => i.id)];
+  if (ids.length === 0) return "Allowed ids this turn: none. Write no curly-brace ids at all.";
+  return `Allowed ids this turn: ${ids.map((id) => `{${id}}`).join(" ")}. Never write any other id; do not invent ids.`;
+}
+
+/**
  * Renders the turn-specific part of the context (affect, facts, deflections, direction, student line). Markup ids are
  * included only when `withIds` is set.
  * @param ctx Speaker context.
@@ -218,10 +230,12 @@ export function turnLines(ctx: SpeakerContext, withIds: boolean): string[] {
         `Correct an earlier answer: "${f.say}" replaces what you said before. Admit that your earlier answer was not true, then say it${f.cue ? `, in this tone: ${f.cue}` : ""}.`,
       );
     }
+    if (withIds) out.push(allowedRefsLine(ctx));
     const limit = effectiveMaxSentences(ctx);
     if (limit > ctx.maxSentences) out.push(`This turn you may use up to ${limit} sentences, so each item gets its own.`);
   } else {
     out.push("Say now: nothing new medically.");
+    if (withIds) out.push(allowedRefsLine(ctx));
   }
   if (ctx.deflections.length) out.push("Deflect:", ...ctx.deflections.map((d) => deflectionLine(d, ctx)));
   if (ctx.isOpening) out.push(`This is the start of the consultation. Your opening line: "${ctx.opener ?? ""}"`);

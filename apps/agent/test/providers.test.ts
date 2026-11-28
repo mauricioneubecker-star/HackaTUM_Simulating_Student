@@ -81,8 +81,9 @@ describe("createVoiceProviders", () => {
 describe("openaiSttOptions (#98)", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("defaults: English, near-field noise reduction, the domain prompt, the plugin's server VAD", () => {
-    expect(openaiSttOptions({})).toEqual({ language: "en", noiseReductionType: "near_field", prompt: DEFAULT_STT_PROMPT });
+  it("defaults: English, near-field noise reduction, no prompt (opt-in, #98), the plugin's server VAD", () => {
+    expect(openaiSttOptions({})).toEqual({ language: "en", noiseReductionType: "near_field" });
+    expect(openaiSttOptions({ STT_PROMPT: "1" }).prompt).toBe(DEFAULT_STT_PROMPT);
   });
 
   it("STT_NOISE_REDUCTION far_field / off", () => {

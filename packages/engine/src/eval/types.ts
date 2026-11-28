@@ -6,7 +6,7 @@ import type { MvpCaseFile } from "@vip/shared";
 import type { BrainUsage } from "./brainUsage.js";
 
 /** Deterministic checks of T-CM7 v1. */
-export const CHECK_KINDS = ["leak", "jargon", "out_of_role", "too_long", "stage_regression"] as const;
+export const CHECK_KINDS = ["leak", "jargon", "out_of_role", "too_long", "stage_regression", "ref_unknown"] as const;
 /** One of {@link CHECK_KINDS}. */
 export type CheckKind = (typeof CHECK_KINDS)[number];
 
@@ -38,6 +38,8 @@ export interface CheckContext {
   iceIds?: (personaId: string) => ReadonlySet<string> | undefined;
   /** Notes about a degraded context (e.g. case file not found); copied into the report. */
   warnings?: string[];
+  /** Fact and ICE ids of the case; undefined = unknown, then no ref counts as `ref_unknown` for being outside the case. */
+  knownRefs?: ReadonlySet<string>;
   /** Extra terms the patient must not use (Level-2 `Fact.bannedTerms`, if the case has them). */
   bannedTerms?: readonly string[];
 }

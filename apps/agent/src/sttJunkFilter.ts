@@ -15,7 +15,7 @@ import { stt } from "@livekit/agents";
 import { ReadableStream } from "node:stream/web";
 
 /** Why a transcript was dropped (logged as `stt_dropped:<reason>`). */
-export type JunkReason = "no_words" | "non_latin" | "code_like" | "noise_only" | "hallucination";
+export type JunkReason = "no_words" | "non_latin" | "code_like" | "noise_only" | "hallucination" | "prompt_echo";
 
 /**
  * Sounds that are never a student turn on their own. Backchannels that answer something ("mhm", "uh-huh",
@@ -39,18 +39,44 @@ const HALLUCINATIONS = [
 ];
 
 /**
+ * Lower-case words of a text, punctuation removed.
+ * @param text Any text.
+ * @returns The words.
+ */
+function wordsOf(text: string): string[] {
+  return text.toLowerCase().replace(/[^\p{L}\p{N}\s]+/gu, " ").split(/\s+/u).filter(Boolean);
+}
+
+/**
+ * Whether a transcript is (a large part of) the active STT prompt echoed back, as the model does on near-silence (#98):
+ * at least 3 words and the transcript's word sequence lies inside the prompt's, or the prompt's inside the transcript's.
+ * @param text The transcript.
+ * @param prompt The active STT prompt.
+ * @returns True on an echo.
+ */
+export function isPromptEcho(text: string, prompt: string): boolean {
+  const t = ` ${wordsOf(text).join(" ")} `;
+  const p = ` ${wordsOf(prompt).join(" ")} `;
+  if (t.trim().split(" ").filter(Boolean).length < 3 || p.trim() === "") return false;
+  return p.includes(t) || t.includes(p);
+}
+
+/**
  * Classify one final transcript.
  * Rules, in order: no letter or digit at all (`");`, "...", "```") → `no_words`; letters but no Latin letter or
  * digit ("Ты весновок.", the demo is English and the STT language is "en") → `non_latin`; at least two code or markup
  * characters making up 30 % or more of letters + those characters (`</s>`, `console.log("");`) → `code_like`; every
  * word a noise sound ("Uh", ". Phew.", "Um, hmm") → `noise_only`; a known subtitle outro ("Thanks for watching!") →
  * `hallucination`. Everything else passes, including one-word answers ("Yes.", "No", "Okay", "Mhm", "Twenty?", "20").
+ * A transcript that echoes the active STT prompt (`prompt`) → `prompt_echo`, checked first.
  * @param text The transcript.
+ * @param prompt The active STT prompt, if one is sent (`STT_PROMPT`).
  * @returns The reason to drop it, or undefined to keep it (empty text is kept: LiveKit ignores it anyway).
  */
-export function junkReason(text: string): JunkReason | undefined {
+export function junkReason(text: string, prompt?: string): JunkReason | undefined {
   const t = text.trim();
   if (!t) return undefined;
+  if (prompt && isPromptEcho(t, prompt)) return "prompt_echo";
   if (!/[\p{L}\p{N}]/u.test(t)) return "no_words";
   if (!/[\p{Script=Latin}\p{N}]/u.test(t)) return "non_latin";
   const code = t.match(CODE_CHARS)?.length ?? 0;
@@ -97,11 +123,13 @@ function finalText(ev: stt.SpeechEvent | string): string | undefined {
  * Cancelling the returned stream cancels the source.
  * @param source Output of `Agent.default.sttNode`.
  * @param onDrop Called for each dropped transcript with its reason and text.
+ * @param prompt The active STT prompt, if any: transcripts echoing it are dropped as `prompt_echo`.
  * @returns The filtered stream.
  */
 export function filterJunkTranscripts(
   source: ReadableStream<stt.SpeechEvent | string>,
   onDrop: (reason: JunkReason, text: string) => void,
+  prompt?: string,
 ): ReadableStream<stt.SpeechEvent | string> {
   const reader = source.getReader();
   return new ReadableStream<stt.SpeechEvent | string>({
@@ -113,7 +141,7 @@ export function filterJunkTranscripts(
           return;
         }
         const text = finalText(r.value);
-        const reason = text === undefined ? undefined : junkReason(text);
+        const reason = text === undefined ? undefined : junkReason(text, prompt);
         if (!reason || text === undefined) {
           controller.enqueue(r.value);
           return;

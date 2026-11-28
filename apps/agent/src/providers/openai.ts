@@ -81,7 +81,10 @@ export function openaiTts(env: Record<string, string | undefined>, model: string
 /** Options of `openai.STT` this agent sets from the environment. */
 type PluginSttOptions = NonNullable<ConstructorParameters<typeof openai.STT>[0]>;
 
-/** Default transcription prompt: the setting and history-taking words (gpt-4o-transcribe takes free text, #98). */
+/**
+ * Transcription prompt for `STT_PROMPT=1`/`on` (gpt-4o-transcribe takes free text, #98). Opt-in only: on near-silence
+ * the model echoed it as a student turn (live finding 2026-11-28), so the default is no prompt.
+ */
 export const DEFAULT_STT_PROMPT =
   "A medical student takes a patient's history in a doctor's office: chest pain, cough, fever, breathing, " +
   "medication, allergies, smoking, alcohol, family history, work, sleep, diet.";
@@ -94,11 +97,23 @@ export const DEFAULT_STT_PROMPT =
 const PLUGIN_SERVER_VAD = { threshold: 0.5, prefix_padding_ms: 600, silence_duration_ms: 350 } as const;
 
 /**
- * STT options from the environment (#98): language "en", input noise reduction, a short domain prompt and the OpenAI
+ * The active STT prompt: off unless `STT_PROMPT` opts in (#98).
+ * @param env Environment (`STT_PROMPT`: unset/empty/`off`/`0`/`false` = none; `1`/`on`/`true` = default prompt; else custom text).
+ * @returns The prompt text, or undefined for none.
+ */
+export function sttPrompt(env: Record<string, string | undefined>): string | undefined {
+  const raw = env.STT_PROMPT?.trim();
+  if (!raw || ["off", "0", "false"].includes(raw.toLowerCase())) return undefined;
+  if (["1", "on", "true"].includes(raw.toLowerCase())) return DEFAULT_STT_PROMPT;
+  return raw;
+}
+
+/**
+ * STT options from the environment (#98): language "en", input noise reduction, an opt-in domain prompt and the OpenAI
  * server-VAD threshold (decides which audio gets transcribed; higher = louder audio needed, helps in noisy rooms).
  * Invalid values warn and use the default, so a typo never stops a session.
  * @param env Environment: `STT_NOISE_REDUCTION` = `near_field` (default, headset / close mic) | `far_field` (laptop or
- *   room mic) | `off`; `STT_PROMPT` = custom text, `off` = none, unset = {@link DEFAULT_STT_PROMPT};
+ *   room mic) | `off`; `STT_PROMPT` = unset/`off` = none (default), `1`/`on` = {@link DEFAULT_STT_PROMPT}, other text = custom prompt;
  *   `STT_VAD_THRESHOLD` = 0.0–1.0 (unset = the plugin's server VAD, threshold 0.5).
  * @param model STT model name (no prompt for `gpt-realtime-whisper`, which rejects one).
  * @returns Options to spread into `new openai.STT(...)`.
@@ -114,8 +129,8 @@ export function openaiSttOptions(
     console.warn("Invalid STT_NOISE_REDUCTION; expected near_field, far_field or off. Using default near_field.");
     opts.noiseReductionType = "near_field";
   }
-  const prompt = env.STT_PROMPT?.trim();
-  if (prompt?.toLowerCase() !== "off" && !model.startsWith("gpt-realtime-whisper")) opts.prompt = prompt || DEFAULT_STT_PROMPT;
+  const prompt = sttPrompt(env);
+  if (prompt && !model.startsWith("gpt-realtime-whisper")) opts.prompt = prompt;
   if (env.STT_VAD_THRESHOLD?.trim()) {
     const threshold = readNumberEnv(env, "STT_VAD_THRESHOLD", { def: PLUGIN_SERVER_VAD.threshold, min: 0, max: 1 });
     opts.turnDetection = { type: "server_vad", ...PLUGIN_SERVER_VAD, threshold };

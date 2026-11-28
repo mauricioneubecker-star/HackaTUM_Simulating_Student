@@ -1,6 +1,6 @@
 /**
  * Deterministic consistency checks (T-CM7 v1): pure functions over `TurnLogLine`s. No LLM, no I/O.
- * Checks: leak, jargon, out_of_role, too_long (per turn) and stage_regression (across turns).
+ * Checks: leak, ref_unknown, jargon, out_of_role, too_long (per turn) and stage_regression (across turns).
  */
 import { summariseBrain } from "./brainUsage.js";
 import type { FactStage, TurnLogLine } from "@vip/shared";
@@ -42,7 +42,9 @@ export function contextFromCase(caseFile: CaseForContext): CheckContext {
   for (const p of caseFile.personas) byPersona.set(p.id, MAX_SENTENCES[p.personality.behaviour.verbosity] ?? 3);
   const banned = caseFile.medical.facts.flatMap((f) => (f as { bannedTerms?: string[] }).bannedTerms ?? []);
   const ice = new Map(caseFile.personas.map((p) => [p.id as string, new Set<string>(p.ice.map((i) => i.id))]));
+  const knownRefs = new Set<string>([...caseFile.medical.facts.map((f) => f.id as string), ...[...ice.values()].flatMap((v) => [...v])]);
   return {
+    knownRefs,
     maxSentences: (id) => byPersona.get(id),
     bannedTerms: banned.map((t) => t.toLowerCase()),
     iceIds: (id) => ice.get(id),
@@ -53,9 +55,11 @@ export function contextFromCase(caseFile: CaseForContext): CheckContext {
  * Run the per-turn checks on one log line.
  * @param line One turn log line (`patientRaw` with markup, `patientHeard` clean).
  * @param ctx Persona lookup, jargon lists, banned terms.
+ * @param told Fact / ICE ids already told in earlier turns of the session (from {@link checkSession}). A ref to one of
+ *   them, or to an id outside the case, is a stray marker (`ref_unknown`), not a leak (#117).
  * @returns Findings of this turn (empty = clean). `stage_regression` needs history: see {@link checkSession}.
  */
-export function checkTurn(line: TurnLogLine, ctx: CheckContext): Finding[] {
+export function checkTurn(line: TurnLogLine, ctx: CheckContext, told: ReadonlySet<string> = new Set()): Finding[] {
   const out: Finding[] = [];
   const base = { sessionId: line.sessionId, turn: line.turn };
   const heard = line.patientHeard;
@@ -66,14 +70,23 @@ export function checkTurn(line: TurnLogLine, ctx: CheckContext): Finding[] {
   const ice = new Set<string>(line.iceRevealed);
   const knownIce = ctx.iceIds?.(line.personaId);
   const refs = new Set([...line.patientRaw.matchAll(MARKUP_RE)].flatMap((t) => t[0].match(REF_ID_RE) ?? []));
+  /** A stray marker: not an id of the case, or content the patient already told earlier. */
+  const stray = (id: string): boolean => (ctx.knownRefs ? !ctx.knownRefs.has(id) : false) || (told.has(id) && !released.has(id));
   for (const m of refs) {
+    if (stray(m)) {
+      out.push({ ...base, check: "ref_unknown", source: "markup", detail: `${m} in patientRaw is not a releasable id`, sentence: heard });
+      continue;
+    }
     const ok = m.startsWith("I-") ? (!knownIce || knownIce.has(m)) && (ice.has(m) || line.interrupted) : released.has(m);
     if (!ok)
       out.push({ ...base, check: "leak", source: "markup", detail: `${m} in patientRaw but not released`, sentence: heard });
   }
   for (const ev of line.events) {
     const m = LEAK_EVENT_RE.exec(ev);
-    if (m) out.push({ ...base, check: "leak", source: "event", detail: ev, sentence: heard });
+    if (!m) continue;
+    const id = m[1] === "unexpected_ref" ? m[2]! : undefined;
+    if (id !== undefined && stray(id)) out.push({ ...base, check: "ref_unknown", source: "event", detail: ev, sentence: heard });
+    else out.push({ ...base, check: "leak", source: "event", detail: ev, sentence: heard });
   }
 
   // Jargon.
@@ -84,10 +97,10 @@ export function checkTurn(line: TurnLogLine, ctx: CheckContext): Finding[] {
   // Out of role.
   for (const label of findOutOfRole(heard)) out.push({ ...base, check: "out_of_role", detail: label, sentence: heard });
 
-  // Too long: the Speaker prompt allows max(maxSentences, facts + ice + opener) sentences.
-  const max = ctx.maxSentences(line.personaId);
+  // Too long: the Speaker prompt allows max(maxSentences, facts + ice) sentences. Turn 0 is the canned opener: exempt (#117).
+  const max = line.turn === 0 ? undefined : ctx.maxSentences(line.personaId);
   if (max !== undefined) {
-    const limit = Math.max(max, line.released.length + line.iceRevealed.length + (line.turn === 0 ? 1 : 0));
+    const limit = Math.max(max, line.released.length + line.iceRevealed.length);
     const n = countSentences(heard);
     if (n > limit) out.push({ ...base, check: "too_long", detail: `${n} sentences > ${limit}`, sentence: heard });
   }
@@ -105,8 +118,11 @@ export function checkSession(lines: TurnLogLine[], ctx: CheckContext): SessionRe
   const sorted = [...lines].sort((a, b) => a.turn - b.turn);
   const findings: Finding[] = [];
   const stage = new Map<string, FactStage>();
+  const told = new Set<string>();
   for (const line of sorted) {
-    findings.push(...checkTurn(line, ctx));
+    findings.push(...checkTurn(line, ctx, new Set(told)));
+    for (const r of line.released) told.add(r.id);
+    for (const i of line.iceRevealed) told.add(i);
     const seen: { id: string; stage: FactStage }[] = [
       ...line.released.map((r) => ({ id: r.id, stage: r.toStage })),
       ...line.revealed,
