@@ -36,6 +36,7 @@ import {
   type SpokenReport,
   type TurnAnalysis,
   type TurnAnalyzer,
+  type TurnLogLine,
   type TurnPlan,
 } from "@vip/shared";
 import { expressCue } from "../affect/expression.js";
@@ -44,6 +45,11 @@ import { buildCaseLexicon, effectiveFacts, getPersona } from "../director/caseVi
 import { flagInfos, type TurnFlagger } from "../director/flags.js";
 import { createDefaultFlagger } from "../director/fuzzyFlags.js";
 import { buildActorMonitorView, checkActorText, type ActorMonitorView } from "../speaker/actorMonitor.js";
+import { mostRepeatedGrams } from "../slowbrain/antiRepeat.js";
+import { SlowPlanKeeper } from "../slowbrain/keeper.js";
+import type { AffectTrailEntry, SlowBrainInput } from "../slowbrain/prompt.js";
+import { SlowBrain } from "../slowbrain/slowBrain.js";
+import { AVOID_PHRASES_MAX } from "../slowbrain/schema.js";
 import { canaryLine, createCanary, withCanaryCut, withSystemLine } from "../speaker/canary.js";
 import { DEFAULT_HISTORY_TURNS } from "./config.js";
 import { buildSpeakerContext, plainSpeakerPrompt, speakerOrders, withoutOrders } from "./context.js";
@@ -51,7 +57,7 @@ import { challengedUntruth } from "./lieStance.js";
 import { runDirector, type DirectorParts, type DirectorResult } from "./director.js";
 import { resolveMarked, resolveUnmarked, type HeardResolution } from "./heard.js";
 import { emptyReply, startReply, type ReplyBase, type ReplyRun } from "./replyStream.js";
-import { addressedFactIds, createSessionState, toSnapshot } from "./session.js";
+import { addressedFactIds, createSessionState, toSnapshot, wordingOf } from "./session.js";
 import type { AddressAwarePolicy, BrainGuard, EngineInternalDeps } from "./types.js";
 
 /** A reply that waits for its commit. */
@@ -158,6 +164,11 @@ export class RealPatientEngine implements PatientEngine {
   private busy = false;
   private readonly historyTurns: number;
   private readonly monitor: ActorMonitorView;
+  /** #105: the slow brain (undefined = off, the default) and what the engine keeps of its plans. */
+  private readonly slow: SlowBrain | undefined;
+  private readonly slowKeeper: SlowPlanKeeper;
+  /** #105: rapport and affect after each turn, for the slow brain's input (last entry per turn). */
+  private readonly trail: AffectTrailEntry[] = [];
 
   /** @param parts Case, persona, config and the resolved per-session parts. */
   constructor(private readonly parts: EngineParts) {
@@ -169,6 +180,18 @@ export class RealPatientEngine implements PatientEngine {
     this.caseLexicon = buildCaseLexicon(parts.caseFile, parts.personaId);
     this.historyTurns = parts.config.historyTurns ?? DEFAULT_HISTORY_TURNS;
     this.monitor = buildActorMonitorView(parts.caseFile, parts.personaId);
+    const sb = parts.config.slowBrain;
+    this.slow = sb?.enabled
+      ? new SlowBrain({
+          llm: parts.llm,
+          model: sb.model,
+          reasoning: sb.reasoning,
+          timeoutMs: sb.timeoutMs,
+          now: parts.deps.now,
+          cacheKey: `vip:${parts.caseFile.caseId}:${parts.personaId}:slow`,
+        })
+      : undefined;
+    this.slowKeeper = new SlowPlanKeeper(sb?.every ?? 3, (text) => this.leakCheck(text));
     this.state = createSessionState({
       sessionId: parts.sessionId,
       caseId: parts.caseFile.caseId,
@@ -244,9 +267,10 @@ export class RealPatientEngine implements PatientEngine {
     return this.transaction(async () => {
       this.state.turn += 1;
       const turn = this.state.turn;
+      const slowEvents = this.collectSlow(turn);
       const lastPatient = [...this.state.history].reverse().find((t) => t.role === "patient");
       this.state.history.push({ role: "student", text: studentText, turn });
-      const result: DirectorResult = await this.runDirectorFor(studentText, lastPatient?.text, opts, t0);
+      const result: DirectorResult = await this.runDirectorFor(studentText, lastPatient?.text, opts, t0, this.slowKeeper.active(turn)?.moodTarget);
       // #135: with the kill switch (`config.orderSpeech === false`) the plan carries no orders, so the patient does
       // not ask back or acknowledge a test that nobody places.
       const directed = this.parts.config.orderSpeech === false ? withoutOrders(result.plan) : result.plan;
@@ -268,8 +292,8 @@ export class RealPatientEngine implements PatientEngine {
       const challenged = challengedUntruth(this.factMap, this.state, plan); // before the context, same state
       const reply = this.reply(plan, studentText, opts.signal, t0, {
         ...result.timings,
-        events: [...events, ...result.events],
-        ...(result.director ? { director: result.director } : {}),
+        events: [...events, ...slowEvents.events, ...result.events],
+        ...(result.director || slowEvents.block ? { director: { ...result.director, ...(slowEvents.block ? { slowBrain: slowEvents.block } : {}) } } : {}),
         ...(result.flags.length ? { flags: flagInfos(result.flags) } : {}),
       }, result.direction);
       this.recordChallenge(challenged);
@@ -314,6 +338,7 @@ export class RealPatientEngine implements PatientEngine {
    * @param lastPatientText Last patient line as heard, if any.
    * @param opts Signal and studentInterrupted.
    * @param t0 `now()` when respond() was called.
+   * @param moodTarget #105: the active slow-brain plan's mood target, if any.
    * @returns The Director's result.
    */
   private runDirectorFor(
@@ -321,6 +346,7 @@ export class RealPatientEngine implements PatientEngine {
     lastPatientText: string | undefined,
     opts: { signal?: AbortSignal; studentInterrupted?: boolean },
     t0: number,
+    moodTarget?: NonNullable<ReturnType<SlowPlanKeeper["active"]>>["moodTarget"],
   ): Promise<DirectorResult> {
     return runDirector(this.directorParts(), {
       state: this.state,
@@ -338,6 +364,7 @@ export class RealPatientEngine implements PatientEngine {
       ...(opts.signal ? { signal: opts.signal } : {}),
       t0,
       ...(this.askBackTurn > 0 && this.askBackTurn === this.state.turn - 1 ? { askBackPending: true } : {}),
+      ...(moodTarget ? { moodTarget } : {}),
     });
   }
 
@@ -398,11 +425,12 @@ export class RealPatientEngine implements PatientEngine {
       ...(spoken.interrupted ? { interrupted: true } : {}),
     });
     if (plan.end) this.state.ended = true;
+    const slowStart = this.startSlow(plan.turn);
     // T-CM22 actor-text monitor on what was heard, against the stages after this commit; both sources may emit
     // `leak_suspect:<id>`, so the merged list is deduplicated (CONTRACTS §3 0.2.7).
     const stages: Record<string, FactStage> = {};
     for (const [id, fs] of Object.entries(this.state.facts)) stages[id] = fs.stage;
-    const events = [...new Set([...heard.events, ...checkActorText(text, this.monitor, { released: stages })])];
+    const events = [...new Set([...heard.events, ...checkActorText(text, this.monitor, { released: stages }), ...slowStart])];
     return events.length ? { ...result, events } : result;
   }
 
@@ -459,6 +487,85 @@ export class RealPatientEngine implements PatientEngine {
   private applyAffect(plan: TurnPlan): void {
     this.state.rapport = plan.rapport;
     this.state.affect = { ...plan.affect };
+    if (this.slow) {
+      if (this.trail.at(-1)?.turn === plan.turn) this.trail.pop();
+      this.trail.push({ turn: plan.turn, rapport: plan.rapport, affect: { ...plan.affect } });
+    }
+  }
+
+  /**
+   * #105: take a finished slow-brain call (text runner: only one that started at or before turn - 2, the 1-turn lag)
+   * and report the plan in force. Costs nothing when the slow brain is off.
+   * @param turn The turn that is starting.
+   * @returns Turn events (`slow_brain_plan` / `_error` / `_dropped` / `_applied`) and the `director.slowBrain` log block.
+   */
+  private collectSlow(turn: number): { events: string[]; block?: NonNullable<NonNullable<TurnLogLine["director"]>["slowBrain"]> } {
+    if (!this.slow) return { events: [] };
+    const lag = this.parts.config.slowBrain?.lockstep ? turn - 2 : Infinity;
+    const result = this.slow.take(lag);
+    const events = result ? this.slowKeeper.ingest(result).events : [];
+    const applied = this.slowKeeper.applied(turn);
+    return { events: [...events, ...applied.events], ...(applied.block ? { block: applied.block } : {}) };
+  }
+
+  /**
+   * #105: start a slow-brain call after a committed turn when it is due (every N-th turn, not the opener, not at the end).
+   * Never throws: the commit must not fail because of it.
+   * @param turn The committed turn.
+   * @returns Events for the committed turn's log line (`slow_brain_start:<model>`, or `slow_brain_skip:busy`).
+   */
+  private startSlow(turn: number): string[] {
+    const cfg = this.parts.config.slowBrain;
+    if (!this.slow || !cfg || turn < 1 || turn % cfg.every !== 0 || this.state.ended) return [];
+    try {
+      return this.slow.start(this.slowInput(turn)) ? [`slow_brain_start:${cfg.model}`] : ["slow_brain_skip:busy"];
+    } catch {
+      return ["slow_brain_error:input"];
+    }
+  }
+
+  /**
+   * #105: what the slow brain may see: the heard dialogue, the wording of facts already said, released ICE as opaque
+   * ids, the affect trail, its improvised details and previous plan. Never hidden facts, stages, truths or the case.
+   * @param turn The committed turn.
+   * @returns The call's input.
+   */
+  private slowInput(turn: number): SlowBrainInput {
+    const saidFacts: string[] = [];
+    for (const [id, fs] of Object.entries(this.state.facts)) {
+      const fact = this.factMap.get(id as FactId);
+      if (fact && fs.stage !== "hidden") saidFacts.push(wordingOf(fact, fs.stage, fs.contradictionIndex));
+    }
+    const previous = this.slowKeeper.latest();
+    return {
+      turn,
+      person: { name: this.persona.person.name, age: this.persona.person.age, biography: this.persona.person.biography, mood: this.persona.mood },
+      history: this.state.history.map((t) => ({ ...t })),
+      saidFacts,
+      iceSaidIds: Object.entries(this.state.ice).filter(([, v]) => v.released).map(([id]) => id),
+      trail: this.trail.map((e) => ({ ...e })),
+      improvised: this.slowKeeper.improvisedPairs(),
+      ...(previous ? { previous } : {}),
+    };
+  }
+
+  /**
+   * #105: the actor-text monitor on slow-brain text (a note or detail that names a hidden fact, diagnosis or banned term).
+   * @param text Text to check.
+   * @returns Monitor events (empty = clean).
+   */
+  private leakCheck(text: string): string[] {
+    const stages: Record<string, FactStage> = {};
+    for (const [id, fs] of Object.entries(this.state.facts)) stages[id] = fs.stage;
+    return checkActorText(text, this.monitor, { released: stages });
+  }
+
+  /**
+   * #105: lets the text scenario runner wait for the slow call started after turn t before turn t+2 (`lockstep` only).
+   * @returns Resolves when the call the next turn would use has finished; at once otherwise.
+   */
+  async settleSlowBrain(): Promise<void> {
+    if (this.slow && this.parts.config.slowBrain?.lockstep) await this.slow.settle(this.state.turn - 1);
   }
 
   /**
@@ -476,6 +583,24 @@ export class RealPatientEngine implements PatientEngine {
       ...(llmMode && brain ? { brain } : {}),
       ...(llmMode && !brain ? { brainMissing: true } : {}),
       now: deps.now,
+    };
+  }
+
+  /**
+   * #105: the per-turn extras of the speaker context: the plan's note, improvised memory, and the avoid list (the plan's
+   * phrases, then with `speakerAntiRepeat` the patient's most repeated 3/4-grams; at most 8). Empty with both features off.
+   * @param turn The turn.
+   * @returns Fields for `buildSpeakerContext`.
+   */
+  private slowExtras(turn: number): { memory?: string[]; slowNote?: string; avoidPhrases?: string[] } {
+    const active = this.slowKeeper.active(turn);
+    const avoid = [...(active?.avoidPhrases ?? []), ...(this.parts.config.speakerAntiRepeat ? mostRepeatedGrams(this.state.history) : [])];
+    const unique = [...new Set(avoid)].slice(0, AVOID_PHRASES_MAX);
+    const memory = this.slowKeeper.memory();
+    return {
+      ...(memory.length ? { memory } : {}),
+      ...(active?.note ? { slowNote: active.note } : {}),
+      ...(unique.length ? { avoidPhrases: unique } : {}),
     };
   }
 
@@ -509,6 +634,7 @@ export class RealPatientEngine implements PatientEngine {
       historyTurns: this.historyTurns,
       ...(direction ? { direction } : {}),
       canary: this.parts.canary,
+      ...this.slowExtras(plan.turn),
     });
     const replyId = `${this.sessionId}-r${plan.turn}`;
     const external = config.externalSpeaker === true;

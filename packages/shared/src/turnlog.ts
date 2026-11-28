@@ -99,6 +99,28 @@ export interface TurnLogLine {
     /** The student challenged this untruth fact (after the engine's check). */
     challenge?: { factId: FactId; strength: "probe" | "confront" };
     /** Summary of the applied Reflection (from the previous turn's commit); absent if not ready or empty. */
+    /**
+     * Since §3 0.2.20 (#105), only with `SLOW_BRAIN=on`, on turns where a slow-brain call finished or its plan was first
+     * applied: the call's model, latency (separate from the fast brain's), token usage and the plan (or the error).
+     */
+    slowBrain?: {
+      /** Turn after which the call started. */
+      fromTurn: number;
+      model: string;
+      /** Wall time of the slow call, ms (not part of any fast-brain latency). */
+      latencyMs: number;
+      usage?: { inputTokens: number; outputTokens: number; cachedTokens?: number };
+      plan?: {
+        moodTarget?: Partial<Record<"anxiety" | "irritation" | "sadness" | "pain" | "embarrassment", number>>;
+        note?: string;
+        improvised?: { key: string; value: string }[];
+        avoidPhrases?: string[];
+      };
+      /** Error code (`timeout`, `llm_error`, `invalid_json`, `schema`, `aborted`) when there is no plan. */
+      error?: string;
+      /** True when the plan guides this turn. */
+      applied: boolean;
+    };
     reflection?: {
       intent?: string;
       note?: string;

@@ -22,6 +22,7 @@ import type {
 } from "@vip/shared";
 import { regionAnswer } from "../diagnostics/regionAnswer.js";
 import { askBackMethods, orderReplyLines } from "../speaker/orderLines.js";
+import { EMPTY_PLAN_JSON } from "../slowbrain/schema.js";
 import { abortableSleep, chunkWords, estimateTokens } from "./util.js";
 
 const Phrases = z.array(z.string().min(1)).min(1);
@@ -300,6 +301,8 @@ export function createReplayLlmClient(opts: ReplayLlmOptions): LlmClient {
           ?? (opts.ruleFallback ? await opts.ruleFallback(meta.brain) : undefined)
           ?? { analysis: { topics: [], acts: [] }, releases: [], iceReleases: [], deflections: [], reason: "replay_miss" };
         text = JSON.stringify(d);
+      } else if (meta?.kind === "slow_brain") {
+        text = EMPTY_PLAN_JSON; // #105: free runs get an empty plan (no mood move, no note)
       } else {
         text = "Not that I've noticed.";
       }
