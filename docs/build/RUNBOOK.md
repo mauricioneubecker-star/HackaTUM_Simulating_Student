@@ -94,7 +94,7 @@ topic.
 | Symptom | Fix |
 |---|---|
 | `Cannot find native binding` after a pull | `git checkout origin/main -- package-lock.json && npm ci` (README §8) |
-| `npm run demo` fails at `server` with `ERR_MODULE_NOT_FOUND ... apps/server/src/main.ts`, and `web` has no `index.html` / app | Until T-CM5 lands: use `npm run demo:voice`. (Server message verified; the web failure is unverified.) |
+| `npm run demo` starts `server` and `web` but there is no interview yet (S1.2 engine + S1.4 wiring still open) | Expected until S1.2 + S1.4 land: the interview arrives with them. Use `npm run demo:voice` meanwhile. (S1.1 server skeleton `apps/server/src/main.ts` and S1.3 web `apps/web/index.html` are on main; the old `ERR_MODULE_NOT_FOUND` row is stale.) |
 | `ENOSPC` / disk full during `npm ci` or tests | Free disk space. Worktrees must not run `npm ci` (one `node_modules` each filled the disk): use `bash scripts/link-worktree-deps.sh` |
 | `livekit-server` fails: port 7880 in use | Another `livekit-server` runs (`lsof -i :7880`). Reuse it (then start only the agent: `npm run dev -w @vip/agent`) or stop that one yourself |
 | Agent is up but no `registered worker` / `agentName: "vip-patient"` line | LiveKit is not running or `LIVEKIT_URL/KEY/SECRET` are wrong; the worker retries 10 times, then gives up. Check `lsof -i :7880`, restart `npm run demo` |

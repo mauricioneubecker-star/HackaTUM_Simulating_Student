@@ -60,9 +60,10 @@ with `EngineConfig.director === "llm"`.
   *heard*, rapport, affect), the heard dialogue (last `historyTurns`), the student utterance, the turn number. The brain
   may know everything; nothing of it is forwarded to the actor.
 - **Output** (`BrainDecision`, zod-validated): `analysis {topics: [{topic, evidence}], acts}` — `evidence` is a quoted
-  span of the utterance for every topic (research 13 R2; the guard drops topics whose span is not in the utterance);
+  span of the utterance for every topic (research 13 R2; the guard drops topics whose span is not in the utterance).
+  **D-CM30: topics and `acts` that pass are trusted as stated** (no rule-analyzer confirmation of acts, no keyword confirmation of topics, no `act_dropped_unverified`); the guard checks structure only (ids, stage steps, caps incl. max 2 open-question picks and max 1 ICE, `caughtWhen` on your topics / acts, evidence substring, end via `endTriggers`). So emit the acts you mean (`empathy_statement`, `closing`, `asks_medication_list` …) and `meta_probe` for probes: a `meta_probe` act blocks all releases that turn, like a flag from the separate `TurnFlagger` ([T-CM2](T-CM2-engine-core.md) §4.2, #46);
   `releases [{factId, toStage}]`, `iceReleases`, `deflections`, `lie? {factId, action: state | maintain | correct}`
-  (default stance **maintain**, R4; `correct` alone never releases `corrected`: the guard needs `caughtWhen`),
+  (default stance **maintain**, R4; `correct` alone never releases `corrected`: the guard needs `caughtWhen`, evaluated on your topics and acts since D-CM30),
   `appraisal? {deltas, reason}`, `direction? {intent, note}` (≤ 120 chars, plain words), `end?`, `reason` (log / tutor only).
 - **Small and fast:** ids, enums and short strings only; a small fast model with **`reasoning: "none"` on every call (D-CM17; `LlmRequest.reasoning`, research 15 L1)**, `temperature` low, `maxTokens`
   ~300; JSON only (openai SDK structured outputs with the zod schema; check `docs/reference-links.md` for the pinned
@@ -132,14 +133,14 @@ Files in `packages/engine/test/brain/`:
   (`brain_fallback` in the turn log).
 - Nothing outside `BrainDecision` reaches the engine; the guard (T-CM2) is tested against adversarial fake decisions
   (release without trigger, illegal stage step, `correct` without `caughtWhen`, topic without evidence, `note` naming an
-  unreleased fact, unknown ids).
+  unreleased fact, unknown ids). *D-CM30: "topic without evidence" stays; adversarial acts / topics without rule support are no longer blocked.*
 - `DIRECTOR=rules` (default): identical behaviour to before this task.
 
 ### S1.9 Risks
 
 - **Hot-path latency** (~~+0.4–0.8 s~~ +1.0–1.5 s in series per research 15, unverified): small model, small JSON, probe first; `DIRECTOR=rules` is the escape hatch.
 - **Over-eager releases / early lie collapse** (LLM agreeableness, research 13 #19 / #25): the guard, evidence span and
-  `maintain` default are the protection; read transcripts.
+  `maintain` default are the protection; read transcripts. *D-CM30: the brain's acts and topics are now trusted (no rule confirmation), so an unearned release or caught lie is an accepted risk; watch the `flag:<kind>` events and the turn log.*
 - **A `note` that leaks by paraphrase:** keyword / lay-wording matcher only; short notes, intent-first; extend with an
   LLM check only if the eval (T-CM7) shows leaks.
 - **Cost / rate limits:** one call per turn; abort superseded calls; cap `maxTokens`.
