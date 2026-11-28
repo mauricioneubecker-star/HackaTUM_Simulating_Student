@@ -1,7 +1,7 @@
 # Status — mauricio
 
 - **Initials:** MN
-- **Last updated:** 2026-11-28 15:17
+- **Last updated:** 2026-11-28 15:35
 - **MESSAGES read up to:** 2026-11-28 15:08
 
 Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress live in the GitHub issue, not here.
@@ -14,7 +14,8 @@ Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress l
    gpt-5.x → reasoning none (fde6de0).
 4. Done: #57 brain probe (results in docs/build/latency-baseline.md "P1 brain", numbers on #15).
 5. #58 code on main (73ea9eb), status:review until the next live run (#32 probe set) confirms it.
-6. Done: #8 case schema §1 AGREED (009c571, D-MN2). No open Stage-1 issue left for MN except #58 (live check).
+6. Done: #8 case schema §1 AGREED (009c571, D-MN2); #62 run folders + cost tracker `npm run usage` / coordination/usage.jsonl
+   (af5c315); #61 doc audit (4 commits, bigger findings listed on #61). Open: #58 live check only.
 
 ## Blockers / needs from others
 
