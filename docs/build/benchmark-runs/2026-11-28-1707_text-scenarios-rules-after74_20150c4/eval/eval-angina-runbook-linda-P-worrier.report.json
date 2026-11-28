@@ -1,0 +1,39 @@
+{
+  "sessionId": "eval-angina-runbook-linda-P-worrier",
+  "caseId": "angina-stable-001",
+  "personaId": "P-worrier",
+  "modes": [
+    "eval"
+  ],
+  "speakers": [
+    "llm"
+  ],
+  "metrics": {
+    "turns": 7,
+    "leaksMarkup": 0,
+    "leaksEvents": 0,
+    "leaks": 0,
+    "jargonTurns": 0,
+    "jargonRate": 0,
+    "outOfRole": 0,
+    "tooLong": 2,
+    "stageRegressions": 0,
+    "meanSentences": 3.857142857142857
+  },
+  "findings": [
+    {
+      "sessionId": "eval-angina-runbook-linda-P-worrier",
+      "turn": 0,
+      "check": "too_long",
+      "detail": "5 sentences > 4",
+      "sentence": "Hello, thank you for seeing me. I'm sorry, I've been so worried about this chest thing. And my head's been pounding after work too, but that's just stress. I read online it could be the heart and I can't stop thinking about it. Could this be something serious?"
+    },
+    {
+      "sessionId": "eval-angina-runbook-linda-P-worrier",
+      "turn": 1,
+      "check": "too_long",
+      "detail": "5 sentences > 4",
+      "sentence": "Hi. It's like a tight band round my chest when I take the stairs. Goes away if I stand still for a few minutes. I’ve been really anxious about it, and I’d like some tests today to be sure. Is it something serious?"
+    }
+  ]
+}

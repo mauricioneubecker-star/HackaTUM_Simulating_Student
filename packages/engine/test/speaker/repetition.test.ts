@@ -115,11 +115,26 @@ describe("#74: tics as traits, reuse list from recent replies", () => {
       turn("patient", "Now and then.", 3),
     ];
     const avoid = phrasesToAvoid(history);
-    expect(avoid[0]).toBe("now and then");
-    expect(avoid).toContain("let's keep it short");
-    expect(avoid).toContain("my wife made me");
+    expect(avoid.slice(0, 2)).toEqual(["let's keep it short", "my wife made me come"]); // tics first, merged
+    expect(avoid).toContain("now and then");
     expect(avoid.length).toBeLessThanOrEqual(AVOID_MAX);
     expect(phrasesToAvoid([turn("student", "Hello", 1)])).toEqual([]);
+  });
+
+  it("finds a tic that is older than the opening window, merges overlaps, skips facts with numbers (also as openings)", () => {
+    const history = [
+      turn("patient", "About twenty a day, for thirty years. Could you tell me if it's serious?", 1),
+      turn("patient", "Only on the stairs.", 2),
+      turn("patient", "No, never at night.", 3),
+      turn("patient", "My dad had heart trouble.", 4),
+      turn("patient", "I work in an office.", 5),
+      turn("patient", "Not that I've noticed.", 6),
+      turn("patient", "Twenty a day for thirty years, yes. Sorry, could you tell me if it's bad?", 7),
+    ];
+    const avoid = phrasesToAvoid(history);
+    expect(avoid[0]).toBe("could you tell me if it's");
+    expect(avoid.some((p) => p.includes("twenty") || p.includes("thirty"))).toBe(false);
+    expect(avoid.filter((p) => p.includes("tell me")).length).toBe(1);
   });
 
   it("puts the reuse list into the turn lines, and style rules are traits, not per-reply orders", () => {
