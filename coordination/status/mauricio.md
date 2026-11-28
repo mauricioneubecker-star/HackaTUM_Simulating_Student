@@ -1,8 +1,8 @@
 # Status — mauricio
 
 - **Initials:** MN
-- **Last updated:** 2026-11-28 17:23
-- **MESSAGES read up to:** 2026-11-28 17:23
+- **Last updated:** 2026-11-28 19:12
+- **MESSAGES read up to:** 2026-11-28 18:52
 
 Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress live in the GitHub issue, not here.
 
@@ -23,6 +23,7 @@ Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress l
    options; CM OK 17:08, Mauricio OK, §5 0.1.27 bc58fed; step 4 on main 488e2a9 + 40bc2ac behind TTS_PER_SENTENCE=1, default off). Next: paid listen check after Mauricio's yes (headset, web app), then flip the default; step 3 done (Frank cedar, Linda marin, 149bbe9; then marin/cedar voices, ElevenLabs
    (D-CM43), one listen check.
 8. Budget check 17:05 (D-MN1): $1.42 of $30 spent, no extra credits needed.
+9. 2026-11-28 ~17:48 CM took over #74/#75/#58 while MN was out of usage (CM's 17:48 line). MN is back: D-MN3 (no ElevenLabs), D-MN4 + #119 T-MN9 score card, waiting for CM's OK on the owner split (#22/#100) before any code.
 
 ## Blockers / needs from others
 
