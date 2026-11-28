@@ -77,6 +77,8 @@ async function streamText(llm: LlmClient, req: LlmRequest, signal: AbortSignal):
 
 /**
  * Creates the LLM brain of the Stage-1 Director (`EngineDeps.brain`).
+ * A wrapper around `llm` may append lines to the system message, such as the per-session canary marker (D-CM33);
+ * the answer is parsed the same way.
  * @param caseFile The session's case; each decide() reads the case from its input, which carries the same case.
  * @param config Engine config: `brainModel` (required for a call) and `llmMode` (replay-miss detection).
  * @param llm Client from `createLlmClient` (live, replay or fake).
