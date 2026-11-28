@@ -1,18 +1,18 @@
-/** Fastify app for the VIP HTTP API (T-CM5): CORS, ApiError bodies for every error, case picker routes. */
+/** Fastify app for the VIP HTTP API (T-CM5): CORS, SSE, ApiError bodies for every error, routes, session expiry. */
 import cors from "@fastify/cors";
+import { fastifySSE } from "@fastify/sse";
 import Fastify, { type FastifyInstance } from "fastify";
-import { toCaseSummary } from "@vip/engine";
-import type {
-  CaseRepository,
-  CaseSummary,
-  CreateTurnLogger,
-  EngineEnvConfig,
-  HealthResponse,
-  LlmClient,
-  PatientEngineFactory,
-} from "@vip/shared";
+import type { CaseRepository, CreateTurnLogger, EngineEnvConfig, LlmClient, PatientEngineFactory } from "@vip/shared";
 import type { ServerConfig } from "./config.js";
 import { ApiHttpError, toApiError } from "./errors.js";
+import { registerRoutes } from "./routes.js";
+import { SessionStore } from "./sessions.js";
+
+/** Default idle time after which a session expires. */
+export const DEFAULT_IDLE_MS = 30 * 60_000;
+
+/** How often idle sessions are swept. */
+const SWEEP_INTERVAL_MS = 60_000;
 
 /** Everything the server needs; main.ts builds the real bundle, tests a fake one. */
 export interface ServerDeps {
@@ -36,7 +36,8 @@ export interface ServerDeps {
 }
 
 /**
- * Build the app: CORS for `config.webOrigin`, the error and not-found handlers, and the routes.
+ * Build the app: CORS for `config.webOrigin`, @fastify/sse, the error and not-found handlers, the routes, the idle
+ * sweep timer (unref'd) and an onClose hook that stops the timer and closes every session (flushes the turn logs).
  * Does not call `ready()` or `listen()`, so callers (tests) can still add hooks or routes.
  * @param deps Server dependencies.
  * @returns The Fastify instance.
@@ -45,6 +46,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   const app = Fastify({ logger: deps.logger ?? false });
   // An array origin reflects only an exact match; other origins get no allow-origin header.
   await app.register(cors, { origin: [deps.config.webOrigin] });
+  await app.register(fastifySSE);
 
   app.setErrorHandler((err, req, reply) => {
     const { status, body } = toApiError(err);
@@ -56,14 +58,26 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     return reply.status(status).send(body);
   });
 
-  app.get("/api/health", async (): Promise<HealthResponse> => ({
-    ok: true,
-    engine: deps.config.engine,
-    voice: deps.config.livekit !== undefined,
-    debugAllowed: deps.engineConfig.allowDebug,
-  }));
+  const sessions = new SessionStore({
+    now: deps.now,
+    idleMs: deps.idleMs ?? DEFAULT_IDLE_MS,
+    onError: (id, err) => app.log.error({ err, sessionId: id }, "closing session failed"),
+  });
+  registerRoutes(app, deps, sessions);
 
-  app.get("/api/cases", async (): Promise<CaseSummary[]> => (await deps.cases.list()).cases.map(toCaseSummary));
+  const timer = setInterval(() => {
+    sessions.sweep().then(
+      (ids) => {
+        if (ids.length > 0) app.log.info({ sessionIds: ids }, "idle sessions expired");
+      },
+      (err: unknown) => app.log.error({ err }, "session sweep failed"),
+    );
+  }, SWEEP_INTERVAL_MS);
+  timer.unref();
+  app.addHook("onClose", async () => {
+    clearInterval(timer);
+    await sessions.closeAll();
+  });
 
   return app;
 }

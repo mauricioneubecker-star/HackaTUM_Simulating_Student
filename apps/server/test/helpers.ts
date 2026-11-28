@@ -1,6 +1,9 @@
-/** Test helpers for @vip/server: dependency bundle with the fake engine, read-only repo cases and an in-memory turn log. */
+/**
+ * Test helpers for @vip/server: dependency bundle with the fake engine, read-only repo cases and an in-memory turn log;
+ * a gated fake engine, SSE parsing and JWT decoding.
+ */
 import { FileCaseRepository, findRepoRoot, loadEngineConfig } from "@vip/engine";
-import type { CreateTurnLogger, LlmClient, TurnLogLine } from "@vip/shared";
+import type { CreateTurnLogger, LlmClient, PatientEngine, PatientEngineFactory, TextTurnEvent, TurnLogLine } from "@vip/shared";
 import { fakeEngineFactory } from "@vip/shared/testing";
 import type { ServerConfig } from "../src/config.js";
 import type { ServerDeps } from "../src/server.js";
@@ -63,4 +66,125 @@ export function testDeps(
     ...rest,
   };
   return { deps, log };
+}
+
+/** Promise with an external resolver. */
+interface Deferred {
+  promise: Promise<void>;
+  resolve: () => void;
+}
+
+/**
+ * Create a promise with an external resolver.
+ * @returns The promise and its resolve function.
+ */
+function deferred(): Deferred {
+  let resolve!: () => void;
+  const promise = new Promise<void>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
+/** Fake-engine factory whose `open` / `respond` wait on a gate (see gatedFactory). */
+export interface GatedFactory {
+  factory: PatientEngineFactory;
+  /** Resolves once an engine call is waiting at the closed gate. */
+  entered(): Promise<void>;
+  /** Open the gate: waiting and later calls go through. */
+  release(): void;
+  /** Close the gate again for the next calls. */
+  arm(): void;
+}
+
+/**
+ * Fake engine whose `open` and `respond` wait at a gate until `release()`, so a turn can be held in flight
+ * (409 turn_in_flight, end while busy). The gate starts closed.
+ * @returns The factory and its gate controls.
+ */
+export function gatedFactory(): GatedFactory {
+  let gate = deferred();
+  let entered = deferred();
+  /**
+   * Signal arrival at the gate, then wait for it to open.
+   * @returns Resolves when the gate is open.
+   */
+  const pass = async (): Promise<void> => {
+    entered.resolve();
+    await gate.promise;
+  };
+  const factory: PatientEngineFactory = {
+    create(opts) {
+      const engine = fakeEngineFactory.create(opts);
+      const gated: PatientEngine = {
+        sessionId: engine.sessionId,
+        caseId: engine.caseId,
+        personaId: engine.personaId,
+        profile: engine.profile,
+        open: async (signal) => {
+          await pass();
+          return engine.open(signal);
+        },
+        respond: async (text, o) => {
+          await pass();
+          return engine.respond(text, o);
+        },
+        commit: (replyId, spoken) => engine.commit(replyId, spoken),
+        snapshot: () => engine.snapshot(),
+      };
+      return gated;
+    },
+  };
+  return {
+    factory,
+    entered: () => entered.promise,
+    release: () => gate.resolve(),
+    arm: () => {
+      gate = deferred();
+      entered = deferred();
+    },
+  };
+}
+
+/**
+ * Parse an SSE body into its JSON events (one per `data:` line).
+ * @param body Raw text/event-stream body.
+ * @returns The events in order.
+ */
+export function parseSse(body: string): TextTurnEvent[] {
+  return body
+    .split("\n")
+    .filter((line) => line.startsWith("data: "))
+    .map((line) => JSON.parse(line.slice("data: ".length)) as TextTurnEvent);
+}
+
+/**
+ * Type label of an event: `state:<event.type>` for state events, else the event type.
+ * @param e Text turn event.
+ * @returns The label.
+ */
+export function label(e: TextTurnEvent): string {
+  return e.type === "state" ? `state:${e.event.type}` : e.type;
+}
+
+/**
+ * Collapse runs of `patient_delta` into one `patient_delta+` (the fake streams words, the fixtures sentences).
+ * @param events Text turn events.
+ * @returns Event labels with delta runs collapsed.
+ */
+export function collapse(events: TextTurnEvent[]): string[] {
+  const out: string[] = [];
+  for (const e of events) {
+    const l = e.type === "patient_delta" ? "patient_delta+" : label(e);
+    if (l === "patient_delta+" && out.at(-1) === l) continue;
+    out.push(l);
+  }
+  return out;
+}
+
+/**
+ * Decode a JWT payload without verifying it.
+ * @param jwt Token.
+ * @returns The payload object.
+ */
+export function jwtPayload(jwt: string): Record<string, any> {
+  return JSON.parse(Buffer.from(jwt.split(".")[1] ?? "", "base64url").toString("utf8")) as Record<string, any>;
 }
