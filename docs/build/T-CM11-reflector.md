@@ -8,7 +8,7 @@
 > [T-CM2](T-CM2-engine-core.md) §4.2 (HybridAnalyzer, engine guards) and §4.4 (when the engine starts / applies the
 > Reflector), [T-CM3](T-CM3-persona-emotion-speaker.md) §4.4 (how `direction` / `memory` reach the prompt),
 > `docs/vip-design/architecture.md` §0b row P1 / K7.
-> Branch: `t-cm11-reflector` · Issue: see coordination/BOARD.md (T-CM11) · Area: `patient-engine` · Stage 1.
+> Branch: `t-cm11-reflector` · Issue: [#15](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/15) (`T-CM11`) · Area: `patient-engine` · Stage 1.
 
 ## 1. Goal
 
