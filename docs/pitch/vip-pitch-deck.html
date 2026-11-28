@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VIP pitch deck</title>
+<style>
+:root{--bg:#f6f5f1;--fg:#1d1d1f;--muted:#5d5d63;--accent:#2f6f6a;--tbd:#b3261e;--card:#fff;--line:#d8d6cf}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#151517;--fg:#ececec;--muted:#a3a3a8;--accent:#6cc0b8;--tbd:#ff8a80;--card:#1f1f22;--line:#333}}
+:root[data-theme="dark"]{--bg:#151517;--fg:#ececec;--muted:#a3a3a8;--accent:#6cc0b8;--tbd:#ff8a80;--card:#1f1f22;--line:#333}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;padding:16px}
+section.slide{max-width:960px;aspect-ratio:16/9;margin:0 auto 24px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:40px 48px;display:flex;flex-direction:column;overflow:hidden}
+@media (max-width:700px){section.slide{aspect-ratio:auto;padding:24px 20px}}
+h1{font-size:2.4em;margin:0 0 .3em}h2{font-size:1.6em;margin:0 0 .6em;color:var(--accent)}
+p,li{font-size:1.05em}ul{margin:.2em 0;padding-left:1.2em}li{margin:.25em 0}
+.sub{color:var(--muted);font-size:1.2em}
+.tbd{color:var(--tbd);font-weight:600}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:24px}@media (max-width:700px){.cols{grid-template-columns:1fr}}
+table{border-collapse:collapse;width:100%;font-size:.92em}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:.4em 0 1em}
+.box{border:1px solid var(--accent);border-radius:8px;padding:8px 10px;font-size:.92em}
+.box.key{background:var(--accent);color:var(--card)}
+.arrow{color:var(--muted)}
+aside.notes{margin-top:auto;border-top:1px dashed var(--line);padding-top:8px;color:var(--muted);font-size:.85em}
+aside.notes::before{content:"Speaker notes: ";font-weight:600}
+</style>
+</head>
+<body>
+
+<section class="slide">
+  <h1>VIP: Virtual Interview Patient</h1>
+  <p class="sub">A voice patient medical students can practise history taking with: any time, as often as they like, with no one watching.</p>
+  <p>hackaTUM 2026 · Avelios challenge · Team <span class="tbd">TBD team name</span></p>
+  <aside class="notes">Open with the one-liner, then go straight to the problem. Pitch length is <span class="tbd">TBD (#11)</span>.</aside>
+</section>
+
+<section class="slide">
+  <h2>The problem</h2>
+  <ul>
+    <li>Medical students must learn history taking (Anamnese): the structured doctor–patient interview.</li>
+    <li>Simulated-patient actors are the bottleneck: one trained actor paid by the hour, a few 20-minute slots, so every slot counts.</li>
+    <li>What's missing: practice on demand, at 11 pm, as often as you want.</li>
+    <li>Existing AI patients often <b>volunteer too much</b>, <b>contradict themselves</b>, slip into the <b>doctor role</b> or use <b>jargon</b>.</li>
+  </ul>
+  <aside class="notes">Source: docs/PROJECT_BRIEF.md §1–§2. Keep any study figures to "reported" wording (research 13 R8).</aside>
+</section>
+
+<section class="slide">
+  <h2>VIP in one sentence</h2>
+  <p style="font-size:1.35em">A patient you <b>talk to</b>. It has a fixed medical story and a real personality. It reveals facts <b>only when you ask the right way</b>, sometimes vaguely and sometimes as a lie, and its voice carries its emotion.</p>
+  <div class="cols">
+    <ul><li>Lay language, 1–3 sentences</li><li>Vague first, full on follow-up</li><li>Scripted lies that hold, or get caught</li></ul>
+    <ul><li>Nothing invented ("Not that I've noticed")</li><li>Never diagnoses, never says it is an AI</li><li>Copes with interruptions and topic changes</li></ul>
+  </div>
+  <aside class="notes">These are the domain rules from CLAUDE.md §3. They are what the demo shows next.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: same disease, two people</h2>
+  <p>Case <code>angina-stable-001</code> (stable angina, GP setting). The same questions go to two patients:</p>
+  <table>
+    <tr><th>Moment</th><th>Frank (stoic, terse)</th><th>Linda (anxious, chatty)</th></tr>
+    <tr><td>"Do you smoke?"</td><td>"Now and then." (vague); then on "How many a day?": "Twenty a day, for thirty years."</td><td>Full answer at once: "I know, I know…"</td></tr>
+    <tr><td>"How much alcohol?"</td><td>"Just a glass at the weekend." (lie)</td><td>"Hardly anything." (lie)</td></tr>
+    <tr><td>Empathy, then "be honest with me"</td><td>The lie <b>holds</b> (rapport too low)</td><td>The lie is <b>caught</b>: "most of a bottle… since my husband died"</td></tr>
+    <tr><td>"Any fever or cough?"</td><td colspan="2">"No." Pertinent negatives, nothing invented</td></tr>
+  </table>
+  <aside class="notes">Script: docs/build/RUNBOOK.md §4. Frank gets the full run (~1:45), Linda the short run (~1:15). Live or video is <span class="tbd">TBD (#11)</span>. A backup video exists (#12). The medical content is unreviewed until #9.</aside>
+</section>
+
+<section class="slide">
+  <h2>How it works</h2>
+  <div class="flow">
+    <span class="box">Student voice</span><span class="arrow">→</span>
+    <span class="box">Speech-to-text</span><span class="arrow">→</span>
+    <span class="box key">Director: LLM brain + hard case rules decide what is released</span><span class="arrow">→</span>
+    <span class="box">Actor LLM speaks only released facts, in persona</span><span class="arrow">→</span>
+    <span class="box">Expressive TTS</span>
+  </div>
+  <ul>
+    <li><b>Two roles, kept apart:</b> the Director decides <i>what</i> the patient may say, and the actor decides <i>how</i> to say it.</li>
+    <li><b>Hard rules only for teaching points</b> (key facts, lies, rapport gates). The brain judges the rest from the persona's style.</li>
+    <li><b>What was heard goes back:</b> if the student interrupts, an unsaid fact stays unrevealed.</li>
+    <li>Emotion model: rapport, anxiety and pain change the wording and the voice tone.</li>
+  </ul>
+  <aside class="notes">Decisions D-CM16 (brain + hard rules), D-CM18 (teaching points). LiveKit Agents voice worker, OpenAI STT/TTS (D-CM2/D-CM3).</aside>
+</section>
+
+<section class="slide">
+  <h2>Why you can trust it</h2>
+  <ul>
+    <li><b>Closed world:</b> the patient knows only the case file. Questions outside it get a lay non-answer.</li>
+    <li><b>Teaching points are enforced in code</b>, not left to the prompt: a lie is only admitted when the case's conditions are met.</li>
+    <li><b>Leak checks:</b> releases the guard blocks are logged (<code>release_blocked</code>), and the actor never sees unreleased facts.</li>
+    <li><b>One structured log line per turn:</b> question, topics, facts released and heard, rapport, affect, latency per hop.</li>
+  </ul>
+  <aside class="notes">Turn log format: CONTRACTS §3. Every claim here must match the code on demo day. Drop any that doesn't.</aside>
+</section>
+
+<section class="slide">
+  <h2>Latency, measured per hop</h2>
+  <p>Target: first patient audio <b>p50 ≤ 2.0 s</b> after the student stops (rules Director), ≤ 2.5 s with the LLM brain. The stretch goal is ~1.3 s.</p>
+  <table>
+    <tr><th>Hop</th><th>p50</th><th>p95</th></tr>
+    <tr><td>End of utterance + STT</td><td class="tbd">TBD (R2)</td><td class="tbd">TBD</td></tr>
+    <tr><td>Director (brain + guard)</td><td class="tbd">TBD (R3/R5)</td><td class="tbd">TBD</td></tr>
+    <tr><td>Actor first sentence</td><td class="tbd">TBD</td><td class="tbd">TBD</td></tr>
+    <tr><td>TTS first audio</td><td class="tbd">TBD</td><td class="tbd">TBD</td></tr>
+    <tr><td><b>Student stops → first audio</b></td><td class="tbd">TBD after voice baseline R2</td><td class="tbd">TBD</td></tr>
+  </table>
+  <aside class="notes">Fill these from docs/build/latency-baseline.md (`npm run latency`). R1 is only an offline fake-engine text plumbing check, so don't show it as real latency. Don't round in our favour.</aside>
+</section>
+
+<section class="slide">
+  <h2>Evaluation: more than one lucky demo run</h2>
+  <ul>
+    <li><b>Every turn is logged</b> as eval data: which facts were released, which were heard, leaks, fallbacks.</li>
+    <li><b>Scripted scenario tests:</b> the demo questions plus their speech-to-text variants run offline, deterministic and free (replay mode).</li>
+    <li><b>Consistency check</b> on the logs: leaks, jargon, out-of-role turns. <span class="tbd">TBD: planned (Stage 2, #6). Show only if it's built.</span></li>
+    <li><b>Benchmark against human SP transcripts</b> (PriMock57, Fareez): <i>planned</i> (#7).</li>
+  </ul>
+  <p>Results: <span class="tbd">TBD numbers (tests passing, leak count over N sessions)</span></p>
+  <aside class="notes">Research 13 R8: any rating scale is "adapted, not validated".</aside>
+</section>
+
+<section class="slide">
+  <h2>Built to extend</h2>
+  <div class="cols">
+    <ul>
+      <li><b>Swappable voice providers:</b> OpenAI now, ElevenLabs as an adapter (#13)</li>
+      <li><b>Two voice pipelines:</b> cascade (default) vs. OpenAI Realtime gated by our Director, an A/B experiment (#14)</li>
+    </ul>
+    <ul>
+      <li><b>Face:</b> a 2D SVG face shows emotion now. A live avatar can come later via LiveKit AvatarSession (D-CM22)</li>
+      <li><b>Text mode</b> as a fallback and for free offline runs (replay LLM)</li>
+    </ul>
+  </div>
+  <aside class="notes">Each part sits behind a narrow shared interface, so it can be swapped without touching the others (CLAUDE.md §4).</aside>
+</section>
+
+<section class="slide">
+  <h2>Honest about limits</h2>
+  <ul>
+    <li><b>Synthetic cases only:</b> no real patient data, ever.</li>
+    <li>Medical content: <span class="tbd">TBD: "reviewed by &lt;teammate/mentor&gt;" or "not yet medically reviewed" (#9)</span></li>
+    <li>Speech is processed by OpenAI (outside the EU). Fine for a demo with team voices, not yet for real student data.</li>
+    <li>A training tool, not medical advice.</li>
+    <li>Latency and eval numbers are our own measurements, shown as measured.</li>
+  </ul>
+  <aside class="notes">Pitch hygiene: research 13 R8. No "validated" claims.</aside>
+</section>
+
+<section class="slide">
+  <h2>What's next</h2>
+  <ul>
+    <li><b>Debrief:</b> a checklist of what the student covered and missed, compared with a reference path (#22)</li>
+    <li><b>Exam and results lookups:</b> body map, lab panel, ECG (#21)</li>
+    <li><b>Case factory:</b> cases and personas sampled from statistics, a generator plus an auditor (#24, #25), and a bias audit (#26)</li>
+    <li><b>Follow-up visits</b> with disease progression (#27)</li>
+    <li>A "slow brain" that reflects between turns for long conversations (#18)</li>
+  </ul>
+  <aside class="notes">All Stage 2. Say "planned", never "done".</aside>
+</section>
+
+<section class="slide">
+  <h2>Team</h2>
+  <div class="cols">
+    <ul><li><span class="tbd">TBD name</span>: role</li><li><span class="tbd">TBD name</span>: role</li></ul>
+    <ul><li><span class="tbd">TBD name</span>: role</li><li><span class="tbd">TBD name</span>: role</li></ul>
+  </div>
+  <p>Thanks to the Avelios mentors. <span class="tbd">TBD: contact / repo link</span></p>
+  <aside class="notes">Each member fills in their own name and role.</aside>
+</section>
+
+</body>
+</html>
