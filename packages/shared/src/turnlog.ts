@@ -1,5 +1,5 @@
 /**
- * Turn log line v0.2 (DRAFT; contract section 0.2.4): CONTRACTS.md §3.
+ * Turn log line v0.2 (DRAFT; contract section 0.2.5): CONTRACTS.md §3.
  *
  * One JSON object per patient turn, JSON Lines, one file per session:
  * logs/<YYYY-MM-DD>/<sessionId>.jsonl (gitignored). Written by whoever runs
@@ -18,7 +18,7 @@ import type {
   SpokenReport,
   StudentAct,
 } from "./runtime.js";
-import type { SessionMode, TurnLatency } from "./protocol.js";
+import type { SessionMode, TurnLatency, VoicePipeline } from "./protocol.js";
 
 export interface TurnLogLine {
   v: "0.2";
@@ -30,6 +30,8 @@ export interface TurnLogLine {
   mode: SessionMode | "cli" | "eval";
   /** Engine implementation and git commit, e.g. "engine@3f2a1c". */
   engine: string;
+  /** Since §3 0.2.5, voice only: which voice pipeline ran (grouping key of `npm run latency`). Absent in text / cli / eval. */
+  pipeline?: VoicePipeline;
   models: { speaker: string; analyzer?: string; stt?: string; tts?: string };
   turn: number;
   /** Final student transcript (empty for turn 0). */
@@ -104,6 +106,8 @@ export type CreateTurnLogger = (opts: { dir: string; sessionId: string }) => Tur
 export interface BuildTurnLogLineArgs {
   mode: TurnLogLine["mode"];
   engine: string;
+  /** Since §3 0.2.5: voice pipeline, copied to `TurnLogLine.pipeline`. */
+  pipeline?: TurnLogLine["pipeline"];
   models: TurnLogLine["models"];
   snapshot: SessionSnapshot;
   student: string;

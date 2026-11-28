@@ -1,5 +1,5 @@
 /**
- * VIP patient runtime contract v0.1.5 (DRAFT): CONTRACTS.md §5.
+ * VIP patient runtime contract v0.1.6 (DRAFT): CONTRACTS.md §5.
  * Session orchestration on top of PatientEngine (Encounter): ./encounter.ts.
  *
  * Interfaces between the parts of the conversational engine
@@ -800,7 +800,21 @@ export interface ReplyResult {
   sentences: ParsedSentence[];
   aborted: boolean;
   usage: { inputTokens: number; outputTokens: number; cachedTokens?: number };
-  timings: { analyzeMs: number; planMs: number; speakerFirstTokenMs?: number; speakerTotalMs: number };
+  timings: {
+    analyzeMs: number;
+    planMs: number;
+    speakerFirstTokenMs?: number;
+    speakerTotalMs: number;
+    /** Since 0.1.6: brain call wall time (LlmDirector, or the rule Director on fallback / `DIRECTOR=rules`). Engine measures. */
+    brainMs?: number;
+    /** Since 0.1.6: guard over the BrainDecision + plan build (hard case rules). Engine measures. */
+    guardMs?: number;
+    /**
+     * Since 0.1.6: per-hop marks in ms since `respond()` was called (the engine does not know t0); the Encounter
+     * shifts them onto t0 as `TurnLatency.marks` (`brainEnd`, `guardEnd`, `actorRequest`, `actorFirstToken`, `replyEnd`).
+     */
+    marks?: Partial<Record<"brainEnd" | "guardEnd" | "actorRequest" | "actorFirstToken" | "replyEnd", number>>;
+  };
 }
 
 /** What actually happened to a reply after playback. */

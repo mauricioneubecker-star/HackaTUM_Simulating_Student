@@ -171,18 +171,74 @@ export interface TurnDebug {
   deflections: TurnPlan["deflections"];
 }
 
-/** Latency of one turn in ms; t0 = end of student speech (VAD end / text submit). */
+/**
+ * Names of the per-turn timestamps ("marks"), each in ms since t0 (since §2 0.3.3). Hop durations are
+ * differences of marks; see docs/build/README.md §9 "Latency tracking" (hop table).
+ * Who sets which mark: agent = LiveKit events (`eou`, `transcriptFinal`, `ttsFirstAudio`, `firstAudio`);
+ * engine via `ReplyResult.timings` (`brainStart`, `brainEnd`, `guardEnd`, `actorRequest`, `actorFirstToken`);
+ * Encounter = wrapped text stream (`firstSentenceReady`, `ttsRequest` when the transport reports it, `replyEnd`).
+ * A mark a pipeline cannot observe is simply absent (pipeline A has no `ttsRequest`; text mode has no audio marks).
+ */
+export type LatencyMarkName =
+  /** End-of-utterance decided (turn detector / VAD endpointing finished). Voice only. LiveKit `metrics_collected` EOU `endOfUtteranceDelay` after t0. */
+  | "eou"
+  /** Final STT transcript available. Voice cascade: `user_input_transcribed` (isFinal); pipeline A: input transcription done. */
+  | "transcriptFinal"
+  /** `engine.respond` called (Encounter `turn()` entry). Text mode: ~0. */
+  | "brainStart"
+  /** Brain (LlmDirector) result received, or rule Director finished (fallback/rules). */
+  | "brainEnd"
+  /** Guard + plan + affect finished, SpeakerContext built (engine). */
+  | "guardEnd"
+  /** Actor (Speaker LLM / Realtime request) request sent. */
+  | "actorRequest"
+  /** First actor token (first text delta). */
+  | "actorFirstToken"
+  /** First complete sentence (≤ ~8 words, README §9) handed to TTS. */
+  | "firstSentenceReady"
+  /** TTS request sent for the first sentence (cascade, agent `ttsNode`). */
+  | "ttsRequest"
+  /** First TTS audio frame received (LiveKit TTS metrics `ttfb`, relative to `ttsRequest`). */
+  | "ttsFirstAudio"
+  /** First patient audio audible (voice: `agent_state_changed` → speaking; text: first delta). The H-10 number. */
+  | "firstAudio"
+  /** Speaker stream ended (all text generated). */
+  | "replyEnd";
+
+/**
+ * Latency of one turn in ms; t0 = end of student speech (voice: `user_state_changed` speaking → listening) or
+ * request arrival (text / CLI). Since §2 0.3.3 every hop below is optional except the two historical engine
+ * fields; one `TurnLatency` per turn is assembled by the Encounter (T-CM6) and written into `TurnLogLine.latency`.
+ * Derived hop fields are computed by the Encounter from `marks` (and `ReplyResult.timings`); the report tool
+ * (`npm run latency`) reads the hop fields and falls back to `marks` for lines that only carry marks.
+ */
 export interface TurnLatency {
-  /** End of speech → final transcript. */
+  /** End of speech → final transcript (= `marks.transcriptFinal`). */
   sttMs?: number;
+  /** Endpointing: t0 → end-of-utterance decided (= `marks.eou`); LiveKit EOU delay. Voice only. Since 0.3.3. */
+  endpointingMs?: number;
   analyzeMs: number;
   planMs: number;
+  /** Brain call (LlmDirector or rule Director) wall time = `ReplyResult.timings.brainMs`. Since 0.3.3. */
+  brainMs?: number;
+  /** Guard over the BrainDecision + plan build = `ReplyResult.timings.guardMs`. Since 0.3.3. */
+  guardMs?: number;
   /** Speaker request → first token. */
   llmFirstTokenMs?: number;
+  /** Same as `llmFirstTokenMs` under the hop naming (actor = Speaker or Realtime model); Encounter fills both. Since 0.3.3. */
+  actorFirstTokenMs?: number;
+  /** Actor request → first complete sentence ready for TTS. Since 0.3.3. */
+  firstSentenceMs?: number;
   /** First text to TTS → first audio frame. */
   ttsFirstAudioMs?: number;
+  /** Time from the end of speech to the Encounter `turn()` call (transport + queueing), if measurable. Since 0.3.3. */
+  handoffMs?: number;
   /** t0 → first patient audio frame (voice) or first text delta (text). The H-10 number. */
   firstAudioMs?: number;
+  /** t0 → reply fully generated (`replyEnd`); text mode total. Since 0.3.3. */
+  totalMs?: number;
+  /** Raw timestamps in ms since t0, see `LatencyMarkName`. Source of truth for the derived hop fields. Since 0.3.3. */
+  marks?: Partial<Record<LatencyMarkName, number>>;
 }
 
 /**

@@ -115,7 +115,7 @@ corrected); caps per turn (CONTRACTS §1); a release needs its case trigger to f
 stance maintain, research 13 R4); `not_in_case` → deflection. **Latency:** the brain call is on the hot path and the actor
 waits for its full JSON: roughly **+0.4–0.8 s (unverified; research 05 / 13)**. Keep the JSON small (ids, enums, short
 strings), a small fast model, no reasoning. A paid latency probe (a few cents, human yes) must come before `DIRECTOR=llm`
-becomes the demo default (§10). Stage 2 options: the hybrid fast path below, speculative start on interim transcripts.
+becomes the demo default (§10). Per-hop timing of every turn (brain, guard, actor, TTS, ...): §9 "Latency tracking per hop". Stage 2 options: the hybrid fast path below, speculative start on interim transcripts.
 
 #### Stage 2 variant (D-CM15, moved to Stage 2 by D-CM16, kept): hybrid two-speed Director + slow brain
 
@@ -150,7 +150,7 @@ Worst-case latency cost of `hybrid`: +350 ms on the hot path (analyzer timeout),
 | `apps/agent` | **T-CM4** | LiveKit worker = LiveKit adapter of the Encounter, token script for the slice | `createEncounter`, `PatientEngineFactory`, `CaseRepository`, `TurnLogger` |
 | `apps/server`, `apps/web` | **T-CM5** | HTTP API (§4) = HTTP/SSE adapter of the Encounter, room protocol receiver side (§2), UI | `@vip/engine` (server only), `protocol.ts` types (web only) |
 | `packages/engine/src/encounter/` | **T-CM6** (S1.0) | `createEncounter`, `buildTurnLogLine` | `PatientEngine`, `TurnLogger`, `protocol.ts` |
-| `scripts/`, root `package.json` scripts, `.env.example`, `docs/build/RUNBOOK.md` | **T-CM6** | install script, `npm run demo`, runbook (demo script early), integration checks | everything |
+| `scripts/`, root `package.json` scripts, `.env.example`, `docs/build/RUNBOOK.md`, `docs/build/latency-baseline.md` | **T-CM6** | install script, `npm run demo`, `npm run latency` (`scripts/latency.ts`, §9), runbook (demo script early), latency baseline doc, integration checks | everything |
 | `packages/engine/src/eval/`, `packages/engine/{test/eval,evals}/` | **T-CM7** (Stage 2) | deterministic checks, replay runner, optional LLM judge, report | `TurnLogLine` (§3), markup (§5), `createEngineFactory` |
 | `packages/engine/src/eval/benchmark/`, `packages/engine/test/eval/benchmark/`, `data/` (gitignored) | **T-CM8** (Stage 2) | dataset download + normalisers, shared metrics, benchmark report + chart | `TurnLogLine` (§3), T-CM7 metric helpers, T-CM2 analyzer rules |
 | `apps/agent/src/pipelines/realtime/` | **T-CM10** (experimental) | pipeline A: OpenAI Realtime speaks `speakerPrompt`, heard transcript committed back | `VoicePipelineImpl` (T-CM4), `EncounterReply.speakerPrompt`, `encounter.commit` |
@@ -206,11 +206,11 @@ Now Sat ~04:30. Feature freeze **Sun ~07:00**; submission Sun 10:00.
 | M | What works | Who | Target |
 |---|---|---|---|
 | M0 | Revised plan read, tasks claimed, T-CM2 skeleton pushed; T-CM6 Encounter on main by ~06:00 | all | Sat ~05:30 |
-| M1v | **Voice slice:** local LiveKit + token script + Playground/minimal page → STT → fake engine → per-reply emotional TTS → audio; `firstAudioMs` logged | T-CM4 alone | Sat ~08:00 |
+| M1v | **Voice slice:** local LiveKit + token script + Playground/minimal page → STT → fake engine → per-reply emotional TTS → audio; `firstAudioMs` logged **with the per-hop numbers the voice side can measure (endpointing, STT, TTS first audio; §9 "Latency tracking") and the first row of `docs/build/latency-baseline.md`** | T-CM4 alone | Sat ~08:00 |
 | M1 | **Text loop** with the fake engine: web → server text mode → SSE → web | T-CM5 alone | Sat ~09:00 |
 | M2 | Real engine in the CLI with `SPEAKER=template`; then LlmSpeaker with a fake LLM | T-CM2 (+ T-CM3) | Sat ~12:00 |
 | M3 | Voice in our web page (T-CM5) with the T-CM4 agent, fake engine | T-CM4 + T-CM5 | Sat ~13:00 |
-| M4 | Voice + real engine (`ENGINE=real`, `SPEAKER=template`, then `llm` after a human yes); firstAudioMs per turn in the logs; one-laptop `npm run demo` | all, checked by T-CM6 | Sat ~17:00 |
+| M4 | Voice + real engine (`ENGINE=real`, `SPEAKER=template`, then `llm` after a human yes); firstAudioMs per turn in the logs **and per-hop numbers (`npm run latency`) for real engine `rules` and `llm`, recorded in `docs/build/latency-baseline.md`**; one-laptop `npm run demo` | all, checked by T-CM6 | Sat ~17:00 |
 | M5 | Two personas of one case demoable back to back; runbook rehearsed; backup video recorded (T-S12) | all, checked by T-CM6 | Sun ~06:00 |
 
 Stage 2 work starts only after M4 is green.
@@ -258,6 +258,7 @@ npm run dev -w @vip/agent                     # LiveKit worker (once: npx liveki
 npm run dev -w @vip/server                    # http://localhost:8787/api/health (T-CM5)
 npm run dev -w @vip/web                       # http://localhost:5173 (Vite proxies /api → :8787)
 npm run demo                                  # T-CM6: livekit-server + server + agent + web in one terminal (concurrently)
+npm run latency [-- --csv --by pipeline,persona]   # T-CM6: p50/p95/max per hop from logs/**/*.jsonl (§9 "Latency tracking")
 ```
 
 ## 8. Conventions
@@ -375,6 +376,50 @@ engine side neutral):
   stream directly, non-streaming ones (OpenAI) sentence by sentence, so the first sentence stays ≤ 8 words (T-CM3).
   `firstAudioMs` is logged per turn with `models.tts`, so every provider is measured against the same ~1.3 s target
   (H-10).
+- **Latency tracking per hop (planned 2026-11-28, from M1v on).** Goal: baselines from the first working voice turn, so
+  every later change (model, prompt, endpointing, TTS provider, pipeline) is compared against numbers, not feel.
+  - **One timestamp model.** All marks are ms since **t0** = end of student speech (voice: `user_state_changed`
+    speaking → listening; text / CLI: request arrival). Types: `TurnLatency.marks` (`LatencyMarkName`) plus derived hop
+    fields (CONTRACTS §2 0.3.3, §3 0.2.5, §5 0.1.6). The Encounter (T-CM6) assembles **one `TurnLatency` per turn** and
+    writes it into `TurnLogLine.latency`; it is the only writer. Hops are differences of marks; a mark a pipeline cannot
+    see is absent, never guessed.
+
+    | Hop (field) | From mark → to mark | Measured by | Source |
+    |---|---|---|---|
+    | `endpointingMs` | t0 → `eou` | agent (T-CM4) | LiveKit `metrics_collected` EOU `endOfUtteranceDelay` (turn detector / VAD) |
+    | `sttMs` | t0 → `transcriptFinal` | agent | `user_input_transcribed` isFinal (cascade); input transcription done (A) |
+    | `handoffMs` | t0 → `brainStart` | Encounter | `turn()` entry time − t0 (transport + queueing) |
+    | `brainMs` (+ `director.source` llm/rules/fallback) | `brainStart` → `brainEnd` | engine (T-CM2 wiring, T-CM11 brain) | wall clock around `deps.brain.decide` or the rule Director; `ReplyResult.timings.brainMs` |
+    | `guardMs` | `brainEnd` → `guardEnd` | engine (T-CM2) | guard + plan + affect + `SpeakerContext`; `timings.guardMs` |
+    | `actorFirstTokenMs` (= `llmFirstTokenMs`) | `actorRequest` → `actorFirstToken` | engine (T-CM3 Speaker) / A: agent | `timings.speakerFirstTokenMs`; pipeline A: Realtime response start |
+    | `firstSentenceMs` | `actorRequest` → `firstSentenceReady` | Encounter | wrapped `reply.text` + sentence splitter (first sentence ≤ 8 words, see above) |
+    | `ttsFirstAudioMs` | `ttsRequest` → `ttsFirstAudio` | agent | LiveKit TTS metrics `ttfb` (cascade only) |
+    | `firstAudioMs` | t0 → `firstAudio` | agent (voice) / Encounter (text: first delta) | `agent_state_changed` → speaking; the H-10 number, target ~1.3 s |
+    | `totalMs` | t0 → `replyEnd` | Encounter | Speaker stream end |
+
+    Pipeline A (realtime) fills `eou`/`transcriptFinal` if the Realtime API exposes them, `brainMs`, `guardMs`,
+    `actorFirstTokenMs`, `firstAudioMs`; no `ttsRequest`/`ttsFirstAudio` (speech-to-speech). Text mode fills only engine
+    hops, `firstAudioMs` = first text delta, `totalMs`. The gap between the sum of hops and `firstAudioMs` is reported as
+    "unaccounted" (buffering, playout), so a missing hop is visible instead of hidden.
+  - **Report tool `npm run latency`** (T-CM6; `scripts/latency.ts` + `scripts/latency.test.ts`, because
+    `packages/engine/src/log/` belongs to T-CM2; run with the installed `tsx`). Reads `logs/**/*.jsonl` (or paths /
+    `--since <date>`), prints **p50 / p95 / max / n** per hop and end-to-end (`firstAudioMs`, `totalMs`), grouped by
+    `pipeline` (cascade / realtime / text), director (`director.source`: rules / llm / fallback; absent = rules), persona
+    and model set (`models`); `--by <field,…>` picks the grouping, `--csv` prints a CSV. Percentiles: a ~10-line
+    nearest-rank helper (no new dependency; `simple-statistics` is not installed and not justified for two functions; if
+    the helper grows, add it via the lockfile rule §8 and record it in `docs/reference-links.md`). Turn 0 (opener) is
+    reported separately; lines without `latency` are skipped and counted.
+  - **Baseline protocol.** Fixed script = the 10 questions of the RUNBOOK "Demo script" (T-CM6 S1.1b), angina /
+    P-downplayer first, then a second persona. Order: (1) fake engine, text (engine hops ≈ 0, proves the plumbing); (2)
+    fake engine, voice (M1v: endpointing, STT, TTS, `firstAudioMs` without LLM cost); (3) real engine `DIRECTOR=rules`,
+    `SPEAKER=template` then `llm` (after the human's yes); (4) `DIRECTOR=llm` after the brain latency probe (§10; this
+    run doubles as the probe's scenario); (5) pipeline A with the same script (T-CM10 S1.4). Each run: `npm run latency`
+    output pasted into **`docs/build/latency-baseline.md`** (template there: one table per run with the run id, date, git
+    SHA, pipeline, director, `BRAIN_MODEL`, `SPEAKER` model, TTS/STT model, headset/network, n turns, p50/p95/max per hop)
+    and a one-line summary in the author's `coordination/status/<name>.md`. The first complete row of each kind is the
+    **baseline**; later optimisations add rows and state the delta against it. No paid run without the usual budget yes.
+  - **Debug panel (T-CM5):** tutor mode only (it arrives in `turn_debug`, so student mode never sees it): per turn a
+    bar of the hops in order plus the numbers, a running p50/p95 per hop, `brain_fallback` marked.
 - **`LlmDirector` (D-CM16, T-CM11, Stage 1):** the brain behind `EngineDeps.brain`; swap the model by `BRAIN_MODEL`, a different brain (another vendor, a rule-based stub, a recorded replay for eval) = another `LlmDirector`. Its output passes the engine guard (hard case rules); it never decides releases alone.
 - **`TurnAnalyzer`:** `RuleAnalyzer` (default; fallback + topic-union floor with `DIRECTOR=llm`) or, **Stage 2 since D-CM16**, `HybridAnalyzer` = rules ∥ `LlmAnalyzer` with timeout (D-CM15, `DIRECTOR=hybrid`), same interface; its client from `createLlmClient`. Stage 2: start the LLM analyzer speculatively on interim STT transcripts.
 - **`Reflector` (D-CM15, T-CM11; Stage 2 since D-CM16):** the slow brain behind `EngineDeps.reflector`; swap the model by `REFLECTOR_MODEL`, a different brain (another vendor, a rule-based stub, a replay for eval) = another `Reflector`. Its output passes the engine guards; it never decides releases.

@@ -98,7 +98,11 @@ export interface EncounterReply {
 
 /** Measurements only the transport can make, passed with the commit. */
 export interface EncounterCommitExtra {
-  /** e.g. voice: sttMs, ttsFirstAudioMs, firstAudioMs (t0 → first audio frame). Text mode: omit (first delta is used). */
+  /**
+   * e.g. voice: sttMs, ttsFirstAudioMs, firstAudioMs (t0 → first audio frame). Text mode: omit (first delta is used).
+   * Since §2 0.3.3 the transport also passes the marks it observed (`marks.eou`, `transcriptFinal`, `ttsRequest`,
+   * `ttsFirstAudio`, `firstAudio`, ms since t0); the Encounter merges them with the engine's `ReplyResult.timings.marks`.
+   */
   latency?: Partial<TurnLatency>;
   /** Extra TurnLogLine events, e.g. "stt_empty". */
   events?: string[];

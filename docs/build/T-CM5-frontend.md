@@ -238,8 +238,12 @@ human before going on.
 7. **S1.7 Voice mode: connect + audio + subtitles** (1 h): token → `LiveKitRoom`, `RoomAudioRenderer`, mic toggle,
    `useTranscriptions`, agent state. ✔ spoken opener heard and subtitled with T-CM4's agent (fake engine).
 8. **S1.8 Voice mode: control + state + typed input** (1 h): `vip.state` parsing, face from voice events, typed `lk.chat`,
-   End via `vip.control`, raw-JSON debug toggle. ✔ spoken + typed turns with the fake-engine agent; End shows the
-   end screen. **→ M3**
+   End via `vip.control`, raw-JSON debug toggle. **Per-hop latency view (tutor mode only, README §9 "Latency tracking"):** in the
+   debug panel, from `turn_debug.latency` (`TurnLatency`): per turn a horizontal bar of the hops in order (endpointing, STT,
+   brain, guard, actor first token, first sentence, TTS first audio) with the numbers and `firstAudioMs`, `brain_fallback`
+   marked, running p50/p95 per hop; absent hops are omitted, never shown as 0; never rendered in student mode (data only
+   arrives with debug on). Text mode (S1.4) shows the engine hops from the same event; add the component there first. ✔ spoken + typed turns with the fake-engine agent; End shows the
+   end screen; the latency bars render for a fixture `turn_debug` with all hops and for one with only text-mode hops (component test), and are absent without debug. Planning step first (README §8). **→ M3**
 9. **S1.9 Real engine** (0.5 h, when T-CM2's `createEngineFactory` works): `ENGINE=real` in the server. ✔ text
    conversation with released facts in the turn log. **→ M4**
 

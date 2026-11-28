@@ -152,7 +152,7 @@ S1.0 is on main, resolve `join(import.meta.dirname, "../../..")` by hand and rep
 | `conversation_item_added` (role assistant) | `encounter.commit(replyId, {heardText: item.textContent, interrupted: item.interrupted}, {latency: {sttMs, ttsFirstAudioMs, firstAudioMs}})` | `replyId` = the reply that produced this item (remember it per `llmNode` call; a late commit for a reply the Encounter already closed is ignored). The Encounter then emits `turn_debug` (debug only), writes the `TurnLogLine` and, after an end-trigger reply, `session_ended {reason:"end_trigger"}` |
 | `user_state_changed` speaking → listening | — | t0 of the turn (typed input: t0 = `llmNode` start); passed as `t0` to `turn()` |
 | `agent_state_changed` → speaking | — | first audio → `firstAudioMs = now − t0`, passed in the commit's `latency` |
-| `metrics_collected` | — | EOU delay → `sttMs`; TTS `ttfb` → `ttsFirstAudioMs` (both in the commit's `latency`); LLM timings come from the engine via the Encounter |
+| `metrics_collected` | — | EOU delay → `endpointingMs` + `marks.eou`; TTS `ttfb` → `ttsFirstAudioMs` + `marks.ttsFirstAudio` (all in the commit's `latency`); LLM / brain / guard timings come from the engine via the Encounter (README §9 "Latency tracking"); `sttMs` / `marks.transcriptFinal` from `user_input_transcribed` isFinal |
 | `agent_false_interruption`, `error`, `close` | — | log; recoverable `error` → publish `vip.state {type:"error", message, recoverable}` (generic text, no case data); fatal error → `encounter.end("error")`; `close` → `encounter.end("user")` (idempotent) |
 | `vip.control` (any) | `parseControlMessage(text)` → `encounter.control(msg)` | lenient parser: malformed JSON or an **unknown `type` is ignored and logged** (forward compatibility: e.g. the reserved `{type:"exam"}`), never thrown. `end_session` → the Encounter emits `session_ended {reason:"user"}` (snapshot only if debug), then the agent calls `session.close()`; `set_debug` → the Encounter toggles debug (ignored when `ALLOW_DEBUG` is false) |
 
@@ -223,8 +223,13 @@ wraps the engine, so nothing else changes.
    "Do you smoke?" → hear "Now and then."; OpenAI usage shows no chat-completion request.
 2. **S1.2 Emotional TTS + latency** (1 h): provider module (`providers/{types,openai,index}.ts`, `TTS_PROVIDER` /
    `STT_PROVIDER` default `openai`), `ttsNode` override via `TtsAdapter.forReply` with per-reply `instructions`/`speed`/voice;
-   `firstAudioMs` per turn logged. ✔ log shows a different `ttsInstructions` for two personas and `firstAudioMs` for
-   every turn. **→ M1v (target Sat ~08:00)**
+   `firstAudioMs` per turn logged. **Per-hop marks (README §9 "Latency tracking", CONTRACTS §2 0.3.3):** all ms since t0, passed in
+   the commit's `latency` (the Encounter assembles them): `marks.eou` / `endpointingMs` from `metrics_collected` (EOU
+   `endOfUtteranceDelay`), `marks.transcriptFinal` / `sttMs` from `user_input_transcribed` (isFinal), `marks.ttsRequest` /
+   `ttsFirstAudio` / `ttsFirstAudioMs` from the TTS metrics `ttfb` (verify the metric field names in `@livekit/agents` 1.11
+   `dist/metrics` first), `marks.firstAudio` from `agent_state_changed` → speaking. ✔ log shows a different `ttsInstructions`
+   for two personas and `firstAudioMs` for every turn, plus `endpointingMs`, `sttMs`, `ttsFirstAudioMs` in `latency` (visible in
+   `npm run latency`; first row of `docs/build/latency-baseline.md`, with T-CM6). Planning step first (README §8). **→ M1v (target Sat ~08:00)**
 3. **S1.3 Adapt to the Encounter + `lk.chat` + pipeline seam** (1 h, once T-CM6 S1.0 is on main): move the cascade
    into `pipelines/cascade/` behind `VoicePipelineImpl` (§3, D-CM14); `llmNode` → `encounter.open/turn`,
    `conversation_item_added` → `encounter.commit`, Encounter `state` events → `vip.state`, `vip.control` →
@@ -232,7 +237,8 @@ wraps the engine, so nothing else changes.
    (Playground chat box) advances `F-smoking` exactly like the spoken question (log); typing while the patient speaks
    leaves the cut-off fact releasable (log event `commit_missing` or a proper interrupted commit, never "fully heard").
 4. **S1.4 Persona timing + voice latency** (1 h): `timingToTurnHandling(profile.timing)` (4.4); t0 / first audio /
-   STT / TTS measurements passed to the Encounter (`t0`, commit `latency`). ✔ log shows the `turnHandling` used per
+   STT / TTS measurements passed to the Encounter (`t0`, commit `latency`; incl. `marks` as in S1.2, `pipeline` into the
+   Encounter options so the log line carries it). ✔ log shows the `turnHandling` used per
    persona, `latency.firstAudioMs` on every `TurnLogLine` and no adaptive-interruption / inference connection;
    P-impatient answers sooner after you stop than P-withdrawn.
 5. **S1.5 Web page** (0.5 h, with T-CM5): T-CM5's page connects with the server token. ✔ spoken conversation in our

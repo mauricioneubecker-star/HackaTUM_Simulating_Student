@@ -43,7 +43,7 @@ Contract: `packages/shared/src/encounter.ts` (`Encounter`, `EncounterOptions`, `
 - **Debug / leak rule (single place):** effective debug = `debug && allowDebug`; `set_debug` changes it only if
   `allowDebug`; `turn_debug` and `snapshot` (in `session_ended`) only when debug is on. `EncounterReply` exposes no
   plan or fact ids. Only `kind: "state"` events are client-safe.
-- **Latency bookkeeping:** t0 = `opts.t0` or call time; `analyzeMs`/`planMs`/`llmFirstTokenMs` from `ReplyResult.timings`;
+- **Latency bookkeeping (extended by per-hop tracking, README §9; CONTRACTS §2 0.3.3):** the Encounter is the **one assembler** of `TurnLatency`: it records `brainStart` (turn() entry) and `firstSentenceReady` / `replyEnd` / first delta by wrapping `reply.text`, shifts `ReplyResult.timings.marks` (ms since `respond()`) onto t0, merges the transport's `extra.latency` (`marks.eou`, `transcriptFinal`, `ttsRequest`, `ttsFirstAudio`, `firstAudio`), derives every hop field from the marks (a hop whose marks are missing stays absent), and writes the result into the `TurnLogLine` (`pipeline` from `EncounterOptions` / dispatch metadata). Original rules still hold: t0 = `opts.t0` or call time; `analyzeMs`/`planMs`/`llmFirstTokenMs` from `ReplyResult.timings`;
   first text delta time recorded by wrapping `reply.text`; `firstAudioMs` = `extra.latency.firstAudioMs` (voice) or
   t0 → first delta (text/CLI); `sttMs`/`ttsFirstAudioMs` from `extra.latency`.
 - **Pending commit rule:** `turn()` while a reply is uncommitted → wait ≤ `pendingCommitWaitMs` (default 300) for its
@@ -133,6 +133,22 @@ rule analyzer missing a topic in live STT text. Changing a question later = post
    ✔ two clean runs back to back.
 6. **S1.6 Backup video (T-S12)** (1 h, before Sun ~06:00): screen + audio recording of the demo script, both personas.
    ✔ video file shared with the team; link in MESSAGES. **→ M5**
+
+### Latency tracking (README §9, added 2026-11-28; early, in parallel to S1.0 / S1.1b)
+
+0b. **S1.0b Encounter latency assembly** (1 h, right after S1.0, before T-CM4 S1.2 needs it for M1v): marks + hop fields +
+   `pipeline` in `TurnLogLine` as in 3.0; `encounter.test.ts` gets cases with the injected `now` (text: engine hops + first
+   delta; voice: transport marks merged; missing mark -> hop absent; `marks` all >= 0 and monotone). ✔ tests green
+   against the fake engine; one log line per turn carries `latency.marks` + hops; `npm run check` green. Planning step first (README §8).
+1c. **S1.1c `npm run latency` + baseline doc** (1 h, before M1v, target Sat ~07:30): `scripts/latency.ts` (+ `scripts/latency.test.ts`
+   on a fixture JSONL): reads `logs/**/*.jsonl`, p50/p95/max/n per hop and `firstAudioMs` / `totalMs`, "unaccounted", grouped
+   by `pipeline`, `director.source`, `personaId`, `models`; `--by`, `--csv`; skips and counts lines without `latency`;
+   `docs/build/latency-baseline.md` template (exists, adjust to the output). ✔ tool prints a table for a 10-line fixture and
+   for the real log of a fake-engine text run; baseline run R1 pasted into the doc; `npm run check` green; MESSAGES `→ all`:
+   "npm run latency on main". Planning step first (README §8).
+4b. **S1.4b Per-hop baselines** (part of S1.4 / M4): run the baseline protocol (README §9: R1-R5, R6 with T-CM10) and fill
+   `docs/build/latency-baseline.md`. ✔ at least R2 (M1v) and R3/R4 (M4) rows filled; `DIRECTOR=llm` row after the brain
+   probe; summary in the status file.
 
 ### Stage 2 (after the demo works)
 

@@ -79,11 +79,11 @@ All installed: `@livekit/agents` 1.11.0 + `@livekit/agents-plugin-openai` 1.11.0
    engine (`externalSpeaker: true` → fake `speakerPrompt` = "Say exactly: <answer>"), answer the open question in §3.
    ✔ say "Do you smoke?" → hear "Now and then."; `firstAudioMs` logged; findings posted on the issue.
 2. **S1.2 Pipeline in the seam** (1 h, after T-CM4 S1.3): `pipelines/realtime/` behind `VoicePipelineImpl`; typed input.
-   ✔ `VOICE_PIPELINE=realtime` and `pipeline: "realtime"` in the token both work; unit tests for pure helpers (no network).
+   ✔ `VOICE_PIPELINE=realtime` and `pipeline: "realtime"` in the token both work; unit tests for pure helpers (no network). Passes the marks it can observe (`marks.firstAudio` from the playback start, `transcriptFinal` / `eou` from the Realtime input-transcription events if available, README §9 "Latency tracking") in the commit's `latency`; absent marks stay absent. Planning step first (README §8).
 3. **S1.3 Real engine** (1 h, after T-CM2 S1.5b + T-CM3 S1.4b): commit → stages advance; interrupted reply leaves the
    fact releasable. ✔ 10-turn chat on angina P-downplayer, log shows stages and no `leak_suspect`.
 4. **S1.4 A/B run** (1 h, paid, within budget): same 10-turn script, both personas, A-gated vs. B (and optionally A-open):
-   `firstAudioMs` p50/p95, `leak_suspect` count, interruptions handled, blind 1–5 naturalness rating by two teammates,
+   `firstAudioMs` p50/p95 and the per-hop table from `npm run latency` (pipeline A fills `brainMs`, `guardMs`, `actorFirstTokenMs`, `firstAudioMs`, and `eou` / `transcriptFinal` if the Realtime API exposes them; no `ttsRequest` marks; paste into `docs/build/latency-baseline.md`, R6), `leak_suspect` count, interruptions handled, blind 1–5 naturalness rating by two teammates,
    cost per minute (usage page). ✔ `docs/build/voice-ab-report.md` + `→ CM` with a recommendation; the human decides
    the demo pipeline (new decision line).
 

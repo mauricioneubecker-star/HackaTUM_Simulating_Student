@@ -103,10 +103,11 @@ through T-CM3's `LlmClient` / `createLlmClient`. Check `docs/reference-links.md`
    the real `createBrain` against a scripted fake. ✔ a valid decision becomes the `TurnPlan` through the guard; a leaking
    `direction.note` is dropped; a release without a fired trigger is blocked (`release_blocked:<id>:<rule>`); a slow
    or invalid brain → rule Director + `brain_fallback`; `DIRECTOR=rules` never calls the brain; contract suite green in `llm` mode with fakes.
+4b. **S1.4b Brain timing hook** (0.25 h, with T-CM2 S1.4d): `createBrain` itself stays pure; the engine measures `brainMs` around `decide` (README §9 "Latency tracking"). Add to `createBrain` only what the engine cannot see: if the `LlmClient` reports it, a first-token time of the brain call is surfaced in the decision metadata for the log (optional, ignore if not available). ✔ a fake brain with a scripted delay shows up as `latency.brainMs` ≈ delay in the Encounter log line; `npm run check` green. Planning step first (README §8).
 5. **S1.5 Latency + scenario probe** (1 h, **paid: only after the human's yes**, est. a few cents for ~10 calls per
    candidate model, < $0.30 for the scenario): first-token and total time for the JSON per `BRAIN_MODEL` candidate,
    then a 10-turn chat on angina / P-downplayer with `DIRECTOR=llm`; read the turn log for fallbacks, blocked releases and
-   latency. ✔ findings posted on the issue; propose `BRAIN_MODEL`, `BRAIN_TIMEOUT_MS` and whether `DIRECTOR=llm` becomes
+   latency (`npm run latency`: `brainMs` p50/p95/max, `brain_fallback` count; paste the run into `docs/build/latency-baseline.md`, R5). ✔ findings posted on the issue; propose `BRAIN_MODEL`, `BRAIN_TIMEOUT_MS` and whether `DIRECTOR=llm` becomes
    the demo default (README §10).
 
 ### S1.7 Test plan (no network; `FakeLlmClient` from T-CM3, or an inline fake until it lands)
