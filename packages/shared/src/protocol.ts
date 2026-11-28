@@ -281,6 +281,13 @@ export interface EndSessionResponse {
 export type ScoreCardResponse = { card: ScoreCard } | { pending: true };
 
 /**
+ * Path prefix under which the server serves image-bank files: `GET /api/diagnostic-images/:id` (#133, D-LM4).
+ * `DiagnosticResult.image.url` is this prefix + the opaque bank id, relative to the API origin; a client accepts no
+ * other image URL. Since §2 0.3.14 / §4 0.2.7.
+ */
+export const DIAGNOSTIC_IMAGE_PATH = "/api/diagnostic-images/";
+
+/**
  * One diagnostic result as the student sees it (OD-10 / D-CM45, D-CM50, #77; since §2 0.3.10 / §4 0.2.3).
  * A deterministic lookup in the case file (`lookupDiagnostic` in @vip/engine); student-safe by construction and the
  * same in student and tutor mode. It is only ever sent as the answer to an order.
@@ -303,6 +310,13 @@ export interface DiagnosticResult {
   labs?: LabValue[];
   /** X-ray / MRI / ECG: the written report. ECG: `findings` = the case's `ecg.report`, no `impression`. */
   report?: { findings: string; impression?: string };
+  /**
+   * X-ray / MRI only, optional: the image that belongs to the report (image bank, #133, D-LM4). `url` is
+   * `DIAGNOSTIC_IMAGE_PATH` + an opaque id (relative, same origin as the API); `attribution` is author + licence
+   * only, never a file title (a title can name the diagnosis). Absent = report only. Whether the image comes from
+   * the case entry or from the bank's normal study cannot be told from the result. Since §2 0.3.14 / §4 0.2.7.
+   */
+  image?: { url: string; attribution: string };
 }
 
 /** POST /api/sessions/:id/order (text mode; voice mode orders via vip.control). Since §4 0.2.3. */

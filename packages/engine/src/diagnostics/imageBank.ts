@@ -1,0 +1,98 @@
+/**
+ * Image bank for X-ray / MRI results (#133 / #134, D-LM4 accepted as D-CM53): a typed table of real, licensed images
+ * with the report that was written from each image. The files live in `cases/images/<id>.<ext>` and are served by
+ * the server (`GET /api/diagnostic-images/:id`, CONTRACTS §4); they are never part of the web bundle.
+ *
+ * A table instead of sidecar files keeps `lookupDiagnostic` pure and synchronous; server and agent need no loader.
+ * Rules (tested in `test/diagnostics/imageBank.test.ts`): real images only (no AI-generated ones), licence recorded
+ * per file (public domain, CC0, CC BY, CC BY-SA), at most 400 kB each, opaque ids, and `checked: null` until a human
+ * with medical background has looked at image and report. Sources and changes per file: `cases/images/CREDITS.md`.
+ *
+ * Only `report`, `impression` and `diagnosticImage()` (URL + attribution) ever reach a student; every other field is
+ * tutor / maintenance data.
+ */
+import { DIAGNOSTIC_IMAGE_PATH } from "@vip/shared";
+import type { DiagnosticResult, ImagingModality, ImagingRegion } from "@vip/shared";
+
+/** One image of the bank with the report written from it. */
+export interface ImageBankEntry {
+  /** Opaque id: `ib-` + 4 to 8 lowercase hex characters, chosen so it says nothing about the content. */
+  id: string;
+  /** File name inside `cases/images/` (`<id>.<ext>`). The only source of the served path. */
+  file: string;
+  modality: ImagingModality;
+  region: ImagingRegion;
+  /** Projection / sequence, e.g. "PA" or "axial T2". Maintenance data. */
+  view: string;
+  /** True = a normal study, usable as the fallback for (modality, region); at most one per pair. */
+  normal: boolean;
+  /** Findings, written from the image. */
+  report: string;
+  /** Short conclusion of the report. */
+  impression: string;
+  /** Page the image comes from. Not sent to the student: a file title can name the diagnosis. */
+  sourceUrl: string;
+  /** Licence short name as the source states it, e.g. "CC0", "CC BY-SA 4.0". */
+  licence: string;
+  author: string;
+  /** Author + licence only (`<author>, <licence>`), the one credit line the student sees. */
+  attribution: string;
+  /** Anything a reviewer must know, e.g. that normality is not confirmed by the source. */
+  note?: string;
+  /** Who looked at image + report, and when (YYYY-MM-DD); null = not checked yet (D-LM4). */
+  checked: { who: string; date: string } | null;
+}
+
+/** Shape of a bank id; the server checks a requested id against it before the table lookup. */
+export const IMAGE_BANK_ID_RE = /^ib-[0-9a-f]{4,8}$/;
+
+/** The bank. Order has no meaning. */
+export const IMAGE_BANK: readonly ImageBankEntry[] = [
+  {
+    id: "ib-7c2e",
+    file: "ib-7c2e.jpg",
+    modality: "xray",
+    region: "chest",
+    view: "PA",
+    normal: true,
+    report:
+      "PA view. Lungs clear, no consolidation, pleural effusion or pneumothorax. Heart size and mediastinal contours normal. Costophrenic angles sharp. No bony injury seen.",
+    impression: "No acute cardiopulmonary abnormality.",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Normal_posteroanterior_(PA)_chest_radiograph_(X-ray).jpg",
+    licence: "CC0",
+    author: "Mikael Häggström",
+    attribution: "Mikael Häggström, CC0",
+    note: "Normal by the uploader's description (21-year-old woman). Burned-in side markers Dx / Sin (right / left).",
+    checked: null,
+  },
+];
+
+/**
+ * Find a bank entry by id.
+ * @param id Candidate id (any string).
+ * @returns The entry, or undefined for an unknown id.
+ */
+export function imageBankEntry(id: string): ImageBankEntry | undefined {
+  return IMAGE_BANK.find((e) => e.id === id);
+}
+
+/**
+ * The bank's normal study for one modality and region: the fallback result of an X-ray / MRI order the case has no
+ * entry of its own for.
+ * @param modality X-ray or MRI.
+ * @param region Ordered region.
+ * @returns The entry, or undefined when the bank has no normal study for the pair.
+ */
+export function normalStudy(modality: ImagingModality, region: ImagingRegion): ImageBankEntry | undefined {
+  return IMAGE_BANK.find((e) => e.normal && e.modality === modality && e.region === region);
+}
+
+/**
+ * The student-visible part of a bank entry: where the image is served and the credit line. Built field by field, so
+ * no bank metadata (normal, note, checked, source, file) can come along.
+ * @param entry Bank entry.
+ * @returns `DiagnosticResult.image`: relative URL (`DIAGNOSTIC_IMAGE_PATH` + id) and attribution.
+ */
+export function diagnosticImage(entry: ImageBankEntry): NonNullable<DiagnosticResult["image"]> {
+  return { url: `${DIAGNOSTIC_IMAGE_PATH}${entry.id}`, attribution: entry.attribution };
+}

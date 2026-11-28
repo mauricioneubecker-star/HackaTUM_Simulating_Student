@@ -7,6 +7,7 @@ import { DIAGNOSTIC_METHODS, IMAGING_MODALITIES, IMAGING_REGIONS } from "@vip/sh
 import type { Imaging, ImagingModality, ImagingRegion, MvpCaseFile } from "@vip/shared";
 import { loadRepoCase } from "@vip/shared/testing/contract";
 import { validateCase } from "../../src/cases/validate.js";
+import { imageBankEntry, normalStudy } from "../../src/diagnostics/imageBank.js";
 import { indicationFor, lookupDiagnostic } from "../../src/diagnostics/lookup.js";
 
 const CASE_IDS = ["angina-stable-001", "pneumonia-cap-001", "t2dm-newonset-001"];
@@ -82,5 +83,38 @@ describe("region entries that keep a normal fallback from contradicting the case
       (loadRepoCase(caseId).medical.diagnostics.indications ?? []).map((i) => [i.region ? `${i.method}:${i.region}` : i.method, i.level]),
     );
     expect(got).toEqual(want);
+  });
+});
+
+describe("images of the demo cases (#133, D-LM4)", () => {
+  it.each(["angina-stable-001", "t2dm-newonset-001"])("%s: the chest X-ray is the bank's normal film, with the report written from that image", (caseId) => {
+    const c = loadRepoCase(caseId);
+    const normal = normalStudy("xray", "chest");
+    const entry = caseEntry(c, "xray", "chest");
+    expect(normal).toBeDefined();
+    expect(entry?.imageBankId).toBe(normal?.id);
+    expect([entry?.report, entry?.impression]).toEqual([normal?.report, normal?.impression]);
+    expect(lookupDiagnostic(c, "xray", "chest").image).toEqual({ url: `/api/diagnostic-images/${normal?.id}`, attribution: normal?.attribution });
+  });
+
+  it("t2dm: the knee entries of the case win over a normal knee study of the bank and show no image", () => {
+    const c = loadRepoCase("t2dm-newonset-001");
+    for (const modality of IMAGING_MODALITIES) {
+      const entry = caseEntry(c, modality, "knee");
+      const r = lookupDiagnostic(c, modality, "knee");
+      expect(entry?.imageBankId, modality).toBeUndefined();
+      expect(r.report, modality).toEqual({ findings: entry?.report, impression: entry?.impression });
+      expect("image" in r, modality).toBe(false);
+    }
+  });
+
+  it.each(CASE_IDS)("%s: every imageBankId names a bank image of the entry's modality and region; the case stays unreviewed", (caseId) => {
+    const c = loadRepoCase(caseId);
+    for (const img of c.medical.diagnostics.imaging ?? []) {
+      if (img.imageBankId === undefined) continue;
+      const bank = imageBankEntry(img.imageBankId);
+      expect([bank?.modality, bank?.region], img.imageBankId).toEqual([img.modality, img.region]);
+    }
+    expect(c.review).toBe("unreviewed");
   });
 });

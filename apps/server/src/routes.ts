@@ -1,11 +1,14 @@
 /**
  * HTTP routes of the VIP API (T-CM5): health, cases, sessions (text + voice), text turns over SSE, diagnostic orders
- * (#77), session end.
+ * (#77), image-bank files (#133), session end.
  * Error codes: see errors.ts.
  */
 import { randomUUID } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
+import { extname, join } from "node:path";
 import type { FastifyInstance } from "fastify";
-import { buildScoreCard, createEncounter, engineLabel, pickSwitches, toCaseSummary } from "@vip/engine";
+import { buildScoreCard, createEncounter, engineLabel, IMAGE_BANK_ID_RE, imageBankEntry, pickSwitches, toCaseSummary } from "@vip/engine";
 import type {
   CaseDebug,
   CaseSummary,
@@ -20,6 +23,7 @@ import type {
   ScoreCardResponse,
   SetDebugResponse,
 } from "@vip/shared";
+import { DIAGNOSTIC_IMAGE_PATH } from "@vip/shared";
 import { speakerLabel } from "./config.js";
 import { ApiHttpError } from "./errors.js";
 import { readSessionLog, SESSION_ID_RE } from "./scoreLog.js";
@@ -34,6 +38,9 @@ import type { ServerDeps } from "./server.js";
 import type { SessionStore, TextSession } from "./sessions.js";
 import { runTextTurn } from "./textTurn.js";
 import { createVoiceToken } from "./voiceToken.js";
+
+/** Content types of the image-bank files, by file extension (#133). */
+const IMAGE_CONTENT_TYPES: Record<string, string> = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png" };
 
 /** Route params of the per-session routes. */
 interface SessionParams {
@@ -243,6 +250,25 @@ export function registerRoutes(app: FastifyInstance, deps: ServerDeps, sessions:
     if (s.encounter.ended) throw new ApiHttpError(409, "session_ended");
     sessions.touch(s.id);
     return { result: s.encounter.order(body.method, body.region) };
+  });
+
+  // #133 (D-LM4): one image of the image bank (`DiagnosticResult.image.url`). The id is checked against a strict
+  // pattern and then against the bank table (allow-list); the file name comes from the table entry only, never from
+  // the URL, so no request can reach another file. No per-session check: voice sessions have no Encounter on this
+  // server, and the images are public, licensed material that tells nothing about a case (opaque ids).
+  app.get<{ Params: SessionParams }>(`${DIAGNOSTIC_IMAGE_PATH}:id`, async (req, reply) => {
+    const entry = IMAGE_BANK_ID_RE.test(req.params.id) ? imageBankEntry(req.params.id) : undefined;
+    const type = entry ? IMAGE_CONTENT_TYPES[extname(entry.file)] : undefined;
+    if (!entry || !type) throw new ApiHttpError(404, "not_found");
+    const path = join(deps.engineConfig.casesDir, "images", entry.file);
+    const info = await stat(path).catch(() => undefined);
+    if (!info?.isFile()) throw new ApiHttpError(404, "not_found");
+    return reply
+      .header("Content-Type", type)
+      .header("Content-Length", info.size)
+      .header("Cache-Control", "private, max-age=3600")
+      .header("X-Content-Type-Options", "nosniff")
+      .send(createReadStream(path));
   });
 
   // #129: tutor view on/off during a running text session. Ignored (always off) when ALLOW_DEBUG is false. The

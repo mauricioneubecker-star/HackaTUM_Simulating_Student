@@ -3,15 +3,17 @@
  * (rules 1-6 and 8, lint warnings W1-W4 and two extra warnings), R9 (body felt length; no persona rewords `lay` of a
  * fact with a body), R10 (at most one imaging entry per (modality, region), where no region is one slot; #132) and
  * R11 (order indications: a region only on xray / mri and required there, no duplicate (method, region), every
- * `must` imaging indication has a case entry for its region, every `must` labs / ecg indication has a result; #132).
+ * `must` imaging indication has a case entry for its region, every `must` labs / ecg indication has a result; #132)
+ * and R12 (an imaging entry's `imageBankId` exists in the image bank and has the entry's modality and region; #133).
  * Pure, never throws.
  *
- * Rule ids: `shape` (Zod), `R1`..`R6`, `R8` (+ `R8-reveal`), `R9`, `R10`, `R11`, warnings `W1`..`W6`.
+ * Rule ids: `shape` (Zod), `R1`..`R6`, `R8` (+ `R8-reveal`), `R9`, `R10`, `R11`, `R12`, warnings `W1`..`W6`.
  * Rule 7 (Claude-drafted cases are "unreviewed") is a process rule, not checkable from the file; it is covered
  * by `packages/shared/test/cases.test.ts` (no draft may claim "reviewed" without a reviewer).
  */
 import { BODY_FELT_MAX_CHARS, EMOTION_TAGS } from "@vip/shared";
 import type { MvpCaseFile, MvpFact, MvpPersona, Trigger, Untruth } from "@vip/shared";
+import { imageBankEntry } from "../diagnostics/imageBank.js";
 import { caseSchema } from "./schema.js";
 
 /** One validation finding: where, which rule, what. */
@@ -303,6 +305,20 @@ function semanticIssues(c: MvpCaseFile): { errors: CaseIssue[]; warnings: CaseIs
     // A `must` order the case cannot answer would be logged as must and shown as "not available".
     if (ind.level === "must" && ((ind.method === "ecg" && !m.diagnostics.ecg) || (ind.method === "labs" && m.diagnostics.labs.length === 0))) {
       err("R11", path, `must indication ${ind.method} has no ${ind.method} result in the case`);
+    }
+  });
+
+  // R12: an imaging entry's `imageBankId` (CONTRACTS §1 0.3.4, #133) must name an image of the bank with the same
+  // modality and region as the entry, so no result can show an image of another body part or method. An entry
+  // without a region cannot carry an image: it answers every region.
+  (m.diagnostics.imaging ?? []).forEach((img, i) => {
+    if (img.imageBankId === undefined) return;
+    const path = `medical.diagnostics.imaging[${i}].imageBankId`;
+    const bank = imageBankEntry(img.imageBankId);
+    if (!bank) {
+      err("R12", path, `imageBankId ${img.imageBankId} is not in the image bank`);
+    } else if (bank.modality !== img.modality || bank.region !== img.region) {
+      err("R12", path, `image ${bank.id} is ${bank.modality} of region ${bank.region}, the entry is ${img.modality} ${img.region ? `of region ${img.region}` : "without a region"}`);
     }
   });
 

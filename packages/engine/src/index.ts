@@ -22,6 +22,8 @@ export { createEncounter, buildTurnLogLine, buildCaseDebug, pickSwitches, SWITCH
 
 // ── #77 (LM, OD-10): diagnostic orders ──
 export { indicationFor, lookupDiagnostic } from "./diagnostics/lookup.js";
+// ── #133 (LM, D-LM4): image bank for X-ray / MRI results ──
+export { IMAGE_BANK, IMAGE_BANK_ID_RE, imageBankEntry, normalStudy, diagnosticImage, type ImageBankEntry } from "./diagnostics/imageBank.js";
 
 // ── T-CM3 (#2) ──
 export { personaDeps } from "./persona/deps.js";

@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DIAGNOSTIC_METHODS, IMAGING_REGIONS } from "@vip/shared";
 import type { MvpCaseFile } from "@vip/shared";
+import { IMAGE_BANK, normalStudy } from "../../src/diagnostics/imageBank.js";
 import { lookupDiagnostic } from "../../src/diagnostics/lookup.js";
 
 const REPO = resolve(import.meta.dirname, "../../../..");
@@ -89,17 +90,20 @@ describe("lookupDiagnostic (#77, OD-10)", () => {
       expect(lookupDiagnostic(c, "xray", "knee")).toEqual({ method: "xray", region: "knee", available: true, report: { findings: "Test knee film." } });
     });
     it("a region without its own entry gets the region-less entry, labelled with the ordered region", () => {
-      expect(lookupDiagnostic(testCase(REGIONAL), "xray", "hand")).toEqual({
+      expect(normalStudy("xray", "lumbar_spine")).toBeUndefined(); // a region the image bank has no normal study for (#133)
+      expect(lookupDiagnostic(testCase(REGIONAL), "xray", "lumbar_spine")).toEqual({
         method: "xray",
-        region: "hand",
+        region: "lumbar_spine",
         available: true,
         report: { findings: "Test film of any other part." },
       });
     });
     it("a region with neither its own nor a region-less entry: available false, with the region", () => {
       const c = testCase(REGIONAL);
-      expect(lookupDiagnostic(c, "mri", "head")).toEqual({ method: "mri", region: "head", available: false });
-      expect(lookupDiagnostic(testCase({ labs: [] }), "xray", "chest")).toEqual({ method: "xray", region: "chest", available: false });
+      // lumbar_spine: the image bank has no normal study for it (#133), so nothing answers.
+      expect(normalStudy("mri", "lumbar_spine")).toBeUndefined();
+      expect(lookupDiagnostic(c, "mri", "lumbar_spine")).toEqual({ method: "mri", region: "lumbar_spine", available: false });
+      expect(lookupDiagnostic(testCase({ labs: [] }), "xray", "lumbar_spine")).toEqual({ method: "xray", region: "lumbar_spine", available: false });
     });
     it("without a region: the region-less entry (no region in the result), as before", () => {
       const c = testCase(REGIONAL);
@@ -125,6 +129,88 @@ describe("lookupDiagnostic (#77, OD-10)", () => {
           const r = lookupDiagnostic(c, method, region);
           expect(JSON.stringify(r), `${method} ${region}`).not.toMatch(/indication|must|plausible|level/);
         }
+    });
+  });
+
+  describe("image bank (#133, D-LM4)", () => {
+    const chestNormal = normalStudy("xray", "chest");
+    if (!chestNormal) throw new Error("the image bank has no normal chest X-ray");
+    const chestImage = { url: `/api/diagnostic-images/${chestNormal.id}`, attribution: chestNormal.attribution };
+    const WITH_IMAGE = {
+      ...FULL,
+      imaging: [
+        { modality: "xray", region: "chest", imageBankId: chestNormal.id, report: "Test chest film.", impression: "Test chest impression." },
+        { modality: "xray", report: "Test film of any other part." },
+        { modality: "mri", report: "Test scan findings." },
+      ],
+    };
+    const NO_CHEST = { ...FULL, imaging: [{ modality: "xray", report: "Test film of any other part." }, { modality: "xray", region: "knee", report: "Test knee film." }] };
+
+    it("a case entry with imageBankId: the case's text plus the image (URL under the fixed path, attribution)", () => {
+      expect(lookupDiagnostic(testCase(WITH_IMAGE), "xray", "chest")).toEqual({
+        method: "xray",
+        region: "chest",
+        available: true,
+        report: { findings: "Test chest film.", impression: "Test chest impression." },
+        image: chestImage,
+      });
+    });
+    it("a case entry without imageBankId wins over the bank's normal study and has no image", () => {
+      const own = { modality: "xray", region: "chest", report: "Test chest film with a finding." };
+      const r = lookupDiagnostic(testCase({ ...FULL, imaging: [own] }), "xray", "chest");
+      expect(r).toEqual({ method: "xray", region: "chest", available: true, report: { findings: "Test chest film with a finding." } });
+      expect("image" in r).toBe(false);
+    });
+    it("a region the case does not define: the bank's normal study answers, before the region-less entry", () => {
+      const want = {
+        method: "xray",
+        region: "chest",
+        available: true,
+        report: { findings: chestNormal.report, impression: chestNormal.impression },
+        image: chestImage,
+      };
+      expect(lookupDiagnostic(testCase(NO_CHEST), "xray", "chest")).toEqual(want);
+      // also for a case without any imaging entry
+      expect(lookupDiagnostic(testCase({ labs: [] }), "xray", "chest")).toEqual(want);
+    });
+    it("a region with neither a case entry nor a normal study: the region-less entry, without an image", () => {
+      const r = lookupDiagnostic(testCase(NO_CHEST), "xray", "lumbar_spine");
+      expect(r).toEqual({ method: "xray", region: "lumbar_spine", available: true, report: { findings: "Test film of any other part." } });
+      expect("image" in r).toBe(false);
+    });
+    it("a bank fallback and a case entry with the same image give the same result shape (no way to tell them apart)", () => {
+      const own = { modality: "xray", region: "chest", imageBankId: chestNormal.id, report: chestNormal.report, impression: chestNormal.impression };
+      expect(lookupDiagnostic(testCase({ ...FULL, imaging: [own] }), "xray", "chest")).toEqual(lookupDiagnostic(testCase(NO_CHEST), "xray", "chest"));
+    });
+    it("without a region: the entry that answers keeps its image; the region-less entry never has one", () => {
+      const onlyChest = { ...FULL, imaging: [WITH_IMAGE.imaging[0]] };
+      expect(lookupDiagnostic(testCase(onlyChest), "xray").image).toEqual(chestImage);
+      expect("image" in lookupDiagnostic(testCase(WITH_IMAGE), "xray")).toBe(false);
+    });
+    it("an imageBankId the bank does not know gives the report without an image (R12 rejects such a case on load)", () => {
+      const c = testCase({ ...FULL, imaging: [{ modality: "xray", region: "chest", imageBankId: "ib-00000000", report: "Test chest film." }] });
+      expect(lookupDiagnostic(c, "xray", "chest")).toEqual({ method: "xray", region: "chest", available: true, report: { findings: "Test chest film." } });
+    });
+    it("no bank metadata ever reaches a result: only method, region, available, report and image { url, attribution }", () => {
+      const cases = [testCase(WITH_IMAGE), testCase(NO_CHEST), testCase({ labs: [] })];
+      for (const c of cases)
+        for (const method of ["xray", "mri"] as const)
+          for (const region of [undefined, ...IMAGING_REGIONS]) {
+            const r = lookupDiagnostic(c, method, region);
+            const where = `${method} ${region}`;
+            expect(Object.keys(r).filter((k) => !["method", "region", "available", "report", "image"].includes(k)), where).toEqual([]);
+            if (r.report) expect(Object.keys(r.report).filter((k) => k !== "findings" && k !== "impression"), where).toEqual([]);
+            if (r.image) {
+              expect(Object.keys(r.image).sort(), where).toEqual(["attribution", "url"]);
+              expect(r.image.url, where).toMatch(/^\/api\/diagnostic-images\/ib-[0-9a-f]{4,8}$/);
+            }
+            const text = JSON.stringify(r);
+            expect(text, where).not.toMatch(/"(normal|note|checked|sourceUrl|licence|author|file|view|id|modality|imageBankId)"/);
+            for (const e of IMAGE_BANK) {
+              expect(text, where).not.toContain(e.sourceUrl);
+              if (e.note) expect(text, where).not.toContain(e.note);
+            }
+          }
     });
   });
 

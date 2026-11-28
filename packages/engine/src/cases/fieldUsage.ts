@@ -232,7 +232,7 @@ export const CASE_FIELD_USAGE: Readonly<Record<string, FieldUsage>> = {
   "medical.diagnostics.indications[].method": used("no", [INDICATION, VALID], "Tutor data (#132): which order is rated; written to the order log line, never sent to the student. R11 checks the list."),
   "medical.diagnostics.indications[].region": used("no", [INDICATION, VALID], "Region of a rated X-ray / MRI order (R11: required there, not allowed on labs / ecg)."),
   "medical.diagnostics.indications[].level": used("no", [INDICATION, VALID], "must / plausible; an order that is not listed is logged as not_relevant."),
-  "medical.diagnostics.imaging[].imageBankId": { unused: true, consumers: [], reachesPatient: "no", issue: "#38", note: "Never read: results are report only; the image bank is Stage 3 (#38)." },
+  "medical.diagnostics.imaging[].imageBankId": used("no", [LOOKUP, VALID], "Image of the image bank shown with this entry's report (#133); R12: the id exists in the bank and has the entry's modality and region."),
 
   // personas
   "personas[].id": used("no", [c("rules-director", "engine/src/director/caseView.ts:getPersona"), c("persona-factory", "engine/src/persona/personaFactory.ts:personaFactory")]),

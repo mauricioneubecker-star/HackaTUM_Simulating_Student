@@ -11,7 +11,7 @@ realtime prompt, SpeakerContext), persona-factory (derived PersonaProfile), voic
 debrief, monitor (leak checks), validation (validate.ts only). Reaches patient: yes = shapes what the patient
 says or does; indirect = only via a brain/director decision or a leak check; no = UI, validation or debrief only.
 
-Totals: 113 schema leaf fields, 8 GAP (read by nothing), 34 more that never reach the patient.
+Totals: 113 schema leaf fields, 7 GAP (read by nothing), 35 more that never reach the patient.
 
 | Field | Consumed by | Reaches patient | Note / gap |
 | --- | --- | --- | --- |
@@ -23,7 +23,7 @@ Totals: 113 schema leaf fields, 8 GAP (read by nothing), 34 more that never reac
 | `medical.constraints.sex[]` | validation: `engine/src/cases/validate.ts:semanticIssues` | no | R5: persona must satisfy it; authoring check only. |
 | `medical.diagnostics.ecg.record` | **GAP** (none) | no | Never read: the ECG is shown as report text only, no trace is rendered (#21). (#91) |
 | `medical.diagnostics.ecg.report` | ui: `engine/src/diagnostics/lookup.ts:lookupDiagnostic` | no | Shown as the ECG result (findings). |
-| `medical.diagnostics.imaging[].imageBankId` | **GAP** (none) | no | Never read: results are report only; the image bank is Stage 3 (#38). (#38) |
+| `medical.diagnostics.imaging[].imageBankId` | ui: `engine/src/diagnostics/lookup.ts:lookupDiagnostic`<br>validation: `engine/src/cases/validate.ts:semanticIssues` | no | Image of the image bank shown with this entry's report (#133); R12: the id exists in the bank and has the entry's modality and region. |
 | `medical.diagnostics.imaging[].impression` | ui: `engine/src/diagnostics/lookup.ts:lookupDiagnostic` | no | Conclusion of the written report. |
 | `medical.diagnostics.imaging[].modality` | ui: `engine/src/diagnostics/lookup.ts:lookupDiagnostic`<br>validation: `engine/src/cases/validate.ts:semanticIssues` | no | Lookup key of an X-ray / MRI order; R10 allows one entry per modality and region. |
 | `medical.diagnostics.imaging[].region` | ui: `engine/src/diagnostics/lookup.ts:lookupDiagnostic`<br>validation: `engine/src/cases/validate.ts:semanticIssues` | no | Second lookup key of an X-ray / MRI order (#132); an entry without it answers every region that has no entry of its own. |
@@ -132,7 +132,6 @@ Totals: 113 schema leaf fields, 8 GAP (read by nothing), 34 more that never reac
 ## GAP list (fields read by no code)
 
 - `medical.diagnostics.ecg.record`: Never read: the ECG is shown as report text only, no trace is rendered (#21).
-- `medical.diagnostics.imaging[].imageBankId`: Never read: results are report only; the image bank is Stage 3 (#38).
 - `medical.exam[].finding`: Never read (see exam[].region); the student cannot obtain a finding.
 - `medical.exam[].manoeuvre`: Never read (see exam[].region).
 - `medical.exam[].reaction`: Never read (see exam[].region); the patient reaction to an exam is never voiced.

@@ -6,8 +6,13 @@
  * Since #132 (D-LM4): X-ray / MRI orders can name a region (`ImagingRegion`), and `indicationFor` rates an order
  * against the case's `indications` list. The rating is tutor data for the order log: `lookupDiagnostic` never reads
  * it, so no result can carry it.
+ *
+ * Since #133 (D-LM4): a result can carry an image of the image bank (`imageBank.ts`, a static table, so the lookup
+ * stays pure and synchronous): the case entry's own image (`imageBankId`), or the bank's normal study for a region
+ * the case has no entry for. Only the report text, the image URL and the attribution line come from the bank.
  */
 import type { DiagnosticMethod, DiagnosticResult, Imaging, ImagingRegion, LabValue, MvpCaseFile } from "@vip/shared";
+import { diagnosticImage, imageBankEntry, normalStudy } from "./imageBank.js";
 
 /**
  * Whether a method is imaging (the only orders a region applies to).
@@ -19,26 +24,48 @@ function isImaging(method: DiagnosticMethod): method is "xray" | "mri" {
 }
 
 /**
- * Build the student-visible result of one imaging entry, field by field (a case entry may carry extra keys).
+ * Build the student-visible result of one imaging report, field by field (a case entry may carry extra keys). The
+ * same shape for a case entry and for a bank study, so a student cannot tell the two apart.
+ * @param method X-ray or MRI.
+ * @param text Findings (`report`) and conclusion of the case entry or of the bank study.
+ * @param region Region to label the result with, if any.
+ * @param image The image that belongs to the report, if any.
+ * @returns The result.
+ */
+function imagingResult(
+  method: "xray" | "mri",
+  text: Pick<Imaging, "report" | "impression">,
+  region: ImagingRegion | undefined,
+  image?: DiagnosticResult["image"],
+): DiagnosticResult {
+  return {
+    method,
+    ...(region ? { region } : {}),
+    available: true,
+    report: { findings: text.report, ...(text.impression ? { impression: text.impression } : {}) },
+    ...(image ? { image } : {}),
+  };
+}
+
+/**
+ * Result of one case entry: its report, plus the bank image it names (`imageBankId`; R12 checks that the id exists
+ * and fits the entry, an unknown id simply gives no image).
  * @param method X-ray or MRI.
  * @param img The case entry.
  * @param region Region to label the result with, if any.
  * @returns The result.
  */
-function imagingResult(method: "xray" | "mri", img: Imaging, region: ImagingRegion | undefined): DiagnosticResult {
-  return {
-    method,
-    ...(region ? { region } : {}),
-    available: true,
-    report: { findings: img.report, ...(img.impression ? { impression: img.impression } : {}) },
-  };
+function caseEntryResult(method: "xray" | "mri", img: Imaging, region: ImagingRegion | undefined): DiagnosticResult {
+  const bank = img.imageBankId === undefined ? undefined : imageBankEntry(img.imageBankId);
+  return imagingResult(method, img, region, bank ? diagnosticImage(bank) : undefined);
 }
 
 /**
  * Look up the result of one order in the case file.
  *
- * X-ray / MRI with a region R resolve in this order: (1) the case entry for R; (2) reserved for the image bank's
- * normal study of (modality, R), #133; (3) the case's region-less entry, labelled with R; (4) not available.
+ * X-ray / MRI with a region R resolve in this order: (1) the case entry for R, with its image if it names one
+ * (`imageBankId`); (2) the image bank's normal study of (modality, R): report, impression and image from the bank
+ * (#133); (3) the case's region-less entry, labelled with R, no image; (4) not available.
  * Without a region: the region-less entry, else the first entry of the modality (labelled with that entry's region).
  * @param caseFile The case being played (not mutated).
  * @param method What the student ordered.
@@ -63,13 +90,16 @@ export function lookupDiagnostic(caseFile: MvpCaseFile, method: DiagnosticMethod
   const catchAll = entries.find((i) => i.region === undefined);
   if (region === undefined) {
     const img = catchAll ?? entries[0];
-    return img ? imagingResult(method, img, img.region) : { method, available: false };
+    return img ? caseEntryResult(method, img, img.region) : { method, available: false };
   }
   // (1) The case's own entry for this region.
   const own = entries.find((i) => i.region === region);
-  if (own) return imagingResult(method, own, region);
-  // (2) SEAM, not built yet (#133, image bank): the bank's normal study for (method, region) goes here, before the
-  //     case's catch-all, so a region nobody wrote an entry for still gets a fitting normal report (and image).
+  if (own) return caseEntryResult(method, own, region);
+  // (2) The bank's normal study for (method, region), before the case's catch-all, so a region nobody wrote an entry
+  //     for gets a fitting normal report and image (#133). A case in which a normal study of a region would
+  //     contradict the story needs its own entry for that region (step 1).
+  const normal = normalStudy(method, region);
+  if (normal) return imagingResult(method, normal, region, diagnosticImage(normal));
   // (3) The case's region-less entry answers every other region.
   if (catchAll) return imagingResult(method, catchAll, region);
   // (4) Nothing defined.

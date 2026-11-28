@@ -172,6 +172,15 @@ export const FIXTURE_DIAGNOSTIC_RESULTS: Record<DiagnosticMethod, DiagnosticResu
  */
 export const FIXTURE_DIAGNOSTIC_RESULT_WITH_REGION: DiagnosticResult = { ...FIXTURE_DIAGNOSTIC_RESULTS.xray, region: "hand" };
 
+/**
+ * The region fixture with an image (#133, §2 0.3.14): `url` = `DIAGNOSTIC_IMAGE_PATH` + an opaque id (this id is in
+ * no image bank), `attribution` = author + licence only.
+ */
+export const FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE: DiagnosticResult = {
+  ...FIXTURE_DIAGNOSTIC_RESULT_WITH_REGION,
+  image: { url: "/api/diagnostic-images/ib-0000", attribution: "Test Author, CC0" },
+};
+
 /** The `vip.state` event a voice-mode order is answered with (OD-10, #77). */
 export const FIXTURE_DIAGNOSTIC_EVENT: Extract<VipStateEvent, { type: "diagnostic_result" }> = {
   type: "diagnostic_result",

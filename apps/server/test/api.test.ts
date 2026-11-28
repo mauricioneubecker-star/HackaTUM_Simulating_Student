@@ -2,7 +2,7 @@
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
-import { FileCaseRepository, lookupDiagnostic } from "@vip/engine";
+import { FileCaseRepository, IMAGE_BANK, lookupDiagnostic, normalStudy } from "@vip/engine";
 import type { ApiError, CaseSummary, CreateSessionResponse, HealthResponse, OrderResponse, SetDebugResponse } from "@vip/shared";
 import { loadServerConfig } from "../src/config.js";
 import { ApiHttpError, toApiError } from "../src/errors.js";
@@ -124,6 +124,52 @@ describe("POST /api/sessions (text)", () => {
     const res = await server.inject({ method: "POST", url: "/api/sessions", payload: body });
     expect(res.statusCode).toBe(503);
     expect(res.json<ApiError>()).toEqual({ error: "engine_unavailable", details: "not implemented yet" });
+  });
+});
+
+describe("GET /api/diagnostic-images/:id (#133, D-LM4)", () => {
+  it.each(IMAGE_BANK.map((e) => e.id))("serves %s with image, cache and nosniff headers and a non-empty body", async (id) => {
+    const res = await (await start()).inject({ method: "GET", url: `/api/diagnostic-images/${id}` });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["content-type"]).toMatch(/^image\/(jpeg|png)$/);
+    expect(res.headers["cache-control"]).toBe("private, max-age=3600");
+    expect(res.headers["x-content-type-options"]).toBe("nosniff");
+    expect(res.rawPayload.length).toBeGreaterThan(1000);
+    expect(Number(res.headers["content-length"])).toBe(res.rawPayload.length);
+    // JPEG (FF D8) or PNG (89 50) magic bytes: the file really is the image type the header claims
+    const jpeg = res.rawPayload[0] === 0xff && res.rawPayload[1] === 0xd8;
+    expect(res.headers["content-type"]).toBe(jpeg ? "image/jpeg" : "image/png");
+  });
+
+  it("serves the URL a chest X-ray order returns, without a session", async () => {
+    const server = await start();
+    const id = (await server.inject({ method: "POST", url: "/api/sessions", payload: { caseId: "angina-stable-001", personaId: "P-downplayer", mode: "text" } })).json<CreateSessionResponse>().sessionId;
+    const ordered = await server.inject({ method: "POST", url: `/api/sessions/${id}/order`, payload: { method: "xray", region: "chest" } });
+    const image = ordered.json<OrderResponse>().result.image;
+    expect(image).toEqual({ url: `/api/diagnostic-images/${normalStudy("xray", "chest")?.id}`, attribution: normalStudy("xray", "chest")?.attribution });
+    expect((await server.inject({ method: "GET", url: image?.url ?? "" })).statusCode).toBe(200);
+  });
+
+  it.each([
+    ["an unknown id of the right shape", "ib-00000000"],
+    ["an uppercase id", (IMAGE_BANK[0]?.id ?? "").toUpperCase()],
+    ["a path with ..%2F", `..%2F${IMAGE_BANK[0]?.id}`],
+    ["a traversal to a case file", "..%2Fangina-stable-001.case.json"],
+    ["a file name instead of an id", IMAGE_BANK[0]?.file ?? ""],
+    ["the credits file", "CREDITS.md"],
+    ["an id with a suffix", `${IMAGE_BANK[0]?.id}%00.jpg`],
+  ])("answers 404 not_found for %s", async (_name, id) => {
+    const res = await (await start()).inject({ method: "GET", url: `/api/diagnostic-images/${id}` });
+    expect(res.statusCode).toBe(404);
+    expect(res.json<ApiError>()).toEqual({ error: "not_found" });
+  });
+
+  it("answers 404 when the bank file is missing in the cases directory", async () => {
+    const { deps } = testDeps();
+    app = await buildServer({ ...deps, engineConfig: { ...deps.engineConfig, casesDir: join(REPO_ROOT, "docs") } });
+    const res = await app.inject({ method: "GET", url: `/api/diagnostic-images/${IMAGE_BANK[0]?.id}` });
+    expect(res.statusCode).toBe(404);
+    expect(res.json<ApiError>()).toEqual({ error: "not_found" });
   });
 });
 

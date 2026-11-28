@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FileCaseRepository, toCaseSummary, validateCase } from "../../src/index.js";
+import { FileCaseRepository, normalStudy, toCaseSummary, validateCase } from "../../src/index.js";
 
 const CASES_DIR = resolve(import.meta.dirname, "../../../../cases");
 const FILES = ["angina-stable-001", "pneumonia-cap-001", "t2dm-newonset-001"];
@@ -247,6 +247,36 @@ describe("validateCase: diagnostics for orders (OD-10 #77, CONTRACTS §1 0.3.0)"
   it("shape (#132): an unknown imaging region is rejected", () => {
     const errors = expectRules(broken((c) => (c.medical.diagnostics.imaging = [{ ...xray, region: "elbow" }])), ["shape"]);
     expect(errors[0]?.path).toBe("medical.diagnostics.imaging[0].region");
+  });
+});
+
+describe("validateCase: imageBankId (#133, R12)", () => {
+  const chestNormal = normalStudy("xray", "chest");
+  if (!chestNormal) throw new Error("the image bank has no normal chest X-ray");
+  const chest = { modality: "xray", region: "chest", report: "Test chest film.", imageBankId: chestNormal.id };
+  const path = "medical.diagnostics.imaging[0].imageBankId";
+
+  it("accepts an id of the bank whose modality and region match the entry", () => {
+    const r = broken((c) => (c.medical.diagnostics.imaging = [chest]));
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.caseFile.medical.diagnostics.imaging?.[0]?.imageBankId).toBe(chestNormal.id);
+  });
+  it("R12 an id the bank does not know", () => {
+    const errors = expectRules(broken((c) => (c.medical.diagnostics.imaging = [{ ...chest, imageBankId: "ib-00000000" }])), ["R12"]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.path).toBe(path);
+    expect(errors[0]?.message).toContain("ib-00000000");
+  });
+  it("R12 the image is of another region or another modality than the entry", () => {
+    const errors = expectRules(broken((c) => (c.medical.diagnostics.imaging = [{ ...chest, region: "knee" }])), ["R12"]);
+    expect(errors[0]?.path).toBe(path);
+    expect(errors[0]?.message).toContain("chest");
+    expect(errors[0]?.message).toContain("knee");
+    expectRules(broken((c) => (c.medical.diagnostics.imaging = [{ ...chest, modality: "mri" }])), ["R12"]);
+  });
+  it("R12 an entry without a region cannot carry an image", () => {
+    const errors = expectRules(broken((c) => (c.medical.diagnostics.imaging = [{ modality: "xray", report: "Test film.", imageBankId: chestNormal.id }])), ["R12"]);
+    expect(errors[0]?.message).toContain("without a region");
   });
 });
 
