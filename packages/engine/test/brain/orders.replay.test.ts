@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DIAGNOSTIC_METHODS, IMAGING_REGIONS } from "@vip/shared";
-import type { DiagnosticResult, PatientEngine, TurnLogLine } from "@vip/shared";
+import type { DiagnosticResult, OrderLogLine, PatientEngine, TurnLogLine } from "@vip/shared";
 import { collectText, loadRepoCase } from "@vip/shared/testing/contract";
 import { createEncounter } from "../../src/encounter/index.js";
 import { findRepoRoot, loadEngineConfig } from "../../src/engine/config.js";
@@ -28,6 +28,10 @@ interface OrderLine {
   acts: string[];
   mayTrigger: string[];
   orders?: { method: string; region?: string; evidence?: string }[];
+  /** Step A2: quote of the line's question (evidence of its topics and releases). */
+  evidence?: string;
+  /** Step A2: the line answers the patient's "of what?" with this body part. */
+  answersAskBack?: { region: string };
 }
 
 /**
@@ -93,7 +97,13 @@ describe("cases/student-lines/*.orders.json", () => {
     const base = new Set(linesOf(caseId, "lines").map((l) => normalizeUtterance(l.text)));
     for (const t of texts) expect(base.has(t), t).toBe(false);
     for (const l of lines) {
-      expect(l.mayTrigger, l.id).toEqual([]); // the replay brain proposes no release on these lines
+      // The replay brain proposes no release on these lines, except for the question of a mixed line (step A2).
+      if (l.kind !== "order_mixed") expect(l.mayTrigger, l.id).toEqual([]);
+      if (l.evidence !== undefined) expect(normalizeUtterance(l.text), l.id).toContain(normalizeUtterance(l.evidence));
+      if (l.answersAskBack) {
+        expect(IMAGING_REGIONS, l.id).toContain(l.answersAskBack.region);
+        expect(l.orders, l.id).toBeUndefined(); // the order comes from the pending ask-back, never from the line alone
+      }
       for (const o of l.orders ?? []) {
         expect(DIAGNOSTIC_METHODS, l.id).toContain(o.method);
         if (o.region !== undefined) {
@@ -107,12 +117,23 @@ describe("cases/student-lines/*.orders.json", () => {
     expect(lines.filter((l) => l.orders?.length).length).toBeGreaterThanOrEqual(5);
     expect(lines.filter((l) => !l.orders?.length).length).toBeGreaterThanOrEqual(2);
     expect(lines.some((l) => l.orders?.some((o) => o.method === "xray" && o.region === undefined))).toBe(true);
+    // Step A2: the answers to the patient's "of what?".
+    expect(lines.filter((l) => l.kind === "order_followup").map((l) => [l.text, l.answersAskBack?.region])).toEqual([
+      ["Of your chest.", "chest"],
+      ["The knee.", "knee"],
+    ]);
   });
 });
 
 describe("orders through the replay brain (real engine, template speaker)", () => {
-  // `order_guarded` lines carry a wrong topic label on purpose; they have their own test below.
-  it.each(CASE_IDS.flatMap((id) => linesOf(id, "orders").filter((l) => l.kind !== "order_guarded").map((l) => [id, l.id, l] as const)))(
+  // `order_guarded` lines carry a wrong topic label on purpose and `order_mixed` lines ask a real question too; they
+  // have their own tests below. An `order_followup` line ("Of your chest.") runs here in a fresh session: with no
+  // ask-back pending it orders nothing and releases nothing.
+  it.each(
+    CASE_IDS.flatMap((id) =>
+      linesOf(id, "orders").filter((l) => l.kind !== "order_guarded" && l.kind !== "order_mixed").map((l) => [id, l.id, l] as const),
+    ),
+  )(
     "%s %s: the plan carries exactly the labelled orders; an order releases nothing",
     async (caseId, _id, line) => {
       const e = await session(caseId);
@@ -171,10 +192,11 @@ describe("orders through the Encounter (text mode, as the server builds it)", ()
     const caseFile = loadRepoCase("angina-stable-001");
     const engine = createEngineFactory().create({ caseFile, personaId: "P-downplayer", llm: LLM, config: CONFIG });
     const lines: TurnLogLine[] = [];
+    const orders: OrderLogLine[] = [];
     const enc = createEncounter({
       engine,
       caseFile,
-      logger: { write: (l) => void lines.push(l), close: async () => undefined },
+      logger: { write: (l) => void lines.push(l), writeOrder: (l) => void orders.push(l), close: async () => undefined },
       mode: "text",
       debug: false,
       allowDebug: false,
@@ -185,14 +207,15 @@ describe("orders through the Encounter (text mode, as the server builds it)", ()
     enc.on((ev) => {
       if (ev.kind === "state" && ev.event.type === "diagnostic_result") results.push(ev.event.result);
     });
-    const say = async (text?: string): Promise<void> => {
+    const say = async (text?: string): Promise<string> => {
       const r = text === undefined ? await enc.open() : await enc.turn(text);
       let heard = "";
       for await (const d of r.text) heard += d;
       await enc.commit(r.replyId, { heardText: heard, interrupted: false });
+      return heard;
     };
     await say();
-    return { enc, say, results, lines };
+    return { enc, say, results, lines, orders };
   }
 
   it("ECG, chest X-ray, an X-ray without a region and a history question", async () => {
@@ -209,6 +232,77 @@ describe("orders through the Encounter (text mode, as the server builds it)", ()
     expect(lines.at(-1)?.events).toContain("order_incomplete:xray");
     await say("Have you ever had a chest X-ray?");
     expect(results).toHaveLength(2);
+    expect((lines.at(-1)?.events ?? []).filter((e) => e.startsWith("order"))).toEqual([]);
+  });
+
+  it("A2: 'Let's get an X-ray.' → the patient asks back, nothing is placed; 'Of your chest.' → the chest X-ray, source speech", async () => {
+    const { say, results, lines, orders } = await encounter();
+    expect(await say("Let's get an X-ray.")).toBe("An X-ray of what, doctor?");
+    expect(results).toEqual([]);
+    expect(orders).toEqual([]);
+    expect(lines.at(-1)?.events).toContain("order_incomplete:xray");
+    expect(lines.at(-1)?.released).toEqual([]);
+    // The ask-back is a patient's question: the actor-text monitor flags nothing.
+    expect((lines.at(-1)?.events ?? []).filter((e) => /^(out_of_role|diagnosis_term|banned_term|leak_suspect)/.test(e))).toEqual([]);
+    expect(await say("Of your chest.")).toBe("Okay, doctor.");
+    expect(results.map((r) => [r.method, r.region, r.available])).toEqual([["xray", "chest", true]]);
+    expect(orders).toEqual([expect.objectContaining({ kind: "order", method: "xray", region: "chest", source: "speech" })]);
+    expect(lines.at(-1)?.events).toContain("order:xray:chest");
+    // "chest" in the answer is an order word: it is no question about the chest and releases nothing.
+    expect(lines.at(-1)?.topics).toEqual([]);
+    expect(lines.at(-1)?.released).toEqual([]);
+    // The ask-back is answered once: the same words a turn later order nothing.
+    await say("Of your chest.");
+    expect(results).toHaveLength(1);
+    expect((lines.at(-1)?.events ?? []).filter((e) => e.startsWith("order"))).toEqual([]);
+  });
+
+  it("A2: the ask-back is completed with whatever body part the student names", async () => {
+    const { say, results, lines } = await encounter();
+    expect(await say("Let's get an X-ray.")).toBe("An X-ray of what, doctor?");
+    await say("The knee.");
+    expect(results.map((r) => [r.method, r.region])).toEqual([["xray", "knee"]]);
+    expect(lines.at(-1)?.events).toContain("order:xray:knee");
+  });
+
+  it("A2: a body-part answer with no ask-back pending orders nothing and releases nothing", async () => {
+    const { say, results, lines, orders } = await encounter();
+    for (const text of ["Of your chest.", "The knee."]) {
+      await say(text);
+      expect(results).toEqual([]);
+      expect(orders).toEqual([]);
+      expect((lines.at(-1)?.events ?? []).filter((e) => e.startsWith("order"))).toEqual([]);
+      expect(lines.at(-1)?.released).toEqual([]);
+    }
+    // Also not when the ask-back is older than the reply before.
+    await say("Let's get an X-ray.");
+    await say("Have you ever had a chest X-ray?");
+    await say("Of your chest.");
+    expect(results).toEqual([]);
+  });
+
+  it("A2: a mixed turn (question + X-ray without a body part) answers the question and asks back last", async () => {
+    // The same question alone, in a session of its own: the mixed turn must give that answer, then the ask-back.
+    const alone = await encounter();
+    const answer = await alone.say("Do you smoke?");
+    expect(answer).not.toBe("");
+    const { say, results, lines } = await encounter();
+    expect(await say("Do you smoke? And let's get an X-ray.")).toBe(`${answer} An X-ray of what, doctor?`);
+    expect(results).toEqual([]);
+    expect(lines.at(-1)?.topics).toEqual(["smoking"]);
+    expect(lines.at(-1)?.released.map((r) => r.id)).toEqual(alone.lines.at(-1)?.released.map((r) => r.id));
+    expect(lines.at(-1)?.released.map((r) => r.id)).toContain("F-smoking");
+    expect(lines.at(-1)?.events).toContain("order_incomplete:xray");
+    // The follow-up completes it.
+    await say("Of your chest.");
+    expect(results.map((r) => [r.method, r.region])).toEqual([["xray", "chest"]]);
+  });
+
+  it("A2: with the kill switch the patient still asks back, but the follow-up places nothing", async () => {
+    const { say, results, lines } = await encounter(false);
+    expect(await say("Let's get an X-ray.")).toBe("An X-ray of what, doctor?");
+    await say("Of your chest.");
+    expect(results).toEqual([]);
     expect((lines.at(-1)?.events ?? []).filter((e) => e.startsWith("order"))).toEqual([]);
   });
 

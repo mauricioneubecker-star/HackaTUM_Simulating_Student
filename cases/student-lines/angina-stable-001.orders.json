@@ -127,6 +127,49 @@
           "evidence": "order a chest X-ray"
         }
       ]
+    },
+    {
+      "id": "ang-ord-10",
+      "text": "Of your chest.",
+      "kind": "order_followup",
+      "topics": [],
+      "acts": [],
+      "mayTrigger": [],
+      "answersAskBack": {
+        "region": "chest"
+      }
+    },
+    {
+      "id": "ang-ord-11",
+      "text": "The knee.",
+      "kind": "order_followup",
+      "topics": [],
+      "acts": [],
+      "mayTrigger": [],
+      "answersAskBack": {
+        "region": "knee"
+      }
+    },
+    {
+      "id": "ang-ord-12",
+      "text": "Do you smoke? And let's get an X-ray.",
+      "kind": "order_mixed",
+      "topics": [
+        "smoking"
+      ],
+      "acts": [
+        "closed_question"
+      ],
+      "mayTrigger": [
+        "F-smoking"
+      ],
+      "evidence": "Do you smoke",
+      "orders": [
+        {
+          "method": "xray",
+          "evidence": "let's get an X-ray"
+        }
+      ]
     }
   ]
 }

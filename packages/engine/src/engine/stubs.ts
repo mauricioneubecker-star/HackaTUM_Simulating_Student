@@ -5,6 +5,7 @@
  * tests (the `create()` stub-error precedence, the brain-guard fallback, the skip-guard consistency check).
  */
 import type { EngineDeps, LlmStreamItem, Speaker, SpeakerContext } from "@vip/shared";
+import { orderReplyLines } from "../speaker/orderLines.js";
 import type { BrainGuardFactory } from "./types.js";
 
 /**
@@ -91,6 +92,8 @@ function sentence(s: string): string {
  * each ICE text + ` {I-id}`, a fixed in-role line for a `meta_probe` deflection (#49), "Not that I've noticed." for a
  * `not_in_case` deflection, "I'd rather not say." for
  * `rapport_too_low` (only when nothing else is said), the exit line last, "Mm." if nothing applies.
+ * Spoken orders (#135, `ctx.orders`): "An X-ray of what, doctor?" / "An MRI of what, doctor?" after the answer for an
+ * imaging order without a body part; "Okay, doctor." for a turn that is only a complete order.
  */
 export class TemplateSpeaker implements Speaker {
   /**
@@ -107,6 +110,7 @@ export class TemplateSpeaker implements Speaker {
     if (ctx.deflections.some((d) => d.reason === "meta_probe")) parts.push(TEMPLATE_LINES.metaProbe);
     if (ctx.deflections.some((d) => d.reason === "not_in_case")) parts.push(TEMPLATE_LINES.notInCase);
     if (!answered && ctx.deflections.some((d) => d.reason === "rapport_too_low")) parts.push(TEMPLATE_LINES.rapportTooLow);
+    parts.push(...orderReplyLines(ctx, parts.length === 0)); // #135: ask-back last; "Okay, doctor." only when nothing else is said
     if (ctx.end) parts.push(sentence(ctx.end.exitLine));
     if (parts.length === 0) parts.push(TEMPLATE_LINES.nothing);
     return parts.join(" ");

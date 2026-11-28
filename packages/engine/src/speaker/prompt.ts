@@ -2,6 +2,7 @@ import type { LlmRequest, SpeakerContext } from "@vip/shared";
 import { fineMood, type FineMood } from "../affect/mood.js";
 import { canaryLine } from "./canary.js";
 import { nonAnswerInstruction } from "./nonAnswer.js";
+import { orderLines } from "./orderLines.js";
 import { spotlightStudent, STUDENT_SAID_RULE } from "./spotlight.js";
 
 /** Words for an affect intensity. */
@@ -290,6 +291,7 @@ export function turnLines(ctx: SpeakerContext, withIds: boolean): string[] {
     if (withIds) out.push(allowedRefsLine(ctx));
   }
   if (ctx.deflections.length) out.push("Deflect:", ...ctx.deflections.map((d) => deflectionLine(d, ctx)));
+  out.push(...orderLines(ctx)); // #135: diagnostic orders heard this turn (ask-back / acknowledgement); nothing without orders
   if (ctx.isOpening) out.push(`This is the start of the consultation. Your opening line: "${ctx.opener ?? ""}"`);
   if (ctx.end) out.push(`The consultation is ending. Finish with this exit line: "${ctx.end.exitLine}"`);
   const avoid = phrasesToAvoid(ctx.history);

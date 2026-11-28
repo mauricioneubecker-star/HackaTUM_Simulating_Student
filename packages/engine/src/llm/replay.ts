@@ -4,6 +4,12 @@
  * (persona, fact id + stage, ICE id, deflection, end); brain requests from the labelled student lines
  * `cases/student-lines/*.lines.json`, plus (#135) the labelled order lines `cases/student-lines/*.orders.json`,
  * whose lines may carry `orders`. No network.
+ *
+ * Ask-back (#135 step A2): the actor says the fixed lines of `speaker/orderLines.ts` for `ctx.orders` ("An X-ray of
+ * what, doctor?", "Okay, doctor."). A line with `answersAskBack` ("Of your chest.") is an order only when the
+ * patient's reply of the turn before, as heard in `BrainInput.history`, holds that fixed ask-back; otherwise it
+ * orders nothing. Limit: this reads the fixed wording, so it only works with the free speakers (template speaker,
+ * replay actor); behind an LLM speaker, whose question is worded freely, the replay brain places no follow-up order.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -12,6 +18,7 @@ import { DIAGNOSTIC_METHODS, IMAGING_REGIONS } from "@vip/shared";
 import type {
   BrainDecision, BrainInput, FactStage, LlmClient, LlmRequest, LlmRequestMeta, LlmStreamItem, SpeakerContext,
 } from "@vip/shared";
+import { askBackMethods, orderReplyLines } from "../speaker/orderLines.js";
 import { abortableSleep, chunkWords, estimateTokens } from "./util.js";
 
 const Phrases = z.array(z.string().min(1)).min(1);
@@ -40,6 +47,10 @@ const LineSchema = z.object({
   orders: z
     .array(z.object({ method: z.enum(DIAGNOSTIC_METHODS), region: z.enum(IMAGING_REGIONS).optional(), evidence: z.string().optional() }))
     .optional(),
+  /** #135 A2: quote of the line's question, used as evidence of its topics and releases; default: the whole utterance. */
+  evidence: z.string().optional(),
+  /** #135 A2: the line answers the patient's "of what?" with this body part; an order only with a pending ask-back. */
+  answersAskBack: z.object({ region: z.enum(IMAGING_REGIONS) }).optional(),
 });
 const LinesFileSchema = z.object({ caseId: z.string(), lines: z.array(LineSchema) });
 
@@ -180,9 +191,27 @@ export function createReplayLlmClient(opts: ReplayLlmOptions): LlmClient {
       const l = bank.ice[i.id];
       if (l) parts.push(pick(l));
     }
+    parts.push(...orderReplyLines(ctx, parts.length === 0)); // #135: ask-back last; "Okay, doctor." for an order-only turn
     if (ctx.end) parts.push(ctx.end.exitLine);
     if (parts.length === 0) parts.push(pick(bank.acknowledgements.filler));
     return parts.join(" ");
+  };
+
+  /**
+   * The orders of a labelled line (#135): its `orders`, or, for a line that answers the patient's "of what?"
+   * (`answersAskBack`), one order per imaging test the patient asked back for in the reply of the turn before.
+   * @param line The matched line.
+   * @param input BrainInput (utterance, turn, history as heard).
+   * @returns The proposed orders; empty when the line orders nothing or no ask-back is pending.
+   */
+  const ordersOf = (line: Line, input: BrainInput): NonNullable<BrainDecision["orders"]> => {
+    const answer = line.answersAskBack;
+    if (answer) {
+      const before = [...input.history].reverse().find((t) => t.role === "patient");
+      const pending = before && before.turn === input.turn - 1 ? askBackMethods(before.text) : [];
+      return pending.map((method) => ({ method, region: answer.region, evidence: input.utterance }));
+    }
+    return (line.orders ?? []).map((o) => ({ method: o.method, ...(o.region ? { region: o.region } : {}), evidence: o.evidence ?? input.utterance }));
   };
 
   /**
@@ -208,20 +237,19 @@ export function createReplayLlmClient(opts: ReplayLlmOptions): LlmClient {
         factId: id,
         toStage,
         addressedBy: line.kind === "open" ? "open_question" : line.kind === "follow_up" ? "follow_up" : "direct",
-        evidence: input.utterance,
+        evidence: line.evidence ?? input.utterance,
       });
     }
+    const orders = ordersOf(line, input); // #135
     return {
       analysis: {
-        topics: line.topics.map((t) => ({ topic: t as BrainDecision["analysis"]["topics"][number]["topic"], evidence: input.utterance })),
+        topics: line.topics.map((t) => ({ topic: t as BrainDecision["analysis"]["topics"][number]["topic"], evidence: line.evidence ?? input.utterance })),
         acts: line.acts as BrainDecision["analysis"]["acts"],
       },
       releases,
       iceReleases: line.mayTrigger.filter((x): x is `I-${string}` => x.startsWith("I-")),
       deflections: [],
-      ...(line.orders?.length
-        ? { orders: line.orders.map((o) => ({ method: o.method, ...(o.region ? { region: o.region } : {}), evidence: o.evidence ?? input.utterance })) }
-        : {}),
+      ...(orders.length ? { orders } : {}),
       ...(line.acts.includes("closing") ? { end: true } : {}),
       reason: `replay:${line.id}`,
     };

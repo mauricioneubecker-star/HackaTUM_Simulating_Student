@@ -565,6 +565,15 @@ export interface SpeakerContext {
    */
   lieStance?: { stated: string; stance: string; doNotAdd?: string[]; level?: 0 | 1 | 2 };
   /**
+   * Since §5 0.1.39 (#135), optional, set only when non-empty: the diagnostic orders the student placed by speaking
+   * this turn (the guarded `TurnPlan.orders`, so only on a brain turn). `needsRegion: true` marks an X-ray / MRI
+   * order without a body part: nothing is placed and the patient asks back in one short lay question ("An X-ray of
+   * what, doctor?") without naming or guessing a body part. A complete order gets a brief lay acknowledgement, never
+   * a guess about a result. Set deterministically by the engine (never through `direction.note`); carries no result
+   * and no case content.
+   */
+  orders?: { method: DiagnosticMethod; region?: ImagingRegion; needsRegion?: true }[];
+  /**
    * Since v0.3.1, optional: improvised non-medical details to keep consistent (e.g. the dog's name), leak-checked.
    * Accumulated by the engine over the session. **Stage 2 since D-CM16** (Reflector `memory`); unset in Stage 1.
    */

@@ -110,6 +110,28 @@
         "closed_question"
       ],
       "mayTrigger": []
+    },
+    {
+      "id": "t2dm-ord-09",
+      "text": "Of your chest.",
+      "kind": "order_followup",
+      "topics": [],
+      "acts": [],
+      "mayTrigger": [],
+      "answersAskBack": {
+        "region": "chest"
+      }
+    },
+    {
+      "id": "t2dm-ord-10",
+      "text": "The knee.",
+      "kind": "order_followup",
+      "topics": [],
+      "acts": [],
+      "mayTrigger": [],
+      "answersAskBack": {
+        "region": "knee"
+      }
     }
   ]
 }

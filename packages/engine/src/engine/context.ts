@@ -13,6 +13,7 @@ import type {
   SpeakerContext,
   TurnPlan,
 } from "@vip/shared";
+import { orderLines } from "../speaker/orderLines.js";
 import { spotlightStudent, STUDENT_SAID_RULE } from "../speaker/spotlight.js";
 import { lieStanceFor } from "./lieStance.js";
 import { wordingOf } from "./session.js";
@@ -98,6 +99,24 @@ export function recentHistory(history: readonly DialogueTurn[], turn: number, ma
 }
 
 /**
+ * The turn's spoken orders as the Speaker sees them (#135, CONTRACTS §5 0.1.39): an X-ray / MRI order without a
+ * region gets `needsRegion: true` (the patient asks back which body part). Deterministic, from the guarded plan only.
+ * @param plan This turn's plan.
+ * @returns `SpeakerContext.orders`, or undefined when the plan has no order (the field is set only when non-empty).
+ */
+export function speakerOrders(plan: Pick<TurnPlan, "orders">): SpeakerContext["orders"] {
+  if (!plan.orders?.length) return undefined;
+  return plan.orders.map((o) => {
+    const imaging = o.method === "xray" || o.method === "mri";
+    return {
+      method: o.method,
+      ...(imaging && o.region ? { region: o.region } : {}),
+      ...(imaging && !o.region ? { needsRegion: true as const } : {}),
+    };
+  });
+}
+
+/**
  * Build the SpeakerContext for one turn.
  * @param input Persona, profile, facts, state, plan, utterance, history size, direction.
  * @returns The context; contains only released wording.
@@ -121,6 +140,7 @@ export function buildSpeakerContext(input: SpeakerContextInput): SpeakerContext 
   const heardNorm = heardNormalised(state.history);
   const spokeBefore = state.history.some((t) => t.role === "patient" && t.text.trim() !== "");
   const lieStance = lieStanceFor(facts, state, plan);
+  const orders = speakerOrders(plan); // #135
   return {
     personaId: persona.id,
     ...(input.canary ? { canary: input.canary } : {}),
@@ -157,6 +177,7 @@ export function buildSpeakerContext(input: SpeakerContextInput): SpeakerContext 
     ...(plan.end ? { end: { ...plan.end } } : {}),
     ...(input.direction ? { direction: { ...input.direction } } : {}),
     ...(lieStance ? { lieStance } : {}),
+    ...(orders ? { orders } : {}),
   };
 }
 
@@ -179,6 +200,7 @@ export function plainSpeakerPrompt(ctx: SpeakerContext): string {
   if (ctx.factsSaid.length) lines.push(`Already said: ${ctx.factsSaid.map((f) => f.say).join(" ")}`);
   if (ctx.deflections.length) lines.push("For anything else, say you haven't noticed it or would rather not say.");
   if (ctx.negatives.length) lines.push(`You do not have: ${ctx.negatives.join(", ")}.`);
+  lines.push(...orderLines(ctx)); // #135
   if (ctx.end) lines.push(`End with: ${ctx.end.exitLine}`);
   return lines.join("\n");
 }
