@@ -1,0 +1,228 @@
+/**
+ * HTTP routes of the VIP API (T-CM5): health, cases, sessions (text + voice), text turns over SSE, session end.
+ * Error codes: see errors.ts.
+ */
+import { randomUUID } from "node:crypto";
+import type { FastifyInstance } from "fastify";
+import { createEncounter, toCaseSummary } from "@vip/engine";
+import type {
+  CaseSummary,
+  CreateSessionRequest,
+  CreateSessionResponse,
+  DispatchMetadata,
+  EndSessionResponse,
+  HealthResponse,
+  MvpCaseFile,
+  PatientEngine,
+} from "@vip/shared";
+import { ApiHttpError } from "./errors.js";
+import { parseCreateSession, parseTextTurn } from "./schemas.js";
+import type { ServerDeps } from "./server.js";
+import type { SessionStore, TextSession } from "./sessions.js";
+import { runTextTurn } from "./textTurn.js";
+import { createVoiceToken } from "./voiceToken.js";
+
+/** Route params of the per-session routes. */
+interface SessionParams {
+  id: string;
+}
+
+/**
+ * Load the requested case and check the persona.
+ * @param deps Server deps (case repository).
+ * @param body Validated create-session body.
+ * @returns The case file.
+ * @throws ApiHttpError 400 `unknown_case` / `unknown_persona`.
+ */
+async function caseFor(deps: ServerDeps, body: CreateSessionRequest): Promise<MvpCaseFile> {
+  const caseFile = await deps.cases.get(body.caseId);
+  if (!caseFile) throw new ApiHttpError(400, "unknown_case");
+  if (!caseFile.personas.some((p) => p.id === body.personaId)) throw new ApiHttpError(400, "unknown_persona");
+  return caseFile;
+}
+
+/**
+ * Create a voice session: sign a LiveKit token whose dispatch metadata starts the agent.
+ * @param deps Server deps (LiveKit env, clock).
+ * @param sessions Session store.
+ * @param body Validated body (mode voice).
+ * @param debug Effective debug flag.
+ * @returns The 201 body.
+ * @throws ApiHttpError 503 `voice_unavailable` without LiveKit env.
+ */
+async function createVoiceSession(
+  deps: ServerDeps,
+  sessions: SessionStore,
+  body: CreateSessionRequest,
+  debug: boolean,
+): Promise<CreateSessionResponse> {
+  const livekit = deps.config.livekit;
+  if (!livekit) throw new ApiHttpError(503, "voice_unavailable");
+  const sessionId = randomUUID();
+  const meta: DispatchMetadata = {
+    sessionId,
+    caseId: body.caseId,
+    personaId: body.personaId,
+    debug,
+    ...(body.pipeline ? { pipeline: body.pipeline } : {}),
+  };
+  const { token, roomName } = await createVoiceToken(meta, livekit);
+  sessions.add({ mode: "voice", id: sessionId, lastActive: deps.now() });
+  return { mode: "voice", sessionId, livekitUrl: livekit.url, token, roomName };
+}
+
+/**
+ * Create a text session: engine from the factory, wrapped in an Encounter that logs to the turn log.
+ * @param deps Server deps.
+ * @param sessions Session store.
+ * @param body Validated body (mode text).
+ * @param caseFile The case.
+ * @param debug Effective debug flag.
+ * @returns The 201 body.
+ * @throws ApiHttpError 503 `engine_unavailable` (details = message) when the engine cannot be created.
+ */
+function createTextSession(
+  deps: ServerDeps,
+  sessions: SessionStore,
+  body: CreateSessionRequest,
+  caseFile: MvpCaseFile,
+  debug: boolean,
+): CreateSessionResponse {
+  const cfg = deps.engineConfig;
+  const sessionId = randomUUID();
+  let engine: PatientEngine;
+  try {
+    engine = deps.engineFactory.create({ caseFile, personaId: body.personaId, llm: deps.createLlm(), config: cfg, sessionId });
+  } catch (err) {
+    throw new ApiHttpError(503, "engine_unavailable", err instanceof Error ? err.message : String(err));
+  }
+  const encounter = createEncounter({
+    engine,
+    caseFile,
+    logger: deps.createTurnLogger({ dir: cfg.logDir, sessionId }),
+    mode: "text",
+    debug,
+    allowDebug: cfg.allowDebug,
+    models: {
+      speaker: cfg.speaker === "llm" ? cfg.speakerModel : cfg.speaker,
+      ...(cfg.analyzerModel ? { analyzer: cfg.analyzerModel } : {}),
+    },
+    now: deps.now,
+    ...(deps.config.engine === "fake" ? { engineLabel: "fake@dev" } : {}),
+  });
+  const session: TextSession = { mode: "text", id: sessionId, encounter, opened: false, busy: false, lastActive: deps.now() };
+  encounter.on((e) => {
+    if (e.kind === "state" && e.event.type === "session_ended") session.endedEvent = e.event;
+  });
+  sessions.add(session);
+  return { mode: "text", sessionId };
+}
+
+/**
+ * Look up a text session for the per-session routes.
+ * @param sessions Session store.
+ * @param id Session id.
+ * @returns The text session.
+ * @throws ApiHttpError 404 `session_not_found`, 400 `not_a_text_session`.
+ */
+function textSession(sessions: SessionStore, id: string): TextSession {
+  const s = sessions.get(id);
+  if (!s) throw new ApiHttpError(404, "session_not_found");
+  if (s.mode !== "text") throw new ApiHttpError(400, "not_a_text_session");
+  return s;
+}
+
+/**
+ * Register every API route.
+ * @param app Fastify instance (cors and @fastify/sse already registered).
+ * @param deps Server deps.
+ * @param sessions Session store.
+ * @returns Nothing.
+ */
+export function registerRoutes(app: FastifyInstance, deps: ServerDeps, sessions: SessionStore): void {
+  app.get("/api/health", async (): Promise<HealthResponse> => ({
+    ok: true,
+    engine: deps.config.engine,
+    voice: deps.config.livekit !== undefined,
+    debugAllowed: deps.engineConfig.allowDebug,
+  }));
+
+  app.get("/api/cases", async (): Promise<CaseSummary[]> => (await deps.cases.list()).cases.map(toCaseSummary));
+
+  app.post("/api/sessions", async (req, reply): Promise<CreateSessionResponse> => {
+    const body = parseCreateSession(req.body);
+    const caseFile = await caseFor(deps, body);
+    const debug = (body.debug ?? false) && deps.engineConfig.allowDebug;
+    const res =
+      body.mode === "voice"
+        ? await createVoiceSession(deps, sessions, body, debug)
+        : createTextSession(deps, sessions, body, caseFile, debug);
+    reply.code(201);
+    return res;
+  });
+
+  app.post<{ Params: SessionParams }>(
+    "/api/sessions/:id/turns",
+    { sse: { kind: "manual", heartbeat: false } },
+    async (req, reply): Promise<void> => {
+      const t0 = deps.now();
+      // Guards run synchronously, before any await, so the busy flag cannot race.
+      const body = parseTextTurn(req.body);
+      const s = textSession(sessions, req.params.id);
+      if (s.busy) throw new ApiHttpError(409, "turn_in_flight");
+      if (s.encounter.ended) throw new ApiHttpError(409, "session_ended");
+      if (body.kind === "student" && !s.opened) throw new ApiHttpError(400, "open_first");
+      if (body.kind === "open" && s.opened) throw new ApiHttpError(400, "already_open");
+      // The client left while the body was parsed: @fastify/sse attaches its close listener only now, so it would
+      // miss that close and wait for `drain` forever. Run no turn; Fastify sends nothing on a destroyed socket.
+      if (reply.raw.destroyed) return;
+
+      const abort = new AbortController();
+      s.busy = true;
+      s.turnAbort = abort;
+      sessions.touch(s.id);
+      const closed = new Promise<void>((resolve) => {
+        reply.raw.once("close", () => {
+          if (!reply.raw.writableEnded) abort.abort();
+          resolve();
+        });
+      });
+
+      const turn = runTextTurn(s.encounter, body, {
+        signal: abort.signal,
+        t0,
+        log: (msg, err) => req.log.error({ err, sessionId: s.id }, msg),
+        ...(body.kind === "open" ? { onOpened: () => (s.opened = true) } : {}),
+      });
+      const turnDone = turn.done.finally(() => {
+        s.busy = false;
+        s.turnAbort = undefined;
+        s.turnDone = undefined;
+        sessions.touch(s.id);
+      });
+      s.turnDone = turnDone;
+
+      try {
+        // A write stuck on `drain` after the client left must not pin the handler, so the socket close wins the race.
+        await Promise.race([reply.sse.send(turn.events), closed]);
+      } catch (err) {
+        req.log.info({ err, sessionId: s.id }, "SSE send ended");
+      }
+      await turnDone;
+    },
+  );
+
+  app.post<{ Params: SessionParams }>("/api/sessions/:id/end", async (req): Promise<EndSessionResponse> => {
+    const s = textSession(sessions, req.params.id);
+    s.turnAbort?.abort();
+    s.encounter.control({ type: "end_session" });
+    const snapshot = s.endedEvent?.snapshot;
+    if (s.turnDone) {
+      // Remove once the running turn has committed, so its log line is still written.
+      void s.turnDone.finally(() => sessions.remove(s.id));
+    } else {
+      await sessions.remove(s.id);
+    }
+    return snapshot ? { snapshot } : {};
+  });
+}

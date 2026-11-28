@@ -30,13 +30,14 @@ The three design documents: [requirements](requirements.md) · [architecture](ar
 | `RecordingLlmClient`: refresh the phrase bank `cases/phrases/` from live model output (recording mode) | ⏭️ Stage 2, paid, human's yes (D-CM21) |
 | Research 14–16 Stage-2 items (one line each below) | ⏭️ Stage 2 / measure first (D-CM17) |
 
-### Improvement vectors from research 14–16 (Stage 2 / measure first; D-CM17, 2026-11-28)
+### Improvement vectors from research 14–17 (Stage 2 / measure first; D-CM17, 2026-11-28)
 
 One line each; details in the reports. Items already named in the status table above are not repeated.
 
 - **Leak-proofing (research 14, `research/14-leak-proofing-llm-brain.md`):** S2-1 blind `ReflectInput` + enum-only `Reflection`; S2-2 semantic filter as second line on `memory`; S2-3 `not_in_case` deflections drawn like hidden-topic deflections (L10); S2-4 CaMeL-style quarantined analyzer, only if the red-team shows the guards are not enough.
 - **Latency (research 15, `research/15-hot-path-latency.md`):** brain on interim/preflight transcripts with idempotent `llmNode` + LiveKit `preemptiveGeneration`; streaming STT (~0.1 s final) + fast TTS (ElevenLabs Flash, T-CM9) as the only route to the ~1.3 s stretch; late brain result for the next turn; hybrid fast path only if the probe shows brain first-key p50 > 1 s; self-hosted tiny brain model on the H100 only if hosted p50 stays > 0.8 s.
 - **Actor invention / lie persistence (research 16, `research/16-actor-invention-and-lie-persistence.md`):** next-turn repair line after `invention_suspect`; interrupt+truncate on clear `out_of_role` (flag); embedding or local NLI check of heard sentences off the audio path; async small-LLM judge for a teacher dashboard; optional `maintainStance` text and `doNotAdd: string[]` in the case format (CM decides).
+- **Input flagging (research 17, `research/17-input-flagging-guard-frameworks.md`):** keyword now -> normalise + fuzzy -> local embedding-kNN flagger (shared `Embedder` with 14 S2-2 / 16 checks) -> optional logistic head / Prompt Guard 2 signal; hosted guards and Python frameworks not recommended; build the labelled probe + hard-negative set first.
 - **D-CM19 case-format cleanups:** see the improvement vector at the end of this file (exists, not duplicated).
 
 ### Improvement vector: behaviour anchors in the actor prompt (later)

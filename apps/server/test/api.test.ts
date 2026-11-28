@@ -80,6 +80,53 @@ describe("GET /api/cases", () => {
   });
 });
 
+describe("POST /api/sessions (text)", () => {
+  const body = { caseId: "angina-stable-001", personaId: "P-downplayer", mode: "text" };
+
+  it("creates a text session: 201 { mode, sessionId }", async () => {
+    const res = await (await start()).inject({ method: "POST", url: "/api/sessions", payload: body });
+    expect(res.statusCode).toBe(201);
+    const json = res.json<{ mode: string; sessionId: string }>();
+    expect(Object.keys(json).sort()).toEqual(["mode", "sessionId"]);
+    expect(json.mode).toBe("text");
+    expect(json.sessionId).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it.each([
+    ["unknown case", { ...body, caseId: "nope-001" }, "unknown_case"],
+    ["unknown persona", { ...body, personaId: "P-nobody" }, "unknown_persona"],
+    ["bad body", { ...body, mode: "video" }, "invalid_body"],
+  ])("answers %s with 400", async (_name, payload, code) => {
+    const res = await (await start()).inject({ method: "POST", url: "/api/sessions", payload });
+    expect(res.statusCode).toBe(400);
+    expect(res.json<ApiError>().error).toBe(code);
+  });
+
+  it("answers an empty JSON body with 400 invalid_body", async () => {
+    const res = await (await start()).inject({
+      method: "POST",
+      url: "/api/sessions",
+      headers: { "content-type": "application/json" },
+      payload: "",
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json<ApiError>()).toEqual({ error: "invalid_body" });
+  });
+
+  it("answers a throwing engine factory with 503 engine_unavailable and its message", async () => {
+    const server = await start({
+      engineFactory: {
+        create: () => {
+          throw new Error("not implemented yet");
+        },
+      },
+    });
+    const res = await server.inject({ method: "POST", url: "/api/sessions", payload: body });
+    expect(res.statusCode).toBe(503);
+    expect(res.json<ApiError>()).toEqual({ error: "engine_unavailable", details: "not implemented yet" });
+  });
+});
+
 describe("errors", () => {
   it("answers an unknown route with 404 ApiError", async () => {
     const res = await (await start()).inject({ method: "GET", url: "/api/nope" });

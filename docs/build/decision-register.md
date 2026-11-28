@@ -30,7 +30,7 @@ An explicit **later** below is a pending decision, not approval of the recommend
 
 - D-OD-5/D-OD-6: D-CM15/16/18 and D-CM22 supersede historical `open` wording. The append-only
   [status reconciliation](../../coordination/DECISIONS.md#status-reconciliation--2026-11-28-39) preserves the original entries.
-- D-OD-7: JSON/TypeScript is the current format; Zod validation is selected/planned under #1 S1.1a. Current case loading only parses JSON and checks minimal shape; CONTRACTS §1 remains **DRAFT**, with #8 still responsible for agreement.
+- D-OD-7: JSON/TypeScript is the current format; [Zod MVP shape checks](../../packages/engine/src/cases/schema.ts) plus [semantic validation (rules 1–6 and 8, warnings W1–W6)](../../packages/engine/src/cases/validate.ts) are implemented on [repository load](../../packages/engine/src/cases/repository.ts) under #1 S1.1a. Unknown Level-2/3 fields are preserved. This supersedes the earlier planned-only status; CONTRACTS §1 v0.2.4 remains **DRAFT**, with #8 still responsible for agreement. See the appended [implementation-status update](../../coordination/DECISIONS.md#od-7-implementation-status-update--2026-11-28-39).
 - A-OD-3: SpeakerContext-only boundary (D-CM15 §4, D-CM16 §3, CONTRACTS §5); A-OD-5: stored lay wording adapted
   by the Speaker (requirements Q-F4). D-CM25 qualifies realtime A: only instructions are limited to speakerPrompt; student audio/earlier replies remain. The corresponding appendix conflicts are annotated.
 - A-OD-6/A-OD-24 and A6a (including the K7, persona, historical sketch/checklist and coverage-table copies): requirements Q-A2/Q-A3 settle lie placement and separate scoring of the three untruth kinds.

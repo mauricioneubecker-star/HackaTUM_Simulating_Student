@@ -48,6 +48,7 @@
 | T-CM28 | [#37](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/37) |
 | T-CM29 | [#38](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/38) |
 | T-CM30 | [#39](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/39) |
+| T-CM31 | [#49](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/49) |
 
 ## Archive (the file-based board before the move; read-only)
 
