@@ -1,13 +1,18 @@
 /**
- * File-backed case repository (T-CM2). S1.0b: reads `*.case.json` with plain JSON and a minimal shape check;
- * the full Zod schema with CONTRACTS §1 rules 1–4 and 8 plugs in here in S1.1a (same class, same results shape).
+ * File-backed case repository (T-CM2). Reads `*.case.json` and validates each file with `validateCase` (Zod shape +
+ * CONTRACTS §1 rules, S1.1a); invalid files are skipped and reported in `errors` (`path: rule: message` lines).
+ * Lint warnings of valid files are available via `warnings()` (not part of `list()`).
  */
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { CaseRepository, MvpCaseFile } from "@vip/shared";
+import { formatIssue, validateCase, type CaseIssue } from "./validate.js";
 
 const CASE_SUFFIX = ".case.json";
-type ListResult = { cases: MvpCaseFile[]; errors: { file: string; issues: string[] }[] };
+type ListOut = { cases: MvpCaseFile[]; errors: { file: string; issues: string[] }[] };
+type ListResult = ListOut & {
+  warnings: { file: string; caseId: string; warnings: CaseIssue[] }[];
+};
 
 /**
  * Error text of an unknown thrown value.
@@ -16,44 +21,6 @@ type ListResult = { cases: MvpCaseFile[]; errors: { file: string; issues: string
  */
 function messageOf(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
-}
-
-/**
- * Minimal structure check until the Zod schema lands (S1.1a).
- * @param json Parsed file content.
- * @returns Problems; empty if the file looks like a case.
- */
-function shapeIssues(json: unknown): string[] {
-  const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-  const isText = (v: unknown): boolean => typeof v === "string" && v !== "";
-  if (!isObject(json)) return ["not a JSON object"];
-  const issues: string[] = [];
-  if (!isText(json.caseId)) issues.push("caseId: missing");
-  const medical = json.medical;
-  if (!isObject(medical)) issues.push("medical: missing");
-  else {
-    const scenario = medical.scenario;
-    if (!isObject(scenario)) issues.push("medical.scenario: missing");
-    else {
-      if (!isText(scenario.setting)) issues.push("medical.scenario.setting: missing");
-      if (typeof scenario.doorNote !== "string") issues.push("medical.scenario.doorNote: missing");
-    }
-    if (!Array.isArray(medical.facts)) issues.push("medical.facts: missing");
-  }
-  if (!Array.isArray(json.personas) || json.personas.length === 0) issues.push("personas: missing or empty");
-  else {
-    // Fields toCaseSummary and the engine read first; the full check is the Zod schema (S1.1a).
-    json.personas.forEach((p: unknown, i: number) => {
-      const person = isObject(p) ? p.person : undefined;
-      const behaviour = isObject(p) && isObject(p.personality) ? p.personality.behaviour : undefined;
-      if (!isObject(p) || !isText(p.id)) issues.push(`personas[${i}].id: missing`);
-      if (!isObject(person) || !isText(person.name) || typeof person.age !== "number" || !isText(person.sex)) {
-        issues.push(`personas[${i}].person: name, age or sex missing`);
-      }
-      if (!isObject(behaviour) || !isText(behaviour.style)) issues.push(`personas[${i}].personality.behaviour.style: missing`);
-    });
-  }
-  return issues;
 }
 
 /**
@@ -86,11 +53,18 @@ export class FileCaseRepository implements CaseRepository {
    * @returns All valid cases (sorted by file name, deep-frozen, shared across sessions); invalid files and a
    *   missing folder are reported in `errors`, never thrown. Duplicate caseIds: the first file by name wins.
    */
-  async list(): Promise<ListResult> {
+  async list(): Promise<ListOut> {
     this.cache ??= this.load();
     const loaded = await this.cache;
     // Fresh arrays per call; the case objects themselves are deep-frozen.
     return { cases: [...loaded.cases], errors: loaded.errors.map((e) => ({ file: e.file, issues: [...e.issues] })) };
+  }
+
+  /**
+   * @returns Lint warnings (W-rules, CONTRACTS §1) of the valid cases, per file; fresh copy per call.
+   */
+  async warnings(): Promise<ListResult["warnings"]> {
+    return (await (this.cache ??= this.load())).warnings.map((w) => ({ ...w, warnings: [...w.warnings] }));
   }
 
   /**
@@ -106,7 +80,7 @@ export class FileCaseRepository implements CaseRepository {
    * @returns Cases and per-file problems.
    */
   private async load(): Promise<ListResult> {
-    const result: ListResult = { cases: [], errors: [] };
+    const result: ListResult = { cases: [], errors: [], warnings: [] };
     let files: string[];
     try {
       files = (await readdir(this.dir)).filter((f) => f.endsWith(CASE_SUFFIX)).sort();
@@ -123,14 +97,18 @@ export class FileCaseRepository implements CaseRepository {
         result.errors.push({ file, issues: [`invalid JSON: ${messageOf(err)}`] });
         continue;
       }
-      const issues = shapeIssues(json);
-      const caseFile = json as MvpCaseFile;
-      if (issues.length === 0 && seen.has(caseFile.caseId)) issues.push(`caseId: duplicate "${caseFile.caseId}"`);
-      if (issues.length > 0) {
-        result.errors.push({ file, issues });
+      const checked = validateCase(json);
+      if (!checked.ok) {
+        result.errors.push({ file, issues: checked.errors.map(formatIssue) });
+        continue;
+      }
+      const caseFile = checked.caseFile;
+      if (seen.has(caseFile.caseId)) {
+        result.errors.push({ file, issues: [`caseId: duplicate "${caseFile.caseId}"`] });
         continue;
       }
       seen.add(caseFile.caseId);
+      if (checked.warnings.length > 0) result.warnings.push({ file, caseId: caseFile.caseId, warnings: checked.warnings });
       result.cases.push(deepFreeze(caseFile));
     }
     return result;
