@@ -146,7 +146,7 @@ describe("injection after the cached prefix (#105)", () => {
     const ctx: SpeakerContext = {
       personaId: "P-x" as PersonaId, canary: "CANARY", person: { name: "Anna Test", age: 50, biography: "A teacher." } as SpeakerContext["person"],
       styleRules: ["short answers"], rules: { do: ["mention the cat once"], never: ["swear"] }, maxSentences: 3, allowedTags: ["sigh"], mood: "worried",
-      affect: { label: "anxious", intensity: 0.5, anxiety: 0.5, irritation: 0, sadness: 0, pain: 0, embarrassment: 0 },
+      affect: { label: "concerned", intensity: 0.5, anxiety: 0.5, irritation: 0, sadness: 0, pain: 0, embarrassment: 0 },
       rapport: 0.5, isOpening: false, studentUtterance: "How long?",
       history: [{ role: "student", text: "Hello", turn: 1 }, { role: "patient", text: "Hi doctor", turn: 1 }],
       factsNow: [], factsSaid: [{ id: "F-a", say: "It started on Monday.", stage: "full" }], iceNow: [], iceSaid: [], negatives: ["fever"], deflections: [],
@@ -168,7 +168,7 @@ function engineCtx(): SpeakerContext {
   return {
     personaId: persona.id, person: persona.person, styleRules: [...profile.styleRules],
     rules: { do: [], never: [] }, maxSentences: 3, allowedTags: [], mood: persona.mood,
-    affect: { label: "anxious", intensity: 0.5, anxiety: 0.5, irritation: 0, sadness: 0, pain: 0, embarrassment: 0 },
+    affect: { label: "concerned", intensity: 0.5, anxiety: 0.5, irritation: 0, sadness: 0, pain: 0, embarrassment: 0 },
     rapport: 0.5, isOpening: false, studentUtterance: "How long?",
     history: [{ role: "student", text: "Hello", turn: 1 }, { role: "patient", text: "Hi doctor", turn: 1 }],
     factsNow: [], factsSaid: [], iceNow: [], iceSaid: [], negatives: [], deflections: [],
@@ -180,7 +180,7 @@ describe("mood drift (#105)", () => {
   const profile = personaFactory.build(ANGINA, "P-worrier" as PersonaId);
   const model = createAffectModel(profile);
   const quiet: TurnAnalysis = { topics: [], acts: [], source: "rules", ms: 0 };
-  const start: AffectSnapshot = { rapport: profile.baselineRapport, affect: { ...profile.baselineAffect, label: "calm", intensity: 0 } as AffectSnapshot["affect"] };
+  const start: AffectSnapshot = { rapport: profile.baselineRapport, affect: { ...profile.baselineAffect, label: "neutral", intensity: 0 } as AffectSnapshot["affect"] };
 
   it("moves towards the target by at most SLOW_MOOD_STEP (inside the per-turn clamp), never past it", () => {
     let s = start;

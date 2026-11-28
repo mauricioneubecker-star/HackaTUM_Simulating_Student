@@ -5,6 +5,7 @@
  * previous plan. It never gets the case file.
  */
 import type { AffectSnapshot, DialogueTurn, LlmRequest } from "@vip/shared";
+import { brainAffectWords } from "../brain/prompt.js";
 import { AVOID_PHRASES_MAX, IMPROVISED_MAX, MOOD_KEYS, NOTE_MAX_CHARS, type SlowPlan } from "./schema.js";
 
 /** Most dialogue turns shown to the slow brain (the whole session for any normal interview). */
@@ -72,11 +73,11 @@ export function buildSlowTail(input: SlowBrainInput): string {
     ...input.saidFacts.map((f) => `- ${f}`),
   ];
   if (input.iceSaidIds.length) lines.push(`Voiced thoughts (ids only): ${input.iceSaidIds.join(", ")}`);
-  lines.push("", "Affect after recent turns (turn: label intensity; anxiety, irritation, sadness, pain, embarrassment; rapport):");
+  lines.push("", "Affect after recent turns (turn: mood intensity; anxiety, irritation, sadness, pain, embarrassment; rapport):");
   for (const e of input.trail.slice(-SLOW_TRAIL_MAX)) {
     const a = e.affect;
     lines.push(
-      `${e.turn}: ${a.label} ${a.intensity.toFixed(2)}; ${[a.anxiety, a.irritation, a.sadness, a.pain, a.embarrassment].map((x) => x.toFixed(2)).join(", ")}; ${e.rapport.toFixed(2)}`,
+      `${e.turn}: ${brainAffectWords(a)}; ${[a.anxiety, a.irritation, a.sadness, a.pain, a.embarrassment].map((x) => x.toFixed(2)).join(", ")}; ${e.rapport.toFixed(2)}`,
     );
   }
   if (input.improvised.length) lines.push("", "Kept as improvised so far:", ...input.improvised.map((i) => `- ${i.key}: ${i.value}`));

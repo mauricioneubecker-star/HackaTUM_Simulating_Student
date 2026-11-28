@@ -31,7 +31,7 @@ function run(name: string, script: string, persona: string, tag: string): string
     patientRaw: `${tag} answer ${turn} {F-secret}`,
     models: { speaker: "gpt-5.4-mini" },
     tokens: { speakerIn: 1 },
-    affect: { anxiety: 0.5, label: "anxious", intensity: 0.4 },
+    affect: { anxiety: 0.5, label: "concerned", intensity: 0.4 },
     latency: { brainMs: 1234 },
     director: { source: "llm", slowBrain: { model: "gpt-5.4", latencyMs: 777 } },
     events: ["slow_brain_plan:777ms"],
@@ -43,8 +43,8 @@ function run(name: string, script: string, persona: string, tag: string): string
 describe("sanitiseSession", () => {
   it("keeps only turn, student, patient text and affect label", () => {
     const d = run("san", "s1", "P-worrier", "T");
-    const lines = [{ turn: 1, student: "hi", patientHeard: "ok {F-1}", affect: { label: "calm", anxiety: 0.9 }, events: ["x"], director: {}, latency: {}, models: {} }];
-    expect(sanitiseSession(lines)).toEqual([{ turn: 1, student: "hi", patient: "ok", affect: "calm" }]);
+    const lines = [{ turn: 1, student: "hi", patientHeard: "ok {F-1}", affect: { label: "neutral", anxiety: 0.9 }, events: ["x"], director: {}, latency: {}, models: {} }];
+    expect(sanitiseSession(lines)).toEqual([{ turn: 1, student: "hi", patient: "ok", affect: "neutral" }]);
     expect(d).toBeTruthy();
   });
 });
