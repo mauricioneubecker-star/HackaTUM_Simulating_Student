@@ -11,14 +11,14 @@ export const FILLERS: ReadonlySet<string> = new Set(["uh", "um", "uhm", "er", "e
 
 /** Topic -> phrases (lay and medical wording). */
 export const TOPIC_LEXICON: Record<QuestionTopic, string[]> = {
-  chief_complaint: ["what brings you", "brings you in", "brought you in", "how can i help", "can i help", "whats the problem", "whats the matter", "reason for ... visit", "why are you here", "what seems to be"],
-  pain_site: ["where ... pain", "where ... hurt", "hurt anywhere", "pain in", "chest pain", "any pain", "which part", "aches ... pains", "where exactly"],
+  chief_complaint: ["what brings you", "brings you in", "brought you in", "how can i help", "can i help", "whats the problem", "whats the matter", "reason for ... visit", "why are you here", "what seems to be", "bring you here", "brings you here", "brought you here", "what do you feel"],
+  pain_site: ["where ... pain", "where ... hurt", "hurt anywhere", "pain in", "chest pain", "any pain", "which part", "aches ... pains", "where exactly", "discomfort"],
   pain_character: ["feel like", "feels like", "sharp", "dull", "stabbing", "tight", "tightness", "squeezing", "crushing", "pressure", "what kind of pain", "type of pain"],
   pain_radiation: ["spread", "radiate", "radiating", "radiation", "go anywhere", "move to", "shoot", "travel", "down your arm", "your jaw", "anywhere else"],
   pain_severity: ["how bad", "zero to ten", "0 to 10", "out of ten", "scale", "severity", "how severe", "rate the pain", "how much ... hurt"],
   onset: ["when did ... start", "when did ... begin", "when did ... first", "since when", "how long ... been", "how long ... going on", "first start", "first notice", "how long ago", "onset", "how many days"],
   timing: ["more often", "how often", "how frequent", "how long does it last", "each episode", "lasts", "getting worse", "worse over time", "come and go", "episodes"],
-  triggers: ["come on", "comes on", "bring it on", "brings it on", "trigger", "when ... resting", "when ... active", "exert", "doing when", "make it worse", "makes it worse"],
+  triggers: ["come on", "comes on", "bring it on", "brings it on", "trigger", "when ... resting", "when ... active", "exert", "doing when", "make it worse", "makes it worse", "when ... exercise", "during exercise", "on exertion"],
   relief: ["relieve", "relief", "make it better", "makes it better", "go away", "what helps", "does rest help", "ease", "settle"],
   associated_symptoms: ["headache", "thirsty", "thirst", "eyesight", "vision", "blurred", "sores", "slow to heal", "confused", "muddled", "dizzy", "nausea", "polydipsia", "other symptoms", "associated symptoms", "more than usual"],
   breathing: ["breath", "breathless", "breathe", "breathing", "wheeze", "puffed", "dyspnoea", "dyspnea", "without having to stop"],
@@ -37,10 +37,10 @@ export const TOPIC_LEXICON: Record<QuestionTopic, string[]> = {
   smoking: ["smoke", "smoker", "smoking", "cigarette", "cigarettes", "cigs", "tobacco", "vape", "vaping", "pack years"],
   alcohol: ["alcohol", "alcoholic", "beer", "wine", "pint", "spirits", "units", "booze", "binge", "drinker"],
   drugs: ["recreational", "cannabis", "weed", "cocaine", "street drugs", "illicit", "marijuana"],
-  diet: ["diet", "what do you eat", "typical day of eating", "eat healthy", "ate", "food", "meals", "takeaway", "takeaways", "cola", "sugary", "snacks", "water", "coffee"],
+  diet: ["diet", "what do you eat", "typical day of eating", "eat healthy", "ate", "food", "meals", "takeaway", "takeaways", "cola", "sugary", "sugar", "do you eat", "how much ... eat", "snacks", "water", "coffee"],
   exercise: ["exercise", "exercising", "gym", "workout", "physical activity", "sport"],
   occupation: ["for work", "at work", "your work", "your job", "do you work", "for a living", "occupation", "is work"],
-  living_situation: ["live with", "live alone", "living with", "who do you live", "at home", "married", "wife", "husband", "partner", "children"],
+  living_situation: ["live with", "live alone", "living with", "who do you live", "at home", "married", "have a partner", "any children", "have children", "any kids", "have kids"],
   travel: ["abroad", "travel", "travelled", "holiday", "overseas"],
   sexual_history: ["sexually active", "sexual", "contraception"],
   stress: ["stress", "stressed", "stressful", "under pressure"],
@@ -59,10 +59,15 @@ export const WEAK_CUES: { topic: QuestionTopic; phrases: string[]; unless: Quest
 /** Topics dropped when found inside an empathy / reassurance span ("that sounds worrying"). */
 export const SPAN_DROPPED_TOPICS: readonly QuestionTopic[] = ["concerns", "feelings", "stress"];
 
-/** `family_history` drops `past_history` hits ("family medical history"); `allergies` drops medication / cough hits. */
+/**
+ * `family_history` drops `past_history` hits ("family medical history"); `allergies` drops medication / cough hits;
+ * `triggers` drops `exercise` ("does it come on when you exercise").
+ */
 export const SUPPRESS: { when: QuestionTopic; drops: QuestionTopic[] }[] = [
   { when: "family_history", drops: ["past_history"] },
   { when: "allergies", drops: ["medication", "cough"] },
+  // #65 C1: "just when under pressure or exercising?" asks what brings the pain on, not about a fitness routine.
+  { when: "triggers", drops: ["exercise"] },
 ];
 
 /** Act -> phrases (acts detected by phrase). */

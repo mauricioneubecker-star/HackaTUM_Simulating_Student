@@ -65,6 +65,29 @@ describe("RUNBOOK §4 table", () => {
   }
 });
 
+describe("live demo run 2026-11-28 15:35 (#65)", () => {
+  const T2DM = loadRepoCase("t2dm-newonset-001");
+  const rows: { id: string; written: string; stt: string; has: QuestionTopic[]; not: QuestionTopic[]; t2dm?: boolean }[] = [
+    { id: "A1", written: "What do you feel? Why did your wife bring you here?", stt: "what do you feel why did your wife bring you here", has: ["chief_complaint"], not: ["living_situation"] },
+    { id: "A2", written: "Your wife said you have a chest discomfort?", stt: "your wife said you have a chest discomfort", has: ["pain_site"], not: ["living_situation"] },
+    { id: "C1", written: "Just when under pressure or exercising?", stt: "just when under pressure or exercising", has: ["triggers"], not: ["exercise"] },
+    { id: "D2", written: "How much sugar do you eat?", stt: "how much sugar do you eat", has: ["diet"], not: [], t2dm: true },
+    { id: "living", written: "Who do you live with? Are you married?", stt: "who do you live with are you married", has: ["living_situation"], not: [] },
+  ];
+  for (const row of rows) {
+    for (const [kind, text] of [["written", row.written], ["stt", row.stt]] as const) {
+      it(`${row.id} ${kind}`, async () => {
+        const context: AnalyzerContext = row.t2dm
+          ? { previousTopics: [], caseLexicon: buildCaseLexicon(T2DM, "P-impatient") }
+          : ctx();
+        const r = await analyzer.analyze(text, context);
+        for (const t of row.has) expect(r.topics).toContain(t);
+        for (const t of row.not) expect(r.topics).not.toContain(t);
+      });
+    }
+  }
+});
+
 describe("acts without a table row", () => {
   const cases: [StudentAct, string][] = [
     ["reassurance", "dont worry well work out whats going on together"],
