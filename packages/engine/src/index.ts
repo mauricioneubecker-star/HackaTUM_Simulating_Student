@@ -9,6 +9,7 @@ export { findRepoRoot, loadEngineConfig } from "./engine/config.js";
 export { createLlmClient } from "./engine/llmClient.js";
 export { FileCaseRepository } from "./cases/repository.js";
 export { toCaseSummary } from "./cases/summary.js";
+export { validateCase, formatIssue } from "./cases/validate.js";
 export { createTurnLogger } from "./log/turnLogger.js";
 
 // ── T-CM6 (#5) ──

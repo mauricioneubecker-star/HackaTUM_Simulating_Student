@@ -1,0 +1,308 @@
+/**
+ * T-CM2 S1.1a: Zod shape + CONTRACTS §1 semantic rules. Broken fixtures are deep copies of the real t2dm case,
+ * each mutated for exactly one rule. Case ids used: facts F-weight (key, specific_question), F-diet (lie),
+ * F-knee (red_herring, open_question), F-exercise (background, specific_question); persona P-impatient (guarded).
+ */
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { FileCaseRepository, toCaseSummary, validateCase } from "../../src/index.js";
+
+const CASES_DIR = resolve(import.meta.dirname, "../../../../cases");
+const FILES = ["angina-stable-001", "pneumonia-cap-001", "t2dm-newonset-001"];
+
+/** Loose JSON view for mutating fixtures. */
+type J = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+/**
+ * Read a real case as a mutable plain object.
+ * @param name File base name.
+ * @returns Fresh parsed copy.
+ */
+function load(name = "t2dm-newonset-001"): J {
+  return JSON.parse(readFileSync(join(CASES_DIR, `${name}.case.json`), "utf8"));
+}
+
+/**
+ * Validate a mutated copy of the t2dm case.
+ * @param mutate Mutation applied to the copy.
+ * @returns Validation result.
+ */
+function broken(mutate: (c: J) => void) {
+  const c = load();
+  mutate(c);
+  return validateCase(c);
+}
+
+/**
+ * Find a fact by id.
+ * @param c Case.
+ * @param id Fact id.
+ * @returns The fact object.
+ */
+const fact = (c: J, id: string): J => c.medical.facts.find((f: J) => f.id === id);
+
+/**
+ * Assert a result is invalid with exactly the given rule ids (each once or more) and nothing else.
+ * @param r Result.
+ * @param rules Expected distinct rule ids.
+ * @returns The errors.
+ */
+function expectRules(r: ReturnType<typeof validateCase>, rules: string[]) {
+  expect(r.ok).toBe(false);
+  if (r.ok) throw new Error("unreachable");
+  expect([...new Set(r.errors.map((e) => e.rule))].sort()).toEqual(rules.sort());
+  for (const e of r.errors) {
+    expect(e.path).not.toBe("");
+    expect(e.message).not.toBe("");
+  }
+  return r.errors;
+}
+
+describe("validateCase: real cases", () => {
+  for (const name of FILES) {
+    it(`${name} has 0 errors`, () => {
+      const r = validateCase(load(name));
+      expect(r.ok).toBe(true);
+    });
+  }
+
+  it("keeps Level-2 and unknown keys (forward compatibility)", () => {
+    const c = load();
+    c.futureField = { a: 1 };
+    c.medical.facts[0].socrates = { site: "x" };
+    const r = validateCase(c);
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect((r.caseFile as J).futureField).toEqual({ a: 1 });
+      expect((r.caseFile.medical.facts[0] as J).socrates).toEqual({ site: "x" });
+    }
+  });
+
+  it("does not mutate its input", () => {
+    const c = load();
+    const copy = JSON.stringify(c);
+    validateCase(c);
+    expect(JSON.stringify(c)).toBe(copy);
+  });
+
+  it("returns a shape error for non-objects instead of throwing", () => {
+    expectRules(validateCase(null), ["shape"]);
+    expectRules(validateCase("x"), ["shape"]);
+  });
+});
+
+describe("validateCase: shape", () => {
+  it("missing required field", () => {
+    const errors = expectRules(broken((c) => delete fact(c, "F-weight").truth), ["shape"]);
+    expect(errors[0]?.path).toBe("medical.facts[3].truth");
+  });
+  it("unknown trigger / topic", () => {
+    expectRules(broken((c) => (fact(c, "F-weight").triggers = ["specific_question:weigth"])), ["shape"]);
+    expectRules(broken((c) => (fact(c, "F-weight").triggers = ["whenever"])), ["shape"]);
+  });
+  it("rapport threshold outside [0,1]", () => {
+    expectRules(broken((c) => (fact(c, "F-wound").triggers = ["specific_question:associated_symptoms", "rapport>=1.5"])), ["shape"]);
+    expectRules(broken((c) => (c.personas[0].ice[1].unlock = ["rapport>=abc"])), ["shape"]);
+  });
+  it("rapportStart outside [0,1]", () => {
+    expectRules(broken((c) => (c.personas[0].personality.behaviour.rapportStart = 1.2)), ["shape"]);
+  });
+  it("id prefix", () => {
+    expectRules(broken((c) => (c.medical.exam[0].id = "foot")), ["shape"]);
+    expectRules(broken((c) => (c.personas[0].id = "impatient")), ["shape"]);
+  });
+  it("empty personas", () => {
+    expectRules(broken((c) => (c.personas = [])), ["shape"]);
+  });
+  it("untruth without stated", () => {
+    expectRules(broken((c) => delete fact(c, "F-diet").untruth.stated), ["shape"]);
+  });
+  it("innerMonologue and examplePhrases are type-checked", () => {
+    expectRules(broken((c) => (c.personas[0].innerMonologue = 3)), ["shape"]);
+    expectRules(broken((c) => (c.personas[0].personality.rules.examplePhrases = "x")), ["shape"]);
+  });
+});
+
+describe("validateCase: semantic rules (errors)", () => {
+  it("R1 duplicate id across facts / exam / conditions", () => {
+    const errors = expectRules(broken((c) => (c.medical.exam[0].id = "X-bp")), ["R1"]);
+    expect(errors).toHaveLength(1);
+    expectRules(broken((c) => (c.medical.facts[1].id = "F-fatigue")), ["R1"]);
+    expectRules(broken((c) => (c.medical.conditions[1].id = "D-1")), ["R1"]);
+  });
+  it("R1 duplicate ICE id within a persona, but the same id in two personas is fine", () => {
+    expectRules(broken((c) => (c.personas[0].ice[1].id = c.personas[0].ice[0].id)), ["R1"]);
+    expect(validateCase(load()).ok).toBe(true); // both real personas use I-idea / I-concern / I-expect
+  });
+  it("R1 duplicate persona id", () => {
+    expectRules(broken((c) => (c.personas[1].id = c.personas[0].id)), ["R1"]);
+  });
+  it("R2 override key is no fact", () => {
+    expectRules(broken((c) => (c.personas[1].factOverrides["F-nope"] = { lay: "x" })), ["R2"]);
+  });
+  it("R2 fact.condition and exam.painFact must resolve", () => {
+    expectRules(broken((c) => (fact(c, "F-weight").condition = "D-9")), ["R2"]);
+    expectRules(broken((c) => (c.medical.exam[0].painFact = "F-nope")), ["R2"]);
+    expect(broken((c) => { fact(c, "F-weight").condition = "D-1"; c.medical.exam[0].painFact = "F-wound"; }).ok).toBe(true);
+  });
+  it("R2 exam trigger and caughtWhen must name existing exam findings", () => {
+    expectRules(broken((c) => (fact(c, "F-weight").triggers = ["specific_question:weight", "exam:X-nope"])), ["R2"]);
+    expectRules(broken((c) => fact(c, "F-diet").untruth.caughtWhen.push("exam:X-nope")), ["R2"]);
+    expect(broken((c) => fact(c, "F-weight").triggers.push("exam:X-foot")).ok).toBe(true);
+  });
+  it("R3 exactly one presenting / symptom_only condition", () => {
+    expectRules(broken((c) => (c.medical.conditions[1].role = "presenting")), ["R3"]);
+    expectRules(broken((c) => (c.medical.conditions[0].role = "comorbidity")), ["R3"]);
+  });
+  it("R4 vague_then_full needs vague (base fact)", () => {
+    const errors = expectRules(broken((c) => (fact(c, "F-weight").reveal = "vague_then_full")), ["R4"]);
+    expect(errors[0]?.path).toBe("medical.facts[3].vague");
+    expect(broken((c) => { fact(c, "F-weight").reveal = "vague_then_full"; fact(c, "F-weight").vague = "A bit."; }).ok).toBe(true);
+  });
+  it("R4 after a persona override", () => {
+    expectRules(broken((c) => (c.personas[1].factOverrides["F-diet"].reveal = "vague_then_full")), ["R4"]);
+    expect(broken((c) => Object.assign(c.personas[1].factOverrides["F-diet"], { reveal: "vague_then_full", vague: "Normal." })).ok).toBe(true);
+  });
+  it("R5 persona must fit constraints", () => {
+    expectRules(broken((c) => (c.personas[0].person.age = 70)), ["R5"]);
+    expectRules(broken((c) => (c.personas[0].person.sex = "intersex")), ["R5"]);
+  });
+  it("R6 OCEAN T-scores 20-80 when present", () => {
+    const ocean = { O: 50, C: 50, E: 50, A: 50, N: 90 };
+    expectRules(broken((c) => (c.personas[0].personality.ocean = ocean)), ["R6"]);
+    expect(broken((c) => (c.personas[0].personality.ocean = { ...ocean, N: 80 })).ok).toBe(true);
+  });
+  it("R8 teaching point (key) needing a question has no topic trigger", () => {
+    const errors = expectRules(broken((c) => delete fact(c, "F-weight").triggers), ["R8"]);
+    expect(errors).toHaveLength(1); // persona-independent: reported once, not per persona
+  });
+  it("R8 follow_up counts as topic trigger; spontaneous / open_question need none", () => {
+    expect(broken((c) => (fact(c, "F-weight").triggers = ["follow_up:weight"])).ok).toBe(true);
+    expect(broken((c) => { fact(c, "F-weight").reveal = "open_question"; delete fact(c, "F-weight").triggers; }).ok).toBe(true);
+  });
+  it("R8 untruth and rapport-gated facts are teaching points even when not key", () => {
+    expectRules(broken((c) => delete fact(c, "F-diet").triggers), ["R8"]); // lie, specific_question
+    expectRules(broken((c) => (fact(c, "F-exercise").triggers = ["rapport>=0.5"])), ["R8"]); // rapport trigger, no topic
+  });
+  it("R8-reveal teaching point without reveal", () => {
+    expectRules(broken((c) => delete fact(c, "F-weight").reveal), ["R8-reveal"]);
+  });
+  it("R8 is checked after persona factOverrides", () => {
+    const errors = expectRules(broken((c) => (c.personas[1].factOverrides["F-diet"] = { triggers: ["rapport>=0.4"] })), ["R8"]);
+    expect(errors[0]?.message).toContain("P-distrustful");
+    // an override that adds the topic trigger fixes a base fact that would fail alone
+    expect(broken((c) => { delete fact(c, "F-weight").triggers; c.personas.forEach((p: J) => (p.factOverrides = { ...p.factOverrides, "F-weight": { triggers: ["specific_question:weight"] } })); }).ok).toBe(true);
+  });
+});
+
+describe("validateCase: lint warnings (never fatal)", () => {
+  /**
+   * Warnings of a mutated copy that must stay valid.
+   * @param mutate Mutation.
+   * @returns Warning rule ids.
+   */
+  const warnRules = (mutate: (c: J) => void): string[] => {
+    const r = broken(mutate);
+    expect(r.ok).toBe(true);
+    return r.warnings.map((w) => w.rule);
+  };
+
+  it("real t2dm case: only W1", () => {
+    expect(new Set(validateCase(load()).warnings.map((w) => w.rule))).toEqual(new Set(["W1"]));
+  });
+  it("W1 persona text mentions a keyword of a non-spontaneous fact", () => {
+    const rules = warnRules((c) => (c.personas[0].mood += " Had a cigarette this morning."));
+    expect(rules.filter((r) => r === "W1").length).toBeGreaterThan(validateCase(load()).warnings.length);
+  });
+  it("W1 also scans innerMonologue", () => {
+    const r = broken((c) => (c.personas[0].innerMonologue = "Still smoke a cigarette now and then."));
+    expect(r.warnings.some((w) => w.rule === "W1" && w.path === "personas[0].innerMonologue")).toBe(true);
+  });
+  it("W1 ignores keywords of spontaneous facts", () => {
+    const base = validateCase(load()).warnings.length;
+    expect(warnRules((c) => (c.personas[0].mood += " Very tired and exhausted.")).length).toBe(base);
+  });
+  it("W2 open_question fact without topic triggers", () => {
+    expect(warnRules((c) => delete fact(c, "F-knee").triggers)).toContain("W2");
+  });
+  it("W3 allowedTags outside EMOTION_TAGS", () => {
+    expect(warnRules((c) => c.personas[0].personality.voice.allowedTags.push("bogus"))).toContain("W3");
+  });
+  it("W4 non-teaching fact needing a question without topic trigger", () => {
+    expect(warnRules((c) => delete fact(c, "F-exercise").triggers)).toContain("W4");
+  });
+  it("W4/W2 derive the default reveal from disclosurePolicy when reveal is absent", () => {
+    // guarded persona 0 -> specific_question -> W4; the open policy of persona 1 would give W2 instead
+    const rules = warnRules((c) => { delete fact(c, "F-exercise").reveal; delete fact(c, "F-exercise").triggers; });
+    expect(rules).toContain("W4");
+    const rules2 = warnRules((c) => { delete fact(c, "F-exercise").reveal; delete fact(c, "F-exercise").triggers; c.personas[0].personality.behaviour.disclosurePolicy = "open"; });
+    expect(rules2).toContain("W2");
+  });
+  it("reveal is optional for non-teaching facts (D-CM19)", () => {
+    expect(broken((c) => delete fact(c, "F-exercise").reveal).ok).toBe(true);
+  });
+  it("W5 / W6 untruth that can never be resolved", () => {
+    expect(warnRules((c) => (fact(c, "F-diet").untruth.caughtWhen = []))).toContain("W5");
+    expect(warnRules((c) => (fact(c, "F-diet").untruth.caughtWhen = ["rapport>=0.5"]))).toContain("W6");
+  });
+});
+
+describe("FileCaseRepository with validation", () => {
+  it("lists all three real cases with no errors, and exposes warnings separately", async () => {
+    const repo = new FileCaseRepository(CASES_DIR);
+    const { cases, errors } = await repo.list();
+    expect(errors).toEqual([]);
+    expect(cases).toHaveLength(3);
+    expect(Object.keys(await repo.list())).toEqual(["cases", "errors"]);
+    expect((await repo.warnings()).every((w) => w.warnings.every((x) => x.rule.startsWith("W")))).toBe(true);
+  });
+
+  it("skips a rule-breaking file and reports path, rule and message", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "vip-cases-"));
+    writeFileSync(join(dir, "good.case.json"), JSON.stringify(load()));
+    const bad = load();
+    bad.caseId = "bad-vague";
+    fact(bad, "F-weight").reveal = "vague_then_full";
+    writeFileSync(join(dir, "bad.case.json"), JSON.stringify(bad));
+    const { cases, errors } = await new FileCaseRepository(dir).list();
+    expect(cases.map((c) => c.caseId)).toEqual(["t2dm-newonset-001"]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.file).toBe("bad.case.json");
+    expect(errors[0]?.issues[0]).toMatch(/^medical\.facts\[3\]\.vague: R4: /);
+  });
+
+  it("preserves persona anchors (innerMonologue, rules.examplePhrases) on the loaded, frozen case", async () => {
+    for (const name of FILES) {
+      const raw = load(name);
+      const c = await new FileCaseRepository(CASES_DIR).get(raw.caseId);
+      expect(c).toBeDefined();
+      c!.personas.forEach((p, i) => {
+        expect(typeof p.innerMonologue).toBe("string");
+        expect(p.innerMonologue).toBe(raw.personas[i].innerMonologue);
+        expect(p.personality.rules.examplePhrases?.length).toBeGreaterThan(0);
+        expect(p.personality.rules.examplePhrases).toEqual(raw.personas[i].personality.rules.examplePhrases);
+        expect(Object.isFrozen(p)).toBe(true);
+        expect(Object.isFrozen(p.personality.rules.examplePhrases)).toBe(true);
+      });
+    }
+  });
+
+  it("toCaseSummary of a validated case still leaks no hidden data", async () => {
+    const c = await new FileCaseRepository(CASES_DIR).get("t2dm-newonset-001");
+    const json = JSON.stringify(toCaseSummary(c!));
+    const raw = load();
+    for (const f of raw.medical.facts) {
+      expect(json).not.toContain(f.truth);
+      expect(json).not.toContain(f.lay);
+    }
+    for (const p of raw.personas) {
+      expect(json).not.toContain(p.innerMonologue);
+      expect(json).not.toContain(p.person.biography);
+      expect(json).not.toContain(p.mood);
+    }
+    expect(json).not.toContain("referencePathRef");
+    expect(json).not.toContain("conditions");
+  });
+});
