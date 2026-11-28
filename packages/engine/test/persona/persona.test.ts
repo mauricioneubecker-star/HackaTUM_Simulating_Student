@@ -69,6 +69,23 @@ describe("personaFactory", () => {
     }
   });
 
+  it("review #2: no persona starts in pain unless its mood says pain or hurt", () => {
+    for (const id of CASES) {
+      const c = loadRepoCase(id);
+      for (const p of c.personas) {
+        const a = personaFactory.build(c, p.id).baselineAffect;
+        if (!/pain|hurt/i.test(p.mood)) {
+          expect(a.label, `${id} ${p.id}`).not.toBe("in_pain");
+          expect(a.pain, `${id} ${p.id}`).toBe(0);
+        }
+      }
+    }
+    const chatty = personaFactory.build(loadRepoCase("pneumonia-cap-001"), "P-chatty" as PersonaId).baselineAffect;
+    const distrustful = personaFactory.build(loadRepoCase("t2dm-newonset-001"), "P-distrustful" as PersonaId).baselineAffect;
+    expect(chatty.label).not.toBe("in_pain");
+    expect(distrustful.label).not.toBe("in_pain");
+  });
+
   it("is deterministic", () => {
     const c = loadRepoCase("angina-stable-001");
     expect(personaFactory.build(c, "P-worrier" as PersonaId)).toEqual(personaFactory.build(c, "P-worrier" as PersonaId));

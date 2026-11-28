@@ -1,6 +1,8 @@
 /**
- * Small helpers shared by the scripted LLM clients (fake, replay): abortable sleep, word chunking, token estimate.
+ * Small helpers shared by the LLM clients: abortable sleep, word chunking, token estimate (fake, replay) and
+ * model-dependent request params (LlmSpeaker).
  */
+import type { LlmRequest } from "@vip/shared";
 
 /**
  * Sleep that wakes early when the signal aborts.
@@ -41,4 +43,20 @@ export function chunkWords(text: string): string[] {
  */
 export function estimateTokens(text: string): number {
   return Math.ceil(text.length / 4);
+}
+
+/**
+ * Request params that depend on the model family (review #2, finding 8). Reasoning models reject `temperature`;
+ * gpt-6 / o-series accept `reasoning: "none"`, gpt-5 only goes down to `"minimal"`; gpt-4.1 / gpt-4o have no
+ * reasoning effort but take a temperature.
+ * @param model Model id, e.g. `gpt-6-luna`, `gpt-5-mini`, `o4-mini`, `gpt-4.1-mini`.
+ * @returns `reasoning` and/or `temperature` to spread into an `LlmRequest`.
+ */
+export function modelParams(model: string): Pick<LlmRequest, "reasoning" | "temperature"> {
+  const m = model.toLowerCase();
+  if (m.startsWith("gpt-6") || /^o\d/.test(m)) return { reasoning: "none" };
+  if (m.startsWith("gpt-5")) return { reasoning: "minimal" };
+  if (m.startsWith("gpt-4.1") || m.startsWith("gpt-4o")) return { temperature: 0.7 };
+  // Unknown model (fake, replay, other providers): assume a non-reasoning chat model; no reasoning param, temperature 0.7.
+  return { temperature: 0.7 };
 }

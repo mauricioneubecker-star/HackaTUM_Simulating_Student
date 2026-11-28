@@ -106,6 +106,23 @@ function loadAll<T>(dir: string, suffix: string, schema: z.ZodType<T>): T[] {
 }
 
 /**
+ * Phrase list of a bank entry for a fact stage.
+ * @param st Bank entry of the fact (may be missing).
+ * @param stage Fact stage.
+ * @returns The phrases for exactly that stage (`untruth` -> `stated`), or undefined when the bank has none.
+ */
+function bankList(st: PersonaBank["facts"][string] | undefined, stage: FactStage): string[] | undefined {
+  if (!st) return undefined;
+  switch (stage) {
+    case "vague": return st.vague;
+    case "untruth": return st.stated;
+    case "corrected": return st.corrected;
+    case "full": return st.full;
+    default: return undefined;
+  }
+}
+
+/**
  * Create the replay client. Validates the whole bank at load time.
  * @param opts Cases dir, seed, delays, optional brain fallback.
  * @returns LlmClient; abort stops the stream silently (no usage item).
@@ -136,11 +153,11 @@ export function createReplayLlmClient(opts: ReplayLlmOptions): LlmClient {
     if (ctx.isOpening) parts.push(bank.openers.length ? pick(bank.openers) : (ctx.opener ?? ""));
     for (const d of ctx.deflections) parts.push(pick(bank.deflections[d.reason]));
     for (const f of ctx.factsNow) {
-      const st = bank.facts[f.id];
-      if (!st) continue;
-      const stage: FactStage = meta.stages?.[f.id] ?? "full";
-      const list = (stage === "vague" ? st.vague : stage === "untruth" ? st.stated : stage === "corrected" ? st.corrected : st.full) ?? st.full;
-      parts.push(pick(list));
+      // Review #2 (findings 1, 10): a bank phrase only for a known stage the bank has; otherwise the engine's
+      // wording with its id. Never fall back to `full` (for an uncaught lie that is the admitted truth).
+      const stage: FactStage | undefined = meta.stages?.[f.id] ?? f.stage;
+      const list = stage ? bankList(bank.facts[f.id], stage) : undefined;
+      parts.push(list ? pick(list) : `${f.say} {${f.id}}`);
     }
     for (const i of ctx.iceNow) {
       const l = bank.ice[i.id];
@@ -159,7 +176,9 @@ export function createReplayLlmClient(opts: ReplayLlmOptions): LlmClient {
   const matchBrain = (input: BrainInput): BrainDecision | undefined => {
     const line = lineIndex.get(input.caseFile.caseId)?.get(normalizeUtterance(input.utterance));
     if (!line) return undefined;
-    const facts = new Map(input.caseFile.medical.facts.map((f) => [f.id, f]));
+    // Review #2 (finding 3): persona factOverrides (untruth, vague, lay) apply before the stage is chosen.
+    const overrides = input.caseFile.personas.find((p) => p.id === input.personaId)?.factOverrides ?? {};
+    const facts = new Map(input.caseFile.medical.facts.map((f) => [f.id, { ...f, ...overrides[f.id] }]));
     const releases: BrainDecision["releases"] = [];
     for (const id of line.mayTrigger.filter((x): x is `F-${string}` => x.startsWith("F-"))) {
       const fact = facts.get(id);

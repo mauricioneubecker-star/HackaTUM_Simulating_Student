@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import type { MvpCaseFile, SpeakableFact, SpeakerContext } from "@vip/shared";
+import { personaFactory } from "../../src/persona/index.js";
 import { buildSpeakerMessages } from "../../src/speaker/prompt.js";
 import { renderSpeakerPrompt } from "../../src/speaker/renderSpeakerPrompt.js";
 import {
@@ -12,9 +14,54 @@ import {
 
 const caseFile = JSON.parse(
   readFileSync(new URL("../../../../cases/angina-stable-001.case.json", import.meta.url), "utf8"),
-) as { medical: { facts: { truth: string }[]; conditions: { label: string }[] } };
+) as MvpCaseFile;
 
-const all = [downplayerOpening, downplayerMidTurn, worrierOpening, worrierMidTurn, worrierEnding];
+/** Facts released in the engine-like context, with the stage whose wording the engine would send. */
+const RELEASED = new Map<string, "vague" | "full" | "untruth">([
+  ["F-pain", "full"],
+  ["F-smoking", "vague"],
+  ["F-alcohol", "untruth"],
+]);
+
+/**
+ * Builds a SpeakerContext from the angina case the way an engine would (review #2): persona parts from the case and
+ * the PersonaProfile; released facts only, as their `lay` / `vague` / `untruth.stated` wording; nothing else.
+ * @returns Context of P-downplayer mid-interview.
+ */
+function engineLikeContext(): SpeakerContext {
+  const persona = caseFile.personas.find((p) => p.id === "P-downplayer")!;
+  const profile = personaFactory.build(caseFile, persona.id);
+  const wording = (id: string): SpeakableFact => {
+    const f = caseFile.medical.facts.find((x) => x.id === id)!;
+    const stage = RELEASED.get(id)!;
+    const lie = f.untruth?.kind === "lie" ? f.untruth.stated : undefined;
+    const say = stage === "vague" ? f.vague! : stage === "untruth" ? lie! : f.lay;
+    return { id: f.id, say, stage, ...(stage === "untruth" ? { cue: "casual" } : {}) };
+  };
+  return {
+    personaId: persona.id,
+    person: persona.person,
+    styleRules: profile.styleRules,
+    rules: { do: persona.personality.rules.do, never: persona.personality.rules.never },
+    maxSentences: profile.maxSentences,
+    allowedTags: profile.voice.allowedTags,
+    mood: persona.mood,
+    affect: { label: profile.baselineAffect.label, intensity: profile.baselineAffect.intensity },
+    rapport: profile.baselineRapport,
+    isOpening: false,
+    opener: persona.opener,
+    studentUtterance: "And how much do you drink?",
+    history: [{ role: "student", text: "Do you smoke?", turn: 1 }, { role: "patient", text: "Now and then.", turn: 1 }],
+    factsNow: [wording("F-alcohol")],
+    factsSaid: [wording("F-pain"), wording("F-smoking")],
+    iceNow: [],
+    iceSaid: [],
+    negatives: caseFile.medical.pertinentNegatives,
+    deflections: [{ topic: "sexual_history", reason: "rapport_too_low" }],
+  };
+}
+
+const all =[downplayerOpening, downplayerMidTurn, worrierOpening, worrierMidTurn, worrierEnding];
 
 describe("buildSpeakerMessages", () => {
   it("has an identical system message across turns of a persona", () => {
@@ -32,6 +79,66 @@ describe("buildSpeakerMessages", () => {
       for (const f of caseFile.medical.facts) expect(text).not.toContain(f.truth);
       for (const c of caseFile.medical.conditions) expect(text.toLowerCase()).not.toContain(c.label.toLowerCase());
     }
+  });
+
+  it("review #2: an engine-built context from the case leaks no truth, condition or unreleased fact", () => {
+    const ctx = engineLikeContext();
+    const text = JSON.stringify(buildSpeakerMessages(ctx)) + renderSpeakerPrompt(ctx);
+    const low = text.toLowerCase();
+    for (const f of caseFile.medical.facts) expect(text, f.id).not.toContain(f.truth);
+    for (const c of caseFile.medical.conditions) {
+      expect(low).not.toContain(c.label.toLowerCase());
+      for (const w of c.label.toLowerCase().split(/[\s,]+/).filter((x) => x.length >= 6)) expect(low, w).not.toContain(w);
+    }
+    for (const f of caseFile.medical.facts.filter((x) => !RELEASED.has(x.id))) expect(text, f.id).not.toContain(f.lay);
+    // The uncaught lie: only its stated wording, never the admitted lay text.
+    expect(text).toContain("Just a glass at the weekend.");
+    expect(text).not.toContain("a bottle most evenings");
+  });
+
+  it("review #2: no '->' before ids; ids follow the wording directly", () => {
+    const turn = buildSpeakerMessages(downplayerMidTurn).at(-1)!.content;
+    expect(turn).not.toContain("->");
+    expect(turn).toContain("Just a glass at the weekend.{F-alcohol}");
+    for (const ctx of all) expect(JSON.stringify(buildSpeakerMessages(ctx))).not.toContain("->");
+  });
+
+  it("review #2: a corrected fact gets an admission line; contradiction rule exempts corrections", () => {
+    const ctx = {
+      ...downplayerMidTurn,
+      factsNow: [{ id: "F-alcohol" as const, say: "Okay... it's more like a bottle most evenings.", cue: "embarrassed admission", stage: "corrected" as const }],
+    };
+    const m = buildSpeakerMessages(ctx);
+    expect(m.at(-1)!.content).toMatch(/Admit that your earlier answer was not true.*embarrassed admission/);
+    expect(m[0]!.content).toMatch(/Never contradict "Already said", except for a correction/);
+    expect(buildSpeakerMessages(downplayerMidTurn).at(-1)!.content).not.toContain("Admit that");
+  });
+
+  it("review #2: in_pain is only named with a pain fact", () => {
+    const noPain = { ...downplayerMidTurn, affect: { label: "in_pain" as const, intensity: 0.5 } };
+    expect(buildSpeakerMessages(noPain).at(-1)!.content).not.toMatch(/in pain/);
+    const withPain = { ...noPain, factsSaid: [{ id: "F-pain" as const, say: "It's like a tight band round my chest." }] };
+    expect(buildSpeakerMessages(withPain).at(-1)!.content).toContain("quite in pain");
+  });
+
+  it("review #2: facts take priority over the sentence limit", () => {
+    expect(buildSpeakerMessages(worrierOpening)[0]!.content).toContain("Facts take priority over style");
+    const many = {
+      ...downplayerMidTurn,
+      factsNow: [
+        { id: "F-alcohol" as const, say: "Just a glass at the weekend." },
+        { id: "F-work" as const, say: "I work long shifts." },
+        { id: "F-family" as const, say: "My dad had a heart attack." },
+      ],
+    };
+    expect(buildSpeakerMessages(many).at(-1)!.content).toContain("up to 3 sentences");
+    expect(buildSpeakerMessages(downplayerMidTurn).at(-1)!.content).not.toContain("sentences, so each item");
+  });
+
+  it("review #2: negatives without the leading 'no'", () => {
+    const sys = buildSpeakerMessages(worrierOpening)[0]!.content;
+    expect(sys).toContain("You don't have: fever, cough, leg swelling");
+    expect(sys).not.toContain("definitely");
   });
 
   it("shows only the stated wording of an untruth", () => {
@@ -64,9 +171,11 @@ describe("buildSpeakerMessages", () => {
 
   it("states the global never-rules in the system message", () => {
     const sys = buildSpeakerMessages(worrierOpening)[0]!.content;
-    for (const s of ["never medical terms", "Not that I've noticed", "AI", "no diagnosing"]) {
+    for (const s of ["never medical terms", "Not that I've noticed", "no diagnosing"]) {
       expect(sys.toLowerCase()).toContain(s.toLowerCase());
     }
+    // review #2: word boundary, so "said" does not count as "AI".
+    expect(sys).toMatch(/\bAI\b/);
   });
 });
 
@@ -77,6 +186,12 @@ describe("renderSpeakerPrompt", () => {
       expect(s).not.toMatch(/\{[FI]-/);
       expect(s).not.toMatch(/\[[a-z_ ]+\]/);
     }
+  });
+
+  it("review #2: includes the 'couldn't say exactly' and 'no new medical facts' rules", () => {
+    const s = renderSpeakerPrompt(worrierMidTurn);
+    expect(s).toContain("I couldn't say exactly");
+    expect(s).toContain("never add new medical facts");
   });
 
   it("contains persona, released wording, history and direction", () => {

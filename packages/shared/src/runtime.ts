@@ -422,6 +422,11 @@ export interface SpeakableFact {
   id: FactId;
   say: string;
   cue?: string;
+  /**
+   * Since 0.1.13, engine fills it (T-CM2): the stage whose wording `say` holds (`untruth` = the stated lie,
+   * `corrected` = the admission). Optional; absent means unknown.
+   */
+  stage?: Exclude<FactStage, "hidden">;
 }
 
 /**

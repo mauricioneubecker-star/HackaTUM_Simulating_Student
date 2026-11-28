@@ -4,8 +4,10 @@
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { BrainInput, LlmRequest, LlmStreamItem, MvpCaseFile, SpeakerContext } from "@vip/shared";
+import type { BrainInput, EngineConfig, LlmRequest, LlmStreamItem, MvpCaseFile, PersonaId, SpeakerContext } from "@vip/shared";
 import { FakeLlmClient, createLlmClientFor, createOpenAiLlmClient, createReplayLlmClient } from "../../src/llm/index.js";
+import { createLlmSpeaker } from "../../src/speaker/llmSpeaker.js";
+import { downplayerMidTurn } from "../fixtures/contexts.js";
 
 const CASES = join(import.meta.dirname, "../../../../cases");
 const base: LlmRequest = { model: "m", messages: [{ role: "user", content: "hi" }] };
@@ -88,6 +90,16 @@ describe("createOpenAiLlmClient (mocked fetch)", () => {
     }) as typeof fetch;
     await collect(createOpenAiLlmClient({ apiKey: "k", fetch: fakeFetch }).stream(base));
     for (const k of ["temperature", "max_completion_tokens", "reasoning_effort", "service_tier"]) expect(k in sent).toBe(false);
+  });
+
+  it("review #2: yields a zero usage item last when the stream has no usage chunk", async () => {
+    const fakeFetch = (async () => sse([
+      { id: "1", object: "chat.completion.chunk", created: 1, model: "m", choices: [{ index: 0, delta: { content: "Hi" }, finish_reason: "stop" }] },
+    ])) as typeof fetch;
+    const items = await collect(createOpenAiLlmClient({ apiKey: "k", fetch: fakeFetch }).stream(base));
+    expect(text(items)).toBe("Hi");
+    expect(items.at(-1)).toEqual({ type: "usage", inputTokens: 0, outputTokens: 0 });
+    expect(items.filter((i) => i.type === "usage")).toHaveLength(1);
   });
 
   it("throws without a key (message never contains one)", async () => {
@@ -182,6 +194,72 @@ describe("createReplayLlmClient", () => {
     });
     const d2 = JSON.parse(text(await collect(fb.stream(brainReq("zzz unknown line"))))) as { reason: string };
     expect(d2.reason).toBe("rules");
+  });
+
+  const alcohol = (stage?: "untruth" | "vague" | "corrected"): SpeakerContext =>
+    ctx({ factsNow: [{ id: "F-alcohol", say: "ENGINE WORDING.", ...(stage ? { stage } : {}) }] });
+  const req = (c: SpeakerContext, personaId = "P-downplayer", stages?: Record<string, "untruth">): LlmRequest => ({
+    ...base, meta: { kind: "actor", personaId: personaId as PersonaId, ctx: c, ...(stages ? { stages } : {}) },
+  });
+
+  it("review #2: an uncaught lie (stage untruth) gives the stated phrase, never the truth", async () => {
+    const t = text(await collect(client.stream(req(alcohol(), "P-downplayer", { "F-alcohol": "untruth" }))));
+    expect(t).toBe("Just a glass at the weekend. {F-alcohol}");
+    const viaFact = text(await collect(client.stream(req(alcohol("untruth")))));
+    expect(viaFact).toBe("Just a glass at the weekend. {F-alcohol}");
+  });
+
+  it("review #2: unknown stage gives the engine's wording with its id, never the full phrase", async () => {
+    const t = text(await collect(client.stream(req(alcohol()))));
+    expect(t).toBe("ENGINE WORDING. {F-alcohol}");
+    expect(t).not.toContain("bottle");
+    // Known stage the bank lacks (no `vague` for F-alcohol): also the engine's wording.
+    expect(text(await collect(client.stream(req(alcohol("vague")))))).toBe("ENGINE WORDING. {F-alcohol}");
+  });
+
+  it("review #2: a released fact without a bank entry is still said, with its id", async () => {
+    const c = ctx({ factsNow: [{ id: "F-nobank", say: "Something new.", stage: "full" }] });
+    expect(text(await collect(client.stream(req(c))))).toBe("Something new. {F-nobank}");
+  });
+
+  it("review #2: the stage reaches replay through LlmSpeaker -> meta.stages", async () => {
+    const speaker = createLlmSpeaker(client, { speakerModel: "replay" } as EngineConfig);
+    const c: SpeakerContext = {
+      ...downplayerMidTurn,
+      personaId: "P-downplayer" as PersonaId,
+      factsNow: [{ id: "F-alcohol", say: "ENGINE WORDING.", stage: "corrected" }],
+    };
+    let t = "";
+    for await (const x of speaker.stream(c, new AbortController().signal)) if (x.type === "delta") t += x.text;
+    expect(t).toContain("More like a bottle most evenings. {F-alcohol}");
+    expect(t).not.toContain("ENGINE WORDING");
+  });
+
+  it("review #2: P-worrier's own lie (persona factOverrides) through brain and actor", async () => {
+    const worrierBrain: LlmRequest = {
+      ...base,
+      meta: { kind: "brain", brain: { caseFile, personaId: "P-worrier", state: { facts: {} }, history: [], utterance: "How much alcohol do you drink in a typical week?", turn: 1 } as unknown as BrainInput },
+    };
+    const d = JSON.parse(text(await collect(client.stream(worrierBrain)))) as { releases: { factId: string; toStage: "untruth" }[] };
+    expect(d.releases).toMatchObject([{ factId: "F-alcohol", toStage: "untruth" }]);
+    const t = text(await collect(client.stream(req(alcohol(), "P-worrier", { "F-alcohol": d.releases[0]!.toStage }))));
+    expect(t).toContain("hardly anything, a glass now and then");
+    expect(t).not.toContain("bottle");
+  });
+
+  it("review #2: replay brain merges factOverrides before choosing the stage", async () => {
+    // Variant of the case where only P-worrier lies about alcohol (case-level untruth removed).
+    const variant = structuredClone(caseFile);
+    delete (variant.medical.facts.find((f) => f.id === "F-alcohol") as { untruth?: unknown }).untruth;
+    const stageFor = async (personaId: string): Promise<string> => {
+      const r: LlmRequest = {
+        ...base,
+        meta: { kind: "brain", brain: { caseFile: variant, personaId, state: { facts: {} }, history: [], utterance: "How much alcohol do you drink in a typical week?", turn: 1 } as unknown as BrainInput },
+      };
+      return (JSON.parse(text(await collect(client.stream(r)))) as { releases: { toStage: string }[] }).releases[0]!.toStage;
+    };
+    expect(await stageFor("P-worrier")).toBe("untruth");
+    expect(await stageFor("P-downplayer")).toBe("full");
   });
 
   it("createLlmClientFor picks by mode", async () => {

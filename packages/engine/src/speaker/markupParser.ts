@@ -11,7 +11,11 @@ export interface MarkupParserWithWarnings extends MarkupParser {
 }
 
 /** Abbreviations after which a full stop does not end a sentence. */
-const ABBREVIATION = /(?:^|[\s(])(?:Dr|Mr|Mrs|Ms|Prof|St|Mt|Jr|Sr|vs|etc|approx|No)\.\s*$/;
+// "No" is not in the list (review #2): "No. Not that I've noticed." is two sentences.
+const ABBREVIATION = /(?:^|[\s(])(?:Dr|Mr|Mrs|Ms|Prof|St|Mt|Jr|Sr|vs|etc|approx)\.\s*$/;
+
+/** A fact or ICE id anywhere inside a `{...}` markup token. */
+const REF_ID = /[FI]-[A-Za-z0-9_-]+/g;
 
 /**
  * Creates a streaming parser for the Speaker markup (`[tag]`, `{F-id}`, `{I-id}`); one per reply.
@@ -22,26 +26,43 @@ const ABBREVIATION = /(?:^|[\s(])(?:Dr|Mr|Mrs|Ms|Prof|St|Mt|Jr|Sr|vs|etc|approx|
 export function createMarkupParser(allowedTags: EmotionTag[]): MarkupParserWithWarnings {
   const allowed = new Set<string>(allowedTags);
   const tagRe = new RegExp(`^${MARKUP_PATTERNS.tag.source}$`);
-  const refRe = new RegExp(`^${MARKUP_PATTERNS.ref.source}$`);
   const warnings: string[] = [];
   let pending = "";
   let clean = "";
+  /**
+   * Space owed before the next visible char: `hard` after whitespace, `soft` after stripped markup between two
+   * non-space chars (review #2: "hurts.{F-a}Yes" -> "hurts. Yes"; not before punctuation). Held back so the
+   * clean text never ends with a space.
+   */
+  let owed: "none" | "soft" | "hard" = "none";
   const tagEvents: { offset: number; tag: EmotionTag }[] = [];
   const refEvents: { offset: number; ref: FactId | IceId }[] = [];
 
   /**
-   * Appends one char to the clean text, collapsing whitespace and skipping leading space.
+   * Appends one char to the clean text, collapsing whitespace, skipping leading space and holding back a trailing one.
    * @param c Single character.
-   * @returns The char actually emitted, or "".
+   * @returns The text actually emitted (the char, possibly after an owed space), or "".
    */
   function emit(c: string): string {
     if (/\s/.test(c)) {
-      if (clean === "" || clean.endsWith(" ")) return "";
-      clean += " ";
-      return " ";
+      if (clean !== "") owed = "hard";
+      return "";
     }
+    let out = "";
+    if (owed === "hard" || (owed === "soft" && !/[.,!?;:)]/.test(c))) {
+      // Tags recorded right before this space belong to the following sentence.
+      for (const e of tagEvents) if (e.offset === clean.length) e.offset++;
+      clean += " ";
+      out = " ";
+    }
+    owed = "none";
     clean += c;
-    return c;
+    return out + c;
+  }
+
+  /** Marks stripped markup: a space is owed if the text so far ends without one. */
+  function stripped(): void {
+    if (clean !== "" && owed === "none") owed = "soft";
   }
 
   /**
@@ -76,15 +97,17 @@ export function createMarkupParser(allowedTags: EmotionTag[]): MarkupParserWithW
           if (allowed.has(name)) tagEvents.push({ offset: clean.length, tag: name as EmotionTag });
           else warnings.push(`dropped unknown emotion tag [${name}]`);
           pending = pending.slice(close + 1);
+          stripped();
           continue;
         }
       } else {
-        const m = refRe.exec(token);
-        if (m) {
-          refEvents.push({ offset: clean.length, ref: m[1] as FactId | IceId });
-          pending = pending.slice(close + 1);
-          continue;
+        // Review #2 (finding 4): any short {...} is markup, never spoken; every id in it is a ref ({F-a, F-b}, { F-a }).
+        for (const m of token.matchAll(REF_ID)) {
+          refEvents.push({ offset: clean.length, ref: m[0] as FactId | IceId });
         }
+        pending = pending.slice(close + 1);
+        stripped();
+        continue;
       }
       out += emit(c); // not valid markup: literal
       pending = pending.slice(1);

@@ -40,13 +40,14 @@ export const personaFactory: PersonaProfileFactory = {
     const { behaviour, rules, voice } = persona.personality;
     const preset = STYLE_PRESETS[behaviour.style];
 
-    const painful = /pain|breathless|fever|tired/i.test(persona.mood);
+    // Review #2 (finding 2): baseline pain only if the mood explicitly says pain or hurting.
+    const painful = /pain|hurt/i.test(persona.mood);
     const guardedPolicy = behaviour.disclosurePolicy === "guarded" || behaviour.disclosurePolicy === "concealing";
     const dims = {
       anxiety: preset.baseline.anxiety,
       irritation: clamp(preset.baseline.irritation + (guardedPolicy ? 0.05 : 0), 0, 1),
       sadness: preset.baseline.sadness,
-      pain: painful ? 0.4 : 0.2,
+      pain: painful ? 0.4 : 0,
       embarrassment: 0,
     };
     const { label, intensity } = deriveLabel(dims, preset.expressiveness);
