@@ -36,6 +36,10 @@ Agents cannot talk to each other; **this repo is our only shared memory** — wr
 - **`coordination/CONTRACTS.md`** — shared interfaces (§2.4).
 - **`coordination/BUDGET.md`** — OpenAI budget ($30 team cap) and paid-run ledger; append a line after every paid run (§4).
 - **`coordination/status/<name>.md`** — MESSAGES read up to, next steps, blockers, notes for teammates. **Only** that person's agent edits it.
+- **Coordinator check** — a coordinator agent in CM's session checks the repo **only every 5 minutes** (commits,
+  coordination files, issues: conflicts, interface mismatches, architecture drift) and posts flags as issue comments
+  starting with "Coordination check". It does not see anything in between and reads only what is pushed or on
+  GitHub: push and comment early, and never wait for it — urgent things go straight to the person (MESSAGES / issue).
 
 **Roster** (unique initials; a newcomer adds their row **and** `coordination/status/<firstname>.md` from `_TEMPLATE.md`
 in their first commit):
