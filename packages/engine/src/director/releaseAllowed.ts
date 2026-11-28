@@ -88,6 +88,22 @@ export function gateRapportOf(state: Readonly<Pick<SessionState, "gateRapport">>
   return state.gateRapport === undefined ? rapport : Math.min(rapport, state.gateRapport);
 }
 
+/** Step of `gateRapport` per turn with a rule-detected empathy_statement or reassurance (coordinator, Stage 1). */
+export const GATE_RAPPORT_STEP = 0.1;
+
+/**
+ * Next `SessionState.gateRapport` (#31, Stage-1 rule): +GATE_RAPPORT_STEP (once per turn) when the **RuleAnalyzer**
+ * detected `empathy_statement` or `reassurance`, otherwise unchanged; never down (no rule-detected rudeness act
+ * exists yet), never from the brain, capped at 1. Start value: persona `rapportStart` (= profile.baselineRapport).
+ * @param prev gateRapport after the previous turn.
+ * @param ruleAnalysis The RuleAnalyzer's result for this turn (never the guarded brain analysis).
+ * @returns New gateRapport.
+ */
+export function nextGateRapport(prev: Unit, ruleAnalysis: Pick<TurnAnalysis, "acts">): Unit {
+  const warm = ruleAnalysis.acts.includes("empathy_statement") || ruleAnalysis.acts.includes("reassurance");
+  return warm ? Math.min(1, prev + GATE_RAPPORT_STEP) : prev;
+}
+
 /** Release rules for one persona of one case (built once per session). */
 export class ReleaseRules {
   /** Effective facts (persona overrides applied) in case-file order. */

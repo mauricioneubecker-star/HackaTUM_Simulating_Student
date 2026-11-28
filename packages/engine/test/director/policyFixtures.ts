@@ -19,6 +19,7 @@ import type {
 import { createAffectModel } from "../../src/affect/index.js";
 import { FileCaseRepository } from "../../src/cases/repository.js";
 import { RuleDisclosurePolicy } from "../../src/director/policy.js";
+import { nextGateRapport } from "../../src/director/releaseAllowed.js";
 import { findRepoRoot } from "../../src/engine/config.js";
 import { personaFactory } from "../../src/persona/index.js";
 
@@ -100,13 +101,18 @@ export class RuleSession {
   /**
    * @param c Case.
    * @param personaId Persona id.
+   * @param withGateRapport Also track `gateRapport` (#31 rule: start at rapportStart, +0.1 on rule empathy/reassurance).
    */
-  constructor(c: MvpCaseFile, personaId: string) {
+  constructor(c: MvpCaseFile, personaId: string, withGateRapport = false) {
     const profile = personaFactory.build(c, personaId as PersonaId);
     this.policy = new RuleDisclosurePolicy(c, personaId as PersonaId, profile);
     this.affectModel = createAffectModel(profile);
     this.snap = { rapport: profile.baselineRapport, affect: profile.baselineAffect };
-    this.state = st(c, personaId, 0, {}, {}, { rapport: this.snap.rapport, affect: this.snap.affect });
+    this.state = st(c, personaId, 0, {}, {}, {
+      rapport: this.snap.rapport,
+      affect: this.snap.affect,
+      ...(withGateRapport ? { gateRapport: profile.baselineRapport } : {}),
+    });
   }
 
   /**
@@ -126,6 +132,7 @@ export class RuleSession {
    */
   turn(analysis: TurnAnalysis): SimTurn {
     this.state.turn += 1;
+    if (this.state.gateRapport !== undefined) this.state.gateRapport = nextGateRapport(this.state.gateRapport, analysis);
     this.snap = this.affectModel.onStudentTurn(this.snap, analysis, { turn: this.state.turn, studentInterrupted: false });
     const plan = this.policy.plan(this.state, analysis, this.snap.rapport);
     for (const id of this.policy.addressedFacts(analysis)) {

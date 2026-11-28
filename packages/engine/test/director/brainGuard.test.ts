@@ -9,6 +9,7 @@ import { decideWithTimeout } from "../../src/director/brainCall.js";
 import {
   addressedByFits,
   BrainGuard,
+  createBrainGuard,
   evidenceInUtterance,
   guardBrainAnalysis,
   isBrainDecisionShape,
@@ -380,6 +381,49 @@ describe("deflections, end, direction (step 3)", () => {
       rapport: 0.4,
     });
     expect(g.guard(input)).toEqual(g.guard(input));
+  });
+});
+
+describe("two-phase engine seam (analysis → onStudentTurn → plan)", () => {
+  /** @returns A Frank #2 turn. */
+  const turn = () => ({
+    state: st(ANGINA, "P-downplayer", 2),
+    decision: dec({
+      analysis: { topics: [{ topic: "pain_radiation", evidence: "spread anywhere" }], acts: [] },
+      releases: [rel("F-radiation", "full", "direct", "spread anywhere"), rel("F-family", "full", "direct", "family")],
+      direction: { intent: "minimise", note: "Keep it short.", refs: [] },
+    }),
+    ruleAnalysis: a([], ["closed_question"]),
+    utterance: "Does the pain spread anywhere?",
+  });
+
+  it("analysis() + plan() give the same result as guard()", () => {
+    const g = createBrainGuard(ANGINA, "P-downplayer", { maxSentences: 2 });
+    const t = turn();
+    const one = g.guard({ ...t, rapport: 0.37 });
+    const p1 = g.analysis(t);
+    const p2 = g.plan({ decision: t.decision, analysis: p1.analysis, state: t.state, rapport: 0.37 });
+    expect(p1.analysis).toEqual(one.analysis);
+    expect(p2.plan).toEqual({ turn: 2, analysis: one.analysis, releases: one.releases, iceReleases: [], deflections: [] });
+    expect(p2.direction).toEqual({ intent: "minimise", note: "Keep it short." });
+    expect([...p1.events, ...p2.events]).toEqual(one.events);
+    // F-family is not a teaching point: the brain decides its addressing (D-CM18)
+    expect(ids(p2.plan.releases)).toEqual(["F-radiation", "F-family"]);
+  });
+
+  it("plan() without phase 1 takes the utterance from this turn's student line; without it teaching points fail closed", () => {
+    const g = createBrainGuard(ANGINA, "P-downplayer", { maxSentences: 2 });
+    const t = turn();
+    const analysis = guardBrainAnalysis(t.decision, t.ruleAnalysis, t.utterance).analysis;
+    const withHistory = { ...t.state, history: [{ role: "student" as const, text: t.utterance, turn: 2 }] };
+    const decision = structuredClone(t.decision);
+    expect(ids(g.plan({ decision, analysis, state: withHistory, rapport: 0.37 }).plan.releases)).toEqual([
+      "F-radiation",
+      "F-family",
+    ]);
+    const blind = g.plan({ decision: structuredClone(t.decision), analysis, state: t.state, rapport: 0.37 });
+    expect(ids(blind.plan.releases)).toEqual(["F-family"]);
+    expect(blind.events).toContain("release_blocked:F-radiation:no_trigger");
   });
 });
 

@@ -45,6 +45,7 @@ import type {
   StageIntent,
   StudentAct,
   TurnAnalysis,
+  TurnPlan,
   Unit,
 } from "@vip/shared";
 import { buildActorMonitorView, checkActorText } from "../speaker/actorMonitor.js";
@@ -247,6 +248,8 @@ export class BrainGuard {
   readonly policy: RuleDisclosurePolicy;
   private readonly monitor: ActorMonitorView;
   private readonly iceStems: ReadonlyMap<IceId, ReadonlySet<string>>;
+  /** Phase-1 utterance per decision object (weak: never keeps a decision alive). */
+  private readonly utterances = new WeakMap<object, string>();
 
   /**
    * Build the guard.
@@ -266,13 +269,79 @@ export class BrainGuard {
    * @returns Guarded analysis, plan parts, direction, appraisal and events.
    */
   guard(input: BrainGuardInput): BrainGuardResult {
-    const { state, decision, ruleAnalysis, utterance } = input;
+    const step1 = guardBrainAnalysis(input.decision, input.ruleAnalysis, input.utterance, input.ms ?? 0);
+    return this.guardPlan(input.state, input.decision, step1.analysis, input.utterance, input.rapport, [...step1.events]);
+  }
+
+  /**
+   * Engine seam, phase 1 (`BrainGuard.analysis` in `engine/types.ts`): the guarded analysis. Also remembers the
+   * utterance for phase 2 (keyed by the decision object), because phase 2's input has none.
+   * @param input Decision, rule analysis, utterance, state.
+   * @returns Guarded analysis and events.
+   */
+  analysis(input: {
+    decision: BrainDecision;
+    ruleAnalysis: TurnAnalysis;
+    utterance: string;
+    state: Readonly<SessionState>;
+  }): { analysis: TurnAnalysis; events: string[] } {
+    this.utterances.set(input.decision, input.utterance);
+    return guardBrainAnalysis(input.decision, input.ruleAnalysis, input.utterance);
+  }
+
+  /**
+   * Engine seam, phase 2 (`BrainGuard.plan` in `engine/types.ts`): releases, ICE, deflections, end, direction,
+   * checked against the engine rapport after `onStudentTurn`. The utterance for the teaching-point evidence check
+   * comes from phase 1 (same decision object), else from the last student line of `state.history` for this turn,
+   * else it is empty (fail closed: teaching points need evidence).
+   * @param input Decision, guarded analysis of phase 1, state (`turn` = this turn), rapport.
+   * @returns Plan parts, `{intent, note}` direction and events (phase 2 only).
+   */
+  plan(input: {
+    decision: BrainDecision;
+    analysis: TurnAnalysis;
+    state: Readonly<SessionState>;
+    rapport: Unit;
+  }): {
+    plan: Omit<TurnPlan, "affect" | "rapport">;
+    direction?: { intent: StageIntent; note: string };
+    events: string[];
+  } {
+    const { decision, analysis, state } = input;
+    const fromHistory = [...state.history].reverse().find((t) => t.role === "student" && t.turn === state.turn)?.text;
+    const utterance = this.utterances.get(decision) ?? fromHistory ?? "";
+    const r = this.guardPlan(state, decision, analysis, utterance, input.rapport, []);
+    const plan: Omit<TurnPlan, "affect" | "rapport"> = {
+      turn: state.turn,
+      analysis,
+      releases: r.releases,
+      iceReleases: r.iceReleases,
+      deflections: r.deflections,
+      ...(r.end ? { end: r.end } : {}),
+    };
+    return { plan, ...(r.direction ? { direction: { intent: r.direction.intent, note: r.direction.note } } : {}), events: r.events };
+  }
+
+  /**
+   * Steps 2 and 3 on an already guarded analysis.
+   * @param state Session state.
+   * @param decision Brain decision.
+   * @param analysis Guarded analysis (step 1).
+   * @param utterance Student utterance (evidence of teaching-point releases).
+   * @param rapport Engine rapport after onStudentTurn.
+   * @param events Event sink (step-1 events already in it, or empty).
+   * @returns Full guard result.
+   */
+  private guardPlan(
+    state: Readonly<SessionState>,
+    decision: BrainDecision,
+    analysis: TurnAnalysis,
+    utterance: string,
+    rapport: Unit,
+    events: string[],
+  ): BrainGuardResult {
     const rules = this.policy.rules;
-    const turn = state.turn;
-    const gate = gateRapportOf(state, input.rapport);
-    const step1 = guardBrainAnalysis(decision, ruleAnalysis, utterance, input.ms ?? 0);
-    const analysis = step1.analysis;
-    const events = [...step1.events];
+    const gate = gateRapportOf(state, rapport);
     const blocked = (id: string, rule: BlockRule): void => {
       events.push(`${GUARD_EVENT.RELEASE_BLOCKED}${id}:${rule}`);
     };
@@ -454,6 +523,22 @@ export class BrainGuard {
     }
     return { intent: raw.intent, note, refs };
   }
+}
+
+/**
+ * Brain-guard factory with the engine's `BrainGuardFactory` shape (`engine/types.ts`): `deps.brainGuard =
+ * createBrainGuard`. The returned guard has the two phases `analysis()` / `plan()` (plus the one-call `guard()`).
+ * @param caseFile Validated case.
+ * @param personaId Persona to play.
+ * @param profile Persona profile (maxSentences).
+ * @returns A BrainGuard.
+ */
+export function createBrainGuard(
+  caseFile: MvpCaseFile,
+  personaId: PersonaId,
+  profile: Pick<PersonaProfile, "maxSentences">,
+): BrainGuard {
+  return new BrainGuard(caseFile, personaId, profile);
 }
 
 /**

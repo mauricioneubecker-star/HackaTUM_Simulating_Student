@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { FactStage, MvpCaseFile, PersonaId, QuestionTopic, StudentAct, TurnAnalysis } from "@vip/shared";
 import { isTeachingPoint, parseTrigger, QUESTION_TOPICS, rapportGateOf, rapportGateOfFact, topicsOfFact } from "../../src/director/caseView.js";
 import { RuleDisclosurePolicy } from "../../src/director/policy.js";
-import { gateRapportOf, ReleaseRules, resolveTriggersOf } from "../../src/director/releaseAllowed.js";
+import { gateRapportOf, nextGateRapport, ReleaseRules, resolveTriggersOf } from "../../src/director/releaseAllowed.js";
 import { a, loadCase, st } from "./policyFixtures.js";
 
 let CASES: MvpCaseFile[] = [];
@@ -98,6 +98,14 @@ describe("gateRapport (#31): one gate input", () => {
     expect(p.plan(s(0.5), a(["alcohol"]), 0.75).releases).toEqual([]);
     expect(p.plan(s(0.72), a(["alcohol"]), 0.75).releases.map((r) => r.toStage)).toEqual(["corrected"]);
     expect(p.plan(s(0.72), a(["alcohol"]), 0.6).releases).toEqual([]);
+  });
+
+  it("nextGateRapport: +0.1 once per turn on rule empathy / reassurance, never down, capped at 1", () => {
+    expect(nextGateRapport(0.35, a([], ["empathy_statement"]))).toBeCloseTo(0.45, 10);
+    expect(nextGateRapport(0.35, a([], ["empathy_statement", "reassurance"]))).toBeCloseTo(0.45, 10);
+    expect(nextGateRapport(0.35, a([], ["reassurance"]))).toBeCloseTo(0.45, 10);
+    expect(nextGateRapport(0.35, a([], ["jargon", "closed_question"]))).toBe(0.35);
+    expect(nextGateRapport(0.95, a([], ["empathy_statement"]))).toBe(1);
   });
 
   it("rapport-gated ICE reads the same value (Frank I-concern, gate 0.6)", () => {

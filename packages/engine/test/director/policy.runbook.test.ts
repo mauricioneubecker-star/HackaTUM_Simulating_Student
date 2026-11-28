@@ -66,10 +66,11 @@ beforeAll(async () => {
  * @param personaId Persona.
  * @param rows Rows to play, in order.
  * @param pick Expected outcome per row.
+ * @param withGateRapport Track gateRapport (#31) like the engine does with DIRECTOR=llm.
  * @returns Opener plan and per-row results.
  */
-function play(personaId: string, rows: Row[], pick: (r: Row) => Expect | undefined) {
-  const s = new RuleSession(ANGINA, personaId);
+function play(personaId: string, rows: Row[], pick: (r: Row) => Expect | undefined, withGateRapport = false) {
+  const s = new RuleSession(ANGINA, personaId, withGateRapport);
   const opener = s.open();
   const turns = rows.map((row) => ({ row, expect: pick(row), ...s.turn(a(row.topics, row.acts)) }));
   return { opener, turns, session: s };
@@ -122,6 +123,19 @@ describe("RUNBOOK §4 — Frank (P-downplayer), full run", () => {
     const rows = ROWS.map((r) => (r.n === 9 ? { ...r, acts: ["points_out_discrepancy"] as StudentAct[] } : r));
     const { session } = play("P-downplayer", rows.slice(0, 9), (r) => r.frank);
     expect(session.state.facts["F-alcohol"]?.stage).toBe("untruth");
+  });
+});
+
+describe("RUNBOOK §4 with gateRapport tracked (#31 rule, as with DIRECTOR=llm): same outcome", () => {
+  it.each([
+    ["P-downplayer", (r: Row) => r.frank, 0.55],
+    ["P-worrier", (r: Row) => r.linda, 0.75],
+  ] as const)("%s", (personaId, pick, finalGate) => {
+    const rows = ROWS.filter((r) => pick(r));
+    const { turns, session } = play(personaId, rows, pick, true);
+    for (const t of turns) if (t.expect) expectTurn(t, t.expect);
+    // Frank: 0.35 + empathy (#8) + reassurance (#9) = 0.55 < 0.7; Linda: 0.55 + #8 + #9 = 0.75 (0.65 at #8 ≥ 0.6).
+    expect(session.state.gateRapport).toBeCloseTo(finalGate, 5);
   });
 });
 
