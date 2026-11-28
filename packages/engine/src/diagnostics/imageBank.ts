@@ -101,6 +101,24 @@ export const IMAGE_BANK: readonly ImageBankEntry[] = [
       "Normal by the uploader's description (31-year-old man, normal anatomy, no injuries). Small lead marker 'Dx' (right) at the left edge. One view only (AP).",
     checked: null,
   },
+  {
+    id: "ib-e58b",
+    file: "ib-e58b.jpg",
+    modality: "mri",
+    region: "head",
+    view: "axial T2, through the lateral ventricles and basal ganglia",
+    normal: true,
+    report:
+      "Axial T2-weighted image through the lateral ventricles and basal ganglia. Ventricles and sulci of normal width, midline not shifted. Grey and white matter with normal signal, no focal lesion, no mass effect.",
+    impression: "No abnormality on this image.",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Brain-T2-axial.png",
+    licence: "CC BY-SA 4.0",
+    author: "Sean Novak",
+    attribution: "Sean Novak, CC BY-SA 4.0",
+    note:
+      "Normal by the uploader's description ('Normal axial T2-weighted MR image of the brain'). One slice only, so the report speaks about this image, not the whole study.",
+    checked: null,
+  },
 ];
 
 /**

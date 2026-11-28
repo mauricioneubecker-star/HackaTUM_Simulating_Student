@@ -45,3 +45,15 @@ saved as JPEG (quality 85) without EXIF or other metadata, with Pillow. Further 
 - **Licence:** CC0 (Creative Commons Zero, Public Domain Dedication)
 - **Changes:** resized from the original 1067 x 1913 px to 571 x 1024 px.
 - **Checked:** no
+
+## ib-e58b.jpg
+
+- **Shows:** MRI of the head, one axial T2-weighted slice through the lateral ventricles and basal ganglia,
+  normal (by the uploader's description: "Normal axial T2-weighted MR image of the brain"). No overlays or text.
+- **Commons title:** File:Brain-T2-axial.png
+- **Source:** https://commons.wikimedia.org/wiki/File:Brain-T2-axial.png
+- **Author:** Sean Novak
+- **Licence:** CC BY-SA 4.0 (Creative Commons Attribution-Share Alike 4.0,
+  https://creativecommons.org/licenses/by-sa/4.0/); this converted file is shared under the same licence.
+- **Changes:** converted from PNG to JPEG at the original size (724 x 851 px); no crop, no resize.
+- **Checked:** no
