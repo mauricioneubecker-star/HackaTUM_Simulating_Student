@@ -9,6 +9,7 @@ import type { CommunicationItem, MedicalScore, MvpCaseFile, PersonaId, ScoreCard
 import { buildDebrief, shortQuote } from "./buildDebrief.js";
 import { evaluateObjectives, hasStructuredObjectives } from "./objectives.js";
 import type { DebriefItem } from "./types.js";
+import { negativeAsked } from "./negativeMatch.js";
 import { findJargon } from "../eval/lexicon.js";
 
 /** Fewest scored student turns for a score card with numbers. */
@@ -31,32 +32,6 @@ const EMPATHY_RE =
 const SUMMARY_RE = /\b(to summari[sz]e|let me summari[sz]e|in summary|to recap|just to recap|let me (check|make sure) (that )?i('?ve)? (got|understood)|if i understand (you )?correctly)\b/i;
 /** Closing the conversation. */
 const CLOSING_RE = /\b(thank you (for|very much)|thanks (for (coming|talking|your time)|a lot)|that'?s all( for now)?|is there anything else)\b/i;
-
-/**
- * Words that show the student asked about a pertinent negative. The debrief's topic mapping is coarse (all negatives
- * share `associated_symptoms`, see referencePath.ts), so "Any fever?" would count as asking about palpitations and
- * fainting too: a positive bias. The score re-checks every negative against the student's own words instead.
- */
-const NEGATIVE_WORDS: Readonly<Record<string, RegExp>> = {
-  fever: /\b(fever|temperature|feverish|chills|hot and cold)\b/i,
-  cough: /\bcough/i,
-  "leg swelling": /\b(swell|swollen|swelling|ankles?|puffy)\b/i,
-  palpitations: /\b(palpitat\w*|racing|pounding|flutter\w*|irregular|skip(s|ping)? a beat|heart ?beat)\b/i,
-  fainting: /\b(faint\w*|pass(ed)? out|black(ed)? out|lose consciousness|collaps\w*|dizz\w*|light-?headed)\b/i,
-  heartburn: /\b(heartburn|indigestion|acid|reflux)\b/i,
-};
-
-/**
- * @param label Debrief label "Asked about <x> (the patient has none)".
- * @returns The pattern for <x>: a known synonym set, else the words themselves.
- */
-function negativePattern(label: string): RegExp {
-  const term = label.replace(/^Asked about /, "").replace(/ \(the patient has none\)$/, "").trim().toLowerCase();
-  const known = NEGATIVE_WORDS[term];
-  if (known) return known;
-  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`\\b${escaped}`, "i");
-}
 
 export type { CommunicationItem, MedicalScore, ScoreCard, ScoreEvidence } from "@vip/shared";
 
@@ -118,7 +93,7 @@ function isScored(l: TurnLogLine): boolean {
 
 /**
  * The medical-history items of the card: the debrief checklist without opening / closing, with every pertinent
- * negative re-checked against the student's own words (the debrief's topic mapping is coarse, see NEGATIVE_WORDS).
+ * negative re-checked against the student's own words (the debrief's topic mapping is coarse, see negativeMatch.ts).
  * Shared by the card's medical score and the objectives (#140), so both read the same items.
  * @param lines Turn log lines of one session.
  * @param caseFile The case the session ran on.
@@ -131,8 +106,8 @@ export function historyItems(lines: TurnLogLine[], caseFile: MvpCaseFile, person
     .items.filter((i) => i.kind !== "opening" && i.kind !== "closing")
     .map((i): DebriefItem => {
       if (i.kind !== "pertinent_negative") return i;
-      const re = negativePattern(i.label);
-      const hit = turns.find((l) => re.test(l.student));
+      const negative = caseFile.medical.pertinentNegatives[Number(i.id.slice("pn:".length))];
+      const hit = negative === undefined ? undefined : turns.find((l) => negativeAsked(negative, l.student));
       const { turn: _t, studentQuote: _s, patientQuote: _p, note: _n, ...rest } = i;
       return hit
         ? { ...rest, status: "covered", turn: hit.turn, studentQuote: shortQuote(hit.student), patientQuote: shortQuote(hit.patientHeard) }

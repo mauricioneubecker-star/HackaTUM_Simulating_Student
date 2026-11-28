@@ -383,7 +383,7 @@ describe("#140 A4: checklist debrief grouped by objective", () => {
     const P: PersonaId = "P-downplayer";
     const md = renderDebriefMarkdown(buildDebrief(strongLog(c, P), c, P));
     const checklist = md.slice(md.indexOf("## Checklist"));
-    expect(checklist).toContain("### Objective: explore chest pain (SOCRATES) (8 of 9 covered)"); // pn:7 by topic in the debrief
+    expect(checklist).toContain("### Objective: explore chest pain (SOCRATES) (9 of 9 covered)"); // #179: the jaw/neck negative is matched by the student's words
     expect(checklist).toContain("### Objective: medication adherence (1 of 1 covered)");
     expect(checklist).toContain("### Other history");
     expect(checklist).not.toContain("### Key facts");

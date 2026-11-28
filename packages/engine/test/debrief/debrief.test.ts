@@ -184,7 +184,7 @@ describe("buildDebrief", () => {
     expect(item("closing")).toMatchObject({ status: "covered", turn: 8 });
   });
 
-  it("Frank: pertinent negatives covered by topic (fever, cough) and not by others", () => {
+  it("Frank: pertinent negatives covered by their words (fever, cough) and not by others", () => {
     const r = buildDebrief(frankLog(), angina, FRANK);
     const pn = r.items.filter((i) => i.kind === "pertinent_negative");
     expect(pn.filter((i) => i.status === "covered").map((i) => i.turn)).toEqual([7, 7]);
@@ -327,12 +327,10 @@ describe("review fixes (commit 2)", () => {
     expect(t("no urinary problems")).toBe("urination");
   });
 
-  it("documents v1: a generic 'any other symptoms?' covers every associated_symptoms negative at once", () => {
+  it("#179: a generic 'any other symptoms?' names no negative, so it covers none (matched by words, not by topic)", () => {
     const log = [line(FRANK, 1, "Any other symptoms?", "No.", { topics: ["associated_symptoms"] })];
     const pn = buildDebrief(log, angina, FRANK).items.filter((i) => i.kind === "pertinent_negative");
-    const covered = pn.filter((i) => i.status === "covered").map((i) => i.topic);
-    expect(covered.length).toBeGreaterThanOrEqual(4);
-    expect(new Set(covered)).toEqual(new Set(["associated_symptoms"]));
+    expect(pn.filter((i) => i.status === "covered")).toEqual([]);
   });
 
   it("derives a sane path for every case x persona and builds an empty-log report", async () => {

@@ -286,7 +286,7 @@ describe.each(["P-chatty", "P-withdrawn"])("pneumonia-cap-001 / %s", (persona) =
     expect(card.objectives!.every((o) => ["met", "partly", "missed", "not_assessable"].includes(o.status))).toBe(true);
   });
 
-  it.fails("BUG #179: 'Have you coughed up any blood?' counts as asking the pertinent negative 'no coughing up blood' on the score card", () => {
+  it("'Have you coughed up any blood?' counts as asking the pertinent negative 'no coughing up blood' on the score card", () => {
     const r = run(key);
     const card = buildScoreCard(r.lines, r.caseFile, persona as PersonaId);
     const pn = [...card.medical!.covered, ...card.medical!.missed].find((i) => i.kind === "pertinent_negative" && /blood/.test(i.label))!;
@@ -374,7 +374,7 @@ describe.each(["P-impatient", "P-distrustful"])("t2dm-newonset-001 / %s", (perso
     expect(at(key, 2).released).toEqual([]);
   });
 
-  it.fails("BUG #179: 'Any tummy pain?' counts as asking the pertinent negative 'no abdominal pain' on the score card", () => {
+  it("'Any tummy pain?' counts as asking the pertinent negative 'no abdominal pain' on the score card", () => {
     const r = run(key);
     const card = buildScoreCard(r.lines, r.caseFile, persona as PersonaId);
     const pn = [...card.medical!.covered, ...card.medical!.missed].find((i) => i.kind === "pertinent_negative" && /abdominal/.test(i.label))!;

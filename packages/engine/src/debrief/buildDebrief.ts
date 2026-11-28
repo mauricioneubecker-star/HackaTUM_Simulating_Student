@@ -6,6 +6,7 @@
  * opener, CONTRACTS §1); opening, closing, pertinent negatives and `studentTurns` use student turns (turn >= 1) only.
  */
 import type { MvpCaseFile, PersonaId, TurnLogLine } from "@vip/shared";
+import { negativeAsked } from "./negativeMatch.js";
 import { hasStructuredObjectives, linkedItems, normalizeObjectives } from "./objectives.js";
 import { deriveReferencePath } from "./referencePath.js";
 import { CHECKLIST_KINDS } from "./types.js";
@@ -57,9 +58,10 @@ function askedNote(item: ChecklistItem, all: TurnLogLine[]): string | undefined 
  * @param item Checklist item.
  * @param all All lines in turn order, turn 0 included (facts, ICE).
  * @param student Student turns only (turn >= 1; opening, closing, pertinent negatives).
+ * @param negatives The case's `medical.pertinentNegatives` (item `pn:<n>` = entry n).
  * @returns The evaluated item.
  */
-function evaluate(item: ChecklistItem, all: TurnLogLine[], student: TurnLogLine[]): DebriefItem {
+function evaluate(item: ChecklistItem, all: TurnLogLine[], student: TurnLogLine[], negatives: readonly string[] = []): DebriefItem {
   const missed: DebriefItem = { ...item, status: "missed" };
   switch (item.kind) {
     case "opening": {
@@ -75,7 +77,9 @@ function evaluate(item: ChecklistItem, all: TurnLogLine[], student: TurnLogLine[
       return line ? { ...item, ...cover(line) } : missed;
     }
     case "pertinent_negative": {
-      const line = student.find((l) => item.topic !== undefined && (l.topics as string[]).includes(item.topic));
+      // #179: the student's own words (any part of the negative, any lay wording), not the coarse shared topic.
+      const text = negatives[Number(item.id.slice("pn:".length))];
+      const line = text === undefined ? undefined : student.find((l) => negativeAsked(text, l.student));
       return line ? { ...item, ...cover(line) } : missed;
     }
     default: {
@@ -137,7 +141,7 @@ export function buildDebrief(lines: TurnLogLine[], caseFile: MvpCaseFile, person
   if (!persona) throw new Error(`buildDebrief: persona ${personaId} not in case ${caseFile.caseId}`);
   const all = [...lines].sort((a, b) => a.turn - b.turn);
   const student = all.filter((l) => l.turn >= 1);
-  const items = deriveReferencePath(caseFile, personaId).map((i) => evaluate(i, all, student));
+  const items = deriveReferencePath(caseFile, personaId).map((i) => evaluate(i, all, student, caseFile.medical.pertinentNegatives));
   const byKind: Partial<Record<ChecklistKind, KindSummary>> = {};
   for (const kind of CHECKLIST_KINDS) {
     const ofKind = items.filter((i) => i.kind === kind);
