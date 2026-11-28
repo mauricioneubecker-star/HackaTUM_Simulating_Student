@@ -27,6 +27,7 @@ deltas keys: anxiety, irritation, sadness, pain, embarrassment, rapport
 - Evidence: a contiguous run of the student's words, copied exactly; it never contains ‹ or › (quote the words before or after them).
 - Any fact or ICE item with a printed gate needs rapport at or above it.
 - A [TP] release needs one of its topics in your analysis.topics this turn (or one of its also-acts in analysis.acts); open questions release only [TP]s with reveal open_question and no gate or untruth; reveal spontaneous [TP]s also on turn 1. Never volunteered.
+- ICE: propose an iceReleases id from the Not yet voiced ICE line when its reveal fits: open_question on an open question, specific_question when the student asks that topic, rapport when its gate is open and the student is warm; at most one per turn.
 - Legal stage steps: hidden -> vague -> full; hidden -> untruth -> corrected. Propose exactly the stage the Next stage if asked line gives.
 - When every fact of the asked topic is already told, propose no release and no deflection; direction intent neutral (irritated after many repeats).
 - Lies: a stage change needs a release (toStage untruth or corrected); lie.action only labels it. The default is maintain: keep the stated version. Use correct (toStage corrected) only when this utterance meets the fact's caught-when, clarified-when or resolved-when condition.
@@ -47,7 +48,7 @@ Chief complaint: chest tightness when climbing stairs
 - F-rest [TP] | symptom | key | reveal specific_question | topics triggers | truth: never at rest, never at night | lay: "No, only when I'm moving. Never sitting down or at night." | keywords rest, night, sitting
 - F-breath [TP] | symptom.associated | key | reveal specific_question | topics breathing, associated_symptoms | truth: mild breathlessness together with the chest pressure | lay: "I get a bit out of puff with it, yes." | keywords breath, breathless, puff
 - F-smoking | social.smoking | risk_factor | reveal vague_then_full | topics smoking | truth: 20 cigarettes/day for 30 years (30 pack-years) | lay: "Twenty a day, for thirty years." | vague: "Now and then." | keywords smoke, cigarette, tobacco
-- F-alcohol [TP] | social.alcohol | risk_factor | reveal specific_question | topics alcohol | truth: about one bottle of wine most evenings | lay: "Okay... it's more like a bottle most evenings." | keywords drink, alcohol, wine, beer | untruth lie: stated "Just a glass at the weekend."; caught when follow_up:alcohol, rapport>=0.6; on caught embarrassed admission
+- F-alcohol [TP] | social.alcohol | risk_factor | reveal specific_question | topics alcohol | truth: about one bottle of wine most evenings | lay: "Okay... it's more like a bottle most evenings." | keywords drink, alcohol, wine, beer | untruth lie: stated "Just a glass at the weekend."; caught when follow_up:alcohol, rapport>=0.55; on caught embarrassed admission
 - F-med-bp [TP] | medication | background | reveal specific_question | topics medication | also asks_medication_list | truth: ramipril 5 mg once daily for hypertension, often forgotten | lay: "Ramipril, for the blood pressure. I forget it quite often, to be honest." | keywords medication, tablets, pills, medicine | untruth honest_error: stated "A small white pill for the blood pressure, can't remember the name."; clarified when asks_medication_list, follow_up:medication
 - F-bp-history | history | risk_factor | reveal specific_question | topics past_history | truth: hypertension diagnosed 5 years ago | lay: "They said my blood pressure was high, about five years ago." | keywords illness, conditions, history, blood pressure
 - F-family | family_history | risk_factor | reveal specific_question | topics family_history | truth: father had a myocardial infarction at 60 | lay: "My dad had a heart attack at sixty." | keywords family, father, parents, mother
@@ -81,7 +82,8 @@ P: "Now and then." (cut off)
 State before turn 4: rapport 0.42; affect anxious 0.17.
 Next stage if asked: F-radiation full; F-onset full; F-rest full; F-breath full; F-smoking full (told vague); F-alcohol untruth; F-med-bp untruth; F-bp-history full; F-family full; F-allergy full; F-headache full; F-work full.
 Already told: F-pain, I-idea (repeat question: propose no release and no deflection).
-Gates (gate rapport before this turn): F-alcohol corrected: rapport 0.42 < 0.6, not yet; I-concern: rapport 0.42 < 0.6, not yet.
+Gates (gate rapport before this turn): F-alcohol corrected: rapport 0.42 < 0.55, not yet; I-concern: rapport 0.42 < 0.6, not yet.
+Not yet voiced ICE (propose in iceReleases when its reveal fits this utterance): I-concern concern (reveal rapport, gate rapport>=0.6); I-expect expectation (reveal specific_question).
 
 Student utterance, turn 4 (a JSON string):
 <student_said>"How much do you smoke a day?"</student_said>
