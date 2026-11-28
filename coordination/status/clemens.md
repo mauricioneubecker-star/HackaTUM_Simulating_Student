@@ -1,33 +1,36 @@
 # Status — clemens
 
 - **Initials:** CM
-- **Last updated:** 2026-11-28 16:30
-- **MESSAGES read up to:** 2026-11-28 16:30
+- **Last updated:** 2026-11-28 16:58
+- **MESSAGES read up to:** 2026-11-28 16:58
 
 Only this person's Claude edits this file (`CLAUDE.md` §2).
 
 ## Now working on
 
 Stage 1 only (D-CM34); stop and assess when Stage 1 is done (D-CM35).
-- **#71 (T-CM40, demo-blocking):** with `DIRECTOR=llm` the brain proposes illegal stages, the guard blocks teaching points, and the speaker denies true facts. A subagent is fixing it (stage coercion, deflect instead of deny, no spoken labels, next stage in the brain prompt). The human chose to keep `DIRECTOR=llm` on main and fix fast.
-- **#70 (T-CM39):** text scenario runner on main (e9a9e7e). Paid rules + llm runs ($0.61) and Claude judge review are recorded (a0ef244). Left: an llm re-run after #71 (about $0.42, needs the human's yes).
-- **Done today:**
-  - PR #52 merged (#47)
-  - #64 repetition fix (8ec80fd; reopened for the remaining "wife" / "serious" tics)
-  - D-CM39 switch `DIRECTOR=llm` (b864b2f)
-  - issues #65 (MN), #66 (MN, done), #67 (LM) raised
-- **Live demo:** stack runs from worktree `cm-live` (main 5c93065, `DIRECTOR=llm` via env). Restart on current main pending.
+- **#4 S1.8 (web, taken over from LM at 16:51):** End handshake over `vip.control`, typed input on `lk.chat`, dev replay source, tutor latency bars. A subagent works on branch `t-cm5-s18` (worktree `cm-s18`, uncommitted work so far). It stopped at the 5-hour usage limit and resumes at 17:10.
+- **#67 (tutor case-file view, taken over from LM):** the data-shape design for the contract OK is pending (the subagent was stopped by the same limit).
+- **#80 (T-CM42):** `DIRECTOR=llm` stays the default (human's call). Fix: rapport clamp, rule floor for teaching points (Linda's caught lie / I-concern), schema error logging, `DEFAULT_BRAIN_TIMEOUT_MS` 2500. The acceptance re-run (about $0.48) needs the human's yes.
+- **Done today (since 15:31):**
+  - #64 (repetition; reopened for the tics)
+  - #71 (brain illegal stages: illegal_step 37 → 1)
+  - #72 (automatic spend logging)
+  - #70 (text eval runner plus 3 paid runs, $1.09, and Claude judges)
+  - D-CM39 switch, D-CM42 (logs/ tracked)
+  - `docs/build/text-eval.md`
+- **Live demo:** stack runs from `cm-live` (main cd69064, `DIRECTOR=llm`, timeout 2000 via env).
 
 ## Next steps
 
-1. Review and merge #71, then re-run the llm text set (human's yes) and post the RUNBOOK match on #71/#70.
-2. #64 follow-up (tics), restart the live demo on current main, then the latency baseline rows (#5 S1.4b) and #32 results.
-3. "Stage 1 done" in MESSAGES when the remaining Stage-1 issues are finished; then stop (D-CM35).
+1. 17:10: resume S1.8 and the #67 design, start #80.
+2. Merge each after review plus a green check; post the #67 shape for the contract OK; re-run the llm text set after #80 (human's yes).
+3. #64 tics, then "Stage 1 done" in MESSAGES (D-CM35).
 
 ## Blockers / needs from others
 
-- MN: #65 (analyzer misses) in progress.
-- LM: #67 after #4 S1.8; post the data shape for CM's contract OK.
+- MN: #65 (analyzer misses).
+- Subagent usage limit until 17:10.
 
 ## Notes for teammates
 
