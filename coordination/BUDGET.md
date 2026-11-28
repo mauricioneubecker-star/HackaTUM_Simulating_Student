@@ -32,6 +32,7 @@ date time        | who | issue | what                                   | models
 2026-11-28 12:11 | CM  | #3    | P1 first live voice test (fake engine, STT+TTS only) | gpt-4o-transcribe, gpt-4o-mini-tts | ~2×5 min    | 0.10   | (pending) | CM (yes in session)
 2026-11-28 14:26 | CM  | #3 #1 | P1 voice test (fake engine) + first real-engine voice session, Frank, RUNBOOK §4 incl. 12b (ENGINE=real SPEAKER=llm LLM_MODE=live DIRECTOR=rules) | gpt-4o-transcribe, gpt-4o-mini-tts, speaker model per .env | ~2×5 min | 0.30 (incl. the 0.10 P1 line above) | (pending) | CM (yes in session)
 2026-11-28 14:32 | CM  | #32   | RM's small probe set in the P1 session: 4 pause/interruption controls + 10 STT sentences, Frank, fake engine, default detector | gpt-4o-transcribe, gpt-4o-mini-tts | ~+5 min | 0.15 | (pending) | CM (yes in session)
+2026-11-28 14:54 | CM  | #3 #32 | ACTUALS for the 14:26 and 14:33 lines: 4 short P1 sessions (14:45-14:49, fake engine, ~3 min audio in total, 3 openers); real-engine run and probe set NOT done (postponed by CM until brain + UI are in) | gpt-4o-transcribe, gpt-4o-mini-tts | ~3 min | — | ~0.03 (est. from durations, no billing view) | CM
 ```
 
-**Spent so far: $0.00 of $30.00** (update with every line).
+**Spent so far: ~$0.03 of $30.00** (update with every line).
