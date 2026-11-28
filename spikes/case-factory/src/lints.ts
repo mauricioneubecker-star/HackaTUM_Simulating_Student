@@ -8,7 +8,7 @@ import type { MvpCaseFile } from "@vip/shared";
 import { purityLint } from "./persona/purity.js";
 import { findNumber } from "./binding/guards.js";
 import { lieGateProblems, metaDoNotAdd, spokenStance } from "./binding/lie.js";
-import { stripInvisible } from "./persona/occupation.js";
+import { FORMER_OCCUPATIONS, OCCUPATION_EN, stripInvisible } from "./persona/occupation.js";
 import type { CaseLint } from "./writer.js";
 import type { AuditFinding } from "./types.js";
 
@@ -97,6 +97,9 @@ export const lieFieldsCaseLint: CaseLint = (c) => {
   return out;
 };
 
+/** English occupation values persona-enrich@3 writes (#149); they are not German dataset terms. */
+const ENGLISH_OCCUPATIONS = new Set<string>(["retired", ...Object.values(OCCUPATION_EN), ...FORMER_OCCUPATIONS]);
+
 /** German dataset placeholders that must not appear in English case text. */
 const GERMAN_PLACEHOLDERS = ["Nicht zutreffend"];
 
@@ -117,7 +120,7 @@ export const germanLeakCaseLint: CaseLint = (c) => {
     const person = p.person as unknown as Record<string, unknown> | undefined;
     const terms = ["occupation", "jobPosition", "industry"]
       .map((k) => stripInvisible(String(person?.[k] ?? "")).trim())
-      .filter((t) => t.length >= 4 && !GERMAN_PLACEHOLDERS.includes(t));
+      .filter((t) => t.length >= 4 && !GERMAN_PLACEHOLDERS.includes(t) && !ENGLISH_OCCUPATIONS.has(t));
     const texts: [string, unknown][] = [
       ["person.biography", p.person?.biography], ["family", loose.family ?? loose.person?.family], ["hobbies", loose.hobbies ?? loose.person?.hobbies],
       ["speechStyle", loose.speechStyle ?? loose.person?.speechStyle], ["opener", p.opener], ["mood", p.mood], ["innerMonologue", p.innerMonologue],
@@ -135,7 +138,9 @@ export const germanLeakCaseLint: CaseLint = (c) => {
         if (clean.includes(t.toLowerCase())) out.push({ id: "G-german", source: "lint", severity: "warn", path: full, message: `LLM-written English text contains the German dataset value "${t}"` });
       }
     }
-    for (const k of ["occupation", "jobPosition", "industry"]) {
+    // Only `occupation` is shown to the LLM and the student as an English job; jobPosition / industry stay raw dataset
+    // metadata (like maritalStatus), so a placeholder there is not a leak.
+    for (const k of ["occupation"]) {
       const v = String(person?.[k] ?? "");
       if (INVISIBLE_RE.test(v)) out.push({ id: "G-invisible", source: "lint", severity: "warn", path: `personas[${i}].person.${k}`, message: `dataset value "${stripInvisible(v)}" contains a soft hyphen or zero-width character` });
       if (GERMAN_PLACEHOLDERS.includes(stripInvisible(v).trim())) out.push({ id: "G-german", source: "lint", severity: "warn", path: `personas[${i}].person.${k}`, message: `German placeholder "${v}" as a persona value` });

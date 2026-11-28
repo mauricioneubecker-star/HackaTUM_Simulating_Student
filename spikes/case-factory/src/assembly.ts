@@ -13,7 +13,7 @@ export const ASSEMBLY_VERSIONS = ["assembly@1", "assembly@2"] as const;
 /** One of {@link ASSEMBLY_VERSIONS}. */
 export type AssemblyVersion = (typeof ASSEMBLY_VERSIONS)[number];
 /** Default version: unchanged behaviour, so the committed cache keeps replaying until a paid regenerate is approved. */
-export const DEFAULT_ASSEMBLY_VERSION: AssemblyVersion = "assembly@1";
+export const DEFAULT_ASSEMBLY_VERSION: AssemblyVersion = "assembly@2"; // #150: default since the paid regenerate of 2026-11-28 23:10
 
 /** One author-written extra fact (numbers filled from the exposures). */
 const ExtraFactSchema = z.object({

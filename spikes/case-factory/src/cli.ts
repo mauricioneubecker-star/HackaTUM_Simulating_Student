@@ -80,7 +80,7 @@ export function parseCliArgs(argv: string[]): CliArgs {
       "budget-ledger": { type: "string", default: DEFAULT_LEDGER },
       "audit-model": { type: "string" },
       "audit-reasoning": { type: "string", default: "medium" },
-      "enrich-version": { type: "string", default: "2" },
+      "enrich-version": { type: "string", default: "3" },
       assembly: { type: "string", default: DEFAULT_ASSEMBLY_VERSION },
       help: { type: "boolean", default: false },
     },

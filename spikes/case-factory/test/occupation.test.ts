@@ -69,12 +69,14 @@ describe("persona stage with enrichVersion 3", () => {
     expect(p.occupationDe).toBe("Nicht zutreffend");
     expect(inputs).toContain("dataset-occupation-de:Nicht zutreffend");
   });
-  it("working row: English occupation; default stages keep @2 and the German value", async () => {
-    const prompts: string[] = [];
-    const p3 = await createRealStages({ enrichVersion: ENRICH_PROMPT_VERSION_V3 }).persona(ctxFor(0, [], []));
+  it("working row: English occupation by default (@3 since the paid regenerate); @2 keeps the German value", async () => {
+    const prompts3: string[] = [];
+    const p3 = await createRealStages().persona(ctxFor(0, prompts3, []));
+    expect(prompts3).toEqual([ENRICH_PROMPT_VERSION_V3]);
     expect(p3.person.occupation).toMatch(/dispatcher/);
     expect(p3.occupationDe).toBe("Warendisponent");
-    const p2 = await createRealStages().persona(ctxFor(0, prompts, []));
+    const prompts: string[] = [];
+    const p2 = await createRealStages({ enrichVersion: ENRICH_PROMPT_VERSION }).persona(ctxFor(0, prompts, []));
     expect(prompts).toEqual([ENRICH_PROMPT_VERSION]);
     expect(p2.person.occupation).toBe("Warendisponent");
     expect(p2.occupationDe).toBeUndefined();
@@ -89,7 +91,9 @@ describe("germanLeakCaseLint", () => {
     const f = germanLeakCaseLint(base());
     expect(f.map((x) => x.id)).toEqual(expect.arrayContaining(["G-invisible", "G-german"]));
     expect(f.every((x) => x.severity === "warn")).toBe(true);
-    expect(f.some((x) => x.path === "personas[0].person.jobPosition")).toBe(true);
+    expect(f.some((x) => x.path === "personas[0].person.occupation")).toBe(true);
+    // jobPosition / industry are raw dataset metadata (like maritalStatus): a placeholder there is no leak.
+    expect(f.some((x) => x.path === "personas[0].person.jobPosition")).toBe(false);
     const c = base(); c.personas[0]!.person.biography = "Retired. Nicht zutreffend, he said.";
     expect(germanLeakCaseLint(c).some((x) => x.path === "personas[0].person.biography" && /Nicht zutreffend/.test(x.message))).toBe(true);
   });
@@ -97,11 +101,11 @@ describe("germanLeakCaseLint", () => {
     expect(germanLeakCaseLint({ personas: [{ person: { biography: "He dispatched goods.", occupation: "goods dispatcher", industry: "Logistics" } }] })).toEqual([]);
     expect(defaultLints).toContain(germanLeakCaseLint);
   });
-  it("only warns on the committed cases (never errors, so they keep generating)", () => {
+  it("the committed cases (regenerated with @3) are clean; \"retired\" and the English labels are no German terms", () => {
     for (const n of ["gen-angina-stable-r0-s7.case.json", "gen-angina-stable-r2-s7.case.json"]) {
-      const f = germanLeakCaseLint(gen(n));
-      expect(f.length, n).toBeGreaterThan(0);
-      expect(f.every((x) => x.severity === "warn")).toBe(true);
+      expect(germanLeakCaseLint(gen(n)), n).toEqual([]);
     }
+    const retired = { personas: [{ person: { biography: "She is retired now.", occupation: "retired", jobPosition: "Nicht zutreffend" } }] };
+    expect(germanLeakCaseLint(retired)).toEqual([]);
   });
 });

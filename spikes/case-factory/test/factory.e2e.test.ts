@@ -65,7 +65,7 @@ describe("fake-LLM end to end", () => {
     const c = JSON.parse(text);
     expect(c.caseId).toBe("gen-angina-stable-r0-s7");
     expect(c.review).toBe("unreviewed");
-    expect(c.personas[0].person).toMatchObject({ age: 58, sex: "male", occupation: "Warendisponent" });
+    expect(c.personas[0].person).toMatchObject({ age: 58, sex: "male", occupation: expect.stringMatching(/dispatcher/) }); // persona-enrich@3 default (#149)
     // #148: row 0 seed 7 is a high-A, open persona; the lie rule gives it no lie (the fixture's lie wording is not asked for)
     expect(Object.values(c.personas[0].factOverrides ?? {}).some((o) => (o as { untruth?: unknown }).untruth)).toBe(false);
 
@@ -78,7 +78,7 @@ describe("fake-LLM end to end", () => {
     expect(readFileSync(live.lockPath, "utf8")).toBe(readFileSync(r1.lockPath, "utf8"));
     expect(JSON.parse(readFileSync(r1.lockPath, "utf8"))).not.toHaveProperty("mode");
     const lock = JSON.parse(readFileSync(r1.lockPath, "utf8"));
-    expect(lock.promptVersions).toMatchObject({ "persona-enrich": "persona-enrich@2", "behaviour-map": "behaviour-map@1", binding: "binding-draft@2", audit: "case-audit@4", "lie-rule": "lie-rule@1" });
+    expect(lock.promptVersions).toMatchObject({ "persona-enrich": "persona-enrich@3", assembly: "assembly@2", "behaviour-map": "behaviour-map@1", binding: "binding-draft@2", audit: "case-audit@4", "lie-rule": "lie-rule@1" });
     expect(lock.cacheKeys).toHaveLength(3);
     expect(lock.inputs.map((i: { id: string }) => i.id)).toEqual(expect.arrayContaining(["registry/diseases/angina-stable.module.json", "registry/diseases/angina-stable.assembly.json", "dataset-row:0", "guidelines/degam-brustschmerz.excerpts.md"]));
     expect(lock.findings.some((f: { source: string }) => f.source === "auditor")).toBe(true);
@@ -114,6 +114,7 @@ describe("fake-LLM end to end", () => {
     mod.constraints.push({ id: "C-min-age", label: "adults from sixty", ageMin: 60, strength: "hard", weightBasis: "author_judgement", reason: "test", cites: ["E02"] });
     writeFileSync(join(reg, "angina-stable.module.json"), JSON.stringify(mod));
     cpSync(join(registry, "angina-stable.assembly.json"), join(reg, "angina-stable.assembly.json"));
+    cpSync(join(registry, "angina-stable.assembly-v2.json"), join(reg, "angina-stable.assembly-v2.json")); // assembly@2 default (#150)
     const ft = fakeTransport(goodScript);
     const out = tmp();
     const err = await run(tmp(), out, "live", ft.transport, { registryDir: reg }).catch((e: unknown) => e);

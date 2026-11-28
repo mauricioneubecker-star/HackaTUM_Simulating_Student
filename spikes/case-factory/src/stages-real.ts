@@ -190,7 +190,7 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
       const firstName = drawFirstName(rowSubstream(ctx.seed, seeded.rowIndex, "firstname"), sex, seeded.row.age);
       const surname = drawSurname(rowSubstream(ctx.seed, seeded.rowIndex, "surname"));
       const fullName = `${firstName} ${surname}`;
-      const version: EnrichVersion = opts.enrichVersion ?? ENRICH_PROMPT_VERSION;
+      const version: EnrichVersion = opts.enrichVersion ?? ENRICH_PROMPT_VERSION_V3; // #149: default since the paid regenerate of 2026-11-28 23:10
       const v3 = version === ENRICH_PROMPT_VERSION_V3;
       const rowDe = stripInvisible(seeded.row.occupation).trim();
       const former = v3 && isRetired(seeded.row) ? formerOccupation(ctx.seed, seeded.rowIndex) : undefined;
