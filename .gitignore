@@ -17,8 +17,8 @@ dist/
 # OS
 .DS_Store
 
-# Turn logs (eval data, local only)
-logs/
+# Turn logs are TRACKED since D-CM42 (logs/<date>/<sessionId>.jsonl, eval reports, scenario runs, usage records).
+# Commit your session logs with your next push; never put keys in them.
 
 # Benchmark datasets (downloaded by T-CM8 scripts, never committed)
 data/

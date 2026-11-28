@@ -415,14 +415,15 @@ describe("the structural guard blocks what it checks, with its own event (f)", (
     expect(reply.plan.iceReleases).toEqual([]);
   });
 
-  it("illegal stage step (hidden → full for a fact with vague wording) → release_blocked:<id>:illegal_step", async () => {
+  it("out-of-order stage (hidden → full for a fact with vague wording) is coerced to vague (#71): stage_coerced, never the full wording", async () => {
     const { reply, heard, result } = await once(decision({ ...SCRIPT["do you smoke"], releases: [rel("F-smoking", "full", "smoke")] }));
-    expect(result.events).toContain("release_blocked:F-smoking:illegal_step");
-    expect(reply.plan.releases).toEqual([]);
+    expect(result.events).toContain("stage_coerced:F-smoking:full>vague");
+    expect(result.events).not.toContain("release_blocked:F-smoking:illegal_step");
+    expect(reply.plan.releases.map((r) => [r.id, r.toStage])).toEqual([["F-smoking", "vague"]]);
     expect(heard).not.toContain("Twenty a day");
   });
 
-  it("a lie straight to full is an illegal step", async () => {
+  it("a lie proposed straight to full is coerced to the untruth (#71), never the truth", async () => {
     const { reply, result } = await once(
       decision({
         analysis: { topics: [{ topic: "alcohol", evidence: "alcohol" }], acts: ["closed_question"] },
@@ -430,8 +431,8 @@ describe("the structural guard blocks what it checks, with its own event (f)", (
       }),
       "Do you drink alcohol?",
     );
-    expect(result.events).toContain("release_blocked:F-alcohol:illegal_step");
-    expect(reply.plan.releases).toEqual([]);
+    expect(result.events).toContain("stage_coerced:F-alcohol:full>untruth");
+    expect(reply.plan.releases.map((r) => [r.id, r.toStage])).toEqual([["F-alcohol", "untruth"]]);
   });
 
   it("a teaching point whose case trigger does not fire from the brain's topics → release_blocked:<id>:no_trigger", async () => {

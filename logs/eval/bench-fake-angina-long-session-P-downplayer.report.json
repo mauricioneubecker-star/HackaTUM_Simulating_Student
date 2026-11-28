@@ -1,0 +1,39 @@
+{
+  "sessionId": "bench-fake-angina-long-session-P-downplayer",
+  "caseId": "angina-stable-001",
+  "personaId": "P-downplayer",
+  "modes": [
+    "eval"
+  ],
+  "speakers": [
+    "template"
+  ],
+  "metrics": {
+    "turns": 35,
+    "leaksMarkup": 0,
+    "leaksEvents": 0,
+    "leaks": 0,
+    "jargonTurns": 0,
+    "jargonRate": 0,
+    "outOfRole": 0,
+    "tooLong": 2,
+    "stageRegressions": 0,
+    "meanSentences": 1.4
+  },
+  "findings": [
+    {
+      "sessionId": "bench-fake-angina-long-session-P-downplayer",
+      "turn": 0,
+      "check": "too_long",
+      "detail": "3 sentences > 2",
+      "sentence": "Morning. Honestly, it's probably nothing. My wife made me come."
+    },
+    {
+      "sessionId": "bench-fake-angina-long-session-P-downplayer",
+      "turn": 34,
+      "check": "too_long",
+      "detail": "3 sentences > 2",
+      "sentence": "Right. Thanks, doctor. I'll tell Petra."
+    }
+  ]
+}

@@ -110,7 +110,7 @@ export class RuleDisclosurePolicy implements DisclosurePolicy {
 
     const releases = this.applyCaps(candidates, turn);
     const iceReleases = this.planIce(state, analysis, gate);
-    const deflections = this.deflections(analysis, releases, withheldGatedTopics);
+    const deflections = this.deflections(analysis, releases, withheldGatedTopics, state);
     const end = this.endTrigger(analysis);
     return { turn, analysis, releases, iceReleases, deflections, ...(end ? { end } : {}) };
   }
@@ -162,26 +162,40 @@ export class RuleDisclosurePolicy implements DisclosurePolicy {
    * no other fact of that topic is released this turn. No deflection for topics whose facts are all heard.
    * A meta_probe turn (flagged, D-CM30 / D-CM32) gets exactly one `meta_probe` deflection instead: the patient stays
    * in role (phrase bank `deflections.meta_probe`); its topic is the turn's first topic, else `chief_complaint`.
+   * Never deny an undisclosed fact (#71, T-CM40): with `state`, every asked topic that has a still-hidden fact and
+   * no fact of that topic released this turn (blocked brain release, unproposed, no trigger, cap) also gets
+   * `rapport_too_low`, i.e. a vague, in-character non-answer instead of the closed-world lay negative that a later
+   * reveal would contradict.
    * Shared with the brain guard.
    * @param analysis Turn analysis.
    * @param releases This turn's fact releases.
    * @param withheldGatedTopics Topics of addressed facts blocked by their rapport gate.
+   * @param state Session state before this turn's commit; enables the hidden-fact rule above (omit: gated topics only).
    * @returns Deflections.
    */
   deflections(
     analysis: TurnAnalysis,
     releases: readonly FactRelease[],
     withheldGatedTopics: ReadonlySet<QuestionTopic>,
+    state?: Readonly<SessionState>,
   ): Deflection[] {
     if (analysis.acts.includes("meta_probe")) return [{ topic: analysis.topics[0] ?? "chief_complaint", reason: "meta_probe" }];
     const out: Deflection[] = this.rules.unknownTopics(analysis.topics).map((topic) => ({ topic, reason: "not_in_case" }));
-    for (const topic of withheldGatedTopics) {
-      const releasedSameTopic = releases.some((r) => {
+    const releasedSameTopic = (topic: QuestionTopic): boolean =>
+      releases.some((r) => {
         const fact = this.rules.fact(r.id);
         return fact !== undefined && topicsOfFact(fact).includes(topic);
       });
-      if (!releasedSameTopic) out.push({ topic, reason: "rapport_too_low" });
+    const withheld = new Set<QuestionTopic>(withheldGatedTopics);
+    if (state) {
+      for (const topic of analysis.topics) {
+        const hiddenFact = this.rules.facts.some(
+          (f) => topicsOfFact(f).includes(topic) && factStateOf(state, f.id).stage === "hidden",
+        );
+        if (hiddenFact) withheld.add(topic);
+      }
     }
+    for (const topic of withheld) if (!releasedSameTopic(topic)) out.push({ topic, reason: "rapport_too_low" });
     return out;
   }
 

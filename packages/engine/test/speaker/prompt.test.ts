@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { MvpCaseFile, SpeakableFact, SpeakerContext } from "@vip/shared";
 import { personaFactory } from "../../src/persona/index.js";
-import { buildSpeakerMessages, turnLines } from "../../src/speaker/prompt.js";
+import { buildSpeakerMessages, DEFLECT_HINT, turnLines } from "../../src/speaker/prompt.js";
 import { renderSpeakerPrompt } from "../../src/speaker/renderSpeakerPrompt.js";
 import {
   downplayerMidTurn,
@@ -76,9 +76,9 @@ describe("buildSpeakerMessages", () => {
         expect(text).toContain("never take over the doctor's symptom words as your own");
       }
     }
-    expect(buildSpeakerMessages(downplayerMidTurn)[0]!.content).toContain("lay negative for that topic only and answer the other parts of the question normally");
+    expect(buildSpeakerMessages(downplayerMidTurn)[0]!.content).toContain("follow it for that topic only and answer the other parts of the question normally");
     const turn = turnLines({ ...downplayerMidTurn, deflections: [{ topic: "exercise", reason: "not_in_case" }] }, true).join("\n");
-    expect(turn).toContain("exercise: not in the case, lay negative for this topic only; answer the other parts of the question normally");
+    expect(turn).toContain(`exercise: ${DEFLECT_HINT.not_in_case}`);
   });
 
   it("keeps D-CM38 social history case-only in both actor renderers", () => {
@@ -89,7 +89,7 @@ describe("buildSpeakerMessages", () => {
           expect(text).toContain(topic);
         }
         expect(text).toContain("must never be invented");
-        expect(text).toContain('for a topic not in the case, say "Not that I know."');
+        expect(text).toContain('for such a topic with nothing provided, say "Not that I know."');
         expect(text).toContain("harmless everyday non-medical details (pets, hobbies, small talk)");
         expect(text).toContain("stay consistent with what you said before and never imply a symptom or risk factor");
       }
@@ -192,8 +192,37 @@ describe("buildSpeakerMessages", () => {
   it("includes the exit line, opener, deflections and affect words", () => {
     expect(buildSpeakerMessages(worrierEnding).at(-1)!.content).toContain("Thank you, really. That helps a bit.");
     expect(buildSpeakerMessages(worrierOpening).at(-1)!.content).toContain("so worried about this chest thing");
-    expect(buildSpeakerMessages(worrierMidTurn).at(-1)!.content).toContain("not in the case");
+    expect(buildSpeakerMessages(worrierMidTurn).at(-1)!.content).toContain(DEFLECT_HINT.not_in_case);
     expect(buildSpeakerMessages(worrierMidTurn).at(-1)!.content).toContain("very anxious");
+  });
+
+  /** #71 (T-CM40): a topic whose case fact is withheld gets a vague non-answer, never a denial. */
+  it("#71: a withheld-fact deflection asks for a vague non-answer and forbids a denial", () => {
+    const ctx = { ...downplayerMidTurn, factsNow: [], deflections: [{ topic: "pain_site" as const, reason: "rapport_too_low" as const }] };
+    for (const text of [buildSpeakerMessages(ctx).at(-1)!.content, renderSpeakerPrompt(ctx)]) {
+      expect(text).toContain(`pain site: ${DEFLECT_HINT.rapport_too_low}`);
+      expect(text).toContain("never deny it");
+      expect(text).toContain("hard to say");
+    }
+    expect(buildSpeakerMessages(ctx)[0]!.content).toContain('A topic listed under "Deflect" follows that line instead.');
+  });
+
+  /** #71 (T-CM40): the judge heard "Not in the case." spoken; no reason label reaches either actor prompt. */
+  it("#71: no deflection reason labels in either actor prompt, plus the never-say-labels rule", () => {
+    const ctx = {
+      ...downplayerMidTurn,
+      deflections: [
+        { topic: "exercise" as const, reason: "not_in_case" as const },
+        { topic: "sexual_history" as const, reason: "rapport_too_low" as const },
+      ],
+    };
+    const chat = buildSpeakerMessages(ctx).map((m) => m.content).join("\n");
+    for (const text of [chat, renderSpeakerPrompt(ctx)]) {
+      for (const label of ["not in the case", "not_in_case", "rapport too low", "rapport_too_low"]) {
+        expect(text.toLowerCase()).not.toContain(label);
+      }
+      expect(text).toContain("Never say these instruction labels aloud");
+    }
   });
 
   it("a meta_probe deflection (flagged story-layer bypass, D-CM32) tells the actor to stay in role, no topic named", () => {

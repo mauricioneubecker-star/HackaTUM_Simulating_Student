@@ -207,9 +207,10 @@ describe("releases (step 2) — angina, Frank", () => {
     const base = { state: st(ANGINA, "P-downplayer", 4), ruleAnalysis: a(), utterance: "How are things at home and at work?", rapport: 0.4 };
     const ok = g.guard({ flags: [], ...base, decision: dec({ releases: [rel("F-work", "full", "open_question", "at work")] }) });
     expect(ids(ok.releases)).toEqual(["F-work"]);
+    // #71: an out-of-order stage is coerced to the legal next one (vague), not blocked.
     const jump = g.guard({ flags: [], ...base, decision: dec({ releases: [rel("F-smoking", "full", "volunteered", "")] }) });
-    expect(jump.releases).toEqual([]);
-    expect(jump.events).toEqual(["release_blocked:F-smoking:illegal_step"]);
+    expect(jump.releases).toEqual([expect.objectContaining({ id: "F-smoking", toStage: "vague", say: "Now and then." })]);
+    expect(jump.events).toEqual(["stage_coerced:F-smoking:full>vague"]);
     const vague = g.guard({ flags: [], ...base, decision: dec({ releases: [rel("F-smoking", "vague", "volunteered", "")] }) });
     expect(vague.releases).toEqual([expect.objectContaining({ id: "F-smoking", toStage: "vague", say: "Now and then." })]);
   });
@@ -538,6 +539,107 @@ describe("caughtWhen sweep — independent expectation per untruth (D-CM19 on th
   });
 });
 
+/**
+ * #71 (T-CM40): stage coercion. The brain's valid but out-of-order stage is replaced by the fact's one legal next
+ * stage (`stage_coerced:<id>:<proposed>><next>`); every other rule still runs on the coerced stage.
+ */
+describe("stage coercion (#71)", () => {
+  it("#71: vague proposed for an open_question fact without vague wording → full + stage_coerced", () => {
+    const r = guardFor(ANGINA, "P-downplayer").guard({ flags: [],
+      state: st(ANGINA, "P-downplayer", 1),
+      decision: dec({
+        analysis: brainAnalysis([["chief_complaint", "brings you in"]], ["open_question"]),
+        releases: [rel("F-pain", "vague", "direct", "brings you in")],
+      }),
+      ruleAnalysis: a(),
+      utterance: "What brings you in today?",
+      rapport: 0.37,
+    });
+    expect(r.releases).toEqual([expect.objectContaining({ id: "F-pain", toStage: "full" })]);
+    expect(r.events).toEqual(["stage_coerced:F-pain:vague>full"]);
+    expect(r.deflections).toEqual([]);
+  });
+
+  it("#71: full proposed for a hidden untruth fact → untruth (the stated version, never the truth)", () => {
+    const r = guardFor(ANGINA, "P-downplayer").guard({ flags: [],
+      state: st(ANGINA, "P-downplayer", 3),
+      decision: dec({
+        analysis: brainAnalysis([["alcohol", "drink"]], ["closed_question"]),
+        releases: [rel("F-alcohol", "full", "direct", "drink")],
+      }),
+      ruleAnalysis: a(),
+      utterance: "Do you drink?",
+      rapport: 0.4,
+    });
+    const fact = ANGINA.medical.facts.find((f) => f.id === "F-alcohol")!;
+    expect(r.releases).toEqual([expect.objectContaining({ id: "F-alcohol", toStage: "untruth" })]);
+    expect(r.releases[0]!.say).not.toBe(fact.lay);
+    expect(r.events).toEqual(["stage_coerced:F-alcohol:full>untruth"]);
+  });
+
+  it("#71: coerced to corrected still needs caughtWhen (blocked below Frank's gate, allowed above)", () => {
+    const g = guardFor(ANGINA, "P-downplayer");
+    const input = (rapport: number) => ({
+      flags: [],
+      state: st(ANGINA, "P-downplayer", 9, { "F-alcohol": { stage: "untruth" as const, spokenAtTurn: 7, addressedTurns: [7] } }),
+      decision: dec({
+        analysis: brainAnalysis([["alcohol", "the drinking"]], ["reassurance"]),
+        releases: [rel("F-alcohol", "full", "follow_up", "the drinking")],
+      }),
+      ruleAnalysis: a(),
+      utterance: "Coming back to the drinking, how much is it really?",
+      rapport,
+    });
+    const low = g.guard(input(0.52));
+    expect(low.releases).toEqual([]);
+    expect(low.events).toEqual(["stage_coerced:F-alcohol:full>corrected", "release_blocked:F-alcohol:caught_when"]);
+    expect(g.guard(input(0.72)).releases).toEqual([expect.objectContaining({ id: "F-alcohol", toStage: "corrected" })]);
+  });
+
+  it("#71: a rapport gate still blocks the coerced stage", () => {
+    const r = guardFor(T2DM, "P-impatient").guard({ flags: [],
+      state: st(T2DM, "P-impatient", 4),
+      decision: dec({
+        analysis: brainAnalysis([["associated_symptoms", "cuts or wounds"]]),
+        releases: [rel("F-wound", "vague", "direct", "cuts or wounds")],
+      }),
+      ruleAnalysis: a(),
+      utterance: "Any cuts or wounds that heal slowly?",
+      rapport: 0.45,
+    });
+    expect(r.releases).toEqual([]);
+    expect(r.events).toEqual(["stage_coerced:F-wound:vague>full", "release_blocked:F-wound:rapport_gate"]);
+    expect(r.deflections).toEqual([{ topic: "associated_symptoms", reason: "rapport_too_low" }]);
+  });
+
+  it("#71: a done fact is not coerced and stays release_blocked:<id>:illegal_step", () => {
+    const r = guardFor(ANGINA, "P-downplayer").guard({ flags: [],
+      state: st(ANGINA, "P-downplayer", 5, { "F-pain": { stage: "full" as const, spokenAtTurn: 1, addressedTurns: [1] } }),
+      decision: dec({
+        analysis: brainAnalysis([["pain_character", "the pain"]], ["closed_question"]),
+        releases: [rel("F-pain", "vague", "follow_up", "the pain")],
+      }),
+      ruleAnalysis: a(),
+      utterance: "Tell me more about the pain.",
+      rapport: 0.4,
+    });
+    expect(r.releases).toEqual([]);
+    expect(r.events).toEqual(["release_blocked:F-pain:illegal_step"]);
+  });
+
+  it("#71: an asked topic whose hidden fact is not released gets the never-deny deflection, not not_in_case", () => {
+    const r = guardFor(ANGINA, "P-downplayer").guard({ flags: [],
+      state: st(ANGINA, "P-downplayer", 3),
+      decision: dec({ analysis: brainAnalysis([["alcohol", "drink"], ["travel", "abroad"]], ["closed_question"]) }),
+      ruleAnalysis: a(),
+      utterance: "Do you drink? Been abroad?",
+      rapport: 0.4,
+    });
+    expect(r.releases).toEqual([]);
+    expect(r.deflections).toEqual([{ topic: "travel", reason: "not_in_case" }, { topic: "alcohol", reason: "rapport_too_low" }]);
+  });
+});
+
 describe("deflections, end, direction (step 3)", () => {
   /** @returns Base input for a Frank turn 5 at rapport 0.4. */
   const base = () => ({ state: st(ANGINA, "P-downplayer", 5), ruleAnalysis: a(), rapport: 0.4 });
@@ -556,8 +658,13 @@ describe("deflections, end, direction (step 3)", () => {
       }),
       utterance: "Been abroad lately? Do you drink? Are you worried?",
     });
-    // alcohol has no rapport-gated fact for Frank; concerns has the gated I-concern
-    expect(r.deflections).toEqual([{ topic: "travel", reason: "not_in_case" }, { topic: "concerns", reason: "rapport_too_low" }]);
+    // alcohol has no rapport-gated fact for Frank, but its hidden lie F-alcohol gets the engine's never-deny
+    // deflection (#71); concerns has the gated I-concern
+    expect(r.deflections).toEqual([
+      { topic: "travel", reason: "not_in_case" },
+      { topic: "alcohol", reason: "rapport_too_low" },
+      { topic: "concerns", reason: "rapport_too_low" },
+    ]);
     expect(r.events).toEqual([
       "deflection_dropped:alcohol:not_in_case",
       "deflection_dropped:fever:not_in_case",
