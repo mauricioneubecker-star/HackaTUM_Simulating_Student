@@ -1,7 +1,7 @@
 /** Cascade pipeline (B): STT, engine (via Encounter), per-reply TTS. */
 import { voice } from "@livekit/agents";
-import * as openai from "@livekit/agents-plugin-openai";
 import { LatencyTracker } from "../../latency.js";
+import { placeholderLlm } from "../../providers/index.js";
 import { makeTurnDetector, timingToTurnHandling } from "../../turnHandling.js";
 import type { PipelineContext, VoicePipelineImpl } from "../types.js";
 import { PatientAgent } from "./PatientAgent.js";
@@ -71,8 +71,8 @@ export const cascadePipeline: VoicePipelineImpl = {
     const session = new voice.AgentSession({
       vad: ctx.vad,
       stt: providers.stt(),
-      // Never called (llmNode is overridden) but required by LiveKit; not gpt-4.1-mini (D-CM17).
-      llm: new openai.LLM({ model: "gpt-4o-mini", apiKey: env.OPENAI_API_KEY ?? "unused-placeholder" }),
+      // Never called (llmNode is overridden) but required by LiveKit (providers/openai.ts).
+      llm: placeholderLlm(env),
       tts: providers.tts.forReply({ tts: { voice: v.ttsVoice, instructions: v.baseInstructions, speed: v.speed } }, v),
       turnHandling: { ...timingToTurnHandling(profile.timing, env), turnDetection: makeTurnDetector(env) },
     });

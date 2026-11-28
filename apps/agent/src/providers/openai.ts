@@ -61,3 +61,14 @@ export function openaiTts(env: Record<string, string | undefined>, model: string
 export function openaiStt(env: Record<string, string | undefined>, model: string): SttFactory {
   return () => new openai.STT({ model, apiKey: env.OPENAI_API_KEY });
 }
+
+/**
+ * Placeholder LLM for `AgentSession`: LiveKit requires one, but `PatientAgent.llmNode` is overridden and never
+ * calls it (the engine produces the words). Kept here so `@livekit/agents-plugin-openai` stays inside providers/
+ * (D-CM13). Not gpt-4.1-mini (D-CM17: shut down Jan 2027).
+ * @param env Environment (`OPENAI_API_KEY`; a dummy is fine since it is never called).
+ * @returns An OpenAI LLM instance that is never used.
+ */
+export function openaiPlaceholderLlm(env: Record<string, string | undefined>): openai.LLM {
+  return new openai.LLM({ model: "gpt-4o-mini", apiKey: env.OPENAI_API_KEY ?? "unused-placeholder" });
+}

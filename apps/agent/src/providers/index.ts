@@ -1,7 +1,9 @@
-import { openaiStt, openaiTts } from "./openai.js";
+import { openaiPlaceholderLlm, openaiStt, openaiTts } from "./openai.js";
 import type { SttFactory, TtsAdapter } from "./types.js";
 
 export type { SttFactory, TtsAdapter } from "./types.js";
+/** Never-called LLM that LiveKit's AgentSession requires (see openaiPlaceholderLlm). */
+export const placeholderLlm = openaiPlaceholderLlm;
 
 type Env = Record<string, string | undefined>;
 
