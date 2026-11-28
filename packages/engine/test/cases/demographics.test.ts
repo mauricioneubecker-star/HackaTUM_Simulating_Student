@@ -77,7 +77,7 @@ describe("brain prompt demographics line (#101)", () => {
 
   it("maps German dataset values to one short English line", () => {
     const line = demographicsLine(ANGINA.personas[0]!.person)!;
-    expect(line).toBe("Life context: married, couple with children at home, owns home, technical college diploma, working, employee, North Rhine-Westphalia.");
+    expect(line).toBe("Life context: married, couple with children, owns home, technical college diploma, working, employee, North Rhine-Westphalia.");
     expect(prefix()).toContain(line);
   });
 

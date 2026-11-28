@@ -45,9 +45,9 @@ import {
 /**
  * Upper bound for the system prefix of any shipped case (tested); keeps the per-turn input small. 10 000 until #91,
  * whose closed-world / gate index and rules took the largest prefix (angina worrier) to ~10 100 characters (~2.5k
- * tokens; the prefix is byte-stable, so the provider caches it).
+ * tokens; the prefix is byte-stable, so the provider caches it). 10 700 since the demographics line and bias rules (#101).
  */
-export const BRAIN_PREFIX_MAX_CHARS = 10_500;
+export const BRAIN_PREFIX_MAX_CHARS = 10_700;
 
 /**
  * Keys of a BrainDecision in the order the model writes them (matches BrainDecisionSchema). `appraisal` and `reason`
@@ -141,8 +141,8 @@ export function topicIndexLines(rules: ReleaseRules): string[] {
  * the case only, and the "Life context" line is understanding, never a fact to release. Exported for tests.
  */
 export const BRAIN_BIAS_RULES: readonly string[] = [
-  "- Fairness: honesty, lying, disclosure, cooperativeness, rapport changes and pain behaviour follow only the persona's behaviour fields and the case, never age, sex, origin, education, job, household or region.",
-  "- A Life context line is background for understanding social-history questions only; it is not a fact to release and never changes disclosure, rapport or personality.",
+  "- Honesty, lying, disclosure, cooperativeness, rapport changes and pain behaviour follow only the persona's behaviour fields and the case, never age, sex, origin, education, job or region.",
+  "- Life context is background for social-history questions only: not a fact to release, no effect on disclosure, rapport or personality.",
 ];
 
 const RULE_LINES = [

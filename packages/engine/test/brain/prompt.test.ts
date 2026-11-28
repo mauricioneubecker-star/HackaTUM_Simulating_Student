@@ -168,7 +168,7 @@ describe("buildBrainMessages: stable prefix", () => {
   });
 
   it(`stays within ${BRAIN_PREFIX_MAX_CHARS} characters for every case and persona`, () => {
-    expect(BRAIN_PREFIX_MAX_CHARS).toBe(10_500);
+    expect(BRAIN_PREFIX_MAX_CHARS).toBe(10_700);
     for (const c of CASES) {
       for (const p of c.personas) expect(prefixOf(c, p.id).length).toBeLessThanOrEqual(BRAIN_PREFIX_MAX_CHARS);
     }

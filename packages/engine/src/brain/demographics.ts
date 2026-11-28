@@ -24,8 +24,8 @@ const MARITAL: Record<MaritalStatus, Label> = {
 };
 
 const HOUSEHOLD: Record<HouseholdType, Label> = {
-  "Paare mit Kind(ern)": "couple with children at home",
-  "Paare ohne Kind(er)": "couple without children at home",
+  "Paare mit Kind(ern)": "couple with children",
+  "Paare ohne Kind(er)": "couple without children",
   "Einpersonenhaushalte (Singlehaushalte)": "lives alone",
   "Alleinerziehende Elternteile": "single parent",
   "Mehrpersonenhaushalte ohne Kernfamilie": "shared household",
@@ -98,7 +98,7 @@ function label<K extends string>(table: Record<K, Label>, value: K | undefined):
 /**
  * The one-line English life-context summary of a person for the brain prompt.
  * @param person The persona's person block.
- * @returns E.g. `Life context: married, couple with children at home, owns home, technical college diploma, working, employee, Thuringia.`; `undefined` if no demographic field yields a label.
+ * @returns E.g. `Life context: married, couple with children, owns home, technical college diploma, working, employee, Thuringia.`; `undefined` if no demographic field yields a label.
  */
 export function demographicsLine(person: MvpPerson): string | undefined {
   const parts = [
