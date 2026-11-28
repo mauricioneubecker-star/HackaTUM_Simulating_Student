@@ -34,3 +34,6 @@ playwright-report/
 # #105 dry runs of scripts/slowbrain-run.ts (free, notional cost)
 logs/scenarios/dry-*
 logs/slowbrain-runs/ledger.dry.jsonl
+
+# Case factory spend ledger: per-machine state of live runs (BUDGET.md is the team ledger). The replay cache files next to it stay committed (#168).
+spikes/case-factory/cache/spend.json

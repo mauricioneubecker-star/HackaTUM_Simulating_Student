@@ -92,7 +92,7 @@ so a stuck repair loop costs nothing extra.
 `--live` needs an explicit yes (global rule; see `coordination/BUDGET.md`). Before every live call the guard computes spent + worst-case
 estimate (input chars/3, a conservative estimate; output at max tokens). **`--max-usd` (default 1.5) is per process**: a second process
 starts again at 0. Spend across processes accumulates in `--budget-ledger <file>` (default `spikes/case-factory/cache/spend.json`,
-committed) and is checked against `--max-usd-total` if given (`BudgetExceededError`, before the call). Usage is logged via the
+local, gitignored: a per-machine counter, the team ledger is `coordination/BUDGET.md`; new `cache/<key>.json` files of a live run ARE committed, tests replay from them) and is checked against `--max-usd-total` if given (`BudgetExceededError`, before the call). Usage is logged via the
 engine's usage recorder (`VIP_WHO`, `VIP_ISSUE`). A model without an entry in `packages/shared/src/pricing.ts` is refused (only
 `gpt-5.4-mini` and `gpt-4.1-mini` are priced; add the price before using a stronger `--audit-model`). Tests use a fake transport only.
 A paid answer that does not parse is stored raw in `cache/failures/<key>.json` and never paid twice; replaying it re-raises the parse error.

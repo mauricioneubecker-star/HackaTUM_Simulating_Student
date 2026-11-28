@@ -8,7 +8,7 @@
  *
  * Default is replay (free, cache only). `--live` is paid: it needs CM's yes and a BUDGET line first.
  * `--max-usd` caps the spend of THIS PROCESS only. Spend across processes accumulates in the ledger file
- * (`--budget-ledger`, default `spikes/case-factory/cache/spend.json`, committed) and is capped by `--max-usd-total` if given.
+ * (`--budget-ledger`, default `spikes/case-factory/cache/spend.json`, local and gitignored) and is capped by `--max-usd-total` if given.
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -62,7 +62,7 @@ export interface ReportArgs {
   json: boolean;
 }
 
-/** Default spend ledger (committed, so the total survives across sessions). */
+/** Default spend ledger (local per-machine counter, gitignored; the team ledger is coordination/BUDGET.md). */
 export const DEFAULT_LEDGER = join(import.meta.dirname, "..", "cache", "spend.json");
 
 /** Usage text (also printed on `--help`). */
