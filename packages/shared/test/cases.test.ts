@@ -48,6 +48,13 @@ describe("test cases in cases/", () => {
       }
     });
 
+    it("rule 1 (D-CM19): ICE ids are unique per persona", () => {
+      for (const p of c.personas) {
+        const ids = p.ice.map((i) => i.id);
+        expect(new Set(ids).size, p.id).toBe(ids.length);
+      }
+    });
+
     it("rule 2: factOverrides point to existing facts", () => {
       const factIds = new Set(m.facts.map((f) => f.id));
       for (const p of c.personas) for (const k of Object.keys(p.factOverrides ?? {})) expect(factIds).toContain(k);
@@ -80,15 +87,24 @@ describe("test cases in cases/", () => {
     });
 
     // D-CM18 regression: rule 8 applies to teaching points only (key, untruth, rapport>= gate).
-    it("rule 8: every teaching-point fact needing a question is reachable via a topic trigger", () => {
-      for (const f of m.facts) {
-        const gated = (f.triggers ?? []).some((t) => t.startsWith("rapport>="));
-        const teaching = f.relevance === "key" || !!f.untruth || gated;
-        if (!teaching) continue;
-        if (f.reveal === "spontaneous" || f.reveal === "open_question") continue;
-        const topical = (f.triggers ?? []).filter((t) => /^(specific_question|follow_up):/.test(t));
-        expect(topical.length, f.id).toBeGreaterThan(0);
-      }
+    // D-CM19: checked after persona factOverrides; `reveal` is required for teaching points only.
+    for (const p of c.personas) {
+      it(`rule 8 (${p.id}): every teaching-point fact (after overrides) has a reveal and, if it needs a question, a topic trigger`, () => {
+        for (const base of m.facts) {
+          const f = { ...base, ...(p.factOverrides?.[base.id] ?? {}) };
+          const gated = (f.triggers ?? []).some((t) => t.startsWith("rapport>="));
+          const teaching = f.relevance === "key" || !!f.untruth || gated;
+          if (!teaching) continue;
+          expect(f.reveal, `${f.id} reveal`).toBeTruthy();
+          if (f.reveal === "spontaneous" || f.reveal === "open_question") continue;
+          const topical = (f.triggers ?? []).filter((t) => /^(specific_question|follow_up):/.test(t));
+          expect(topical.length, f.id).toBeGreaterThan(0);
+        }
+      });
+    }
+
+    it("D-CM19: persona.never is deprecated; cases keep case-specific items in rules.never", () => {
+      for (const p of c.personas) expect(p.never ?? [], p.id).toEqual([]);
     });
   });
 });

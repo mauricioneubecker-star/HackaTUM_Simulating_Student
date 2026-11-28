@@ -708,6 +708,7 @@
       "mayTrigger": [
         "F-pain",
         "F-breath",
+        "F-headache",
         "I-idea",
         "I-expect"
       ],

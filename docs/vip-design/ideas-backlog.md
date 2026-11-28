@@ -268,3 +268,12 @@ Difficulty levels are presets across these axes.
 - **Q8** Voice stack: cloud APIs or local models (4090 / H100)?
 - **Q9** Team: size and skills (audio, backend, frontend, medical)?
 - **Q10** Demo case: stable angina from the slides, or another?
+
+### Improvement vector: case-format cleanups (later, from the D-CM19 review, 2026-11-28)
+
+- Rename ICE `unlock` → `triggers` (same name as for facts).
+- Split `keywords` into question words vs. answer words (lint and keyword mock patient use different lists).
+- New topics: vision, feet/skin, confusion (today folded into `associated_symptoms`).
+- Derive `disclosurePolicy` / `verbosity` defaults from `style` (fewer required behaviour fields).
+- Lint: W1 extended to `biography`; new W5 for keywords shared between facts or too generic ("work", "chest", "history").
+- Make `chiefComplaint`, `referencePathRef`, `exam`, `diagnostics` optional (a case without exam / labs).

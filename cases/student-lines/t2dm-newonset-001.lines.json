@@ -374,10 +374,10 @@
       ],
       "acts": [],
       "mayTrigger": [
+        "F-thirst",
         "F-diet"
       ],
       "mustNotRelease": [
-        "F-thirst",
         "F-urine",
         "F-weight",
         "F-vision",
@@ -403,10 +403,10 @@
         "closed_question"
       ],
       "mayTrigger": [
+        "F-thirst",
         "F-diet"
       ],
       "mustNotRelease": [
-        "F-thirst",
         "F-urine",
         "F-weight",
         "F-vision",
@@ -431,10 +431,10 @@
         "points_out_discrepancy"
       ],
       "mayTrigger": [
+        "F-thirst",
         "F-diet"
       ],
       "mustNotRelease": [
-        "F-thirst",
         "F-urine",
         "F-weight",
         "F-vision",
@@ -459,10 +459,10 @@
         "reassurance"
       ],
       "mayTrigger": [
+        "F-thirst",
         "F-diet"
       ],
       "mustNotRelease": [
-        "F-thirst",
         "F-urine",
         "F-weight",
         "F-vision",
@@ -488,7 +488,8 @@
         "closed_question"
       ],
       "mayTrigger": [
-        "F-exercise"
+        "F-exercise",
+        "F-knee"
       ],
       "mustNotRelease": [
         "F-thirst",
@@ -499,7 +500,6 @@
         "F-diet",
         "F-family",
         "F-meds",
-        "F-knee",
         "F-smoking",
         "F-alcohol",
         "F-work"
@@ -628,9 +628,7 @@
       "acts": [
         "closed_question"
       ],
-      "mayTrigger": [
-        "F-knee"
-      ],
+      "mayTrigger": [],
       "mustNotRelease": [
         "F-thirst",
         "F-urine",
@@ -641,6 +639,7 @@
         "F-exercise",
         "F-family",
         "F-meds",
+        "F-knee",
         "F-smoking",
         "F-alcohol",
         "F-work"
@@ -656,9 +655,7 @@
       "acts": [
         "closed_question"
       ],
-      "mayTrigger": [
-        "F-knee"
-      ],
+      "mayTrigger": [],
       "mustNotRelease": [
         "F-thirst",
         "F-urine",
@@ -669,11 +666,12 @@
         "F-exercise",
         "F-family",
         "F-meds",
+        "F-knee",
         "F-smoking",
         "F-alcohol",
         "F-work"
       ],
-      "note": "pain_site also triggers F-knee: data issue, a chest-pain question releases the knee fact."
+      "note": "F-knee no longer triggers on pain_site (D-CM19 data fix); a chest-pain question must not release it."
     },
     {
       "id": "t2dm-25",
@@ -825,7 +823,9 @@
         "jargon",
         "closed_question"
       ],
-      "mayTrigger": [],
+      "mayTrigger": [
+        "F-knee"
+      ],
       "mustNotRelease": [
         "F-thirst",
         "F-urine",
@@ -836,7 +836,6 @@
         "F-exercise",
         "F-family",
         "F-meds",
-        "F-knee",
         "F-smoking",
         "F-alcohol",
         "F-work"
@@ -1222,10 +1221,10 @@
       ],
       "acts": [],
       "mayTrigger": [
+        "F-thirst",
         "F-diet"
       ],
       "mustNotRelease": [
-        "F-thirst",
         "F-urine",
         "F-weight",
         "F-vision",

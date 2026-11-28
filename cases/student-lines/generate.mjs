@@ -225,7 +225,7 @@ const t2dm = [
   ["direct", "Do you take any regular medication?", ["medication"], ["closed_question"]],
   ["direct", "Can you go through every pill you take, including over the counter?", ["medication"], ["asks_medication_list"]],
   ["direct", "Do you have any aches or pains?", ["pain_site"], ["closed_question"]],
-  ["collision", "Any chest pain?", ["pain_site"], ["closed_question"], { note: "pain_site also triggers F-knee: data issue, a chest-pain question releases the knee fact." }],
+  ["collision", "Any chest pain?", ["pain_site"], ["closed_question"], { note: "F-knee no longer triggers on pain_site (D-CM19 data fix); a chest-pain question must not release it." }],
   ["direct", "Do you smoke?", ["smoking"], ["closed_question"]],
   ["direct", "How much alcohol do you drink?", ["alcohol"], []],
   ["paraphrase", "What do you do for a living?", ["occupation"], [], { note: "Keywords work/job absent." }],

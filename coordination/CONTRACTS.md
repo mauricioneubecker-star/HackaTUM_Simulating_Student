@@ -21,7 +21,7 @@ Build plan using these contracts: [`docs/build/README.md`](../docs/build/README.
 
 ## §1 Case schema
 
-- **Version:** 0.2.2 · **Status:** DRAFT · **Owner:** CM (clemens)
+- **Version:** 0.2.3 · **Status:** DRAFT · **Owner:** CM (clemens)
 - **Types (normative):** [`packages/shared/src/case.ts`](../packages/shared/src/case.ts) · **Test cases:** [`cases/*.case.json`](../cases/) (3 cases × 2 personas, unreviewed) · **Example:** [`docs/vip-design/examples/angina-001.case.json`](../docs/vip-design/examples/angina-001.case.json)
 - Format: JSON files, camelCase keys. Runtime validation: Zod schema in `packages/engine/src/cases/` (T-CM2; OD-7 still to confirm).
 - Background and rationale: [`docs/vip-design/requirements.md`](../docs/vip-design/requirements.md), [`ideas-backlog.md`](../docs/vip-design/ideas-backlog.md), [research summary](../docs/vip-design/research/README.md).
@@ -60,7 +60,7 @@ CaseFile
 **General rules live in the Speaker prompt template, not in each case:** lay language, short answers, closed world for medical content ("Not that I've noticed"), may improvise only non-medical details and keep them consistent, never the clinician role, never say it's an AI, no dialect or accent markers.
 
 **Validation rules (any implementation must enforce):**
-1. IDs unique across conditions, facts, ice, exam; prefixes `D-`, `F-`, `I-`, `X-`, `P-`.
+1. IDs unique across conditions, facts and exam, and ICE ids unique **per persona** (D-CM19; the same `I-idea` may repeat across personas); prefixes `D-`, `F-`, `I-`, `X-`, `P-`.
 2. `fact.condition`, `exam.painFact` and `factOverrides` keys point to existing IDs.
 3. Exactly one condition with role `presenting` or `symptom_only`.
 4. `reveal = "vague_then_full"` requires `vague`.
@@ -68,6 +68,8 @@ CaseFile
 6. OCEAN T-scores 20–80; units 0–1.
 7. Claude-drafted cases have `review: "unreviewed"`.
 8. Every **teaching-point** fact (D-CM18: `relevance === "key"`, or an `untruth`, or a `rapport>=x` trigger, after persona `factOverrides`) whose `reveal` is not `spontaneous` or `open_question` has at least one `specific_question:<t>` or `follow_up:<t>` trigger (otherwise it can never be released). *(Before D-CM18 it applied to every fact; kept.)* Other facts without such a trigger → lint warning (W4), they are brain-decided in `DIRECTOR=llm`.
+
+**Release clarifications (D-CM19):** (1) `reveal` is **optional** for non-teaching facts (still required for teaching points); the rules-only fallback derives it from `disclosurePolicy`: `open` → `open_question`, `guarded` / `minimising` / `concealing` → `specific_question` (never volunteered); the guard enforces legal stage steps for all facts. (2) A spontaneous teaching point (e.g. t2dm `F-fatigue`) may be `volunteered` on turns 0–1. (3) ICE gated by `reveal: "rapport"` or `rapport>=x` are teaching points; other ICE items: the brain decides. (4) `rapport>=x` is always a gate, also inside `untruth.caughtWhen` (gates the other conditions, never fires alone). (5) Non-topic acts in `caughtWhen` (e.g. `empathy_statement`) count only if the fact's topic was raised this turn or the previous one. (6) `relevance: "key"` = must-elicit (diagnosis, severity, safety). (7) `persona.never` deprecated (kept, optional): global rules live in the Speaker prompt template (T-CM3), case-specific ones in `rules.never`. (8) Rule 8 is checked after persona `factOverrides`.
 
 **Release rules note (D-CM18):** teaching points are hard case rules (`reveal` kind vs the brain's `addressedBy`, gates, `caughtWhen`, steps, caps, never `volunteered`); `reveal` / `triggers` of all other facts are hints for the brain and the rules-only fallback (defaults by persona `disclosurePolicy`).
 
@@ -91,7 +93,7 @@ CaseFile
 
 **Breaking changes from 0.1:** snake_case → camelCase · `id` → `caseId` · `door_note` → `medical.scenario.doorNote` · `patient` + `persona` → `personas[]` (`person`, `personality`) · `opening_line` → `persona.opener` · `facts[].importance` → `relevance` · `facts[].trigger` (free text) → `triggers` (typed) · `unknown_policy` → Speaker prompt template · `learning_objectives` → `medical.scenario.learningObjectives`. Kept: `review`, `truth`, `lay`, `vague`, `reveal` values, `keywords`, `pertinentNegatives`.
 
-**Changelog:** 0.1 — first draft. 0.2 — medical/persona split, levels, typed triggers, scripted untruths, ICE, exam, diagnostics, SpeakerContext, validation rules (CM, T-S3). 0.2.1 (non-breaking) — types moved to `packages/shared/src/case.ts`; release rules; validation rule 8 + lint warnings; `SpeakerContext` moved to `runtime.ts` v0.3; fixed links (CM, T-CM1). 0.2.2 (additive) — `Trigger` gains `"closing"`; all 6 personas' `endTriggers` changed from `summary` to `closing` (case data, CM, plan revision 2026-11-28).
+**Changelog:** 0.1 — first draft. 0.2 — medical/persona split, levels, typed triggers, scripted untruths, ICE, exam, diagnostics, SpeakerContext, validation rules (CM, T-S3). 0.2.1 (non-breaking) — types moved to `packages/shared/src/case.ts`; release rules; validation rule 8 + lint warnings; `SpeakerContext` moved to `runtime.ts` v0.3; fixed links (CM, T-CM1). 0.2.2 (additive) — `Trigger` gains `"closing"`; all 6 personas' `endTriggers` changed from `summary` to `closing` (case data, CM, plan revision 2026-11-28). 0.2.3 (additive, D-CM19) — `MvpFact.reveal` optional for non-teaching facts; release clarifications (spontaneous teaching points volunteerable on turns 0–1, ICE teaching points, `rapport>=x` always a gate incl. in `caughtWhen`, non-topic acts need a recent topic, `key` = must-elicit); ICE ids unique per persona; `persona.never` deprecated; case data fixes (leaks in `biography` / `mood`, relevance, duplicate pertinent negatives) (CM, 2026-11-28).
 
 ---
 

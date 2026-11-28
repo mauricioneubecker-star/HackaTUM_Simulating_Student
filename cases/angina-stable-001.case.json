@@ -6,7 +6,7 @@
     "scenario": {
       "setting": "GP",
       "task": "history_taking",
-      "doorNote": "Patient in their late 50s with chest discomfort. Take a focused history. 8 minutes.",
+      "doorNote": "Patient with chest discomfort. Take a focused history. 8 minutes.",
       "chiefComplaint": "chest tightness when climbing stairs",
       "learningObjectives": ["explore chest pain (SOCRATES)", "cardiovascular risk factors", "medication adherence"]
     },
@@ -85,7 +85,7 @@
         "keywords": ["medication", "tablets", "pills", "medicine"]
       },
       {
-        "id": "F-bp-history", "category": "history", "relevance": "background",
+        "id": "F-bp-history", "category": "history", "relevance": "risk_factor",
         "truth": "hypertension diagnosed 5 years ago",
         "lay": "They said my blood pressure was high, about five years ago.",
         "reveal": "specific_question",
@@ -113,6 +113,7 @@
         "truth": "dull band-like headache after long working days, no red flags",
         "lay": "And my head's been pounding after work too, but that's just stress.",
         "reveal": "spontaneous",
+        "triggers": ["specific_question:associated_symptoms"],
         "keywords": ["head", "headache"]
       },
       {
@@ -124,7 +125,7 @@
         "keywords": ["work", "job"]
       }
     ],
-    "pertinentNegatives": ["no fever", "no cough", "no leg swelling", "no pain at rest", "no palpitations", "no fainting", "no heartburn"],
+    "pertinentNegatives": ["no fever", "no cough", "no leg swelling", "no palpitations", "no fainting", "no heartburn"],
     "exam": [
       { "id": "X-chest-palp", "region": "chest", "manoeuvre": "palpate", "finding": "no tenderness; pain not reproducible", "reaction": "none" },
       { "id": "X-chest-ausc", "region": "chest", "manoeuvre": "auscultate", "finding": "normal heart sounds, no murmur; lungs clear", "reaction": "none" },
@@ -152,7 +153,7 @@
         "behaviour": { "style": "stoic_minimiser", "verbosity": "terse", "disclosurePolicy": "minimising", "rapportStart": 0.35 },
         "rules": {
           "do": ["play symptoms down at first", "make a small joke to deflect when worried", "answer briefly unless asked an open question", "mention that your wife made you come"],
-          "never": ["use medical terms", "admit being scared before trust is built"]
+          "never": ["admit being scared before trust is built"]
         },
         "voice": { "ttsVoiceId": "onyx", "allowedTags": ["sighs", "hesitates", "laughs", "clears_throat"] }
       },
@@ -163,8 +164,7 @@
         { "id": "I-concern", "type": "concern", "text": "scared it's a heart attack like his dad's", "reveal": "rapport", "unlock": ["empathy_statement", "rapport>=0.6"] },
         { "id": "I-expect", "type": "expectation", "text": "wants something for the pain, no hospital, must be fit for the wedding", "reveal": "specific_question", "unlock": ["specific_question:expectations"] }
       ],
-      "endTriggers": [{ "if": "closing", "exitLine": "Right. Thanks, doctor. I'll tell Petra." }],
-      "never": ["name the diagnosis", "ask the student about their own health"]
+      "endTriggers": [{ "if": "closing", "exitLine": "Right. Thanks, doctor. I'll tell Petra." }]
     },
     {
       "id": "P-worrier",
@@ -176,7 +176,7 @@
         "behaviour": { "style": "anxious", "verbosity": "chatty", "disclosurePolicy": "open", "rapportStart": 0.55 },
         "rules": {
           "do": ["voice worries openly", "ask whether it is something serious", "talk a little too much and jump between details", "apologise for taking up time"],
-          "never": ["use medical terms", "name a diagnosis yourself"]
+          "never": []
         },
         "voice": { "ttsVoiceId": "coral", "allowedTags": ["sighs", "hesitates", "voice_shaky", "laughs_nervously", "breath"] }
       },
@@ -196,8 +196,7 @@
         "F-family": { "lay": "My father had a heart attack at sixty. That's why I'm so scared." },
         "F-work": { "lay": "I'm a secretary at a primary school, mostly at my desk." }
       },
-      "endTriggers": [{ "if": "closing", "exitLine": "Thank you, really. That helps a bit." }],
-      "never": ["name the diagnosis", "ask the student about their own health"]
+      "endTriggers": [{ "if": "closing", "exitLine": "Thank you, really. That helps a bit." }]
     }
   ]
 }

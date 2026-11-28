@@ -1,5 +1,5 @@
 /**
- * VIP case schema v0.2.2 (DRAFT; files keep schemaVersion "0.2"): normative types for CONTRACTS.md §1.
+ * VIP case schema v0.2.3 (DRAFT; files keep schemaVersion "0.2"): normative types for CONTRACTS.md §1.
  *
  * Runtime validation: Zod schemas in packages/engine (task T-CM2) must accept
  * exactly this shape and enforce the validation rules in CONTRACTS.md §1.
@@ -70,11 +70,12 @@ export type QuestionTopic =
 
 /**
  * Trigger that makes something sayable or resolves an untruth.
- * Semantics (CONTRACTS.md §1 "Release rules"):
+ * Semantics (CONTRACTS.md §1 "Release rules"; D-CM19 clarifications in the `MvpFact.reveal` JSDoc):
  *   specific_question:<t>  the student's utterance is about topic t
  *   follow_up:<t>          topic t again, after the fact was already said once
  *                          (vague stage or untruth)
- *   rapport>=<x>           a gate, never fires alone: combined with a topic hit
+ *   rapport>=<x>           always a gate, never fires alone (D-CM19; also inside `caughtWhen`: it gates
+ *                          the other conditions of that list); combined with a topic hit
  *   open_question / empathy_statement / summary / closing / asks_medication_list /
  *   points_out_discrepancy  student acts; fire on their own
  *   (closing = "Thank you, that's all", added in 0.2.2; use it for endTriggers, not summary)
@@ -106,7 +107,11 @@ export interface Lie {
   kind: "lie";
   /** What the patient claims instead of the truth. */
   stated: string;
-  /** Any one of these makes the patient admit the truth. */
+  /**
+   * Any one of these makes the patient admit the truth. `rapport>=x` only gates the others, it never fires alone;
+   * a non-topic act (e.g. `empathy_statement`) counts only if the fact's topic was raised this turn or the
+   * previous one (D-CM19).
+   */
   caughtWhen: Trigger[];
   /** Reaction when caught, e.g. "embarrassed admission". */
   onCaught?: string;
@@ -164,7 +169,7 @@ export interface MvpCondition {
 export interface MvpFact {
   id: FactId;
   category: FactCategory;
-  /** key = needed for the diagnosis; drives the debrief. */
+  /** key = must-elicit (diagnosis, severity, safety); drives the debrief. Then risk_factor, background, red_herring. */
   relevance: "key" | "risk_factor" | "background" | "red_herring";
   /** Clinical truth; never spoken as is. */
   truth: string;
@@ -174,11 +179,13 @@ export interface MvpFact {
   vague?: string;
   /**
    * How the fact comes out. Teaching points (D-CM18: `relevance === "key"`, or an `untruth`, or a `rapport>=x`
-   * trigger, after persona `factOverrides`) are hard rules: the guard enforces it. For all other facts it is
-   * only a hint for the brain (and the default for the rules-only fallback). Kept required in the type (simple
-   * schema, cases test); for non-teaching facts just set it as a hint.
+   * trigger, after persona `factOverrides`) are hard rules: the guard enforces it, so it is required for them
+   * (cases test). **Optional for all other facts (D-CM19):** then only a hint for the brain, and the
+   * rules-only fallback derives it from the persona `disclosurePolicy`: open -> `open_question`,
+   * guarded / minimising / concealing -> `specific_question` (never volunteered). The guard enforces legal
+   * stage steps for all facts. A spontaneous teaching point (e.g. fatigue) may be `volunteered` on turns 0-1.
    */
-  reveal: Reveal;
+  reveal?: Reveal;
   /**
    * Extra or more specific conditions; default derives from `reveal`. Hard gate for teaching points; for other
    * facts a hint for the brain and the input of the rules-only fallback `DIRECTOR=rules` (D-CM18).
@@ -299,7 +306,11 @@ export interface MvpIce {
   type: "idea" | "concern" | "expectation";
   text: string;
   reveal: Reveal;
-  /** e.g. "empathy_statement". */
+  /**
+   * e.g. "empathy_statement". ICE ids are unique per persona (may repeat across personas). ICE gated by
+   * `reveal: "rapport"` or a `rapport>=x` unlock are teaching points; other ICE items: the brain decides (D-CM19).
+   * (Rename to `triggers` is on the backlog.)
+   */
   unlock?: Trigger[];
 }
 
@@ -331,7 +342,10 @@ export interface MvpPersona {
   /** Only for facts this persona phrases or discloses differently. */
   factOverrides?: Partial<Record<FactId, FactOverride>>;
   endTriggers: EndTrigger[];
-  /** Case-specific prohibitions, e.g. "name the diagnosis". */
+  /**
+   * **Deprecated (D-CM19, kept):** global prohibitions (no medical terms, no diagnosing, no AI) live in the Speaker
+   * prompt template (T-CM3); case-specific ones go in `personality.rules.never`. Optional.
+   */
   never?: string[];
 }
 

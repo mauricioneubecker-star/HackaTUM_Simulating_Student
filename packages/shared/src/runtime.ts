@@ -430,7 +430,7 @@ export interface SpeakerContext {
   person: MvpPerson;
   /** Prompt lines from PersonaProfile.styleRules. */
   styleRules: string[];
-  /** persona.personality.rules (do / never) + persona.never. */
+  /** persona.personality.rules (do / never) + persona.never (deprecated, D-CM19, kept; case-specific items go in rules.never). */
   rules: { do: string[]; never: string[] };
   maxSentences: number;
   allowedTags: EmotionTag[];
@@ -677,7 +677,10 @@ export interface BrainDecision {
     /** Quote of the student's words; empty only for `volunteered`. For teaching points it must occur in the utterance (normalised). */
     evidence: string;
   }[];
-  /** ICE items the brain wants to release. */
+  /**
+   * ICE items the brain wants to release (D-CM19). ICE gated by `reveal: "rapport"` or a `rapport>=x` unlock are
+   * teaching points (hard rules); for other ICE items the brain decides (ids, caps only).
+   */
   iceReleases: IceId[];
   /** Topics the patient should deflect (rapport too low / not in the case). */
   deflections: Deflection[];
