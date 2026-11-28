@@ -1,0 +1,135 @@
+/**
+ * SpeakerContext builder (T-CM2 S1.4a, brief §4.4 step 4; CONTRACTS §5 incl. 0.1.11 personaId, 0.1.13 stage,
+ * 0.1.15 persona anchors). Only released wording goes in: never `truth`, labels, diagnoses or unreleased facts.
+ */
+import type {
+  DialogueTurn,
+  FactId,
+  MvpFact,
+  MvpPersona,
+  PersonaProfile,
+  SessionState,
+  SpeakableFact,
+  SpeakerContext,
+  TurnPlan,
+} from "@vip/shared";
+import { wordingOf } from "./session.js";
+
+/** Inputs of `buildSpeakerContext`. */
+export interface SpeakerContextInput {
+  persona: MvpPersona;
+  profile: PersonaProfile;
+  /** Effective facts (after persona overrides), by id. */
+  facts: ReadonlyMap<FactId, MvpFact>;
+  /** Case `pertinentNegatives`. */
+  negatives: readonly string[];
+  /** State before this turn's commit (stages = what was heard so far). */
+  state: Readonly<SessionState>;
+  /** This turn's plan (rapport and affect filled in). */
+  plan: TurnPlan;
+  /** Student utterance; undefined on the opening turn. */
+  studentUtterance?: string;
+  /** Max dialogue turns in `history`. */
+  historyTurns: number;
+  /** Guarded stage direction (brain), if any. */
+  direction?: SpeakerContext["direction"];
+}
+
+/**
+ * Persona anchors (CONTRACTS §5 0.1.15; on the MVP types since case schema 0.2.4): set only when present.
+ * @param persona Persona.
+ * @returns `examplePhrases` (`personality.rules.examplePhrases`) / `innerMonologue` (top level) when non-empty.
+ */
+function anchorsOf(persona: MvpPersona): Pick<SpeakerContext, "examplePhrases" | "innerMonologue"> {
+  const examples = (persona.personality.rules.examplePhrases ?? []).filter((p) => p.trim() !== "");
+  const monologue = persona.innerMonologue?.trim();
+  return {
+    ...(examples.length ? { examplePhrases: [...examples] } : {}),
+    ...(monologue ? { innerMonologue: persona.innerMonologue } : {}),
+  };
+}
+
+/**
+ * Last heard dialogue turns, without the current student utterance (it travels in `studentUtterance`).
+ * @param history Session history (may end with this turn's student line).
+ * @param turn Current turn.
+ * @param max Max number of turns.
+ * @returns Copies of the last `max` heard turns.
+ */
+export function recentHistory(history: readonly DialogueTurn[], turn: number, max: number): DialogueTurn[] {
+  const last = history[history.length - 1];
+  const past = last && last.role === "student" && last.turn === turn ? history.slice(0, -1) : history;
+  return max > 0 ? past.slice(-max).map((t) => ({ ...t })) : [];
+}
+
+/**
+ * Build the SpeakerContext for one turn.
+ * @param input Persona, profile, facts, state, plan, utterance, history size, direction.
+ * @returns The context; contains only released wording.
+ */
+export function buildSpeakerContext(input: SpeakerContextInput): SpeakerContext {
+  const { persona, profile, facts, state, plan } = input;
+  const factsNow: SpeakableFact[] = plan.releases.map((r) => ({
+    id: r.id,
+    say: r.say,
+    ...(r.cue ? { cue: r.cue } : {}),
+    stage: r.toStage,
+  }));
+  const factsSaid: SpeakableFact[] = [];
+  for (const [id, fs] of Object.entries(state.facts) as [FactId, SessionState["facts"][FactId]][]) {
+    const fact = facts.get(id);
+    if (!fact || fs.stage === "hidden") continue;
+    factsSaid.push({ id, say: wordingOf(fact, fs.stage, fs.contradictionIndex), stage: fs.stage });
+  }
+  const iceSaid = persona.ice.filter((i) => state.ice[i.id]?.released).map((i) => i.text);
+  const isOpening = plan.turn === 0;
+  return {
+    personaId: persona.id,
+    person: persona.person,
+    styleRules: [...profile.styleRules],
+    rules: {
+      do: [...persona.personality.rules.do],
+      never: [...persona.personality.rules.never, ...(persona.never ?? [])],
+    },
+    maxSentences: profile.maxSentences,
+    allowedTags: [...profile.voice.allowedTags],
+    mood: persona.mood,
+    ...anchorsOf(persona),
+    affect: { label: plan.affect.label, intensity: plan.affect.intensity },
+    rapport: plan.rapport,
+    isOpening,
+    ...(isOpening ? { opener: persona.opener } : {}),
+    ...(input.studentUtterance !== undefined ? { studentUtterance: input.studentUtterance } : {}),
+    history: recentHistory(state.history, plan.turn, input.historyTurns),
+    factsNow,
+    factsSaid,
+    iceNow: plan.iceReleases.map((r) => ({ id: r.id, text: r.text })),
+    iceSaid,
+    negatives: [...input.negatives],
+    deflections: plan.deflections.map((d) => ({ ...d })),
+    ...(plan.end ? { end: { ...plan.end } } : {}),
+    ...(input.direction ? { direction: { ...input.direction } } : {}),
+  };
+}
+
+/**
+ * Stand-in for `EngineDeps.renderSpeakerPrompt` (external speaker, brief §4.4): a plain dump of the context's
+ * wording. Same leak rule: nothing beyond the SpeakerContext.
+ * @param ctx Speaker context.
+ * @returns Instruction text.
+ */
+export function plainSpeakerPrompt(ctx: SpeakerContext): string {
+  const lines = [
+    `You are ${ctx.person.name}, ${ctx.person.age}, a patient. ${ctx.person.biography}`,
+    `Mood: ${ctx.mood}. Answer in at most ${ctx.maxSentences} short sentences, in lay language.`,
+  ];
+  if (ctx.isOpening && ctx.opener) lines.push(`Start with: ${ctx.opener}`);
+  if (ctx.studentUtterance !== undefined) lines.push(`The doctor says: ${ctx.studentUtterance}`);
+  for (const f of ctx.factsNow) lines.push(`Say: ${f.say}${f.cue ? ` (${f.cue})` : ""}`);
+  for (const i of ctx.iceNow) lines.push(`Mention: ${i.text}`);
+  if (ctx.factsSaid.length) lines.push(`Already said: ${ctx.factsSaid.map((f) => f.say).join(" ")}`);
+  if (ctx.deflections.length) lines.push("For anything else, say you haven't noticed it or would rather not say.");
+  if (ctx.negatives.length) lines.push(`You do not have: ${ctx.negatives.join(", ")}.`);
+  if (ctx.end) lines.push(`End with: ${ctx.end.exitLine}`);
+  return lines.join("\n");
+}
