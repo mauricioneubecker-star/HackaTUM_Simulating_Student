@@ -61,13 +61,25 @@ async function hear(e: PatientEngine, r: PatientReply): Promise<string> {
 }
 
 describe("PatientEngine (real, fake director)", () => {
-  it("opener: turn 0, opener text, spontaneous fact with marker, tts from the profile", async () => {
+  it("opener (Frank): turn 0, the opener text alone, no fact released, no headache (#124)", async () => {
     const e = engineWith();
+    const r = await e.open();
+    expect(r.turn).toBe(0);
+    expect(r.plan.releases).toEqual([]);
+    const text = await collectText(r);
+    expect(text).toContain("Morning.");
+    expect(text).not.toMatch(/head/i);
+    e.commit(r.replyId, { heardText: text, interrupted: false });
+    expect(e.snapshot().facts["F-headache"]?.stage).toBe("hidden");
+  });
+
+  it("opener (Linda): turn 0, opener text, spontaneous fact with marker, tts from the profile", async () => {
+    const e = engineWith({}, "P-worrier");
     const r = await e.open();
     expect(r.turn).toBe(0);
     expect(r.plan.releases.map((x) => x.id)).toEqual(["F-headache"]);
     const text = await collectText(r);
-    expect(text).toContain("Morning.");
+    expect(text).toContain("Hello");
     expect(text).not.toMatch(/[{}]/);
     const done = await r.done;
     expect(done.raw).toContain("{F-headache}");
@@ -111,7 +123,8 @@ describe("PatientEngine (real, fake director)", () => {
     const json = JSON.stringify(seen);
     for (const f of CASE.medical.facts) expect(json, f.id).not.toContain(f.truth);
     for (const c of CASE.medical.conditions) expect(json, c.id).not.toContain(c.label);
-    const released = new Set(["F-headache", "F-smoking", "F-alcohol"]);
+    // F-neg-infection is released by "Any fever?" (#124), so its flat "no" is legitimately in the context.
+    const released = new Set(["F-neg-infection", "F-smoking", "F-alcohol"]);
     for (const f of CASE.medical.facts.filter((x) => !released.has(x.id))) expect(json, f.id).not.toContain(f.lay);
     expect(json).not.toContain("Twenty a day"); // F-smoking full wording: only the vague one was released
     expect(json).not.toContain("a bottle most evenings"); // F-alcohol truth wording behind the lie

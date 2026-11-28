@@ -31,19 +31,20 @@ const policy = (c: MvpCaseFile, p: string, maxSentences = 3) => new RuleDisclosu
 const ids = (xs: { id: string }[]) => xs.map((x) => x.id);
 
 describe("spontaneous and open questions (S1.3a)", () => {
-  it("turn 0 releases at most one spontaneous fact (angina F-headache)", () => {
-    const plan = policy(ANGINA, "P-downplayer").plan(st(ANGINA, "P-downplayer", 0), a(), 0.35);
+  it("turn 0 releases at most one spontaneous fact (angina Linda: F-headache; Frank's opener no longer holds it, #124)", () => {
+    const plan = policy(ANGINA, "P-worrier").plan(st(ANGINA, "P-worrier", 0), a(), 0.55);
     expect(ids(plan.releases)).toEqual(["F-headache"]);
     expect(plan.releases[0]?.because).toBe("spontaneous:t0");
-    expect(plan.iceReleases).toEqual([]);
+    const frank = policy(ANGINA, "P-downplayer").plan(st(ANGINA, "P-downplayer", 0), a(), 0.35);
+    expect(ids(frank.releases)).toEqual([]);
   });
 
   it("an unheard spontaneous fact comes out on turn 1, after the addressed one; never after turn 1", () => {
-    const p = policy(ANGINA, "P-downplayer");
-    const t1 = p.plan(st(ANGINA, "P-downplayer", 1), a(["chief_complaint"], ["open_question"]), 0.35);
-    expect(ids(t1.releases)).toEqual(["F-pain", "F-headache"]);
-    expect(p.plan(st(ANGINA, "P-downplayer", 2), a([], ["open_question"]), 0.35).releases.map((r) => r.id)).toEqual(["F-pain"]);
-    expect(p.plan(st(ANGINA, "P-downplayer", 2), a(["onset"]), 0.35).releases.map((r) => r.id)).toEqual(["F-onset"]);
+    const p = policy(ANGINA, "P-worrier");
+    const t1 = p.plan(st(ANGINA, "P-worrier", 1), a(["chief_complaint"], ["open_question"]), 0.55);
+    expect(ids(t1.releases)).toEqual(["F-pain", "F-onset", "F-headache"]); // Linda's F-onset is open_question (#124)
+    expect(p.plan(st(ANGINA, "P-worrier", 2), a([], ["open_question"]), 0.55).releases.map((r) => r.id)).toEqual(["F-pain", "F-onset"]);
+    expect(p.plan(st(ANGINA, "P-worrier", 2), a(["onset"]), 0.55).releases.map((r) => r.id)).toEqual(["F-onset"]);
   });
 
   it("open question: ≤ 2 open_question facts by relevance (t2dm: F-thirst key before F-knee red herring)", () => {
@@ -98,7 +99,7 @@ describe("vague_then_full", () => {
   it("P-worrier's override makes F-smoking specific_question: full at once with her wording", () => {
     const plan = policy(ANGINA, "P-worrier").plan(st(ANGINA, "P-worrier", 3), a(["smoking"]), 0.6);
     expect(plan.releases).toEqual([
-      expect.objectContaining({ id: "F-smoking", toStage: "full", say: expect.stringMatching(/I know, I know/) }),
+      expect.objectContaining({ id: "F-smoking", toStage: "full", say: expect.stringMatching(/twenty a day/) }),
     ]);
   });
 });
@@ -261,7 +262,8 @@ describe("end trigger, caps, meta_probe, purity", () => {
   it("createRulePolicy matches EngineDeps['policy']", () => {
     const profile = { maxSentences: 2 } as PersonaProfile;
     const viaFactory = createRulePolicy(ANGINA, "P-downplayer", profile);
-    expect(viaFactory.plan(st(ANGINA, "P-downplayer", 0), a(), 0.35).releases.length).toBe(1);
+    expect(createRulePolicy(ANGINA, "P-worrier", profile).plan(st(ANGINA, "P-worrier", 0), a(), 0.55).releases.length).toBe(1);
+    expect(viaFactory.plan(st(ANGINA, "P-downplayer", 0), a(), 0.35).releases.length).toBe(0);
   });
 });
 

@@ -64,12 +64,12 @@ export const FIXTURE_TEXT_OPEN_TURN: TextTurnEvent[] = [
   },
   { type: "state", event: { type: "patient_emotion", turn: 0, emotion: "calm", intensity: 0.2, at: 1764300000000 } },
   { type: "patient_delta", text: "Morning. " },
-  { type: "patient_delta", text: "Honestly, it's probably nothing. " },
-  { type: "patient_delta", text: "My wife made me come." },
+  { type: "patient_delta", text: "Probably nothing, " },
+  { type: "patient_delta", text: "but my wife made me come." },
   {
     type: "patient_done",
     turn: 0,
-    text: "Morning. Honestly, it's probably nothing. My wife made me come.",
+    text: "Morning. Probably nothing, but my wife made me come.",
     emotion: "calm",
   },
 ];

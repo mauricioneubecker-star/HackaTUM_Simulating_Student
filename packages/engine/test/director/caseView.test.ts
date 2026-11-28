@@ -119,9 +119,9 @@ describe("teaching points (D-CM18, D-CM19)", () => {
 });
 
 describe("rapport gates (fail closed)", () => {
-  it("uses the 0.6 default for reveal rapport without an explicit trigger (P-worrier I-concern)", () => {
+  it("uses the 0.6 default for reveal rapport without an explicit trigger (P-worrier I-concern; #124 adds the feelings topic)", () => {
     const concern = getPersona(ANGINA, "P-worrier").ice.find((i) => i.id === "I-concern") as MvpIce;
-    expect(concern.unlock).toEqual(["empathy_statement"]);
+    expect(concern.unlock).toEqual(["empathy_statement", "specific_question:feelings"]);
     expect(rapportGateOfIce(concern)).toBe(DEFAULT_RAPPORT_GATE);
     expect(isTeachingIce(concern)).toBe(true);
     const fact = { ...(ANGINA.medical.facts[0] as MvpFact), relevance: "background", reveal: "rapport", triggers: [] } as MvpFact;
@@ -203,9 +203,10 @@ describe("gatedTopicsOf (#91 R2)", () => {
     ]);
   });
 
-  it("angina Frank: only concerns is gated", () => {
+  it("angina Frank: only concerns and feelings are gated, at I-concern's 0.55 (#124)", () => {
     expect([...gatedTopicsOf(ANGINA.medical.facts, ANGINA.personas.find((p) => p.id === "P-downplayer")!.ice)]).toEqual([
-      ["concerns", 0.6],
+      ["feelings", 0.55],
+      ["concerns", 0.55],
     ]);
   });
 });

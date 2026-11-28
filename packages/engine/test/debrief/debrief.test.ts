@@ -132,7 +132,7 @@ describe("deriveReferencePath", () => {
     const items = deriveReferencePath(angina, FRANK);
     const by = (id: string) => items.find((i) => i.id === id);
     expect(items.filter((i) => i.kind === "key_fact").map((i) => i.id)).toEqual([
-      "F-pain", "F-radiation", "F-onset", "F-rest", "F-breath",
+      "F-pain", "F-relief", "F-duration", "F-severity", "F-radiation", "F-onset", "F-rest", "F-breath", // 8 since #124
     ]);
     expect(by("F-pain")?.weight).toBe(3);
     expect(by("F-smoking")?.kind).toBe("fact");
@@ -169,7 +169,7 @@ describe("buildDebrief", () => {
     expect(r.studentTurns).toBe(8);
     expect(item("lie:F-alcohol")).toMatchObject({ status: "missed" });
     expect(item("lie:F-alcohol")?.note).toMatch(/untruth held/);
-    expect(r.missedKeyFacts.map((i) => i.id)).toEqual(["F-rest", "F-breath"]);
+    expect(r.missedKeyFacts.map((i) => i.id)).toEqual(["F-relief", "F-duration", "F-severity", "F-rest", "F-breath"]);
     expect(item("F-radiation")).toMatchObject({
       status: "covered",
       turn: 2,
@@ -203,7 +203,7 @@ describe("buildDebrief", () => {
 
   it("computes counts and weighted coverage per kind, with no overall grade", () => {
     const r = buildDebrief(frankLog(), angina, FRANK);
-    expect(r.byKind.key_fact).toMatchObject({ total: 5, covered: 3, weightTotal: 15, weightCovered: 9, coverage: 0.6 });
+    expect(r.byKind.key_fact).toMatchObject({ total: 8, covered: 3, weightTotal: 24, weightCovered: 9, coverage: 0.375 });
     expect(r.byKind.opening?.coverage).toBe(1);
     expect(Object.keys(r).some((k) => /grade|score|total/i.test(k))).toBe(false);
   });
@@ -211,7 +211,7 @@ describe("buildDebrief", () => {
   it("an empty log misses everything; turn 0 and unsorted lines are handled", () => {
     const empty = buildDebrief([], angina, FRANK);
     expect(empty.items.every((i) => i.status === "missed")).toBe(true);
-    expect(empty.missedKeyFacts).toHaveLength(5);
+    expect(empty.missedKeyFacts).toHaveLength(8);
     const shuffled = buildDebrief([...frankLog()].reverse(), angina, FRANK);
     expect(shuffled.items.find((i) => i.id === "F-pain")?.turn).toBe(1);
   });
@@ -368,14 +368,16 @@ describe("renderDebriefMarkdown", () => {
     expect(md).toContain('- [x] Pain radiation: pain radiates to the left arm (turn 2)');
     expect(md).toContain('  - You: "Does the pain spread anywhere?"');
     expect(md).toContain('  - Patient: "Sometimes down my left arm."');
-    expect(md).toMatch(/\| Key facts \| 3\/5 \| 60% \|/);
+    expect(md).toMatch(/\| Key facts \| 3\/8 \| 38% \|/);
     expect(md).toMatch(/not a grade/);
   });
 
   it("shows 'lie caught at turn 9' for Linda and a no-miss message when complete", () => {
     expect(renderDebriefMarkdown(buildDebrief(lindaLog(), angina, LINDA))).toContain("lie caught at turn 9");
     const all = frankLog().concat([
-      line(FRANK, 9, "Does it come at rest?", "No.", { revealed: [rev("F-rest", "full"), rev("F-breath", "full")] }),
+      line(FRANK, 9, "Does it come at rest?", "No.", {
+        revealed: [rev("F-rest", "full"), rev("F-breath", "full"), rev("F-relief", "full"), rev("F-duration", "full"), rev("F-severity", "full")],
+      }),
     ]);
     expect(renderDebriefMarkdown(buildDebrief(all, angina, FRANK))).toContain("None. All key facts were covered.");
   });

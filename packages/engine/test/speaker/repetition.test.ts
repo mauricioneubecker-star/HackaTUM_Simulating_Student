@@ -13,9 +13,13 @@ import { renderSpeakerPrompt } from "../../src/speaker/renderSpeakerPrompt.js";
 import { downplayerMidTurn } from "../fixtures/contexts.js";
 import { fakeDirectorDeps, scriptedLlm } from "../engine/fakes.js";
 
-const CASE = loadRepoCase("angina-stable-001");
+// The shipped angina Frank has one example phrase and no "mention ..." line since #124, so the filtering is tested on a
+// copy that carries the original three phrases and the mention line.
+const CASE = structuredClone(loadRepoCase("angina-stable-001"));
 const PERSONA = CASE.personas.find((p) => p.id === "P-downplayer")!;
-const EXAMPLES = PERSONA.personality.rules.examplePhrases!;
+PERSONA.personality.rules.examplePhrases = ["Let's not make a fuss.", "I'll keep it short.", "Well, there we are."];
+PERSONA.personality.rules.do = ["play symptoms down at first", "make a small joke to deflect when worried", "mention that your wife made you come"];
+const EXAMPLES = PERSONA.personality.rules.examplePhrases;
 const MENTION = "mention that your wife made you come";
 
 describe("#64 prompt: no repeated openers or example phrases", () => {

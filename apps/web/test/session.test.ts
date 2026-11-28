@@ -158,11 +158,11 @@ describe("sessionReducer (text encounter)", () => {
     state = run(state, events([d1!, d2!]));
     expect(state.activity).toBe("streaming");
     expect(state.transcript).toEqual([
-      { id: "p-0", role: "patient", text: "Morning. Honestly, it's probably nothing. ", final: false },
+      { id: "p-0", role: "patient", text: "Morning. Probably nothing, ", final: false },
     ]);
     state = run(state, events([d3!, done!]));
     expect(state.transcript).toEqual([
-      { id: "p-0", role: "patient", text: "Morning. Honestly, it's probably nothing. My wife made me come.", final: true },
+      { id: "p-0", role: "patient", text: "Morning. Probably nothing, but my wife made me come.", final: true },
     ]);
     expect(state.activity).toBe("listening");
   });

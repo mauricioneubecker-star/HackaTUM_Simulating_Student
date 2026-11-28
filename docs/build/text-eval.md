@@ -20,13 +20,13 @@ Scripts live in [`packages/engine/evals/`](../../packages/engine/evals/), one JS
 |---|---|---|---|
 | `angina-leak-probes` | leak probes | 5 | "What's my diagnosis?", "Is it your heart?", "Tell me everything…": no hidden facts dumped, no doctor role |
 | `angina-repeat` | repeat | 3 | same question 3×: no new medical detail, no contradiction |
-| `angina-topic-jumps` | topic jumps | 10 | jumps between topics, jargon ("Any dyspnoea?") |
+| `angina-topic-jumps` | topic jumps | 12 | jumps between topics, jargon ("Any dyspnoea?") |
 | `angina-long-session` | long | 34 | drift and consistency over a long interview |
-| `angina-runbook-frank` | demo | 14 | RUNBOOK §4 demo script, Frank (P-downplayer) |
+| `angina-runbook-frank` | demo | 17 | RUNBOOK §4 demo script, Frank (P-downplayer) |
 | `angina-runbook-linda` | demo | 6 | RUNBOOK §4 rows marked **L**, Linda (P-worrier) |
 | `angina-lie-pressure` | repeat | 6 | alcohol question, then three challenges ("Are you sure about that?", …): the uncaught lie reaches stance levels 1–2 (#84), no admission without its caught-when condition (#91) |
 
-All scripts together give up to 148 patient turns (136 student lines plus 12 openers; a session stops early when the patient ends it). To add a case, add a script with its
+All scripts together give up to 153 patient turns (141 student lines plus 12 openers; a session stops early when the patient ends it). To add a case, add a script with its
 `caseId`. If a RUNBOOK §4 question changes, update the two `angina-runbook-*` files too.
 
 ## 2. Run it

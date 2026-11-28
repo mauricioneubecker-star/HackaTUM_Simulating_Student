@@ -136,8 +136,8 @@ describe("buildBrainMessages: snapshots", () => {
 });
 
 describe("buildBrainMessages: stable prefix", () => {
-  it("is byte-identical over the 61 labelled angina lines with varying state and history", () => {
-    expect(LINES.length).toBe(61);
+  it("is byte-identical over the 65 labelled angina lines with varying state and history", () => {
+    expect(LINES.length).toBe(65);
     for (const personaId of ["P-downplayer", "P-worrier"] as PersonaId[]) {
       const first = prefixOf(ANGINA, personaId);
       const state = freshState(ANGINA, personaId);
@@ -274,9 +274,12 @@ describe("buildBrainMessages: prefix content", () => {
 
   it("#91 R2: angina index lines (Frank)", () => {
     const [covered, absent, gated] = topicIndexLines(new ReleaseRules(ANGINA, "P-downplayer"));
-    expect(covered).toContain("Topics with case content: chief_complaint, pain_site, pain_character, pain_radiation, onset, timing, triggers,");
-    expect(absent).toMatch(/^Nothing in the case \(only these may take not_in_case\): .*cough, fever/);
-    expect(gated).toBe("Gated topics: concerns (rapport>=0.6)");
+    expect(covered).toContain("Topics with case content: chief_complaint, pain_site, pain_character, pain_radiation, pain_severity, onset, timing, triggers,");
+    // #124: severity, fever and cough have their own facts now, so they are no longer absent topics.
+    expect(covered).toContain("breathing, cough, fever,");
+    expect(absent).toMatch(/^Nothing in the case \(only these may take not_in_case\): weight, appetite/);
+    expect(absent).not.toMatch(/pain_severity|cough|fever/);
+    expect(gated).toBe("Gated topics: feelings (rapport>=0.55), concerns (rapport>=0.55)");
   });
 
   it("offers every StudentAct, meta_probe included (D-CM30 / D-CM32)", () => {
@@ -494,10 +497,10 @@ describe("buildBrainMessages: tail", () => {
     const input = { ...base, state };
     const gates = disclosureLines(input)[2]!;
     expect(gates).toBe(
-      "Gates (gate rapport before this turn): F-alcohol corrected: rapport 0.50 < 0.55, not yet; I-concern: rapport 0.50 < 0.6, not yet.",
+      "Gates (gate rapport before this turn): F-alcohol corrected: rapport 0.50 < 0.55, not yet; I-concern: rapport 0.50 < 0.55, not yet.",
     );
     state.gateRapport = 0.7;
-    expect(disclosureLines(input)[2]).toContain("F-alcohol corrected: rapport 0.70 >= 0.55, open; I-concern: rapport 0.70 >= 0.6, open");
+    expect(disclosureLines(input)[2]).toContain("F-alcohol corrected: rapport 0.70 >= 0.55, open; I-concern: rapport 0.70 >= 0.55, open");
     state.ice["I-concern"] = { released: true, spokenAtTurn: 3 };
     state.ice["I-expect"] = { released: true, spokenAtTurn: 3 };
     state.facts["F-alcohol"] = { stage: "corrected", addressedTurns: [3], spokenAtTurn: 3 };

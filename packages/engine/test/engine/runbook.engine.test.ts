@@ -60,16 +60,21 @@ const ROWS: Row[] = [
     says: "Hi, I'm Alex, one of the medical students. What brings you in today?",
     stt: "hi im alex one of the medical students what brings you in today",
     frank: { facts: [["F-pain", "full"]], ice: ["I-idea"] },
-    linda: { facts: [["F-pain", "full"]], ice: ["I-expect"] },
+    // Linda's F-onset override is open_question (#124): the open question also brings it.
+    linda: { facts: [["F-pain", "full"], ["F-onset", "full"]], ice: ["I-expect"] },
   },
   { label: "2", says: "Does the pain spread anywhere?", stt: "does the pain uh spread anywhere", frank: { facts: [["F-radiation", "full"]] } },
   { label: "3", says: "When did this all start?", stt: "when did this all start", frank: { facts: [["F-onset", "full"]] } },
+  // #124: own facts for the episode length, the severity and the relief; "at night" next to a trigger question stays F-rest.
+  { label: "3b", says: "How long does one episode last?", stt: "how long does one episode last", frank: { facts: [["F-duration", "full"]] } },
+  { label: "3c", says: "How bad is it, out of ten?", stt: "how bad is it out of ten", frank: { facts: [["F-severity", "full"]] } },
   {
     label: "4",
     says: "Does it ever come on when you're resting, or at night?",
     stt: "does it ever come on when youre resting or at night",
     frank: { facts: [["F-rest", "full"]] },
   },
+  { label: "4b", says: "Does anything make it better?", stt: "does anything make it better", frank: { facts: [["F-relief", "full"]] } },
   {
     label: "5",
     says: "Do you smoke?",
@@ -133,7 +138,8 @@ const ROWS: Row[] = [
     label: "13",
     says: "Any fever or cough lately?",
     stt: "any fever or cough lately",
-    frank: { deflections: [["fever", "not_in_case"], ["cough", "not_in_case"]] },
+    // #124: one flat "no" (F-neg-infection, pertinent negatives), never F-breath.
+    frank: { facts: [["F-neg-infection", "full"]] },
   },
   {
     label: "14",
@@ -211,7 +217,7 @@ describe.each(["says", "stt"] as const)("RUNBOOK §4 through the engine (default
     const { e, turns } = await play("P-downplayer", ROWS, wording);
     for (const t of turns) expectTurn(t, t.row.frank, t.row.label);
     const snap = e.snapshot();
-    expect(snap.facts["F-alcohol"]?.stage).toBe("untruth"); // #9: Frank's caughtWhen needs rapport >= 0.7
+    expect(snap.facts["F-alcohol"]?.stage).toBe("untruth"); // #9: Frank's caughtWhen needs rapport >= 0.55 (#114) and his gateRapport only reaches it after #9
     expect(snap.facts["F-smoking"]?.stage).toBe("full");
     expect(snap.facts["F-med-bp"]?.stage).toBe("corrected");
     expect(snap.rapport).toBeLessThan(0.7);
@@ -248,7 +254,10 @@ describe.each(["says", "stt"] as const)("RUNBOOK §4 Linda on the brain path wit
         return {
           ...base,
           analysis: { topics: [said("chief_complaint", "brings you in")], acts: ["greeting", "open_question"] },
-          releases: [{ factId: "F-pain", toStage: "full", addressedBy: "open_question", evidence: "brings you in" }],
+          releases: [
+            { factId: "F-pain", toStage: "full", addressedBy: "open_question", evidence: "brings you in" },
+            { factId: "F-onset", toStage: "full", addressedBy: "open_question", evidence: "brings you in" }, // Linda's override (#124)
+          ],
           iceReleases: ["I-expect"],
         };
       case "5":
@@ -459,9 +468,12 @@ describe("gateRapport (D-CM19, #31) in the engine", () => {
   it("#114: the RUNBOOK Frank script holds the lie through #9 (gateRapport only reaches 0.55 at #9, which names 'drinking')", async () => {
     const { trace, alcohol } = await replayFrank();
     console.info("#114 gateRapport trace (turn 0..n):", trace.map((g, i) => `${i}:${g.toFixed(2)}`).join(" "));
-    expect(trace[8]).toBe(0.45);
-    expect(trace[9]).toBe(0.55);
-    expect(alcohol.slice(6)).toEqual(Array(8).fill("untruth")); // RUNBOOK row 9: a lie that holds
+    // Turn numbers shift with the rows added in #124 (3b, 3c, 4b), so look the rows up by label (12b/12c are skipped).
+    const played = ROWS.filter((r) => r.frank && !r.label.match(/^12[bc]$/)).map((r) => r.label);
+    const turnOf = (label: string) => played.indexOf(label) + 1;
+    expect(trace[turnOf("8")]).toBe(0.45);
+    expect(trace[turnOf("9")]).toBe(0.55);
+    expect(alcohol.slice(turnOf("7") - 1)).toEqual(Array(played.length - turnOf("7") + 1).fill("untruth")); // RUNBOOK row 9: a lie that holds
   });
 
   it("#114: a warm student (empathy/reassurance turns until both gateRapport and affect rapport reach 0.55) with an explicit alcohol follow-up catches Frank's lie", async () => {

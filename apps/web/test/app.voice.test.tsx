@@ -20,7 +20,7 @@ const AGENT = "agent-AJ_1";
 const STUDENT = "student-1";
 const TRANSCRIPTION = "lk.transcription";
 const STATE = "vip.state";
-const OPENER = "Morning. Honestly, it's probably nothing. My wife made me come.";
+const OPENER = "Morning. Probably nothing, but my wife made me come.";
 const VOICE_CREATED: CreateSessionResponse = {
   mode: "voice",
   sessionId: "voice-session-1",

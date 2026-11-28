@@ -1066,7 +1066,7 @@ describe("PatientAgent: per-sentence TTS keeps transcript and commit (#92)", () 
     expect(opener.transcript).toBe(opener.text); // sentences joined with their spaces
     const line = h.logger.lines[0];
     expect(line).toMatchObject({ patientHeard: opener.text, interrupted: false });
-    expect(line?.revealed.map((r) => r.id)).toContain("F-headache");
+    expect(line?.revealed).toEqual([]); // #124: Frank's opener holds no fact (F-headache is a specific_question for him)
     expect(line?.latency.firstAudioMs).toBeDefined();
     expect(line?.events ?? []).not.toContain("commit_missing");
     // The next turn finds the commit done (no pending-commit wait).
@@ -1078,10 +1078,10 @@ describe("PatientAgent: per-sentence TTS keeps transcript and commit (#92)", () 
   it("#92: a barge-in mid-reply commits only the sentences that were spoken", async () => {
     const { h } = realSetup();
     await playTurn(h, chat());
-    // Reply: "It's like a tight band … stairs. Goes away … minutes.{F-pain} About six weeks ago. It's been … weeks.{F-onset}"
-    // Each sentence is 0.2 s of audio: the student cuts in once two sentences have played.
-    const turn = await playTurn(h, chat({ role: "user", text: "When did the chest pain start?", id: "u1" }), 0.4);
-    const spoken = "It's like a tight band round my chest when I take the stairs. Goes away if I stand still for a few minutes.";
+    // Reply: "It's like a tight band round my chest when I take the stairs.{F-pain} About six weeks ago, and … weeks.{F-onset}"
+    // Each sentence is 0.2 s of audio: the student cuts in once one sentence has played.
+    const turn = await playTurn(h, chat({ role: "user", text: "When did the chest pain start?", id: "u1" }), 0.2);
+    const spoken = "It's like a tight band round my chest when I take the stairs.";
     expect(turn.text.startsWith(spoken)).toBe(true);
     expect(turn.text.length).toBeGreaterThan(spoken.length);
     expect(turn.item).toEqual({ textContent: spoken, interrupted: true });

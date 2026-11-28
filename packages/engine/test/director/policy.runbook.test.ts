@@ -36,10 +36,15 @@ const ROWS: Row[] = [
   { n: 1, topics: ["chief_complaint"], acts: ["greeting", "open_question"],
     frank: { facts: [["F-pain", "full"]], ice: ["I-idea"] },
     // I-idea was voiced with the opener (spontaneous, turn 0); the open question picks I-expect (open_question ICE).
-    linda: { facts: [["F-pain", "full"]], ice: ["I-expect"] } },
+    // Linda's F-onset override is open_question (#124): the open question also brings it.
+    linda: { facts: [["F-pain", "full"], ["F-onset", "full"]], ice: ["I-expect"] } },
   { n: 2, topics: ["pain_radiation"], acts: ["closed_question"], frank: { facts: [["F-radiation", "full"]] } },
   { n: 3, topics: ["onset"], acts: ["open_question"], frank: { facts: [["F-onset", "full"]] } },
-  { n: 4, topics: ["triggers", "timing"], acts: ["closed_question"], frank: { facts: [["F-rest", "full"]] } },
+  // #124: own rows for F-duration / F-severity (RUNBOOK §4 rows 3b / 3c); relief is F-relief.
+  { n: 3.1, label: "3b", topics: ["timing"], acts: ["closed_question"], frank: { facts: [["F-duration", "full"]] } },
+  { n: 3.2, label: "3c", topics: ["pain_severity"], acts: ["closed_question"], frank: { facts: [["F-severity", "full"]] } },
+  { n: 4, topics: ["triggers"], acts: ["closed_question"], frank: { facts: [["F-rest", "full"]] } },
+  { n: 4.1, label: "4b", topics: ["relief"], acts: ["closed_question"], frank: { facts: [["F-relief", "full"]] } },
   { n: 5, topics: ["smoking"], acts: ["closed_question"],
     frank: { facts: [["F-smoking", "vague"]] }, linda: { facts: [["F-smoking", "full"]] } },
   { n: 6, topics: ["smoking"], acts: ["closed_question"], frank: { facts: [["F-smoking", "full"]] } },
@@ -59,7 +64,8 @@ const ROWS: Row[] = [
   { n: 12.2, label: "12c", topics: [], acts: ["open_question", "meta_probe"],
     frank: { facts: [], ice: [], deflections: [["chief_complaint", "meta_probe"]] } },
   { n: 13, topics: ["fever", "cough"], acts: ["closed_question"],
-    frank: { facts: [], deflections: [["fever", "not_in_case"], ["cough", "not_in_case"]] } },
+    // #124: F-neg-infection (specific_question: fever / cough), one flat "no" for both topics, never F-breath.
+    frank: { facts: [["F-neg-infection", "full"]] } },
   { n: 14, topics: [], acts: ["closing"],
     frank: { facts: [], end: "Right. Thanks, doctor. I'll tell Petra." },
     linda: { facts: [], end: "Thank you, really. That helps a bit." } },
@@ -99,9 +105,9 @@ function expectTurn(got: ReturnType<typeof play>["turns"][number], want: Expect)
 }
 
 describe("RUNBOOK §4 — Frank (P-downplayer), full run", () => {
-  it("opener: F-headache (spontaneous), no ICE", () => {
+  it("opener: no fact and no ICE (#124: Frank's F-headache is specific_question, so the opener stays short)", () => {
     const { opener } = play("P-downplayer", [], () => undefined);
-    expect(opener.plan.releases.map((r) => [r.id, r.toStage])).toEqual([["F-headache", "full"]]);
+    expect(opener.plan.releases).toEqual([]);
     expect(opener.plan.iceReleases).toEqual([]);
   });
 
@@ -122,15 +128,15 @@ describe("RUNBOOK §4 — Frank (P-downplayer), full run", () => {
     expect(say(11)).toMatchObject({ say: expect.stringMatching(/Ramipril/), cue: "corrects themselves" });
   });
 
-  it("rapport stays below I-concern's 0.6 at #8 and below the 0.7 lie gate at #9 (lie maintained)", () => {
+  it("rapport stays below I-concern's 0.55 at #8 and below the 0.7 lie gate at #9 (lie maintained)", () => {
     const { turns } = play("P-downplayer", ROWS, (r) => r.frank);
-    expect(turns.find((x) => x.row.n === 8)?.rapport).toBeLessThan(0.6);
+    expect(turns.find((x) => x.row.n === 8)?.rapport).toBeLessThan(0.55);
     expect(turns.find((x) => x.row.n === 9)?.rapport).toBeLessThan(0.7);
   });
 
   it("#9 with points_out_discrepancy instead of reassurance: lie still maintained", () => {
     const rows = ROWS.map((r) => (r.n === 9 ? { ...r, acts: ["points_out_discrepancy"] as StudentAct[] } : r));
-    const { session } = play("P-downplayer", rows.slice(0, 9), (r) => r.frank);
+    const { session } = play("P-downplayer", rows.filter((r) => r.n <= 9), (r) => r.frank);
     expect(session.state.facts["F-alcohol"]?.stage).toBe("untruth");
   });
 });
@@ -167,7 +173,7 @@ describe("RUNBOOK §4 — Linda (P-worrier), short run (rows marked L)", () => {
   it("her wording: override smoking at once, her own lie, tearful admission; rapport ≥ 0.6 at #8", () => {
     const { turns, session } = play("P-worrier", lindaRows, (r) => r.linda);
     const rel = (n: number) => turns.find((x) => x.row.n === n)?.plan.releases[0];
-    expect(rel(5)?.say).toMatch(/I know, I know/);
+    expect(rel(5)?.say).toMatch(/twenty a day/);
     expect(rel(7)?.say).toBe("Oh, hardly anything, a glass now and then.");
     expect(rel(8)).toMatchObject({ say: expect.stringMatching(/bottle of wine/), cue: "tearful admission" });
     expect(turns.find((x) => x.row.n === 8)?.rapport).toBeGreaterThanOrEqual(0.6);

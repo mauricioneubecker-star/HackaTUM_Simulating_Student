@@ -39,7 +39,7 @@ function setup(over: Partial<EncounterOptions> = {}) {
 
 describe("buildCaseDebug", () => {
   it("applies persona factOverrides (lay) and keeps case-file order", () => {
-    const persona = CASE.personas.find((p) => p.factOverrides && Object.keys(p.factOverrides).length)!;
+    const persona = CASE.personas.find((p) => Object.values(p.factOverrides ?? {}).some((o) => o?.lay))!;
     const [id, override] = Object.entries(persona.factOverrides!).find(([, o]) => o?.lay)!;
     const dbg = buildCaseDebug(CASE, persona.id);
     expect(dbg.facts.map((f) => f.id)).toEqual(CASE.medical.facts.map((f) => f.id));

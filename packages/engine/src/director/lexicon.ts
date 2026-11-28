@@ -52,7 +52,8 @@ export const TOPIC_LEXICON: Record<QuestionTopic, string[]> = {
 
 /** Weak cues: count only when none of the `unless` topics was found by its normal phrases. */
 export const WEAK_CUES: { topic: QuestionTopic; phrases: string[]; unless: QuestionTopic[] }[] = [
-  { topic: "timing", phrases: ["at night", "night"], unless: ["sleep", "urination"] },
+  // "at night" next to a trigger question ("when you're resting, or at night?") is a trigger context, not a timing question (#124: F-duration).
+  { topic: "timing", phrases: ["at night", "night"], unless: ["sleep", "urination", "triggers"] },
   { topic: "alcohol", phrases: ["drink", "drinking", "drinks"], unless: ["diet", "associated_symptoms"] },
 ];
 

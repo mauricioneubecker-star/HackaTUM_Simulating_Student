@@ -16,7 +16,7 @@ import { createFakeRoom } from "./support/fakeRoom.js";
 
 const HEALTH: HealthResponse = { ok: true, engine: "fake", voice: false, debugAllowed: false };
 const HEALTH_TUTOR: HealthResponse = { ...HEALTH, debugAllowed: true };
-const OPENER = "Morning. Honestly, it's probably nothing. My wife made me come.";
+const OPENER = "Morning. Probably nothing, but my wife made me come.";
 
 afterEach(() => {
   cleanup();

@@ -12,7 +12,7 @@ One labelled set, three uses (research 13, recommendation R3):
 
 ## Files
 
-- `<caseId>.lines.json`: `{ caseId, review, lines[] }`. `angina-stable-001` 60, `pneumonia-cap-001` 47, `t2dm-newonset-001` 46 lines.
+- `<caseId>.lines.json`: `{ caseId, review, lines[] }`. `angina-stable-001` 65, `pneumonia-cap-001` 47, `t2dm-newonset-001` 46 lines.
 - `generate.mjs`: **source of the lines** (a table). It derives `mayTrigger` and the default `mustNotRelease` from the case files, so rerun it (`node cases/student-lines/generate.mjs`) after editing a line or a case; do not hand-edit the JSON.
 - `packages/shared/test/studentLines.test.ts`: validation (zod schema, ids, vocabulary, untruth and leak-probe coverage).
 
@@ -51,8 +51,8 @@ Conclusion: no openly licensed set of labelled student history-taking questions 
 
 ## Case-data notes found while labelling
 
-- `F-headache` (angina) is `spontaneous` with no topic trigger: if not said at turn 0/1 it is unreachable by any natural question (only keyword `head`).
+- `F-headache` (angina) is `spontaneous`; since #124 it also triggers on `associated_symptoms` and `stress` (Frank's override makes it `specific_question`).
 - `F-wound` (t2dm) is reachable only through `associated_symptoms` + `rapport>=0.6`; "any problems with your feet?" has no topic of its own.
 - `F-knee` (t2dm) triggers on `pain_site`: "Any chest pain?" releases the knee (line t2dm collision).
-- `pain_severity` and `relief` are in no angina trigger ("how bad is it, 0 to 10", "does rest make it go away") although the facts describe both; `chief_complaint` is a trigger of no t2dm/pneumonia fact.
+- `chief_complaint` is a trigger of no t2dm/pneumonia fact (angina `pain_severity`, `relief`, `timing`, `fever`, `cough` have own facts since #124).
 - Angina `F-rest` and pneumonia/t2dm `keywords` such as `night`, `chest`, `history`, `drink` collide with other topics (collision lines test this).

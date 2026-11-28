@@ -20,11 +20,32 @@
       {
         "id": "F-pain", "category": "symptom", "relevance": "key",
         "truth": "retrosternal pressure on exertion (stairs, cold air) for 6 weeks, 5-10 min, relieved by rest within minutes",
-        "lay": "It's like a tight band round my chest when I take the stairs. Goes away if I stand still for a few minutes.",
+        "lay": "It's like a tight band round my chest when I take the stairs.",
         "reveal": "open_question",
-        "triggers": ["specific_question:chief_complaint", "specific_question:pain_site", "specific_question:pain_character", "specific_question:relief"],
+        "triggers": ["specific_question:chief_complaint", "specific_question:pain_site", "specific_question:pain_character"],
         "keywords": ["chest", "pain", "tight", "pressure", "hurt"],
         "body": { "region": "chest", "felt": "Like a tight band round my chest when I take the stairs" }
+      },
+      {
+        "id": "F-relief", "category": "symptom", "relevance": "key",
+        "truth": "relieved by rest within a few minutes",
+        "lay": "It goes off if I stand still for a few minutes.",
+        "reveal": "specific_question",
+        "triggers": ["specific_question:relief"]
+      },
+      {
+        "id": "F-duration", "category": "symptom.timing", "relevance": "key",
+        "truth": "each episode lasts 5-10 minutes",
+        "lay": "Five, ten minutes, then it eases.",
+        "reveal": "specific_question",
+        "triggers": ["specific_question:timing"]
+      },
+      {
+        "id": "F-severity", "category": "symptom", "relevance": "key",
+        "truth": "about 5/10 at its worst",
+        "lay": "Maybe a five out of ten when it's at its worst.",
+        "reveal": "specific_question",
+        "triggers": ["specific_question:pain_severity"]
       },
       {
         "id": "F-radiation", "category": "symptom.radiation", "relevance": "key",
@@ -38,15 +59,15 @@
       {
         "id": "F-onset", "category": "symptom.onset", "relevance": "key",
         "truth": "first noticed about 6 weeks ago, more frequent over the last 2 weeks",
-        "lay": "About six weeks ago. It's been coming more often the last couple of weeks.",
+        "lay": "About six weeks ago, and it's been coming more often the last couple of weeks.",
         "reveal": "specific_question",
-        "triggers": ["specific_question:onset", "specific_question:timing"],
+        "triggers": ["specific_question:onset"],
         "keywords": ["when", "start", "how long", "weeks"]
       },
       {
         "id": "F-rest", "category": "symptom", "relevance": "key",
         "truth": "never at rest, never at night",
-        "lay": "No, only when I'm moving. Never sitting down or at night.",
+        "lay": "Only when I'm moving, never sitting down or at night.",
         "reveal": "specific_question",
         "triggers": ["specific_question:triggers"],
         "keywords": ["rest", "night", "sitting"]
@@ -60,13 +81,20 @@
         "keywords": ["breath", "breathless", "puff"]
       },
       {
+        "id": "F-neg-infection", "category": "symptom.associated", "relevance": "background",
+        "truth": "no fever, no cough",
+        "lay": "No, no fever or cough.",
+        "reveal": "specific_question",
+        "triggers": ["specific_question:fever", "specific_question:cough"]
+      },
+      {
         "id": "F-smoking", "category": "social.smoking", "relevance": "risk_factor",
         "truth": "20 cigarettes/day for 30 years (30 pack-years)",
         "lay": "Twenty a day, for thirty years.",
         "vague": "Now and then.",
         "reveal": "vague_then_full",
         "triggers": ["specific_question:smoking", "follow_up:smoking"],
-        "keywords": ["smoke", "cigarette", "tobacco"]
+        "keywords": ["smoke", "cigarette", "tobacco", "smoker", "smoking", "cigarettes"]
       },
       {
         "id": "F-alcohol", "category": "social.alcohol", "relevance": "risk_factor",
@@ -74,8 +102,8 @@
         "lay": "Okay... it's more like a bottle most evenings.",
         "reveal": "specific_question",
         "triggers": ["specific_question:alcohol"],
-        "untruth": { "kind": "lie", "stated": "Just a glass at the weekend.", "caughtWhen": ["follow_up:alcohol", "rapport>=0.55"], "onCaught": "embarrassed admission", "maintainStance": "Gets short and changes the subject back to the chest", "doNotAdd": ["what he drinks", "how many glasses", "how often"] },
-        "keywords": ["drink", "alcohol", "wine", "beer"]
+        "untruth": { "kind": "lie", "stated": "Just a glass at the weekend.", "caughtWhen": ["follow_up:alcohol", "rapport>=0.55"], "onCaught": "embarrassed admission", "maintainStance": "Gets short and answers in as few words as possible", "doNotAdd": ["what he drinks", "how many glasses", "how often"] },
+        "keywords": ["drink", "alcohol", "wine", "beer", "drinking", "booze", "units"]
       },
       {
         "id": "F-med-bp", "category": "medication", "relevance": "background",
@@ -92,7 +120,7 @@
         "lay": "They said my blood pressure was high, about five years ago.",
         "reveal": "specific_question",
         "triggers": ["specific_question:past_history"],
-        "keywords": ["illness", "conditions", "history", "blood pressure"]
+        "keywords": ["illness", "conditions", "history", "blood pressure", "hypertension", "high blood pressure"]
       },
       {
         "id": "F-family", "category": "family_history", "relevance": "risk_factor",
@@ -100,7 +128,7 @@
         "lay": "My dad had a heart attack at sixty.",
         "reveal": "specific_question",
         "triggers": ["specific_question:family_history"],
-        "keywords": ["family", "father", "parents", "mother"]
+        "keywords": ["family", "father", "parents", "mother", "heart attack"]
       },
       {
         "id": "F-allergy", "category": "allergy", "relevance": "background",
@@ -115,20 +143,20 @@
         "truth": "dull band-like headache after long working days, no red flags",
         "lay": "And my head's been pounding after work too, but that's just stress.",
         "reveal": "spontaneous",
-        "triggers": ["specific_question:associated_symptoms"],
+        "triggers": ["specific_question:associated_symptoms", "specific_question:stress"],
         "keywords": ["head", "headache"],
         "body": { "region": "head", "felt": "My head's been pounding after work" }
       },
       {
         "id": "F-work", "category": "social", "relevance": "background",
         "truth": "works full time, long shifts, mostly sitting",
-        "lay": "I work long shifts, mostly sitting down.",
+        "lay": "I'm a dispatcher at a depot, long shifts, mostly sitting down.",
         "reveal": "specific_question",
         "triggers": ["specific_question:occupation"],
         "keywords": ["work", "job"]
       }
     ],
-    "pertinentNegatives": ["no fever", "no cough", "no leg swelling", "no palpitations", "no fainting", "no heartburn"],
+    "pertinentNegatives": ["no fever", "no cough", "no leg swelling", "no palpitations", "no fainting", "no heartburn", "no sweating or nausea with the pain", "no pain in jaw or neck", "no pain on pressing the chest or on deep breath", "no dizziness", "no weight loss"],
     "exam": [
       { "id": "X-chest-palp", "region": "chest", "manoeuvre": "palpate", "finding": "no tenderness; pain not reproducible", "reaction": "none" },
       { "id": "X-chest-ausc", "region": "chest", "manoeuvre": "auscultate", "finding": "normal heart sounds, no murmur; lungs clear", "reaction": "none" },
@@ -158,7 +186,7 @@
       "id": "P-downplayer",
       "person": {
         "name": "Frank Miller", "age": 58, "sex": "male",
-        "biography": "Truck dispatcher at a depot. Married to Petra for 30 years; daughter's wedding in May. Football fan, keeps an allotment garden.",
+        "biography": "Truck dispatcher at a depot, married to Petra. Football fan, keeps an allotment garden.",
         "maritalStatus": "Verheiratet",
         "migrationBackground": "Ohne Einwanderungsgeschichte",
         "householdType": "Paare mit Kind(ern)",
@@ -177,20 +205,23 @@
         "ocean": { "O": 45, "C": 55, "E": 35, "A": 42, "N": 35 },
         "behaviour": { "style": "stoic_minimiser", "verbosity": "terse", "disclosurePolicy": "minimising", "rapportStart": 0.35 },
         "rules": {
-          "do": ["play symptoms down at first", "make a small joke to deflect when worried", "answer briefly unless asked an open question", "mention that your wife made you come"],
+          "do": ["make a small dry joke to deflect when a question gets close to a worry"],
           "never": ["admit being scared before trust is built", "pad brief answers with unrelated stories"],
-          "examplePhrases": ["Let's not make a fuss.", "I'll keep it short.", "Well, there we are."]
+          "examplePhrases": ["Well, there we are."]
         },
         "voice": { "ttsVoiceId": "cedar", "allowedTags": ["sighs", "hesitates", "laughs", "clears_throat"] }
       },
-      "opener": "Morning. Honestly, it's probably nothing. My wife made me come.",
+      "opener": "Morning. Probably nothing, but my wife made me come.",
       "mood": "calm on the surface, slightly annoyed to be here, secretly worried",
       "innerMonologue": "I'd rather brush this off with a small joke.",
       "ice": [
-        { "id": "I-idea", "type": "idea", "text": "thinks it's a pulled muscle from lifting boxes at work", "reveal": "open_question" },
-        { "id": "I-concern", "type": "concern", "text": "scared it's a heart attack like his dad's", "reveal": "rapport", "unlock": ["empathy_statement", "rapport>=0.6"] },
-        { "id": "I-expect", "type": "expectation", "text": "wants something for the pain, no hospital, must be fit for the wedding", "reveal": "specific_question", "unlock": ["specific_question:expectations"] }
+        { "id": "I-idea", "type": "idea", "text": "thinks it's a pulled muscle from heavy lifting at the allotment", "reveal": "open_question" },
+        { "id": "I-concern", "type": "concern", "text": "scared it's a heart attack like his dad's", "reveal": "rapport", "unlock": ["empathy_statement", "rapport>=0.55", "specific_question:feelings"] },
+        { "id": "I-expect", "type": "expectation", "text": "wants something for the pain and no hospital stay; his daughter's wedding is coming up", "reveal": "specific_question", "unlock": ["specific_question:expectations"] }
       ],
+      "factOverrides": {
+        "F-headache": { "reveal": "specific_question" }
+      },
       "endTriggers": [{ "if": "closing", "exitLine": "Right. Thanks, doctor. I'll tell Petra." }]
     },
     {
@@ -216,27 +247,28 @@
         "ocean": { "O": 55, "C": 58, "E": 65, "A": 62, "N": 72 },
         "behaviour": { "style": "anxious", "verbosity": "chatty", "disclosurePolicy": "open", "rapportStart": 0.55 },
         "rules": {
-          "do": ["voice worries openly", "ask whether it is something serious", "talk a little too much and jump between details", "apologise for taking up time"],
+          "do": ["jump between details when nervous", "apologise for taking up time"],
           "never": ["sound certain when unsure", "turn every reply into a long monologue"],
-          "examplePhrases": ["Sorry, I'm getting ahead of myself.", "Could you go over that once more?", "I do tend to get carried away."]
+          "examplePhrases": ["I do tend to get carried away."]
         },
         "voice": { "ttsVoiceId": "marin", "allowedTags": ["sighs", "hesitates", "voice_shaky", "laughs_nervously", "breath"] }
       },
-      "opener": "Hello, thank you for seeing me. I'm sorry, I've been so worried about this chest thing.",
-      "mood": "anxious, a bit breathless from rushing, eager to be reassured",
-      "innerMonologue": "I feel flustered and eager for someone to listen.",
+      "opener": "Hello, thank you for seeing me. I've been so worried about this chest thing.",
+      "mood": "anxious and keyed up, wants someone to listen",
+      "innerMonologue": "I want someone to listen and take this seriously.",
       "ice": [
         { "id": "I-idea", "type": "idea", "text": "read online it could be the heart and can't stop thinking about it", "reveal": "spontaneous" },
-        { "id": "I-concern", "type": "concern", "text": "afraid of dying alone at home like nobody would notice", "reveal": "rapport", "unlock": ["empathy_statement"] },
+        { "id": "I-concern", "type": "concern", "text": "afraid of dying alone at home like nobody would notice", "reveal": "rapport", "unlock": ["empathy_statement", "specific_question:feelings"] },
         { "id": "I-expect", "type": "expectation", "text": "wants tests today to be sure", "reveal": "open_question" }
       ],
       "factOverrides": {
-        "F-smoking": { "lay": "I smoke, I know, I know. About twenty a day, for thirty years.", "reveal": "specific_question" },
+        "F-onset": { "reveal": "open_question" },
+        "F-smoking": { "lay": "About twenty a day, for thirty years.", "reveal": "specific_question" },
         "F-alcohol": {
-          "lay": "Well, if I'm honest, it's most of a bottle of wine most evenings. Since my husband died.",
-          "untruth": { "kind": "lie", "stated": "Oh, hardly anything, a glass now and then.", "caughtWhen": ["follow_up:alcohol", "empathy_statement"], "onCaught": "tearful admission", "maintainStance": "Gets flustered and talks about her worries instead", "doNotAdd": ["what she drinks", "how much", "since when"] }
+          "lay": "It's most of a bottle of wine most evenings, since my husband died.",
+          "untruth": { "kind": "lie", "stated": "Oh, hardly anything, a glass now and then.", "caughtWhen": ["follow_up:alcohol", "empathy_statement"], "onCaught": "tearful admission", "maintainStance": "Plays it down lightly and carries on", "doNotAdd": ["what she drinks", "how much", "since when"] }
         },
-        "F-family": { "lay": "My father had a heart attack at sixty. That's why I'm so scared." },
+        "F-family": { "lay": "My father had a heart attack at sixty." },
         "F-work": { "lay": "I'm a secretary at a primary school, mostly at my desk." }
       },
       "endTriggers": [{ "if": "closing", "exitLine": "Thank you, really. That helps a bit." }]

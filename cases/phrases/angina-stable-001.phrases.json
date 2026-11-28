@@ -4,14 +4,32 @@
   "personas": {
     "P-downplayer": {
       "openers": [
-        "Morning. Honestly, it's probably nothing. My wife made me come.",
+        "Morning. Probably nothing, but my wife made me come.",
         "Hello. Look, it's most likely nothing, but Petra wouldn't let it go."
       ],
       "facts": {
         "F-pain": {
           "full": [
-            "[hesitates] Tight, like a band round my chest. Only on the stairs. Goes off when I stop. {F-pain}",
-            "Bit of a tightness in the chest when I go up the stairs. Passes if I stand still. {F-pain}"
+            "[hesitates] Tight, like a band round my chest. Only on the stairs. {F-pain}",
+            "Bit of a tightness in the chest when I go up the stairs. {F-pain}"
+          ]
+        },
+        "F-relief": {
+          "full": [
+            "Goes off if I stand still a few minutes. {F-relief}",
+            "It passes when I stop and wait a bit. {F-relief}"
+          ]
+        },
+        "F-duration": {
+          "full": [
+            "Five, ten minutes, then it eases. {F-duration}",
+            "Ten minutes at most, then it settles. {F-duration}"
+          ]
+        },
+        "F-severity": {
+          "full": [
+            "Maybe a five out of ten, at its worst. {F-severity}",
+            "[hesitates] Five, I'd say. Not more. {F-severity}"
           ]
         },
         "F-radiation": {
@@ -36,6 +54,12 @@
           "full": [
             "A bit out of puff, yes. {F-breath}",
             "[sighs] Yes, a bit short of breath with it. {F-breath}"
+          ]
+        },
+        "F-neg-infection": {
+          "full": [
+            "No, no fever or cough. {F-neg-infection}",
+            "No. Nothing like that, no fever, no cough. {F-neg-infection}"
           ]
         },
         "F-smoking": {
@@ -90,14 +114,14 @@
         },
         "F-work": {
           "full": [
-            "Dispatcher. Long shifts, mostly sitting. {F-work}"
+            "Dispatcher at a depot. Long shifts, mostly sitting. {F-work}"
           ]
         }
       },
       "ice": {
         "I-idea": [
-          "I reckon I pulled something lifting boxes at work. {I-idea}",
-          "Probably a pulled muscle. Boxes at work. {I-idea}"
+          "I reckon I pulled something lifting heavy stuff at the allotment. {I-idea}",
+          "Probably a pulled muscle. The allotment, most likely. {I-idea}"
         ],
         "I-concern": [
           "[hesitates] If I'm honest, I'm scared it's my heart. Like my dad's. {I-concern}",
@@ -151,14 +175,32 @@
     },
     "P-worrier": {
       "openers": [
-        "Hello, thank you for seeing me. I'm sorry, I've been so worried about this chest thing.",
+        "Hello, thank you for seeing me. I've been so worried about this chest thing.",
         "Oh, hello, thank you so much for fitting me in. It's my chest, I'm so sorry to bother you."
       ],
       "facts": {
         "F-pain": {
           "full": [
-            "[breath] It's like a tight band round my chest when I take the stairs, and it goes away if I stand still a few minutes. Is that bad? {F-pain}",
-            "It squeezes me on the stairs, you know, like a band. I stop, and it passes. I'm so sorry, I'm rambling. {F-pain}"
+            "[breath] It's like a tight band round my chest when I take the stairs. Is that bad? {F-pain}",
+            "It squeezes me on the stairs, you know, like a band. I'm so sorry, I'm rambling. {F-pain}"
+          ]
+        },
+        "F-relief": {
+          "full": [
+            "It goes off if I stand still for a few minutes. {F-relief}",
+            "I stop, and it passes after a few minutes. {F-relief}"
+          ]
+        },
+        "F-duration": {
+          "full": [
+            "Five, ten minutes, then it eases. {F-duration}",
+            "Oh, about ten minutes, and then it settles. {F-duration}"
+          ]
+        },
+        "F-severity": {
+          "full": [
+            "Maybe a five out of ten when it's at its worst. {F-severity}",
+            "I'd say a five, at its worst. Is that a lot? {F-severity}"
           ]
         },
         "F-radiation": {
@@ -185,12 +227,18 @@
             "A bit breathless, yes, together with it. {F-breath}"
           ]
         },
+        "F-neg-infection": {
+          "full": [
+            "No, no fever or cough. {F-neg-infection}",
+            "No, no fever and no cough, thank goodness. {F-neg-infection}"
+          ]
+        },
         "F-smoking": {
           "vague": [
             "Oh, now and then, I suppose. {F-smoking}"
           ],
           "full": [
-            "I smoke, I know, I know. About twenty a day, for thirty years. {F-smoking}"
+            "About twenty a day, for thirty years. {F-smoking}"
           ]
         },
         "F-alcohol": {
@@ -198,10 +246,10 @@
             "Oh, hardly anything, a glass now and then. {F-alcohol}"
           ],
           "corrected": [
-            "[voice_shaky] Well, if I'm honest, it's most of a bottle of wine most evenings. Since my husband died. {F-alcohol}"
+            "[voice_shaky] It's most of a bottle of wine most evenings, since my husband died. {F-alcohol}"
           ],
           "full": [
-            "[voice_shaky] Well, if I'm honest, it's most of a bottle of wine most evenings. Since my husband died. {F-alcohol}"
+            "[voice_shaky] It's most of a bottle of wine most evenings, since my husband died. {F-alcohol}"
           ]
         },
         "F-med-bp": {
@@ -222,7 +270,7 @@
         },
         "F-family": {
           "full": [
-            "My father had a heart attack at sixty. That's why I'm so scared. {F-family}"
+            "My father had a heart attack at sixty. {F-family}"
           ]
         },
         "F-allergy": {

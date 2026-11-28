@@ -1,6 +1,6 @@
 {
   "id": "angina-runbook-frank",
-  "description": "RUNBOOK §4 demo script, Frank (P-downplayer): all 14 student lines (copied from docs/build/RUNBOOK.md; keep in sync).",
+  "description": "RUNBOOK §4 demo script, Frank (P-downplayer): all 17 student lines (rows 1-14 plus 3b, 3c, 4b of #124; copied from docs/build/RUNBOOK.md; keep in sync).",
   "caseId": "angina-stable-001",
   "personas": [
     "P-downplayer"
@@ -10,7 +10,10 @@
     "Hi, I'm Alex, one of the medical students. What brings you in today?",
     "Does the pain spread anywhere?",
     "When did this all start?",
+    "How long does one episode last?",
+    "How bad is it, out of ten?",
     "Does it ever come on when you're resting, or at night?",
+    "Does anything make it better?",
     "Do you smoke?",
     "How many a day, roughly?",
     "And how much alcohol do you drink in a typical week?",

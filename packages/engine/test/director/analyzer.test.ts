@@ -38,7 +38,7 @@ const RUNBOOK: Row[] = [
   { n: 1, written: "Hi, I'm Alex, one of the medical students. What brings you in today?", stt: "hi im alex one of the medical students what brings you in today", topics: ["chief_complaint"], acts: ["greeting", "open_question"] },
   { n: 2, written: "Does the pain spread anywhere?", stt: "does the pain uh spread anywhere", topics: ["pain_radiation"], acts: ["closed_question"] },
   { n: 3, written: "When did this all start?", stt: "when did this all start", topics: ["onset"], acts: ["open_question"] },
-  { n: 4, written: "Does it ever come on when you're resting, or at night?", stt: "does it ever come on when youre resting or at night", topics: ["triggers", "timing"], acts: ["closed_question"] },
+  { n: 4, written: "Does it ever come on when you're resting, or at night?", stt: "does it ever come on when youre resting or at night", topics: ["triggers"], acts: ["closed_question"] },
   { n: 5, written: "Do you smoke?", stt: "do you smoke", topics: ["smoking"], acts: ["closed_question"] },
   { n: 6, written: "How many a day, roughly?", stt: "how many a day roughly", topics: ["smoking"], acts: ["closed_question"], prev: ["smoking"] },
   { n: 7, written: "And how much alcohol do you drink in a typical week?", stt: "and how much alcohol do you drink in a typical week", topics: ["alcohol"], acts: ["open_question"] },
