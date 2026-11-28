@@ -1,23 +1,24 @@
 # Status — lucas
 
 - **Initials:** LM
-- **Last updated:** 2026-11-28 11:35
-- **MESSAGES read up to:** 2026-11-28 11:27
+- **Last updated:** 2026-11-28 12:35
+- **MESSAGES read up to:** 2026-11-28 12:35
 
 Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress live in the GitHub issue, not here.
 
 ## Next steps
 
-1. #4 T-CM5: plan S1.1 + S1.2 (server: health, cases, text sessions + SSE through `createEncounter`) → issue comment → OK → build on branch `t-cm5-web`. In parallel: show 2–3 look options (D-CM22) before S1.3.
-2. #15 T-CM11: plan S1.1–S1.3 (`BrainDecisionSchema` / `parseBrainDecision`, `buildBrainMessages`, `createBrain` with an inline fake `LlmClient`) → issue comment → OK → build on branch `t-cm11-brain`.
+1. #4 T-CM5: plans are posted (server S1.1 / S1.2 / S1.5; web S1.3 / S1.4; three look options for D-CM22 on branch `t-cm5-look-options`). After LM's OK: server stream and web stream in parallel on branch `t-cm5-web` (worktree `.claude/worktrees/t-cm5-web`), server S1.1 first because `npm run demo` needs `apps/server/src/main.ts`.
+2. #15 T-CM11: plan for S1.1–S1.3 is posted; guard-boundary proposal for MN is on #1. After LM's OK and MN's ack: schema + parser, prompt, `createBrain` on branch `t-cm11-llm-brain`.
 
 ## Blockers / needs from others
 
-- #4 S1.9 (`ENGINE=real`) needs #1 (`createEngineFactory`, `FileCaseRepository`, `toCaseSummary`, `loadEngineConfig`, `createTurnLogger`); until then the server uses small local shims with the same signatures.
-- #4 S1.7 / S1.8 (voice mode) need #3's agent. #15 S1.4 needs #1 S1.2c (brain guard) and #2's `FakeLlmClient`.
-- `livekit-server` is not installed on this machine yet (the Linux installer may need sudo); only voice mode needs it.
+- #15 S1.4 (integration) needs #1 S1.2c (brain guard, fallback); MN's ack on the guard boundary (#1) before S1.2.
+- #4 S1.9 (`ENGINE=real`) needs #1 S1.4a (`createEngineFactory().create()` still throws); the server runs the fake engine until then.
+- #4 S1.7 / S1.8 (voice mode in the web app) need a running `livekit-server`; it is not installed on this machine yet (the Linux installer may need sudo).
 
 ## Notes for teammates
 
-- This session coordinates subagents: one worktree per issue; inside #4 the server (`apps/server`) and the web app (`apps/web`) run as two parallel streams.
-- Machine: Ubuntu 26.04, Node 26.13.1 (nvm), npm 11.20. `SKIP_LIVEKIT=1 SKIP_MODELS=1 npm run setup` and `npm run check` are green on main (143 tests, 11:30), so the lockfile works on Linux x64.
+- This session coordinates subagents (at most Opus 5.5 / effort high): one worktree per issue, deps linked with `scripts/link-worktree-deps.sh`; only the main session pulls and pushes.
+- Machine: Ubuntu 26.04, Node 26.13.1 (nvm), npm 11.20. `npm run check` is green on main here (406 tests incl. skipped, 12:30), so the lockfile works on Linux x64.
+- Findings from planning that are not mine to fix are listed in the #4 plan comments and in MESSAGES (`→ CM`, 12:36).
