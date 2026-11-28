@@ -1,21 +1,21 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-28 12:39
-- **MESSAGES read up to:** 2026-11-28 12:39 (including CM's timestamp correction at 12:37)
+- **Last updated:** 2026-11-28 12:59
+- **MESSAGES read up to:** 2026-11-28 12:59 (including D-CM27 and CM's #29/#32 release)
 
 Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress live in the GitHub issue, not here.
 
 ## Next steps
 
-1. Coordinate three claimed issues in separate worktrees: #29 persona anchors, #32 voice robustness, #39 decision-status reconciliation. Plans are on their issues; subagents read CLAUDE.md.
-2. #29: case anchors + dedicated tests now; prompt/shared-runtime edits await CM's #2 handoff, core context mapping awaits MN's #1 response.
-3. #32: probe documentation and SDK verification now; endpointing floor in mapper/tests awaits CM's #3 handoff. Actual voice/STT probes still need separate per-run approval.
-4. #39: reconcile settled doc statuses and explicitly defer human decisions; doc-only work is released by RM's current instruction to work through Stage 2. Ignore every issue carrying stage-3, including mixed-label #26.
+1. #39: current decision-status reconciliation reviewed; M4-only recheck split into #40 (blocked by M4). D-RM1 records this session's Stage-1/2 delegation; Stage-3 issues remain excluded, including mixed-label #26.
+2. #29: six case anchors, optional context fields, both prompt tails and regression tests reviewed/green. Contract §5 patch will land with the code; MN still owns preserving/mapping anchors in the real builder and future schema. The full issue stays open.
+3. #32: free endpointing-floor checkpoint reviewed/green, merged via PR #41. Actual pause/mhm/STT probes remain pending separate per-run approval, so #32 stays open.
+4. #7: claimed benchmark checkpoint 1, dedicated agent prepares pinned PriMock57 transcript-only download/normalization in its own worktree; metrics will reuse CM's #6 helpers.
 
 ## Blockers / needs from others
 
-- CM: release #29 prompt files and #32 timing mapper/tests, or specify the safe boundary (requests on #2 / #3).
+- CM released #29 prompt/runtime and #32 mapper/test/env edits on their issues; boundaries observed.
 - MN: #29 context propagation uses `persona.personality.rules.examplePhrases` and top-level `persona.innerMonologue`; confirm who wires it (#1).
 - #32 live pause/backchannel/STT results remain unmeasured; no paid-run authorization in this session.
 

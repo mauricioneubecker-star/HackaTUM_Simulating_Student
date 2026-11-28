@@ -59,10 +59,10 @@ Synthea / disease-prediction models (Delphi-2M) · process mining of the student
 
 ## Open points
 
-- **Team decisions** (DECISIONS.md): voice pipeline (OD-1), disclosure strategy (OD-5), embodiment (OD-6), case format/validation (OD-7, recommendation Zod), evaluation (OD-8), repo layout (OD-9).
+- **Team-decision list (earlier open list, kept):** voice pipeline (OD-1), disclosure strategy (OD-5), embodiment (OD-6), case format/validation (OD-7, recommendation Zod), evaluation (OD-8), repo layout (OD-9). **Current status:** voice D-CM2/3/14; disclosure D-CM15/16/18; embodiment D-CM22; layout D-CM5 are decided. JSON/TypeScript is the current format; full Zod case validation is selected/planned under CONTRACTS §1 / #1 S1.1a, not implemented yet (schema agreement remains #8/DRAFT). Evaluation design remains deferred to #36 and #11. See the [decision register](../build/decision-register.md).
 - **Demo case** not decided (stable angina is the working example).
 - **Focus** (a–d above) not decided. *→ prototype: focuses on (a) persona realism and (b) patient-history realism with lies caught live ([architecture §0b](architecture.md#0b-prototype-deviations-2026-11-28)).*
-- **Other API keys:** the cascade recommendation needs speech-to-text and text-to-speech vendors besides OpenAI. Are they allowed, and who pays (T-S11)?
+- **Other API keys (earlier question, kept):** the cascade recommendation needs speech-to-text and text-to-speech vendors besides OpenAI. Are they allowed, and who pays (T-S11)? *→ superseded for the prototype by D-CM3: OpenAI-only STT/TTS/LLM; additional providers remain separate later tasks. Every paid run still needs the human's yes under D-MN1.*
 - **To confirm:** where the line between medical and non-medical life details runs. Proposal: smoking, alcohol, drugs, exposures, travel, family history, stress, sleep and sexual history are medical, so they're never improvised.
 
 - **Numbering:** `OD-#` above are `coordination/DECISIONS.md` numbers; the `OD-#` in `architecture.md` §7 are architecture-level and numbered separately.
@@ -106,7 +106,7 @@ Earlier solution ideas are parked in `ideas-backlog.md` and are not decided.
 | A7 | **Improvisation policy:** the patient may invent harmless, non-medical details (e.g. the dog's name, hobbies, small talk) to feel alive, but keeps strictly to the case file for everything medical | decided 2026-11-28; Q-A4 |
 | A7a | A **classifier** labels every invented (improvised) detail: harmless non-medical vs. clinically relevant (social-history risk factor, symptom hint, emotional/psychological hint, contradiction with the case file) | decided: **later build phase** (not in the first version; prompt rule only until then); Q-A5 |
 | A6 | In some cases, patients lie about symptoms or report contradictory symptoms | see Q-A2, Q-X1 |
-| A6a | Distinguish kinds of untrue or confusing statements: **deliberate lie** (knows the truth, hides or bends it) · **honest incorrect fact** (misremembers, wrong lay belief) · **contradiction** (two statements that don't fit together, deliberate or from bad recall) | interpretation to confirm; Q-A3 |
+| A6a | Distinguish kinds of untrue or confusing statements: **deliberate lie** (knows the truth, hides or bends it) · **honest incorrect fact** (misremembers, wrong lay belief) · **contradiction** (two statements that don't fit together, deliberate or from bad recall) | Earlier interpretation to confirm (kept); → decided in Q-A2/Q-A3: three kinds, scored separately. |
 
 #### B · Clinical simulation
 
@@ -119,8 +119,8 @@ Earlier solution ideas are parked in `ideas-backlog.md` and are not decided.
 | B5 | Through the exam, the student can ask about pain (how, where) | |
 | B6 | Patient history, which real doctors take into account | see Q-B3 |
 | B7 | Disease develops over a longer time | decided: across several visits; see Q-B4 |
-| B8 | Patients can have **multiple illnesses** at once (comorbidities, e.g. diabetes plus the presenting complaint) | interpretation to confirm; Q-B5 |
-| B9 | Patients mention **unrelated symptoms** (from another, harmless condition) that the student must separate from the relevant ones (red herrings) | interpretation to confirm; Q-B5 |
+| B8 | Patients can have **multiple illnesses** at once (comorbidities, e.g. diabetes plus the presenting complaint) | Earlier interpretation to confirm (kept); → MVP count decided in Q-B5 (at most one each); scoring/hidden-second-diagnosis remainder is deferred to #22. |
+| B9 | Patients mention **unrelated symptoms** (from another, harmless condition) that the student must separate from the relevant ones (red herrings) | Earlier interpretation to confirm (kept); → MVP count decided in Q-B5 (at most one each); scoring/hidden-second-diagnosis remainder is deferred to #22. |
 
 #### C · Cases and personas
 
@@ -152,7 +152,7 @@ Earlier solution ideas are parked in `ideas-backlog.md` and are not decided.
 | D2 | Requires a structured representation of the diagnostic path the student takes | R7 |
 | D3 | Feedback for the student is **optional**, but useful | priority: nice-to-have |
 | D4 | Feedback is produced by evaluating the path the student takes and comparing it with the guidelines (Leitlinien) | builds on D1, D2 |
-| D5 | Feedback timing | open: Q-D1 |
+| D5 | Feedback timing | Earlier open question (kept); → decided in Q-D1: feedback only after the encounter. |
 
 #### G · Evaluation of the system itself
 
@@ -268,7 +268,7 @@ Status and key findings: see **3b** below. Full reports are in `research/` (inde
 | R6 | partly | No validated difficulty taxonomy → diagnostic + communicative + information depth, each scored 0–3 (own proposal). | 02 |
 | R7 / R19 | answered | Machine-readable guideline formats (GLIF, CQL…) are too heavy → weighted checklist (essential / expected / optional / harmful plus "after" constraints). Process mining: weak fit (order mostly irrelevant). | 04 |
 | R8 | answered | No study isolates face vs. voice for history taking → voice first; a stylised 2D face driven by emotion tags as a stretch goal. | 06 |
-| R9 | answered | Frontier general models beat medical-specific ones → medical LLMs (MedGemma, Baichuan-M3) fit as **reviewers**; conflicts with F4 (open). | 05 |
+| R9 | answered | Frontier general models beat medical-specific ones → medical LLMs (MedGemma, Baichuan-M3) fit as **reviewers**; earlier conflict with F4 (kept), resolved by the decided F4 division: frontier generates, medical LLM reviews. | 05 |
 | R10 | answered | MIMIC-IV and eICU need 1–2 weeks of credentialing, and the data-use terms reportedly bar cloud LLMs → C-9 not achievable this weekend. | 03 |
 | R12 | closed | Decided: no fine-tuning; datasets for evaluation only. | 02, 05 |
 | R13 | answered | Few open recordings (Fareez, PriMock57, French OSCE set CC BY); no open breaking-bad-news or German ones → Münster contact. | 01 |
@@ -323,8 +323,8 @@ Status and key findings: see **3b** below. Full reports are in `research/` (inde
 | ~~Q-C5~~ | Decided (C-14a): Nemotron-Personas-Germany gives realistic joint demographics; disease is linked via importance weighting; socio-economic factors as a renormalised independent multiplier (disclosed). |
 | Q-C6 | **Scope of hard rules:** only sex-specific diseases, or also age (paediatric or geriatric diseases), pregnancy, and anatomy (e.g. no appendicitis after appendectomy)? Who writes and maintains the rules? |
 | Q-C7 | **Sex vs. gender:** hard rules depend on anatomy (biological sex). Should personas also have a gender identity, and how do the rules treat that case? |
-| ~~Q-F1~~ | **Medical LLMs, which role?** Decided: case generation only; role-play is done by a separate model. Still open: evaluation (see Q-F10). |
-| ~~Q-F3~~ | **Division of work in case generation:** decided: disease and demographics are drawn from real-world statistics first, and the medical LLM fills in the details. |
+| ~~Q-F1~~ | **Medical LLMs, which role?** Earlier answer (kept): case generation only; role-play is done by a separate model; evaluation open (Q-F10). **Superseded by F4/R9:** a frontier model generates, a medical LLM reviews, and role-play uses a separate model. Post-encounter feedback is decided in Q-F10; system evaluation remains later in #36. |
+| ~~Q-F3~~ | **Division of work in case generation:** earlier answer (kept): disease and demographics are drawn from real-world statistics first, and the medical LLM fills in the details. **Superseded as to model roles by F4/R9:** the frontier model generates the details and the medical LLM reviews them; the sampling-first proposal is retained. |
 | ~~Q-F4~~ | Decided: lay phrasings are generated with the case and stored in the case file; the role-play model adapts them to the persona. |
 
 #### Tensions to resolve
@@ -336,9 +336,9 @@ Status and key findings: see **3b** below. Full reports are in `research/` (inde
 | ~~Q-F2~~ | Resolved by F4: medical LLMs only review offline, so latency and hosting conflicts no longer apply. |
 | ~~Q-C9~~ | Answered by research 10: probabilistic mapping table (15 parameters, evidence-graded). |
 | ~~Q-C10~~ | Decided: offer presets (neutral, overanxious, distrustful, stoic minimiser, chatty, impatient, withdrawn) **and** the five sliders (research 10). |
-| Q-C11 | **Nemotron Big Five check:** does the *German* Extended release have the five OCEAN fields, is it downloadable (NGC vs. HF), and are the scores sampled independently of demographics (needed for H3)? |
-| Q-F6 | **Evaluation datasets:** licences of ACI-Bench, MTS-Dialog, PriMock57, Fareez and the French OSCE set for evaluation use? Which ones match our demo case? |
-| Q-F9 | **Hand-off between models:** what exactly does the case generator give the role-play model (structured case file, free text, both)? This is also what keeps the patient medically consistent. |
+| ~~Q-C11~~ | **Nemotron Big Five check (original question, kept):** does the *German* Extended release have the five OCEAN fields, is it downloadable (NGC vs. HF), and are the scores sampled independently of demographics (needed for H3)? **Answered for the current approach by research 12:** HF has no Big Five; sample OCEAN ourselves. Extended-release fields/licence remain unverified and are not a current dependency. |
+| ~~Q-F6~~ | **Evaluation datasets (original question, kept):** licences of ACI-Bench, MTS-Dialog, PriMock57, Fareez and the French OSCE set for evaluation use? Which ones match our demo case? **Answered by research 12:** PriMock57 first, Fareez next; retain attribution and restricted-access caveats in its licence table; no NoteChat. |
+| ~~Q-F9~~ | **Hand-off between models (original question, kept):** what exactly does the case generator give the role-play model (structured case file, free text, both)? This is also what keeps the patient medically consistent. **→ decided in D-CM15 (4), D-CM16 (3), CONTRACTS §5:** the engine builds `SpeakerContext`; the Speaker never receives the full case. D-CM25 qualifies experimental pipeline A: only its instructions are limited to `speakerPrompt`; student audio and earlier model replies remain in the realtime conversation. |
 | ~~Q-F10~~ | Decided: a frontier reasoning model writes the feedback after the encounter; the voice is a cascade (speech-to-text → our role-play LLM → text-to-speech). |
 | Q-G1 | **Who evaluates the system?** Med students, simulated-patient trainers (Münster contact), Avelios mentors, automated LLM judges, or a mix? |
 | Q-G2 | **Against what?** Avelios' judging criteria (naturalness, consistency, personality), real simulated-patient sessions (G2), or a research rating scale (R15)? |
@@ -386,9 +386,9 @@ Starting points from memory for R16/R17, to be checked. The maturity column is a
 
 ### Case file open points (from the former `case-file-schema.md` §6)
 
-- **To confirm** (still open from earlier): three kinds of untruth (A6a), comorbidities (B8), red herrings (B9), medical/non-medical boundary (Q-A4). The structure already supports them.
+- **Earlier confirmation list (kept; partly superseded):** three kinds of untruth (A6a), comorbidities (B8), red herrings (B9), medical/non-medical boundary (Q-A4). Q-A2/Q-A3 decide the kinds and separate scoring; Q-B5 decides at most one comorbidity and one red herring for the MVP. Only the finer medical/non-medical boundary and remaining Q-B5 scoring/hidden-diagnosis questions await a human answer; see the [decision register](../build/decision-register.md). The structure already supports them.
 - **Disease library (proposed K18):** if accepted, `conditions` and parts of `facts`, `exam` and `diagnostics` would be instantiated from library entries, and the case file would keep a `library_ref`. *Its first piece is K3's disease template ([T-CM17, #25](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/25)): built as a reusable, sourced library entry, not tied to one case; adopting K18 (case files instantiated from entries, `library_ref`) needs a `D-` entry first (case file format, CONTRACTS §1).*
 - **Reference path:** separate file (as now) or embedded in `evaluation`?
 - ~~**Validation format**~~ → **decided: JSON files typed by TypeScript interfaces** (JSON Schema deleted). Earlier note: the structure was defined in a **JSON Schema** (language-neutral, also usable as the structured-output schema for the generator LLM) and every generated case is validated against it in the reviewer (K4) with a standard validator library.
 - **Size:** the GMA template warns against over-long scripts. Keep the Speaker's cached block short (≈ 1–2k tokens).
-  - *Note:* the validation-format point is superseded as to validation: runtime validation is Zod per the OD-7 recommendation (`coordination/DECISIONS.md`, D-CM1); normative case format is `packages/shared/src/case.ts` (CONTRACTS §1, v0.2, camelCase).
+  - *Note:* the validation-format point is superseded as to the target: full runtime validation with Zod is selected/planned per the OD-7 recommendation (`coordination/DECISIONS.md`, D-CM1, #1 S1.1a). Current `FileCaseRepository` loads JSON with minimal shape checks, not a full Zod case schema; normative case format is `packages/shared/src/case.ts` (CONTRACTS §1, v0.2, camelCase).
