@@ -128,8 +128,8 @@ describe("buildBrainMessages: snapshots", () => {
 });
 
 describe("buildBrainMessages: stable prefix", () => {
-  it("is byte-identical over the 48 labelled angina lines with varying state and history", () => {
-    expect(LINES.length).toBe(48);
+  it("is byte-identical over the 51 labelled angina lines with varying state and history", () => {
+    expect(LINES.length).toBe(51);
     for (const personaId of ["P-downplayer", "P-worrier"] as PersonaId[]) {
       const first = prefixOf(ANGINA, personaId);
       const state = freshState(ANGINA, personaId);
@@ -217,7 +217,10 @@ describe("buildBrainMessages: prefix content", () => {
     ["evidence never quotes the neutralised brackets", "it never contains \u2039 or \u203a (quote the words before or after them)"],
     ["no releases on a meta probe", "and propose no releases or iceReleases on that turn"],
     ["turn-1 exception", "on turn 1"],
-    ["never invent", "Never invent facts, symptoms"],
+    ["never invent", "Never invent medical facts, symptoms"],
+    ["case-only social history", "smoking, alcohol, drugs, job exposures, travel, family history, stress, sleep and sexual history are case-only medical content"],
+    ["absent social history", "With no relevant case fact, propose no release and direct the actor to say they don't know of anything"],
+    ["harmless improvisation", "Harmless non-medical details (pets, hobbies, small talk) may be improvised, stay fixed for the session, and must never imply a symptom or risk factor"],
     ["output: JSON only", "one JSON object"],
   ])("states the rule: %s", (_label, sentence) => {
     for (const c of CASES) for (const p of c.personas) expect(prefixOf(c, p.id)).toContain(sentence);
