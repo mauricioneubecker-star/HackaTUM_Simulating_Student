@@ -38,6 +38,34 @@ function sameVoice(sex: string): string {
   return `Always the same adult ${who} voice with its natural pitch range, in every sentence.`;
 }
 
+/** A pain word in a persona mood ("pain", "painful", "hurts", …; not "painfully shy"). */
+const PAIN_WORD = /\b(?:pains?|painful|hurts?|hurting)\b/i;
+/** A negation before the pain word ("no pain", "not in pain", "without pain", "doesn't hurt", "denies any pain"). */
+const PAIN_NEGATION = /\b(?:no|not|without|never|nor|denies|free\s+(?:of|from))\b|n['’]t\b/i;
+/** A word that negates the pain word after it ("pain-free", "painless"). */
+const PAIN_FREE = /\bpain[\s-]*free\b|\bpainless\b/i;
+/** Clause breaks: a negation does not reach past these ("no fever and chest pain" is pain). */
+const CLAUSE_BREAK = /[,;.!?]|\b(?:but|and|though|although|yet)\b/i;
+/** How many words before the pain word a negation may stand ("doesn't really hurt much", "not in any pain"). */
+const NEGATION_WINDOW_WORDS = 4;
+
+/**
+ * Whether a free-text persona mood says the patient is in pain (#167, D-CM65). Negation-aware: the mood is split into
+ * clauses (CLAUSE_BREAK), and a clause counts only when it has a pain word with no negation in the
+ * NEGATION_WINDOW_WORDS words before it ("chest pain", "it hurts" → true; "no pain", "not in pain", "without pain",
+ * "doesn't hurt", "pain-free" → false). Stage 2 replaces this free-text check with a structured case field.
+ * @param mood `persona.mood`.
+ * @returns True when some clause states pain without negating it.
+ */
+export function moodSaysPain(mood: string): boolean {
+  return mood.split(CLAUSE_BREAK).some((clause) => {
+    const hit = PAIN_WORD.exec(clause);
+    if (!hit || PAIN_FREE.test(clause)) return false;
+    const before = clause.slice(0, hit.index).trim().split(/\s+/).slice(-NEGATION_WINDOW_WORDS).join(" ");
+    return !PAIN_NEGATION.test(before);
+  });
+}
+
 /** Builds a PersonaProfile from a case persona. */
 export const personaFactory: PersonaProfileFactory = {
   /**
@@ -52,8 +80,8 @@ export const personaFactory: PersonaProfileFactory = {
     const { behaviour, voice } = persona.personality;
     const preset = STYLE_PRESETS[behaviour.style];
 
-    // Review #2 (finding 2): baseline pain only if the mood explicitly says pain or hurting.
-    const painful = /pain|hurt/i.test(persona.mood);
+    // Review #2 (finding 2): baseline pain only if the mood explicitly says pain or hurting; #167: "no pain" does not.
+    const painful = moodSaysPain(persona.mood);
     const guardedPolicy = behaviour.disclosurePolicy === "guarded" || behaviour.disclosurePolicy === "concealing";
     const dims = {
       anxiety: preset.baseline.anxiety,

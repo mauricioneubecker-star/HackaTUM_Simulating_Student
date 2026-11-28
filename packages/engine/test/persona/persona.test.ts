@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { EMOTION_TAGS } from "@vip/shared";
 import type { PersonaId } from "@vip/shared";
 import { loadRepoCase } from "@vip/shared/testing/contract";
-import { personaFactory } from "../../src/persona/index.js";
+import { moodSaysPain, personaFactory } from "../../src/persona/index.js";
 
 const CASES = ["angina-stable-001", "t2dm-newonset-001", "pneumonia-cap-001"];
 
@@ -74,7 +74,7 @@ describe("personaFactory", () => {
       const c = loadRepoCase(id);
       for (const p of c.personas) {
         const a = personaFactory.build(c, p.id).baselineAffect;
-        if (!/pain|hurt/i.test(p.mood)) {
+        if (!moodSaysPain(p.mood)) {
           expect(a.label, `${id} ${p.id}`).not.toBe("distressed");
           expect(a.pain, `${id} ${p.id}`).toBe(0);
         }
@@ -84,6 +84,24 @@ describe("personaFactory", () => {
     const distrustful = personaFactory.build(loadRepoCase("t2dm-newonset-001"), "P-distrustful" as PersonaId).baselineAffect;
     expect(chatty.label).not.toBe("distressed");
     expect(distrustful.label).not.toBe("distressed");
+  });
+
+  it("#167 (D-CM65): the pain baseline is negation-aware ('no pain' is no pain)", () => {
+    for (const m of ["in pain", "chest pain, scared", "it hurts when he breathes", "sore and in pain", "not sleeping, in a lot of pain",
+      "no fever and chest pain", "fine but hurting", "painful knee"]) {
+      expect(moodSaysPain(m), m).toBe(true);
+    }
+    for (const m of ["no pain", "No pain, just tired", "not in pain", "not in any pain right now", "without pain", "doesn't hurt",
+      "doesn’t really hurt", "pain-free", "painless", "denies any chest pain", "never in pain", "free of pain", "painfully shy",
+      "calm, slightly annoyed", "neither tired nor in pain"]) {
+      expect(moodSaysPain(m), m).toBe(false);
+    }
+    const c = loadRepoCase("angina-stable-001");
+    const build = (mood: string) =>
+      personaFactory.build({ ...c, personas: c.personas.map((p) => (p.id === "P-worrier" ? { ...p, mood } : p)) as typeof c.personas }, "P-worrier" as PersonaId);
+    expect(build("anxious, no pain right now").baselineAffect.pain).toBe(0);
+    expect(build("anxious, doesn't hurt at the moment").voice.baselineAffect?.pain).toBe(0);
+    expect(build("anxious and in pain").baselineAffect.pain).toBe(0.4);
   });
 
   it("is deterministic", () => {
