@@ -1,14 +1,14 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-28 22:15
-- **MESSAGES read up to:** 2026-11-28 22:03
+- **Last updated:** 2026-11-28 23:07
+- **MESSAGES read up to:** 2026-11-28 23:07
 
 Only this person's agent edits this file (`CLAUDE.md` §2).
 
 ## Now working on
 
-**#94–#97 emotion labels → neutral + Anam's 11 cues: merged 22:02 (8a78ad7, 8559db3, d5e6cfe), all closed.** #106 avatar re-pick redone after CM's #131 (Linda → Eleanor, Sabine → Susan, 2c718d9). Live-tested with Raffael watching (2026-11-28 22:15): free text run (happy/warm/curious/surprised for Margaret, concerned Frank, angry Tom) and paid voice run (~$0.05; laughter from the brain's joke intent too). Next: then #93 CP2 (send the label as an Anam cue, intensity threshold ~0.3; CM-impl review). Open: #93 (CP2), #126 (rare), #7 parked.
+**#93 CP2 (Anam emotion cues)**: branch t-rm5-cp2-cues @ 58128a6, cold-reviewed, check green, Raffael confirmed the worried look live; **waiting for CM-impl review** (requested on #93 + MESSAGES), then merge + close #93. **D-RM4 / #171 done**: `npm run session` with one variable VIP_MODE=free|voice|full + ask-your-human rule (CLAUDE.md §4, STARTUP.md). New from CM (D-CM68): #174 doc catch-up, #176 eval metrics (lie collapse, invented details), both stage-1 / priority high, not started. Filed #155–#158 (findings; #155 done by CM). Open: #126 (rare), #7 parked.
 
 **17:36 new-account pickup:** nothing actionable for RM. #32 is `status:review`: CM's human marked the live voice run on the real engine done (coordinator 16:33); CM's implementer session closes it with a pointer, and the probe write-up is optional. #7 stays parked (D-CM34/D-CM35); the audit issues #82–#91 are Stage 2 and parked as well (17:28). RM is waiting for a new task from Raffael/CM, with no paid run and no product work.
 
