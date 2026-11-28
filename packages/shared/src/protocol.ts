@@ -28,6 +28,7 @@ import type {
   TurnPlan,
 } from "./runtime.js";
 import type { QuestionTopic } from "./case.js";
+import type { FactBody, FactCategory, FactId, IceId, MvpFact, Reveal, Trigger } from "./case.js"; // §2 0.3.7 CaseDebug (#67)
 import type { TurnFlagInfo } from "./runtime.js"; // §2 0.3.6 TurnDebug guards (#49); own line to keep merges mechanical
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -269,6 +270,57 @@ export interface BodyPoint {
   felt: string[];
 }
 
+/** Since §2 0.3.7 (#67): one fact as the tutor sees it; the live stage is in `TurnDebug.snapshot.facts[id].stage`. */
+export interface CaseDebugFact {
+  id: FactId;
+  category: FactCategory;
+  relevance: MvpFact["relevance"];
+  /** Persona-effective (`factOverrides` applied), like `triggers`. */
+  reveal?: Reveal;
+  triggers?: Trigger[];
+  lay: string;
+  vague?: string;
+  /** Clinical truth, tutor-only. */
+  truth: string;
+  untruth?: { kind: "lie" | "honest_error" | "contradiction"; stated: string; resolveTriggers: Trigger[] };
+  body?: FactBody;
+}
+
+/** Since §2 0.3.7 (#67): one ICE item of the persona. */
+export interface CaseDebugIce {
+  id: IceId;
+  type: "idea" | "concern" | "expectation";
+  text: string;
+  reveal: Reveal;
+  unlock?: Trigger[];
+}
+
+/** Since §2 0.3.7 (#67): the persona card. */
+export interface CaseDebugPersona {
+  personaId: PersonaId;
+  name: string;
+  age: number;
+  sex: Sex;
+  biography: string;
+  style: string;
+  verbosity: string;
+  disclosurePolicy: string;
+  rapportStart: number;
+  opener: string;
+  mood: string;
+}
+
+/** Since §2 0.3.7 (#67); tutor-only, sent once per session when debug is effective. */
+export interface CaseDebug {
+  caseId: string;
+  doorNote: string;
+  chiefComplaint: string;
+  persona: CaseDebugPersona;
+  facts: CaseDebugFact[];
+  ice: CaseDebugIce[];
+  pertinentNegatives: string[];
+}
+
 /**
  * agent/server → web on `vip.state` (voice) or inside TextTurnEvent (text).
  * Emitted by the Encounter (encounter.ts); the web ignores (and logs) unknown `type`s.
@@ -298,6 +350,12 @@ export type VipStateEvent =
    * CONTRACTS §2 0.3.5), so a `felt` may show that the student did not hear; hidden facts never appear.
    */
   | { type: "patient_body"; turn: number; points: BodyPoint[] }
+  /**
+   * Since §2 0.3.7 (#67, T-CM38): the static case file for the tutor view. Sent once right after `session_started`
+   * and again when `set_debug` turns debug on mid-session if it was not sent yet; same gate as `turn_debug`
+   * (`debug && allowDebug`), never in student mode. Live stages come from `turn_debug.snapshot`.
+   */
+  | { type: "case_debug"; case: CaseDebug }
   /** After each committed turn; only when DispatchMetadata.debug. */
   | {
       type: "turn_debug";
