@@ -48,6 +48,7 @@ export function words(text: string): string[] {
 export function groupSessions(lines: Record<string, any>[]): SessionReplies[] {
   const by = new Map<string, { meta: Record<string, any>; turns: Map<number, string> }>();
   for (const l of lines) {
+    if (l.kind !== undefined) continue; // order / session lines (§3 0.2.13, 0.2.17)
     if (typeof l.sessionId !== "string" || typeof l.turn !== "number") continue;
     let s = by.get(l.sessionId);
     if (!s) by.set(l.sessionId, (s = { meta: l, turns: new Map() }));

@@ -4,9 +4,10 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { TurnLogLine } from "@vip/shared";
+import type { SessionEndLine, SessionLogLine, SessionStartLine, TurnLogLine } from "@vip/shared";
 import { addBrainUsage, emptyBrainUsage, renderBrainUsage } from "./brainUsage.js";
 import { checkSession, contextFromCase } from "./checks.js";
+import { appendSummaryRows, buildSummaryRow, renderBySource, type SummaryRow } from "./summary.js";
 import type { CaseForContext, CheckContext, PersonaSummary, SessionReport } from "./types.js";
 
 /** Options of {@link runEval}. */
@@ -17,6 +18,10 @@ export interface RunEvalOptions {
   casesDir: string;
   /** Override: build the context for a case id (tests). */
   contextFor?: (caseId: string) => CheckContext;
+  /** Id of this run, written into every summary row (default: the start time, ISO). */
+  runId?: string;
+  /** `summary.jsonl` path (default `<outDir>/summary.jsonl`); `false` writes no summary rows. */
+  summaryFile?: string | false;
 }
 
 /** Result of {@link runEval}. */
@@ -25,6 +30,8 @@ export interface RunEvalResult {
   summaries: PersonaSummary[];
   /** Paths of the written report files. */
   written: string[];
+  /** One summary row per session (also appended to `summary.jsonl`, #103). */
+  rows: SummaryRow[];
   /** Findings table plus summary, ready to print. */
   markdown: string;
 }
@@ -37,7 +44,19 @@ export interface RunEvalResult {
  * @returns The lines (not schema-validated beyond `v: "0.2"`).
  */
 export function parseTurnLog(text: string, source = "log"): TurnLogLine[] {
+  return parseLogFile(text, source).turns;
+}
+
+/**
+ * Parse a JSONL log into turn lines and session start / end lines (#103). Order lines (and any other line with a
+ * `kind`) are skipped.
+ * @param text File content.
+ * @param source File name for error messages.
+ * @returns The turn lines and the session lines, each in file order.
+ */
+export function parseLogFile(text: string, source = "log"): { turns: TurnLogLine[]; sessions: SessionLogLine[] } {
   const out: TurnLogLine[] = [];
+  const sessions: SessionLogLine[] = [];
   text.split("\n").forEach((raw, i) => {
     if (!raw.trim()) return;
     let obj: unknown;
@@ -49,10 +68,12 @@ export function parseTurnLog(text: string, source = "log"): TurnLogLine[] {
     if (obj && typeof obj === "object" && "kind" in obj) return; // order line etc., not a turn (§3 0.2.13)
     if (!obj || typeof obj !== "object" || (obj as { v?: unknown }).v !== "0.2")
       throw new Error(`${source}:${i + 1}: not a TurnLogLine v0.2`);
-    if ((obj as { kind?: unknown }).kind !== undefined) return; // order lines (§3 0.2.13) are not turns
+    const kind = (obj as { kind?: unknown }).kind;
+    if (kind === "session") sessions.push(obj as SessionLogLine);
+    if (kind !== undefined) return; // order / session lines (§3 0.2.13, 0.2.17) are not turns
     out.push(obj as TurnLogLine);
   });
-  return out;
+  return { turns: out, sessions };
 }
 
 /**
@@ -145,9 +166,13 @@ export function renderMarkdown(reports: SessionReport[], summaries: PersonaSumma
  */
 export function runEval(files: string[], opts: RunEvalOptions): RunEvalResult {
   const bySession = new Map<string, TurnLogLine[]>();
-  for (const file of files)
-    for (const line of parseTurnLog(readFileSync(file, "utf8"), file))
-      bySession.set(line.sessionId, [...(bySession.get(line.sessionId) ?? []), line]);
+  const sessionLines = new Map<string, SessionLogLine[]>();
+  for (const file of files) {
+    const parsed = parseLogFile(readFileSync(file, "utf8"), file);
+    for (const line of parsed.turns) bySession.set(line.sessionId, [...(bySession.get(line.sessionId) ?? []), line]);
+    for (const line of parsed.sessions)
+      sessionLines.set(line.sessionId, [...(sessionLines.get(line.sessionId) ?? []), line]);
+  }
 
   const ctxCache = new Map<string, CheckContext>();
   const contextFor =
@@ -178,5 +203,19 @@ export function runEval(files: string[], opts: RunEvalOptions): RunEvalResult {
     written.push(path);
   }
   const summaries = summarizeByPersona(reports);
-  return { reports, summaries, written, markdown: renderMarkdown(reports, summaries) };
+  const runId = opts.runId ?? new Date().toISOString();
+  const rows = reports.map((report) => {
+    const sess = sessionLines.get(report.sessionId) ?? [];
+    const start = sess.find((l): l is SessionStartLine => l.phase === "start");
+    const end = sess.findLast((l): l is SessionEndLine => l.phase === "end");
+    return buildSummaryRow(report, bySession.get(report.sessionId) ?? [], {
+      runId,
+      ...(start ? { start } : {}),
+      ...(end ? { end } : {}),
+    });
+  });
+  if (opts.summaryFile !== false) appendSummaryRows(opts.summaryFile ?? join(opts.outDir, "summary.jsonl"), rows);
+  const bySource = renderBySource(rows);
+  const markdown = renderMarkdown(reports, summaries) + (bySource ? `\n\n${bySource}` : "");
+  return { reports, summaries, written, rows, markdown };
 }

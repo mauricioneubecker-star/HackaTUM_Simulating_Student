@@ -25,9 +25,12 @@ import type {
   EncounterOptions,
   EncounterReply,
   EncounterTurnOptions,
+  MvpBehaviour,
   MvpFact,
+  Ocean,
   PatientReply,
   ReplyResult,
+  SessionEndLine,
   SessionSnapshot,
   SpokenReport,
   TurnLatency,
@@ -37,11 +40,13 @@ import type {
 import { DEFAULT_PENDING_COMMIT_WAIT_MS } from "@vip/shared";
 import { effectiveFacts } from "../director/caseView.js";
 import { lookupDiagnostic } from "../diagnostics/lookup.js";
+import { ReleaseRules } from "../director/releaseAllowed.js";
 import { buildBodyPoints } from "./bodyPoints.js";
 import { buildCaseDebug } from "./caseDebug.js";
 import { buildTurnLogLine } from "./buildTurnLogLine.js";
 import { assembleTurnLatency, hasCompleteSentence, type StreamTimes } from "./latency.js";
 import { turnDirector, turnGuards } from "./turnGuards.js";
+import { buildWithheld } from "./withheld.js";
 
 /**
  * Max wait in commit() for the engine's `reply.done` (the transport has finished playback, so the stream normally
@@ -164,6 +169,17 @@ class EncounterImpl implements Encounter {
   private lastBody = "[]";
   /** True once `case_debug` was sent (once per session, T-CM38 #67). */
   private caseDebugSent = false;
+  /** Release rules of the persona (for `withheld`); undefined for an unknown persona. */
+  private readonly rules: ReleaseRules | undefined;
+  /** Epoch ms of `open()` (session duration). */
+  private openedAt: number | undefined;
+  /** Why the session ended (first `finish`), for the end line. */
+  private endReason: SessionEndLine["reason"] | undefined;
+  /** Turn lines written and event counts, for the session end line. */
+  private turnLines = 0;
+  private readonly counts = { brain_fallback: 0, stt_dropped: 0, release_blocked: 0 };
+  /** True once the session end line was written. */
+  private endLineWritten = false;
   /** True once `open()` emitted `session_started` (a `set_debug` before it is covered by `open()`). */
   private opened = false;
 
@@ -175,6 +191,7 @@ class EncounterImpl implements Encounter {
     const { caseFile, engine } = opts;
     // effectiveFacts throws for an unknown persona; open() tolerates one too, so this must not throw either.
     const hasPersona = caseFile.personas.some((p) => p.id === engine.personaId);
+    this.rules = hasPersona ? new ReleaseRules(caseFile, engine.personaId) : undefined;
     this.bodyFacts = hasPersona ? effectiveFacts(caseFile, engine.personaId).filter((f) => f.body) : [];
   }
 
@@ -200,8 +217,10 @@ class EncounterImpl implements Encounter {
     if (this.endedFlag) throw new Error(`Encounter ${this.sessionId} has ended`);
     const t0 = opts.t0 ?? this.now();
     this.opened = true;
+    this.openedAt = this.now();
     const { engine, caseFile } = this.opts;
     const persona = caseFile.personas.find((p) => p.id === engine.personaId);
+    this.writeStartLine(persona);
     this.emitState({
       type: "session_started",
       sessionId: this.sessionId,
@@ -328,6 +347,7 @@ class EncounterImpl implements Encounter {
    */
   async close(): Promise<void> {
     if (this.committing) await this.committing.settled;
+    this.writeEndLine();
     await this.opts.logger.close();
   }
 
@@ -457,8 +477,11 @@ class EncounterImpl implements Encounter {
         latency,
         events,
         ...(result?.director ? { director: result.director } : {}),
+        ...(this.rules ? { withheld: buildWithheld(this.rules, p.reply.plan, snapshot, events) } : {}),
       });
       const plan = p.reply.plan;
+      this.countEvents(events);
+      this.turnLines++;
       if (this.debugOn)
         this.emitState({
           type: "turn_debug",
@@ -490,6 +513,71 @@ class EncounterImpl implements Encounter {
   }
 
   /**
+   * Write the session start line (when the logger supports session lines).
+   * @param persona The played persona, if the case has it.
+   * @returns Nothing.
+   */
+  private writeStartLine(persona: { personality: { ocean?: Ocean; behaviour: MvpBehaviour } } | undefined): void {
+    const { logger, engine, mode } = this.opts;
+    if (!logger.writeSession || !persona) return;
+    logger.writeSession({
+      v: "0.2",
+      kind: "session",
+      phase: "start",
+      ts: new Date(this.now()).toISOString(),
+      sessionId: this.sessionId,
+      caseId: engine.caseId,
+      personaId: engine.personaId,
+      mode,
+      engine: this.opts.engineLabel ?? "engine@dev",
+      ...(this.opts.pipeline ? { pipeline: this.opts.pipeline } : {}),
+      personality: {
+        ...(persona.personality.ocean ? { ocean: persona.personality.ocean } : {}),
+        behaviour: persona.personality.behaviour,
+      },
+      switches: { ...(this.opts.switches ?? {}) },
+    });
+  }
+
+  /**
+   * Write the session end line once (reason, turn count, duration, event counts).
+   * @returns Nothing.
+   */
+  private writeEndLine(): void {
+    const { logger, engine, mode } = this.opts;
+    if (this.endLineWritten || this.openedAt === undefined || !logger.writeSession) return;
+    this.endLineWritten = true;
+    const now = this.now();
+    logger.writeSession({
+      v: "0.2",
+      kind: "session",
+      phase: "end",
+      ts: new Date(now).toISOString(),
+      sessionId: this.sessionId,
+      caseId: engine.caseId,
+      personaId: engine.personaId,
+      mode,
+      reason: this.endReason ?? "closed",
+      turns: this.turnLines,
+      durationMs: now - this.openedAt,
+      counts: { ...this.counts },
+    });
+  }
+
+  /**
+   * Add a turn's events to the session counts (`brain_fallback`, `stt_dropped*`, `release_blocked:*`).
+   * @param events The turn's merged events.
+   * @returns Nothing.
+   */
+  private countEvents(events: readonly string[]): void {
+    for (const e of events) {
+      if (e.startsWith("brain_fallback")) this.counts.brain_fallback++;
+      else if (e.startsWith("stt_dropped")) this.counts.stt_dropped++;
+      else if (e.startsWith("release_blocked:")) this.counts.release_blocked++;
+    }
+  }
+
+  /**
    * Emit `patient_body` (student and tutor mode) if the body-figure list changed since the last one sent.
    * @param turn The committed turn.
    * @param snapshot Engine state after the commit.
@@ -512,6 +600,7 @@ class EncounterImpl implements Encounter {
   private finish(reason: "end_trigger" | "user" | "timeout" | "error"): void {
     if (this.endedFlag) return;
     this.endedFlag = true;
+    this.endReason = reason;
     this.emitState({
       type: "session_ended",
       reason,

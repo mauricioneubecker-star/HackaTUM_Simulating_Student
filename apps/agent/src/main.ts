@@ -19,6 +19,7 @@ import {
   createUsageRecorder,
   defaultDeps,
   engineLabel,
+  pickSwitches,
   formatSpendLine,
   findRepoRoot,
   loadEngineConfig,
@@ -112,6 +113,16 @@ export default defineAgent({
         debug: meta.debug,
         allowDebug: cfg.allowDebug,
         pipeline: pipeline.name,
+        // #103: non-secret switches for the session start line (allowlist in pickSwitches)
+        switches: pickSwitches(process.env, {
+          VOICE_PIPELINE: pipeline.name,
+          SPEAKER: cfg.speaker,
+          SPEAKER_MODEL: cfg.speakerModel,
+          LLM_MODE: cfg.llmMode,
+          DIRECTOR: cfg.director,
+          BRAIN_MODEL: cfg.brainModel,
+          ANALYZER_MODEL: cfg.analyzerModel,
+        }),
         models: voiceModelLabels(pipeline.name, cfg, providers, process.env),
         engineLabel: engineLabel(env.engine === "fake" ? "fake" : "engine"), // #66: engine@<sha>, CONTRACTS §3
       });

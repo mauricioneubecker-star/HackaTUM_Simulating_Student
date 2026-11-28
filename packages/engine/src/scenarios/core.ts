@@ -7,10 +7,11 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { priceUsage, type EngineEnvConfig, type PersonaId, type LlmClient, type LlmRequest, type LlmStreamItem, type PatientEngineFactory, type TurnLogLine } from "@vip/shared";
+import { priceUsage, type EngineEnvConfig, type PersonaId, type LlmClient, type LlmRequest, type LlmStreamItem, type PatientEngineFactory, type SessionLogLine, type TurnLogLine } from "@vip/shared";
 import { FileCaseRepository } from "../cases/repository.js";
 import { paidRunReason } from "../cli/chatCore.js";
 import { loadEngineConfig } from "../engine/config.js";
+import { pickSwitches } from "../encounter/switches.js";
 import { createEngineFactory } from "../engine/factory.js";
 import { createLlmClient } from "../engine/llmClient.js";
 import { createUsageRecorder } from "../usage/index.js";
@@ -240,9 +241,21 @@ export async function runScenarios(args: ScenarioArgs, ctx: ScenarioContext): Pr
         runs.push({ ...base, turns: 0, events: {}, stoppedByLimit: true });
         continue;
       }
-      const lines = await replay(script, factory, { caseFile, personaId: personaId as PersonaId, llm: meter, config, shouldStop: overLimit });
+      const sessionLines: SessionLogLine[] = [];
+      const switches = pickSwitches(process.env, {
+        SPEAKER: config.speaker,
+        SPEAKER_MODEL: config.speakerModel,
+        LLM_MODE: config.llmMode,
+        DIRECTOR: config.director,
+        BRAIN_MODEL: config.brainModel,
+        ANALYZER_MODEL: config.analyzerModel,
+      });
+      const lines = await replay(script, factory, { caseFile, personaId: personaId as PersonaId, llm: meter, config, shouldStop: overLimit, switches, sessionLines });
       const file = `${script.id}.${personaId}.jsonl`;
-      writeFileSync(join(outDir, file), lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+      // #103: session start line, the turn lines, session end line (readers skip lines with a `kind`)
+      const start = sessionLines.filter((l) => l.phase === "start");
+      const end = sessionLines.filter((l) => l.phase === "end");
+      writeFileSync(join(outDir, file), [...start, ...lines, ...end].map((l) => JSON.stringify(l)).join("\n") + "\n");
       const cut = lines.length < script.turns.length + 1 && overLimit();
       stopped ||= cut;
       runs.push({ ...base, turns: lines.length, file, events: countEvents(lines), stoppedByLimit: cut });

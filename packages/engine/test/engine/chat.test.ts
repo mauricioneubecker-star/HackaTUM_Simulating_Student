@@ -54,7 +54,8 @@ async function chat(lines: string[], debug = false, deps: EngineDepsOverrides = 
   );
   const [day] = readdirSync(logDir);
   const file = join(logDir, day!, `${session.sessionId}.jsonl`);
-  const log = readFileSync(file, "utf8").trim().split("\n").map((l) => JSON.parse(l) as TurnLogLine);
+  const log = readFileSync(file, "utf8").trim().split("\n").map((l) => JSON.parse(l) as TurnLogLine & { kind?: string })
+    .filter((l) => l.kind === undefined); // session lines (§3 0.2.17) are not turns
   return { out, log, turns, session };
 }
 

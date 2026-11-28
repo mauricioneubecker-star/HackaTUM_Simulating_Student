@@ -62,6 +62,11 @@ export interface EncounterOptions {
   pipeline?: VoicePipeline;
   /** `TurnLogLine.engine`, default "engine@dev"; server and agent pass `engineLabel()` = "engine@" + git short SHA (#66). */
   engineLabel?: string;
+  /**
+   * Since §5 0.1.32 (#103, additive): non-secret switches in force, copied into the session start line (§3 0.2.17).
+   * Build it with `pickSwitches` from @vip/engine (an allowlist); never pass keys or secrets.
+   */
+  switches?: Record<string, string | number | boolean>;
   /** Pending commit rule wait, ms (default DEFAULT_PENDING_COMMIT_WAIT_MS). */
   pendingCommitWaitMs?: number;
   /** Wall clock in epoch ms (default Date.now; injectable for tests). */

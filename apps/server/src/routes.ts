@@ -5,7 +5,7 @@
  */
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { createEncounter, engineLabel, toCaseSummary } from "@vip/engine";
+import { createEncounter, engineLabel, pickSwitches, toCaseSummary } from "@vip/engine";
 import type {
   CaseSummary,
   CreateSessionRequest,
@@ -111,6 +111,15 @@ function createTextSession(
       ...(cfg.analyzerModel ? { analyzer: cfg.analyzerModel } : {}),
     },
     now: deps.now,
+    // #103: non-secret switches for the session start line (allowlist in pickSwitches)
+    switches: pickSwitches(process.env, {
+      SPEAKER: cfg.speaker,
+      SPEAKER_MODEL: cfg.speakerModel,
+      LLM_MODE: cfg.llmMode,
+      DIRECTOR: cfg.director,
+      BRAIN_MODEL: cfg.brainModel,
+      ANALYZER_MODEL: cfg.analyzerModel,
+    }),
     engineLabel: engineLabel(deps.config.engine === "fake" ? "fake" : "engine"), // #66: engine@<sha>, CONTRACTS §3
   });
   const session: TextSession = { mode: "text", id: sessionId, encounter, opened: false, busy: false, lastActive: deps.now() };

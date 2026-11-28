@@ -11,6 +11,7 @@ import type {
   MvpCaseFile,
   PatientEngineFactory,
   PersonaId,
+  SessionLogLine,
   TurnLogLine,
   TurnLogger,
 } from "@vip/shared";
@@ -46,14 +47,24 @@ export interface ReplayOptions {
   sessionId?: string;
   /** Checked before each student turn (not the opener); returning true ends the script early (#70 cost hard stop). */
   shouldStop?: () => boolean;
+  /** Since #103: non-secret switches for the session start line (`pickSwitches`). */
+  switches?: Record<string, string | number | boolean>;
+  /** Since #103: receives the session start / end lines the Encounter writes (not part of the returned turn lines). */
+  sessionLines?: SessionLogLine[];
 }
 
 /** In-memory TurnLogger. */
 class MemoryLogger implements TurnLogger {
   readonly lines: TurnLogLine[] = [];
+  /** @param sessionSink Where session lines go (they are dropped when undefined). */
+  constructor(private readonly sessionSink?: SessionLogLine[]) {}
   /** @param line Line to keep. */
   write(line: TurnLogLine): void {
     this.lines.push(line);
+  }
+  /** @param line Session start / end line. */
+  writeSession(line: SessionLogLine): void {
+    this.sessionSink?.push(line);
   }
   /** @returns Resolves immediately. */
   async close(): Promise<void> {}
@@ -98,7 +109,7 @@ export async function replay(script: EvalScript, factory: PatientEngineFactory, 
     config,
     sessionId: opts.sessionId ?? `eval-${script.id}-${opts.personaId}`,
   });
-  const logger = new MemoryLogger();
+  const logger = new MemoryLogger(opts.sessionLines);
   const enc = createEncounter({
     engine,
     caseFile: opts.caseFile,
@@ -108,6 +119,7 @@ export async function replay(script: EvalScript, factory: PatientEngineFactory, 
     allowDebug: false,
     models: { speaker: config.speaker ?? "template" },
     engineLabel: "engine@eval",
+    ...(opts.switches ? { switches: opts.switches } : {}),
   });
   /**
    * Stream a reply to its end and commit it as fully heard.

@@ -52,3 +52,16 @@ describe("repetition", () => {
     expect(g).toEqual([{ sessionId: "a", persona: "P-x", engine: "e", replies: ["First one.", "Second one."] }]);
   });
 });
+
+describe("session / order lines (#103)", () => {
+  it("ignores lines with a kind", () => {
+    const sessions = groupSessions([
+      { sessionId: "s", kind: "order", turn: 3, personaId: "P-other", engine: "x" },
+      { sessionId: "s", kind: "session", phase: "start", personaId: "P-other", engine: "x" },
+      line("s", 1, "Hello there my friend."),
+    ]);
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]!.persona).toBe("P-x");
+    expect(sessions[0]!.replies).toHaveLength(1);
+  });
+});

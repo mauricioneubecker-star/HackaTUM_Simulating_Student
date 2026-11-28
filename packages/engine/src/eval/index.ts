@@ -9,6 +9,7 @@ export {
   findJargon,
   findOutOfRole,
 } from "./lexicon.js";
-export { runEval, parseTurnLog, summarizeByPersona, renderMarkdown } from "./report.js";
+export { runEval, parseTurnLog, parseLogFile, summarizeByPersona, renderMarkdown } from "./report.js";
 export { replay, loadEvalScripts, EvalScriptSchema } from "./replay.js";
 export { CHECK_KINDS } from "./types.js";
+export { buildSummaryRow, appendSummaryRows, renderBySource, type SummaryRow } from "./summary.js";

@@ -138,6 +138,7 @@ const TurnLogLineSchema = z.strictObject({
   rapport: z.number(),
   affect: z.object({ label: z.string(), intensity: z.number() }),
   ttsInstructions: z.string().optional(),
+  withheld: z.array(z.strictObject({ id: z.string(), topic: z.string(), why: z.string() })).optional(),
   latency: z.object({
     analyzeMs: z.number(),
     planMs: z.number(),

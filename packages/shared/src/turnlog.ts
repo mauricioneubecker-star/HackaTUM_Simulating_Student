@@ -7,7 +7,7 @@
  * the engine (agent, server text mode, CLI, eval). These logs are our eval data.
  */
 
-import type { DiagnosticMethod, FactId, IceId, PersonaId, QuestionTopic } from "./case.js";
+import type { DiagnosticMethod, FactId, IceId, MvpBehaviour, Ocean, PersonaId, QuestionTopic } from "./case.js";
 import type {
   AffectState,
   LieAction,
@@ -115,6 +115,12 @@ export interface TurnLogLine {
   latency: TurnLatency;
   tokens: { speakerIn: number; speakerOut: number; speakerCached?: number; analyzerIn?: number; analyzerOut?: number };
   /**
+   * Since §3 0.2.17 (#103), optional (absent when empty): facts / ICE items whose topic the student asked this turn but
+   * that were not released, with the reason. Built by the Encounter from the plan, the case rules, the snapshot and the
+   * turn's `release_blocked:*` events; at most `WITHHELD_MAX` entries. Not-in-case topics are not listed (see `deflections`).
+   */
+  withheld?: WithheldEntry[];
+  /**
    * Free-form events, e.g. "analyzer_timeout", "autocommit", "stt_empty"; since 0.2.3 also
    * "direction_dropped_leak", "memory_dropped_leak", "reflection_skipped" (not ready), "reflection_failed"
    * (the reflection events are Stage 2 since D-CM16); since 0.2.4 (D-CM16, Stage 1) also "brain_fallback" (brain
@@ -149,6 +155,71 @@ export interface TurnLogLine {
   events: string[];
 }
 
+/** Max entries of `TurnLogLine.withheld` per turn. */
+export const WITHHELD_MAX = 10;
+
+/**
+ * Why an asked item was not released (since §3 0.2.17): `no_trigger` (asked, but no trigger fired, or the next stage
+ * needs a later follow-up), `rapport_gate` (rapport below the item's gate), `already_told` (nothing left to release),
+ * `blocked:<rule>` (the brain guard blocked a proposed release: `release_blocked:<id>:<rule>` event, e.g.
+ * `blocked:illegal_step`, `blocked:cap`).
+ */
+export type WithheldWhy = "no_trigger" | "rapport_gate" | "already_told" | `blocked:${string}`;
+
+/** One asked-but-withheld item of a turn (since §3 0.2.17). */
+export interface WithheldEntry {
+  /** Fact id (`F-…`) or ICE id (`I-…`). */
+  id: FactId | IceId;
+  /** The asked topic that points at this item. */
+  topic: QuestionTopic;
+  why: WithheldWhy;
+}
+
+/**
+ * Session start / end line (since §3 0.2.17, #103), same JSONL file as the turn lines. `kind: "session"` tells it
+ * apart (every reader of a turn-log file skips lines with a `kind`). Written by the Encounter: `phase: "start"` when
+ * `open()` starts, `phase: "end"` in `close()`. Never contains keys or secrets: `switches` holds only allowlisted
+ * non-secret setting names.
+ */
+export type SessionLogLine = SessionStartLine | SessionEndLine;
+
+/** Fields both session lines share. */
+interface SessionLineBase {
+  v: "0.2";
+  kind: "session";
+  /** ISO timestamp. */
+  ts: string;
+  sessionId: string;
+  caseId: string;
+  personaId: PersonaId;
+  mode: TurnLogLine["mode"];
+}
+
+/** First line of a session file: what was run. */
+export interface SessionStartLine extends SessionLineBase {
+  phase: "start";
+  /** `engine@<git sha>` (same as `TurnLogLine.engine`). */
+  engine: string;
+  pipeline?: VoicePipeline;
+  /** The persona's OCEAN (when the case has it) and behaviour. */
+  personality: { ocean?: Ocean; behaviour: MvpBehaviour };
+  /** Non-secret switches in force (DIRECTOR, SPEAKER, LLM_MODE, models, STT_* / VAD_* ...); allowlisted by the caller. */
+  switches: Record<string, string | number | boolean>;
+}
+
+/** Last line of a session file: how it went. */
+export interface SessionEndLine extends SessionLineBase {
+  phase: "end";
+  /** `end_trigger` | `user` | `timeout` | `error`, or `closed` when the session was closed without an end. */
+  reason: "end_trigger" | "user" | "timeout" | "error" | "closed";
+  /** Turn lines written (the opener, turn 0, included). */
+  turns: number;
+  /** Milliseconds from `open()` to the end line. */
+  durationMs: number;
+  /** Event counts over the session's turn lines. */
+  counts: { brain_fallback: number; stt_dropped: number; release_blocked: number };
+}
+
 /**
  * One diagnostic order (OD-10 / D-CM45, D-CM50, #77; since §3 0.2.13). Written to the same JSONL file as the
  * session's `TurnLogLine`s, one line per order, at the time of the order. `kind: "order"` tells it apart: a
@@ -179,6 +250,11 @@ export interface TurnLogger {
    * compiling; the Encounter calls it when present. @param line The order's log line.
    */
   writeOrder?(line: OrderLogLine): void;
+  /**
+   * Append one session start / end line (non-blocking). Optional since §3 0.2.17, like `writeOrder`; the Encounter
+   * calls it when present. @param line The session line.
+   */
+  writeSession?(line: SessionLogLine): void;
   /** Flush and close the file. @returns Resolves when everything is on disk. */
   close(): Promise<void>;
 }
@@ -203,6 +279,8 @@ export interface BuildTurnLogLineArgs {
   events?: string[];
   /** Since §3 0.2.6: copied to `TurnLogLine.director` when present (from `ReplyResult.director`). */
   director?: TurnLogLine["director"];
+  /** Since §3 0.2.17: copied to `TurnLogLine.withheld` when non-empty. */
+  withheld?: TurnLogLine["withheld"];
 }
 
 /** Signature of `buildTurnLogLine` exported by @vip/engine. */

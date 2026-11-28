@@ -18,7 +18,7 @@ export { createUsageRecorder, formatSpendLine, usageKindOf, withUsageRecording }
 
 // ── T-CM6 (#5) ──
 // T-CM6 S1.0: Encounter layer.
-export { createEncounter, buildTurnLogLine, buildCaseDebug } from "./encounter/index.js";
+export { createEncounter, buildTurnLogLine, buildCaseDebug, pickSwitches, SWITCH_ALLOWLIST, buildWithheld } from "./encounter/index.js";
 
 // ── #77 (LM, OD-10): diagnostic orders ──
 export { lookupDiagnostic } from "./diagnostics/lookup.js";

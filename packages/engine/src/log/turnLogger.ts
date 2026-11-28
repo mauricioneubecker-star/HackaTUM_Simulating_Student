@@ -12,7 +12,7 @@
  */
 import { createWriteStream, mkdirSync, type WriteStream } from "node:fs";
 import { dirname, join } from "node:path";
-import type { CreateTurnLogger, OrderLogLine, TurnLogLine } from "@vip/shared";
+import type { CreateTurnLogger, OrderLogLine, SessionLogLine, TurnLogLine } from "@vip/shared";
 
 /**
  * Make a session id safe as a file name (ids are UUIDs in practice; this only guards against path separators).
@@ -62,9 +62,9 @@ export const createTurnLogger: CreateTurnLogger = ({ dir, sessionId }) => {
 
   /**
    * Append one JSON line unless closed or failed.
-   * @param line Turn or order line.
+   * @param line Turn, order or session line.
    */
-  const append = (line: TurnLogLine | OrderLogLine): void => {
+  const append = (line: TurnLogLine | OrderLogLine | SessionLogLine): void => {
     if (closing || failed || !stream) return;
     stream.write(`${JSON.stringify(line)}\n`);
   };
@@ -74,6 +74,9 @@ export const createTurnLogger: CreateTurnLogger = ({ dir, sessionId }) => {
       append(line);
     },
     writeOrder(line: OrderLogLine): void {
+      append(line);
+    },
+    writeSession(line: SessionLogLine): void {
       append(line);
     },
     close(): Promise<void> {

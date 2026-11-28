@@ -129,3 +129,16 @@ describe("report", () => {
     expect(out).toContain("turns=0 turn0=0");
   });
 });
+
+describe("session / order lines (#103)", () => {
+  it("parseLines skips lines with a kind without counting them as malformed", () => {
+    const text = [
+      JSON.stringify({ v: "0.2", kind: "session", phase: "start", sessionId: "s" }),
+      JSON.stringify({ v: "0.2", kind: "order", turn: 1 }),
+      JSON.stringify({ ts: "t", turn: 1, personaId: "P", mode: "text", models: {}, latency: { totalMs: 5 } }),
+    ].join("\n");
+    const { lines, skipped } = parseLines(text);
+    expect(lines).toHaveLength(1);
+    expect(skipped).toBe(0);
+  });
+});

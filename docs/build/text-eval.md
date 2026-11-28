@@ -134,3 +134,14 @@ used), post the summary on the issue, and turn every finding into an issue or a 
 | cost | $0.19 | $0.42 |
 
 Re-run the llm set after a director or speaker change, and compare it with this table.
+
+## 6. Session lines, withheld facts and the summary row (#103, CONTRACTS §3 0.2.17)
+
+The turn-log file of a session now also holds two `kind: "session"` lines (readers skip them like order lines):
+
+- `phase: "start"` (at `open()`): `engine` (`engine@<sha>`), `pipeline`, the persona's `personality` (OCEAN, behaviour) and `switches`, the non-secret settings in force (DIRECTOR, SPEAKER, LLM_MODE, models, `TTS_PER_SENTENCE`, `STT_*`, `VAD_*`, `INTERRUPTION_MIN_WORDS`, `ENDPOINT_FLOOR_MS`). Only names in `SWITCH_ALLOWLIST` (`packages/engine/src/encounter/switches.ts`) get in; keys never do.
+- `phase: "end"` (at `close()`): `reason`, `turns`, `durationMs`, `counts {brain_fallback, stt_dropped, release_blocked}`.
+
+Each turn line may carry `withheld: [{id, topic, why}]` (max 10): facts / ICE items whose topic was asked but not released; `why` is `no_trigger`, `rapport_gate`, `already_told` or `blocked:<rule>`. Topics the case does not cover stay in `deflections`.
+
+`npm run eval -w @vip/engine -- <logs>` appends one row per session to `logs/eval/summary.jsonl` (run id, git sha, `directorSource` mix, turns, leaks, jargon turns, too long, stage regressions, latency p50 / p95 over turns >= 1, fallback rate, deflections, withheld, brain-part counts from #102, `bySource` numbers per `director.source`, and the session switches / end line when the log has them). The markdown output gets a "Summary per director source" table. Re-running on the same log appends another row (different run id). The writer is `packages/engine/src/eval/summary.ts`.
