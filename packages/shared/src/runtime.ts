@@ -322,9 +322,10 @@ export interface AffectModel {
    * sensitive topic released → anxiety.
    * @param prev Snapshot after onStudentTurn.
    * @param releases This turn's fact releases.
+   * @param iceReleases This turn's ICE releases (e.g. a concern voiced → sadness), optional.
    * @returns Final snapshot for this turn.
    */
-  onReleases(prev: AffectSnapshot, releases: FactRelease[]): AffectSnapshot;
+  onReleases(prev: AffectSnapshot, releases: FactRelease[], iceReleases?: IceRelease[]): AffectSnapshot;
 }
 
 /** Turns persona + affect into OpenAI TTS `instructions` text. */

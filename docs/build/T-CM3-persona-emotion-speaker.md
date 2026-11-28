@@ -1,0 +1,224 @@
+# T-CM3 — Persona, emotion & Speaker
+
+> Self-contained brief. Read first: `CLAUDE.md` (§3 domain rules!), [`docs/build/README.md`](README.md),
+> `coordination/CONTRACTS.md` §1 and §5, `packages/shared/src/runtime.ts` (sections 4 and 5), the
+> personas in `cases/*.case.json`. Branch: `t-cm3-persona` · Board: `T-CM3` · Area: `patient-engine`.
+
+## 1. Goal
+
+Make the patient sound like a person, and make two personas of the same case feel different:
+a persona profile (baseline mood, style rules, length, voice, turn timing), an explicit affect
+model that reacts to how the student talks, a voice styler that turns affect into OpenAI TTS
+`instructions`, the Speaker prompt and markup, a streaming markup parser, the OpenAI LLM client,
+and a scenario runner that shows two personas of one case side by side.
+
+## 2. Ownership
+
+| Owns | Must not touch |
+|---|---|
+| `packages/engine/src/persona/` (`PersonaProfileFactory`, style presets) | `packages/engine/src/{cases,director,engine,log,cli}/` (T-CM2) |
+| `packages/engine/src/affect/` (`AffectModel`, `VoiceStyler`) | `apps/*` |
+| `packages/engine/src/speaker/` (prompt template, `LlmSpeaker`, `MarkupParser`) | `packages/shared/src` (changes only via MESSAGES + CONTRACTS bump) |
+| `packages/engine/src/llm/` (`OpenAiLlmClient`, `FakeLlmClient`) | `cases/*.json` (propose persona tweaks to CM) |
+| `packages/engine/src/scenarios/` (runner) + `packages/engine/scenarios/*.json` | |
+| `packages/engine/test/{persona,affect,speaker,llm,scenarios}*.test.ts` | |
+| Touchpoints (announce first): `src/engine/deps.ts` (swap stubs → real, last checkpoint), `src/index.ts` (send T-CM2 your exports), `package.json` deps you need | |
+
+## 3. Interfaces
+
+**Implements** (`packages/shared/src/runtime.ts`): `PersonaProfileFactory` → `PersonaProfile`
+(`VoiceProfile`, `TurnTimingProfile`), `AffectModel` (`AffectSnapshot`, `AffectState`, `EmotionLabel`),
+`VoiceStyler`, `Speaker`, `MarkupParser` → `ParsedSentence`, `LlmClient` (`LlmRequest`, `LlmStreamItem`);
+uses `EMOTION_TAGS`, `MARKUP_PATTERNS`, `SpeakerContext`, `FactRelease`, `TurnAnalysis`, `StudentAct`.
+
+**Exports** (plugged into T-CM2's `EngineDeps` in `src/engine/deps.ts`):
+
+```ts
+export const personaFactory: PersonaProfileFactory;                         // src/persona
+export function createAffectModel(profile: PersonaProfile): AffectModel;    // src/affect
+export const voiceStyler: VoiceStyler;                                      // src/affect
+export function createLlmSpeaker(llm: LlmClient, config: EngineConfig): Speaker;   // src/speaker
+export function buildSpeakerMessages(ctx: SpeakerContext): LlmRequest["messages"]; // src/speaker (pure, tested)
+export function createMarkupParser(allowedTags: EmotionTag[]): MarkupParser;       // src/speaker
+export function createOpenAiLlmClient(opts?: { apiKey?: string; maxRetries?: number; timeoutMs?: number }): LlmClient; // src/llm
+export class FakeLlmClient implements LlmClient { constructor(script: string[] | ((req: LlmRequest) => string), opts?: { firstTokenMs?: number; deltaMs?: number }) }
+export function personaDeps(): Pick<EngineDeps, "personaFactory" | "affectModel" | "voiceStyler" | "speaker" | "markupParser">;
+```
+
+`SpeakerContext` is built by T-CM2 (`src/engine/`). Until T-CM2 lands, build contexts by hand in
+`test/fixtures/` (one opening, one mid-conversation per persona of the angina case).
+
+## 4. Behaviour spec
+
+### 4.1 Persona profile (`PersonaProfileFactory.build`, pure)
+
+Style presets table in `src/persona/presets.ts` (tune by listening; values are starting points):
+
+| style | baseline anxiety / irritation / sadness | expressiveness | speed | timing minInterruption / minEndpointing / maxEndpointing (ms) |
+|---|---|---|---|---|
+| neutral | .20 / .10 / .10 | 1.0 | 1.00 | 500 / 500 / 3000 |
+| anxious | .60 / .10 / .20 | 1.1 | 1.05 | 400 / 400 / 2500 |
+| distrustful | .30 / .35 / .10 | 0.8 | 1.00 | 600 / 600 / 3000 |
+| impatient | .20 / .45 / .05 | 1.0 | 1.10 | 450 / 300 / 1500 |
+| stoic_minimiser | .35 / .20 / .10 | 0.5 (hides it) | 0.95 | 500 / 600 / 3000 |
+| verbose | .25 / .05 / .10 | 1.1 | 1.05 | 700 (hard to interrupt) / 500 / 3000 |
+| withdrawn | .30 / .10 / .45 | 0.6 | 0.90 | 600 / 900 / 4000 |
+
+- `baselineAffect`: table + pain .2 (+.2 if `mood` mentions pain/breathless/fever/tired) + embarrassment 0; `disclosurePolicy` guarded/concealing: irritation +.05. Label/intensity derived (4.2).
+- `baselineRapport` = `behaviour.rapportStart`.
+- `maxSentences`: terse 2, average 3, chatty 4.
+- `styleRules`: preset lines per style and per `disclosurePolicy` (e.g. stoic_minimiser: "Play symptoms down ('it's probably nothing')."; minimising: "Make things sound smaller than they are, but never deny a fact you are given."; concealing: "Give the minimum; make the student ask again."; open: "Answer readily."), then persona `rules.do` verbatim.
+- `voice`: `ttsVoice` = `voice.ttsVoiceId` (OpenAI voices: alloy, ash, ballad, coral, echo, fable, nova, onyx, sage, shimmer); `allowedTags` = `voice.allowedTags ∩ EMOTION_TAGS`; `baseInstructions` from name, age, occupation if present and style ("Speak as Frank, a 58-year-old man, plain everyday English, no accent."); never from origin or ethnicity.
+- Level 2 (if present): OCEAN `N` shifts anxiety baseline by (N−50)/100, low `A` (< 40) irritation +.1, `E` ±1 maxSentences (clamped 1–4); `turnTaking.assertiveness` interpolates minInterruption 300–900 ms; `hesitancy` > .6 adds "hesitate before answering" to styleRules.
+- Throws for an unknown `personaId`.
+
+### 4.2 Affect model (`createAffectModel(profile)`)
+
+State: `anxiety, irritation, sadness, pain, embarrassment` ∈ [0,1] + `rapport` ∈ [0,1].
+
+`onStudentTurn(prev, analysis, {turn, studentInterrupted})`:
+
+1. **Decay** toward baseline: `x += 0.25 · (baseline − x)` for each dimension (embarrassment 0.5, fast).
+2. **Appraisal** (deltas, × style sensitivity in brackets; clamp 0–1):
+
+| Signal | Effect |
+|---|---|
+| `empathy_statement` | rapport +.08 (distrustful ×0.6, anxious ×1.3); anxiety −.08 |
+| `reassurance` | anxiety −.04 (anxious −.12); rapport +.03 |
+| `open_question`, `greeting` | rapport +.02 |
+| `small_talk` | rapport +.03 (verbose, withdrawn); impatient irritation +.05 |
+| `jargon` | irritation +.08 (impatient ×1.5); rapport −.03; anxious: anxiety +.05 |
+| `repeat_question` | irritation +.10 (impatient ×1.5) |
+| `multi_question` | irritation +.05 (impatient ×1.5) |
+| `unclear` | irritation +.03 |
+| `studentInterrupted` | irritation +.10; rapport −.04 |
+| `summary`, `closing` | anxiety −.05 |
+
+`onReleases(prev, releases)`:
+
+| Release | Effect |
+|---|---|
+| `toStage: "corrected"` of a lie (cue set) | embarrassment +.5; distrustful: irritation +.1 |
+| sensitive fact (category `social.alcohol`, `social.drugs`, `family_history`, sexual history; or release `because` from a rapport gate) | anxiety +.10 |
+| fact of category `symptom*` being described | pain +.05 (transient) |
+| ICE `concern` released (3rd, optional parameter `iceReleases`, added in §5 v0.1) | sadness +.10, anxiety +.05 |
+
+**Label and intensity** (after every update): `d = max(dimension − 0.3)`; if all dimensions < 0.3 →
+`calm`, or `guarded` if style ∈ {distrustful, withdrawn} and rapport < 0.4, or `relieved` if anxiety
+fell ≥ .2 below its baseline after reassurance. Else label of the dominant dimension:
+anxiety → `anxious`, irritation → `irritated`, sadness → `sad`, pain → `in_pain`,
+embarrassment → `embarrassed`. `intensity = clamp(max dimension × expressiveness)`.
+
+Same disease, different feel = different baselines, sensitivities, styleRules, maxSentences, voice,
+speed and timing. Downplayer and worrier must differ in the affect trace of the same scenario (test).
+
+### 4.3 Voice styler (`voiceStyler.instructions(voice, affect, tags?)`)
+
+`baseInstructions` + one affect phrase by label × intensity band (low < .4 ≤ mid < .7 ≤ high), e.g.
+anxious: "sound a little worried" / "worried, slightly faster, a bit breathless" / "very anxious, voice
+tight, quick breaths"; irritated: "a bit curt" → "clipped and annoyed"; sad: "quiet, lower energy";
+in_pain: "strained, short pauses between phrases"; embarrassed: "hesitant, quieter, awkward";
+guarded: "flat, reserved, careful"; relieved: "warmer, more relaxed"; calm: "even and relaxed".
+Optional `tags` (per-sentence styling, stretch): `sighs` → "start with an audible sigh", `voice_shaky` → "voice slightly shaky".
+≤ 400 characters, no medical content, no accent. Deterministic for equal input.
+
+### 4.4 Speaker prompt (`buildSpeakerMessages`) — stable prefix first, turn data last
+
+Message layout (keeps OpenAI prompt caching effective: the prefix is identical every turn of a session):
+
+1. `system` — **stable**: role ("You are {name}, {age}. You are the patient in a consultation with a doctor."), biography, general rules (below), `styleRules`, `rules.do` / `rules.never`, `mood`, `negatives` ("You definitely don't have: …"), output format and markup, `allowedTags`, `maxSentences`.
+2. `history` as alternating `user` (student) / `assistant` (patient, clean heard text) messages.
+3. final `user` — **turn-specific**: current affect (label + intensity as words: "a little / quite / very"), rapport band (low / medium / high), "Already said" (`factsSaid`, `iceSaid`), "Say now" (`factsNow` with ids and cues, `iceNow`), deflections, opening/end instructions, then the student's utterance.
+
+General rules (fixed text in the template; CONTRACTS §1 says they live here, not in cases):
+
+- Lay language only, never medical terms ("my chest feels tight", not "angina"). If the student uses jargon, show you don't quite follow.
+- At most `maxSentences` sentences. **First sentence short (≤ 8 words)** so the voice starts fast.
+- Medical content is a closed world: state only medical facts from "Say now" and "Already said". Anything else medical (symptom, illness, drug, test): lay negative ("Not that I've noticed.") or "I don't know". The "definitely don't have" list are firm negatives.
+- You may improvise non-medical everyday details (family, work, hobbies) that fit the biography; stay consistent with earlier answers. Never contradict "Already said".
+- Never the clinician: no diagnosing, no advice, no questions about the student's health. Worried questions about your own condition are fine if the persona does that.
+- Never say or imply you are an AI, a simulation or role-play; if asked, react confused, as the patient.
+- No dialect, accent or phonetic spelling.
+- Each "Say now" fact in **its own sentence**, close to the given wording (keep numbers and specifics exactly), followed by `{F-id}`; ICE items followed by `{I-id}`. Never write a ref for anything not in "Say now". Show a fact's `cue` (e.g. "embarrassed admission").
+- Facts marked as untruth are said as if true.
+- Tags: only from the allowed list, in square brackets at the start of a sentence, rarely (≤ 1 per reply usually).
+- Deflections: `rapport_too_low` → evade or change the subject in character; `not_in_case` → lay negative; asked for more detail about something already said → "I couldn't say exactly", no new medical detail.
+- Opening turn: say the opener (light paraphrase OK) plus any "Say now" items. End: finish with the exit line.
+- Nothing to say now: answer briefly in character without new medical facts.
+
+`LlmSpeaker.stream(ctx, signal)`: `llm.stream({model: config.speakerModel, messages, maxTokens: ~60 × maxSentences, temperature: 0.7 (omit for reasoning models), signal})`; passes items through.
+
+### 4.5 Markup parser (`createMarkupParser(allowedTags)`, one per reply)
+
+- `push(rawDelta)`: append to buffer; return clean text that is safe now. Hold back from the first unclosed `[` or `{` (max 40 chars; longer = literal text, flush). Strip `[tag]` and `{F-…}`/`{I-…}`; collapse double spaces; never emit a leading space at the start of a reply.
+- Tag names: accept `[laughs nervously]` → `laughs_nervously`; drop tags not in `allowedTags` (record a warning).
+- `sentences()`: segment the accumulated clean text with `Intl.Segmenter("en", {granularity: "sentence"})`; a tag belongs to the sentence it precedes; a ref belongs to the sentence it follows.
+- `end()`: flush buffer (unclosed markup at the end is dropped).
+- Never leaks markup into the clean stream, whatever the delta boundaries (property test: random splits of the same raw text give identical clean text and sentences).
+
+### 4.6 LLM clients (`src/llm/`)
+
+- `createOpenAiLlmClient`: `openai` SDK `chat.completions.create({model, messages, stream: true, stream_options: {include_usage: true}, max_completion_tokens, temperature?, reasoning_effort?}, {signal})`; yields `delta` items, then one `usage` (`prompt_tokens`, `completion_tokens`, `prompt_tokens_details.cached_tokens`). SDK built-in retries (`maxRetries: 1` for latency), `timeout` ~15 s. No retry library. Abort must cancel the HTTP request.
+- gpt-5.x models are reasoning models: send `reasoning_effort: "none"` or `"minimal"` (values in openai 6.49 `ReasoningEffort`; check which the chosen model accepts), no `temperature`. Option: propose adding optional `reasoningEffort?` and `cacheKey?` (→ `prompt_cache_key`) to `LlmRequest` (non-breaking, §5 → 0.1.1, post in MESSAGES).
+- `FakeLlmClient`: scripted replies (array per call, or function of the request), configurable first-token and per-delta delay, splits text into small random-size deltas (exercises the parser), emits usage, honours `signal`.
+- Models come from env (`SPEAKER_MODEL`, `ANALYZER_MODEL`), never hard-coded. Candidates in the installed SDK's model list: `gpt-5.4-mini`, `gpt-5.4-nano`, `gpt-4.1-mini` (non-reasoning fallback). **Measure first-token latency** (live test, ~10 calls per model, after the human's yes) and record the result in MESSAGES.
+
+### 4.7 Scenario runner (`npm run scenario -w @vip/engine -- <file> [--personas P-a,P-b] [--speaker template|fake|llm]`)
+
+- `scenarios/*.json`: `{ caseId, personas: PersonaId[], turns: [{ student: string, interruptAfterChars?: number }] }`. Write at least: `angina-basic.json` (open question, smoking ×2, alcohol ×2, empathy, summary) and one per other case.
+- Runs the real engine (T-CM2's `createEngineFactory` with `personaDeps()`), commits each reply (with simulated interruption if set), prints per persona side by side: transcript, fact stages per turn, affect label/intensity and rapport trace, TTS instructions; writes a JSON report to `logs/scenarios/`. Default speaker `template` (free); `llm` only with `VIP_LIVE=1` and the human's yes.
+- Before T-CM2 lands: run the Speaker + affect parts on hand-built contexts.
+
+## 5. Libraries (check for a library before writing new code)
+
+| Need | Use | Status |
+|---|---|---|
+| Sentence splitting | `Intl.Segmenter` | built in (Node 22) |
+| OpenAI chat streaming, retries | `openai` 6.49.0 (`maxRetries`, `AbortSignal`) | T-CM2 adds it to engine deps in step 0 |
+| Scenario file validation | `zod` 4.6.7 | T-CM2 step 0 |
+| CLI args | `node:util` `parseArgs` | built in |
+| Seeded variation (phrasing choice, if any) | `pure-rand` 8.x | to add only if needed |
+| Property test of the parser | vitest + seeded loop (or `fast-check`, to add if wanted) | — |
+
+## 6. Plan with checkpoints (each ≤ ~1–2 h, push at each)
+
+1. **Persona profile + presets** (1 h): factory, presets, tests for all 6 personas. ✔ downplayer vs worrier differ in baseline, maxSentences, voice, speed, timing.
+2. **Affect model + voice styler** (1.5 h): appraisal tables, decay, labels, instructions; tests. ✔ traces for the same scenario differ per persona.
+3. **Markup parser** (1 h): streaming, refs, tags, segmenter; property test. ✔ random splits give identical output.
+4. **Prompt + LlmSpeaker + FakeLlmClient + OpenAI client** (2 h): `buildSpeakerMessages` snapshot tests; client with abort/usage. ✔ prompt contains no field outside `SpeakerContext`; stable prefix identical across turns.
+5. **Integration** (1 h, with T-CM2): `personaDeps()`, swap stubs in `deps.ts`, engine contract tests still green. **→ M2**
+6. **Scenario runner + scenarios** (1.5 h). ✔ side-by-side report for angina downplayer/worrier with `--speaker template`.
+7. **Live probe** (0.5 h, only after the human's yes, est. < $0.20): first-token latency per candidate model, 1 live scenario per persona; tune presets by listening (with T-CM4's voice loop).
+
+## 7. Test plan (all without network unless `VIP_LIVE`)
+
+- `persona.test.ts`: every persona in `cases/` builds; unknown id throws; `allowedTags ⊆ EMOTION_TAGS`; maxSentences by verbosity; P-impatient endpointing < P-withdrawn endpointing; no origin words in `baseInstructions`.
+- `affect.test.ts`: empathy raises rapport (less for distrustful); jargon ×3 makes P-impatient `irritated`; decay returns to baseline within ~8 neutral turns; caught lie → `embarrassed`, decays in ≤ 3 turns; label rules incl. `guarded`, `relieved`; values stay in [0,1].
+- `styler.test.ts`: label × band table; ≤ 400 chars; deterministic.
+- `markup.test.ts`: "[sighs] Twenty a day, for thirty years. {F-smoking} I'm scared. {I-concern}" → clean "Twenty a day, for thirty years. I'm scared." with refs on the right sentences; markup split at every possible position; unknown tag dropped; unclosed `{` at end dropped; "Dr. Smith said" not split as a sentence end where Segmenter handles it.
+- `prompt.test.ts`: system message identical for two turns of one session; contains general rules, maxSentences, allowedTags; turn message contains `factsNow` ids; serialised messages contain no `truth`/condition `label` of the case (context fixtures + case file grep).
+- `llm.test.ts`: FakeLlmClient abort stops the stream; OpenAI client maps usage (mock `fetch` via the SDK's `fetch` option — no network); live smoke test behind `VIP_LIVE`.
+- `scenarios.test.ts`: runner with `template` produces a report with transcript, stages and affect trace for 2 personas.
+
+## 8. Acceptance criteria
+
+- `npm run check` green; no paid calls in default tests.
+- Engine contract tests (T-CM2) pass with `personaDeps()` and `FakeLlmClient` scripted markup.
+- Scenario report shows two personas of one case clearly different in wording length, affect trace and TTS instructions.
+- Prompt: stable system prefix, turn data last; no hidden case data reachable.
+- Measured first-token latency per candidate model recorded (after the human's yes), `SPEAKER_MODEL` default proposed.
+
+## 9. Risks and gotchas
+
+- **gpt-4o-mini-tts has no inline audio tags.** `[sighs]` etc. are Speaker markup only: stripped before TTS and transcript, used for subtitles/face/logs. Tone comes from `instructions` per reply (per-sentence instructions = stretch, needs T-CM4 to synthesize per sentence).
+- TTS `instructions` are fixed per reply (T-CM4 builds a TTS per reply); affect changes inside a reply are not audible unless per-sentence styling is done.
+- Long first sentences delay first audio (LiveKit synthesizes sentence by sentence for non-streaming TTS). Enforce "first sentence ≤ 8 words".
+- Reasoning models (gpt-5.x) can add seconds before the first token if `reasoning_effort` is not minimal; `max_tokens` is rejected — use `max_completion_tokens`.
+- The Speaker may forget `{F-id}` refs or paraphrase numbers; T-CM2's commit falls back (heard if not interrupted). Log `missing_ref` rates in scenarios and tighten the prompt.
+- `MARKUP_PATTERNS` are global regexes (`/g`) — stateful `lastIndex`; use `matchAll` or copies.
+- Don't put the opener or persona rules containing hidden-fact keywords in the system prompt verbatim if T-CM2's lint W1 flags them (leak risk).
+- Persona behaviour must never derive from demographics (CONTRACTS §1); presets key on `behaviour.style` only.
+
+## 10. When done — post in `coordination/MESSAGES.md`
+
+`YYYY-MM-DD HH:MM | <XX> → all | T-CM3 done: persona/affect/styler/speaker/markup/LLM client in @vip/engine (personaDeps() wired in deps.ts); scenario runner npm run scenario -w @vip/engine; measured first-token: <model> <ms>; proposed SPEAKER_MODEL=<model>. Known gaps: …`

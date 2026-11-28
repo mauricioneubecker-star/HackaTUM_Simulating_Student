@@ -7,9 +7,17 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run --passWithNoTests",
-    "chat": "tsx src/cli/chat.ts"
+    "chat": "tsx src/cli/chat.ts",
+    "scenario": "tsx src/scenarios/run.ts"
   },
   "exports": {
     ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@vip/shared": "^0.1.0",
+    "fuse.js": "^7.5.0",
+    "openai": "^6.49.0",
+    "pino": "^10.4.0",
+    "zod": "^4.6.7"
   }
 }

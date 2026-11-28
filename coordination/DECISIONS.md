@@ -20,16 +20,16 @@ How this file works (`CLAUDE.md` §2.4):
   - C) Text first, voice later: fastest start, but misses the "talk to" core of the challenge.
 - **Notes:** Avelios provides a capped OpenAI key. Measure latency in any spike.
 - **Research (CM, 2026-11-28):** recommends **B, cascade** on LiveKit Agents or Pipecat (streaming STT → our LLM → expressive TTS, est. 0.8–1.3 s); keeps a controlled text step for disclosure. The only published voice virtual-patient study (speech-to-speech, Nova Sonic) found role confusion and oversharing. Needs STT/TTS keys besides OpenAI (see T-S11). Details: `docs/vip-design/research/06-voice-emotion-avatar.md`, `docs/vip-design/research/11-voice-privacy-vendor-checks.md`.
-- **Status:** open
+- **Status:** → decided in D-CM2 (B, cascade on LiveKit Agents for Node) and D-CM3 (OpenAI-only STT/TTS/LLM, so no extra keys needed for now)
 
 ### OD-2 Voice transport
 - **Question:** If we use a realtime model, how does the browser connect?
 - **Options:** A) WebRTC directly from the browser with a short-lived token from our backend · B) WebSocket relayed through our backend (raw audio easier to access for lip-sync and logging, one extra hop).
-- **Status:** open (depends on OD-1)
+- **Status:** → decided in D-CM2 (A, WebRTC via LiveKit; short-lived token + agent dispatch from our server)
 
 ### OD-3 Frontend stack
 - **Options:** React (Vite) · Next.js · plain HTML/JS · other
-- **Status:** open
+- **Status:** → decided in D-CM4 (React + Vite + TypeScript)
 
 ### OD-4 Backend
 - **Options:** Python (FastAPI) · Node (Express/Fastify) · minimal serverless function only for issuing tokens
@@ -43,6 +43,7 @@ How this file works (`CLAUDE.md` §2.4):
   - C) Multi-agent: a separate component decides what may be revealed (research example: EasyMED, ACL 2026).
 - **Recommendation so far:** start with A as a baseline, measure leak rate with the eval, then decide.
 - **Research (CM, 2026-11-28):** prior work (EasyMED, MedConceal, PatientSim) supports **C**: a Director decides what may be said, the speaking model only sees released facts (built into case schema v0.2 as `SpeakerContext`). A is still a useful baseline to measure leak rate against. Details: `docs/vip-design/research/01-simulated-patients-prior-art.md`, `docs/vip-design/research/02-personas-roleplay.md`.
+- **Implementation note (CM, 2026-11-28, prototype plan T-CM1):** the prototype implements **C**: the engine decides with deterministic release rules (CONTRACTS §1 "Release rules") and a rule-based TurnAnalyzer on the hot path (≤ 30 ms; optional LLM analyzer only with a 250 ms timeout); the Speaker only sees `SpeakerContext` (§5). A (prompt-only) stays possible as an eval baseline by swapping the policy. Recommendation, not a decision — team to confirm.
 - **Status:** open
 
 ### OD-6 Embodiment
@@ -54,6 +55,7 @@ How this file works (`CLAUDE.md` §2.4):
 ### OD-7 Case format and validation
 - **Options:** JSON + JSON Schema · YAML · Pydantic or Zod model as single source of truth
 - **Recommendation (CM, 2026-11-28):** JSON files typed by the v0.2 types (CONTRACTS §1), validated at runtime with **Zod** as single source of truth (backend is TypeScript, D-CM1); Zod can also export a JSON Schema for LLM structured output.
+- **Note (CM, 2026-11-28):** the prototype uses Zod 4.6.7 in T-CM2 (`packages/engine/src/cases/`) for case validation and env config; still team to confirm.
 - **Status:** open
 
 ### OD-8 Evaluation approach
@@ -64,7 +66,7 @@ How this file works (`CLAUDE.md` §2.4):
 
 ### OD-9 Repo layout
 - **Example proposal:** `web/` · `server/` · `cases/` · `eval/` · `docs/` · `spikes/` · `coordination/`
-- **Status:** open
+- **Status:** → decided in D-CM5 (npm workspaces: `packages/shared`, `packages/engine`, `apps/agent`, `apps/server`, `apps/web`, `cases/`)
 
 ---
 
@@ -75,4 +77,8 @@ ID   | date       | decision                                                    
 D-S1 | 2026-11-28 | Coordinate via files in this repo (CLAUDE.md + coordination/)   | Works with every Claude access, no extra setup       | team
 D-S2 | 2026-11-28 | Repo artifacts (code, docs, commits) and patient dialogue in English | Matches the patient language, readable for everyone | team
 D-CM1 | 2026-11-28 | Backend language: TypeScript (Node)                            | Case types and runtime validation (Zod) shared across the stack; frontend still open (OD-3) | clemens (team to confirm)
+D-CM2 | 2026-11-28 | Voice: cascade STT → engine → TTS on LiveKit Agents for Node (WebRTC via LiveKit, token + agent dispatch from our server); closes OD-1 (B) and OD-2 (A) | Keeps a controlled text step for disclosure between hearing and speaking; built-in turn detection, interruptions, transcripts; same language as the backend | clemens (team to confirm)
+D-CM3 | 2026-11-28 | OpenAI only for now: STT gpt-4o-transcribe, TTS gpt-4o-mini-tts with per-reply `instructions`, LLM via OpenAI chat; each behind an adapter (LiveKit plugins, `LlmClient`) so ElevenLabs/Deepgram etc. can be swapped in later | One capped key we already have (Avelios); no extra vendor accounts; emotion via TTS instructions | clemens (team to confirm)
+D-CM4 | 2026-11-28 | Frontend: React + Vite + TypeScript with livekit-client + @livekit/components-react; closes OD-3 | Ready-made LiveKit voice hooks/components; fast dev server; shares types with the backend | clemens (team to confirm)
+D-CM5 | 2026-11-28 | Repo layout: npm workspaces `packages/shared` (contracts, types only), `packages/engine` (patient engine, no LiveKit), `apps/agent`, `apps/server`, `apps/web`, `cases/`, `docs/`, `coordination/` (CLAUDE.md §4); closes OD-9 | Strict frontend/backend separation; engine testable without voice; one place for contracts | clemens (team to confirm)
 ```
