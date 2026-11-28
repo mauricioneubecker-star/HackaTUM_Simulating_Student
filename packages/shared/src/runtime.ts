@@ -447,6 +447,10 @@ export interface SpeakerContext {
   allowedTags: EmotionTag[];
   /** persona.mood (static baseline description). */
   mood: string;
+  /** Optional non-medical style examples from persona.personality.rules.examplePhrases; never unreleased case wording. */
+  examplePhrases?: string[];
+  /** Optional mood-only primer from persona.innerMonologue; never a hidden fact or ICE item, never spoken aloud. */
+  innerMonologue?: string;
   /** Current affect, as label + intensity only. */
   affect: Pick<AffectState, "label" | "intensity">;
   rapport: Unit;

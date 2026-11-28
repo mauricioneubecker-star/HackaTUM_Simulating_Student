@@ -1,5 +1,5 @@
 import type { SpeakerContext } from "@vip/shared";
-import { personaRuleLines, turnLines } from "./prompt.js";
+import { personaReminderLines, personaRuleLines, turnLines } from "./prompt.js";
 
 /**
  * Renders one instruction string for a speech-to-speech model (pipeline A): persona, rules, released lay wording,
@@ -14,6 +14,6 @@ export function renderSpeakerPrompt(ctx: SpeakerContext): string {
     lines.push("", "Conversation so far:");
     for (const t of ctx.history) lines.push(`${t.role === "student" ? "Doctor" : "You"}: ${t.text}`);
   }
-  lines.push("", ...turnLines(ctx, false));
+  lines.push("", ...turnLines(ctx, false), ...personaReminderLines(ctx));
   return lines.join("\n");
 }
