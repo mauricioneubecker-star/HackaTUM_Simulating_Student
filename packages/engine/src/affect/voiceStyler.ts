@@ -13,8 +13,8 @@ import type { AffectState, EmotionLabel, EmotionTag, VoiceProfile, VoiceStyler }
 export const MAX_INSTRUCTION_CHARS = 900;
 
 /** Speed range the styler may choose (OpenAI TTS accepts 0.25–4.0; outside this range speech sounds unnatural). */
-export const MIN_SPEED = 0.85;
-export const MAX_SPEED = 1.2;
+export const MIN_SPEED = 0.8; // #75 listen check: wider range (was 0.85-1.2), emotions were hard to hear
+export const MAX_SPEED = 1.25;
 
 /** Intensity band. */
 export type Band = "low" | "mid" | "high";
@@ -127,16 +127,16 @@ const TAG_HINT: Readonly<Record<EmotionTag, string>> = {
   pause: "a noticeable pause",
 };
 
-/** Speed shift per label at intensity 1 (scaled by intensity; #75). */
+/** Speed shift per label at intensity 1 (scaled by intensity; #75; widened after the 19:20 listen check). */
 export const SPEED_SHIFT: Readonly<Record<EmotionLabel, number>> = {
   calm: 0,
-  anxious: 0.1,
-  irritated: 0.1,
-  sad: -0.1,
-  in_pain: -0.08,
-  embarrassed: -0.05,
-  relieved: -0.04,
-  guarded: -0.03,
+  anxious: 0.15,
+  irritated: 0.12,
+  sad: -0.15,
+  in_pain: -0.12,
+  embarrassed: -0.08,
+  relieved: -0.06,
+  guarded: -0.04,
 };
 
 /**

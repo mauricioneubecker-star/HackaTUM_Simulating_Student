@@ -57,7 +57,8 @@ export const personaFactory: PersonaProfileFactory = {
     const first = persona.person.name.trim().split(/\s+/)[0] ?? "the patient";
     const baseInstructions =
       `Speak as ${first}, a ${persona.person.age}-year-old ${noun(persona.person.sex)}, ` +
-      `${preset.delivery}, plain everyday English, no accent.`;
+      `${preset.delivery}, plain everyday English, no accent. ${preset.voiceCharacter} ` +
+      "Whatever the mood below, let it come through in this person's own way."; // #75: voice character first
 
     const tagSet = new Set<string>(EMOTION_TAGS);
     const allowedTags = voice.allowedTags.filter((t): t is EmotionTag => tagSet.has(t));

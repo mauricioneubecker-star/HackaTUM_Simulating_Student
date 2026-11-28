@@ -18,6 +18,12 @@ export interface StylePreset {
   timing: TurnTimingProfile;
   /** Short delivery phrase for `VoiceProfile.baseInstructions`. */
   delivery: string;
+  /**
+   * Voice character (#75, MN): timbre, habits and how THIS kind of person lets emotion show, appended to
+   * `VoiceProfile.baseInstructions`. Two patients with the same feeling should still sound different (a stoic goes
+   * quieter and clipped where an anxious patient speeds up and rises). Timbre and manner only: no origin, no accent.
+   */
+  voiceCharacter: string;
   /** Speaker prompt lines for this style (before disclosure-policy lines and persona `rules.do`). */
   rules: string[];
 }
@@ -30,6 +36,8 @@ export const STYLE_PRESETS: Readonly<Record<PersonaStyle, StylePreset>> = {
     speed: 1.0,
     timing: { minInterruptionMs: 500, minEndpointingMs: 500, maxEndpointingMs: 3000 },
     delivery: "calm, natural pace",
+    voiceCharacter:
+      "An ordinary, friendly voice with relaxed warmth; small natural ups and downs, a smile in the voice on light topics.",
     rules: ["Speak in a relaxed, everyday way."],
   },
   anxious: {
@@ -38,6 +46,8 @@ export const STYLE_PRESETS: Readonly<Record<PersonaStyle, StylePreset>> = {
     speed: 1.05,
     timing: { minInterruptionMs: 400, minEndpointingMs: 400, maxEndpointingMs: 2500 },
     delivery: "slightly hurried, a little tense",
+    voiceCharacter:
+      "A lighter, breathy voice that rises in pitch and speeds up when the fear comes back, words tumbling out, then catching; a small nervous laugh to cover worry; it softens and slows with relief when reassured.",
     rules: ["Sound worried; voice your fears out loud.", "Seek reassurance in small ways."],
   },
   distrustful: {
@@ -46,6 +56,8 @@ export const STYLE_PRESETS: Readonly<Record<PersonaStyle, StylePreset>> = {
     speed: 1.0,
     timing: { minInterruptionMs: 600, minEndpointingMs: 600, maxEndpointingMs: 3000 },
     delivery: "measured, a bit guarded",
+    voiceCharacter:
+      "A cool, careful voice; a short pause before answering, as if weighing the question; a sceptical edge when asked why; warmth shows only in single words once trust grows.",
     rules: ["Be wary of the student's motives; ask why they want to know.", "Warm up only slowly."],
   },
   impatient: {
@@ -54,6 +66,8 @@ export const STYLE_PRESETS: Readonly<Record<PersonaStyle, StylePreset>> = {
     speed: 1.1,
     timing: { minInterruptionMs: 450, minEndpointingMs: 300, maxEndpointingMs: 1500 },
     delivery: "brisk, clipped",
+    voiceCharacter:
+      "A firm, brisk voice that hits the first word hard; an audible sigh and clipped endings when a question repeats; faster and flatter when annoyed.",
     rules: ["Show that you are short on time.", "Get annoyed by long or repeated questions."],
   },
   stoic_minimiser: {
@@ -62,6 +76,8 @@ export const STYLE_PRESETS: Readonly<Record<PersonaStyle, StylePreset>> = {
     speed: 0.95,
     timing: { minInterruptionMs: 500, minEndpointingMs: 600, maxEndpointingMs: 3000 },
     delivery: "flat, understated, matter-of-fact",
+    voiceCharacter:
+      "A low, slightly gravelly voice, dry and economical; a short humourless chuckle when brushing things off; worry shows not as fear but as going quieter, slower and clipped, with a heavy breath out before admitting something.",
     rules: ["Play symptoms down ('it's probably nothing')."],
   },
   verbose: {
@@ -70,6 +86,8 @@ export const STYLE_PRESETS: Readonly<Record<PersonaStyle, StylePreset>> = {
     speed: 1.05,
     timing: { minInterruptionMs: 700, minEndpointingMs: 500, maxEndpointingMs: 3000 },
     delivery: "warm, talkative, lively",
+    voiceCharacter:
+      "A warm, animated voice with lots of melody; laughs easily and lifts on asides and little stories; when upset the chatter gets faster and higher, then trails off.",
     rules: ["Add small asides and stories, but stay within the sentence limit."],
   },
   withdrawn: {
@@ -78,6 +96,8 @@ export const STYLE_PRESETS: Readonly<Record<PersonaStyle, StylePreset>> = {
     speed: 0.9,
     timing: { minInterruptionMs: 600, minEndpointingMs: 900, maxEndpointingMs: 4000 },
     delivery: "quiet, tired, slow",
+    voiceCharacter:
+      "A soft, low, tired voice with little energy; long pauses and trailing endings; sadness shows as a thinner, wavering voice, rarely raised.",
     rules: ["Answer quietly and sparsely; leave pauses."],
   },
 };

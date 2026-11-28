@@ -232,7 +232,7 @@ describe("voiceStyler", () => {
     expect(worriedInPain).not.toMatch(/hint of worry/);
   });
 
-  it("#75: speed follows the affect within 0.85-1.2 and stays at the base speed when calm", () => {
+  it("#75: speed follows the affect within MIN_SPEED-MAX_SPEED (0.8-1.25) and stays at the base speed when calm", () => {
     const at = (label: EmotionLabel, intensity: number, speed = 1.0) =>
       voiceStyler.speed!({ ...p.voice, speed }, { ...p.baselineAffect, label, intensity, pain: 0.5 });
     expect(at("calm", 0.9)).toBe(1);
@@ -240,10 +240,24 @@ describe("voiceStyler", () => {
     expect(at("irritated", 0.5)).toBeGreaterThan(1);
     expect(at("sad", 0.9)).toBeLessThan(1);
     expect(at("in_pain", 0.9)).toBeLessThan(1);
-    expect(at("anxious", 1, 1.18)).toBe(1.2);
-    expect(at("sad", 1, 0.86)).toBe(0.85);
+    expect(at("anxious", 1, 1.18)).toBe(1.25);
+    expect(at("sad", 1, 0.86)).toBe(0.8);
     expect(voiceStyler.speed!(p.voice, { ...p.baselineAffect, label: "in_pain", intensity: 1, pain: 0 })).toBe(
-      Math.round(Math.min(1.2, Math.max(0.85, p.voice.speed)) * 100) / 100,
+      Math.round(Math.min(1.25, Math.max(0.8, p.voice.speed)) * 100) / 100,
     );
+  });
+});
+
+describe("#75: voice character per style", () => {
+  it("every style has its own character line, and it reaches the TTS instructions within the cap", async () => {
+    const { STYLE_PRESETS } = await import("../../src/persona/presets.js");
+    const p = profile("angina-stable-001", "P-downplayer");
+    const lines = Object.values(STYLE_PRESETS).map((x) => x.voiceCharacter);
+    expect(new Set(lines).size).toBe(lines.length);
+    for (const l of lines) expect(l).not.toMatch(/accent|british|american|german/i);
+    const busy = { ...p.baselineAffect, label: "anxious" as const, intensity: 1, pain: 0.8, sadness: 0.7 };
+    const text = voiceStyler.instructions(p.voice, busy, ["sighs", "voice_shaky"]);
+    expect(text.length).toBeLessThanOrEqual(900);
+    expect(p.voice.baseInstructions).toContain(STYLE_PRESETS[p.style as keyof typeof STYLE_PRESETS].voiceCharacter);
   });
 });
