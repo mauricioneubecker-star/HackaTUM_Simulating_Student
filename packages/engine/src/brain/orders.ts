@@ -29,7 +29,10 @@ export const ORDER_RULE_LINE =
   'region only if named, also when the student answers the patient\'s "of what?". ' +
   "Order words are no topic evidence and release nothing.";
 
-/** Strict schema of one `BrainDecision.orders` item. A bad item is dropped by the lenient pass (`brain_lenient:orders.<n>`). */
+/**
+ * Strict schema of one `BrainDecision.orders` item. A bad item is dropped by the lenient pass
+ * (`brain_lenient:orders.<n>`); a bad region alone only loses the region (`brain_lenient:orders.<n>.region`).
+ */
 export const orderItemSchema = z.strictObject({
   method: z.enum(DIAGNOSTIC_METHODS),
   region: z.enum(IMAGING_REGIONS).optional(),
@@ -55,12 +58,15 @@ export function repairOrders(obj: Record<string, unknown>): void {
 }
 
 /**
- * The part to drop for a schema issue inside `orders` (lenient pass): one bad item, or the whole key when it is not
- * a list.
+ * The part to drop for a schema issue inside `orders` (lenient pass): the region of an item when only that is bad
+ * (`brain_lenient:orders.<n>.region`; the order then has no region: `order_incomplete` for imaging, and its evidence
+ * still protects topics and releases), else the bad item, or the whole key when it is not a list.
  * @param path The zod issue path.
  * @returns Path of the part to delete, or undefined when the issue is not about `orders`.
  */
 export function orderDropTarget(path: readonly PropertyKey[]): PropertyKey[] | undefined {
   if (path[0] !== ORDERS_KEY) return undefined;
-  return typeof path[1] === "number" ? [ORDERS_KEY, path[1]] : [ORDERS_KEY];
+  if (typeof path[1] !== "number") return [ORDERS_KEY];
+  // Only the region is bad ("lungs", ""): the order stays without one, so the guard still sees it.
+  return path[2] === "region" ? [ORDERS_KEY, path[1], "region"] : [ORDERS_KEY, path[1]];
 }

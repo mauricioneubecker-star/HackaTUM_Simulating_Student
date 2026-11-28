@@ -111,7 +111,8 @@ describe("cases/student-lines/*.orders.json", () => {
 });
 
 describe("orders through the replay brain (real engine, template speaker)", () => {
-  it.each(CASE_IDS.flatMap((id) => linesOf(id, "orders").map((l) => [id, l.id, l] as const)))(
+  // `order_guarded` lines carry a wrong topic label on purpose; they have their own test below.
+  it.each(CASE_IDS.flatMap((id) => linesOf(id, "orders").filter((l) => l.kind !== "order_guarded").map((l) => [id, l.id, l] as const)))(
     "%s %s: the plan carries exactly the labelled orders; an order releases nothing",
     async (caseId, _id, line) => {
       const e = await session(caseId);
@@ -135,6 +136,19 @@ describe("orders through the replay brain (real engine, template speaker)", () =
     const { reply } = await turn(e, "I'm going to order a chest X-ray.");
     expect(reply.plan.orders).toEqual([{ method: "xray", region: "chest" }]);
     expect(reply.plan.analysis.topics).toEqual([]);
+    expect(e.snapshot().facts["F-pain"]?.stage).toBe("hidden");
+  });
+
+  it("angina: a brain that labels the order words with pain_site is corrected by the guard (order_guarded line)", async () => {
+    const line = linesOf("angina-stable-001", "orders").find((l) => l.kind === "order_guarded")!;
+    expect(line.topics).toEqual(["pain_site"]);
+    const e = await session("angina-stable-001");
+    const { reply, result } = await turn(e, line.text);
+    expect(result.director?.source, (result.events ?? []).join(", ")).toBe("llm");
+    expect(reply.plan.orders).toEqual([{ method: "xray", region: "chest" }]);
+    expect(reply.plan.analysis.topics).toEqual([]);
+    expect(result.events).toContain("topic_dropped_order:pain_site");
+    expect([...reply.plan.releases, ...reply.plan.iceReleases]).toEqual([]);
     expect(e.snapshot().facts["F-pain"]?.stage).toBe("hidden");
   });
 

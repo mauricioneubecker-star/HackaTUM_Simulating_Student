@@ -27,8 +27,9 @@
  *     (`direction_dropped_leak`).
  *  4. Diagnostic orders (#135, helpers in `diagnostics/orderGuard.ts`): `decision.orders` with evidence in the
  *     utterance go onto the plan (`order_dropped_no_evidence:<method>` otherwise); a topic (step 1) or a release
- *     (step 2) whose evidence lies inside an order's evidence is dropped (`topic_dropped_order:<topic>`,
- *     `release_dropped_order:<id>`), so order words release nothing, also not through the rule floor.
+ *     (step 2) whose evidence stands only in an order's words (its evidence in the utterance plus the body / method
+ *     words next to it) is dropped (`topic_dropped_order:<topic>`, `release_dropped_order:<id>`), so order words
+ *     release nothing, also not through the rule floor; the same words in a real question elsewhere still count.
  */
 import {
   APPRAISAL_MAX_DELTA,
@@ -285,7 +286,7 @@ export function guardBrainAnalysis(
       events.push(`${GUARD_EVENT.TOPIC_DROPPED}${topic}`);
       continue;
     }
-    if (insideOrderEvidence(bt.evidence, orders, ORDER_TEXT)) {
+    if (insideOrderEvidence(bt.evidence, orders, utterance, ORDER_TEXT)) {
       // #135: order words are no topic evidence ("order a chest X-ray" asks nothing about the chest).
       events.push(`${ORDER_GUARD_EVENT.TOPIC}${topic}`);
       continue;
@@ -509,7 +510,7 @@ export class BrainGuard {
     let openPicks = 0;
     for (const proposal of decision.releases) {
       const id = safeId(proposal?.factId);
-      if (insideOrderEvidence(proposal?.evidence, orders.orders, ORDER_TEXT)) {
+      if (insideOrderEvidence(proposal?.evidence, orders.orders, utterance, ORDER_TEXT)) {
         // #135: order words release nothing; the id stays in `decision.releases`, so the rule floor skips it too.
         events.push(`${ORDER_GUARD_EVENT.RELEASE}${id}`);
         continue;

@@ -110,6 +110,23 @@
         "closed_question"
       ],
       "mayTrigger": []
+    },
+    {
+      "id": "ang-ord-09",
+      "text": "I'll order a chest X-ray.",
+      "kind": "order_guarded",
+      "topics": [
+        "pain_site"
+      ],
+      "acts": [],
+      "mayTrigger": [],
+      "orders": [
+        {
+          "method": "xray",
+          "region": "chest",
+          "evidence": "order a chest X-ray"
+        }
+      ]
     }
   ]
 }

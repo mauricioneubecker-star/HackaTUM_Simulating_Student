@@ -437,8 +437,18 @@ describe("parseBrainDecision: diagnostic orders (#135)", () => {
   });
 
   it.each([
+    ["an unknown region", "lungs"],
+    ["an empty region", ""],
+    ["a region that is not a string", 3],
+  ])("review: %s is removed with brain_lenient:orders.<n>.region, the order stays without a region", (_name, region) => {
+    const parsed = parseBrainDecision(validDecisionJson({ orders: [order, { method: "xray", region, evidence: "X-ray of your lungs" }] }));
+    expect(parsed.orders).toEqual([order, { method: "xray", evidence: "X-ray of your lungs" }]);
+    expect(parsed.events).toEqual(["brain_lenient:orders.1.region"]);
+    expect(parsed.releases).toEqual(fullDecision().releases);
+  });
+
+  it.each([
     ["an unknown method", { method: "ct", evidence: "a CT" }],
-    ["an unknown region", { method: "mri", region: "ankle", evidence: "MRI of your ankle" }],
     ["a missing evidence", { method: "ecg" }],
     ["a non-object", "ecg"],
   ])("drops one bad item (%s) with brain_lenient:orders.<n> and keeps the decision", (_name, bad) => {

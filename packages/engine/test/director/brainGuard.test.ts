@@ -1359,6 +1359,75 @@ describe("diagnostic orders (#135)", () => {
     expect(r.events).toEqual([]);
   });
 
+  it("review: a short order quote ('X-ray') still covers the body word next to it", () => {
+    const utterance = "I'll order a chest X-ray.";
+    const r = frank1(
+      dec({
+        analysis: brainAnalysis([["pain_site", "chest"]]),
+        releases: [rel("F-pain", "full", "direct", "chest")],
+        orders: [{ method: "xray", region: "chest", evidence: "X-ray" }],
+      }),
+      utterance,
+    );
+    expect(r.orders).toEqual([{ method: "xray", region: "chest" }]);
+    expect(r.analysis.topics).toEqual([]);
+    expect(r.releases).toEqual([]);
+    expect(r.events).toEqual(["topic_dropped_order:pain_site", "release_dropped_order:F-pain"]);
+    // The body word after the method, with filler words between: "an X-ray of your chest".
+    const after = frank1(
+      dec({
+        analysis: brainAnalysis([["pain_site", "your chest"]]),
+        orders: [{ method: "xray", region: "chest", evidence: "get an X-ray" }],
+      }),
+      "Let's get an X-ray of your chest.",
+    );
+    expect(after.analysis.topics).toEqual([]);
+    expect(after.releases).toEqual([]);
+    expect(after.events).toEqual(["topic_dropped_order:pain_site"]);
+  });
+
+  it("review: a topic quote longer than the order quote is order words too (no rule floor release)", () => {
+    const r = frank1(
+      dec({
+        analysis: brainAnalysis([["pain_site", "I'll order a chest X-ray"]]),
+        orders: [{ method: "xray", region: "chest", evidence: "order a chest X-ray" }],
+      }),
+      "I'll order a chest X-ray.",
+    );
+    expect(r.analysis.topics).toEqual([]);
+    expect(r.releases).toEqual([]);
+    expect(r.events).toEqual(["topic_dropped_order:pain_site"]);
+  });
+
+  it("review: the same word in a real question elsewhere in the utterance still counts", () => {
+    const utterance = "Does your chest hurt? I'll order a chest X-ray.";
+    const r = frank1(
+      dec({
+        analysis: brainAnalysis([["pain_site", "chest"]]),
+        releases: [rel("F-pain", "full", "direct", "Does your chest hurt")],
+        orders: [{ method: "xray", region: "chest", evidence: "I'll order a chest X-ray" }],
+      }),
+      utterance,
+    );
+    expect(r.analysis.topics).toEqual(["pain_site"]);
+    expect(ids(r.releases)).toEqual(["F-pain"]);
+    expect(r.orders).toEqual([{ method: "xray", region: "chest" }]);
+    expect(r.events).toEqual([]);
+  });
+
+  it("review: the order's reach stops at the sentence end", () => {
+    // "chest" ends the question; the short order quote "X-ray" must not swallow it.
+    const r = frank1(
+      dec({
+        analysis: brainAnalysis([["pain_site", "your chest"]]),
+        orders: [{ method: "xray", evidence: "X-ray" }],
+      }),
+      "Any pain in your chest? X-ray then.",
+    );
+    expect(r.analysis.topics).toEqual(["pain_site"]);
+    expect(r.events.filter((e) => e.startsWith("topic_dropped_order"))).toEqual([]);
+  });
+
   it("an order whose evidence is not in the utterance is dropped and then protects nothing", () => {
     const r = frank1(
       dec({

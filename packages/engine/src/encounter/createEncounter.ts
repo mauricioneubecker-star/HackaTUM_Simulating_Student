@@ -258,7 +258,9 @@ class EncounterImpl implements Encounter {
       ...(opts.studentInterrupted !== undefined ? { studentInterrupted: opts.studentInterrupted } : {}),
     });
     // #135: before start(), so the results reach the transport ahead of the reply's first delta.
-    const orderEvents = this.placeSpokenOrders(reply.plan.orders);
+    // Not on an aborted turn: its reply is discarded and, in voice mode, its text is sent again with the next
+    // one (`reply_aborted`), which places the order then; placing it here too would place it twice.
+    const orderEvents = opts.signal?.aborted ? [] : this.placeSpokenOrders(reply.plan.orders);
     return this.start(reply, studentText, t0, brainStart, opts.signal, orderEvents);
   }
 
@@ -312,6 +314,7 @@ class EncounterImpl implements Encounter {
    * Place the orders the brain heard in the student's words this turn (#135; `TurnPlan.orders`, already guarded).
    * Labs / ECG and imaging with a region are placed like a menu order, logged with source "speech". Imaging without a
    * region places nothing (the patient asks back, a later step). Never throws: a failed order becomes an event.
+   * Not called for a turn whose signal is already aborted when the engine returns (see `turn()`).
    * @param orders The plan's orders, if any.
    * @returns Events for this turn's log line: `order:<method>[:<region>]`, `order_incomplete:<method>`,
    *   `order_failed:<method>`; empty when there is no order or `orderDetection` is false.

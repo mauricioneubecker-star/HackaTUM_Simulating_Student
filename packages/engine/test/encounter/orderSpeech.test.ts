@@ -174,6 +174,24 @@ describe("Encounter.turn: orders from speech (#135)", () => {
     expect(logger.lines.at(-1)?.events).toContain("order_failed:ecg");
   });
 
+  it("review: an aborted turn places nothing; the re-sent text places the order once", async () => {
+    const { enc, logger, results, next } = setup({ mode: "voice" });
+    await hear(enc, await enc.open());
+    next.orders = [{ method: "ecg" }];
+    // Voice: the student talks on while the engine answers. The reply is discarded and its text is sent again.
+    const abort = new AbortController();
+    abort.abort();
+    const dropped = await enc.turn("Let's get an ECG", { signal: abort.signal });
+    expect(results()).toEqual([]);
+    expect(logger.orders).toEqual([]);
+    await enc.commit(dropped.replyId, { heardText: "", interrupted: true }, { events: ["reply_aborted"] });
+    expect((logger.lines.at(-1)?.events ?? []).filter((e) => e.startsWith("order"))).toEqual([]);
+    await hear(enc, await enc.turn("Let's get an ECG and tell me about the pain"));
+    expect(results().map((r) => r.method)).toEqual(["ecg"]);
+    expect(logger.orders).toHaveLength(1);
+    expect(logger.lines.at(-1)?.events).toContain("order:ecg");
+  });
+
   it("the engine's snapshot is the same with and without the spoken order", async () => {
     const a = setup();
     const b = setup({ orderDetection: false });
