@@ -15,16 +15,14 @@ import { citedIds, readExcerptFile, renderExcerpts } from "./guidelines.js";
 import { evaluateModule } from "./constraints/module.js";
 import { DiseaseModule as DiseaseModuleSchema } from "./disease/schema.js";
 import { ENRICH_PROMPT_VERSION, EnrichmentSchema, enrichPersona, type JsonLlm } from "./persona/enrich.js";
-import { substream } from "./persona/prng.js";
-import { DEFAULT_ROWS_PATH, loadRows, samplePersona, type NemotronRow } from "./persona/sample.js";
+import { drawFirstName, drawSurname } from "./persona/names.js";
+import { rowSubstream } from "./persona/prng.js";
+import { BEHAVIOUR_MAP_VERSION, DEFAULT_ROWS_PATH, loadRows, samplePersona, type NemotronRow } from "./persona/sample.js";
 import type { ConstraintRow, PersonaFacts } from "./constraints/types.js";
 import type { AuditFinding, DiseaseModule, PersonaDraft, Stages, StageContext, Verdict } from "./types.js";
 
 const SPIKE_DIR = join(import.meta.dirname, "..");
 const REGISTRY_DIR = join(SPIKE_DIR, "registry", "diseases");
-
-/** Common German surnames; the persona's surname is picked by code from a seeded stream (the LLM only writes a first name). */
-const SURNAMES = ["Müller", "Schmidt", "Schneider", "Fischer", "Weber", "Meyer", "Wagner", "Becker", "Schulz", "Hoffmann", "Koch", "Richter", "Klein", "Wolf", "Schröder", "Neumann", "Braun", "Zimmermann", "Krüger", "Hartmann"];
 
 /** Thrown when the persona enrichment cannot be made pure/valid; carries the readable reasons. */
 export class PersonaRejectedError extends Error {
@@ -159,6 +157,11 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
       const rows = loadRows(opts.rowsPath ?? DEFAULT_ROWS_PATH);
       const seeded = samplePersona(rows, ctx.seed, ctx.row);
       ctx.recordInput(`dataset-row:${seeded.rowIndex}`, JSON.stringify(seeded.row));
+      const sex = seeded.row.sex === "Weiblich" ? "female" : "male";
+      // Name drawn in code from streams keyed on (seed, row) (#146, research 07 2.2): the LLM never picks it.
+      const firstName = drawFirstName(rowSubstream(ctx.seed, seeded.rowIndex, "firstname"), sex, seeded.row.age);
+      const surname = drawSurname(rowSubstream(ctx.seed, seeded.rowIndex, "surname"));
+      const fullName = `${firstName} ${surname}`;
       const jsonLlm: JsonLlm = {
         async json(req) {
           const res = await ctx.llm.call({
@@ -168,17 +171,16 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
           return res.output;
         },
       };
-      const r = await enrichPersona(jsonLlm, seeded.row, seeded.ocean);
+      const r = await enrichPersona(jsonLlm, seeded.row, seeded.ocean, fullName);
       ctx.recordPrompt("persona-enrich", ENRICH_PROMPT_VERSION);
+      ctx.recordPrompt("behaviour-map", BEHAVIOUR_MAP_VERSION);
       ctx.recordModel("persona-enrich", ctx.llm.model);
       if (!r.ok || !r.enrichment) {
         throw new PersonaRejectedError([...r.findings.map((f) => f.reason), ...(r.schemaErrors ?? [])]);
       }
       const e = r.enrichment;
       const row = seeded.row;
-      const sex = row.sex === "Weiblich" ? "female" : "male";
       const crow = constraintRowOf(seeded.rowIndex, row);
-      const surname = SURNAMES[substream(ctx.seed, "surname").int(SURNAMES.length)] ?? "Müller";
       const facts: PersonaFacts = {
         ...exposureFacts(assemblyOf(ctx), row.age),
         yearsInCurrentJob: e.yearsInCurrentJob,
@@ -195,7 +197,7 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
         ],
         rowIndex: seeded.rowIndex,
         person: {
-          name: `${e.firstName} ${surname}`, age: row.age, sex, biography: e.biography,
+          name: fullName, age: row.age, sex, biography: e.biography,
           maritalStatus: row.marital_status, migrationBackground: row.migration_background, householdType: row.household_type,
           housingTenure: row.housing_tenure, education: row.education_level, employmentStatus: row.employment_status,
           jobPosition: row.job_position, industry: row.industry, occupation: row.occupation, kreis: row.kreis, region: row.bundesland,

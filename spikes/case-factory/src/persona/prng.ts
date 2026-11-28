@@ -64,3 +64,14 @@ export function createRng(seed: number | string): Rng {
 export function substream(seed: number, label: string): Rng {
   return createRng(`${seed}:${label}`);
 }
+
+/**
+ * Derive a stream for a purpose, keyed on seed AND dataset row, so two rows with the same seed differ (#146).
+ * @param seed Base seed.
+ * @param row Dataset row index.
+ * @param label Stream name, e.g. "ocean", "behaviour", "surname".
+ * @returns A new stream.
+ */
+export function rowSubstream(seed: number, row: number, label: string): Rng {
+  return createRng(`${seed}:r${row}:${label}`);
+}

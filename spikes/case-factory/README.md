@@ -25,8 +25,9 @@ post-enrichment checks (job tenure, children, household claims) need the persona
 ## Pipeline (`src/pipeline.ts`, stages swappable via `Stages`)
 
 1. **disease**: load + zod-validate the module (part B: `disease/schema.ts`; every item cites a guideline excerpt).
-2. **persona**: dataset row (demographics, never LLM-chosen, B8) + independent seeded OCEAN/behaviour (`persona/sample.ts`) +
-   LLM enrichment (non-medical biography/family, `persona-enrich@1`) with the **purity lint** (B7, EN+DE) and 2 repair rounds.
+2. **persona**: dataset row (demographics, never LLM-chosen, B8) + seeded OCEAN keyed on (seed, row) and behaviour derived from OCEAN
+   plus seeded noise (`persona/sample.ts`, `behaviour-map@1`, research 10; #146, #147) + first name and surname drawn in code
+   (`persona/names.ts`, by sex and birth cohort) + LLM enrichment (non-medical biography/family, `persona-enrich@2`; it no longer picks the first name) with the **purity lint** (B7, EN+DE) and 2 repair rounds.
 3. **constraints** (part C, `constraints/`): the module's own age/sex constraints (hard / warn / weight; e.g. the hard adult minimum 18)
    plus timeline and household checks. Smoking years and hypertension onset are derived from the assembly's `exposures` parameters
    relative to the persona's age in code (smoking years = min(30, age - 16), hypertension min(5, age - 18)) and feed both the fact texts
@@ -93,3 +94,10 @@ medical teammate signs off; the author-judgement constraint weights are marked `
 - The auditor is the same model family as the drafter by default (independent errors would be better).
 - The shipped case history is stable by construction; the production `cases/angina-stable-001.case.json` still has the "6 weeks, more
   frequent" onset that contradicts stable disease (tracked in #138, not edited here).
+
+## Stale generated cases (#146, #147)
+
+The committed `cases/generated/gen-angina-stable-r{0,2}-s7.*` and the cached calls under `cache/` **predate** the change to
+persona streams (keyed on seed and row), names drawn in code, behaviour derived from OCEAN (`behaviour-map@1`) and the
+`persona-enrich@2` prompt/schema. Replay now misses on the persona enrichment (and so on the binding and audit calls that depend on
+it); the Case lab (#142) answers 409 for those rows until a paid regenerate is approved and run. Do not edit the cache by hand.

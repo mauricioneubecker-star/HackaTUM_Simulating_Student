@@ -76,7 +76,7 @@ describe("fake-LLM end to end", () => {
     expect(readFileSync(live.lockPath, "utf8")).toBe(readFileSync(r1.lockPath, "utf8"));
     expect(JSON.parse(readFileSync(r1.lockPath, "utf8"))).not.toHaveProperty("mode");
     const lock = JSON.parse(readFileSync(r1.lockPath, "utf8"));
-    expect(lock.promptVersions).toMatchObject({ "persona-enrich": "persona-enrich@1", binding: "binding-draft@1", audit: "case-audit@3" });
+    expect(lock.promptVersions).toMatchObject({ "persona-enrich": "persona-enrich@2", "behaviour-map": "behaviour-map@1", binding: "binding-draft@1", audit: "case-audit@3" });
     expect(lock.cacheKeys).toHaveLength(3);
     expect(lock.inputs.map((i: { id: string }) => i.id)).toEqual(expect.arrayContaining(["registry/diseases/angina-stable.module.json", "registry/diseases/angina-stable.assembly.json", "dataset-row:0", "guidelines/degam-brustschmerz.excerpts.md"]));
     expect(lock.findings.some((f: { source: string }) => f.source === "auditor")).toBe(true);
