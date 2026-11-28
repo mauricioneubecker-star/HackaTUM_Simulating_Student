@@ -36,6 +36,12 @@ describe("purity lint", () => {
   it.each(["Brustschmerzen am Morgen", "He takes metformin daily", "her HbA1c was high", "chest pain", "Sie nimmt Blutdrucktabletten"])("flags %s", (t) => {
     expect(purityLint(t).length).toBeGreaterThan(0);
   });
+  it.each(["the doctor said", "Arzt", "in hospital", "im Krankenhaus", "her heart", "Herz", "his blood", "Blut", "Hausärztin"])("flags the new basic words: %s", (t) => {
+    expect(purityLint(t).length).toBeGreaterThan(0);
+  });
+  it("does not flag obvious look-alikes (Herzog, Blutorange, Tierarzt, sweetheart, heartfelt)", () => {
+    expect(purityLint("Herzog Ulrich, Blutorange, Tierarzt, sweetheart, heartfelt thanks, herzlich")).toEqual([]);
+  });
   it("passes ordinary biography text (incl. painting, operations manager)", () => {
     expect(purityLint("A retired operations manager who enjoys painting, football and her grandchildren.")).toEqual([]);
     expect(purityLint(GOOD)).toEqual([]);

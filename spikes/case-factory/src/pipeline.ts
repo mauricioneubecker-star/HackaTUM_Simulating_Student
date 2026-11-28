@@ -3,7 +3,7 @@
  * Stages are injected (`Stages`), the LLM client is cached, the writer validates.
  */
 import { join } from "node:path";
-import type { CachedLlm } from "./llm.js";
+import { CacheMissError, type CachedLlm } from "./llm.js";
 import type { AuditFinding, Lock, Stages, StageContext, Verdict } from "./types.js";
 import { sha256, writeCase, type CaseLint } from "./writer.js";
 
@@ -68,6 +68,9 @@ export function makeContext(o: Pick<GenerateOptions, "disease" | "row" | "seed" 
 export async function generate(o: GenerateOptions): Promise<ReturnType<typeof writeCase>> {
   const { ctx, inputs, prompts, models, findings } = makeContext(o);
   const disease = await o.stages.disease(ctx);
+  // Free pre-screen on the raw dataset row first: a row the module rejects never reaches the (paid) persona enrichment.
+  const pre = await o.stages.prescreen?.(ctx, disease);
+  if (pre && !pre.ok) throw new Error(`hard constraint failed:\n${renderVerdict(pre)}`);
   const persona = await o.stages.persona(ctx);
   const verdict = await o.stages.constraints(ctx, disease, persona);
   if (!verdict.ok) throw new Error(`hard constraint failed:\n${renderVerdict(verdict)}`);
@@ -86,7 +89,6 @@ export async function generate(o: GenerateOptions): Promise<ReturnType<typeof wr
       row: o.row,
       seed: o.seed,
       model: o.llm.model,
-      mode: o.llm.mode,
       promptVersions: prompts,
       models: { ...models, default: o.llm.model },
       findings,
@@ -115,14 +117,31 @@ export function renderVerdict(v: Verdict): string {
 export const defaultOutDir = (repoRoot: string): string => join(repoRoot, "cases", "generated");
 
 /**
- * `explain`: run the disease, persona and constraint stages and render why the pairing is (not) possible.
+ * `explain`: why a pairing is (not) possible. Free first: the module/timeline constraints that the raw dataset row alone
+ * decides (`stages.prescreen`) run before any persona enrichment. The post-enrichment checks (job tenure, children, household
+ * claims) need the enriched persona; if that is not cached (replay) or the pre-screen already rejects, they are skipped and
+ * the output says so.
  * @param o Run options (without output folder and lints).
- * @returns The verdict and its text.
+ * @returns The verdict (the post-enrichment one when available, else the pre-screen) and its text.
  */
-export async function explain(o: Pick<GenerateOptions, "disease" | "row" | "seed" | "llm" | "stages" | "auditModel">): Promise<{ verdict: Verdict; text: string }> {
+export async function explain(o: Pick<GenerateOptions, "disease" | "row" | "seed" | "llm" | "stages" | "auditModel">): Promise<{ verdict: Verdict; text: string; enriched: boolean }> {
   const { ctx } = makeContext(o);
   const disease = await o.stages.disease(ctx);
-  const persona = await o.stages.persona(ctx);
-  const verdict = await o.stages.constraints(ctx, disease, persona);
-  return { verdict, text: renderVerdict(verdict) };
+  let pre: Verdict | undefined;
+  const parts: string[] = [];
+  if (o.stages.prescreen) {
+    pre = await o.stages.prescreen(ctx, disease);
+    parts.push(`Checks on the dataset row (free, no LLM):\n${renderVerdict(pre)}`);
+    if (!pre.ok) return { verdict: pre, text: parts.join("\n"), enriched: false };
+  }
+  try {
+    const persona = await o.stages.persona(ctx);
+    const verdict = await o.stages.constraints(ctx, disease, persona);
+    parts.push(`Checks after persona enrichment:\n${renderVerdict(verdict)}`);
+    return { verdict, text: parts.join("\n"), enriched: true };
+  } catch (e) {
+    if (!(e instanceof CacheMissError) || !pre) throw e;
+    parts.push("Checks after persona enrichment (job tenure, children, household claims): needs persona enrichment (cached? no); run with --live (paid) to enrich first.");
+    return { verdict: pre, text: parts.join("\n"), enriched: false };
+  }
 }

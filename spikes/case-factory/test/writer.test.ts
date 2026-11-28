@@ -81,6 +81,13 @@ describe("pipeline and CLI", () => {
     expect(() => parseCliArgs(["generate", "--disease", "x"])).toThrow(/--row/);
     expect(() => parseCliArgs(["nope", "--disease", "x", "--row", "1"])).toThrow(/usage/);
   });
+  it("CLI defaults: per-process cap, committed ledger, optional total cap; help names the per-process semantics", () => {
+    const a = parseCliArgs(["generate", "--disease", "x", "--row", "1"]);
+    expect(a.budgetLedger).toMatch(/spikes\/case-factory\/cache\/spend\.json$/);
+    expect(a.maxUsdTotal).toBeUndefined();
+    expect(parseCliArgs(["generate", "--disease", "x", "--row", "1", "--max-usd-total", "3", "--budget-ledger", "/tmp/l.json"])).toMatchObject({ maxUsdTotal: 3, budgetLedger: "/tmp/l.json" });
+    expect(() => parseCliArgs(["--help"])).toThrow(/THIS PROCESS only/);
+  });
   it("main returns exit code 2 with stub stages", async () => {
     expect(await main(["explain", "--disease", "x", "--row", "0"])).toBe(2);
   });

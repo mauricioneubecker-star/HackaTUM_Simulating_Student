@@ -13,7 +13,7 @@
  */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import OpenAI from "openai";
 import { z } from "zod";
 import { priceUsage, type UsageRecorder } from "@vip/shared";
@@ -51,6 +51,18 @@ export interface LlmCall<T> {
   /** Seed for the provider (deterministic sampling where supported). */
   seed?: number;
   maxTokens?: number;
+}
+
+/** What is stored in `cache/failures/<key>.json`: a paid answer that did not parse. */
+export interface FailureEntry {
+  key: string;
+  stage: string;
+  promptVersion: string;
+  model: string;
+  params: LlmParams;
+  usage: { inputTokens: number; cachedTokens: number; outputTokens: number };
+  /** The raw model answer text. */
+  raw: string;
 }
 
 /** What is stored in `cache/<key>.json`. */
@@ -101,12 +113,26 @@ export class CacheMissError extends Error {
   }
 }
 
-/** Thrown before a call that would push the spend over the cap. */
+/** Thrown before a call that would push the spend over a cap (`process`: --max-usd, this run only; `total`: --max-usd-total over the ledger). */
 export class BudgetExceededError extends Error {
-  constructor(readonly spentUsd: number, readonly estimateUsd: number, readonly maxUsd: number) {
-    super(`--max-usd guard: spent $${spentUsd.toFixed(4)} + estimated $${estimateUsd.toFixed(4)} would exceed $${maxUsd.toFixed(2)}; aborting before the call`);
+  constructor(readonly spentUsd: number, readonly estimateUsd: number, readonly maxUsd: number, readonly scope: "process" | "total" = "process") {
+    super(`${scope === "total" ? "--max-usd-total guard (ledger, all processes)" : "--max-usd guard (this process only)"}: spent $${spentUsd.toFixed(4)} + estimated $${estimateUsd.toFixed(4)} would exceed $${maxUsd.toFixed(2)}; aborting before the call`);
     this.name = "BudgetExceededError";
   }
+}
+
+/** Thrown when a paid response does not parse; the raw answer is kept in `cache/failures/<key>.json`, so it is never paid twice. */
+export class ResponseParseError extends Error {
+  constructor(readonly key: string, readonly stage: string, readonly detail: string) {
+    super(`stage "${stage}": the model response (key ${key}) does not match the schema: ${detail}. The raw answer is stored in cache/failures/${key}.json and will not be paid for again; change the prompt/schema to try again.`);
+    this.name = "ResponseParseError";
+  }
+}
+
+/** Spend ledger shared by all processes (`--budget-ledger`). */
+export interface SpendLedger {
+  totalUsd: number;
+  calls: { stage: string; model: string; key: string; usd: number }[];
 }
 
 /** Client options. */
@@ -115,8 +141,12 @@ export interface CachedLlmOptions {
   /** Cache folder (default `spikes/case-factory/cache`). */
   cacheDir?: string;
   model?: string;
-  /** Spend cap in USD for this process (live only). */
+  /** Spend cap in USD for THIS PROCESS only (live only); see `ledgerPath`/`maxUsdTotal` for a cap across processes. */
   maxUsd?: number;
+  /** Spend ledger file; paid calls are added to it (read-modify-write) so spend accumulates across processes. */
+  ledgerPath?: string;
+  /** Cap in USD on the ledger total (all processes); needs `ledgerPath`. */
+  maxUsdTotal?: number;
   /** Where usage goes (same format `npm run usage -- --collect` reads). */
   recorder?: UsageRecorder;
   /** Live transport (default OpenAI). */
@@ -231,15 +261,66 @@ export function openAiTransport(apiKey?: string): Transport {
 }
 
 /**
- * Worst-case cost estimate before a call: input at chars/4 tokens, output at the token cap.
+ * Worst-case cost estimate before a call: input at chars/3 tokens (conservative: German text and JSON tokenise worse than chars/4),
+ * output at the token cap.
  * @param model Model id.
  * @param messages Messages.
  * @param maxTokens Output cap.
  * @returns USD.
  */
 export function estimateUsd(model: string, messages: Msg[], maxTokens: number): number {
-  const inputTokens = Math.ceil(messages.reduce((n, m) => n + m.content.length, 0) / 4);
+  const inputTokens = Math.ceil(messages.reduce((n, m) => n + m.content.length, 0) / 3);
   return priceUsage({ model, inputTokens, outputTokens: maxTokens });
+}
+
+/**
+ * Parse a raw model answer against the schema.
+ * @param schema Output schema.
+ * @param raw Raw answer text.
+ * @param key Cache key (for the error).
+ * @param stage Stage name (for the error).
+ * @returns The parsed output.
+ * @throws ResponseParseError on invalid JSON or a schema mismatch.
+ */
+function parseRaw<T>(schema: z.ZodType<T>, raw: string, key: string, stage: string): T {
+  try {
+    return schema.parse(JSON.parse(raw));
+  } catch (e) {
+    throw new ResponseParseError(key, stage, e instanceof Error ? e.message.replace(/\s+/g, " ").slice(0, 400) : String(e));
+  }
+}
+
+/**
+ * Write a cache entry.
+ * @param cacheDir Cache folder.
+ * @param file Entry file.
+ * @param entry Entry.
+ */
+function writeEntry(cacheDir: string, file: string, entry: CacheEntry): void {
+  mkdirSync(cacheDir, { recursive: true });
+  writeFileSync(file, `${JSON.stringify(entry, null, 2)}\n`);
+}
+
+/**
+ * Read the spend ledger (empty when the file does not exist yet).
+ * @param path Ledger file.
+ * @returns The ledger.
+ */
+export function readLedger(path: string): SpendLedger {
+  return existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as SpendLedger) : { totalUsd: 0, calls: [] };
+}
+
+/**
+ * Add one paid call to the ledger file (read-modify-write, synchronous so steps of one process cannot interleave).
+ * @param path Ledger file.
+ * @param call The call to add.
+ */
+export function appendLedger(path: string, call: SpendLedger["calls"][number]): void {
+  const l = readLedger(path);
+  l.calls.push(call);
+  l.totalUsd = Math.round(l.calls.reduce((n, c) => n + c.usd, 0) * 1e8) / 1e8;
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${JSON.stringify(l, null, 2)}\n`);
 }
 
 /**
@@ -271,20 +352,40 @@ export function createCachedLlm(opts: CachedLlmOptions = {}): CachedLlm {
         keys.push(key);
         return { output: c.schema.parse(entry.output), key, cached: true, usd: 0 };
       }
+      const failFile = join(cacheDir, "failures", `${key}.json`);
+      if (existsSync(failFile)) {
+        // A stored paid answer that did not parse: never pay again; re-raise (or promote it if it parses now).
+        const f = JSON.parse(readFileSync(failFile, "utf8")) as FailureEntry;
+        const output = parseRaw(c.schema, f.raw, key, c.stage);
+        writeEntry(cacheDir, file, { key, stage: c.stage, promptVersion: c.promptVersion, model: m, params, usage: f.usage, output });
+        keys.push(key);
+        return { output, key, cached: true, usd: 0 };
+      }
       if (mode === "replay") throw new CacheMissError(key, c.stage);
-      if (opts.maxUsd !== undefined) {
-        const est = estimateUsd(m, c.messages, c.maxTokens ?? 4096);
-        if (spent + est > opts.maxUsd) throw new BudgetExceededError(spent, est, opts.maxUsd);
+      const est = estimateUsd(m, c.messages, c.maxTokens ?? 4096);
+      if (opts.maxUsd !== undefined && spent + est > opts.maxUsd) throw new BudgetExceededError(spent, est, opts.maxUsd);
+      if (opts.ledgerPath && opts.maxUsdTotal !== undefined) {
+        const total = readLedger(opts.ledgerPath).totalUsd;
+        if (total + est > opts.maxUsdTotal) throw new BudgetExceededError(total, est, opts.maxUsdTotal, "total");
       }
       const raw = await transport({ model: m, messages: c.messages, jsonSchema, schemaName: c.schemaName, params });
       const usage = { inputTokens: raw.inputTokens, cachedTokens: raw.cachedTokens, outputTokens: raw.outputTokens };
       const usd = priceUsage({ model: m, ...usage });
       spent += usd;
       opts.recorder?.record({ kind: "analyzer", model: m, ...usage });
-      const output = c.schema.parse(JSON.parse(raw.content));
-      mkdirSync(cacheDir, { recursive: true });
-      const entry: CacheEntry = { key, stage: c.stage, promptVersion: c.promptVersion, model: m, params, usage, output };
-      writeFileSync(file, `${JSON.stringify(entry, null, 2)}\n`);
+      if (opts.ledgerPath) appendLedger(opts.ledgerPath, { stage: c.stage, model: m, key, usd });
+      // Spend is already counted and ledgered above. A paid answer that does not parse is stored raw (cache/failures/) before the
+      // error propagates, so the same call is never paid twice; the stored failure re-raises the parse error on replay.
+      let output: T;
+      try {
+        output = parseRaw(c.schema, raw.content, key, c.stage);
+      } catch (e) {
+        mkdirSync(join(cacheDir, "failures"), { recursive: true });
+        const failure: FailureEntry = { key, stage: c.stage, promptVersion: c.promptVersion, model: m, params, usage, raw: raw.content };
+        writeFileSync(failFile, `${JSON.stringify(failure, null, 2)}\n`);
+        throw e;
+      }
+      writeEntry(cacheDir, file, { key, stage: c.stage, promptVersion: c.promptVersion, model: m, params, usage, output });
       keys.push(key);
       return { output, key, cached: false, usd };
     },

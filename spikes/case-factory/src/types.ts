@@ -94,7 +94,6 @@ export interface Lock {
   row: number;
   seed: number;
   model: string;
-  mode: "replay" | "live";
   promptVersions: Record<string, string>;
   /** Input files and registry entries with their content hashes. */
   inputs: { id: string; sha256: string }[];
@@ -137,6 +136,11 @@ export interface GeneratedCase {
 export interface Stages {
   /** Guideline excerpt -> disease module (LLM draft, llm_drafted + citation). */
   disease(ctx: StageContext): Promise<DiseaseModule>;
+  /**
+   * Optional, free, no LLM: constraints that the raw dataset row alone decides (module age/sex, timeline from exposure parameters).
+   * `explain` runs it first so it is usable without a paid persona enrichment.
+   */
+  prescreen?(ctx: StageContext, disease: DiseaseModule): Promise<Verdict>;
   /** Dataset row + independent OCEAN -> persona with a non-medical LLM biography. */
   persona(ctx: StageContext): Promise<PersonaDraft>;
   /** Hard constraints in code (age/sex, timeline, contraindications). */

@@ -1,17 +1,20 @@
 /**
  * Case-factory CLI (#128): `npm run case -- generate|explain ...`.
  *
- *   generate --disease <id> --row <n> --seed <s> [--live] [--max-usd 1.5] [--model gpt-5.4-mini] [--audit-model <m>]
+ *   generate --disease <id> --row <n> --seed <s> [--live] [--max-usd 1.5] [--max-usd-total <usd>] [--budget-ledger <file>]
+ *            [--model gpt-5.4-mini] [--audit-model <m>]
  *   explain  --disease <id> --row <n> [--seed <s>] [--live]
  *
  * Default is replay (free, cache only). `--live` is paid: it needs CM's yes and a BUDGET line first.
+ * `--max-usd` caps the spend of THIS PROCESS only. Spend across processes accumulates in the ledger file
+ * (`--budget-ledger`, default `spikes/case-factory/cache/spend.json`, committed) and is capped by `--max-usd-total` if given.
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { createUsageRecorder } from "../../../packages/engine/src/usage/recorder.js";
 import { findRepoRoot } from "../../../packages/engine/src/engine/config.js";
-import { createCachedLlm, DEFAULT_MODEL } from "./llm.js";
+import { createCachedLlm, DEFAULT_MODEL, readLedger } from "./llm.js";
 import { defaultOutDir, explain, generate } from "./pipeline.js";
 import { createRealStages } from "./stages-real.js";
 import { defaultLints } from "./lints.js";
@@ -24,11 +27,26 @@ export interface CliArgs {
   row: number;
   seed: number;
   live: boolean;
+  /** Spend cap for this process only. */
   maxUsd: number;
+  /** Cap on the ledger total across processes (none if omitted). */
+  maxUsdTotal?: number;
+  /** Spend ledger file. */
+  budgetLedger: string;
   model: string;
   /** Model of the separate consistency auditor (default: same as `model`). */
   auditModel?: string;
 }
+
+/** Default spend ledger (committed, so the total survives across sessions). */
+export const DEFAULT_LEDGER = join(import.meta.dirname, "..", "cache", "spend.json");
+
+/** Usage text (also printed on `--help`). */
+export const USAGE = `usage: case generate|explain --disease <id> --row <n> [--seed <s>] [--live] [--max-usd 1.5] [--max-usd-total <usd>] [--budget-ledger <file>] [--model <m>] [--audit-model <m>]
+  --live              paid calls (needs an explicit yes); default is free replay from the cache
+  --max-usd <usd>     spend cap for THIS PROCESS only (default 1.5); a second process starts again at 0
+  --max-usd-total     cap on the ledger total across all processes (off if omitted)
+  --budget-ledger     file that accumulates spend across processes (default spikes/case-factory/cache/spend.json)`;
 
 /**
  * Parse argv (after the script name).
@@ -48,11 +66,15 @@ export function parseCliArgs(argv: string[]): CliArgs {
       live: { type: "boolean", default: false },
       "max-usd": { type: "string", default: "1.5" },
       model: { type: "string", default: DEFAULT_MODEL },
+      "max-usd-total": { type: "string" },
+      "budget-ledger": { type: "string", default: DEFAULT_LEDGER },
       "audit-model": { type: "string" },
+      help: { type: "boolean", default: false },
     },
   });
   const command = positionals[0];
-  if (command !== "generate" && command !== "explain") throw new Error(`usage: case generate|explain --disease <id> --row <n> [--seed <s>] [--live] [--max-usd 1.5]`);
+  if (values.help) throw new Error(USAGE);
+  if (command !== "generate" && command !== "explain") throw new Error(USAGE);
   if (!values.disease) throw new Error("--disease is required");
   const num = (name: string, v: string | undefined): number => {
     const n = Number(v);
@@ -66,6 +88,8 @@ export function parseCliArgs(argv: string[]): CliArgs {
     seed: num("seed", values.seed),
     live: values.live ?? false,
     maxUsd: num("max-usd", values["max-usd"]),
+    ...(values["max-usd-total"] !== undefined ? { maxUsdTotal: num("max-usd-total", values["max-usd-total"]) } : {}),
+    budgetLedger: values["budget-ledger"] ?? DEFAULT_LEDGER,
     model: values.model ?? DEFAULT_MODEL,
     ...(values["audit-model"] ? { auditModel: values["audit-model"] } : {}),
   };
@@ -85,7 +109,7 @@ export async function main(argv: string[], stages: Stages = createRealStages()):
     if (!process.env.OPENAI_API_KEY && existsSync(envFile)) process.loadEnvFile(envFile);
   }
   const recorder = a.live ? createUsageRecorder({ source: "cli", runId: `case-factory-${a.disease.replace(/[^\w-]/g, "-")}-r${a.row}-s${a.seed}` }) : undefined;
-  const llm = createCachedLlm({ mode: a.live ? "live" : "replay", model: a.model, maxUsd: a.maxUsd, ...(recorder ? { recorder } : {}) });
+  const llm = createCachedLlm({ mode: a.live ? "live" : "replay", model: a.model, maxUsd: a.maxUsd, ledgerPath: a.budgetLedger, ...(a.maxUsdTotal !== undefined ? { maxUsdTotal: a.maxUsdTotal } : {}), ...(recorder ? { recorder } : {}) });
   try {
     if (a.command === "explain") {
       const { text } = await explain({ disease: a.disease, row: a.row, seed: a.seed, llm, stages, ...(a.auditModel ? { auditModel: a.auditModel } : {}) });
@@ -101,7 +125,7 @@ export async function main(argv: string[], stages: Stages = createRealStages()):
     return 2;
   } finally {
     await recorder?.flush();
-    if (a.live) console.log(`spent ~$${llm.spentUsd().toFixed(4)} (cap $${a.maxUsd})`);
+    if (a.live) console.log(`spent ~$${llm.spentUsd().toFixed(4)} in this process (cap $${a.maxUsd}, per process); ledger total $${readLedger(a.budgetLedger).totalUsd.toFixed(4)}${a.maxUsdTotal !== undefined ? ` (cap $${a.maxUsdTotal})` : ""} in ${a.budgetLedger}`);
   }
 }
 

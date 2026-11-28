@@ -8,7 +8,7 @@
  *   weight - if the person falls into the sub-population, the sampling weight is multiplied (never rejects, B4).
  */
 import type { DiseaseModuleT } from "../disease/schema.js";
-import { evaluateConstraints } from "./constraints.js";
+import { evaluateFacts } from "./constraints.js";
 import type { ConstraintResult, ConstraintRow, PersonaFacts } from "./types.js";
 
 type ModuleConstraint = DiseaseModuleT["constraints"][number];
@@ -54,5 +54,5 @@ export function moduleConstraintResults(m: DiseaseModuleT, row: ConstraintRow): 
  * @returns Results; rejected iff a hard result has ok=false.
  */
 export function evaluateModule(m: DiseaseModuleT, row: ConstraintRow, f: PersonaFacts = {}): ConstraintResult[] {
-  return [...moduleConstraintResults(m, row), ...evaluateConstraints({ id: m.id, label: m.label }, row, f)];
+  return [...moduleConstraintResults(m, row), ...evaluateFacts(row, f)];
 }

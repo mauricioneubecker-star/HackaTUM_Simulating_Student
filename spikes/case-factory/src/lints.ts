@@ -9,16 +9,28 @@ import type { CaseLint } from "./writer.js";
 import type { AuditFinding } from "./types.js";
 
 /**
- * B7: persona biography must be non-medical.
+ * B7: the persona's own text must be non-medical: biography, family, hobbies, speech style (if present on the persona or
+ * person object) and the personality rules. The case file carries only biography and rules (family/hobbies are linted
+ * earlier, on the whole enrichment object); the dataset's demographic fields (occupation etc.) are not linted, so a nurse
+ * persona stays possible. Opener, mood, ICE and lie text are medical by design and are not covered here (B3 covers numbers).
  * @param c Case file (unknown shape is tolerated).
  * @returns Error findings.
  */
 export const purityCaseLint: CaseLint = (c) => {
   const file = c as MvpCaseFile;
-  return (file.personas ?? []).flatMap((p, i): AuditFinding[] =>
-    purityLint(p.person?.biography ?? "", `personas[${i}].person.biography`).map((f, n) => ({
+  return (file.personas ?? []).flatMap((p, i): AuditFinding[] => {
+    const loose = p as unknown as Record<string, unknown> & { person?: Record<string, unknown> };
+    const own = {
+      biography: p.person?.biography ?? "",
+      family: loose.family ?? loose.person?.family,
+      hobbies: loose.hobbies ?? loose.person?.hobbies,
+      speechStyle: loose.speechStyle ?? loose.person?.speechStyle,
+      rules: p.personality?.rules,
+    };
+    return purityLint(own, `personas[${i}]`).map((f, n) => ({
       id: `B7-${i}-${n}`, source: "lint", severity: "error", path: f.field, message: f.reason,
-    })));
+    }));
+  });
 };
 
 /**

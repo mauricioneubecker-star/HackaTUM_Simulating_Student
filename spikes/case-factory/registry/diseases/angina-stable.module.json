@@ -156,6 +156,15 @@
   ],
   "constraints": [
     {
+      "id": "C-adult-minimum",
+      "label": "adults only",
+      "ageMin": 18,
+      "strength": "hard",
+      "weightBasis": "guideline",
+      "reason": "The guideline addresses adult chest-pain patients in primary care; a minor is out of scope.",
+      "cites": ["E18"]
+    },
+    {
       "id": "C-male-at-or-above-threshold",
       "label": "men at or above the Marburg Heart Score age threshold",
       "sex": "male",

@@ -9,6 +9,10 @@
     "chiefComplaint": "chest tightness when climbing stairs",
     "learningObjectives": ["explore chest pain (SOCRATES)", "cardiovascular risk factors", "medication adherence"]
   },
+  "exposures": {
+    "smoking": { "packsPerDay": 1, "maxYears": 30, "earliestStartAge": 16 },
+    "hypertension": { "maxYearsAgo": 5, "earliestOnsetAge": 18 }
+  },
   "referencePathRef": "refpath-angina-stable-001",
   "symptomFacts": {
     "S-exertional-pressure": {
@@ -39,14 +43,14 @@
     },
     {
       "id": "F-onset", "category": "symptom.onset", "relevance": "key",
-      "truth": "first noticed about 6 weeks ago, more frequent over the last 2 weeks",
-      "lay": "About six weeks ago, and it's been coming more often the last couple of weeks.",
+      "truth": "present for several months, always the same pattern, only on exertion and no more frequent lately",
+      "lay": "For several months now. Always the same, only when I am on the stairs or hurrying.",
       "reveal": "specific_question", "triggers": ["specific_question:onset", "specific_question:timing"],
-      "keywords": ["when", "start", "how long", "weeks"]
+      "keywords": ["when", "start", "how long", "months"]
     },
     {
       "id": "F-smoking", "category": "social.smoking", "relevance": "risk_factor",
-      "truth": "20 cigarettes/day for 30 years (30 pack-years)", "lay": "Twenty a day, for thirty years.", "vague": "Now and then.",
+      "truth": "20 cigarettes/day for {smoking.years} years ({smoking.packYears} pack-years)", "lay": "Twenty a day, for {smoking.years} years.", "vague": "Now and then.",
       "reveal": "vague_then_full", "triggers": ["specific_question:smoking", "follow_up:smoking"],
       "keywords": ["smoke", "cigarette", "tobacco", "smoker", "smoking", "cigarettes"],
       "lieAllowed": true, "lieTopic": "smoking"
@@ -60,7 +64,7 @@
     },
     {
       "id": "F-bp-history", "category": "history", "relevance": "risk_factor",
-      "truth": "hypertension diagnosed 5 years ago", "lay": "They said my blood pressure was high, about five years ago.",
+      "truth": "hypertension diagnosed {hypertension.yearsAgo} years ago", "lay": "They said my blood pressure was high, about {hypertension.yearsAgo} years ago.",
       "reveal": "specific_question", "triggers": ["specific_question:past_history"],
       "keywords": ["illness", "conditions", "history", "blood pressure", "hypertension"]
     },

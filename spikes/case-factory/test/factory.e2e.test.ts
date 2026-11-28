@@ -12,7 +12,7 @@ import { AuditFailedError } from "../src/audit/audit.js";
 import { BindingRejectedError } from "../src/binding/draft.js";
 import { findNumber } from "../src/binding/guards.js";
 import { createCachedLlm, type Transport } from "../src/llm.js";
-import { defaultLints } from "../src/lints.js";
+import { defaultLints, purityCaseLint } from "../src/lints.js";
 import { explain, generate } from "../src/pipeline.js";
 import { PersonaRejectedError, createRealStages } from "../src/stages-real.js";
 
@@ -23,17 +23,19 @@ const registry = join(import.meta.dirname, "..", "registry", "diseases");
 type Script = Partial<Record<"persona_enrichment" | "binding_draft" | "case_audit", (n: number) => unknown>>;
 
 /** Fake live transport: answers by schema name from a script, counts calls and records models. */
-function fakeTransport(script: Script): { transport: Transport; calls: Record<string, number>; models: Record<string, string[]> } {
+function fakeTransport(script: Script): { transport: Transport; calls: Record<string, number>; models: Record<string, string[]>; prompts: Record<string, string[]> } {
   const calls: Record<string, number> = {};
   const models: Record<string, string[]> = {};
+  const prompts: Record<string, string[]> = {};
   const transport: Transport = async (req) => {
+    (prompts[req.schemaName] ??= []).push(req.messages.map((m) => m.content).join("\n"));
     const n = (calls[req.schemaName] = (calls[req.schemaName] ?? 0) + 1);
     (models[req.schemaName] ??= []).push(req.model);
     const fn = script[req.schemaName as keyof Script];
     if (!fn) throw new Error(`no fixture for ${req.schemaName}`);
     return { content: JSON.stringify(fn(n)), inputTokens: 100, cachedTokens: 0, outputTokens: 50 };
   };
-  return { transport, calls, models };
+  return { transport, calls, models, prompts };
 }
 
 const goodScript: Script = {
@@ -42,11 +44,11 @@ const goodScript: Script = {
   case_audit: () => fx("audit.clean.json"),
 };
 
-const run = (cacheDir: string, outDir: string, mode: "live" | "replay", transport?: Transport, extra: { registryDir?: string; auditModel?: string; row?: number } = {}) =>
+const run = (cacheDir: string, outDir: string, mode: "live" | "replay", transport?: Transport, extra: { registryDir?: string; rowsPath?: string; auditModel?: string; row?: number } = {}) =>
   generate({
     disease: "angina-stable", row: extra.row ?? 0, seed: 7,
     llm: createCachedLlm({ mode, cacheDir, ...(transport ? { transport } : {}) }),
-    stages: createRealStages(extra.registryDir ? { registryDir: extra.registryDir } : {}),
+    stages: createRealStages({ ...(extra.registryDir ? { registryDir: extra.registryDir } : {}), ...(extra.rowsPath ? { rowsPath: extra.rowsPath } : {}) }),
     outDir, lints: defaultLints, ...(extra.auditModel ? { auditModel: extra.auditModel } : {}),
   });
 
@@ -68,10 +70,13 @@ describe("fake-LLM end to end", () => {
     expect(readFileSync(r1.casePath, "utf8")).toBe(text);
     expect(readFileSync(r1.casePath, "utf8")).toBe(readFileSync(r2.casePath, "utf8"));
     expect(readFileSync(r1.lockPath, "utf8")).toBe(readFileSync(r2.lockPath, "utf8"));
+    // the live-mode lock and the replay lock are identical (no mode field, same keys and hashes)
+    expect(readFileSync(live.lockPath, "utf8")).toBe(readFileSync(r1.lockPath, "utf8"));
+    expect(JSON.parse(readFileSync(r1.lockPath, "utf8"))).not.toHaveProperty("mode");
     const lock = JSON.parse(readFileSync(r1.lockPath, "utf8"));
-    expect(lock.promptVersions).toMatchObject({ "persona-enrich": "persona-enrich@1", binding: "binding-draft@1", audit: "case-audit@1" });
+    expect(lock.promptVersions).toMatchObject({ "persona-enrich": "persona-enrich@1", binding: "binding-draft@1", audit: "case-audit@2" });
     expect(lock.cacheKeys).toHaveLength(3);
-    expect(lock.inputs.map((i: { id: string }) => i.id)).toEqual(expect.arrayContaining(["registry/diseases/angina-stable.module.json", "registry/diseases/angina-stable.assembly.json", "dataset-row:0"]));
+    expect(lock.inputs.map((i: { id: string }) => i.id)).toEqual(expect.arrayContaining(["registry/diseases/angina-stable.module.json", "registry/diseases/angina-stable.assembly.json", "dataset-row:0", "guidelines/degam-brustschmerz.excerpts.md"]));
     expect(lock.findings.some((f: { source: string }) => f.source === "auditor")).toBe(true);
   });
 
@@ -161,6 +166,98 @@ describe("fake-LLM end to end", () => {
     expect(err).toBeInstanceOf(AuditFailedError);
     expect(ft.calls.case_audit).toBe(3);
     expect(readdirSync(out)).toEqual([]);
+  });
+});
+
+/** Rows file with one modified copy of dataset row 0. */
+function rowsFile(patch: Record<string, unknown>): string {
+  const rows = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "..", "cases", "sources", "nemotron-personas-germany.rows.json"), "utf8")) as { rows: object[] };
+  const path = join(tmp(), "rows.json");
+  writeFileSync(path, JSON.stringify({ rows: [{ ...rows.rows[0], ...patch }] }));
+  return path;
+}
+
+describe("audit sees the guideline; stable history; age-relative facts", () => {
+  it("the auditor prompt carries the cited excerpt texts and the shipped history is stable", async () => {
+    const ft = fakeTransport(goodScript);
+    const r = await run(tmp(), tmp(), "live", ft.transport);
+    const prompt = ft.prompts.case_audit?.[0] ?? "";
+    expect(prompt).toMatch(/Guideline excerpts cited by the module/);
+    expect(prompt).toMatch(/## E10 ACS \/ instability criteria/);
+    expect(prompt).toMatch(/Quote: /);
+    const c = JSON.parse(readFileSync(r.casePath, "utf8"));
+    const onset = c.medical.facts.find((f: { id: string }) => f.id === "F-onset");
+    expect(onset.truth).toMatch(/several months, always the same pattern/);
+    expect(JSON.stringify(c)).not.toMatch(/6 weeks|last couple of weeks/);
+  });
+
+  it("a synthetic 25-year-old goes through the real pipeline with age-relative smoking and hypertension numbers", async () => {
+    const rowsPath = rowsFile({ age: 25 });
+    const enrich = { ...(fx("enrich.row0.json") as object), yearsInCurrentJob: 3, children: [] };
+    const ft = fakeTransport({ ...goodScript, persona_enrichment: () => enrich });
+    const r = await run(tmp(), tmp(), "live", ft.transport, { rowsPath });
+    const c = JSON.parse(readFileSync(r.casePath, "utf8"));
+    const smoking = c.medical.facts.find((f: { id: string }) => f.id === "F-smoking");
+    expect(smoking.truth).toBe("20 cigarettes/day for 9 years (9 pack-years)");
+    expect(c.medical.facts.find((f: { id: string }) => f.id === "F-bp-history").truth).toBe("hypertension diagnosed 5 years ago");
+    const ex = await explain({ disease: "angina-stable", row: 0, seed: 7, llm: createCachedLlm({ mode: "live", cacheDir: tmp(), transport: ft.transport }), stages: createRealStages({ rowsPath }) });
+    expect(ex.text).toMatch(/started smoking at 16, person is 25/);
+    expect(ex.verdict.ok).toBe(true);
+  });
+
+  it("a 17-year-old is rejected by the module's adult minimum before any LLM call", async () => {
+    const ft = fakeTransport(goodScript);
+    const err = await run(tmp(), tmp(), "live", ft.transport, { rowsPath: rowsFile({ age: 17 }) }).catch((e: unknown) => e);
+    expect((err as Error).message).toMatch(/hard constraint failed/);
+    expect((err as Error).message).toMatch(/17-year-old man/);
+    expect(ft.calls.persona_enrichment).toBeUndefined();
+  });
+});
+
+describe("explain without paid calls", () => {
+  it("prints the dataset-row checks and says the post-enrichment checks need enrichment (cache empty, no transport call)", async () => {
+    const ft = fakeTransport(goodScript);
+    const ex = await explain({ disease: "angina-stable", row: 0, seed: 7, llm: createCachedLlm({ mode: "replay", cacheDir: tmp(), transport: ft.transport }), stages: createRealStages() });
+    expect(ex.enriched).toBe(false);
+    expect(ex.verdict.ok).toBe(true);
+    expect(ex.text).toMatch(/Checks on the dataset row \(free, no LLM\)/);
+    expect(ex.text).toMatch(/row 0: 58-year-old man/);
+    expect(ex.text).toMatch(/needs persona enrichment \(cached\? no\)/);
+    expect(Object.keys(ft.calls)).toEqual([]);
+  });
+
+  it("a rejection by the row alone is reported without enrichment", async () => {
+    const ft = fakeTransport(goodScript);
+    const ex = await explain({ disease: "angina-stable", row: 0, seed: 7, llm: createCachedLlm({ mode: "replay", cacheDir: tmp(), transport: ft.transport }), stages: createRealStages({ rowsPath: rowsFile({ age: 16 }) }) });
+    expect(ex.verdict.ok).toBe(false);
+    expect(ex.text).toMatch(/REJECT/);
+    expect(ex.text).not.toMatch(/needs persona enrichment/);
+  });
+
+  it("with a cached enrichment the post-enrichment checks are printed too", async () => {
+    const cache = tmp();
+    await run(cache, tmp(), "live", fakeTransport(goodScript).transport);
+    const ex = await explain({ disease: "angina-stable", row: 0, seed: 7, llm: createCachedLlm({ mode: "replay", cacheDir: cache }), stages: createRealStages() });
+    expect(ex.enriched).toBe(true);
+    expect(ex.text).toMatch(/Checks after persona enrichment/);
+  });
+});
+
+describe("case-level persona lint", () => {
+  const base = (): { personas: { person: Record<string, unknown>; personality: { rules: { do: string[]; never: string[] } } }[] } => ({ personas: [{ person: { biography: "Plans deliveries at a depot." }, personality: { rules: { do: ["Short, dry sentences."], never: ["use medical terms"] } } }] });
+  it("passes a clean persona", () => {
+    expect(purityCaseLint(base())).toEqual([]);
+  });
+  it.each([
+    ["biography", (c: ReturnType<typeof base>) => { c.personas[0]!.person.biography = "Visits the doctor often."; }],
+    ["rules.do", (c: ReturnType<typeof base>) => { c.personas[0]!.personality.rules.do = ["Talks about his Herz."]; }],
+    ["family", (c: ReturnType<typeof base>) => { (c.personas[0]!.person as Record<string, unknown>).family = "Her father was in hospital."; }],
+    ["hobbies", (c: ReturnType<typeof base>) => { (c.personas[0] as unknown as Record<string, unknown>).hobbies = ["Blut spenden"]; }],
+    ["speechStyle", (c: ReturnType<typeof base>) => { (c.personas[0] as unknown as Record<string, unknown>).speechStyle = "Quiet, goes to the Arzt."; }],
+  ])("flags medical text in %s", (_n, mutate) => {
+    const c = base();
+    mutate(c);
+    expect(purityCaseLint(c).some((f) => f.severity === "error")).toBe(true);
   });
 });
 

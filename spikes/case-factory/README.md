@@ -12,8 +12,12 @@ repository reads `cases/*.case.json`, not subfolders; a test covers this). Medic
 ```
 npm run case -- generate --disease angina-stable --row 0 --seed 7                 # replay (free)
 npm run case -- explain  --disease angina-stable --row 0 --seed 7                 # why (not) possible
-npm run case -- generate --disease angina-stable --row 0 --seed 7 --live --max-usd 1.5 [--model gpt-5.4-mini] [--audit-model <m>]
+npm run case -- generate --disease angina-stable --row 0 --seed 7 --live --max-usd 1.5 [--max-usd-total <usd>] [--budget-ledger <file>] [--model gpt-5.4-mini] [--audit-model <m>]
 ```
+
+`explain` is free: it first runs the module/timeline constraints on the raw dataset row (no LLM) and prints them; only the
+post-enrichment checks (job tenure, children, household claims) need the persona enrichment, and without a cached one it prints
+"needs persona enrichment (cached? no)". `generate` also stops a rejected row before the paid enrichment.
 
 `--row` is 0-5 (the committed dataset excerpt has 6 rows). Disease modules live in `registry/diseases/<slug>.module.json`
 (+ `<slug>.assembly.json`, see below).
@@ -23,7 +27,11 @@ npm run case -- generate --disease angina-stable --row 0 --seed 7 --live --max-u
 1. **disease**: load + zod-validate the module (part B: `disease/schema.ts`; every item cites a guideline excerpt).
 2. **persona**: dataset row (demographics, never LLM-chosen, B8) + independent seeded OCEAN/behaviour (`persona/sample.ts`) +
    LLM enrichment (non-medical biography/family, `persona-enrich@1`) with the **purity lint** (B7, EN+DE) and 2 repair rounds.
-3. **constraints** (part C, `constraints/`): module age/sex constraints (hard / warn / weight) plus timeline and household checks.
+3. **constraints** (part C, `constraints/`): the module's own age/sex constraints (hard / warn / weight; e.g. the hard adult minimum 18)
+   plus timeline and household checks. Smoking years and hypertension onset are derived from the assembly's `exposures` parameters
+   relative to the persona's age in code (smoking years = min(30, age - 16), hypertension min(5, age - 18)) and feed both the fact texts
+   (`{smoking.years}` placeholders) and the checks. Household: "Paare ohne Kind(er)" + child at home fails, "no partner at home" in a
+   couple household fails, living with a partner while widowed warns.
    Runs before fusion **and again after the audit**; a hard failure stops the run with an `explain` line such as
    `row 0: 58-year-old man, ... person is 58 (hard) -> rejected`.
 4. **fusion** (`binding/`, `binding-draft@1`): the LLM drafts opener, mood, inner monologue, ICE (idea/concern/expectation), persona
@@ -34,6 +42,7 @@ npm run case -- generate --disease angina-stable --row 0 --seed 7 --live --max-u
 5. **audit** (`audit/`, `case-audit@1`, separate call, `--audit-model`, default = drafting model): medical (lay is a subset of the truth,
    plausible course, nothing against pertinent negatives) and world (job, family names, place, age) -> findings
    `{severity, path, problem, fix}`. Error findings go back to the drafter, max 2 rounds, else the run fails.
+   The auditor prompt (`case-audit@2`) also gets the guideline excerpt texts the module cites (the excerpts file is hashed into the lock).
    TODO: the auditor should ideally be another model family than the drafter.
 6. **assemble** (`assemble.ts`, pure): module facts + `registry/.../*.assembly.json` (author-written scenario, trigger vocabulary
    from `QUESTION_TOPICS`, numeric facts, exam, labs; the only place besides the module where numbers live) + binding -> `MvpCaseFile`.
@@ -45,15 +54,19 @@ npm run case -- generate --disease angina-stable --row 0 --seed 7 --live --max-u
 Every LLM call goes through `src/llm.ts`: strict Structured Outputs from a zod schema; cache key = sha256 of (prompt version, model,
 messages, JSON schema, params incl. seed); responses stored as `cache/<key>.json` without timestamps. **Replay is the default**
 (a miss is an error, never a paid call), so a re-run is byte-identical. The lock file records input hashes (module, assembly,
-dataset row), prompt versions, models per stage, cache keys, and the non-error audit findings. Identical repair prompts hit the cache,
+dataset row, guideline excerpts), prompt versions, models per stage, cache keys, and the non-error audit findings. The lock has no
+`mode`: the lock of a live run and of its replay are byte-identical (tested). Identical repair prompts hit the cache,
 so a stuck repair loop costs nothing extra.
 
 ## Cost guard
 
 `--live` needs an explicit yes (global rule; see `coordination/BUDGET.md`). Before every live call the guard computes spent + worst-case
-estimate (input chars/4, output at max tokens) and throws `BudgetExceededError` above `--max-usd` (default 1.5). Usage is logged via the
+estimate (input chars/3, a conservative estimate; output at max tokens). **`--max-usd` (default 1.5) is per process**: a second process
+starts again at 0. Spend across processes accumulates in `--budget-ledger <file>` (default `spikes/case-factory/cache/spend.json`,
+committed) and is checked against `--max-usd-total` if given (`BudgetExceededError`, before the call). Usage is logged via the
 engine's usage recorder (`VIP_WHO`, `VIP_ISSUE`). A model without an entry in `packages/shared/src/pricing.ts` is refused (only
 `gpt-5.4-mini` and `gpt-4.1-mini` are priced; add the price before using a stronger `--audit-model`). Tests use a fake transport only.
+A paid answer that does not parse is stored raw in `cache/failures/<key>.json` and never paid twice; replaying it re-raises the parse error.
 
 ## How to review a generated case
 
@@ -63,10 +76,16 @@ medical teammate signs off; the author-judgement constraint weights are marked `
 
 ## Limits and stubs
 
-- One disease (angina-stable), one hand-written module and assembly file; disease **drafting** from excerpts (`disease/draft.ts`) exists
-  but is not wired into the CLI (no live run yet).
+- One disease (angina-stable), one hand-written module and assembly file.
 - The dataset excerpt has 6 rows; the constraint layer knows only age, sex, timeline and household checks.
-- Persona facts for smoking (pack-years) are not drawn; the assembly file carries fixed exposure facts.
 - Test fixtures (`test/fixtures`) are hand-written model outputs served through the transport seam; no live API call was ever made,
   so `seed` + `reasoning_effort: none` on gpt-5.4-mini is unverified (adjust `paramsFor` on a 400).
-- Auditor and drafter are the same model family by default.
+
+## Open items
+
+- The disease drafter (`disease/draft.ts`) is not wired into the CLI (no live run yet).
+- No committed cache yet (`cache/` is created by the first paid run; replay of a fresh checkout is a miss).
+- No text-engine smoke test: a generated case has never been played through the interview engine.
+- The auditor is the same model family as the drafter by default (independent errors would be better).
+- The shipped case history is stable by construction; the production `cases/angina-stable-001.case.json` still has the "6 weeks, more
+  frequent" onset that contradicts stable disease (tracked in #138, not edited here).

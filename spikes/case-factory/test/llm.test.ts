@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import type { UsageEntry } from "@vip/shared";
 import {
-  BudgetExceededError, CacheMissError, assertStrictSchema, cacheKey, canonicalJson, createCachedLlm, paramsFor,
+  BudgetExceededError, CacheMissError, ResponseParseError, assertStrictSchema, cacheKey, canonicalJson, createCachedLlm, estimateUsd, paramsFor, readLedger,
   type Transport,
 } from "../src/llm.js";
 
@@ -77,6 +77,45 @@ describe("cached client", () => {
     await llm.call({ ...call, maxTokens: 100 });
     await expect(llm.call({ ...call, promptVersion: "v2", maxTokens: 100 })).rejects.toThrow(BudgetExceededError);
     expect(transport).toHaveBeenCalledTimes(1);
+  });
+  it("estimate uses chars/3 for the input (conservative)", () => {
+    const msgs = [{ role: "user" as const, content: "x".repeat(3000) }];
+    expect(estimateUsd("gpt-5.4-mini", msgs, 0)).toBeCloseTo(1000 * 0.75e-6, 9);
+  });
+  it("a paid answer that does not parse is stored raw, not paid twice, and replay re-raises the parse error", async () => {
+    const dir = tmp();
+    const transport: Transport = vi.fn(async () => ({ content: JSON.stringify({ name: "x" }), inputTokens: 1000, cachedTokens: 0, outputTokens: 200 }));
+    const live = createCachedLlm({ mode: "live", cacheDir: dir, transport });
+    await expect(live.call(call)).rejects.toThrow(ResponseParseError);
+    expect(live.spentUsd()).toBeGreaterThan(0);
+    const files = readdirSync(join(dir, "failures"));
+    expect(files).toHaveLength(1);
+    expect(JSON.parse(readFileSync(join(dir, "failures", files[0]!), "utf8")).raw).toBe(JSON.stringify({ name: "x" }));
+    await expect(live.call(call)).rejects.toThrow(ResponseParseError);
+    await expect(createCachedLlm({ mode: "replay", cacheDir: dir }).call(call)).rejects.toThrow(/does not match the schema/);
+    expect(transport).toHaveBeenCalledTimes(1);
+  });
+  it("invalid JSON is also stored and not paid twice", async () => {
+    const dir = tmp();
+    const transport: Transport = vi.fn(async () => ({ content: "not json", inputTokens: 10, cachedTokens: 0, outputTokens: 5 }));
+    const live = createCachedLlm({ mode: "live", cacheDir: dir, transport });
+    await expect(live.call(call)).rejects.toThrow(ResponseParseError);
+    await expect(live.call(call)).rejects.toThrow(ResponseParseError);
+    expect(transport).toHaveBeenCalledTimes(1);
+  });
+  it("the ledger accumulates spend across processes and --max-usd-total stops a second process", async () => {
+    const ledgerPath = join(tmp(), "spend.json");
+    const t1 = fake();
+    await createCachedLlm({ mode: "live", cacheDir: tmp(), transport: t1, ledgerPath }).call(call); // $0.00165
+    expect(readLedger(ledgerPath).totalUsd).toBeCloseTo(0.00165, 8);
+    const t2 = fake();
+    const second = createCachedLlm({ mode: "live", cacheDir: tmp(), transport: t2, ledgerPath, maxUsd: 1, maxUsdTotal: 0.002 });
+    await expect(second.call({ ...call, maxTokens: 100 })).rejects.toThrow(/--max-usd-total guard/);
+    expect(t2).not.toHaveBeenCalled();
+    const third = createCachedLlm({ mode: "live", cacheDir: tmp(), transport: t2, ledgerPath, maxUsdTotal: 1 });
+    await third.call(call);
+    expect(readLedger(ledgerPath).totalUsd).toBeCloseTo(0.0033, 8);
+    expect(readLedger(ledgerPath).calls).toHaveLength(2);
   });
   it("rejects schemas that are not strict-compatible (optional fields)", () => {
     expect(() => assertStrictSchema(z.toJSONSchema(z.object({ a: z.string().optional() })))).toThrow(/nullable/);

@@ -7,19 +7,21 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { assembleCase } from "./assemble.js";
-import { loadAssembly, type Assembly } from "./assembly.js";
+import { deriveExposures, loadAssembly, resolveAssembly, type Assembly } from "./assembly.js";
 import { auditWithRepair } from "./audit/audit.js";
 import { draftBinding } from "./binding/draft.js";
 import { explainResults } from "./constraints/explain.js";
+import { citedIds, readExcerptFile, renderExcerpts } from "./guidelines.js";
 import { evaluateModule } from "./constraints/module.js";
 import { DiseaseModule as DiseaseModuleSchema } from "./disease/schema.js";
 import { ENRICH_PROMPT_VERSION, EnrichmentSchema, enrichPersona, type JsonLlm } from "./persona/enrich.js";
 import { substream } from "./persona/prng.js";
-import { DEFAULT_ROWS_PATH, loadRows, samplePersona } from "./persona/sample.js";
+import { DEFAULT_ROWS_PATH, loadRows, samplePersona, type NemotronRow } from "./persona/sample.js";
 import type { ConstraintRow, PersonaFacts } from "./constraints/types.js";
 import type { AuditFinding, DiseaseModule, PersonaDraft, Stages, StageContext, Verdict } from "./types.js";
 
-const REGISTRY_DIR = join(import.meta.dirname, "..", "registry", "diseases");
+const SPIKE_DIR = join(import.meta.dirname, "..");
+const REGISTRY_DIR = join(SPIKE_DIR, "registry", "diseases");
 
 /** Common German surnames; the persona's surname is picked by code from a seeded stream (the LLM only writes a first name). */
 const SURNAMES = ["Müller", "Schmidt", "Schneider", "Fischer", "Weber", "Meyer", "Wagner", "Becker", "Schulz", "Hoffmann", "Koch", "Richter", "Klein", "Wolf", "Schröder", "Neumann", "Braun", "Zimmermann", "Krüger", "Hartmann"];
@@ -74,6 +76,30 @@ export function verdictOf(label: string, row: ConstraintRow, results: ReturnType
 }
 
 /**
+ * Constraint row of a dataset row.
+ * @param index Row index.
+ * @param row Dataset row.
+ * @returns Row facts for the constraint layer.
+ */
+function constraintRowOf(index: number, row: NemotronRow): ConstraintRow {
+  return { index, age: row.age, sex: row.sex === "Weiblich" ? "female" : "male", householdType: row.household_type, maritalStatus: row.marital_status };
+}
+
+/**
+ * Timeline facts that follow from the assembly's exposure parameters and the age alone (no LLM).
+ * @param assembly Assembly data.
+ * @param age Persona age.
+ * @returns Smoking and hypertension facts (only those the assembly defines).
+ */
+function exposureFacts(assembly: Assembly, age: number): PersonaFacts {
+  const d = deriveExposures(assembly, age);
+  return {
+    ...(d.smoking ? { smoking: { startAge: d.smoking.startAge, packsPerDay: d.smoking.packsPerDay, packYears: d.smoking.packYears } } : {}),
+    ...(d.hypertension ? { hypertension: { yearsAgo: d.hypertension.yearsAgo } } : {}),
+  };
+}
+
+/**
  * Create the real stages.
  * @param opts Registry and dataset locations.
  * @returns A `Stages` object.
@@ -99,13 +125,33 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
     return a;
   };
 
+  const excerpts = new Map<string, string>();
+
+  /**
+   * Resolved assembly (age-relative numbers filled in) for a persona.
+   * @param ctx Stage context.
+   * @param persona Persona draft.
+   * @returns Assembly with placeholders replaced.
+   */
+  const assemblyFor = (ctx: StageContext, persona: PersonaDraft): Assembly => resolveAssembly(assemblyOf(ctx), persona.person.age);
+
   return {
     async disease(ctx): Promise<DiseaseModule> {
       const slug = slugOf(ctx.disease);
       const text = readFileSync(join(dir, `${slug}.module.json`), "utf8");
       ctx.recordInput(`registry/diseases/${slug}.module.json`, text);
       assemblyOf(ctx);
-      return DiseaseModuleSchema.parse(JSON.parse(text));
+      const module = DiseaseModuleSchema.parse(JSON.parse(text));
+      const excerptText = readExcerptFile(SPIKE_DIR, module.source.excerptFile);
+      ctx.recordInput(module.source.excerptFile, excerptText);
+      excerpts.set(slug, renderExcerpts(excerptText, citedIds(module)));
+      return module;
+    },
+
+    async prescreen(ctx, disease): Promise<Verdict> {
+      const seeded = samplePersona(loadRows(opts.rowsPath ?? DEFAULT_ROWS_PATH), ctx.seed, ctx.row);
+      const row = constraintRowOf(seeded.rowIndex, seeded.row);
+      return verdictOf(disease.label, row, evaluateModule(disease, row, exposureFacts(assemblyOf(ctx), row.age)));
     },
 
     async persona(ctx): Promise<PersonaDraft> {
@@ -130,11 +176,13 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
       const e = r.enrichment;
       const row = seeded.row;
       const sex = row.sex === "Weiblich" ? "female" : "male";
+      const crow = constraintRowOf(seeded.rowIndex, row);
       const surname = SURNAMES[substream(ctx.seed, "surname").int(SURNAMES.length)] ?? "Müller";
       const facts: PersonaFacts = {
+        ...exposureFacts(assemblyOf(ctx), row.age),
         yearsInCurrentJob: e.yearsInCurrentJob,
         children: e.children.map((c) => ({ age: c.age })),
-        claims: [...(e.partnerLivesWithPerson ? (["lives-with-partner"] as const) : []), ...(e.children.some((c) => c.livesWithPerson) ? (["child-at-home"] as const) : [])],
+        claims: [...(e.partnerLivesWithPerson ? (["lives-with-partner"] as const) : (["no-partner-at-home"] as const)), ...(e.children.some((c) => c.livesWithPerson) ? (["child-at-home"] as const) : [])],
       };
       return {
         id: `persona:r${seeded.rowIndex}-s${ctx.seed}`,
@@ -161,7 +209,7 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
         family: e.family,
         hobbies: e.hobbies,
         speechStyle: e.speechStyle,
-        constraintRow: { index: seeded.rowIndex, age: row.age, sex, householdType: row.household_type, maritalStatus: row.marital_status },
+        constraintRow: crow,
         facts,
       };
     },
@@ -171,17 +219,17 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
     },
 
     async fusion(ctx, disease, persona) {
-      return draftBinding(ctx, disease, persona, assemblyOf(ctx));
+      return draftBinding(ctx, disease, persona, assemblyFor(ctx, persona));
     },
 
     async audit(ctx, disease, persona, binding) {
-      const r = await auditWithRepair(ctx, disease, persona, binding, assemblyOf(ctx));
+      const r = await auditWithRepair(ctx, disease, persona, binding, assemblyFor(ctx, persona), 2, excerpts.get(slugOf(ctx.disease)) ?? "");
       ctx.recordFindings(r.findings);
       return r;
     },
 
     async assemble(ctx, disease, persona, binding) {
-      return assembleCase({ disease, persona, binding, assembly: assemblyOf(ctx), row: ctx.row, seed: ctx.seed });
+      return assembleCase({ disease, persona, binding, assembly: assemblyFor(ctx, persona), row: ctx.row, seed: ctx.seed });
     },
   };
 }
