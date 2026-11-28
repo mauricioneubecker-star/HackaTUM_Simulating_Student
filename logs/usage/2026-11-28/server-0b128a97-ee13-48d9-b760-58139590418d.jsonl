@@ -1,0 +1,3 @@
+{"ts":"2026-11-28T21:59:07.052Z","sessionId":"0b128a97-ee13-48d9-b760-58139590418d","source":"server","who":"MN","kind":"speaker","model":"gpt-5.4-mini","inputTokens":1405,"cachedTokens":0,"outputTokens":15}
+{"ts":"2026-11-28T21:59:10.526Z","sessionId":"0b128a97-ee13-48d9-b760-58139590418d","source":"server","who":"MN","kind":"brain","model":"gpt-5.4-mini","inputTokens":3032,"cachedTokens":0,"outputTokens":52}
+{"ts":"2026-11-28T21:59:11.108Z","sessionId":"0b128a97-ee13-48d9-b760-58139590418d","source":"server","who":"MN","kind":"speaker","model":"gpt-5.4-mini","inputTokens":1472,"cachedTokens":0,"outputTokens":12}
