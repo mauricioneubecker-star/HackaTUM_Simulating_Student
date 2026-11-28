@@ -6,9 +6,17 @@
  *   - `llmNode` returns its text stream at once; the engine call (`encounter.open/turn`) runs inside the stream, so
  *     LiveKit's `cancel()` (it cancels the node's stream on interruption) aborts it through the AbortController.
  *   - Engine calls run one at a time (promise chain). A new `llmNode` aborts the previous engine call if it has not
- *     returned yet (running or still queued) and waits for it to settle before calling the Encounter again. A reply that comes back after its abort is not
- *     spoken: its text is drained and the Encounter's pending-commit rule logs it (`commit_missing`).
- *   - A user message counts as handled only once its engine call returned a reply that was not aborted.
+ *     returned yet (running or still queued) and waits for it to settle before calling the Encounter again.
+ *   - A reply nobody will hear is committed at once as interrupted with empty heard text (event `reply_aborted`,
+ *     re-review #3), so the next turn does not wait for the Encounter's pending-commit rule (`commit_missing`, up
+ *     to pendingCommitWaitMs + 150 ms): a reply that comes back after its abort (committed before the chain settles),
+ *     and a reply cancelled before any of its text was forwarded (LiveKit adds no assistant item for it).
+ *   - A user message counts as handled only once its engine call returned a reply that was not aborted. Messages
+ *     whose call never reached the engine are sent along with the next turn (see `pickEngineCall`).
+ *   - The opener is attempted once (`opened` is set before `encounter.open`), so an aborted or failed opener never
+ *     emits a second `session_started`.
+ *   - A failed engine call (not an abort) ends the reply stream empty: silently if the encounter has ended, else with
+ *     a log line and a recoverable `error` state event (re-review #3).
  *
  * Latency: one `LatencyTracker` per reply (`ReplyLatencies`, keyed by replyId); t0 comes from the user message's
  * `metrics.stoppedSpeakingAt` (spoken) or the `llmNode` call time (typed); `ttsFirstAudio` is measured in `ttsNode`.
@@ -17,7 +25,7 @@ import { tts as lkTts, toStream, voice } from "@livekit/agents";
 import type { llm } from "@livekit/agents";
 import { ReadableStream } from "node:stream/web";
 import type { AudioFrame } from "@livekit/rtc-node";
-import type { Encounter, EncounterReply, PersonaProfile } from "@vip/shared";
+import type { Encounter, EncounterReply, PersonaProfile, VipStateEvent } from "@vip/shared";
 import { LatencyTracker, ReplyLatencies } from "../../latency.js";
 import type { TtsAdapter } from "../../providers/index.js";
 import { pickEngineCall, takeAwaitingReply, type AwaitingReply, type ChatItemLike, type EngineCall } from "./pickEngineCall.js";
@@ -34,6 +42,8 @@ export interface PatientAgentOptions {
    * session TTS's events to the session). Default: log only.
    */
   onTtsError?: (error: TtsErrorEvent) => void;
+  /** Sends one `vip.state` event (used for a recoverable `error` when an engine call fails). Default: none. */
+  publish?: (e: VipStateEvent) => void;
   /** Wall clock in epoch ms (default Date.now; injectable for tests). */
   now?: () => number;
 }
@@ -63,6 +73,8 @@ export class PatientAgent extends voice.Agent {
   private readonly log: (line: string) => void;
   private opened = false;
   private handledId: string | undefined;
+  /** Ids of user messages whose engine call reached the engine (`encounter.turn` called with a live signal). */
+  private readonly reached = new Set<string>();
   private current: EncounterReply | undefined;
   private readonly awaiting: AwaitingReply[] = [];
   private readonly latency = new ReplyLatencies();
@@ -156,24 +168,32 @@ export class PatientAgent extends voice.Agent {
     const entry: AwaitingReply = { replyId: "", text: "" };
 
     const engineCall = async (): Promise<EncounterReply | undefined> => {
+      const encounter = this.opts.encounter;
+      /** This call consumed a typed barge-in flag; restored if the call produces no reply (re-review #3). */
+      let tookBargeIn = false;
       try {
         await prev;
-        if (abort.signal.aborted || this.opts.encounter.ended) return undefined;
-        const call = pickEngineCall(items, this.handledId, this.opened);
+        if (abort.signal.aborted || encounter.ended) return undefined;
+        const call = pickEngineCall(items, this.handledId, this.opened, this.reached);
         if (call.kind === "none") return undefined;
         const tracker = this.trackerFor(call, enteredAt);
         const turnOpts = { signal: abort.signal, t0: tracker.t0Value ?? enteredAt };
         let reply: EncounterReply;
         if (call.kind === "open") {
-          reply = await this.opts.encounter.open(turnOpts);
+          // Attempted once: an aborted or failed opener is not retried (no second session_started, re-review #3).
+          this.opened = true;
+          reply = await encounter.open(turnOpts);
         } else {
+          tookBargeIn = this.bargedIn;
           const studentInterrupted = this.bargedIn || call.studentInterrupted;
           this.bargedIn = false;
-          reply = await this.opts.encounter.turn(call.text, { ...turnOpts, studentInterrupted });
+          for (const id of call.itemIds) this.reached.add(id);
+          reply = await encounter.turn(call.text, { ...turnOpts, studentInterrupted });
         }
-        if (call.kind === "open") this.opened = true;
         if (abort.signal.aborted) {
-          // Not spoken: the Encounter's pending-commit rule logs it (commit_missing) at the next turn.
+          // Not spoken: commit it now so the next turn does not wait for the pending-commit rule.
+          if (tookBargeIn) this.bargedIn = true;
+          this.commitUnspoken(reply);
           void drain(reply.text);
           return undefined;
         }
@@ -184,14 +204,33 @@ export class PatientAgent extends voice.Agent {
         this.current = reply;
         return reply;
       } catch (e) {
-        if (abort.signal.aborted) return undefined;
-        throw e;
+        if (tookBargeIn) this.bargedIn = true;
+        if (abort.signal.aborted || encounter.ended) return undefined;
+        this.log(`engine call failed: ${e instanceof Error ? e.message : String(e)}`);
+        this.opts.publish?.({ type: "error", message: "The patient could not answer just now.", recoverable: true });
+        return undefined;
       } finally {
         self.settled = true;
         settle();
       }
     };
-    return replyStream(engineCall, abort, entry);
+    return replyStream(engineCall, abort, entry, (reply) => this.commitUnspoken(reply));
+  }
+
+  /**
+   * Commit a reply nobody will hear (aborted after the engine returned it, or cancelled before any of its text was
+   * forwarded, so LiveKit adds no assistant item): interrupted, empty heard text, event `reply_aborted`. The
+   * Encounter marks the commit as started synchronously, so the next turn does not wait for its pending-commit rule.
+   * @param reply The unspoken reply.
+   * @returns Nothing (a failed commit is logged).
+   */
+  private commitUnspoken(reply: EncounterReply): void {
+    const at = this.awaiting.findIndex((r) => r.replyId === reply.replyId);
+    if (at >= 0) this.awaiting.splice(at, 1);
+    this.latency.discard(reply.replyId);
+    this.opts.encounter
+      .commit(reply.replyId, { heardText: "", interrupted: true }, { events: ["reply_aborted"] })
+      .catch((e: unknown) => this.log(`commit of unspoken reply failed: ${e instanceof Error ? e.message : String(e)}`));
   }
 
   /**
@@ -201,6 +240,11 @@ export class PatientAgent extends voice.Agent {
    * @returns Audio frames, or null if there is no current reply.
    */
   override async ttsNode(text: ReadableStream<string> | AsyncIterable<string>): Promise<ReadableStream<AudioFrame> | null> {
+    // Reads the shared `current` instead of a per-call binding (the text stream LiveKit passes is a transformed copy
+    // of the llmNode stream, so it cannot be mapped back). Safe in LiveKit 1.11: ttsNode is called when the first
+    // text delta of the generation arrives (`startSegment`), i.e. after this generation's engine call set `current`.
+    // A newer reply can only replace it once a newer llmNode ran, which means this generation was interrupted and
+    // its audio is discarded anyway.
     const reply = this.current;
     if (!reply) return null;
     const input = text instanceof ReadableStream ? text : toStream(text);
@@ -318,16 +362,19 @@ export class PatientAgent extends voice.Agent {
 /**
  * The reply text stream of one `llmNode` call. The engine call starts in `start`; `pull` waits for it, then reads
  * the reply's text. `cancel` (LiveKit cancels the node's stream on interruption and after it finished) aborts the
- * engine call or the reply stream unless it already ended, and never waits for the source.
+ * engine call or the reply stream unless it already ended, and never waits for the source. A reply cancelled before
+ * any of its text was forwarded goes to `onUnspoken` (re-review #3).
  * @param engineCall Runs the engine call; resolves to the reply, or undefined when there is nothing to say.
  * @param abort Controller tied to the engine call's signal.
  * @param entry Accumulates the generated text (used to match the assistant item to its reply).
+ * @param onUnspoken Called once for a reply cancelled before any text was forwarded (no assistant item follows).
  * @returns The text stream.
  */
 function replyStream(
   engineCall: () => Promise<EncounterReply | undefined>,
   abort: AbortController,
   entry: AwaitingReply,
+  onUnspoken: (reply: EncounterReply) => void,
 ): ReadableStream<string> {
   let pending!: Promise<EncounterReply | undefined>;
   let reply: EncounterReply | undefined;
@@ -343,10 +390,7 @@ function replyStream(
       try {
         if (!it) {
           reply = await pending;
-          if (cancelled) {
-            if (reply) void drain(reply.text);
-            return;
-          }
+          if (cancelled) return; // cancel() handles the reply
           if (!reply) {
             finished = true;
             controller.close();
@@ -370,9 +414,23 @@ function replyStream(
     },
     cancel() {
       cancelled = true;
-      if (!finished) abort.abort();
-      if (it) void Promise.resolve(it.return?.()).catch(() => {});
-      else if (reply) void drain(reply.text);
+      const unfinished = !finished;
+      if (unfinished) abort.abort();
+      if (it) {
+        if (unfinished && reply && !entry.text) onUnspoken(reply);
+        void Promise.resolve(it.return?.()).catch(() => {});
+        return;
+      }
+      // Text never read: once the engine call settles, a reply it returned is unspoken (an aborted call resolves to
+      // undefined; engineCall commits a late reply itself).
+      void pending.then(
+        (r) => {
+          if (!r) return;
+          if (unfinished) onUnspoken(r);
+          void drain(r.text);
+        },
+        () => {},
+      );
     },
   });
 }

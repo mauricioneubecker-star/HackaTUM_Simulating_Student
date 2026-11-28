@@ -7,7 +7,7 @@ import { EventEmitter } from "node:events";
 import { ReadableStream } from "node:stream/web";
 import { llm, tts as lkTts } from "@livekit/agents";
 import { createEncounter } from "@vip/engine";
-import type { Encounter, LlmClient, PatientEngine, PatientReply, TurnLogLine, TurnLogger } from "@vip/shared";
+import type { Encounter, LlmClient, PatientEngine, PatientReply, TurnLogLine, TurnLogger, VipStateEvent } from "@vip/shared";
 import { fakeEngineFactory } from "@vip/shared/testing";
 import { loadRepoCase } from "@vip/shared/testing/contract";
 import { describe, expect, it } from "vitest";
@@ -75,11 +75,22 @@ function wrapEngine(inner: PatientEngine, ignoreAbort: boolean) {
     maxInFlight = Math.max(maxInFlight, inFlight);
     try {
       await pass(rec.signal);
-      return await run();
+      if (failure) {
+        const f = failure;
+        failure = undefined;
+        throw f;
+      }
+      const reply = await run();
+      const tg = textGate;
+      return tg ? { ...reply, text: gated(reply.text, tg) } : reply;
     } finally {
       inFlight--;
     }
   };
+  /** Error the next engine call throws after its gate (once). */
+  let failure: Error | undefined;
+  /** While set, reply text starts only once this resolves. */
+  let textGate: Promise<void> | undefined;
   const engine: PatientEngine = {
     sessionId: inner.sessionId,
     caseId: inner.caseId,
@@ -112,7 +123,35 @@ function wrapEngine(inner: PatientEngine, ignoreAbort: boolean) {
         release();
       };
     },
+    /**
+     * Make the next engine call throw (after its gate).
+     * @param e The error.
+     * @returns Nothing.
+     */
+    failNext: (e: Error): void => {
+      failure = e;
+    },
+    /** @returns A function that lets held reply text flow (replies returned meanwhile start their text late). */
+    holdText: (): (() => void) => {
+      let release!: () => void;
+      textGate = new Promise<void>((r) => (release = r));
+      return () => {
+        textGate = undefined;
+        release();
+      };
+    },
   };
+}
+
+/**
+ * Delay a reply's text until a gate opens.
+ * @param src Reply text.
+ * @param gate Resolves when the text may flow.
+ * @returns The same deltas, starting after the gate.
+ */
+async function* gated(src: AsyncIterable<string>, gate: Promise<void>): AsyncIterable<string> {
+  await gate;
+  yield* src;
 }
 
 /** Fake LiveKit TTS: two frames per stream; the clock advances 150 ms before the first frame. */
@@ -145,10 +184,10 @@ class FakeTts extends EventEmitter {
 
 /**
  * Build agent + Encounter + fakes.
- * @param o `ignoreAbort` for the engine wrapper.
+ * @param o `ignoreAbort` for the engine wrapper; the Encounter's `pendingCommitWaitMs` (default 20).
  * @returns Everything the tests drive or inspect.
  */
-function setup(o: { ignoreAbort?: boolean } = {}) {
+function setup(o: { ignoreAbort?: boolean; pendingCommitWaitMs?: number } = {}) {
   const clock = { t: T };
   const inner = fakeEngineFactory.create({
     caseFile: CASE,
@@ -167,9 +206,14 @@ function setup(o: { ignoreAbort?: boolean } = {}) {
     debug: false,
     allowDebug: false,
     models: { speaker: "template" },
-    pendingCommitWaitMs: 20,
+    pendingCommitWaitMs: o.pendingCommitWaitMs ?? 20,
     now: () => clock.t,
   });
+  const states: VipStateEvent[] = [];
+  enc.on((e) => {
+    if (e.kind === "state") states.push(e.event);
+  });
+  const published: VipStateEvent[] = [];
   const fakeTts = new FakeTts(clock);
   const sessionTts = new FakeTts(clock);
   const adapter: TtsAdapter = { forReply: () => fakeTts as unknown as lkTts.TTS };
@@ -181,10 +225,11 @@ function setup(o: { ignoreAbort?: boolean } = {}) {
     tts: adapter,
     log: (l) => logs.push(l),
     onTtsError: (e) => ttsErrors.push(e),
+    publish: (e) => published.push(e),
     now: () => clock.t,
   });
   Object.defineProperty(agent, "session", { value: { connOptions: { ttsConnOptions: {} }, tts: sessionTts } });
-  return { agent, enc, logger, clock, logs, ttsErrors, fakeTts, sessionTts, ...wrapped };
+  return { agent, enc, logger, clock, logs, ttsErrors, fakeTts, sessionTts, states, published, ...wrapped };
 }
 
 /** One chat message for a context. */
@@ -320,8 +365,10 @@ describe("PatientAgent (review #3)", () => {
     const textB = await readAll(sB);
     expect(h.maxInFlight()).toBe(1);
     expect(h.calls.map((c) => c.text)).toEqual([undefined, "Do you smoke?", "Any chest pain?"]);
-    // A's reply was logged through the documented pending-commit path, B is the only pending reply.
-    expect(h.logger.lines.at(-1)).toMatchObject({ student: "Do you smoke?", events: expect.arrayContaining(["commit_missing"]) });
+    // re-review #3: A's late reply was committed at once as aborted (not via commit_missing); B is the only pending reply.
+    expect(h.logger.lines.at(-1)).toMatchObject({ student: "Do you smoke?", interrupted: true, patientHeard: "" });
+    expect(h.logger.lines.at(-1)?.events).toContain("reply_aborted");
+    expect(h.logger.lines.at(-1)?.events).not.toContain("commit_missing");
     expect(h.enc.pendingReplyId).toBeDefined();
     await h.agent.onAssistantItem({ textContent: textB, interrupted: false });
     expect(h.enc.pendingReplyId).toBeUndefined();
@@ -329,7 +376,7 @@ describe("PatientAgent (review #3)", () => {
     expect(h.logger.lines.at(-1)?.events).not.toContain("commit_missing");
   });
 
-  it("review #3: a third llmNode aborts the queued second one, which never reaches the engine", async () => {
+  it("review #3 / re-review #3: a third llmNode aborts the queued second one; its message is sent with the third", async () => {
     const h = setup({ ignoreAbort: true });
     await playOpener(h);
     const release = h.hold();
@@ -344,10 +391,12 @@ describe("PatientAgent (review #3)", () => {
     expect(await readAll(sA)).toBe("");
     expect(await readAll(sB)).toBe("");
     const textC = await readAll(sC);
-    expect(h.calls.map((c) => c.text)).toEqual([undefined, "Do you smoke?", "Do you drink alcohol?"]);
+    // u2 never reached the engine, so it is not lost: it goes along with u3 (u1 reached it and is not repeated).
+    const merged = "Any chest pain? Do you drink alcohol?";
+    expect(h.calls.map((c) => c.text)).toEqual([undefined, "Do you smoke?", merged]);
     expect(h.maxInFlight()).toBe(1);
     await h.agent.onAssistantItem({ textContent: textC, interrupted: false });
-    expect(h.logger.lines.map((l) => l.student)).toEqual(["", "Do you smoke?", "Do you drink alcohol?"]);
+    expect(h.logger.lines.map((l) => l.student)).toEqual(["", "Do you smoke?", merged]);
   });
 
   it("review #3: a late assistant item after a typed interruption still commits the right reply", async () => {
@@ -434,5 +483,109 @@ describe("PatientAgent (review #3)", () => {
     expect(h.ttsErrors).toEqual([err]);
     expect(h.logs.some((l) => l.includes("tts error") && l.includes("boom"))).toBe(true);
     expect(h.sessionTts.listenerCount("error")).toBe(0);
+  });
+});
+
+describe("PatientAgent (re-review #3)", () => {
+  /** Pending-commit wait long enough that hitting it fails the elapsed-time checks below. */
+  const LONG_WAIT_MS = 3000;
+
+  it("re-review #3: a reply that arrives after its abort is committed at once; the next turn does not wait", async () => {
+    const h = setup({ ignoreAbort: true, pendingCommitWaitMs: LONG_WAIT_MS });
+    await playOpener(h);
+    const release = h.hold();
+    const sA = await h.agent.llmNode(chat({ role: "user", text: "Do you smoke?", id: "u1" }));
+    await until(() => h.calls.length === 2);
+    const sB = await h.agent.llmNode(
+      chat({ role: "user", text: "Do you smoke?", id: "u1" }, { role: "user", text: "Any chest pain?", id: "u2" }),
+    );
+    const started = performance.now();
+    release();
+    expect(await readAll(sA)).toBe("");
+    await readAll(sB);
+    expect(performance.now() - started).toBeLessThan(1000);
+    const lineA = h.logger.lines.find((l) => l.student === "Do you smoke?");
+    expect(lineA?.events).toContain("reply_aborted");
+    expect(lineA?.events).not.toContain("commit_missing");
+  });
+
+  it("re-review #3: a reply cancelled before any text was forwarded is committed at once; the next turn does not wait", async () => {
+    const h = setup({ pendingCommitWaitMs: LONG_WAIT_MS });
+    await playOpener(h);
+    const releaseText = h.holdText();
+    const u1 = { role: "user", text: "Do you smoke?", id: "u1" } as const;
+    const s1 = (await h.agent.llmNode(chat(u1)))!;
+    await until(() => h.enc.pendingReplyId !== undefined);
+    await new Promise((r) => setTimeout(r, 20)); // the engine call returned; the stream waits for the first text
+    await s1.cancel();
+    releaseText();
+    const started = performance.now();
+    const text2 = await readAll(await h.agent.llmNode(chat(u1, { role: "user", text: "Any chest pain?", id: "u2" })));
+    expect(performance.now() - started).toBeLessThan(1000);
+    await h.agent.onAssistantItem({ textContent: text2, interrupted: false });
+    const [, l1, l2] = h.logger.lines;
+    expect(l1).toMatchObject({ student: "Do you smoke?", interrupted: true, patientHeard: "" });
+    expect(l1?.events).toContain("reply_aborted");
+    expect(l1?.events).not.toContain("commit_missing");
+    expect(l2).toMatchObject({ student: "Any chest pain?", interrupted: false });
+    expect(h.logs.some((l) => l.includes("without a waiting reply"))).toBe(false);
+  });
+
+  it("re-review #3: a failing engine call ends the stream cleanly with a recoverable error event", async () => {
+    const h = setup();
+    await playOpener(h);
+    h.failNext(new Error("engine down"));
+    const ctx = chat({ role: "user", text: "Do you smoke?", id: "u1" });
+    expect(await readAll(await h.agent.llmNode(ctx))).toBe("");
+    expect(h.published).toEqual([{ type: "error", message: expect.any(String), recoverable: true }]);
+    expect(h.logs.some((l) => l.includes("engine call failed") && l.includes("engine down"))).toBe(true);
+    // The patient is not stuck: the next request is answered.
+    expect((await readAll(await h.agent.llmNode(ctx))).length).toBeGreaterThan(0);
+  });
+
+  it("re-review #3: an engine call failing after the encounter ended gives no reply and no error event", async () => {
+    const h = setup();
+    await playOpener(h);
+    const release = h.hold();
+    h.failNext(new Error("Encounter harness-session has ended"));
+    const s = await h.agent.llmNode(chat({ role: "user", text: "Do you smoke?", id: "u1" }));
+    await until(() => h.calls.length === 2);
+    h.enc.end("user");
+    release();
+    expect(await readAll(s)).toBe("");
+    expect(h.published).toEqual([]);
+    expect(h.logs.some((l) => l.includes("engine call failed"))).toBe(false);
+  });
+
+  it("re-review #3: an opener aborted inside engine.open is never opened twice", async () => {
+    const h = setup();
+    const release = h.hold();
+    const s0 = (await h.agent.llmNode(chat()))!;
+    await until(() => h.calls.length === 1);
+    await s0.cancel(); // the held engine.open throws AbortError
+    release();
+    expect(await h.agent.llmNode(chat())).toBeNull();
+    const text = await readAll(await h.agent.llmNode(chat({ role: "user", text: "Do you smoke?", id: "u1" })));
+    expect(text.length).toBeGreaterThan(0);
+    expect(h.calls.map((c) => c.kind)).toEqual(["open", "respond"]);
+    expect(h.states.filter((e) => e.type === "session_started")).toHaveLength(1);
+  });
+
+  it("re-review #3: a typed barge-in flag survives when the call that consumed it is aborted", async () => {
+    const h = setup();
+    await playOpener(h);
+    h.agent.noteUserTurnStarted(true);
+    const release = h.hold();
+    const s1 = (await h.agent.llmNode(chat({ role: "user", text: "Do you smoke?", id: "u1" })))!;
+    await until(() => h.calls.length === 2);
+    expect(h.calls[1]?.studentInterrupted).toBe(true);
+    await s1.cancel();
+    release();
+    await readAll(
+      await h.agent.llmNode(
+        chat({ role: "user", text: "Do you smoke?", id: "u1" }, { role: "user", text: "Any chest pain?", id: "u2" }),
+      ),
+    );
+    expect(h.calls[2]).toMatchObject({ text: "Any chest pain?", studentInterrupted: true });
   });
 });
