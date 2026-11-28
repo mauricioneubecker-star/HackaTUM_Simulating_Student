@@ -26,6 +26,7 @@ export { renderSpeakerPrompt } from "./speaker/renderSpeakerPrompt.js";
 export { buildActorMonitorView, checkActorText, ACTOR_EVENT } from "./speaker/actorMonitor.js";
 export { createOpenAiLlmClient, FakeLlmClient, createReplayLlmClient, createLlmClientFor, modelParams } from "./llm/index.js";
 // ── T-CM11 (#15): createBrain ──
+export { buildBrainMessages, BrainDecisionSchema, parseBrainDecision, BrainError, createBrain } from "./brain/index.js";
 
 // ── T-CM14 (#22): checklist debrief ──
 export { deriveReferencePath, buildDebrief, renderDebriefMarkdown, CHECKLIST_KINDS } from "./debrief/index.js";
