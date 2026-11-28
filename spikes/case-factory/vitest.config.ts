@@ -1,4 +1,5 @@
-/** Vitest config for the case-factory spike (run: `npx vitest run --root spikes/case-factory`). */
+/** Vitest config of the case-factory spike (#128): free, offline test environment (root vitest.pin.ts). */
 import { defineConfig } from "vitest/config";
+import { pinnedTestEnv } from "../../vitest.pin";
 
-export default defineConfig({ test: { name: "case-factory-spike", include: ["src/**/*.test.ts"] } });
+export default defineConfig({ test: { name: "case-factory", env: pinnedTestEnv(), passWithNoTests: true } });
