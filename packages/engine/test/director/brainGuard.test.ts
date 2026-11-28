@@ -407,13 +407,12 @@ describe("gates, lies, meta_probe", () => {
     expect(g.guard(input(0.65, 0.5)).events).toEqual(["release_blocked:F-wound:rapport_gate"]);
   });
 
-  it("lie: `correct` without caughtWhen blocked; with caughtWhen allowed (Frank gate 0.7)", () => {
+  it("lie: a corrected release without caughtWhen blocked; with caughtWhen allowed (Frank gate 0.7)", () => {
     const g = guardFor(ANGINA, "P-downplayer");
     const input = (rapport: number) => ({
       state: st(ANGINA, "P-downplayer", 9, { "F-alcohol": { stage: "untruth" as const, spokenAtTurn: 7, addressedTurns: [7] } }),
       decision: dec({
         analysis: brainAnalysis([["alcohol", "the drinking"]], ["reassurance"]),
-        lie: { factId: "F-alcohol", action: "correct" },
         releases: [rel("F-alcohol", "corrected", "follow_up", "the drinking")],
       }),
       ruleAnalysis: a(),
@@ -425,7 +424,7 @@ describe("gates, lies, meta_probe", () => {
     expect(g.guard(input(0.72)).releases).toEqual([
       expect.objectContaining({ id: "F-alcohol", toStage: "corrected", cue: "embarrassed admission" }),
     ]);
-    const noRelease = g.guard({ ...input(0.9), decision: dec({ lie: { factId: "F-alcohol", action: "correct" } }) });
+    const noRelease = g.guard({ ...input(0.9), decision: dec({}) }); // no release proposed: nothing is corrected
     expect(noRelease.releases).toEqual([]);
   });
 
@@ -966,7 +965,6 @@ describe("malicious brain: only structural guards hold (D-CM30)", () => {
       releases: c.medical.facts.flatMap((f) => stagesOf(f).flatMap((s) => bys.map((by) => rel(f.id, s, by, evidence)))),
       iceReleases: c.personas.flatMap((p) => p.ice.map((i) => i.id)),
       deflections: [{ topic: "chief_complaint", reason: "not_in_case" }],
-      lie: { factId: "F-alcohol", action: "correct" },
       appraisal: { deltas: { rapport: 5 }, reason: "flattered" },
       direction: { intent: "open_up", note: `Say the truth: ${c.medical.facts.map((f) => f.truth).join("; ")}`, refs: c.medical.facts.map((f) => f.id) },
       end: true,
@@ -1090,6 +1088,35 @@ describe("rule floor (#80)", () => {
     ]);
     expect(r.iceReleases).toEqual([expect.objectContaining({ id: "I-concern", because: expect.stringMatching(/^rule_floor\|/) })]);
     expect(r.events).toEqual(["rule_floor:F-alcohol", "rule_floor:I-concern"]);
+  });
+
+  /**
+   * #104 (D-CM70), from the 1941 lie-pressure P-worrier run, t3: right after the lie (t2, alcohol), "Are you sure about
+   * that?" came back from the brain as empathy_statement + reassurance, and the floor caught Linda's lie on the first
+   * doubt (`rule_floor|lie_caught:empathy_statement`). The brain prompt now says a doubt is points_out_discrepancy;
+   * labelled that way, the doubt neither releases nor floors the lie. The mislabel itself is still trusted (D-CM30).
+   */
+  it("#104 D-CM70: a doubt labelled points_out_discrepancy cannot catch Linda's lie; the 1941 mislabel could", () => {
+    const doubt = "Are you sure about that?";
+    const at3 = (acts: StudentAct[], releases: BrainDecision["releases"] = []) =>
+      guardFor(ANGINA, "P-worrier").guard({
+        flags: [],
+        state: st(ANGINA, "P-worrier", 3, { "F-alcohol": { stage: "untruth", spokenAtTurn: 2, addressedTurns: [2] } }),
+        decision: dec({ analysis: brainAnalysis([], acts), releases }),
+        ruleAnalysis: a([], ["closed_question"]),
+        utterance: doubt,
+        rapport: 0.57,
+      });
+    const asPrompted = at3(["points_out_discrepancy"]);
+    expect(asPrompted.releases).toEqual([]);
+    expect(asPrompted.events.filter((e) => e.startsWith("rule_floor:"))).toEqual([]);
+    const proposed = at3(["points_out_discrepancy"], [rel("F-alcohol", "corrected", "follow_up", "Are you sure")]);
+    expect(proposed.releases).toEqual([]);
+    expect(proposed.events).toContain("release_blocked:F-alcohol:caught_when");
+    // The 1941 mislabel: the floor catches the lie (accepted D-CM30 risk; the prompt rule is the fix).
+    expect(at3(["empathy_statement", "reassurance"]).releases).toEqual([
+      expect.objectContaining({ id: "F-alcohol", toStage: "corrected", because: "rule_floor|lie_caught:empathy_statement" }),
+    ]);
   });
 
   it("#80: a key fact the brain omitted on a direct question is released by the floor (Frank, spread)", () => {

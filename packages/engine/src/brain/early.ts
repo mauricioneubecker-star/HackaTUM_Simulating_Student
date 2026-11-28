@@ -19,7 +19,27 @@ export const EARLY_RESOLVE_KEY = "reason";
 /** Event appended to `BrainDecision.events` when a decision was resolved early (CONTRACTS §3 0.2.14). */
 export const BRAIN_EARLY_EVENT = "brain_early";
 
-const KEY_RANK: ReadonlyMap<string, number> = new Map(OUTPUT_KEYS.map((k, i) => [k, i]));
+/**
+ * Legacy keys the brain no longer writes, each with the key it used to stand before (#104, D-CM69: `lie` came after
+ * `orders`, before `direction`). They keep their old rank, so a stray or recorded `lie` still resolves early; the
+ * parser drops the key itself.
+ */
+const LEGACY_KEY_BEFORE: Readonly<Record<string, (typeof OUTPUT_KEYS)[number]>> = { lie: "direction" };
+
+/**
+ * Rank of each known top-level key: {@link OUTPUT_KEYS} with the legacy keys inserted at their old place.
+ * @returns Key → rank.
+ */
+function keyRanks(): ReadonlyMap<string, number> {
+  const order: string[] = [];
+  for (const k of OUTPUT_KEYS) {
+    for (const [legacy, before] of Object.entries(LEGACY_KEY_BEFORE)) if (before === k) order.push(legacy);
+    order.push(k);
+  }
+  return new Map(order.map((k, i) => [k, i]));
+}
+
+const KEY_RANK = keyRanks();
 
 /**
  * Reads `BRAIN_EARLY_RESOLVE`.

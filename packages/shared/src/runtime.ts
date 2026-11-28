@@ -126,7 +126,10 @@ export interface Appraisal {
   reason: string;
 }
 
-/** The student challenges a stated untruth (since 0.1.4; Stage 2 since D-CM16: Stage 1 uses `BrainDecision.lie`). */
+/**
+ * The student challenges a stated untruth (since 0.1.4; Stage 2 since D-CM16). Stage 1 detects challenges with the
+ * engine's rule challenge detector (`challengedUntruth`, engine/lieStance.ts), not with a brain field (#104, D-CM69).
+ */
 export interface Challenge {
   /** Fact with a case `untruth` that the student challenges. Unknown / untruth-less ids are dropped by the engine. */
   factId: FactId;
@@ -190,6 +193,11 @@ export interface FactState {
    * got a `SpeakerContext.lieStance` for it). Written by the engine after the turn's context; unset = 0.
    */
   challengeCount?: number;
+  /**
+   * Since §5 0.3.0 (#104, D-CM70), optional: the last turn that counted as a challenge of this untruth. A doubt or a
+   * `points_out_discrepancy` counts as a challenge while the untruth was spoken or challenged within the last 2 turns.
+   */
+  challengedAtTurn?: number;
 }
 
 export interface IceState {
@@ -782,13 +790,6 @@ export interface BrainTopic {
 }
 
 /**
- * What the brain proposes for a stated untruth. `state` = say the stated version, `maintain` = keep it (the
- * default stance, research 13 R4), `correct` = admit / clarify. `correct` alone never releases anything: the
- * guard allows `corrected` only when the case's `caughtWhen` / `clarifiedWhen` is satisfied by the rules.
- */
-export type LieAction = "state" | "maintain" | "correct";
-
-/**
  * How the brain says a released fact was addressed (D-CM18). Guard: for teaching points (`key`, `untruth`,
  * `rapport>=x` trigger) it must match the fact's `reveal` kind; for all other facts it is only logged.
  */
@@ -866,8 +867,6 @@ export interface BrainDecision {
    * Guarded (`order_dropped_no_evidence:<method>`), then carried on `TurnPlan.orders`.
    */
   orders?: BrainOrder[];
-  /** Proposed handling of a case untruth this turn; see LieAction. */
-  lie?: { factId: FactId; action: LieAction };
   /** How the student's turn affects mood and rapport; applied by AffectModel after clamping. */
   appraisal?: Appraisal;
   /** Stage direction for the actor (same shape as StageDirection; `refs` optional); guarded by the engine. */

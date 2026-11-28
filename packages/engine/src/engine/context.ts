@@ -158,7 +158,7 @@ export function buildSpeakerContext(input: SpeakerContextInput): SpeakerContext 
   const isOpening = plan.turn === 0;
   const heardNorm = heardNormalised(state.history);
   const spokeBefore = state.history.some((t) => t.role === "patient" && t.text.trim() !== "");
-  const lieStance = lieStanceFor(facts, state, plan);
+  const lieStance = lieStanceFor(facts, state, plan, input.studentUtterance);
   const orders = speakerOrders(plan); // #135
   return {
     personaId: persona.id,

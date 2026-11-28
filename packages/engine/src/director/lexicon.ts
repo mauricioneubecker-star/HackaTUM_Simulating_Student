@@ -97,6 +97,20 @@ export const JARGON_TERMS: string[] = [
   "pyrexia", "haemoptysis", "tachycardia", "dysuria", "syncope", "oedema", "claudication", "ischaemic", "type 2",
 ];
 
+/**
+ * Doubt cues of the rule challenge detector (#104, D-CM70): a short "Are you sure?" / "It doesn't add up" right after
+ * an untruth challenges it. Used only by `isDoubt` (analyzer.ts) for the lie stance, never as an act: a doubt must
+ * not resolve a contradiction whose `resolvedWhen` is `points_out_discrepancy`.
+ */
+export const DOUBT_CUES: string[] = [
+  "you sure", "is that true", "is that right", "is that really", "adds up", "hard to believe", "i doubt", "not convinced",
+  "the truth", "come on",
+];
+/** Words that make a short utterance a doubt when they open it ("Really?", "Seriously?"); elsewhere they are common. */
+export const DOUBT_OPENERS: ReadonlySet<string> = new Set(["really", "seriously", "honestly"]);
+/** Longest utterance (tokens) that `isDoubt` reads as a doubt; longer ones ask something of their own. */
+export const DOUBT_MAX_TOKENS = 8;
+
 /** Cues of an elliptic follow-up ("how many", "since when", "really") that inherit the previous topics. */
 export const FOLLOW_UP_CUES: string[] = [
   "how many", "how much", "how long", "how often", "since when", "really", "what kind", "which one", "roughly",

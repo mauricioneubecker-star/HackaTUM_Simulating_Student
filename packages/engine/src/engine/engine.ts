@@ -298,14 +298,14 @@ export class RealPatientEngine implements PatientEngine {
       this.recordAddressed(plan.analysis, turn);
       this.previousTopics = [...plan.analysis.topics];
       this.applyAffect(plan, result.direction?.intent);
-      const challenged = challengedUntruth(this.factMap, this.state, plan); // before the context, same state
+      const challenged = challengedUntruth(this.factMap, this.state, plan, studentText); // before the context, same state
       const reply = this.reply(plan, studentText, opts.signal, t0, {
         ...result.timings,
         events: [...events, ...slowEvents.events, ...result.events],
         ...(result.director || slowEvents.block ? { director: { ...result.director, ...(slowEvents.block ? { slowBrain: slowEvents.block } : {}) } } : {}),
         ...(result.flags.length ? { flags: flagInfos(result.flags) } : {}),
       }, result.direction);
-      this.recordChallenge(challenged);
+      this.recordChallenge(challenged, turn);
       return reply;
     });
   }
@@ -479,11 +479,14 @@ export class RealPatientEngine implements PatientEngine {
    * Count a challenge of a heard, uncaught untruth (#84) after this turn's SpeakerContext was built, so the stance
    * level reads the earlier challenges only. Rolled back with the turn's transaction.
    * @param id The untruth challenged this turn (`challengedUntruth`), if any.
+   * @param turn This turn (`FactState.challengedAtTurn`, #104 D-CM70).
    * @returns Nothing.
    */
-  private recordChallenge(id: FactId | undefined): void {
+  private recordChallenge(id: FactId | undefined, turn: number): void {
     const fs = id ? this.state.facts[id] : undefined;
-    if (fs) fs.challengeCount = (fs.challengeCount ?? 0) + 1;
+    if (!fs) return;
+    fs.challengeCount = (fs.challengeCount ?? 0) + 1;
+    fs.challengedAtTurn = turn;
   }
 
   /**

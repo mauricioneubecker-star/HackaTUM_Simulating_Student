@@ -10,7 +10,6 @@
 import type { DiagnosticMethod, FactId, IceId, ImagingRegion, MvpBehaviour, Ocean, PersonaId, QuestionTopic } from "./case.js";
 import type {
   AffectState,
-  LieAction,
   StageIntent,
   CommitResult,
   Deflection,
@@ -23,8 +22,12 @@ import type {
 } from "./runtime.js";
 import type { SessionMode, TurnLatency, VoicePipeline } from "./protocol.js";
 
-/** Optional parts of a `BrainDecision` that `BrainLog.parts` can name (since §3 0.2.16, #102). */
-export type BrainPart = "appraisal" | "direction" | "lie" | "end" | "deflections" | "iceReleases";
+/**
+ * Optional parts of a `BrainDecision` that `BrainLog.parts` can name (since §3 0.2.16, #102). `lie` was removed in
+ * §3 0.3.0 (#104, D-CM69): lines written before it may still name `lie` in `parts` and carry `director.brain.lie`;
+ * readers ignore both.
+ */
+export type BrainPart = "appraisal" | "direction" | "end" | "deflections" | "iceReleases";
 
 /**
  * What the LLM brain actually proposed this turn and what the guard did with it (since §3 0.2.16, #102), for
@@ -41,11 +44,6 @@ export interface BrainLog {
   appraisalRaw?: Partial<Record<"anxiety" | "irritation" | "sadness" | "pain" | "embarrassment" | "rapport", number>>;
   /** The proposed stage direction; `kept` is false when the guard dropped it (e.g. event `direction_dropped_leak`). */
   direction?: { intent: StageIntent; kept: boolean };
-  /**
-   * The proposed handling of an untruth. `applied` = the engine acted on it; the engine does not consume
-   * `BrainDecision.lie` yet (the lie stance comes from the challenge rules), so this is `false` until it does.
-   */
-  lie?: { factId: FactId; action: LieAction; applied: boolean };
   /** `proposed` = the model said the encounter ends; `honoured` = an end trigger also fired and the plan ends. */
   end?: { proposed: boolean; honoured: boolean };
   /** The brain's reason cut to 160 characters. Log / tutor only, never sent to the actor. */

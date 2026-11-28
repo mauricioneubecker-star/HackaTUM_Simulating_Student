@@ -11,6 +11,9 @@ import { namesOnlyNegatives, pertinentNegativeTerms } from "./pertinentNegatives
 import type { AnalyzerContext, QuestionTopic, StudentAct, TurnAnalysis, TurnAnalyzer } from "@vip/shared";
 import {
   ACT_LEXICON,
+  DOUBT_CUES,
+  DOUBT_MAX_TOKENS,
+  DOUBT_OPENERS,
   FILLERS,
   FOLLOW_UP_CUES,
   JARGON_TERMS,
@@ -141,6 +144,19 @@ function phrase(raw: string): Phrase {
  */
 function findAny(tokens: Token[], list: readonly string[]): Match[] {
   return list.flatMap((raw) => findPhrase(tokens, phrase(raw)));
+}
+
+/**
+ * Whether a student utterance is a short doubt of what the patient said (#104, D-CM70): at most DOUBT_MAX_TOKENS
+ * tokens, opened by a DOUBT_OPENERS word or containing a DOUBT_CUES phrase ("Are you sure about that?", "Really? It
+ * doesn't add up."). Used by the rule challenge detector (`challengedUntruth`) only; it is not an act.
+ * @param text Student utterance (undefined on the opening turn).
+ * @returns True for a doubt.
+ */
+export function isDoubt(text: string | undefined): boolean {
+  const tokens = tokenize(text ?? "");
+  if (tokens.length === 0 || tokens.length > DOUBT_MAX_TOKENS) return false;
+  return DOUBT_OPENERS.has(tokens[0]!.word) || findAny(tokens, DOUBT_CUES).length > 0;
 }
 
 /**

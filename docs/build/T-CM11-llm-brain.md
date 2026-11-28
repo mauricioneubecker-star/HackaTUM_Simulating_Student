@@ -62,8 +62,8 @@ with `EngineConfig.director === "llm"`.
 - **Output** (`BrainDecision`, zod-validated): `analysis {topics: [{topic, evidence}], acts}` — `evidence` is a quoted
   span of the utterance for every topic (research 13 R2; the guard drops topics whose span is not in the utterance).
   **D-CM30: topics and `acts` that pass are trusted as stated** (no rule-analyzer confirmation of acts, no keyword confirmation of topics, no `act_dropped_unverified`); the guard checks structure only (ids, stage steps, caps incl. max 2 open-question picks and max 1 ICE, `caughtWhen` on your topics / acts, evidence substring, end via `endTriggers`). So emit the acts you mean (`empathy_statement`, `closing`, `asks_medication_list` …) and `meta_probe` for probes: a `meta_probe` act blocks all releases that turn, like a flag from the separate `TurnFlagger` ([T-CM2](T-CM2-engine-core.md) §4.2, #46);
-  `releases [{factId, toStage}]`, `iceReleases`, `deflections`, `lie? {factId, action: state | maintain | correct}`
-  (default stance **maintain**, R4; `correct` alone never releases `corrected`: the guard needs `caughtWhen`, evaluated on your topics and acts since D-CM30),
+  `releases [{factId, toStage}]`, `iceReleases`, `deflections`, ~~`lie? {factId, action: state | maintain | correct}`~~
+  (**removed in #104 / D-CM69**: never applied; a stray `lie` key is ignored by the parser; `corrected` needs `caughtWhen`, evaluated on your topics and acts since D-CM30; a doubt is `points_out_discrepancy`, never empathy / reassurance, D-CM70),
   `appraisal? {deltas, reason}`, `direction? {intent, note}` (≤ 120 chars, plain words), `end?`, `reason` (log / tutor only).
 - **Small and fast:** ids, enums and short strings only; a small fast model with **`reasoning: "none"` on every call (D-CM17; `LlmRequest.reasoning`, research 15 L1)**, `temperature` low, `maxTokens`
   ~300; JSON only (openai SDK structured outputs with the zod schema; check `docs/reference-links.md` for the pinned

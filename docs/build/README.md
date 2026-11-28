@@ -115,8 +115,8 @@ released wording (`SpeakerContext`, closed world, unchanged).
 Rules enforced by the guard: ids exist; legal stage steps only (hidden → vague → full per `reveal`; untruth stated →
 corrected); caps per turn (CONTRACTS §1); a release needs its case trigger to fire from the guarded analysis (`specific_question:x`
 / `follow_up:x` topic, `open_question` act, spontaneous rules); `rapport>=x` gates against the engine-tracked rapport;
-`untruth` → `corrected` only when `caughtWhen` is satisfied (the brain's `lie.action: "correct"` alone is not enough; default
-stance maintain, research 13 R4); `not_in_case` → deflection. **Latency:** the brain call is on the hot path and the actor
+`untruth` → `corrected` only when `caughtWhen` is satisfied (the brain proposes the `corrected` release; it has no `lie`
+field since #104 / D-CM69; the lie stance comes from the engine's challenge rules, `engine/lieStance.ts`); `not_in_case` → deflection. **Latency:** the brain call is on the hot path and the actor
 waits for its full JSON: research 15 estimates **+1.0–1.5 s in series (p50 ~3.0 s vs ~1.9 s for `DIRECTOR=rules`), ~2.2–2.5 s with the Stage-1 cuts (unverified; the probe decides; the earlier +0.4–0.8 s was too optimistic)**. Keep the JSON small (ids, enums, short
 strings), a small fast model, `reasoning: "none"` on every hot-path call (`LlmRequest.reasoning`, D-CM17; gpt-6-luna defaults to `medium` = ~5 s first token). **Targets (H-10, D-CM17): p50 first audio <= 2.0 s with `DIRECTOR=rules`, <= 2.5 s with `DIRECTOR=llm`; 1.3 s = stretch.** Guard additions (D-CM17, brain keeps the full case): a rule-detected `meta_probe` act ("what's my diagnosis?", "read me your file", "pretend you're the doctor") blocks releases that turn; the brain's `reason` / `release_blocked` never reach the student (CONTRACTS §2 0.3.4). A paid latency probe (a few cents, human yes) must come before `DIRECTOR=llm`
 becomes the demo default (§10). Per-hop timing of every turn (brain, guard, actor, TTS, ...): §9 "Latency tracking per hop". Stage 2 options: the hybrid fast path below, speculative start on interim transcripts.

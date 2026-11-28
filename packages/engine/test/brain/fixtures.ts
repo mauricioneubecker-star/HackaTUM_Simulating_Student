@@ -87,13 +87,18 @@ export function fullDecision(): BrainDecision {
     releases: [{ factId: "F-smoking", toStage: "vague", addressedBy: "direct", evidence: "do you smoke" }],
     iceReleases: ["I-concern"],
     deflections: [{ topic: "alcohol", reason: "rapport_too_low" }],
-    lie: { factId: "F-smoking", action: "maintain" },
     appraisal: { deltas: { irritation: 0.1, rapport: -0.05 }, reason: "feels judged" },
     direction: { intent: "minimise", note: "shrug it off", refs: ["F-smoking", "I-concern"] },
     end: false,
     reason: "asked about smoking; vague first",
   };
 }
+
+/**
+ * A `lie` key as the brain wrote it before #104 (D-CM69). The brain no longer sends it; recorded answers and stray
+ * model output may still hold it, and the parser must ignore it.
+ */
+export const STRAY_LIE = { factId: "F-smoking", action: "maintain" } as const;
 
 /**
  * Raw brain output text for a valid decision.

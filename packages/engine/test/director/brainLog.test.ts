@@ -36,7 +36,6 @@ describe("buildBrainLog", () => {
         ...BASE,
         appraisal: { deltas: { anxiety: 0.9, rapport: 0.4 }, reason: "r" },
         direction: { intent: "worry", note: "n" },
-        lie: { factId: "F-alcohol", action: "maintain" },
         end: false,
         deflections: [{ topic: "sexual_history", reason: "rapport_low" } as never],
         iceReleases: ["I-x" as never],
@@ -44,9 +43,9 @@ describe("buildBrainLog", () => {
       },
       OUT,
     );
-    expect(log.parts).toEqual(["appraisal", "direction", "lie", "end", "deflections", "iceReleases"]);
+    expect(log.parts).toEqual(["appraisal", "direction", "end", "deflections", "iceReleases"]);
     expect(log.appraisalRaw).toEqual({ anxiety: 0.9, rapport: 0.4 });
-    expect(log.lie).toEqual({ factId: "F-alcohol", action: "maintain", applied: false });
+    expect(log).not.toHaveProperty("lie");
     expect(log.end).toEqual({ proposed: false, honoured: false });
     expect(log.reason).toBe("because");
   });
@@ -115,10 +114,10 @@ describe("eval summary counts", () => {
   const llm = (turn: number, brain?: NonNullable<TurnLogLine["director"]>["brain"]): TurnLogLine =>
     makeLine({ turn, director: { source: "llm", ...(brain ? { brain } : {}) } });
 
-  it("counts parts, direction kept / dropped, lie actions, nonzero rapport; skips order lines and non-llm turns", () => {
+  it("counts parts, direction kept / dropped, nonzero rapport; skips order lines and non-llm turns", () => {
     const lines = [
       llm(1, { parts: ["appraisal", "direction"], appraisalRaw: { rapport: 0.05 }, direction: { intent: "worry", kept: true } }),
-      llm(2, { parts: ["direction", "lie", "end"], direction: { intent: "joke", kept: false }, lie: { factId: "F-a" as never, action: "maintain", applied: false }, end: { proposed: true, honoured: true } }),
+      llm(2, { parts: ["direction", "end"], direction: { intent: "joke", kept: false }, end: { proposed: true, honoured: true } }),
       llm(3, { parts: ["appraisal"], appraisalRaw: { rapport: 0, anxiety: 0.1 } }),
       llm(4),
       makeLine({ turn: 5, director: { source: "fallback" } }),
@@ -127,20 +126,56 @@ describe("eval summary counts", () => {
     const u = summariseBrain(lines);
     expect(u.llmTurns).toBe(4);
     expect(u.withBrain).toBe(3);
-    expect(u.parts).toEqual({ appraisal: 2, direction: 2, lie: 1, end: 1, deflections: 0, iceReleases: 0 });
+    expect(u.parts).toEqual({ appraisal: 2, direction: 2, end: 1, deflections: 0, iceReleases: 0 });
     expect([u.directionKept, u.directionDropped]).toEqual([1, 1]);
-    expect(u.lieActions).toEqual({ maintain: 1 });
     expect(u.appraisalRapportNonzero).toBe(1);
     expect([u.endProposed, u.endHonoured]).toEqual([1, 1]);
   });
 
   it("flows into the session report, the persona summary and the markdown; parseTurnLog skips order lines", () => {
-    const report = checkSession([llm(1, { parts: ["lie"] })], { maxSentences: () => undefined });
-    expect(report.brain?.parts.lie).toBe(1);
+    const report = checkSession([llm(1, { parts: ["end"] })], { maxSentences: () => undefined });
+    expect(report.brain?.parts.end).toBe(1);
     const summaries = summarizeByPersona([report]);
     expect(summaries[0]?.brain?.llmTurns).toBe(1);
     expect(renderMarkdown([report], summaries)).toContain("## Brain output");
     const text = [JSON.stringify(llm(1)), JSON.stringify({ v: "0.2", kind: "order", turn: 1 })].join("\n");
     expect(parseTurnLog(text)).toHaveLength(1);
+  });
+});
+
+/**
+ * #104 (D-CM69): turn logs written before the removal still carry `director.brain.lie` and name `lie` in `parts`.
+ * They load in every reader and the legacy part is ignored (no NaN count, no `lie` key in the counts).
+ */
+describe("legacy turn logs with director.brain.lie (#104)", () => {
+  const legacyBrain = {
+    parts: ["direction", "lie", "end"],
+    direction: { intent: "worry", kept: true },
+    lie: { factId: "F-alcohol", action: "maintain", applied: false },
+    end: { proposed: false, honoured: false },
+  } as unknown as NonNullable<TurnLogLine["director"]>["brain"];
+  const legacyLine = makeLine({ turn: 4, director: { source: "llm", brain: legacyBrain } });
+
+  it("summariseBrain counts the other parts and skips lie", () => {
+    const u = summariseBrain([legacyLine]);
+    expect(u.parts).toEqual({ appraisal: 0, direction: 1, end: 1, deflections: 0, iceReleases: 0 });
+    expect(Object.values(u.parts).every(Number.isFinite)).toBe(true);
+    expect(u).not.toHaveProperty("lieActions");
+  });
+
+  it("parseTurnLog, checkSession, the persona summary and the markdown read it", () => {
+    const [line] = parseTurnLog(JSON.stringify(legacyLine));
+    expect(line?.director?.brain).toMatchObject({ parts: ["direction", "lie", "end"] });
+    const report = checkSession([line!], { maxSentences: () => undefined });
+    expect(report.brain?.parts).toEqual({ appraisal: 0, direction: 1, end: 1, deflections: 0, iceReleases: 0 });
+    const md = renderMarkdown([report], summarizeByPersona([report]));
+    expect(md).toContain("## Brain output");
+    expect(md).not.toContain("NaN");
+  });
+
+  it("new brain logs have no lie", () => {
+    const log = buildBrainLog({ ...BASE, direction: { intent: "worry", note: "n" } }, OUT);
+    expect(log.parts).not.toContain("lie");
+    expect(log).not.toHaveProperty("lie");
   });
 });

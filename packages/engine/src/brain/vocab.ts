@@ -8,7 +8,6 @@ import type {
   Appraisal,
   Deflection,
   FactStage,
-  LieAction,
   StageIntent,
   StudentAct,
 } from "@vip/shared";
@@ -54,10 +53,6 @@ type CheckStageIntents = Assert<SameUnion<(typeof STAGE_INTENTS)[number], StageI
 /** Every AddressedBy value of a brain release (D-CM18). */
 export const ADDRESSED_BY = ["direct", "follow_up", "open_question", "volunteered"] as const;
 type CheckAddressedBy = Assert<SameUnion<(typeof ADDRESSED_BY)[number], AddressedBy>>;
-
-/** Every LieAction of `BrainDecision.lie`. */
-export const LIE_ACTIONS = ["state", "maintain", "correct"] as const;
-type CheckLieActions = Assert<SameUnion<(typeof LIE_ACTIONS)[number], LieAction>>;
 
 /** Every target stage of a release: FactStage without `hidden`. */
 export const RELEASE_STAGES = ["vague", "full", "untruth", "corrected"] as const;

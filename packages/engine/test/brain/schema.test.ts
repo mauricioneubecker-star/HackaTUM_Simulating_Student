@@ -17,7 +17,6 @@ import {
   ADDRESSED_BY,
   APPRAISAL_KEYS,
   DEFLECTION_REASONS,
-  LIE_ACTIONS,
   RELEASE_STAGES,
   STAGE_INTENTS,
   STUDENT_ACTS,
@@ -27,6 +26,7 @@ import {
   decisionJsonWithRelease,
   fullDecision,
   minimalDecision,
+  STRAY_LIE,
   validDecisionJson,
 } from "./fixtures.js";
 
@@ -142,8 +142,6 @@ describe("parseBrainDecision: lenient (#80)", () => {
     ["intent angry", decisionJsonWithDirection({ intent: "angry" }), { direction: undefined }, ["brain_lenient:direction"]],
     ["direction without intent", decisionJsonWithDirection({ intent: undefined }), { direction: undefined }, ["brain_lenient:direction"]],
     ["direction.refs not an array", decisionJsonWithDirection({ refs: "F-smoking" }), { direction: { intent: "minimise", note: "shrug it off" } }, ["brain_lenient:direction.refs"]],
-    ["lie action deny", validDecisionJson({ lie: { factId: "F-smoking", action: "deny" } }), { lie: undefined }, ["brain_lenient:lie"]],
-    ["lie with an unknown id and a bad enum", validDecisionJson({ lie: { factId: "smoking", action: "deny" } }), { lie: undefined }, ["brain_lenient:lie"]],
     ["deflection reason unknown", validDecisionJson({ deflections: [{ topic: "alcohol", reason: "shy" }] }), { deflections: [] }, ["brain_lenient:deflections.0"]],
     ["deflection with an unknown topic and a bad enum", validDecisionJson({ deflections: [{ topic: "astrology", reason: "shy" }] }), { deflections: [] }, ["brain_lenient:deflections.0"]],
     ["deltas with an unknown key", validDecisionJson({ appraisal: { deltas: { joy: 1, anxiety: 0.1 }, reason: "" } }), { appraisal: { deltas: { anxiety: 0.1 }, reason: "" } }, ["brain_lenient:appraisal.deltas.joy"]],
@@ -269,7 +267,7 @@ describe("parseBrainDecision: defaults", () => {
     expect(d.direction).toEqual({ intent: "worry", note: "" });
   });
 
-  it.each(["lie", "appraisal", "direction", "end"])("treats %s: null as absent", (key) => {
+  it.each(["appraisal", "direction", "end"])("treats %s: null as absent", (key) => {
     const d = parseBrainDecision(validDecisionJson({ [key]: null }));
     expect(d).not.toHaveProperty(key);
   });
@@ -327,9 +325,36 @@ describe("parseBrainDecision: silent repairs", () => {
     expect(d.direction?.refs).toEqual(["F-pain", "I-idea"]);
   });
 
-  it("drops a lie whose factId has no F- prefix", () => {
-    const d = parseBrainDecision(validDecisionJson({ lie: { factId: "smoking", action: "maintain" } }));
+});
+
+/**
+ * #104 (D-CM69): the brain no longer writes `lie`. A stray `lie` key, in model output or in a recorded / replayed answer
+ * from before, is a legacy key: removed silently, whatever its value, so the decision parses as before minus it (no
+ * `brain_lenient` event, no `schema` error, so no fallback to the rule Director).
+ */
+describe("parseBrainDecision: stray legacy lie key (#104)", () => {
+  it.each<[string, unknown]>([
+    ["a pre-#104 lie", STRAY_LIE],
+    ["action correct on an unknown id", { factId: "F-nope", action: "correct" }],
+    ["a bad action", { factId: "F-smoking", action: "deny" }],
+    ["an id without F- prefix", { factId: "smoking", action: "maintain" }],
+    ["null", null],
+    ["a string", "maintain"],
+  ])("ignores %s: same decision, no events", (_name, lie) => {
+    const d = parseBrainDecision(validDecisionJson({ lie }));
+    expect(d).toEqual(fullDecision());
     expect(d).not.toHaveProperty("lie");
+    expect(d.events).toBeUndefined();
+  });
+
+  it("a minimal decision with only analysis and a stray lie parses", () => {
+    const d = parseBrainDecision(JSON.stringify({ ...minimalDecision(), lie: STRAY_LIE }));
+    expect(d).not.toHaveProperty("lie");
+    expect(d.analysis).toEqual(minimalDecision().analysis);
+  });
+
+  it("the strict schema itself has no lie key (a raw lie is only tolerated by the parser's repair)", () => {
+    expect(BrainDecisionSchema.safeParse({ ...fullDecision(), lie: STRAY_LIE }).success).toBe(false);
   });
 });
 
@@ -339,12 +364,10 @@ describe("parseBrainDecision: passed through to the guard", () => {
       validDecisionJson({
         releases: [{ factId: "F-nope", toStage: "full", addressedBy: "direct", evidence: "x" }],
         iceReleases: ["I-nope"],
-        lie: { factId: "F-nope", action: "correct" },
       }),
     );
     expect(d.releases[0]?.factId).toBe("F-nope");
     expect(d.iceReleases).toEqual(["I-nope"]);
-    expect(d.lie).toEqual({ factId: "F-nope", action: "correct" });
   });
 
   it("keeps empty and long evidence", () => {
@@ -390,7 +413,6 @@ describe("vocab", () => {
     ["STUDENT_ACTS", STUDENT_ACTS],
     ["STAGE_INTENTS", STAGE_INTENTS],
     ["ADDRESSED_BY", ADDRESSED_BY],
-    ["LIE_ACTIONS", LIE_ACTIONS],
     ["RELEASE_STAGES", RELEASE_STAGES],
     ["DEFLECTION_REASONS", DEFLECTION_REASONS],
     ["APPRAISAL_KEYS", APPRAISAL_KEYS],
