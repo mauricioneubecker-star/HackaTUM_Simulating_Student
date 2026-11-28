@@ -1,6 +1,6 @@
 /**
  * The running interview: body panel (door note, body figure fed by `patient_body`; tutor view adds "Revealed
- * so far" and the raw turn data) and the interview panel (header with End Session, the patient, in voice
+ * so far", the #49 rapport / emotion strips and turn trail, the case file and the raw turn data) and the interview panel (header with End Session, the patient, in voice
  * the call bar, the conversation or live subtitles, the composer). The patient is drawn only by
  * PatientView, fed only by `patient_emotion` and whether the patient is talking.
  */
@@ -11,7 +11,10 @@ import { BodyView, markersFromPoints } from "./BodyView.js";
 import { CallBar } from "./CallBar.js";
 import { Composer } from "./Composer.js";
 import { CaseFilePanelLazy } from "./CaseFilePanelLazy.js";
+import { AffectStrip } from "./AffectStrip.js";
 import { DebugPanel } from "./DebugPanel.js";
+import { GuardsPanel } from "./GuardsPanel.js";
+import { RapportStrip } from "./RapportStrip.js";
 import { UntruthBadges } from "./UntruthBadges.js";
 import { DoorNote } from "./DoorNote.js";
 import { InterviewHeader } from "./InterviewHeader.js";
@@ -81,6 +84,10 @@ export function Encounter({ state, onSend, onEnd, onToggleMic, onUseText, room }
               {voice && <p className="tutor-pipeline">Voice pipeline: {pipelineLabel(session.pipeline)}</p>}
               <RevealedList items={revealed} />
               <UntruthBadges events={state.debugEvents} />
+              {/* #49: rapport vs gates + ICE meter, emotion strip, turn trail (guards); all from turn_debug / case_debug. */}
+              <RapportStrip events={state.debugEvents} caseDebug={state.caseDebug} />
+              <AffectStrip events={state.debugEvents} />
+              <GuardsPanel events={state.debugEvents} />
               <CaseFilePanelLazy caseDebug={state.caseDebug} events={state.debugEvents} />
               <DebugPanel events={state.debugEvents} />
             </div>

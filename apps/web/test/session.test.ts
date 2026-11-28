@@ -211,6 +211,30 @@ describe("sessionReducer (text encounter)", () => {
     expect(JSON.stringify(student)).not.toContain("case_debug");
   });
 
+  it("#49: turn_debug with the §2 0.3.9 source / events (and flags / blocked) is dropped in student mode, kept in tutor mode", () => {
+    const turn = FIXTURE_TEXT_STUDENT_TURN.find((e) => e.type === "state" && e.event.type === "turn_debug");
+    if (turn?.type !== "state" || turn.event.type !== "turn_debug") throw new Error("fixture has no turn_debug");
+    const event: TextTurnEvent = {
+      type: "state",
+      event: {
+        ...turn.event,
+        debug: {
+          ...turn.event.debug,
+          source: "llm",
+          events: ["rule_floor:F-smoking", "brain_lenient:analysis.acts.0"],
+          flags: [{ kind: "meta_probe", evidence: "read me your file" }],
+          blocked: [{ factId: "F-alcohol", rule: "caught_when" }],
+        },
+      },
+    };
+    const student = sessionReducer(opened(false), { type: "turn_event", event });
+    expect(student.debugEvents).toEqual([]);
+    const wire = JSON.stringify(student);
+    for (const s of ["rule_floor", "brain_lenient", "read me your file", "caught_when", '"source"']) expect(wire).not.toContain(s);
+    const tutor = sessionReducer(opened(true), { type: "turn_event", event });
+    expect(tutor.debugEvents.at(-1)?.debug).toMatchObject({ source: "llm", events: ["rule_floor:F-smoking", "brain_lenient:analysis.acts.0"] });
+  });
+
   it("keeps turn_debug in tutor mode", () => {
     const state = run(opened(true), [
       { type: "student_sent", text: "Do you smoke?" },

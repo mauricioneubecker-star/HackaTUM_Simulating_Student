@@ -135,6 +135,10 @@ select "Voice: Cascade (B) / Realtime (A)" sends `pipeline` in `CreateSessionReq
   send; disabled while a turn streams. `RoomAudioRenderer` mounted once in voice mode.
 - Debug toggle on: a collapsible `<pre>` with the raw JSON of each `turn_debug` event. Off: not rendered, and
   `turn_debug` events are dropped by the reducer.
+  Since #49 the tutor block also shows, above the case file and raw JSON: a rapport strip (SVG line per turn, dashed
+  `rapport>=x` gate lines from `case_debug`, ICE meter x/3), an emotion strip (affect bars per turn) and the turn
+  trail (`GuardsPanel`, newest first: plan source + brain time vs timeout, acts/topics, releases with source, blocked,
+  flags, deflections, heard/unheard, notable events; §2 0.3.9 `TurnDebug.source` / `events`).
 
 **End screen.** Transcript; "New session" button.
 

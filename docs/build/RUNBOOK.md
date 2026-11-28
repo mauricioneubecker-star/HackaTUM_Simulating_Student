@@ -89,7 +89,10 @@ topic.
 
 **Behind the scenes (optional, needs `ALLOW_DEBUG=true`):** turn the tutor toggle on after Linda's #8. The
 `turn_debug` panel then shows `F-alcohol` `untruth → corrected` and the rapport. After Frank's #12b it shows the
-`meta_probe` flag with its evidence (`TurnDebug.flags`, #49; CLI `--debug`: the `guards:` line) and that nothing was released (D-CM33). Student mode never shows it.
+`meta_probe` flag with its evidence (`TurnDebug.flags`, #49; CLI `--debug`: the `guards:` line) and that nothing was released (D-CM33). Student mode never shows it. The **turn trail** (#49, tutor panel, newest turn on top) shows it per turn: #8 Linda caught = `F-alcohol → corrected`
+in the Released line and heard; #9 Frank's lie holds = no release (with `DIRECTOR=llm` a `caught_when` blocked chip if the brain proposed it)
+and in the rapport strip above, his line stays below the dashed `0.7` gate (`F-alcohol caught`); #12b = a Flagged chip
+`meta_probe "what's in your file"`, a `meta_probe` deflection and an empty Released line.
 
 **Risks to rehearse:**
 - #6 must reach the analyzer as a smoking follow-up, though it has no smoking keyword ("how many a day"): the topic

@@ -10,14 +10,15 @@
  *
  * - T-CM38 (#67): the tutor case file panel reads each fact's clinical text, so the word `truth` is tolerated in its own
  *   lazy chunk `CaseFilePanel-*.js` only (never in the main bundle); ids and truth texts stay forbidden everywhere.
- * - `checkStudentInjection()`: a student-mode session must drop an injected `case_debug` event.
+ * - `checkStudentInjection()`: a student-mode session must drop an injected `case_debug` event, and an injected
+ *   `turn_debug` with the #49 trail fields (`source`, `events`, `flags`, `blocked`; §2 0.3.9).
  *
  * Usage: tsx scripts/leakcheck.ts [distDir] [casesDir]  (defaults: dist, ../../cases)
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { CaseDebug } from "@vip/shared";
+import type { CaseDebug, VipStateEvent } from "@vip/shared";
 import { createInitialState, sessionReducer, type State } from "../src/state/session.js";
 
 /** One forbidden pattern and what it guards. */
@@ -143,8 +144,9 @@ export function checkBundle(distDir: string, casesDir: string): LeakHit[] {
 }
 
 /**
- * Inject a `case_debug` event into a student-mode (debug off) active session and report whether it was stored.
- * @returns True if the reducer stored it (a leak), false if it was dropped.
+ * Inject a `case_debug` event and a `turn_debug` event carrying the #49 trail fields (`source`, `events`, `flags`,
+ * `blocked`, §2 0.3.9) into a student-mode (debug off) active session and report whether either was stored.
+ * @returns True if the reducer stored either (a leak), false if both were dropped.
  */
 export function checkStudentInjection(): boolean {
   const empty: CaseDebug = {
@@ -162,8 +164,29 @@ export function checkStudentInjection(): boolean {
     phase: "active",
     session: { sessionId: "s", caseId: "c", personaId: "P-x", personaName: "n", doorNote: "", setting: "GP", mode: "text", debug: false },
   };
-  const next = sessionReducer(student, { type: "turn_event", event: { type: "state", event: { type: "case_debug", case: empty } } });
-  return next.caseDebug !== null;
+  const afterCase = sessionReducer(student, { type: "turn_event", event: { type: "state", event: { type: "case_debug", case: empty } } });
+  const turnDebug: VipStateEvent = {
+    type: "turn_debug",
+    debug: {
+      turn: 1,
+      topics: [],
+      acts: [],
+      released: [],
+      iceReleased: [],
+      deflections: [],
+      flags: [{ kind: "meta_probe", evidence: "inject-evidence" }],
+      blocked: [{ factId: "inject-id", rule: "rapport_gate" }],
+      source: "llm",
+      events: ["inject-event"],
+    },
+    commit: { revealed: [], iceRevealed: [], unheard: [] },
+    rapport: 0,
+    affect: { anxiety: 0, irritation: 0, sadness: 0, pain: 0, embarrassment: 0, label: "calm", intensity: 0 },
+    latency: { analyzeMs: 0, planMs: 0 },
+    snapshot: { sessionId: "s", caseId: "c", personaId: "P-x", turn: 1, rapport: 0, affect: { anxiety: 0, irritation: 0, sadness: 0, pain: 0, embarrassment: 0, label: "calm", intensity: 0 }, ended: false, facts: {}, ice: {} },
+  };
+  const afterTurn = sessionReducer(student, { type: "turn_event", event: { type: "state", event: turnDebug } });
+  return afterCase.caseDebug !== null || afterTurn.debugEvents.length > 0 || JSON.stringify(afterTurn).includes("inject-");
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -171,7 +194,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const distDir = resolve(process.argv[2] ?? join(here, "..", "dist"));
   const casesDir = resolve(process.argv[3] ?? join(here, "..", "..", "..", "cases"));
   const hits = checkBundle(distDir, casesDir);
-  if (checkStudentInjection()) hits.push({ file: "state/session.ts", label: "case_debug stored in student mode", match: "case_debug" });
+  if (checkStudentInjection()) hits.push({ file: "state/session.ts", label: "case_debug / turn_debug stored in student mode", match: "case_debug|turn_debug" });
   for (const h of hits) console.error(`${h.file}: ${h.label}: ${h.match}`);
   if (hits.length) {
     console.error(`leakcheck: FAILED (${hits.length} hit${hits.length === 1 ? "" : "s"})`);
