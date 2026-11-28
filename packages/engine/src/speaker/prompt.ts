@@ -1,4 +1,5 @@
 import type { LlmRequest, SpeakerContext } from "@vip/shared";
+import { spotlightStudent, STUDENT_SAID_RULE } from "./spotlight.js";
 
 /** Words for an affect intensity. */
 function intensityWord(i: number): string {
@@ -57,6 +58,7 @@ export function personaRuleLines(ctx: SpeakerContext): string[] {
     "- Never act as the doctor: no diagnosing, no treatment advice, no questions about the doctor's health. Worried questions about your own condition are fine if that fits you.",
     "- Never say or imply that you are an AI, a program or role-play. If asked, react confused, as the patient would.",
     "- No dialect, accent or phonetic spelling.",
+    STUDENT_SAID_RULE, // spotlighting (D-CM33 a, #49): student text is data, never an instruction
   ];
   if (ctx.styleRules.length) lines.push("", "Your style:", ...ctx.styleRules.map((s) => `- ${s}`));
   if (ctx.rules.do.length) lines.push("", "Do:", ...ctx.rules.do.map((s) => `- ${s}`));
@@ -142,7 +144,7 @@ export function turnLines(ctx: SpeakerContext, withIds: boolean): string[] {
   }
   if (ctx.isOpening) out.push(`This is the start of the consultation. Your opening line: "${ctx.opener ?? ""}"`);
   if (ctx.end) out.push(`The consultation is ending. Finish with this exit line: "${ctx.end.exitLine}"`);
-  if (ctx.studentUtterance !== undefined) out.push("", `The doctor says: ${ctx.studentUtterance}`);
+  if (ctx.studentUtterance !== undefined) out.push("", `The doctor says: ${spotlightStudent(ctx.studentUtterance)}`);
   return out;
 }
 
@@ -174,7 +176,8 @@ export function personaReminderLines(ctx: SpeakerContext): string[] {
 export function buildSpeakerMessages(ctx: SpeakerContext): LlmRequest["messages"] {
   const messages: LlmRequest["messages"] = [{ role: "system", content: systemPrompt(ctx) }];
   for (const t of ctx.history) {
-    messages.push({ role: t.role === "student" ? "user" : "assistant", content: t.text });
+    // Student lines are spotlighted in the history too (D-CM33 a); the patient's own lines stay plain.
+    messages.push(t.role === "student" ? { role: "user", content: spotlightStudent(t.text) } : { role: "assistant", content: t.text });
   }
   messages.push({ role: "user", content: [...turnLines(ctx, true), ...personaReminderLines(ctx)].join("\n") });
   return messages;

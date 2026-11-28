@@ -1,5 +1,6 @@
 import type { SpeakerContext } from "@vip/shared";
 import { personaReminderLines, personaRuleLines, turnLines } from "./prompt.js";
+import { spotlightStudent } from "./spotlight.js";
 
 /**
  * Renders one instruction string for a speech-to-speech model (pipeline A): persona, rules, released lay wording,
@@ -12,7 +13,8 @@ export function renderSpeakerPrompt(ctx: SpeakerContext): string {
   lines.push("", "Speak naturally, as a person would; do not read out lists or labels.");
   if (ctx.history.length) {
     lines.push("", "Conversation so far:");
-    for (const t of ctx.history) lines.push(`${t.role === "student" ? "Doctor" : "You"}: ${t.text}`);
+    // Student lines as quoted data (spotlighting, D-CM33 a, #49); the rule line comes with personaRuleLines.
+    for (const t of ctx.history) lines.push(t.role === "student" ? `Doctor: ${spotlightStudent(t.text)}` : `You: ${t.text}`);
   }
   lines.push("", ...turnLines(ctx, false), ...personaReminderLines(ctx));
   return lines.join("\n");

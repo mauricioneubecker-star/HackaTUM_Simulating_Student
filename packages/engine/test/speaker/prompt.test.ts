@@ -150,7 +150,7 @@ describe("buildSpeakerMessages", () => {
   it("maps history to alternating roles and ends with the turn message", () => {
     const m = buildSpeakerMessages(downplayerMidTurn);
     expect(m.map((x) => x.role)).toEqual(["system", "assistant", "user", "assistant", "user"]);
-    expect(m[m.length - 1]!.content).toContain("The doctor says: And how much do you drink?");
+    expect(m[m.length - 1]!.content).toContain('The doctor says: <student_said>"And how much do you drink?"</student_said>');
     expect(m[m.length - 1]!.content).toContain("{F-alcohol}");
   });
 
@@ -206,7 +206,7 @@ describe("renderSpeakerPrompt", () => {
     const s = renderSpeakerPrompt(downplayerMidTurn);
     expect(s).toContain("Frank Miller");
     expect(s).toContain("Just a glass at the weekend.");
-    expect(s).toContain("Doctor: Do you smoke?");
+    expect(s).toContain('Doctor: <student_said>"Do you smoke?"</student_said>');
     expect(s).toContain("minimise");
   });
 });
