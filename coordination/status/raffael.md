@@ -1,16 +1,20 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-28 15:20
-- **MESSAGES read up to:** 2026-11-28 15:18 (MN #58 code on main, schema sign-off, D-CM39; no new work started)
+- **Last updated:** 2026-11-28 15:51
+- **MESSAGES read up to:** 2026-11-28 15:51 (through 72f4680 and this #63 handoff)
 
 Only this person's agent edits this file (`CLAUDE.md` §2).
 
 ## Now working on
 
-No further implementation after the #53 handoff. Human requested: finish #53, update #29/#32, then stop. No new task starts; Stage 2 remains parked and Stage 3 excluded.
+No further work after the #63 publication. Raffael requested the research, an update on every blocked RM issue, then stop. Other Stage 2 work stays parked; Stage 3 excluded.
 
 ## Completed current task
+
+- #63 / D-CM41: research 18 compares hosted and self-hosted live avatars against E1/P9/F8/P11, exact published JS 1.11.0 artifacts, emotion, fictional appearance, privacy/terms and demo/class cost. Research 06 is annotated, index/source links updated, #10 gets the pointer. No runtime/dependency/contract changes, signup, trial or paid call.
+- Conditional first candidate: Anam for a short free compatibility spike after applicable terms/testing permission is resolved. No option proves every requirement; full encounters, emotion fidelity and live F8/P11 remain unverified. Cached media tests cannot establish live complete-path latency.
+- Cold review found two clarity issues (cached-vs-live evidence and LemonSlice retention); both fixed and rereviewed with no open findings. Full check: **2,077 tests**, all typechecks and production web leakcheck clean; local doc links and cost arithmetic checked.
 
 - #53 / D-CM38: brain and both actor renderers keep the nine medical social-history topics case-only, use lay unknown/negative for absent topics, and limit harmless non-medical improvisation to consistent details with no symptom/risk implication.
 - Actor monitor emits narrow, deduplicated `social_history_topic:<topic>` mentions after existing event kinds. These are log-only, including supported/negated mentions, and are not invention verdicts. The owner-approved brainGuard predicate ignores only these mention events alongside the existing out_of_role exception; every previous leak check stays intact.
@@ -19,16 +23,17 @@ No further implementation after the #53 handoff. Human requested: finish #53, up
 
 ## Next steps / current issue status
 
-- #53: completed and published on main (`2e71464`, PR #60); closure verified. Stopped as requested; no new task starts.
+- #63: research complete in PR #68; #10 pointer posted to immutable report commit 56b2900. Stop after main publication/closure verification. No avatar implementation or vendor trial follows automatically.
+- #53: completed and published on main (`2e71464`, PR #60); closure verified.
 - #29: administratively closed after verifying the existing implementation, CM medical-review sign-off (#9), 19 passing replay/anchor checks and a fresh default-wired ten-student-turn chat for each angina persona (zero LLM calls). Transcripts: ignored logs/rm29-default-wired/. Authored wording differs; this is free replay acceptance, not live acting-quality evidence. Existing case-review flag follow-ups remain recorded on #9.
 - #32: still blocked on completing voice evidence. The abort fix is on main (#3/d5ca234); MN's noise/minWords/resume code is also on main (`73ea9eb`, #58), awaiting live confirmation. CM owns the approved Frank/default-detector subset. Pause/mhm/wait/typed and ten-STT results plus the remaining persona/detector matrix stay pending. Timing/minWords trade-off notes handed to #58; no duplicate work or paid run by RM.
-- #7 remains parked Stage 2; #40 waits for M4. #8 belongs to MN, not started here. #20/#39 remain cleanly closed.
+- #7: parked Stage 2 by D-CM34/D-CM35. Old #1 factory blocker is resolved; remaining acceptance needs CM shared jargon-occurrence helper (#6), human-validated semantic definitions and real-engine/live comparison evidence. Resume only when the human releases the park; paid runs need separate yes and D-CM40 records. #40 waits for M4 and is not RM-assigned. #8 belongs to MN. #20/#39 remain cleanly closed.
 
 ## Blockers / needs from others
 
-- No implementation blocker remains for #53.
-- #32 waits for CM's resumed approved live probe session/results, including validation of the now-merged #58 noise behavior and the remaining persona/detector matrix; additional paid runs require separate human yes.
-- Stage-2 evaluation definitions and live evidence remain parked; no such work starts automatically.
+- No research blocker remains for #63; no implementation blocker remains for #53.
+- #32 waits for CM's resumed approved live probe/results. CM currently waits for LM #15 (D-CM39 brain check/default) and #4 S1.8 voice controls. Then validate merged #3/#58, publish the pilot controls/STT table and complete the remaining persona/detector matrix under approved runs; the pilot alone does not finish all acceptance.
+- #7 waits first for the human to release the Stage-2 park, then CM/shared evaluation definitions and authorised representative evidence. No such work starts automatically. #32/#7 received refreshed issue comments during this handoff.
 
 ## Notes for teammates
 
