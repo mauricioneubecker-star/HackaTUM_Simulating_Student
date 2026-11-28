@@ -51,7 +51,7 @@ in their first commit):
 roster; missing → add them) → read `MESSAGES.md` since their "MESSAGES read up to" (to them, `→ all`), open issues
 (`gh issue list --json number,title,assignees,labels`), `DECISIONS.md` (open + recent), other status files' notes,
 the `CONTRACTS.md` sections your task touches → brief your human in 3–5 lines (changes, messages for them, conflicts)
-→ agree on **one** task (no issue → create it) → **claim it (§2.2) before any work**.
+→ agree on the task(s) (no issue → create it) → **claim it (§2.2) before any work**.
 
 **During:** stay inside the task; overlap with someone else's issue → stop, tell your human. Commit small and often;
 push at every working checkpoint, at least every ~60 min. Contract or architecture change → §2.4. Check new comments on
@@ -78,7 +78,8 @@ handoff is pushed** — another agent may continue with nothing but these files.
 - **Pick:** `gh issue list --search "no:assignee" --label stage-1`, milestone order (M1v first); skip issues whose
   "Blocked by" is open and human-only ones (`T-S*` like #16 keys, #11, #12). Read the brief `docs/build/T-*.md`
   ("S1.x" = its checkpoints). A task fits one session (~1–3 h); split bigger ones.
-- **One `status:doing` issue per person**; `status:review` doesn't count. Never start an issue assigned to someone
+- **Several `status:doing` issues per person are fine** (e.g. one session or subagent per issue, each in its own
+  worktree) if each has a plan comment, real progress and disjoint files. Never start an issue assigned to someone
   else. **Stale** (no commits/comments for hours): ask in the issue + MESSAGES; no answer in ~1 h → the human who
   claimed it or CM may reassign.
 - **Upkeep, with the change itself:** every new task (follow-up, bug, missing piece, unfixed review finding) becomes
