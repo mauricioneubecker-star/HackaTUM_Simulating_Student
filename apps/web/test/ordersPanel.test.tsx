@@ -8,7 +8,7 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DiagnosticResult } from "@vip/shared";
 import { FIXTURE_DIAGNOSTIC_RESULTS, FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE, FIXTURE_DIAGNOSTIC_RESULT_WITH_REGION } from "@vip/shared/testing";
-import { IMAGE_NOT_AVAILABLE, OrdersPanel, RESULT_NOT_AVAILABLE, canRenderImage } from "../src/components/OrdersPanel.js";
+import { IMAGE_NOT_AVAILABLE, OrdersPanel, RESULT_NOT_AVAILABLE } from "../src/components/OrdersPanel.js";
 import type { State } from "../src/state/session.js";
 
 afterEach(cleanup);
@@ -249,19 +249,16 @@ describe("OrdersPanel", () => {
       }
     });
 
-    it("a CC BY-SA image is not rendered until the image credits page exists (CONTRACTS §2): placeholder instead", () => {
-      expect(canRenderImage("Mikael Häggström, CC0")).toBe(true);
-      expect(canRenderImage("Someone, CC BY 4.0")).toBe(true);
-      expect(canRenderImage("Hellerhoff, CC BY-SA 4.0")).toBe(false);
+    it("a CC BY-SA image is rendered with its credit line (D-LM5)", () => {
       const sa: DiagnosticResult = {
         ...FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE,
         image: { ...FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE.image!, attribution: "Hellerhoff, CC BY-SA 4.0" },
       };
       render(<OrdersPanel results={{ xray: sa }} onOrder={() => true} disabled={false} />);
       const section = screen.getByRole("region", { name: "X-ray · Hand result" });
-      expect(within(section).queryByRole("img")).toBeNull();
-      expect(section.textContent).not.toContain("Hellerhoff");
-      expect(within(section).getByText(IMAGE_NOT_AVAILABLE)).toBeTruthy();
+      expect(within(section).getByRole("img")).toBeTruthy();
+      expect(section.textContent).toContain("Image: Hellerhoff, CC BY-SA 4.0");
+      expect(within(section).queryByText(IMAGE_NOT_AVAILABLE)).toBeNull();
     });
 
     it("an image that fails to load falls back to the placeholder; a new order of the same image tries again", () => {

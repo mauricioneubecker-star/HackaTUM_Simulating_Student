@@ -6,8 +6,8 @@
  * Every field is rendered one by one, so an unexpected key on a result can never reach the screen.
  * #133: X-ray / MRI first ask for the region (a small picker under the buttons); a result with an image-bank image shows
  * it under the report with its credit line (author, licence). The image comes from the server
- * (`DiagnosticResult.image.url`, checked by the parser), never from the web bundle. CC BY-SA images are not rendered
- * until the web has the general "Image credits" page (CONTRACTS §2 Images / Credits); they show the placeholder.
+ * (`DiagnosticResult.image.url`, checked by the parser), never from the web bundle. CC BY-SA images are rendered
+ * too (D-LM5, LM's human, 2026-11-29: shown before the general "Image credits" page of #187 exists).
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { DiagnosticMethod, DiagnosticResult, ImagingRegion, LabValue } from "@vip/shared";
@@ -28,16 +28,6 @@ function isImaging(method: DiagnosticMethod): method is ImagingMethod {
 
 /** Shown for an available X-ray / MRI result without an image: the report is all the case has for this order. */
 export const IMAGE_NOT_AVAILABLE = "Image not available in this case.";
-/**
- * Whether the web may render an image with this credit line. CONTRACTS §2 (Images / Credits): until the general
- * "Image credits" page exists, a client does not render CC BY-SA images (`attribution` ends in `CC BY-SA <version>`).
- * @param attribution `DiagnosticResult.image.attribution` (author, licence).
- * @returns False for a CC BY-SA image.
- */
-export function canRenderImage(attribution: string): boolean {
-  return !/\bCC BY-SA\b/i.test(attribution);
-}
-
 /** Shown when the case defines no result for the ordered method (`available: false`). */
 export const RESULT_NOT_AVAILABLE = "Not available in this case.";
 
@@ -126,8 +116,8 @@ function ResultBody({ result }: { result: DiagnosticResult }) {
 }
 
 /**
- * The image of an X-ray / MRI result with its credit line, or the placeholder when there is none, its licence may not
- * be rendered yet (`canRenderImage`), or it fails to load (404, server down).
+ * The image of an X-ray / MRI result with its credit line, or the placeholder when there is none or it fails to load
+ * (404, server down). Every licence is rendered (D-LM5; the CC BY-SA gate of commit 583c6a7 was lifted).
  * @param props.result An available X-ray / MRI result.
  * @returns Figure or placeholder.
  */
@@ -135,7 +125,7 @@ function ResultImage({ result }: { result: DiagnosticResult }) {
   // Keyed to the result object, not the url: a new order of the same region (same url) tries the image again.
   const [failed, setFailed] = useState<DiagnosticResult | null>(null);
   const image = result.image;
-  if (!image || !canRenderImage(image.attribution) || failed === result) {
+  if (!image || failed === result) {
     return <p className="orders__note">{IMAGE_NOT_AVAILABLE}</p>;
   }
   return (
