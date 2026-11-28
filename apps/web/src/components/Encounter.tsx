@@ -4,7 +4,7 @@
  * the call bar, the conversation or live subtitles, the composer). The patient is drawn only by
  * PatientView, fed only by `patient_emotion` and whether the patient is talking.
  */
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { Room } from "livekit-client";
 import type { DiagnosticMethod } from "@vip/shared";
 import type { AvatarVideo } from "../voice/transport.js";
@@ -26,6 +26,8 @@ import { PatientView } from "./PatientView.js";
 import { RevealedList } from "./RevealedList.js";
 import { Transcript } from "./Transcript.js";
 import { EncounterLayout } from "./layout/EncounterLayout.js";
+import { CallLook } from "./call/CallLook.js";
+import { resolveLook } from "../state/prefs.js";
 
 export interface EncounterProps {
   /** Session state in phase connecting, active or ending (`state.session` set). */
@@ -77,11 +79,11 @@ export function Encounter({ state, onSend, onOrder, onEnd, onDebugChange, onTogg
   const tutor = session?.debug === true;
   const revealed = useMemo(() => (tutor ? revealedSoFar(state.debugEvents) : []), [tutor, state.debugEvents]);
   const markers = useMemo(() => markersFromPoints(state.bodyPoints), [state.bodyPoints]);
+  // Experimental full-screen call look (?look=call, remembered); voice only, text keeps the layout.
+  const [look] = useState(() => resolveLook(typeof window === "undefined" ? "" : window.location.search));
   if (!session) return null;
 
-  return (
-    <EncounterLayout
-      side={
+  const side = (
         <>
           <h2 className="panel__title panel__title--small">Patient information</h2>
           <DoorNote doorNote={session.doorNote} setting={session.setting} />
@@ -107,7 +109,48 @@ export function Encounter({ state, onSend, onOrder, onEnd, onDebugChange, onTogg
             </div>
           )}
         </>
-      }
+  );
+  const composer = (
+        <>
+          {state.notice && (
+            <p className="notice" role="status">
+              {state.notice}
+            </p>
+          )}
+          {/* Voice: typed input goes on lk.chat (S1.8) and is allowed while the patient talks (it interrupts). */}
+          <Composer
+            disabled={!canSend(state)}
+            onSend={onSend}
+            variant={voice ? "fallback" : "primary"}
+          />
+        </>
+  );
+  const patient = <PatientView emotion={state.emotion} speaking={isPatientSpeaking(state)} avatarVideo={voice ? avatarVideo : undefined} />;
+
+  if (voice && look === "call") {
+    return (
+      <CallLook
+        patientName={session.personaName}
+        status={statusText(state)}
+        active={state.phase === "active"}
+        activity={state.activity}
+        mic={voice.mic}
+        room={room}
+        lines={state.transcript}
+        patient={patient}
+        side={side}
+        composer={composer}
+        onToggleMic={onToggleMic ?? noop}
+        onUseText={onUseText ?? noop}
+        onEnd={onEnd}
+        disabled={state.phase === "ending"}
+      />
+    );
+  }
+
+  return (
+    <EncounterLayout
+      side={side}
       header={
         <InterviewHeader
           status={statusText(state)}
@@ -117,7 +160,7 @@ export function Encounter({ state, onSend, onOrder, onEnd, onDebugChange, onTogg
           {...(onDebugChange && isDebugAllowed(state.health) && state.phase === "active" ? { onDebugChange } : {})}
         />
       }
-      patient={<PatientView emotion={state.emotion} speaking={isPatientSpeaking(state)} avatarVideo={voice ? avatarVideo : undefined} />}
+      patient={patient}
       {...(voice
         ? {
             call: (
@@ -133,21 +176,7 @@ export function Encounter({ state, onSend, onOrder, onEnd, onDebugChange, onTogg
           }
         : {})}
       transcript={<Transcript lines={state.transcript} patientName={session.personaName} />}
-      composer={
-        <>
-          {state.notice && (
-            <p className="notice" role="status">
-              {state.notice}
-            </p>
-          )}
-          {/* Voice: typed input goes on lk.chat (S1.8) and is allowed while the patient talks (it interrupts). */}
-          <Composer
-            disabled={!canSend(state)}
-            onSend={onSend}
-            variant={voice ? "fallback" : "primary"}
-          />
-        </>
-      }
+      composer={composer}
     />
   );
 }

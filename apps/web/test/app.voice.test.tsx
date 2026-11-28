@@ -224,6 +224,26 @@ function expectNoTutorData(): void {
 }
 
 describe("App (voice)", () => {
+  it("?look=call switches the voice encounter to the full-screen call look; classic is the default", async () => {
+    window.history.replaceState(null, "", "/?look=call");
+    try {
+      const { fakes } = await setup();
+      await joinCall(() => fakes[0]!);
+      expect(screen.getByRole("navigation", { name: "Call controls" })).toBeTruthy();
+      expect(document.querySelector(".call-bar")).toBeNull();
+      expect(localStorage.getItem("vip.look")).toBe("call");
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it("without the flag the classic layout shows (no call look)", async () => {
+    const { fakes } = await setup();
+    await joinCall(() => fakes[0]!);
+    expect(document.querySelector(".call-bar")).not.toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Call controls" })).toBeNull();
+  });
+
   it("runs a call: audio unlocked in the click → joining → agent state pills → live subtitles → End", async () => {
     let created: ((r: CreateSessionResponse) => void) | undefined;
     const { api, fakes, createVoiceTransport } = await setup({

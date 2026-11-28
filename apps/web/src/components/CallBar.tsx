@@ -13,7 +13,7 @@ import { callStateLabel, type CallState } from "./labels.js";
 export type { MicState };
 
 /** LiveKit's StartAudio button, loaded with the rest of the LiveKit code only for voice. */
-const StartAudio = lazy(() => import("@livekit/components-react").then((m) => ({ default: m.StartAudio })));
+export const StartAudio = lazy(() => import("@livekit/components-react").then((m) => ({ default: m.StartAudio })));
 
 export interface CallBarProps {
   /** What the patient side is doing. */
