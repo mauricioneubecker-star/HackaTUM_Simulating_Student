@@ -90,6 +90,11 @@ with the text to paste.
 One issue per task: https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues (D-CM12).
 Without `gh` or repo access, tell your human exactly what to click.
 
+> **Self-assign before you tackle an issue.** No planning comment, branch, code or doc change for an issue until it
+> is assigned to you (`gh issue edit <n> --add-assignee @me --add-label status:doing`). This also applies to
+> subagents and coordinating sessions: assign the human whose session does the work. If you can't self-assign (not a
+> collaborator yet), ask your human to get access first and say so in `MESSAGES.md`; don't work on it unassigned.
+
 | Field | Rule |
 |---|---|
 | Title | `T-` + your human's initials + running number + `: ` + short description (`T-MN3: Mock patient`) — unique without coordination. Seed tasks: `T-S1`, … |
