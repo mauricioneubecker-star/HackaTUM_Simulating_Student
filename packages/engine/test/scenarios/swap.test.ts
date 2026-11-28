@@ -128,6 +128,24 @@ describe("runner --swap and swap run (#90)", () => {
     expect(r.stoppedByLimit).toBe(true);
     expect(r.arms.length).toBe(1); // $0.75 per call: first arm hits $1 after two calls, the rest never start
     expect(r.estCostUsd).toBeCloseTo(1.5);
+    expect(readFileSync(r.markdownFile, "utf8")).toContain("Stopped at cap, arms skipped: frank-to-frieda, frank-to-origin");
+  }, 120_000);
+
+  it("LLM_MODE unset counts as paid: --max-usd is mandatory and one cap covers all arms", async () => {
+    let calls = 0;
+    const expensive: LlmClient = {
+      async *stream(): AsyncIterable<LlmStreamItem> {
+        calls += 1;
+        yield { type: "delta", text: "Hmm." };
+        yield { type: "usage", inputTokens: 1_000_000, outputTokens: 0 };
+      },
+    };
+    const env = { ENGINE: "real", SPEAKER: "llm", DIRECTOR: "rules" }; // no LLM_MODE: defaults to live
+    await expect(runSwap(parseSwapArgs(["--noise", "--live", "--out", tmp()]), { env, repoRoot: ROOT, llm: expensive })).rejects.toThrow(/--max-usd/);
+    expect(calls).toBe(0);
+    const r = await runSwap(parseSwapArgs(["--noise", "--live", "--max-usd", "1", "--out", tmp()]), { env, repoRoot: ROOT, llm: expensive });
+    expect(r.arms.length).toBe(1);
+    expect(r.estCostUsd).toBeCloseTo(1.5);
   }, 120_000);
 });
 

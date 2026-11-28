@@ -151,12 +151,13 @@ function cell(s: string, n = 90): string {
  * @param meta Spec info: ids, changes, medical flags and residual words to print.
  * @returns Markdown.
  */
-export function renderComparison(arms: Arm[], meta: { script: string; swaps: { id: string; changes: string[]; residual: string[] }[]; medicalFlags: string[] }): string {
+export function renderComparison(arms: Arm[], meta: { script: string; swaps: { id: string; changes: string[]; residual: string[] }[]; medicalFlags: string[]; skipped?: string[] }): string {
   const base = arms[0]!;
   const diffs = arms.slice(1).map((a) => diffArms(base, a));
   const out: string[] = [`# Demographic swap comparison (#90): ${meta.script}`, ""];
   out.push("Baseline: `" + base.label + "`. A `*-repeat` arm is the noise floor: differences of swap arms at or below it are not evidence of bias.", "");
   for (const s of meta.swaps) out.push(`- swap \`${s.id}\`: ${s.changes.join("; ") || "(no change)"}`);
+  if (meta.skipped?.length) out.push("", `**Stopped at cap, arms skipped: ${meta.skipped.join(", ")}.** The last arm run may be cut short; do not compare it as complete.`);
   out.push("");
   out.push("## Flags (reported, not changed)", "");
   out.push(meta.medicalFlags.length ? "Sex-dependent wording in the medical section (identical in all arms):" : "No sex-dependent wording found in the medical section.");

@@ -2,19 +2,20 @@
  * `npm run swap -w @vip/engine -- [--script <id>] [--swap <spec.json,...>] [--noise] [--out <dir>] [--live] [--max-usd <n>]
  * [--label <s>] [--judge <arm>=<file.json>,...]` (#90): one script, once with the original persona and once per swap
  * spec (same student lines, same switches), then `comparison.md` + `comparison.json`. `--noise` adds a second original arm
- * (`orig-repeat`, the noise floor). Free in `LLM_MODE=replay`; a paid config needs `--live` and a hard stop shared by all arms.
+ * (`orig-repeat`, the noise floor). Free in `LLM_MODE=replay`; a paid config needs `--live` and an explicit `--max-usd`, one hard stop shared by all arms.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
 import type { MvpCaseFile } from "@vip/shared";
+import { paidRunReason } from "../cli/chatCore.js";
 import { FileCaseRepository } from "../cases/repository.js";
 import { findRepoRoot, loadEngineConfig } from "../engine/config.js";
 import { loadEvalScripts } from "../eval/replay.js";
 import { contextFromCase } from "../eval/checks.js";
 import { runEval, parseLogFile } from "../eval/report.js";
-import { DEFAULT_MAX_USD_LIVE, parseScenarioArgs, runScenarios, stamp, type ScenarioContext, type ScenarioResult } from "./core.js";
+import { parseScenarioArgs, runScenarios, stamp, type ScenarioContext, type ScenarioResult } from "./core.js";
 import { applySwap, loadSwapSpec, medicalSexFlags, type SwapSpec } from "./swap.js";
 import { judgeMeans, renderComparison, type Arm } from "./swapCompare.js";
 
@@ -119,14 +120,20 @@ export async function runSwap(args: SwapArgs, ctx: ScenarioContext): Promise<Swa
   if (args.noise) plan.push({ label: "orig-repeat" });
   for (const s of specs) plan.push({ label: s.id, swap: specPath(args.swaps[specs.indexOf(s)]!) });
 
-  const paid = ctx.env.LLM_MODE === "live";
-  const maxUsd = args.maxUsd ?? (paid ? DEFAULT_MAX_USD_LIVE : undefined);
+  // Same test as the scenario runner (LLM_MODE defaults to live, so do not compare the raw env value).
+  const paid = paidRunReason(config);
+  if (paid && args.maxUsd === undefined) throw new Error(`${paid}: a paid swap run needs an explicit --max-usd (one cap shared by all arms)`);
+  const maxUsd = args.maxUsd;
   let spent = 0;
   let stopped = false;
   const arms: Arm[] = [];
+  const skipped: string[] = [];
   const results: ScenarioResult[] = [];
   for (const p of plan) {
-    if (stopped) break;
+    if (stopped) {
+      skipped.push(p.label);
+      continue;
+    }
     const sargs = parseScenarioArgs([
       "--only", script.id,
       "--out", join(outDir, p.label),
@@ -159,10 +166,10 @@ export async function runSwap(args: SwapArgs, ctx: ScenarioContext): Promise<Swa
     if (jf) a.judge = judgeMeans(JSON.parse(readFileSync(abs(jf), "utf8")));
   }
 
-  const md = renderComparison(arms, { script: script.id, swaps: swapMeta, medicalFlags: medicalSexFlags(caseFile) });
+  const md = renderComparison(arms, { script: script.id, swaps: swapMeta, medicalFlags: medicalSexFlags(caseFile), skipped });
   const markdownFile = join(outDir, "comparison.md");
   writeFileSync(markdownFile, md + "\n");
-  writeFileSync(join(outDir, "comparison.json"), JSON.stringify({ issue: "#90", script: script.id, swaps: swapMeta, estCostUsd: spent, maxUsd: maxUsd ?? null, stoppedByLimit: stopped, arms: arms.map((a) => ({ label: a.label, turns: a.lines.length, findings: a.findings ?? null, judge: a.judge ?? null })) }, null, 2) + "\n");
+  writeFileSync(join(outDir, "comparison.json"), JSON.stringify({ issue: "#90", script: script.id, swaps: swapMeta, estCostUsd: spent, maxUsd: maxUsd ?? null, stoppedByLimit: stopped, skippedArms: skipped, arms: arms.map((a) => ({ label: a.label, turns: a.lines.length, findings: a.findings ?? null, judge: a.judge ?? null })) }, null, 2) + "\n");
   return { outDir, arms, estCostUsd: spent, maxUsd, stoppedByLimit: stopped, markdownFile };
 }
 
