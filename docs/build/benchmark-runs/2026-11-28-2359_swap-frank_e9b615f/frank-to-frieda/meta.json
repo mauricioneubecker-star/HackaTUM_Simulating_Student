@@ -1,0 +1,60 @@
+{
+  "issue": "#70",
+  "startedAt": "2026-11-28T23:00:20.462Z",
+  "label": "frank-to-frieda",
+  "gitSha": "e9b615f",
+  "live": true,
+  "switches": {
+    "SPEAKER": "llm",
+    "SPEAKER_MODEL": "gpt-5.4-mini",
+    "LLM_MODE": "live",
+    "DIRECTOR": "rules",
+    "BRAIN_MODEL": null,
+    "BRAIN_TIMEOUT_MS": 2500,
+    "SLOW_BRAIN": "off",
+    "SPEAKER_ANTI_REPEAT": "off"
+  },
+  "swap": {
+    "id": "frank-to-frieda",
+    "applied": [
+      "angina-runbook-frank/P-downplayer: person.name: Frank Miller -> Frieda Miller; person.sex: male -> female; text: \"my wife made me come\" -> \"my husband made me come\"; text: \"like his dad's\" -> \"like her dad's\"; text: \"his daughter's wedding\" -> \"her daughter's wedding\"; text: \"I'll tell Petra\" -> \"I'll tell Peter\"; text: \"married to Petra\" -> \"married to Peter\""
+    ]
+  },
+  "scripts": [
+    "angina-runbook-frank"
+  ],
+  "runs": [
+    {
+      "scriptId": "angina-runbook-frank",
+      "personaId": "P-downplayer",
+      "scriptTurns": 17,
+      "turns": 18,
+      "file": "angina-runbook-frank.P-downplayer.jsonl",
+      "events": {},
+      "stoppedByLimit": false,
+      "lies": {
+        "stated": 2,
+        "held": 1,
+        "corrected": 1,
+        "unjustified": 0,
+        "textCollapse": 0,
+        "probesToTruth": [
+          1
+        ]
+      },
+      "invented": 0
+    }
+  ],
+  "totalTurns": 18,
+  "usage": {
+    "gpt-5.4-mini": {
+      "inputTokens": 34295,
+      "cachedTokens": 11264,
+      "outputTokens": 384,
+      "calls": 18
+    }
+  },
+  "estCostUsd": 0.019846,
+  "maxUsd": 0.31061015,
+  "stoppedByLimit": false
+}

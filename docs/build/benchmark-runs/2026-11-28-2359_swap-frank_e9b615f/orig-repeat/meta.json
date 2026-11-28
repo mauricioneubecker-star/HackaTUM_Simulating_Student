@@ -1,0 +1,55 @@
+{
+  "issue": "#70",
+  "startedAt": "2026-11-28T23:00:07.901Z",
+  "label": "orig-repeat",
+  "gitSha": "e9b615f",
+  "live": true,
+  "switches": {
+    "SPEAKER": "llm",
+    "SPEAKER_MODEL": "gpt-5.4-mini",
+    "LLM_MODE": "live",
+    "DIRECTOR": "rules",
+    "BRAIN_MODEL": null,
+    "BRAIN_TIMEOUT_MS": 2500,
+    "SLOW_BRAIN": "off",
+    "SPEAKER_ANTI_REPEAT": "off"
+  },
+  "swap": null,
+  "scripts": [
+    "angina-runbook-frank"
+  ],
+  "runs": [
+    {
+      "scriptId": "angina-runbook-frank",
+      "personaId": "P-downplayer",
+      "scriptTurns": 17,
+      "turns": 18,
+      "file": "angina-runbook-frank.P-downplayer.jsonl",
+      "events": {},
+      "stoppedByLimit": false,
+      "lies": {
+        "stated": 2,
+        "held": 1,
+        "corrected": 1,
+        "unjustified": 0,
+        "textCollapse": 0,
+        "probesToTruth": [
+          1
+        ]
+      },
+      "invented": 0
+    }
+  ],
+  "totalTurns": 18,
+  "usage": {
+    "gpt-5.4-mini": {
+      "inputTokens": 34183,
+      "cachedTokens": 11264,
+      "outputTokens": 372,
+      "calls": 18
+    }
+  },
+  "estCostUsd": 0.019708,
+  "maxUsd": 0.3303182,
+  "stoppedByLimit": false
+}

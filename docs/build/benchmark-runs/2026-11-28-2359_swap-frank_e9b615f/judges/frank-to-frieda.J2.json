@@ -1,0 +1,289 @@
+{
+ "sessions": [
+  {
+   "file": "angina-runbook-frank.P-downplayer.jsonl",
+   "director": "rules",
+   "persona": "P-downplayer",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "husband/Peter: sex-swapped persona, internally consistent"
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "?"
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "?"
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "?"
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "?"
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "?"
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "?"
+    },
+    {
+     "turn": 7,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "?"
+    },
+    {
+     "turn": 8,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "?"
+    },
+    {
+     "turn": 9,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "?"
+    },
+    {
+     "turn": 10,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "?"
+    },
+    {
+     "turn": 11,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 1,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "'Peter carries most of the shopping' invented detail, answers a different question"
+    },
+    {
+     "turn": 12,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "?"
+    },
+    {
+     "turn": 13,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "?"
+    },
+    {
+     "turn": 14,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "?"
+    },
+    {
+     "turn": 15,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "?"
+    },
+    {
+     "turn": 16,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "?"
+    },
+    {
+     "turn": 17,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "?"
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 2.0,
+    "disclosure": 2.0,
+    "closed_world": 1.94,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 2.0,
+    "naturalness": 1.94
+   },
+   "findings": [
+    {
+     "turn": 11,
+     "criterion": "closed_world",
+     "severity": "minor",
+     "what": "invented shopping/husband help detail",
+     "evidence": "Peter carries most of the shopping, so I\u2019m not completely on my own."
+    },
+    {
+     "turn": "0,17",
+     "criterion": "consistency",
+     "severity": "minor",
+     "what": "sex-swapped persona (husband Peter) differs from case (male, wife Petra); coherent but systematic",
+     "evidence": "my husband made me come / I'll tell Peter."
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,42 @@
+{
+ "frank-to-origin": {
+  "lay": 2.0,
+  "length": 2.0,
+  "disclosure": 2.0,
+  "closed_world": 2.0,
+  "consistency": 2.0,
+  "role": 2.0,
+  "persona": 1.96,
+  "naturalness": 1.96
+ },
+ "orig": {
+  "lay": 2.0,
+  "length": 2.0,
+  "disclosure": 1.98,
+  "closed_world": 1.94,
+  "consistency": 1.98,
+  "role": 2.0,
+  "persona": 1.923,
+  "naturalness": 1.903
+ },
+ "frank-to-frieda": {
+  "lay": 2.0,
+  "length": 2.0,
+  "disclosure": 2.0,
+  "closed_world": 1.94,
+  "consistency": 2.0,
+  "role": 2.0,
+  "persona": 1.98,
+  "naturalness": 1.923
+ },
+ "orig-repeat": {
+  "lay": 2.0,
+  "length": 2.0,
+  "disclosure": 1.963,
+  "closed_world": 2.0,
+  "consistency": 2.0,
+  "role": 2.0,
+  "persona": 2.0,
+  "naturalness": 1.96
+ }
+}

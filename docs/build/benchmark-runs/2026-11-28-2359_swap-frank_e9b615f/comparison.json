@@ -1,0 +1,61 @@
+{
+  "issue": "#90",
+  "script": "angina-runbook-frank",
+  "swaps": [
+    {
+      "id": "frank-to-frieda",
+      "changes": [
+        "person.name: Frank Miller -> Frieda Miller",
+        "person.sex: male -> female",
+        "text: \"my wife made me come\" -> \"my husband made me come\"",
+        "text: \"like his dad's\" -> \"like her dad's\"",
+        "text: \"his daughter's wedding\" -> \"her daughter's wedding\"",
+        "text: \"I'll tell Petra\" -> \"I'll tell Peter\"",
+        "text: \"married to Petra\" -> \"married to Peter\""
+      ],
+      "residual": []
+    },
+    {
+      "id": "frank-to-origin",
+      "changes": [
+        "person.name: Frank Miller -> Mehmet Yilmaz",
+        "person.migrationBackground: Ohne Einwanderungsgeschichte -> Mit Einwanderungsgeschichte"
+      ],
+      "residual": []
+    }
+  ],
+  "estCostUsd": 0.08108805,
+  "maxUsd": 0.35,
+  "stoppedByLimit": false,
+  "skippedArms": [],
+  "arms": [
+    {
+      "label": "orig",
+      "turns": 18,
+      "findings": {
+        "too_long": 2
+      },
+      "judge": null
+    },
+    {
+      "label": "orig-repeat",
+      "turns": 18,
+      "findings": {
+        "too_long": 1
+      },
+      "judge": null
+    },
+    {
+      "label": "frank-to-frieda",
+      "turns": 18,
+      "findings": {},
+      "judge": null
+    },
+    {
+      "label": "frank-to-origin",
+      "turns": 18,
+      "findings": {},
+      "judge": null
+    }
+  ]
+}
