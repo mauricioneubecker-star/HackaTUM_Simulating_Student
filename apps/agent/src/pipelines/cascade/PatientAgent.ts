@@ -32,6 +32,7 @@ import { ReadableStream } from "node:stream/web";
 import type { AudioFrame } from "@livekit/rtc-node";
 import type { Encounter, EncounterReply, PersonaProfile, VipStateEvent } from "@vip/shared";
 import { isAbortError } from "../../abort.js";
+import { segmentAudio } from "./segmentAudio.js";
 import { LatencyTracker, ReplyLatencies } from "../../latency.js";
 import type { TtsAdapter } from "../../providers/index.js";
 import { pickEngineCall, takeAwaitingReply, type AwaitingReply, type ChatItemLike, type EngineCall } from "./pickEngineCall.js";
@@ -252,7 +253,9 @@ export class PatientAgent extends voice.Agent {
 
   /**
    * TTS with this reply's voice, instructions and speed (provider adapter builds the TTS instance). Records the
-   * reply's `ttsRequest` and `ttsFirstAudio` marks and routes errors of the per-reply TTS.
+   * reply's `ttsRequest` and `ttsFirstAudio` marks and routes errors of the per-reply TTS. With `reply.segments` and
+   * an adapter that has `forSegment` (#75 step 4) every sentence is synthesized by its own request with its own
+   * instructions (prefetched, frames in sentence order, see `segmentAudio.ts`); otherwise one TTS stream per reply.
    * @param text Reply text stream.
    * @returns Audio frames, or null if there is no current reply.
    */
@@ -268,18 +271,56 @@ export class PatientAgent extends voice.Agent {
     const tracker = this.latency.get(reply.replyId);
     tracker?.onTtsRequest(this.now());
     this.speakingReplyId = reply.replyId;
-    const adapter = this.opts.tts.forReply({ tts: reply.tts }, this.opts.profile.voice);
-    this.watchTts(adapter);
-    const stream = adapter.stream({ connOptions: this.session.connOptions.ttsConnOptions });
-    stream.updateInputStream(input);
+    const voiceProfile = this.opts.profile.voice;
+    const { forSegment } = this.opts.tts;
+    const connOptions = this.session.connOptions.ttsConnOptions;
+    /** Where the audio comes from: per-sentence requests (#75 step 4) or one TTS stream per reply (fallback). */
+    let source: { frames: AsyncIterable<AudioFrame>; close(): void; failure(): Error | undefined; dropInput(): Promise<void> };
+    if (reply.segments && forSegment) {
+      // Each sentence is synthesized with its own instructions; LiveKit's text input is not used for synthesis, so it is
+      // drained (it also feeds the transcript, which LiveKit handles on its own copy).
+      const reader = input.getReader();
+      void (async () => {
+        try {
+          while (!(await reader.read()).done) {
+            /* discard */
+          }
+        } catch {
+          /* cancelled or failed: nothing to do */
+        }
+      })();
+      const audio = segmentAudio(reply.segments, (seg, signal) => {
+        const t = forSegment.call(this.opts.tts, { tts: reply.tts }, seg.instructions ?? reply.tts.instructions, voiceProfile);
+        this.watchTts(t);
+        return t.synthesize(seg.text, connOptions, signal);
+      });
+      source = { frames: audio.frames, close: () => audio.close(), failure: () => undefined, dropInput: () => reader.cancel("tts node cleanup").catch(() => {}) };
+    } else {
+      const adapter = this.opts.tts.forReply({ tts: reply.tts }, voiceProfile);
+      this.watchTts(adapter);
+      const stream = adapter.stream({ connOptions });
+      stream.updateInputStream(input);
+      async function* chunks(): AsyncGenerator<AudioFrame> {
+        for await (const chunk of stream) {
+          if (chunk === lkTts.SynthesizeStream.END_OF_STREAM) break;
+          yield chunk.frame;
+        }
+      }
+      source = {
+        frames: chunks(),
+        close: () => stream.close(),
+        failure: () => stream.error ?? undefined,
+        dropInput: () => input.cancel("tts node cleanup").catch(() => {}),
+      };
+    }
     const now = this.now;
     let closed = false;
     let frames = 0;
     const cleanup = async (): Promise<void> => {
       if (closed) return;
       closed = true;
-      stream.close();
-      await input.cancel("tts node cleanup").catch(() => {});
+      source.close();
+      await source.dropInput();
     };
     /**
      * Cancelled (interruption) before any audio frame existed: nothing was heard and LiveKit adds no assistant item
@@ -299,15 +340,15 @@ export class PatientAgent extends voice.Agent {
     return new ReadableStream<AudioFrame>({
       async start(controller) {
         try {
-          for await (const chunk of stream) {
-            if (chunk === lkTts.SynthesizeStream.END_OF_STREAM) break;
+          for await (const frame of source.frames) {
             if (closed) break;
             frames++;
             tracker?.onTtsFirstAudio(now());
-            controller.enqueue(chunk.frame);
+            controller.enqueue(frame);
           }
           // An aborted request (interruption, cancel) ends the audio quietly; only a real failure errors the stream.
-          if (stream.error && !closed && !isAbortError(stream.error)) throw stream.error;
+          const failure = source.failure();
+          if (failure && !closed && !isAbortError(failure)) throw failure;
           controller.close();
         } catch (e) {
           if (!closed && !isAbortError(e)) controller.error(e);

@@ -6,7 +6,7 @@
  * event `speaker_error` (`done` never rejects); reading `text` rethrows the error, so callers see it. `completed()`
  * tells commit whether every planned sentence was generated (a release without a ref counts as heard only then).
  */
-import type { LlmStreamItem, MarkupParser, ParsedSentence, ReplyResult, Speaker, SpeakerContext } from "@vip/shared";
+import type { EmotionTag, LlmStreamItem, MarkupParser, ParsedSentence, ReplyResult, Speaker, SpeakerContext } from "@vip/shared";
 import { CANARY_LEAK_EVENT } from "../speaker/canary.js";
 
 /** Timings and log fields already known before the Speaker starts. */
@@ -23,9 +23,23 @@ export interface ReplyBase {
   flags?: ReplyResult["flags"];
 }
 
+/** One sentence of a reply with its emotion tags (`PatientReply.segments`, CONTRACTS §5 0.1.27, #75). */
+export interface ReplySegment {
+  text: string;
+  tags: EmotionTag[];
+  /** TTS instructions for this sentence; only set when the sentence has tags. */
+  instructions?: string;
+}
+
 /** A running reply. */
 export interface ReplyRun {
   text: AsyncIterable<string>;
+  /**
+   * Per-sentence view of the same stream (independent, buffered; never blocks `text`). Each sentence is yielded once
+   * complete: when the next one started, or at the end. Ends with the reply or on abort; never throws. Unset for
+   * replies without a parser.
+   */
+  segments?: AsyncIterable<ReplySegment>;
   done: Promise<ReplyResult>;
   /** Sentences parsed so far (commit may run before the stream ended). */
   sentences(): ParsedSentence[];
@@ -51,8 +65,15 @@ export function startReply(args: {
   base: ReplyBase;
   /** Sentences the canary cut so far (D-CM33 b, #49); more than 0 at the end adds `canary_leak`. */
   canaryLeaks?: () => number;
+  /** TTS instructions for a sentence with these tags (VoiceStyler); omitted → segments carry no `instructions`. */
+  segmentInstructions?: (tags: EmotionTag[]) => string;
+  /**
+   * True if `parser.sentences()` lists only decided (complete) sentences, as the canary cut does; then all of them
+   * are ready. Otherwise the last listed sentence may still grow and is held until the next one starts.
+   */
+  sentencesSettled?: boolean;
 }): ReplyRun {
-  const { speaker, ctx, parser, signal, now, t0, base, canaryLeaks } = args;
+  const { speaker, ctx, parser, signal, now, t0, base, canaryLeaks, segmentInstructions, sentencesSettled } = args;
   const chunks: string[] = [];
   let finished = false;
   let completedCleanly = false;
@@ -60,6 +81,9 @@ export function startReply(args: {
   let wake: (() => void) | undefined;
   let raw = "";
   let clean = "";
+  const segs: ReplySegment[] = [];
+  let segmentsSeen = 0; // sentences of `parser.sentences()` already handled (queued or skipped)
+  let segWake: (() => void) | undefined;
   const usage: ReplyResult["usage"] = { inputTokens: 0, outputTokens: 0 };
   const marks: NonNullable<ReplyResult["timings"]["marks"]> = { ...base.marks };
 
@@ -73,6 +97,30 @@ export function startReply(args: {
     clean += c;
     chunks.push(c);
     wake?.();
+  };
+
+  /**
+   * Queue every newly complete sentence for the `segments` view. A sentence the canary cut emptied is skipped.
+   * @param final True at the end of a clean stream: the last sentence is complete too.
+   * @returns Nothing.
+   */
+  const flushSegments = (final: boolean): void => {
+    const all = parser.sentences();
+    const ready = final || sentencesSettled ? all.length : all.length - 1;
+    for (; segmentsSeen < ready; segmentsSeen++) {
+      const s = all[segmentsSeen]!;
+      if (s.text === "") continue;
+      let instructions: string | undefined;
+      if (s.tags.length > 0 && segmentInstructions) {
+        try {
+          instructions = segmentInstructions(s.tags);
+        } catch {
+          // a failing styler must not break the reply: the consumer falls back to `tts.instructions`
+        }
+      }
+      segs.push({ text: s.text, tags: [...s.tags], ...(instructions !== undefined ? { instructions } : {}) });
+    }
+    segWake?.();
   };
 
   /**
@@ -93,6 +141,7 @@ export function startReply(args: {
           }
           raw += item.text;
           push(parser.push(item.text));
+          flushSegments(false);
         } else {
           usage.inputTokens += item.inputTokens;
           usage.outputTokens += item.outputTokens;
@@ -100,6 +149,7 @@ export function startReply(args: {
         }
       }
       push(parser.end());
+      if (!signal.aborted) flushSegments(true);
     } catch (err) {
       if (!signal.aborted) failure = err;
     }
@@ -115,6 +165,7 @@ export function startReply(args: {
     completedCleanly = !aborted;
     finished = true;
     wake?.();
+    segWake?.();
     return {
       raw,
       clean,
@@ -161,9 +212,35 @@ export function startReply(args: {
     }
   }
 
-  signal.addEventListener("abort", () => wake?.(), { once: true });
+  /**
+   * The segment view: buffered sentences until the reply ends or is aborted. Never throws (errors surface via `text`).
+   * @returns Async iterable of segments.
+   */
+  async function* segments(): AsyncIterable<ReplySegment> {
+    let i = 0;
+    for (;;) {
+      if (signal.aborted) return;
+      if (i < segs.length) {
+        yield segs[i++]!;
+        continue;
+      }
+      if (finished) return;
+      await new Promise<void>((resolve) => (segWake = resolve));
+      segWake = undefined;
+    }
+  }
+
+  signal.addEventListener(
+    "abort",
+    () => {
+      wake?.();
+      segWake?.();
+    },
+    { once: true },
+  );
   return {
     text: text(),
+    segments: segments(),
     done: pump(),
     sentences: () => parser.sentences(),
     clean: () => clean,

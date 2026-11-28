@@ -254,7 +254,7 @@ class FakeTts extends EventEmitter {
  *   replaces the fake engine (e.g. the real one).
  * @returns Everything the tests drive or inspect.
  */
-function setup(o: { ignoreAbort?: boolean; pendingCommitWaitMs?: number; engine?: PatientEngine } = {}) {
+function setup(o: { ignoreAbort?: boolean; pendingCommitWaitMs?: number; engine?: PatientEngine; adapter?: (fake: unknown) => TtsAdapter } = {}) {
   const clock = { t: T };
   const inner =
     o.engine ??
@@ -285,7 +285,7 @@ function setup(o: { ignoreAbort?: boolean; pendingCommitWaitMs?: number; engine?
   const published: VipStateEvent[] = [];
   const fakeTts = new FakeTts(clock);
   const sessionTts = new FakeTts(clock);
-  const adapter: TtsAdapter = { forReply: () => fakeTts as unknown as lkTts.TTS };
+  const adapter: TtsAdapter = o.adapter?.(fakeTts) ?? { forReply: () => fakeTts as unknown as lkTts.TTS };
   const logs: string[] = [];
   const ttsErrors: TtsErrorEvent[] = [];
   const agent = new PatientAgent({
@@ -827,5 +827,122 @@ describe("PatientAgent: abort follow-ups (#3 review)", () => {
     const l2 = h.logger.lines.find((l) => l.student === "Any chest pain?");
     expect(l2).toMatchObject({ interrupted: false });
     expect(l2?.events ?? []).not.toContain("commit_match_fallback");
+  });
+});
+
+
+/** Fake per-sentence request (ChunkedStream stand-in): two frames "<text>#1", "<text>#2" once its gate opens. */
+class FakeSynth {
+  error: Error | undefined;
+  closed = false;
+  /** @param text Sentence. @param gate Resolves when the audio may flow. */
+  constructor(
+    readonly text: string,
+    private readonly gate: Promise<void>,
+  ) {}
+  /** @returns Nothing. */
+  close(): void {
+    this.closed = true;
+  }
+  /** @returns The frames of this sentence (or none when closed first). */
+  async *[Symbol.asyncIterator]() {
+    await this.gate;
+    if (this.closed) return;
+    yield { frame: `${this.text}#1` };
+    yield { frame: `${this.text}#2` };
+  }
+}
+
+describe("PatientAgent: per-sentence TTS (#75 step 4)", () => {
+  const textStream = (text: string) => new ReadableStream<string>({ start: (c) => (c.enqueue(text), c.close()) });
+  type Seg = { text: string; tags: never[]; instructions?: string };
+  const seg = (text: string, instructions?: string): Seg => ({ text, tags: [], ...(instructions ? { instructions } : {}) });
+  /** @param segs Sentences. @returns An async iterable of them. */
+  async function* segments(segs: Seg[]): AsyncIterable<Seg> {
+    yield* segs;
+  }
+
+  /** Harness whose adapter has `forSegment`; sentence gates are opened by the tests. */
+  function segSetup() {
+    const gates = new Map<string, () => void>();
+    const started: string[] = [];
+    const synths: FakeSynth[] = [];
+    const instructionsSeen: string[] = [];
+    const segTts = Object.assign(new EventEmitter(), {
+      synthesize(text: string): FakeSynth {
+        started.push(text);
+        const gate = new Promise<void>((r) => gates.set(text, r));
+        const s = new FakeSynth(text, gate);
+        synths.push(s);
+        return s;
+      },
+    });
+    const h = setup({
+      adapter: (fake) => ({
+        forReply: () => fake as lkTts.TTS,
+        forSegment: (_r, instructions) => {
+          instructionsSeen.push(instructions);
+          return segTts as unknown as lkTts.TTS;
+        },
+      }),
+    });
+    return { h, gates, started, synths, instructionsSeen };
+  }
+
+  /** Generate a reply and attach `segs` to it; returns its text and the ttsNode frame reader. */
+  async function startSegments(h: ReturnType<typeof setup>, segs: Seg[]) {
+    await playOpener(h);
+    const text = await readAll(await h.agent.llmNode(chat({ role: "user", text: "Do you smoke?", id: "u1" })));
+    const current = (h.agent as unknown as { current: { segments?: AsyncIterable<Seg>; tts: { instructions: string } } }).current;
+    current.segments = segments(segs);
+    const audio = (await h.agent.ttsNode(textStream(text)))!;
+    return { text, reader: audio.getReader(), baseInstructions: current.tts.instructions };
+  }
+
+  it("synthesizes sentences concurrently, emits frames in sentence order even if a later one finishes first, with per-sentence instructions", async () => {
+    const { h, gates, started, instructionsSeen } = segSetup();
+    const { reader, baseInstructions } = await startSegments(h, [seg("A.", "sad"), seg("B."), seg("C.", "calm")]);
+    await until(() => started.length === 3); // prefetch: all requests started before any audio
+    gates.get("C.")?.();
+    gates.get("B.")?.();
+    await new Promise((r) => setTimeout(r, 20));
+    gates.get("A.")?.();
+    const got: unknown[] = [];
+    for (let r = await reader.read(); !r.done; r = await reader.read()) got.push(r.value);
+    expect(got).toEqual(["A.#1", "A.#2", "B.#1", "B.#2", "C.#1", "C.#2"]);
+    expect(instructionsSeen).toEqual(["sad", baseInstructions, "calm"]);
+    expect(h.fakeTts.streams).toBe(0); // the one-stream-per-reply path was not used
+  });
+
+  it("without segments, or with an adapter without forSegment, the per-reply path is used", async () => {
+    const h1 = segSetup();
+    await playOpener(h1.h);
+    const t1 = await readAll(await h1.h.agent.llmNode(chat({ role: "user", text: "Do you smoke?", id: "u1" })));
+    const r1 = (await h1.h.agent.ttsNode(textStream(t1)))!.getReader(); // reply has no segments
+    expect((await r1.read()).value).toBe("f1");
+    expect(h1.h.fakeTts.streams).toBe(1);
+    expect(h1.started).toEqual([]);
+
+    const h2 = setup(); // plain adapter: forReply only
+    await playOpener(h2);
+    const t2 = await readAll(await h2.agent.llmNode(chat({ role: "user", text: "Do you smoke?", id: "u1" })));
+    (h2.agent as unknown as { current: { segments?: AsyncIterable<Seg> } }).current.segments = segments([seg("A.")]);
+    const r2 = (await h2.agent.ttsNode(textStream(t2)))!.getReader();
+    expect((await r2.read()).value).toBe("f1");
+    expect(h2.fakeTts.streams).toBe(1);
+  });
+
+  it("cancel before the first frame commits the reply as unspoken and closes every in-flight sentence request", async () => {
+    const { h, started, synths } = segSetup();
+    const { reader } = await startSegments(h, [seg("A."), seg("B.")]);
+    await until(() => started.length === 2);
+    const firstRead = reader.read();
+    await reader.cancel();
+    await firstRead;
+    await until(() => h.logger.lines.length === 2);
+    expect(h.logger.lines[1]).toMatchObject({ interrupted: true, patientHeard: "" });
+    expect(h.logger.lines[1]?.events).toContain("reply_aborted");
+    expect(synths.every((s) => s.closed)).toBe(true);
+    expect(h.ttsErrors).toEqual([]);
   });
 });
