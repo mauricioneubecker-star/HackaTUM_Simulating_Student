@@ -263,6 +263,27 @@ describe("turn guards", () => {
   });
 });
 
+describe("diagnostic orders (#77)", () => {
+  it("an order during a turn in flight returns 200, reaches that turn's stream and leaves the turn intact", async () => {
+    const g = gatedFactory();
+    const { app: server, log } = await start({ engineFactory: g.factory });
+    const id = await createText(server);
+    const pending = turn(server, id, { kind: "open" });
+    await g.entered();
+    const res = await server.inject({ method: "POST", url: `/api/sessions/${id}/order`, payload: { method: "ecg" } });
+    expect(res.statusCode).toBe(200);
+    const { result } = res.json<{ result: unknown }>();
+    g.release();
+    const opened = await pending;
+    expect(opened.statusCode).toBe(200);
+    const events = parseSse(opened.body);
+    expect(events).toContainEqual({ type: "state", event: { type: "diagnostic_result", result } });
+    expect(doneOf(events)).toBeDefined();
+    await waitFor(() => (log.lines.get(id)?.length ?? 0) === 1);
+    expect(log.orders.get(id)?.map((o) => o.method)).toEqual(["ecg"]);
+  });
+});
+
 describe("session end", () => {
   it("end trigger: session_ended last, next turn 409, end still returns the stored snapshot, then 404", async () => {
     const { app: server } = await start({ env: DEBUG_ENV });

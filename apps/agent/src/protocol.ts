@@ -3,6 +3,7 @@
  * and `vip.control` messages (lenient, never throws).
  */
 import { z } from "zod";
+import { DIAGNOSTIC_METHODS } from "@vip/shared";
 import type { DispatchMetadata, PersonaId, VipControlMessage } from "@vip/shared";
 
 const dispatchSchema = z.object({
@@ -16,6 +17,8 @@ const dispatchSchema = z.object({
 const controlSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("end_session") }),
   z.object({ type: z.literal("set_debug"), debug: z.boolean() }),
+  // Since §2 0.3.10 (OD-10, #77): an unknown method (e.g. "ct") fails here and is dropped with a log line.
+  z.object({ type: z.literal("order"), method: z.enum(DIAGNOSTIC_METHODS) }),
 ]);
 
 /**

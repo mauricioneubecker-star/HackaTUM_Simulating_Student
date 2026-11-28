@@ -2,11 +2,11 @@
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
-import { FileCaseRepository } from "@vip/engine";
-import type { ApiError, CaseSummary, HealthResponse } from "@vip/shared";
+import { FileCaseRepository, lookupDiagnostic } from "@vip/engine";
+import type { ApiError, CaseSummary, CreateSessionResponse, HealthResponse, OrderResponse } from "@vip/shared";
 import { loadServerConfig } from "../src/config.js";
 import { ApiHttpError, toApiError } from "../src/errors.js";
-import { parseCreateSession, parseTextTurn } from "../src/schemas.js";
+import { parseCreateSession, parseOrder, parseTextTurn } from "../src/schemas.js";
 import { buildServer } from "../src/server.js";
 import { REPO_ROOT, testDeps } from "./helpers.js";
 
@@ -124,6 +124,100 @@ describe("POST /api/sessions (text)", () => {
     const res = await server.inject({ method: "POST", url: "/api/sessions", payload: body });
     expect(res.statusCode).toBe(503);
     expect(res.json<ApiError>()).toEqual({ error: "engine_unavailable", details: "not implemented yet" });
+  });
+});
+
+describe("POST /api/sessions/:id/order (#77)", () => {
+  const body = { caseId: "angina-stable-001", personaId: "P-downplayer", mode: "text" };
+
+  /**
+   * Create a text session.
+   * @param server App.
+   * @returns The session id.
+   */
+  async function createText(server: FastifyInstance): Promise<string> {
+    const res = await server.inject({ method: "POST", url: "/api/sessions", payload: body });
+    return res.json<CreateSessionResponse>().sessionId;
+  }
+
+  /**
+   * Post one order.
+   * @param server App.
+   * @param id Session id.
+   * @param payload Request body.
+   * @returns The inject response.
+   */
+  function order(server: FastifyInstance, id: string, payload: unknown) {
+    return server.inject({ method: "POST", url: `/api/sessions/${id}/order`, payload: payload as Record<string, unknown> });
+  }
+
+  it("answers 200 with the case's result before open, in student mode, repeatedly, and logs every order", async () => {
+    const { deps, log } = testDeps();
+    app = await buildServer(deps);
+    const caseFile = await deps.cases.get("angina-stable-001");
+    const id = await createText(app);
+    for (const method of ["labs", "ecg", "mri", "labs"] as const) {
+      const res = await order(app, id, { method });
+      expect(res.statusCode).toBe(200);
+      expect(res.json<OrderResponse>()).toEqual({ result: lookupDiagnostic(caseFile!, method) });
+    }
+    expect(log.orders.get(id)?.map((o) => [o.kind, o.mode, o.turn, o.method])).toEqual([
+      ["order", "text", 0, "labs"],
+      ["order", "text", 0, "ecg"],
+      ["order", "text", 0, "mri"],
+      ["order", "text", 0, "labs"],
+    ]);
+    expect(log.lines.get(id)).toBeUndefined(); // no turn line, the engine was never called
+  });
+
+  it.each([
+    ["unknown method", { method: "ct" }],
+    ["missing method", {}],
+  ])("answers %s with 400 invalid_body", async (_name, payload) => {
+    const server = await start();
+    const id = await createText(server);
+    const res = await order(server, id, payload);
+    expect(res.statusCode).toBe(400);
+    expect(res.json<ApiError>().error).toBe("invalid_body");
+  });
+
+  it("answers no body with 400 invalid_body", async () => {
+    const server = await start();
+    const id = await createText(server);
+    const res = await server.inject({ method: "POST", url: `/api/sessions/${id}/order` });
+    expect(res.statusCode).toBe(400);
+    expect(res.json<ApiError>().error).toBe("invalid_body");
+  });
+
+  it("answers an unknown id and an id after /end with 404 session_not_found", async () => {
+    const server = await start();
+    expect((await order(server, "nope", { method: "labs" })).json<ApiError>()).toEqual({ error: "session_not_found" });
+    const id = await createText(server);
+    expect((await server.inject({ method: "POST", url: `/api/sessions/${id}/end` })).statusCode).toBe(200);
+    const res = await order(server, id, { method: "labs" });
+    expect(res.statusCode).toBe(404);
+    expect(res.json<ApiError>()).toEqual({ error: "session_not_found" });
+  });
+
+  it("answers a voice session with 400 not_a_text_session", async () => {
+    const server = await start({ config: { livekit: LIVEKIT } });
+    const res = await server.inject({ method: "POST", url: "/api/sessions", payload: { ...body, mode: "voice" } });
+    const id = res.json<CreateSessionResponse>().sessionId;
+    const o = await order(server, id, { method: "labs" });
+    expect(o.statusCode).toBe(400);
+    expect(o.json<ApiError>()).toEqual({ error: "not_a_text_session" });
+  });
+
+  it("answers a session that ended by its end trigger (still stored) with 409 session_ended", async () => {
+    const { deps, log } = testDeps();
+    app = await buildServer(deps);
+    const id = await createText(app);
+    await app.inject({ method: "POST", url: `/api/sessions/${id}/turns`, payload: { kind: "open" } });
+    await app.inject({ method: "POST", url: `/api/sessions/${id}/turns`, payload: { kind: "student", text: "Thank you, that's all." } });
+    const res = await order(app, id, { method: "labs" });
+    expect(res.statusCode).toBe(409);
+    expect(res.json<ApiError>()).toEqual({ error: "session_ended" });
+    expect(log.orders.get(id)).toBeUndefined();
   });
 });
 
@@ -262,6 +356,22 @@ describe("schemas", () => {
   it("parses open and student turns, trimming the text", () => {
     expect(parseTextTurn({ kind: "open" })).toEqual({ kind: "open" });
     expect(parseTextTurn({ kind: "student", text: "  Do you smoke?  ", extra: 1 })).toEqual({ kind: "student", text: "Do you smoke?" });
+  });
+
+  it("parses an order body for each method and strips unknown keys (#77)", () => {
+    for (const method of ["xray", "mri", "labs", "ecg"] as const) expect(parseOrder({ method, extra: 1 })).toEqual({ method });
+  });
+
+  it.each([
+    ["undefined", undefined],
+    ["null", null],
+    ["unknown method", { method: "ct" }],
+    ["upper-case method", { method: "ECG" }],
+    ["method not a string", { method: 1 }],
+  ])("rejects an order body with %s as 400 invalid_body (#77)", (_name, body) => {
+    const e = thrown(() => parseOrder(body));
+    expect(e.status).toBe(400);
+    expect(e.code).toBe("invalid_body");
   });
 
   it.each([

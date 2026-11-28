@@ -1,6 +1,7 @@
 /** Request body validation (zod). Unknown keys are stripped, so newer clients with extra fields still work. */
 import { z } from "zod";
-import type { CreateSessionRequest, PersonaId, TextTurnRequest } from "@vip/shared";
+import { DIAGNOSTIC_METHODS } from "@vip/shared";
+import type { CreateSessionRequest, OrderRequest, PersonaId, TextTurnRequest } from "@vip/shared";
 import { ApiHttpError } from "./errors.js";
 
 /** Longest student utterance accepted in one text turn (characters, after trimming). */
@@ -18,6 +19,8 @@ const TextTurnSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("open") }),
   z.object({ kind: z.literal("student"), text: z.string().trim().min(1).max(MAX_STUDENT_TEXT) }),
 ]);
+
+const OrderSchema = z.object({ method: z.enum(DIAGNOSTIC_METHODS) });
 
 /**
  * Validate a body against a schema.
@@ -54,4 +57,15 @@ export function parseCreateSession(body: unknown): CreateSessionRequest {
  */
 export function parseTextTurn(body: unknown): TextTurnRequest {
   return parseBody(TextTurnSchema, body);
+}
+
+/**
+ * Validate `POST /api/sessions/:id/order` (OD-10, #77): only a known `DiagnosticMethod` passes, so an unchecked string
+ * never reaches `lookupDiagnostic`.
+ * @param body Parsed request body.
+ * @returns `{ method }`.
+ * @throws ApiHttpError 400 `invalid_body` (missing body, unknown method).
+ */
+export function parseOrder(body: unknown): OrderRequest {
+  return parseBody(OrderSchema, body);
 }

@@ -3,7 +3,15 @@
  * a gated fake engine, SSE parsing and JWT decoding.
  */
 import { FileCaseRepository, findRepoRoot, loadEngineConfig } from "@vip/engine";
-import type { CreateTurnLogger, LlmClient, PatientEngine, PatientEngineFactory, TextTurnEvent, TurnLogLine } from "@vip/shared";
+import type {
+  CreateTurnLogger,
+  LlmClient,
+  OrderLogLine,
+  PatientEngine,
+  PatientEngineFactory,
+  TextTurnEvent,
+  TurnLogLine,
+} from "@vip/shared";
 import { fakeEngineFactory } from "@vip/shared/testing";
 import type { ServerConfig } from "../src/config.js";
 import type { ServerDeps } from "../src/server.js";
@@ -18,6 +26,8 @@ export const FIXED_NOW = 1_764_000_000_000;
 export class MemoryLogger {
   /** Lines written so far, keyed by session id. */
   readonly lines = new Map<string, TurnLogLine[]>();
+  /** Order lines written so far (#77), keyed by session id. */
+  readonly orders = new Map<string, OrderLogLine[]>();
   /** Session ids whose logger was closed. */
   readonly closed = new Set<string>();
 
@@ -27,6 +37,11 @@ export class MemoryLogger {
       const list = this.lines.get(sessionId) ?? [];
       list.push(line);
       this.lines.set(sessionId, list);
+    },
+    writeOrder: (line) => {
+      const list = this.orders.get(sessionId) ?? [];
+      list.push(line);
+      this.orders.set(sessionId, list);
     },
     close: async () => {
       this.closed.add(sessionId);

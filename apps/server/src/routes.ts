@@ -1,5 +1,6 @@
 /**
- * HTTP routes of the VIP API (T-CM5): health, cases, sessions (text + voice), text turns over SSE, session end.
+ * HTTP routes of the VIP API (T-CM5): health, cases, sessions (text + voice), text turns over SSE, diagnostic orders
+ * (#77), session end.
  * Error codes: see errors.ts.
  */
 import { randomUUID } from "node:crypto";
@@ -13,11 +14,12 @@ import type {
   EndSessionResponse,
   HealthResponse,
   MvpCaseFile,
+  OrderResponse,
   PatientEngine,
 } from "@vip/shared";
 import { speakerLabel } from "./config.js";
 import { ApiHttpError } from "./errors.js";
-import { parseCreateSession, parseTextTurn } from "./schemas.js";
+import { parseCreateSession, parseOrder, parseTextTurn } from "./schemas.js";
 import type { ServerDeps } from "./server.js";
 import type { SessionStore, TextSession } from "./sessions.js";
 import { runTextTurn } from "./textTurn.js";
@@ -212,6 +214,16 @@ export function registerRoutes(app: FastifyInstance, deps: ServerDeps, sessions:
       await turnDone;
     },
   );
+
+  // OD-10 (#77): a pure lookup that never touches the engine, so there is no turn_in_flight check; the result is also
+  // sent as `diagnostic_result` to a turn stream that is open at that moment.
+  app.post<{ Params: SessionParams }>("/api/sessions/:id/order", async (req): Promise<OrderResponse> => {
+    const body = parseOrder(req.body);
+    const s = textSession(sessions, req.params.id);
+    if (s.encounter.ended) throw new ApiHttpError(409, "session_ended");
+    sessions.touch(s.id);
+    return { result: s.encounter.order(body.method) };
+  });
 
   app.post<{ Params: SessionParams }>("/api/sessions/:id/end", async (req): Promise<EndSessionResponse> => {
     const s = textSession(sessions, req.params.id);

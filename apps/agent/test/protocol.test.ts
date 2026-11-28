@@ -21,6 +21,16 @@ describe("parseControlMessage", () => {
   it("parses the known messages", () => {
     expect(parseControlMessage('{"type":"end_session"}')).toEqual({ type: "end_session" });
     expect(parseControlMessage('{"type":"set_debug","debug":true}')).toEqual({ type: "set_debug", debug: true });
+    for (const method of ["xray", "mri", "labs", "ecg"])
+      expect(parseControlMessage(JSON.stringify({ type: "order", method }))).toEqual({ type: "order", method });
+  });
+
+  it("drops an order with an unknown or missing method, logging once each (#77)", () => {
+    const log = vi.fn();
+    expect(parseControlMessage('{"type":"order","method":"ct"}', log)).toBeUndefined();
+    expect(parseControlMessage('{"type":"order"}', log)).toBeUndefined();
+    expect(log).toHaveBeenCalledTimes(2);
+    expect(log.mock.calls[0]?.[0]).toMatch(/"order"/);
   });
 
   it("returns undefined for malformed JSON, logging once", () => {

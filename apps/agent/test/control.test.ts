@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { handleControlText, stopSessionOnEnd } from "../src/control.js";
+import { createEncounter, lookupDiagnostic } from "@vip/engine";
+import type { LlmClient, OrderLogLine, TurnLogger, VipStateEvent } from "@vip/shared";
+import { fakeEngineFactory } from "@vip/shared/testing";
+import { loadRepoCase } from "@vip/shared/testing/contract";
+import { forwardStateEvents, handleControlText, stopSessionOnEnd } from "../src/control.js";
 import { endReasonOfClose } from "../src/pipelines/cascade/index.js";
 
 describe("handleControlText", () => {
@@ -26,6 +30,54 @@ describe("handleControlText", () => {
     expect(handleControlText("not json", { control }, { log })).toBe(false);
     expect(control).not.toHaveBeenCalled();
     expect(log).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("vip.control order (#77)", () => {
+  it("forwards a valid order to encounter.control", () => {
+    const control = vi.fn();
+    expect(handleControlText('{"type":"order","method":"ecg"}', { control })).toBe(true);
+    expect(control).toHaveBeenCalledWith({ type: "order", method: "ecg" });
+  });
+
+  it('drops method "ct" with a log line, never reaching the encounter', () => {
+    const control = vi.fn();
+    const log = vi.fn();
+    expect(handleControlText('{"type":"order","method":"ct"}', { control }, { log })).toBe(false);
+    expect(control).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledOnce();
+  });
+
+  it("drops an order after the session ended with a log line", () => {
+    const control = vi.fn();
+    const log = vi.fn();
+    expect(handleControlText('{"type":"order","method":"labs"}', { control, ended: true }, { log })).toBe(false);
+    expect(control).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/order "labs" after the session ended/));
+  });
+
+  it("a real Encounter publishes the result as diagnostic_result on vip.state, in student mode", () => {
+    const caseFile = loadRepoCase("angina-stable-001");
+    const engine = fakeEngineFactory.create({
+      caseFile,
+      personaId: "P-downplayer",
+      llm: {} as LlmClient,
+      config: { speakerModel: "none" },
+      sessionId: "agent-order",
+    });
+    const orders: OrderLogLine[] = [];
+    const logger: TurnLogger = { write: () => undefined, writeOrder: (l) => orders.push(l), close: async () => undefined };
+    const encounter = createEncounter({ engine, caseFile, logger, mode: "voice", debug: false, allowDebug: false, models: { speaker: "template" } });
+    const published: VipStateEvent[] = [];
+    encounter.on(forwardStateEvents((e) => published.push(e)));
+    handleControlText('{"type":"order","method":"ecg"}', encounter);
+    expect(published).toEqual([{ type: "diagnostic_result", result: lookupDiagnostic(caseFile, "ecg") }]);
+    expect(orders.map((o) => [o.mode, o.method])).toEqual([["voice", "ecg"]]);
+    encounter.end("user");
+    const log = vi.fn();
+    expect(handleControlText('{"type":"order","method":"ecg"}', encounter, { log })).toBe(false);
+    expect(published.map((e) => e.type)).toEqual(["diagnostic_result", "session_ended"]);
+    expect(log).toHaveBeenCalledOnce();
   });
 });
 

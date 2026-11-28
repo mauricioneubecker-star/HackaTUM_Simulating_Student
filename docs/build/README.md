@@ -60,6 +60,7 @@ typed text ── lk.chat ──────────────────
                                                                                 Encounter: TurnLogLine → logs/<date>/<sessionId>.jsonl
   ◀── vip.state turn_debug (Encounter, only if debug && ALLOW_DEBUG) ────────
 End button ── vip.control {end_session} ───────────────────────────────────▶ encounter.control → vip.state session_ended (snapshot only if debug)
+Order button ── vip.control {order, method} (#77) ─────────────────────────▶ encounter.order → vip.state diagnostic_result (every mode) + order log line
 ```
 
 The engine is called **only in `llmNode`** (through the Encounter), never in `onUserTurnCompleted`: LiveKit 1.11's
@@ -83,6 +84,7 @@ apps/web ── POST /api/sessions {mode:"text"} ──▶ apps/server → Patie
          ── POST /api/sessions/:id/turns {kind:"open"|"student"} ──▶ encounter.open / turn
          ◀── SSE TextTurnEvent: state(patient_emotion) · patient_delta* · patient_done · state(turn_debug)? · [state(session_ended)]
              (server commits via encounter.commit with heardText = full clean text, or the sent prefix if the client aborted)
+         ── POST /api/sessions/:id/order {method} (#77) ──▶ encounter.order → 200 OrderResponse {result} (also allowed during a turn)
          ── POST /api/sessions/:id/end ──▶ encounter.control(end_session) → EndSessionResponse {snapshot?}   (snapshot only with debug)
 ```
 
