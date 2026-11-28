@@ -1,0 +1,315 @@
+/**
+ * Real PatientEngine (T-CM2 S1.4a): session state, SpeakerContext, Speaker stream, commit, autocommit, abort.
+ * Analyzer and policy are inline fakes (test/engine/fakes.ts); persona parts are T-CM3's real ones.
+ */
+import { describe, expect, it } from "vitest";
+import type { LlmStreamItem, PatientEngine, PatientReply, Speaker, SpeakerContext } from "@vip/shared";
+import { collectText, loadRepoCase } from "@vip/shared/testing/contract";
+import { defaultDeps } from "../../src/engine/deps.js";
+import { createEngineFactory, type EngineDepsOverrides } from "../../src/engine/factory.js";
+import { stubPersonaDeps, TemplateSpeaker } from "../../src/engine/stubs.js";
+import { fakeDirectorDeps, scriptedLlm } from "./fakes.js";
+
+const CASE = loadRepoCase("angina-stable-001");
+const NOOP = scriptedLlm([]);
+
+/**
+ * A speaker that records every context and delegates to the TemplateSpeaker.
+ * @param seen Receives each SpeakerContext.
+ * @returns The speaker factory record.
+ */
+function recordingSpeakers(seen: SpeakerContext[]): EngineDepsOverrides["speakers"] {
+  const template = new TemplateSpeaker();
+  const speaker: Speaker = {
+    stream(ctx, signal) {
+      seen.push(structuredClone(ctx));
+      return template.stream(ctx, signal);
+    },
+  };
+  return { ...defaultDeps().speakers, template: () => speaker };
+}
+
+/**
+ * Engine with fake analyzer/policy.
+ * @param extra Extra overrides.
+ * @param personaId Persona.
+ * @returns A fresh engine.
+ */
+function engineWith(extra: EngineDepsOverrides = {}, personaId: "P-downplayer" | "P-worrier" = "P-downplayer"): PatientEngine {
+  return createEngineFactory({ ...fakeDirectorDeps, ...extra }).create({
+    caseFile: CASE,
+    personaId,
+    llm: NOOP,
+    config: { speaker: "template", speakerModel: "none" },
+    sessionId: "t",
+  });
+}
+
+/**
+ * Stream to the end and commit as fully heard.
+ * @param e Engine.
+ * @param r Reply.
+ * @returns Clean text.
+ */
+async function hear(e: PatientEngine, r: PatientReply): Promise<string> {
+  const text = await collectText(r);
+  e.commit(r.replyId, { heardText: text, interrupted: false });
+  return text;
+}
+
+describe("PatientEngine (real, fake director)", () => {
+  it("opener: turn 0, opener text, spontaneous fact with marker, tts from the profile", async () => {
+    const e = engineWith();
+    const r = await e.open();
+    expect(r.turn).toBe(0);
+    expect(r.plan.releases.map((x) => x.id)).toEqual(["F-headache"]);
+    const text = await collectText(r);
+    expect(text).toContain("Morning.");
+    expect(text).not.toMatch(/[{}]/);
+    const done = await r.done;
+    expect(done.raw).toContain("{F-headache}");
+    expect(done.sentences.some((s) => s.refs.includes("F-headache"))).toBe(true);
+    expect(r.tts.voice).toBe(e.profile.voice.ttsVoice);
+    expect(r.tts.instructions.length).toBeGreaterThan(0);
+    e.commit(r.replyId, { heardText: text, interrupted: false });
+    expect(e.snapshot().facts["F-headache"]).toEqual({ stage: "full", spokenAtTurn: 0 });
+  });
+
+  it("SpeakerContext: personaId, stage on factsNow, factsSaid with heard wording, anchors, history without the utterance", async () => {
+    const seen: SpeakerContext[] = [];
+    const e = engineWith({ speakers: recordingSpeakers(seen) });
+    await hear(e, await e.open());
+    await hear(e, await e.respond("Do you smoke?"));
+    await hear(e, await e.respond("Do you drink?"));
+    const ctx = seen[2]!;
+    expect(ctx.personaId).toBe("P-downplayer");
+    expect(ctx.studentUtterance).toBe("Do you drink?");
+    expect(ctx.factsNow).toEqual([{ id: "F-alcohol", say: "Just a glass at the weekend.", stage: "untruth" }]);
+    expect(ctx.factsSaid).toContainEqual({ id: "F-smoking", say: "Now and then.", stage: "vague" });
+    expect(ctx.history.map((h) => h.text)).toEqual([
+      expect.stringContaining("Morning."),
+      "Do you smoke?",
+      "Now and then.",
+    ]);
+    expect(ctx.examplePhrases?.length).toBeGreaterThan(0);
+    expect(ctx.innerMonologue).toBeTruthy();
+    expect(ctx.negatives).toEqual(CASE.medical.pertinentNegatives);
+    expect(seen[0]!.isOpening).toBe(true);
+    expect(seen[0]!.opener).toBe(CASE.personas[0].opener);
+    expect(ctx.isOpening).toBe(false);
+  });
+
+  it("SpeakerContext never contains a truth, a diagnosis or an unreleased wording (serialise + search)", async () => {
+    const seen: SpeakerContext[] = [];
+    const e = engineWith({ speakers: recordingSpeakers(seen) });
+    await hear(e, await e.open());
+    for (const q of ["Do you smoke?", "Do you drink?", "Any fever?", "Have you travelled abroad?"])
+      await hear(e, await e.respond(q));
+    const json = JSON.stringify(seen);
+    for (const f of CASE.medical.facts) expect(json, f.id).not.toContain(f.truth);
+    for (const c of CASE.medical.conditions) expect(json, c.id).not.toContain(c.label);
+    const released = new Set(["F-headache", "F-smoking", "F-alcohol"]);
+    for (const f of CASE.medical.facts.filter((x) => !released.has(x.id))) expect(json, f.id).not.toContain(f.lay);
+    expect(json).not.toContain("Twenty a day"); // F-smoking full wording: only the vague one was released
+    expect(json).not.toContain("a bottle most evenings"); // F-alcohol truth wording behind the lie
+  });
+
+  it("interrupted mid-reply: the earlier sentence is heard, the cut one stays releasable", async () => {
+    const e = engineWith();
+    await hear(e, await e.open());
+    const r = await e.respond("Do you smoke, and does anything run in your family?");
+    expect(r.plan.releases.map((x) => x.id)).toEqual(["F-smoking", "F-family"]);
+    await collectText(r);
+    const res = e.commit(r.replyId, { heardText: "Now and then. My dad had a", interrupted: true });
+    expect(res.revealed).toEqual([{ id: "F-smoking", stage: "vague" }]);
+    expect(res.unheard).toEqual(["F-family"]);
+    expect(e.snapshot().facts["F-family"]?.stage).toBe("hidden");
+    const again = await e.respond("Anything in the family?");
+    expect(again.plan.releases.map((x) => x.id)).toEqual(["F-family"]);
+  });
+
+  it("voice approximation: a sentence counts as heard at ≥ 90 % coverage", async () => {
+    const e = engineWith();
+    await hear(e, await e.open());
+    const r = await e.respond("Does anything run in your family?");
+    await collectText(r);
+    const res = e.commit(r.replyId, { heardText: "My dad had a heart attack at six", interrupted: true });
+    expect(res.revealed.map((x) => x.id)).toEqual(["F-family"]);
+  });
+
+  it("respond without commit autocommits as fully heard and reports `autocommit`", async () => {
+    const e = engineWith();
+    await hear(e, await e.open());
+    const r1 = await e.respond("Do you smoke?");
+    await collectText(r1);
+    const r2 = await e.respond("Any allergies?");
+    expect(e.snapshot().facts["F-smoking"]?.stage).toBe("vague");
+    expect((await r2.done).events).toContain("autocommit");
+  });
+
+  it("abort: done.aborted, no stage change until commit, the text stream stops", async () => {
+    const e = engineWith();
+    await hear(e, await e.open());
+    const ac = new AbortController();
+    ac.abort();
+    const r = await e.respond("Does anything run in your family?", { signal: ac.signal });
+    expect(await collectText(r)).toBe("");
+    expect((await r.done).aborted).toBe(true);
+    expect(e.snapshot().facts["F-family"]?.stage).toBe("hidden");
+    const res = e.commit(r.replyId, { heardText: "", interrupted: true });
+    expect(res.unheard).toEqual(["F-family"]);
+  });
+
+  it("missing_ref / unexpected_ref from a Speaker that forgets or invents markers", async () => {
+    const speaker: Speaker = {
+      async *stream(): AsyncIterable<LlmStreamItem> {
+        yield { type: "delta", text: "My dad, yes. {F-pain}" };
+      },
+    };
+    const e = engineWith({ speakers: { ...defaultDeps().speakers, template: () => speaker } });
+    await hear(e, await e.open());
+    const r = await e.respond("Does anything run in your family?");
+    const text = await collectText(r);
+    const res = e.commit(r.replyId, { heardText: text, interrupted: false });
+    expect(res.revealed.map((x) => x.id)).toEqual(["F-family"]);
+    expect(res.events).toEqual(["missing_ref:F-family", "unexpected_ref:F-pain"]);
+    expect(e.snapshot().facts["F-pain"]?.stage).toBe("hidden");
+  });
+
+  it("commit of an unknown replyId is a no-op; a second commit of the same reply too", async () => {
+    const e = engineWith();
+    const r = await e.open();
+    await hear(e, r);
+    expect(e.commit(r.replyId, { heardText: "x", interrupted: false })).toEqual({ revealed: [], iceRevealed: [], unheard: [] });
+    expect(e.commit("nope", { heardText: "x", interrupted: false })).toEqual({ revealed: [], iceRevealed: [], unheard: [] });
+  });
+
+  it("history holds what was heard; ICE releases advance on commit; end trigger ends after commit", async () => {
+    const e = engineWith();
+    await hear(e, await e.open());
+    const r = await e.respond("Thank you, that's all.");
+    expect(r.plan.end?.exitLine).toBe(CASE.personas[0].endTriggers[0]!.exitLine);
+    expect(e.snapshot().ended).toBe(false);
+    expect(await hear(e, r)).toContain("I'll tell Petra.");
+    expect(e.snapshot().ended).toBe(true);
+  });
+
+  it("records addressedTurns after planning (the policy sees earlier turns only)", async () => {
+    const seen: number[][] = [];
+    const base = fakeDirectorDeps.policy;
+    const e = engineWith({
+      policy: (c, p, prof) => {
+        const inner = base(c, p, prof);
+        return {
+          plan(state, analysis, rapport) {
+            seen.push([...state.facts["F-smoking"]!.addressedTurns]);
+            return inner.plan(state, analysis, rapport);
+          },
+        };
+      },
+    });
+    await hear(e, await e.open());
+    await hear(e, await e.respond("Do you smoke?"));
+    await hear(e, await e.respond("How many a day?"));
+    expect(seen).toEqual([[], [], [1]]);
+  });
+
+  it("uses the policy's own addressedFacts when it has one", async () => {
+    const base = fakeDirectorDeps.policy;
+    const seen: number[][] = [];
+    const e = engineWith({
+      policy: (c, p, prof) => {
+        const inner = base(c, p, prof);
+        return Object.assign(
+          {
+            plan: (s: Parameters<typeof inner.plan>[0], a: Parameters<typeof inner.plan>[1], r: number) => {
+              seen.push([...s.facts["F-work"]!.addressedTurns]);
+              return inner.plan(s, a, r);
+            },
+          },
+          { addressedFacts: () => ["F-work" as const] },
+        );
+      },
+    });
+    await hear(e, await e.open());
+    await hear(e, await e.respond("Hello."));
+    await hear(e, await e.respond("Hello again."));
+    expect(seen).toEqual([[], [], [1]]);
+  });
+});
+
+describe("LLM speaker seam", () => {
+  it("an inline fake LlmClient through the real LlmSpeaker: markup split across deltas, clean text, refs", async () => {
+    const e = createEngineFactory(fakeDirectorDeps).create({
+      caseFile: CASE,
+      personaId: "P-downplayer",
+      llm: scriptedLlm(["[sighs] Now and", " then. {F-smo", "king} Why?"]),
+      config: { speaker: "llm", speakerModel: "test" },
+      sessionId: "llm",
+    });
+    await hear(e, await e.open());
+    const r = await e.respond("Do you smoke?");
+    expect(await collectText(r)).toBe("Now and then. Why?");
+    const done = await r.done;
+    expect(done.usage.inputTokens).toBe(10);
+    expect(done.timings.speakerFirstTokenMs).toBeGreaterThanOrEqual(0);
+    e.commit(r.replyId, { heardText: "Now and then. Why?", interrupted: false });
+    expect(e.snapshot().facts["F-smoking"]?.stage).toBe("vague");
+  });
+
+  it("an unwired llm speaker fails loudly: text throws, done resolves aborted with `speaker_error`", async () => {
+    const e = createEngineFactory({
+      ...fakeDirectorDeps,
+      speakers: { ...defaultDeps().speakers, llm: stubPersonaDeps().speakers.llm },
+    }).create({ caseFile: CASE, personaId: "P-downplayer", llm: NOOP, config: { speaker: "llm", speakerModel: "x" } });
+    const r = await e.open();
+    await expect(collectText(r)).rejects.toThrow(/LlmSpeaker not wired/);
+    const done = await r.done;
+    expect(done.aborted).toBe(true);
+    expect(done.events).toContain("speaker_error");
+  });
+});
+
+describe("TemplateSpeaker", () => {
+  const base: SpeakerContext = {
+    person: CASE.personas[0].person,
+    styleRules: [],
+    rules: { do: [], never: [] },
+    maxSentences: 2,
+    allowedTags: [],
+    mood: "",
+    affect: { label: "calm", intensity: 0.2 },
+    rapport: 0.5,
+    isOpening: false,
+    history: [],
+    factsNow: [],
+    factsSaid: [],
+    iceNow: [],
+    iceSaid: [],
+    negatives: [],
+    deflections: [],
+  };
+
+  it("says exactly the released wording with markers, in order, exit line last", () => {
+    expect(
+      TemplateSpeaker.compose({
+        ...base,
+        isOpening: true,
+        opener: "Morning",
+        factsNow: [{ id: "F-a", say: "It hurts." }],
+        iceNow: [{ id: "I-x", text: "worried" }],
+        end: { exitLine: "Bye now." },
+      }),
+    ).toBe("Morning. It hurts. {F-a} worried. {I-x} Bye now.");
+  });
+
+  it("deflections and the empty turn", () => {
+    expect(TemplateSpeaker.compose({ ...base, deflections: [{ topic: "travel", reason: "not_in_case" }] })).toBe(
+      "Not that I've noticed.",
+    );
+    expect(TemplateSpeaker.compose({ ...base, deflections: [{ topic: "alcohol", reason: "rapport_too_low" }] })).toBe(
+      "I'd rather not say.",
+    );
+    expect(TemplateSpeaker.compose(base)).toBe("Mm.");
+  });
+});

@@ -1,0 +1,252 @@
+/**
+ * Director step of one student turn (T-CM2 S1.4a + S1.4d, brief §4.4 steps 2–3; CONTRACTS §5 0.1.5 / 0.1.6).
+ *
+ * - `rules`: RuleAnalyzer → AffectModel.onStudentTurn → DisclosurePolicy.plan → AffectModel.onReleases.
+ * - `llm` (brain present): the brain runs within `brainTimeoutMs`, in parallel with the RuleAnalyzer; its decision
+ *   goes through the two-phase BrainGuard (analysis → affect → plan). Timeout, abort, rejection or a throwing guard
+ *   → the rule path for this turn, events `brain_fallback` + `brain_error:<code>`, `director.source = "fallback"`.
+ *
+ * Timings (ms; marks are relative to `t0` = the moment `respond()` was called): `brainEnd` = the Director's reading
+ * of the turn is ready (rules: analyzer done; llm: decision or fallback analysis), `guardEnd` = plan ready.
+ */
+import type {
+  AffectModel,
+  AffectSnapshot,
+  AnalyzerContext,
+  BrainDecision,
+  BrainInput,
+  DisclosurePolicy,
+  LlmDirector,
+  MvpCaseFile,
+  PersonaId,
+  SessionState,
+  SpeakerContext,
+  TurnAnalysis,
+  TurnLogLine,
+  TurnPlan,
+  TurnAnalyzer,
+} from "@vip/shared";
+import { recentHistory } from "./context.js";
+import type { BrainGuard } from "./types.js";
+
+/** Parts the Director step needs for one session. */
+export interface DirectorParts {
+  analyzer: TurnAnalyzer;
+  policy: DisclosurePolicy;
+  affect: AffectModel;
+  /** Present only when `config.director === "llm"` and `deps.brain` exists. */
+  brain?: { director: LlmDirector; guard: BrainGuard; timeoutMs: number };
+  /** True when `config.director === "llm"` but no brain is wired (every turn falls back, visibly). */
+  brainMissing?: boolean;
+  now: () => number;
+}
+
+/** One student turn as the Director sees it. */
+export interface DirectorTurn {
+  /** State with `turn` already incremented and the student line pushed. */
+  state: Readonly<SessionState>;
+  utterance: string;
+  analyzerContext: AnalyzerContext;
+  caseFile: MvpCaseFile;
+  personaId: PersonaId;
+  studentInterrupted: boolean;
+  historyTurns: number;
+  signal?: AbortSignal;
+  /** `now()` when respond() was called. */
+  t0: number;
+}
+
+/** Result of the Director step. */
+export interface DirectorResult {
+  plan: TurnPlan;
+  direction?: SpeakerContext["direction"];
+  events: string[];
+  director?: TurnLogLine["director"];
+  timings: {
+    analyzeMs: number;
+    planMs: number;
+    brainMs: number;
+    guardMs: number;
+    marks: { brainEnd: number; guardEnd: number };
+  };
+}
+
+/** Rejection used when the engine's own brain timer fires or the turn is aborted. */
+class BrainStop extends Error {
+  /** @param code `timeout` or `aborted`. */
+  constructor(readonly code: "timeout" | "aborted") {
+    super(`brain ${code}`);
+  }
+}
+
+/**
+ * Event code of a brain failure: `timeout` / `aborted` (engine), the `code` of T-CM11's BrainError, else `llm_error`.
+ * @param err Rejection reason.
+ * @returns Code for `brain_error:<code>`.
+ */
+export function brainErrorCode(err: unknown): string {
+  if (err instanceof BrainStop) return err.code;
+  const code = (err as { code?: unknown } | null)?.code;
+  return typeof code === "string" && code ? code : "llm_error";
+}
+
+/**
+ * Run the brain within the timeout. Never leaves an unhandled rejection behind, even if `decide` settles late.
+ * @param brain The brain.
+ * @param input Brain input.
+ * @param timeoutMs Hard budget.
+ * @param outer Turn signal (student keeps talking / cancel).
+ * @returns The decision; rejects with BrainStop or the brain's error.
+ */
+async function decideWithin(
+  brain: LlmDirector,
+  input: BrainInput,
+  timeoutMs: number,
+  outer?: AbortSignal,
+): Promise<BrainDecision> {
+  const ac = new AbortController();
+  let stop: BrainStop | undefined;
+  let rejectStop!: (e: BrainStop) => void;
+  const stopped = new Promise<never>((_, reject) => (rejectStop = reject));
+  const halt = (code: "timeout" | "aborted"): void => {
+    if (stop) return;
+    stop = new BrainStop(code);
+    ac.abort(stop);
+    rejectStop(stop);
+  };
+  const onOuter = (): void => halt("aborted");
+  if (outer?.aborted) halt("aborted");
+  outer?.addEventListener("abort", onOuter, { once: true });
+  const timer = setTimeout(() => halt("timeout"), timeoutMs);
+  try {
+    const pending = Promise.resolve().then(() => brain.decide(input, ac.signal));
+    pending.catch(() => undefined); // a late rejection after the timeout must not surface as unhandled
+    return await Promise.race([pending, stopped]);
+  } finally {
+    clearTimeout(timer);
+    outer?.removeEventListener("abort", onOuter);
+  }
+}
+
+/**
+ * The rule Director's plan for an analysis: affect before, policy, affect after.
+ * @param parts Policy and affect model.
+ * @param turn The turn.
+ * @param analysis Analysis to plan from.
+ * @returns Full plan (rapport/affect after both affect steps).
+ */
+function rulePlan(parts: DirectorParts, turn: DirectorTurn, analysis: TurnAnalysis): TurnPlan {
+  const prev: AffectSnapshot = { rapport: turn.state.rapport, affect: turn.state.affect };
+  const before = parts.affect.onStudentTurn(prev, analysis, {
+    turn: turn.state.turn,
+    studentInterrupted: turn.studentInterrupted,
+  });
+  const planned = parts.policy.plan(turn.state, analysis, before.rapport);
+  const after = parts.affect.onReleases(before, planned.releases, planned.iceReleases);
+  return { ...planned, rapport: after.rapport, affect: after.affect };
+}
+
+/**
+ * Run the Director for one student turn.
+ * @param parts Analyzer, policy, affect, optional brain + guard, clock.
+ * @param turn State, utterance, analyzer context, case, flags, signal, t0.
+ * @returns Plan, guarded direction, events, `director` log block and timings.
+ */
+export async function runDirector(parts: DirectorParts, turn: DirectorTurn): Promise<DirectorResult> {
+  const { now } = parts;
+  const tA0 = now();
+  let analyzeMs = 0;
+  const ruleAnalysis = parts.analyzer.analyze(turn.utterance, turn.analyzerContext, turn.signal).then((a) => {
+    analyzeMs = now() - tA0;
+    return a;
+  });
+  ruleAnalysis.catch(() => undefined); // awaited below; this only stops an early rejection counting as unhandled
+
+  if (!parts.brain) {
+    const analysis = await ruleAnalysis;
+    const tBrainEnd = now();
+    const plan = rulePlan(parts, turn, analysis);
+    const tGuardEnd = now();
+    return {
+      plan,
+      events: parts.brainMissing ? ["brain_fallback", "brain_error:no_brain"] : [],
+      ...(parts.brainMissing ? { director: { source: "fallback" as const } } : {}),
+      timings: {
+        analyzeMs,
+        planMs: tGuardEnd - tBrainEnd,
+        brainMs: tBrainEnd - tA0,
+        guardMs: tGuardEnd - tBrainEnd,
+        marks: { brainEnd: tBrainEnd - turn.t0, guardEnd: tGuardEnd - turn.t0 },
+      },
+    };
+  }
+
+  const { director, guard, timeoutMs } = parts.brain;
+  const input: BrainInput = {
+    caseFile: turn.caseFile,
+    personaId: turn.personaId,
+    state: structuredClone(turn.state) as SessionState,
+    history: recentHistory(turn.state.history, turn.state.turn, turn.historyTurns),
+    utterance: turn.utterance,
+    turn: turn.state.turn,
+  };
+  const events: string[] = [];
+  let failure: unknown;
+  let decision: BrainDecision | undefined;
+  try {
+    decision = await decideWithin(director, input, timeoutMs, turn.signal);
+  } catch (err) {
+    failure = err;
+  }
+
+  if (decision) {
+    try {
+      const rules = await ruleAnalysis;
+      const tBrainEnd = now();
+      const phase1 = guard.analysis({ decision, ruleAnalysis: rules, utterance: turn.utterance, state: turn.state });
+      const prev: AffectSnapshot = { rapport: turn.state.rapport, affect: turn.state.affect };
+      const before = parts.affect.onStudentTurn(prev, phase1.analysis, {
+        turn: turn.state.turn,
+        studentInterrupted: turn.studentInterrupted,
+      });
+      const phase2 = guard.plan({ decision, analysis: phase1.analysis, state: turn.state, rapport: before.rapport });
+      const after = parts.affect.onReleases(before, phase2.plan.releases, phase2.plan.iceReleases);
+      const tGuardEnd = now();
+      const appraisal = phase1.analysis.appraisal?.deltas;
+      return {
+        plan: { ...phase2.plan, rapport: after.rapport, affect: after.affect },
+        ...(phase2.direction ? { direction: phase2.direction } : {}),
+        events: [...phase1.events, ...phase2.events],
+        director: { source: "llm", ...(appraisal && Object.keys(appraisal).length ? { appraisal: { ...appraisal } } : {}) },
+        timings: {
+          analyzeMs,
+          planMs: tGuardEnd - tBrainEnd,
+          brainMs: tBrainEnd - tA0,
+          guardMs: tGuardEnd - tBrainEnd,
+          marks: { brainEnd: tBrainEnd - turn.t0, guardEnd: tGuardEnd - turn.t0 },
+        },
+      };
+    } catch (err) {
+      // A throwing guard is a bug, not a reason to lose the student's turn: fall back, visibly.
+      failure = Object.assign(new Error(String(err)), { code: "guard" });
+    }
+  }
+
+  events.push("brain_fallback", `brain_error:${brainErrorCode(failure)}`);
+  const analysis = await ruleAnalysis;
+  const tBrainEnd = now();
+  const plan = rulePlan(parts, turn, analysis);
+  const tGuardEnd = now();
+  return {
+    plan,
+    events,
+    director: { source: "fallback" },
+    timings: {
+      analyzeMs,
+      planMs: tGuardEnd - tBrainEnd,
+      brainMs: tBrainEnd - tA0,
+      guardMs: tGuardEnd - tBrainEnd,
+      marks: { brainEnd: tBrainEnd - turn.t0, guardEnd: tGuardEnd - turn.t0 },
+    },
+  };
+}
