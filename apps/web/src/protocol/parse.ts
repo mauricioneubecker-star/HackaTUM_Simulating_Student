@@ -122,6 +122,22 @@ function isTurnDebug(value: Json): boolean {
 }
 
 /**
+ * Check the shape of a `case_debug` payload (§2 0.3.7): the fields the tutor panel reads.
+ * @param value The event's `case`.
+ * @returns True if persona is an object and facts / ice / pertinentNegatives are arrays.
+ */
+function isCaseDebug(value: unknown): boolean {
+  return (
+    isObject(value) &&
+    isObject(value.persona) &&
+    typeof value.doorNote === "string" &&
+    Array.isArray(value.facts) &&
+    Array.isArray(value.ice) &&
+    Array.isArray(value.pertinentNegatives)
+  );
+}
+
+/**
  * Check one point of a `patient_body` event.
  * @param value One entry of `points`.
  * @returns True if the region is known and `felt` is an array of strings.
@@ -184,6 +200,8 @@ export function toStateEvent(value: unknown, warn: WarnFn = defaultWarn): VipSta
     }
     case "turn_debug":
       return isTurnDebug(value) ? (value as VipStateEvent) : invalid();
+    case "case_debug":
+      return isCaseDebug(value.case) ? (value as VipStateEvent) : invalid();
     case "patient_body":
       return toBodyEvent(value, warn);
     case "session_ended":

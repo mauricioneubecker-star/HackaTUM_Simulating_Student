@@ -10,6 +10,7 @@
  */
 import type {
   BodyPoint,
+  CaseDebug,
   CaseSummary,
   EmotionLabel,
   HealthResponse,
@@ -98,6 +99,8 @@ export interface State {
   emotion: { label: EmotionLabel; intensity: number } | null;
   /** Raw `turn_debug` events; filled only when `session.debug`. */
   debugEvents: TurnDebugEvent[];
+  /** The tutor case file (`case_debug`, CONTRACTS §2 0.3.7); stored only when `session.debug`. */
+  caseDebug: CaseDebug | null;
   /** Latest `patient_body` list (where the patient said it hurts): the only input of the body figure's points. */
   bodyPoints: BodyPoint[];
   endReason: EndReason | null;
@@ -156,6 +159,7 @@ const NO_ENCOUNTER = {
   transcript: [],
   emotion: null,
   debugEvents: [],
+  caseDebug: null,
   bodyPoints: [],
   endReason: null,
   notice: null,
@@ -178,6 +182,7 @@ export function createInitialState(debugPref: boolean): State {
     pipelinePref: null,
     transcript: [],
     debugEvents: [],
+    caseDebug: null,
     bodyPoints: [],
   };
 }
@@ -318,6 +323,8 @@ function applyStateEvent(state: State, event: VipStateEvent): State {
       return { ...state, emotion: { label: event.emotion, intensity: event.intensity } };
     case "turn_debug":
       return state.session?.debug ? { ...state, debugEvents: [...state.debugEvents, event] } : state;
+    case "case_debug":
+      return state.session?.debug ? { ...state, caseDebug: event.case } : state;
     case "patient_body":
       return { ...state, bodyPoints: event.points };
     case "session_ended":

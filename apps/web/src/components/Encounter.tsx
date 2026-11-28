@@ -10,6 +10,7 @@ import { canSend, isPatientSpeaking, revealedSoFar, type State } from "../state/
 import { BodyView, markersFromPoints } from "./BodyView.js";
 import { CallBar } from "./CallBar.js";
 import { Composer } from "./Composer.js";
+import { CaseFilePanelLazy } from "./CaseFilePanelLazy.js";
 import { DebugPanel } from "./DebugPanel.js";
 import { UntruthBadges } from "./UntruthBadges.js";
 import { DoorNote } from "./DoorNote.js";
@@ -80,6 +81,7 @@ export function Encounter({ state, onSend, onEnd, onToggleMic, onUseText, room }
               {voice && <p className="tutor-pipeline">Voice pipeline: {pipelineLabel(session.pipeline)}</p>}
               <RevealedList items={revealed} />
               <UntruthBadges events={state.debugEvents} />
+              <CaseFilePanelLazy caseDebug={state.caseDebug} events={state.debugEvents} />
               <DebugPanel events={state.debugEvents} />
             </div>
           )}

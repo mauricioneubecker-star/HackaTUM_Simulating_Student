@@ -1151,3 +1151,13 @@
   color: var(--c-ink);
   font: inherit;
 }
+
+/* T-CM38 (#67): tutor case file panel */
+.casefile__body { margin-top: 8px; display: grid; gap: 4px; }
+.casefile__title { margin: 8px 0 2px; font-size: var(--text-sm); color: var(--c-tutor-ink); }
+.casefile__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.casefile__item { padding: 8px; border-radius: 8px; background: var(--c-panel); }
+.casefile__head { margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.casefile__line { margin: 0; font-size: var(--text-sm); color: var(--c-ink-2, inherit); overflow-wrap: anywhere; }
+.casefile__label { font-weight: var(--weight-semibold); color: var(--c-ink-3); }
+.casefile__plain { margin: 0; padding-left: 18px; font-size: var(--text-sm); }

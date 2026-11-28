@@ -8,16 +8,24 @@
  * - the word `truth` on its own ("untruth" is a UI word and passes),
  * - the persona style marker `stoic_minimiser`, and OpenAI-style keys (`sk-…`).
  *
+ * - T-CM38 (#67): the tutor case file panel reads each fact's clinical text, so the word `truth` is tolerated in its own
+ *   lazy chunk `CaseFilePanel-*.js` only (never in the main bundle); ids and truth texts stay forbidden everywhere.
+ * - `checkStudentInjection()`: a student-mode session must drop an injected `case_debug` event.
+ *
  * Usage: tsx scripts/leakcheck.ts [distDir] [casesDir]  (defaults: dist, ../../cases)
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { CaseDebug } from "@vip/shared";
+import { createInitialState, sessionReducer, type State } from "../src/state/session.js";
 
 /** One forbidden pattern and what it guards. */
 export interface LeakPattern {
   label: string;
   re: RegExp;
+  /** Files whose path matches are not checked against this pattern. */
+  exceptFiles?: RegExp;
 }
 
 /** One hit in one file. */
@@ -29,7 +37,7 @@ export interface LeakHit {
 
 /** Fixed patterns, independent of the case files. */
 export const FIXED_PATTERNS: readonly LeakPattern[] = [
-  { label: "word truth", re: /\btruth\b/i },
+  { label: "word truth", re: /\btruth\b/i, exceptFiles: /(^|[\\/])CaseFilePanel-[^\\/]*\.js$/ },
   { label: "persona style", re: /stoic_minimiser/ },
   { label: "API key", re: /sk-[A-Za-z0-9_-]{20,}/ },
 ];
@@ -90,6 +98,7 @@ export function scan(files: Iterable<[string, string]>, patterns: readonly LeakP
   const hits: LeakHit[] = [];
   for (const [file, text] of files) {
     for (const p of patterns) {
+      if (p.exceptFiles?.test(file)) continue;
       const m = p.re.exec(text);
       if (m) hits.push({ file, label: p.label, match: m[0].slice(0, 80) });
     }
@@ -133,11 +142,36 @@ export function checkBundle(distDir: string, casesDir: string): LeakHit[] {
   return scan(files, loadPatterns(casesDir));
 }
 
+/**
+ * Inject a `case_debug` event into a student-mode (debug off) active session and report whether it was stored.
+ * @returns True if the reducer stored it (a leak), false if it was dropped.
+ */
+export function checkStudentInjection(): boolean {
+  const empty: CaseDebug = {
+    caseId: "c",
+    doorNote: "",
+    chiefComplaint: "",
+    persona: { personaId: "P-x", name: "n", age: 1, sex: "female", biography: "", style: "", verbosity: "", disclosurePolicy: "", rapportStart: 0, opener: "", mood: "" },
+    facts: [],
+    ice: [],
+    pertinentNegatives: [],
+  };
+  const base = createInitialState(false);
+  const student: State = {
+    ...base,
+    phase: "active",
+    session: { sessionId: "s", caseId: "c", personaId: "P-x", personaName: "n", doorNote: "", setting: "GP", mode: "text", debug: false },
+  };
+  const next = sessionReducer(student, { type: "turn_event", event: { type: "state", event: { type: "case_debug", case: empty } } });
+  return next.caseDebug !== null;
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const here = fileURLToPath(new URL(".", import.meta.url));
   const distDir = resolve(process.argv[2] ?? join(here, "..", "dist"));
   const casesDir = resolve(process.argv[3] ?? join(here, "..", "..", "..", "cases"));
   const hits = checkBundle(distDir, casesDir);
+  if (checkStudentInjection()) hits.push({ file: "state/session.ts", label: "case_debug stored in student mode", match: "case_debug" });
   for (const h of hits) console.error(`${h.file}: ${h.label}: ${h.match}`);
   if (hits.length) {
     console.error(`leakcheck: FAILED (${hits.length} hit${hits.length === 1 ? "" : "s"})`);

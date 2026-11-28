@@ -6,7 +6,7 @@ import {
   FIXTURE_TEXT_STUDENT_TURN,
   FIXTURE_VOICE_TURN,
 } from "@vip/shared/testing";
-import type { HealthResponse, TextTurnEvent } from "@vip/shared";
+import type { CaseDebug, HealthResponse, TextTurnEvent } from "@vip/shared";
 import {
   canSend,
   createInitialState,
@@ -200,6 +200,15 @@ describe("sessionReducer (text encounter)", () => {
     expect(state.debugEvents).toEqual([]);
     expect(JSON.stringify(state)).not.toContain("F-smoking");
     expect(state.transcript.at(-1)).toMatchObject({ role: "patient", text: "Now and then.", final: true });
+  });
+
+  it("T-CM38: stores case_debug in tutor mode and drops it in student mode", () => {
+    const caseDebug: CaseDebug = { caseId: "c", doorNote: "d", chiefComplaint: "cc", persona: {} as CaseDebug["persona"], facts: [], ice: [], pertinentNegatives: [] };
+    const inject = { type: "turn_event", event: { type: "state", event: { type: "case_debug", case: caseDebug } } } as const;
+    expect(sessionReducer(opened(true), inject).caseDebug).toEqual(caseDebug);
+    const student = sessionReducer(opened(false), inject);
+    expect(student.caseDebug).toBeNull();
+    expect(JSON.stringify(student)).not.toContain("case_debug");
   });
 
   it("keeps turn_debug in tutor mode", () => {

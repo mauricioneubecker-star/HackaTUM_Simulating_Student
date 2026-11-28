@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { casePatterns, checkBundle, FIXED_PATTERNS, loadPatterns, scan } from "../scripts/leakcheck.js";
+import { casePatterns, checkBundle, checkStudentInjection, FIXED_PATTERNS, loadPatterns, scan } from "../scripts/leakcheck.js";
 
 const CASES_DIR = fileURLToPath(new URL("../../../cases", import.meta.url));
 const CASE = {
@@ -65,5 +65,18 @@ describe("checkBundle", () => {
     expect(checkBundle(dir, CASES_DIR)).toEqual([]);
     writeFileSync(join(dir, "leak.js"), "const f = 'F-alcohol';");
     expect(checkBundle(dir, CASES_DIR).map((h) => h.label)).toEqual(["case id F-alcohol"]);
+  });
+});
+
+describe("T-CM38 (#67): case file panel", () => {
+  it("tolerates the word truth only in the CaseFilePanel chunk", () => {
+    const text = "fact.truth";
+    const hits = (file: string) => scan([[file, text]], patterns).map((h) => h.label);
+    expect(hits("dist/assets/CaseFilePanel-abc123.js")).toEqual([]);
+    expect(hits("dist/assets/index-abc123.js")).toEqual(["word truth"]);
+  });
+
+  it("a student-mode injection of case_debug is dropped", () => {
+    expect(checkStudentInjection()).toBe(false);
   });
 });
