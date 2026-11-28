@@ -1,18 +1,18 @@
 # Status — clemens
 
 - **Initials:** CM
-- **Last updated:** 2026-11-28 16:58
-- **MESSAGES read up to:** 2026-11-28 16:58
+- **Last updated:** 2026-11-28 17:09
+- **MESSAGES read up to:** 2026-11-28 17:09
 
 Only this person's Claude edits this file (`CLAUDE.md` §2).
 
 ## Now working on
 
 Stage 1 only (D-CM34); stop and assess when Stage 1 is done (D-CM35).
-- **#4 S1.8 (web, taken over from LM at 16:51):** End handshake over `vip.control`, typed input on `lk.chat`, dev replay source, tutor latency bars. A subagent works on branch `t-cm5-s18` (worktree `cm-s18`, uncommitted work so far). It stopped at the 5-hour usage limit and resumes at 17:10.
-- **#67 (tutor case-file view, taken over from LM):** the data-shape design for the contract OK is pending (the subagent was stopped by the same limit).
 - **#80 (T-CM42):** `DIRECTOR=llm` stays the default (human's call). Fix: rapport clamp, rule floor for teaching points (Linda's caught lie / I-concern), schema error logging, `DEFAULT_BRAIN_TIMEOUT_MS` 2500. The acceptance re-run (about $0.48) needs the human's yes.
 - **Done today (since 15:31):**
+  - #4 S1.8 (End handshake, typed input in voice, dev replay, latency bars), on main 362dc46
+  - #67 tutor case file panel (`case_debug`, §2 0.3.7), on main 9117af8, closed
   - #64 (repetition; reopened for the tics)
   - #71 (brain illegal stages: illegal_step 37 → 1)
   - #72 (automatic spend logging)
@@ -23,8 +23,8 @@ Stage 1 only (D-CM34); stop and assess when Stage 1 is done (D-CM35).
 
 ## Next steps
 
-1. 17:10: resume S1.8 and the #67 design, start #80.
-2. Merge each after review plus a green check; post the #67 shape for the contract OK; re-run the llm text set after #80 (human's yes).
+1. #80: review and merge (subagent working on `t-cm42-brain-floor`), then the llm text re-run (human's yes).
+2. Restart the live demo on the latest main.
 3. #64 tics, then "Stage 1 done" in MESSAGES (D-CM35).
 
 ## Blockers / needs from others
