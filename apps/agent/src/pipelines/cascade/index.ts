@@ -8,6 +8,7 @@ import { makeTurnDetector, timingToTurnHandling } from "../../turnHandling.js";
 import { usageMetricsHandler } from "../../usageMetrics.js";
 import { handleSessionError } from "../sessionErrors.js";
 import type { PipelineContext, VoicePipelineImpl } from "../types.js";
+import { FILLER_INSTRUCTIONS, FillerBank, fillerPhrases, fillersEnabled } from "./fillers.js";
 import { PatientAgent } from "./PatientAgent.js";
 
 export { PatientAgent } from "./PatientAgent.js";
@@ -76,8 +77,11 @@ export const cascadePipeline: VoicePipelineImpl = {
   async start(ctx: PipelineContext): Promise<voice.AgentSession> {
     const { profile, providers, env } = ctx;
     const recordUsage = ctx.voiceModels ? usageMetricsHandler(ctx.usage, ctx.voiceModels) : undefined;
+    // #85: thinking sounds in the persona's voice, synthesised once after the session started (REACTION_FILLERS=off).
+    const fillers = fillersEnabled(env) ? new FillerBank(fillerPhrases(profile.style), { log: (l) => console.warn(`[vip] ${l}`) }) : undefined;
     const agent = new PatientAgent({
       encounter: ctx.encounter,
+      ...(fillers ? { fillers } : {}),
       profile,
       tts: providers.tts,
       perSentenceTts: env.TTS_PER_SENTENCE?.trim() === "1", // #75 step 4, off until the listen check
@@ -124,6 +128,16 @@ export const cascadePipeline: VoicePipelineImpl = {
         ctx.encounter.end("error");
       },
     });
+    // #85: synthesise the thinking sounds once, in the background (a few characters of TTS; usage logged like replies).
+    // Skipped with the avatar (the agent plays none then). Until they are ready, turns simply get no sound.
+    if (fillers && !avatar.active) {
+      const fillerTts = providers.tts.forReply(
+        { tts: { voice: v.ttsVoice, instructions: `${v.baseInstructions} ${FILLER_INSTRUCTIONS}`, speed: v.speed } },
+        v,
+      );
+      fillerTts.on("metrics_collected", (m) => recordUsage?.(m));
+      void fillers.prepare(fillerTts);
+    }
     return session;
   },
 };
