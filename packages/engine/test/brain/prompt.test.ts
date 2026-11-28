@@ -421,13 +421,16 @@ describe("buildBrainMessages: tail", () => {
   });
 
   /** #71 (T-CM40), #91 R1: the brain sees each open fact's one legal next stage and the told items. */
-  it("#91 R1: lists releasable facts with their next stage and the already-told items, only in the tail", () => {
+  it("#91 R1: lists not-yet-told facts with their next stage if asked and the already-told items, only in the tail", () => {
     const input = downplayerTurn4();
     const { prefix, tail } = split(buildBrainMessages(input));
     const [releasable = "", told = ""] = disclosureLines(input);
     expect(tail).toContain(releasable);
     expect(tail).toContain(told);
-    expect(prefix).not.toContain("Releasable now: F-");
+    expect(prefix).not.toContain("Next stage if asked: F-");
+    // Label says "if asked", not "releasable": the list is no permission to volunteer (review of #91).
+    expect(releasable.startsWith("Next stage if asked: ")).toBe(true);
+    expect(tail).not.toMatch(/releasable/i);
     expect(prefix).not.toContain("Already told: F-");
     expect(releasable).not.toContain("F-pain"); // full, no vague step: already told
     expect(releasable).toContain("F-smoking full (told vague)"); // vague heard → full next

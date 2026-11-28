@@ -142,7 +142,7 @@ const RULE_LINES = [
   "- Evidence: a contiguous run of the student's words, copied exactly; it never contains \u2039 or \u203a (quote the words before or after them).",
   "- Any fact or ICE item with a printed gate needs rapport at or above it.",
   "- A [TP] release needs one of its topics in your analysis.topics this turn (or one of its also-acts in analysis.acts); open questions release only [TP]s with reveal open_question and no gate or untruth; reveal spontaneous [TP]s also on turn 1. Never volunteered.",
-  "- Legal stage steps: hidden -> vague -> full; hidden -> untruth -> corrected. Propose exactly the stage the Releasable now line gives.",
+  "- Legal stage steps: hidden -> vague -> full; hidden -> untruth -> corrected. Propose exactly the stage the Next stage if asked line gives.",
   "- When every fact of the asked topic is already told, propose no release and no deflection; direction intent neutral (irritated after many repeats).",
   "- Lies: a stage change needs a release (toStage untruth or corrected); lie.action only labels it. The default is maintain: keep the stated version. Use correct (toStage corrected) only when this utterance meets the fact's caught-when, clarified-when or resolved-when condition.",
   "- Deflections: not_in_case only on Nothing in the case topics, rapport_too_low only on Gated topics below their gate. A specific symptom the case lacks under a topic with case content takes no deflection; the actor answers from the pertinent negatives.",
@@ -325,7 +325,7 @@ function historyLines(history: readonly DialogueTurn[], turn: number): string[] 
 
 /**
  * The per-turn disclosure lines of the tail (#71, #91 R1/R3), state-dependent so never in the prefix:
- *  - `Releasable now:` every effective fact that still has a legal next stage, with that stage (#71: the brain
+ *  - `Next stage if asked:` every effective fact that still has a legal next stage, with that stage (#71: the brain
  *    proposes it instead of an out-of-order stage), marked `(told vague)` / `(told untruth)` when partly told;
  *  - `Already told:` facts with no next stage and released ICE items, with the repeat-question rule;
  *  - `Gates (...)`: each pending rapport gate (a gated hidden fact, an untruth's resolve gate, a gated unreleased
@@ -367,7 +367,7 @@ export function disclosureLines(input: Pick<BrainInput, "caseFile" | "personaId"
     }
   }
   return [
-    `Releasable now: ${releasable.join("; ") || "none"}.`,
+    `Next stage if asked: ${releasable.join("; ") || "none"}.`,
     told.length
       ? `Already told: ${told.join(", ")} (repeat question: propose no release and no deflection).`
       : "Already told: none.",
