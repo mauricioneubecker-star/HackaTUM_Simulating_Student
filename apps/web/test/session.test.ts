@@ -719,14 +719,20 @@ describe("sessionReducer (diagnostic orders, #78)", () => {
     expect(state).toMatchObject({ results: {}, ordered: {} });
   });
 
-  it("diagnostic_result without order_sent is dropped (student and tutor mode)", () => {
+  it("order_result (HTTP answer) without order_sent is dropped (student and tutor mode)", () => {
     for (const debug of [false, true]) {
       const before = opened(debug);
-      const after = run(before, [resultEvent(), { type: "order_result", result: LABS }]);
-      expect(after.results).toEqual({});
+      expect(run(before, [{ type: "order_result", result: LABS }]).results).toEqual({});
       // Ordering another method does not let this one through.
-      const other = run(before, [{ type: "order_sent", method: "ecg" }, resultEvent(), { type: "order_result", result: LABS }]);
-      expect(other.results).toEqual({});
+      expect(run(before, [{ type: "order_sent", method: "ecg" }, { type: "order_result", result: LABS }]).results).toEqual({});
+    }
+  });
+
+  it("a diagnostic_result state event without a menu order is stored and marks the method ordered (#135, spoken order)", () => {
+    for (const debug of [false, true]) {
+      const after = run(opened(debug), [resultEvent()]);
+      expect(after.results).toEqual({ xray: XRAY });
+      expect(after.ordered).toEqual({ xray: true });
     }
   });
 

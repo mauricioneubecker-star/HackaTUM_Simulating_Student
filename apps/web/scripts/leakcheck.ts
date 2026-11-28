@@ -14,7 +14,8 @@
  *   lazy chunk `CaseFilePanel-*.js` only (never in the main bundle); ids and truth texts stay forbidden everywhere.
  * - `checkStudentInjection()`: a student-mode session must drop an injected `case_debug` event, and an injected
  *   `turn_debug` with the #49 trail fields (`source`, `events`, `flags`, `blocked`; §2 0.3.9).
- * - `checkUnorderedResult()` (#78): the client must not keep a diagnostic result nobody ordered.
+ * - `checkUnorderedResult()` (#78): the client must not keep an HTTP order answer for a method nobody ordered (since
+ *   #135 / D-CM53 a `diagnostic_result` state event is a spoken order placed by the server and is kept).
  *
  * Usage: tsx scripts/leakcheck.ts [distDir] [casesDir]  (defaults: dist, ../../cases)
  */
@@ -202,9 +203,10 @@ export function checkStudentInjection(): boolean {
 }
 
 /**
- * Feed a diagnostic result nobody ordered into an active student-mode session, once as a `diagnostic_result` state
- * event (SSE / voice) and once as an `order_result` action, and report whether either was stored (#78).
- * @returns True if the reducer stored a result (a leak), false if both were dropped.
+ * Feed a diagnostic result nobody ordered into an active student-mode session as an `order_result` action (the HTTP
+ * answer path) and report whether it was stored (#78). A `diagnostic_result` state event is not checked any more:
+ * since #135 (D-CM53) the server places orders it heard in the student's words and sends their result that way.
+ * @returns True if the reducer stored the result (a leak), false if it was dropped.
  */
 export function checkUnorderedResult(): boolean {
   const result: DiagnosticResult = {
@@ -218,16 +220,8 @@ export function checkUnorderedResult(): boolean {
     phase: "active",
     session: { sessionId: "s", caseId: "c", personaId: "P-x", personaName: "n", doorNote: "", setting: "GP", mode: "text", debug: false },
   };
-  const afterEvent = sessionReducer(student, {
-    type: "turn_event",
-    event: { type: "state", event: { type: "diagnostic_result", result } },
-  });
   const afterAction = sessionReducer(student, { type: "order_result", result });
-  return (
-    Object.keys(afterEvent.results).length > 0 ||
-    Object.keys(afterAction.results).length > 0 ||
-    JSON.stringify([afterEvent, afterAction]).includes("inject-")
-  );
+  return Object.keys(afterAction.results).length > 0 || JSON.stringify(afterAction).includes("inject-");
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
