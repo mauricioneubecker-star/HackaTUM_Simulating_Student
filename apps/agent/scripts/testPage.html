@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8"><title>VIP voice test</title>
+<body style="font-family:sans-serif;max-width:900px;margin:1em auto">
+<h3>VIP voice test</h3>
+<div>
+  <select id="sel"></select>
+  <label><input type="checkbox" id="debug"> debug</label>
+  <button id="go">Connect</button> <button id="stop" disabled>Disconnect</button>
+  <button id="end" disabled>End session</button>
+</div>
+<p>Status: <b id="status">disconnected</b> <span id="err" style="color:red"></span></p>
+<form id="chat"><input id="txt" size="50" placeholder="type instead of speaking"> <button>Send</button></form>
+<div style="display:flex;gap:1em">
+  <div style="flex:1"><h4>Transcript</h4><div id="tr"></div></div>
+  <div style="flex:1"><h4>State</h4><pre id="st" style="white-space:pre-wrap"></pre></div>
+</div>
+<div id="audio"></div>
+<script type="module">
+import { Room, RoomEvent, Track } from "/livekit-client.esm.mjs";
+const $ = (id) => document.getElementById(id);
+const status = (s) => ($("status").textContent = s);
+const fail = (e) => ($("err").textContent = String(e?.message ?? e));
+let room;
+const cases = await (await fetch("/personas")).json();
+for (const c of cases) for (const p of c.personas) $("sel").add(new Option(`${c.caseId} / ${p}`, `${c.caseId}|${p}`));
+
+$("go").onclick = async () => {
+  $("err").textContent = ""; status("connecting");
+  try {
+    const [c, p] = $("sel").value.split("|");
+    const r = await fetch(`/token?case=${c}&persona=${p}&debug=${$("debug").checked ? 1 : 0}`);
+    if (!r.ok) throw new Error(`token: ${r.status} ${await r.text()}`);
+    const { url, token, room: name } = await r.json();
+    room = new Room();
+    room.on(RoomEvent.TrackSubscribed, (t) => { if (t.kind === Track.Kind.Audio) $("audio").append(t.attach()); });
+    room.on(RoomEvent.Disconnected, () => { status("disconnected"); $("stop").disabled = $("end").disabled = true; });
+    room.on(RoomEvent.ConnectionStateChanged, (s) => status(`${s} (${name})`));
+    room.registerTextStreamHandler("lk.transcription", async (reader, { identity }) => {
+      const line = document.createElement("div");
+      $("tr").append(line);
+      let text = "";
+      try { for await (const chunk of reader) { text += chunk; line.textContent = `${identity}: ${text}`; } } catch (e) { fail(e); }
+    });
+    room.registerTextStreamHandler("vip.state", async (reader) => {
+      try { $("st").textContent += (await reader.readAll()) + "\n"; } catch (e) { fail(e); }
+    });
+    await room.connect(url, token);
+    await room.localParticipant.setMicrophoneEnabled(true);
+    $("stop").disabled = $("end").disabled = false;
+  } catch (e) { fail(e); status("error"); }
+};
+$("stop").onclick = () => room?.disconnect();
+$("end").onclick = () => room?.localParticipant.sendText('{"type":"end_session"}', { topic: "vip.control" }).catch(fail);
+$("chat").onsubmit = (e) => {
+  e.preventDefault();
+  const text = $("txt").value; $("txt").value = "";
+  if (text && room) room.localParticipant.sendText(text, { topic: "lk.chat" }).catch(fail);
+};
+</script>
