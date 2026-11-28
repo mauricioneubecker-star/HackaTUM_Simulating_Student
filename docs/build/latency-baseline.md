@@ -101,6 +101,19 @@ the first token (~0.5 s for ~100 output tokens) is the lever (smaller decision J
 model (`schema`) need a look at the brain output (T-CM11). Brain + actor + TTS in series will likely exceed the
 2.5 s p50 target (H-10); `DIRECTOR=llm` as default is a human decision (D-CM26).
 
+### P2 #83 A/B - levers off vs on (CM, 2026-11-28)
+
+Brain probe, gpt-5.4-mini, `--gap-ms 6000` (keep-alive only matters with gaps over 4 s), 28 calls per arm, run back to back from one laptop; A = `BRAIN_EARLY_RESOLVE=0 LLM_KEEPALIVE_MS=0 LLM_WARMUP=0`, B = defaults. Run folder: [2026-11-28-1827_latency-brain-ab_44f24b7](benchmark-runs/2026-11-28-1827_latency-brain-ab_44f24b7/summary.md). Cost $0.142.
+
+| | A off | B on | delta |
+|---|---|---|---|
+| brainMs p50 / p95 / max | 1418 / 1880 / 2370 | 1156 / 1474 / 1561 | -262 / -406 / -809 |
+| > 1200 ms | 28 | 14 | |
+| first token p50 | 990 | 804 | -185 |
+| turns resolved early (indirect) | 0 | 16 | |
+
+Reading: direction matches the expectation (early resolve cuts the tail after the first tokens; keep-alive saves handshakes), but first token alone moved -185 ms, so part of the delta is model/network variance (n = 28, one pair). The probe does not surface `brain_early` events (indirect evidence only: brainMs ended before the stream did on 16/28 turns in B, 0 in A); no `brain_early_mismatch`. Warm-up is an agent hook and not exercised. A repeat pair would be needed for a firm number.
+
 ## Optimisation log (delta vs. baseline)
 
 | Date | Change | Run | firstAudioMs p50 / p95 | Targeted hop p50 / p95 | Delta vs. baseline |

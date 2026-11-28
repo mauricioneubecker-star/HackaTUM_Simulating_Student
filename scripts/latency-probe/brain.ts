@@ -7,6 +7,10 @@
  * Free by default (replay client; most lines miss the replay bank and fall back, which exercises the reporting).
  * Paid only with `--live`, which needs the human's yes first (D-MN1) and stops hard at `--max-usd` (default 1).
  *
+ * Levers of #83 are read from the environment through the same path as production (`BRAIN_EARLY_RESOLVE` in
+ * createBrain, `LLM_KEEPALIVE_MS` in the live OpenAI client); `LLM_WARMUP` is a session hook of the agent and is not
+ * exercised here. Use `--gap-ms 6000` so keep-alive is measured with realistic gaps between turns.
+ *
  * Usage:
  *   tsx scripts/latency-probe/brain.ts                      # dry run, free
  *   tsx scripts/latency-probe/brain.ts --live --models gpt-4.1-nano,gpt-4.1-mini --max-usd 1
@@ -68,6 +72,8 @@ export interface TurnRecord {
   errorCode?: string;
   blocked: number;
   releases: string[];
+  /** #83: the brain decision was resolved early (event `brain_early`). */
+  early?: boolean;
 }
 
 /**
@@ -232,6 +238,8 @@ export function renderTable(rows: readonly ModelSummary[]): string {
  * @param llm Client the brain uses.
  * @param director `llm` or `rules`.
  * @param brainModel Brain model (llm only).
+ * @param gapMs Pause before each student line (ms), like a real turn's think/speak time; keep-alive (#83) only
+ *   matters with gaps over Node's 4 s default. The pause is outside the measured brainMs. Default 0.
  * @returns One record per student turn.
  */
 export async function playScript(
@@ -240,6 +248,7 @@ export async function playScript(
   llm: LlmClient,
   director: "llm" | "rules",
   brainModel: string,
+  gapMs = 0,
 ): Promise<TurnRecord[]> {
   const engine = createEngineFactory().create({
     caseFile,
@@ -260,6 +269,7 @@ export async function playScript(
   await drain(await engine.open());
   const out: TurnRecord[] = [];
   for (const line of SCRIPT) {
+    if (gapMs > 0) await new Promise((r) => setTimeout(r, gapMs));
     const reply = await engine.respond(line);
     const result = await reply.done;
     await drain(reply);
@@ -273,6 +283,7 @@ export async function playScript(
       source: result.director?.source ?? director,
       ...(code ? { errorCode: code } : {}),
       blocked: events.filter((e) => e.startsWith("release_blocked:")).length,
+      early: events.includes("brain_early"),
       releases: reply.plan.releases.map((r) => r.id),
     });
   }
@@ -283,7 +294,7 @@ export async function playScript(
  * @param argv CLI args.
  * @returns Parsed options.
  */
-export function parseArgs(argv: readonly string[]): { live: boolean; models: string[]; maxUsd: number; record: boolean } {
+export function parseArgs(argv: readonly string[]): { live: boolean; models: string[]; maxUsd: number; record: boolean; gapMs: number } {
   const get = (name: string) => {
     const i = argv.indexOf(name);
     return i >= 0 ? argv[i + 1] : undefined;
@@ -292,7 +303,9 @@ export function parseArgs(argv: readonly string[]): { live: boolean; models: str
   const maxUsd = Number(get("--max-usd") ?? "1");
   if (!(maxUsd > 0 && maxUsd <= 3)) throw new Error("--max-usd must be in (0, 3] (D-CM17 cap)");
   const models = (get("--models") ?? (live ? DEFAULT_MODELS.join(",") : "replay")).split(",").filter(Boolean);
-  return { live, models, maxUsd, record: argv.includes("--record") };
+  const gapMs = Number(get("--gap-ms") ?? "0");
+  if (!(gapMs >= 0 && gapMs <= 60_000)) throw new Error("--gap-ms must be in [0, 60000]");
+  return { live, models, maxUsd, record: argv.includes("--record"), gapMs };
 }
 
 /**
@@ -319,7 +332,7 @@ export function runSummary(meta: RunMeta, table: string, errors: readonly string
 
 /** CLI. */
 async function main(): Promise<void> {
-  const { live, models, maxUsd, record } = parseArgs(process.argv.slice(2));
+  const { live, models, maxUsd, record, gapMs } = parseArgs(process.argv.slice(2));
   const startedAt = new Date();
   const root = findRepoRoot(import.meta.dirname);
   const caseFile = await new FileCaseRepository(join(root, "cases")).get("angina-stable-001");
@@ -333,7 +346,7 @@ async function main(): Promise<void> {
     inner = createLlmClientFor("replay", { replay: { casesDir: join(root, "cases") } });
   }
   const meter = meteredClient(inner, maxUsd);
-  console.log(`brain probe: ${live ? `LIVE, hard stop $${maxUsd} (upper bound)` : "dry run (replay, free)"}; models ${models.join(", ")}`);
+  console.log(`brain probe: ${live ? `LIVE, hard stop $${maxUsd} (upper bound)` : "dry run (replay, free)"}; models ${models.join(", ")}; gap ${gapMs} ms`);
 
   const rules: TurnRecord[] = [];
   for (const p of PERSONAS) rules.push(...(await playScript(caseFile, p, meter.client, "rules", "none")));
@@ -342,7 +355,7 @@ async function main(): Promise<void> {
   for (const model of models) {
     const before = meter.calls.length;
     const turns: TurnRecord[] = [];
-    for (const p of PERSONAS) turns.push(...(await playScript(caseFile, p, meter.client, "llm", model)));
+    for (const p of PERSONAS) turns.push(...(await playScript(caseFile, p, meter.client, "llm", model, gapMs)));
     all.push(...turns);
     summaries.push(summarise(model, turns, meter.calls.slice(before), rules));
     console.log(`  ${model}: done (${meter.calls.length - before} calls, ≤ $${upperBoundUsd(meter.calls).toFixed(3)} so far)`);
@@ -365,7 +378,7 @@ async function main(): Promise<void> {
     gitSha: git("rev-parse", "--short=7", "HEAD"),
     gitDirty: git("status", "--porcelain", "--untracked-files=no") !== "",
     command: `npm run latency:brain -- ${process.argv.slice(2).join(" ")}`.trim(),
-    env: { DIRECTOR: "llm", SPEAKER: "template", LLM_MODE: live ? "live" : "replay", BRAIN_TIMEOUT_MS: PROBE_TIMEOUT_MS },
+    env: { BRAIN_EARLY_RESOLVE: process.env.BRAIN_EARLY_RESOLVE ?? "(default on)", LLM_KEEPALIVE_MS: process.env.LLM_KEEPALIVE_MS ?? "(default 60000)", LLM_WARMUP: process.env.LLM_WARMUP ?? "(default on; not exercised by the probe)", GAP_MS: gapMs, DIRECTOR: "llm", SPEAKER: "template", LLM_MODE: live ? "live" : "replay", BRAIN_TIMEOUT_MS: PROBE_TIMEOUT_MS },
     caseId: caseFile.caseId,
     personas: PERSONAS,
     models,

@@ -1,0 +1,128 @@
+/**
+ * STT junk-turn filter (#98): room noise transcribed as a student turn (`");`, "Uh", "Ты весновок.") is dropped
+ * before it reaches the engine. Applied to the cascade's spoken input only (`PatientAgent.sttNode`); typed `lk.chat`
+ * never passes the STT node, so it is never filtered.
+ *
+ * Only final transcripts are checked. A dropped final is what the STT plugin itself does with an empty transcript:
+ * LiveKit's audio recognition never sees it, so no user turn, no interruption by it and no engine call follows.
+ *
+ * Confidence is not used: the OpenAI STT plugin 1.11.0 sets `confidence: 1` on every realtime transcript
+ * (`dist/stt.js` `#speechEvent`) and 0 on batch ones, so short real-word junk ("Horse", "Ribbons on a trip") cannot
+ * be told from a real short answer and passes. Upstream levers handle that (mic capture, `STT_NOISE_REDUCTION`,
+ * `STT_VAD_THRESHOLD`).
+ */
+import { stt } from "@livekit/agents";
+import { ReadableStream } from "node:stream/web";
+
+/** Why a transcript was dropped (logged as `stt_dropped:<reason>`). */
+export type JunkReason = "no_words" | "non_latin" | "code_like" | "noise_only" | "hallucination";
+
+/**
+ * Sounds that are never a student turn on their own. Backchannels that answer something ("mhm", "uh-huh",
+ * "mm-hmm", "huh", "oh", "mm") are deliberately not in the list.
+ */
+const NOISE_TOKENS = new Set([
+  "uh", "uhh", "um", "umm", "uhm", "er", "erm", "hmm", "hmmm", "hm", "hmph", "ah", "ahh", "phew", "tsk", "shh",
+  "psst", "pfft",
+]);
+
+/** Characters that rarely occur in a transcribed sentence but do in code or markup. */
+const CODE_CHARS = /[{}[\]<>()=;`\\|^~_$@#"*/]/gu;
+
+/** Whole-line subtitle / outro phrases STT models hallucinate on noise; never said in a clinical interview. */
+const HALLUCINATIONS = [
+  /^(thanks?( you)?( so much)? for watching)$/,
+  /^(please )?(like and )?subscribe( to (my|our|the) channel)?$/,
+  /^subtitles? (by|from) .*$/,
+  /^transcribed by .*$/,
+  /^.*amara\.org.*$/,
+];
+
+/**
+ * Classify one final transcript.
+ * Rules, in order: no letter or digit at all (`");`, "...", "```") → `no_words`; letters but no Latin letter or
+ * digit ("Ты весновок.", the demo is English and the STT language is "en") → `non_latin`; at least two code or markup
+ * characters making up 30 % or more of letters + those characters (`</s>`, `console.log("");`) → `code_like`; every
+ * word a noise sound ("Uh", ". Phew.", "Um, hmm") → `noise_only`; a known subtitle outro ("Thanks for watching!") →
+ * `hallucination`. Everything else passes, including one-word answers ("Yes.", "No", "Okay", "Mhm", "Twenty?", "20").
+ * @param text The transcript.
+ * @returns The reason to drop it, or undefined to keep it (empty text is kept: LiveKit ignores it anyway).
+ */
+export function junkReason(text: string): JunkReason | undefined {
+  const t = text.trim();
+  if (!t) return undefined;
+  if (!/[\p{L}\p{N}]/u.test(t)) return "no_words";
+  if (!/[\p{Script=Latin}\p{N}]/u.test(t)) return "non_latin";
+  const code = t.match(CODE_CHARS)?.length ?? 0;
+  const letters = t.match(/\p{L}/gu)?.length ?? 0;
+  if (code >= 2 && code / (code + letters) >= 0.3) return "code_like";
+  const words = t
+    .toLowerCase()
+    .split(/[\s,.!?;:…]+/u)
+    .map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""))
+    .filter(Boolean);
+  if (words.length > 0 && words.every((w) => NOISE_TOKENS.has(w))) return "noise_only";
+  const line = words.join(" ");
+  if (HALLUCINATIONS.some((re) => re.test(line))) return "hallucination";
+  return undefined;
+}
+
+/**
+ * Read `STT_JUNK_FILTER` (default on). `1`/`on`/`true` = on, `0`/`off`/`false` = off; anything else warns and keeps
+ * the default, so a typo never stops a session.
+ * @param env Environment.
+ * @returns Whether the filter is on.
+ */
+export function sttJunkFilterEnabled(env: Record<string, string | undefined>): boolean {
+  const raw = env.STT_JUNK_FILTER?.trim().toLowerCase();
+  if (!raw || ["1", "on", "true"].includes(raw)) return true;
+  if (["0", "off", "false"].includes(raw)) return false;
+  console.warn("Invalid STT_JUNK_FILTER; expected 1 or 0. Using default 1 (on).");
+  return true;
+}
+
+/**
+ * The transcript text of an STT node output element, if it is a final transcript.
+ * @param ev A speech event or a plain string (LiveKit treats a string as a final transcript).
+ * @returns The text, or undefined for every other event.
+ */
+function finalText(ev: stt.SpeechEvent | string): string | undefined {
+  if (typeof ev === "string") return ev;
+  if (ev.type !== stt.SpeechEventType.FINAL_TRANSCRIPT) return undefined;
+  return ev.alternatives?.[0]?.text;
+}
+
+/**
+ * Drop junk final transcripts from an STT node's output stream; every other event passes unchanged and in order.
+ * Cancelling the returned stream cancels the source.
+ * @param source Output of `Agent.default.sttNode`.
+ * @param onDrop Called for each dropped transcript with its reason and text.
+ * @returns The filtered stream.
+ */
+export function filterJunkTranscripts(
+  source: ReadableStream<stt.SpeechEvent | string>,
+  onDrop: (reason: JunkReason, text: string) => void,
+): ReadableStream<stt.SpeechEvent | string> {
+  const reader = source.getReader();
+  return new ReadableStream<stt.SpeechEvent | string>({
+    async pull(controller) {
+      for (;;) {
+        const r = await reader.read();
+        if (r.done) {
+          controller.close();
+          return;
+        }
+        const text = finalText(r.value);
+        const reason = text === undefined ? undefined : junkReason(text);
+        if (!reason || text === undefined) {
+          controller.enqueue(r.value);
+          return;
+        }
+        onDrop(reason, text);
+      }
+    },
+    cancel(reason) {
+      return reader.cancel(reason);
+    },
+  });
+}

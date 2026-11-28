@@ -29,6 +29,15 @@ no cut) next to a two-word interruption (expected: cut). Typed chat (`lk.chat`) 
 default text input callback calls `session.interrupt()` without the word count (`room_io.js`). If the demo needs
 one-word barge-in, set `INTERRUPTION_MIN_WORDS=1`.
 
+**Noise words as new turns (#98, 2026-11-28):** #58 only stops noise from *interrupting*; room noise still became
+student turns (`");`, "Ribbons on a trip", "Electric. I only have two minutes."). Cascade now drops junk final
+transcripts in `PatientAgent.sttNode` (`STT_JUNK_FILTER`, default on; rules in `apps/agent/src/sttJunkFilter.ts`;
+event `stt_dropped:<reason>`), the OpenAI STT gets `noise_reduction` near_field, language "en" and a short prompt,
+and the OpenAI server-VAD threshold (`STT_VAD_THRESHOLD`) and Silero VAD (`VAD_*`) are env-tunable with unchanged
+defaults (README §6). Short real-word junk ("Horse", "Ribbons on a trip") still passes: the plugin reports no usable
+confidence. Live noisy-room check pending (probe rows: background chatter / keyboard while silent → no student turn;
+"Yes." and "Mhm." still answered; a two-word barge-in still cuts).
+
 ## SDK verification
 
 Checked against the installed `@livekit/agents` and `@livekit/agents-plugin-openai` **1.11.0**:

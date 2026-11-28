@@ -1,0 +1,30 @@
+{
+  "kind": "latency-brain-ab",
+  "issue": "#83",
+  "gitSha": "44f24b7",
+  "models": [
+    "gpt-5.4-mini"
+  ],
+  "maxUsdPerRun": 0.3,
+  "command": "BRAIN_EARLY_RESOLVE=0 LLM_KEEPALIVE_MS=0 LLM_WARMUP=0 npm run latency:brain -- --live --models gpt-5.4-mini --max-usd 0.3 --gap-ms 6000 (A); same without the env (B)",
+  "env": {
+    "DIRECTOR": "llm",
+    "SPEAKER": "template",
+    "LLM_MODE": "live",
+    "BRAIN_TIMEOUT_MS": 10000,
+    "GAP_MS": 6000
+  },
+  "caseId": "angina-stable-001",
+  "personas": [
+    "P-downplayer",
+    "P-worrier"
+  ],
+  "rawLogs": [
+    "logs/latency-probe/brain-2026-11-28T17-22-58-468Z.json",
+    "logs/latency-probe/brain-2026-11-28T17-26-21-032Z.json"
+  ],
+  "upperBoundUsdPerRun": 0.18,
+  "actualUsd": 0.142,
+  "budgetLine": "coordination/BUDGET.md #83 latency A/B",
+  "builtBy": "scripts/latency-probe/ab-folder.mjs"
+}
