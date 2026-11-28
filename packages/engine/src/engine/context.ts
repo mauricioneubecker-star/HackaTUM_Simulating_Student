@@ -36,19 +36,16 @@ export interface SpeakerContextInput {
 }
 
 /**
- * Persona anchors (CONTRACTS §5 0.1.15): Level-2 fields read defensively from MVP-typed data, set only when present.
- * @param persona Persona (MVP type; Level-2 fields may exist at runtime).
- * @returns `examplePhrases` / `innerMonologue` when non-empty.
+ * Persona anchors (CONTRACTS §5 0.1.15; on the MVP types since case schema 0.2.4): set only when present.
+ * @param persona Persona.
+ * @returns `examplePhrases` (`personality.rules.examplePhrases`) / `innerMonologue` (top level) when non-empty.
  */
 function anchorsOf(persona: MvpPersona): Pick<SpeakerContext, "examplePhrases" | "innerMonologue"> {
-  const rules = persona.personality.rules as { examplePhrases?: unknown };
-  const examples = Array.isArray(rules.examplePhrases)
-    ? rules.examplePhrases.filter((p): p is string => typeof p === "string" && p.trim() !== "")
-    : [];
-  const monologue = (persona as { innerMonologue?: unknown }).innerMonologue;
+  const examples = (persona.personality.rules.examplePhrases ?? []).filter((p) => p.trim() !== "");
+  const monologue = persona.innerMonologue?.trim();
   return {
-    ...(examples.length ? { examplePhrases: examples } : {}),
-    ...(typeof monologue === "string" && monologue.trim() ? { innerMonologue: monologue } : {}),
+    ...(examples.length ? { examplePhrases: [...examples] } : {}),
+    ...(monologue ? { innerMonologue: persona.innerMonologue } : {}),
   };
 }
 

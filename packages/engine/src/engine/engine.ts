@@ -15,6 +15,7 @@ import {
   type DisclosurePolicy,
   type EngineConfig,
   type FactId,
+  type FactStage,
   type IceId,
   type LlmClient,
   type MvpCaseFile,
@@ -35,6 +36,7 @@ import {
   type TurnPlan,
 } from "@vip/shared";
 import { buildCaseLexicon, effectiveFacts, getPersona } from "../director/caseView.js";
+import { buildActorMonitorView, checkActorText, type ActorMonitorView } from "../speaker/actorMonitor.js";
 import { DEFAULT_HISTORY_TURNS } from "./config.js";
 import { buildSpeakerContext, plainSpeakerPrompt } from "./context.js";
 import { runDirector, type DirectorParts, type DirectorResult } from "./director.js";
@@ -86,6 +88,7 @@ export class RealPatientEngine implements PatientEngine {
   private readonly pending = new Map<string, Pending>();
   private previousTopics: QuestionTopic[] = [];
   private readonly historyTurns: number;
+  private readonly monitor: ActorMonitorView;
 
   /** @param parts Case, persona, config and the resolved per-session parts. */
   constructor(private readonly parts: EngineParts) {
@@ -96,6 +99,7 @@ export class RealPatientEngine implements PatientEngine {
     this.factMap = new Map(this.facts.map((f) => [f.id, f]));
     this.caseLexicon = buildCaseLexicon(parts.caseFile, parts.personaId);
     this.historyTurns = parts.config.historyTurns ?? DEFAULT_HISTORY_TURNS;
+    this.monitor = buildActorMonitorView(parts.caseFile, parts.personaId);
     this.state = createSessionState({
       sessionId: parts.sessionId,
       caseId: parts.caseFile.caseId,
@@ -241,7 +245,12 @@ export class RealPatientEngine implements PatientEngine {
       ...(spoken.interrupted ? { interrupted: true } : {}),
     });
     if (plan.end) this.state.ended = true;
-    return heard.events.length ? { ...result, events: heard.events } : result;
+    // T-CM22 actor-text monitor on what was heard, against the stages after this commit; both sources may emit
+    // `leak_suspect:<id>`, so the merged list is deduplicated (CONTRACTS §3 0.2.7).
+    const stages: Record<string, FactStage> = {};
+    for (const [id, fs] of Object.entries(this.state.facts)) stages[id] = fs.stage;
+    const events = [...new Set([...heard.events, ...checkActorText(text, this.monitor, { released: stages })])];
+    return events.length ? { ...result, events } : result;
   }
 
   /** @returns Read-only copy of the state. */

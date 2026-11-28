@@ -176,6 +176,22 @@ describe("PatientEngine (real, fake director)", () => {
     expect(e.snapshot().facts["F-pain"]?.stage).toBe("hidden");
   });
 
+  it("actor-text monitor (T-CM22) runs on the heard text at commit: truth-only words of a vague fact", async () => {
+    const speaker: Speaker = {
+      async *stream(): AsyncIterable<LlmStreamItem> {
+        yield { type: "delta", text: "Now and then. {F-smoking} Twenty a day, honestly." };
+      },
+    };
+    const e = engineWith({ speakers: { ...defaultDeps().speakers, template: () => speaker } });
+    await hear(e, await e.open());
+    const r = await e.respond("Do you smoke?");
+    const text = await collectText(r);
+    const res = e.commit(r.replyId, { heardText: text, interrupted: false });
+    expect(res.revealed).toEqual([{ id: "F-smoking", stage: "vague" }]);
+    expect(res.events).toContain("leak_suspect:F-smoking");
+    expect(new Set(res.events).size).toBe(res.events!.length);
+  });
+
   it("commit of an unknown replyId is a no-op; a second commit of the same reply too", async () => {
     const e = engineWith();
     const r = await e.open();

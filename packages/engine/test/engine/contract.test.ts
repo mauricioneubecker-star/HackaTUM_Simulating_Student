@@ -1,12 +1,13 @@
 /**
  * T-CM2 S1.4b: the shared PatientEngine contract suite against the real engine.
- * - fake director (inline analyzer + policy): runs now;
+ * - fake director (inline analyzer + policy), and the real RuleAnalyzer with the fake policy: run now;
  * - `director: "llm"` with a fake brain + guard, and with a brain that always fails (rule fallback): runs now;
  * - `defaultDeps()`: switches on by itself once the real RuleAnalyzer / RuleDisclosurePolicy replace the stubs.
  */
 import { describe } from "vitest";
 import type { BrainDecision, LlmDirector } from "@vip/shared";
 import { loadRepoCase, runEngineContract } from "@vip/shared/testing/contract";
+import { createRuleAnalyzer } from "../../src/director/analyzer.js";
 import { createEngineFactory } from "../../src/engine/factory.js";
 import type { BrainGuardFactory } from "../../src/engine/types.js";
 import { fakeDirectorDeps, fakePolicy } from "./fakes.js";
@@ -54,6 +55,11 @@ const passGuard: BrainGuardFactory = (caseFile, personaId) => {
 };
 
 runEngineContract("real engine (template, fake director)", createEngineFactory(fakeDirectorDeps));
+
+runEngineContract(
+  "real engine (template, real RuleAnalyzer, fake policy)",
+  createEngineFactory({ ...fakeDirectorDeps, analyzer: () => createRuleAnalyzer() }),
+);
 
 runEngineContract(
   "real engine (template, director llm, fake brain + guard)",
