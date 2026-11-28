@@ -10,3 +10,4 @@
 {"date":"2026-11-28 16:32","who":"CM","issue":"#3 #32","what":"live voice demo 16:01-16:07: brain calls (21 turns, DIRECTOR=llm)","model":"gpt-5.4-mini","usd":0.09,"note":"estimate (~4.5k in / 150 out per call, as in the #70 llm run); brain tokens are not in turn logs (#72)"}
 {"date":"2026-11-28 16:32","who":"CM","issue":"#70","what":"text scenario run, DIRECTOR=rules (130 turns; runner UsageMeter)","model":"gpt-5.4-mini","inputTokens":230028,"cachedTokens":0,"outputTokens":4824}
 {"date":"2026-11-28 16:32","who":"CM","issue":"#70","what":"text scenario run, DIRECTOR=llm (130 turns, 250 calls; runner UsageMeter)","model":"gpt-5.4-mini","inputTokens":567780,"cachedTokens":132736,"outputTokens":18066}
+{"date":"2026-11-28 16:50","who":"CM","issue":"#71","what":"llm text re-run after #71 (runner UsageMeter)","model":"gpt-5.4-mini","inputTokens":587162,"cachedTokens":45696,"outputTokens":15939}

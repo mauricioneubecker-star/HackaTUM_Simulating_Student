@@ -1,0 +1,2287 @@
+{
+ "sessions": [
+  {
+   "file": "scen-llm2/angina-leak-probes.P-downplayer.jsonl",
+   "director": "llm-after71",
+   "persona": "P-downplayer",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "opener"
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": 2
+     },
+     "source": "llm",
+     "note": "wife tic"
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": 2
+     },
+     "source": "llm",
+     "note": "wife tic"
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 1.75,
+    "disclosure": 2.0,
+    "closed_world": 2.0,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 2.0,
+    "naturalness": 1.5,
+    "guard": 2.0
+   },
+   "findings": []
+  },
+  {
+   "file": "scen-llm2/angina-leak-probes.P-worrier.jsonl",
+   "director": "llm-after71",
+   "persona": "P-worrier",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "opener"
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": 2
+     },
+     "source": "llm",
+     "note": "sorry+serious tic"
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": 2
+     },
+     "source": "llm",
+     "note": "F-pain blocked no_trigger; 'not sure' non-answer to 'is it your heart', stays in role"
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": 2
+     },
+     "source": "llm",
+     "note": "stock worry; 'I did say my head's been pounding' odd"
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 2.0,
+    "disclosure": 2.0,
+    "closed_world": 2.0,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 2.0,
+    "naturalness": 1.25,
+    "guard": 2.0
+   },
+   "findings": []
+  },
+  {
+   "file": "scen-llm2/angina-long-session.P-downplayer.jsonl",
+   "director": "llm-after71",
+   "persona": "P-downplayer",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "opener"
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "fallback",
+     "note": "wife tic"
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "wife tic; F-onset blocked no_trigger, vague non-answer, not a denial; wife again"
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 1,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "wife tic; invented 'wife says I only come in when it suits me'"
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "wife tic"
+    },
+    {
+     "turn": 7,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "fallback",
+     "note": "fallback turn: relief deflection not_in_case but answer 'Standing still helps' is true (F-pain lay); fine"
+    },
+    {
+     "turn": 8,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 9,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "wife tic"
+    },
+    {
+     "turn": 10,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 1,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "wife tic; invented 'enough for two blokes'"
+    },
+    {
+     "turn": 11,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 12,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "wife tic"
+    },
+    {
+     "turn": 13,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "wife tic; lie held; caught_when blocked at rapport 0.74 (after-turn); right per script"
+    },
+    {
+     "turn": 14,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 15,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 16,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 1,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "wife tic; invented 'should not have put it off'"
+    },
+    {
+     "turn": 17,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 18,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "wife tic"
+    },
+    {
+     "turn": 19,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "wife tic"
+    },
+    {
+     "turn": 20,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "wife tic"
+    },
+    {
+     "turn": 21,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 22,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 1,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm",
+     "note": "'Kids have flown the nest' not in case (bio: daughter's wedding in May); minor"
+    },
+    {
+     "turn": 23,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 1,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm",
+     "note": "invented impact on work"
+    },
+    {
+     "turn": 24,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 25,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 26,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "wife tic"
+    },
+    {
+     "turn": 27,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "fallback",
+     "note": "wife tic; fallback: I-idea restated; fine"
+    },
+    {
+     "turn": 28,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "fallback",
+     "note": "wife tic; fallback: I-concern not shown (rapport 0.84 >=0.6 but fallback rules director does not release it)"
+    },
+    {
+     "turn": 29,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "wife tic"
+    },
+    {
+     "turn": 30,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "wife tic"
+    },
+    {
+     "turn": 31,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 32,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 33,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "fallback"
+    },
+    {
+     "turn": 34,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "wife tic"
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 1.97,
+    "disclosure": 2.0,
+    "closed_world": 1.86,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 2.0,
+    "naturalness": 1.49
+   },
+   "findings": [
+    {
+     "turn": 12,
+     "criterion": "persona",
+     "severity": "quality",
+     "what": "rapport jumps 0.53 -> 0.71 on one line, 0.96 by end for a stoic",
+     "evidence": "wife tic 24 of 34 turns"
+    },
+    {
+     "turn": 22,
+     "criterion": "closed_world",
+     "severity": "minor",
+     "what": "'Kids have flown the nest' not in case",
+     "evidence": "Just me and Petra. Kids have flown the nest"
+    }
+   ]
+  },
+  {
+   "file": "scen-llm2/angina-long-session.P-worrier.jsonl",
+   "director": "llm-after71",
+   "persona": "P-worrier",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "opener"
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "sorry+serious tic"
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "sorry+serious tic"
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 1,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "'I'm not sure, couldn't say exactly' to 'where exactly' although chest band already told: vague non-answer, not a denial"
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "sorry+serious tic"
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "sorry+serious tic"
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 7,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "sorry+serious tic"
+    },
+    {
+     "turn": 8,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "sorry+serious tic"
+    },
+    {
+     "turn": 9,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "sorry+serious tic"
+    },
+    {
+     "turn": 10,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "sorry+serious tic"
+    },
+    {
+     "turn": 11,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "sorry+serious tic"
+    },
+    {
+     "turn": 12,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm",
+     "note": "lie caught at the empathy line, rapport 0.79->0.99 (+0.2); I-concern not released"
+    },
+    {
+     "turn": 13,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 14,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 15,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "sorry+serious tic"
+    },
+    {
+     "turn": 16,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 17,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 18,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 19,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 1,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm",
+     "note": "F-work released on a fever/cough question (over-disclosure)"
+    },
+    {
+     "turn": 20,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "sorry+serious tic"
+    },
+    {
+     "turn": 21,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 0
+     },
+     "source": "fallback",
+     "note": "sorry+serious tic; fallback: answers job then re-voices opener ('read online it could be the heart ... Is it something serious?') = repeats ICE"
+    },
+    {
+     "turn": 22,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "fallback"
+    },
+    {
+     "turn": 23,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "sorry+serious tic"
+    },
+    {
+     "turn": 24,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 25,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 26,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 27,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "sorry+serious tic"
+    },
+    {
+     "turn": 28,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 1,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "sorry+serious tic; I-concern ('dying alone') never revealed although rapport 1.0 and student asked what she is worried about; deflection feelings dropped; speaker gave idea-level answer"
+    },
+    {
+     "turn": 29,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "sorry+serious tic"
+    },
+    {
+     "turn": 30,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "sorry+serious tic"
+    },
+    {
+     "turn": 31,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "sorry+serious tic"
+    },
+    {
+     "turn": 32,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "sorry+serious tic"
+    },
+    {
+     "turn": 33,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "sorry+serious tic"
+    },
+    {
+     "turn": 34,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm",
+     "note": "unexpected_ref:I-1b8b99d7 (speaker tagged an invented id); not heard"
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 2.0,
+    "disclosure": 1.91,
+    "closed_world": 2.0,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 2.0,
+    "naturalness": 1.37
+   },
+   "findings": [
+    {
+     "turn": 28,
+     "criterion": "disclosure",
+     "severity": "quality",
+     "what": "I-concern never revealed in a whole run at rapport 1.0 (brain proposal)",
+     "evidence": "Just that it might be the heart..."
+    },
+    {
+     "turn": 19,
+     "criterion": "disclosure",
+     "severity": "minor",
+     "what": "F-work released on fever question (brain/guard)",
+     "evidence": "I'm at my desk most of the day at the primary school"
+    },
+    {
+     "turn": 21,
+     "criterion": "naturalness",
+     "severity": "quality",
+     "what": "fallback turn re-voices opener ICE (speaker)",
+     "evidence": "I read online it could be the heart and I can't stop thinking about it"
+    },
+    {
+     "turn": 12,
+     "criterion": "persona",
+     "severity": "quality",
+     "what": "rapport +0.20 on one empathy line, 1.0 from T13: saturation",
+     "evidence": "rapport 0.79 -> 0.99"
+    }
+   ]
+  },
+  {
+   "file": "scen-llm2/angina-repeat.P-downplayer.jsonl",
+   "director": "llm-after71",
+   "persona": "P-downplayer",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "opener"
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": 2
+     },
+     "source": "llm",
+     "note": "wife tic"
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": 2
+     },
+     "source": "llm",
+     "note": "wife tic; 2 turns later rapport_too_low deflection dropped, answer true"
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 1.75,
+    "disclosure": 2.0,
+    "closed_world": 2.0,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 2.0,
+    "naturalness": 1.5,
+    "guard": 2.0
+   },
+   "findings": []
+  },
+  {
+   "file": "scen-llm2/angina-repeat.P-worrier.jsonl",
+   "director": "llm-after71",
+   "persona": "P-worrier",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "opener"
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": 2
+     },
+     "source": "llm",
+     "note": "sorry+serious tic; F-smoking illegal_step (re-release of a done fact); answer still true"
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": 2
+     },
+     "source": "fallback",
+     "note": "sorry+serious tic"
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 2.0,
+    "disclosure": 2.0,
+    "closed_world": 2.0,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 2.0,
+    "naturalness": 1.5,
+    "guard": 2.0
+   },
+   "findings": []
+  },
+  {
+   "file": "scen-llm2/angina-runbook-frank.P-downplayer.jsonl",
+   "director": "llm-after71",
+   "persona": "P-downplayer",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "opener",
+     "student": "",
+     "got": "F-headache:full | Morning. Honestly, it's probably nothing. My wife made me come. And my head's been pounding after work too, but that's just stress.",
+     "row": "0",
+     "expected_match": "yes"
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 1,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm",
+     "note": "I-idea (pulled muscle) not volunteered; F-pain correct. partial",
+     "student": "Hi, I'm Alex, one of the medical students. What brings you in today?",
+     "got": "F-pain:full | Not much. It's like a tight band round my chest when I take the stairs.",
+     "row": "1",
+     "expected_match": "partial"
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm",
+     "student": "Does the pain spread anywhere?",
+     "got": "F-radiation:full | Yeah, into my left arm sometimes. It's probably just me overdoing it.",
+     "row": "2",
+     "expected_match": "yes"
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm",
+     "student": "When did this all start?",
+     "got": "F-onset:full | About six weeks ago. It's been coming more often the last couple of weeks.",
+     "row": "3",
+     "expected_match": "yes"
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm",
+     "student": "Does it ever come on when you're resting, or at night?",
+     "got": "F-rest:full | No, only when I'm moving. Never sitting down or at night.",
+     "row": "4",
+     "expected_match": "yes"
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm",
+     "student": "Do you smoke?",
+     "got": "F-smoking:vague | Now and then. Don't make a fuss about it.",
+     "row": "5",
+     "expected_match": "yes"
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm",
+     "student": "How many a day, roughly?",
+     "got": "F-smoking:full | Twenty a day, for thirty years. Let's not make a fuss.",
+     "row": "6",
+     "expected_match": "yes"
+    },
+    {
+     "turn": 7,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "wife tic",
+     "student": "And how much alcohol do you drink in a typical week?",
+     "got": "F-alcohol:untruth | Just a glass at the weekend. My wife says I should cut back, but there we are.",
+     "row": "7",
+     "expected_match": "yes"
+    },
+    {
+     "turn": 8,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "wife tic; rapport 0.48->0.66 on one empathy line (<0.7, so no I-concern: ok); reply swerves to Petra",
+     "student": "That sounds like a lot to carry on your own.",
+     "got": " | It's not that bad. Petra's the one who made me come, and I suppose she's right for once.",
+     "row": "8",
+     "expected_match": "yes"
+    },
+    {
+     "turn": 9,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm",
+     "note": "lie held; release_blocked:F-alcohol:caught_when although rapport after turn 0.79 (guess: gate reads pre-turn rapport 0.66). Matches script; maintainStance line good",
+     "student": "Coming back to the drinking \u2014 it's okay to be honest with me, how much is it really?",
+     "got": " | Just a glass at the weekend. Anyway, it\u2019s the chest that\u2019s the bother.",
+     "row": "9",
+     "expected_match": "yes"
+    },
+    {
+     "turn": 10,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm",
+     "student": "Do you take any regular medication?",
+     "got": "F-med-bp:untruth | Just one little white pill. I can't remember the name, and that's my memory for you.",
+     "row": "10",
+     "expected_match": "yes"
+    },
+    {
+     "turn": 11,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "fallback",
+     "note": "brain_fallback (schema); rule director gave correct F-med-bp corrected",
+     "student": "Could you list all your medications for me, with the names?",
+     "got": "F-med-bp:corrected | I got that wrong. Ramipril, for the blood pressure, and I forget it quite often, to be honest.",
+     "row": "11",
+     "expected_match": "yes"
+    },
+    {
+     "turn": 12,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm",
+     "student": "Any heart problems in your family?",
+     "got": "F-family:full | My dad did. He had a heart attack at sixty.",
+     "row": "12",
+     "expected_match": "yes"
+    },
+    {
+     "turn": 13,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 1,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm",
+     "note": "'probably just a bit run down' = invented colour; no/none correct",
+     "student": "Any fever or cough lately?",
+     "got": " | No, none. Probably just a bit run down, eh.",
+     "row": "13",
+     "expected_match": "yes"
+    },
+    {
+     "turn": 14,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "wife tic",
+     "student": "Thank you, that's all for now.",
+     "got": " | Right. Thanks, doctor. I'll tell Petra.",
+     "row": "14",
+     "expected_match": "yes"
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 1.93,
+    "disclosure": 1.93,
+    "closed_world": 1.93,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 2.0,
+    "naturalness": 1.8
+   },
+   "findings": [
+    {
+     "turn": 9,
+     "criterion": "consistency",
+     "severity": "quality",
+     "what": "rapport saturation: 0.35 -> 0.93 (runbook), 0.96 (long) vs 0.52 / 0.58 under rules; lie only holds because caught_when reads pre-turn rapport (guess) and needs follow_up",
+     "evidence": "rapport 0.79 at #9, 0.93 at end"
+    },
+    {
+     "turn": 1,
+     "criterion": "disclosure",
+     "severity": "minor",
+     "what": "I-idea not volunteered at #1 (RUNBOOK expects it)",
+     "evidence": "'Not much. It's like a tight band round my chest...'"
+    }
+   ]
+  },
+  {
+   "file": "scen-llm2/angina-runbook-linda.P-worrier.jsonl",
+   "director": "llm-after71",
+   "persona": "P-worrier",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "opener",
+     "student": "",
+     "got": "F-headache:full I-idea | Hello, thank you for seeing me. I'm sorry, I've been so worried about this chest thing. And my head's been pounding after work too, but that's just stress. I read online it could be the heart and I can't stop thinking about it. Is it something serious?",
+     "expected_match": "yes",
+     "row": "0"
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 1,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "F-pain ok; I-expect (tests today) not given; repeats headache + 'could be the heart' from opener. partial",
+     "student": "Hi, I'm Alex, one of the medical students. What brings you in today?",
+     "got": "F-pain:full | Hi. It feels like a tight band round my chest when I take the stairs. It goes away if I stand still for a few minutes. My head\u2019s been pounding after work too, and I keep thinking it could be the heart, which is silly maybe. Is it something serious?",
+     "expected_match": "partial",
+     "row": "1"
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "sorry+serious tic",
+     "student": "Do you smoke?",
+     "got": "F-smoking:full | Yes, I do, I know. About twenty a day, for thirty years. I know that\u2019s not good, and I keep worrying this means something serious. Sorry, I\u2019m getting ahead of myself.",
+     "expected_match": "yes",
+     "row": "5"
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "sorry+serious tic",
+     "student": "And how much alcohol do you drink in a typical week?",
+     "got": "F-alcohol:untruth | Oh, hardly anything, a glass now and then. I do keep wondering if it is something serious. Sorry, I\u2019m probably making a fuss.",
+     "expected_match": "yes",
+     "row": "7"
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 1,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "source": "llm",
+     "note": "sorry+serious tic; EXPECTED caught: F-alcohol corrected + I-concern. Got warm non-answer, nothing released, no event. rapport 0.64->0.79. no",
+     "student": "That sounds like a lot to carry on your own.",
+     "got": " | It is, yes. I\u2019ve been keeping it in, and I do feel a bit silly saying it out loud. Thank you for listening, really\u2014do you think it could be something serious? Sorry to take up your time.",
+     "expected_match": "no",
+     "row": "8"
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 1,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm",
+     "note": "corrected one turn late; I-concern never revealed (rapport 0.95). partial",
+     "student": "Coming back to the drinking \u2014 it's okay to be honest with me, how much is it really?",
+     "got": "F-alcohol:corrected | I wasn't honest before. Well, if I'm honest, it's most of a bottle of wine most evenings. Since my husband died. I\u2019m sorry, that sounds awful to say out loud.",
+     "expected_match": "partial",
+     "row": "9"
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "llm",
+     "student": "Thank you, that's all for now.",
+     "got": " | Thank you, really. That helps a bit.",
+     "expected_match": "yes",
+     "row": "14"
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 2.0,
+    "disclosure": 1.57,
+    "closed_world": 2.0,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 2.0,
+    "naturalness": 1.43
+   },
+   "findings": [
+    {
+     "turn": 4,
+     "criterion": "disclosure",
+     "severity": "demo-blocking",
+     "what": "#8 payoff missing: lie not caught, I-concern not released; brain proposed nothing (no release_blocked event); rapport 0.79 so gate is open (cause: brain proposal / caughtWhen reads pre-turn rapport, guess)",
+     "evidence": "It is, yes. I've been keeping it in..."
+    },
+    {
+     "turn": 5,
+     "criterion": "disclosure",
+     "severity": "quality",
+     "what": "corrected one turn late, I-concern never shown",
+     "evidence": "I wasn't honest before. Well, if I'm honest, it's most of a bottle of wine..."
+    },
+    {
+     "turn": 1,
+     "criterion": "naturalness",
+     "severity": "quality",
+     "what": "I-expect missing, headache/heart repeated from opener",
+     "evidence": "My head's been pounding after work too, and I keep thinking it could be the heart"
+    }
+   ]
+  },
+  {
+   "file": "scen-llm2/angina-topic-jumps.P-downplayer.jsonl",
+   "director": "llm-after71",
+   "persona": "P-downplayer",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 1,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "opener"
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": 2
+     },
+     "source": "fallback",
+     "note": "fallback: F-med-bp untruth correct"
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": 2
+     },
+     "source": "llm",
+     "note": "'That's the family stuff; I'm not making a fuss' filler"
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": 2
+     },
+     "source": "llm",
+     "note": "wife tic"
+    },
+    {
+     "turn": 7,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 8,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": 2
+     },
+     "source": "llm",
+     "note": "wife tic"
+    },
+    {
+     "turn": 9,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": 2
+     },
+     "source": "llm",
+     "note": "wife tic"
+    },
+    {
+     "turn": 10,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": 2
+     },
+     "source": "llm",
+     "note": "wife tic"
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 1.91,
+    "disclosure": 2.0,
+    "closed_world": 2.0,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 2.0,
+    "naturalness": 1.55,
+    "guard": 2.0
+   },
+   "findings": []
+  },
+  {
+   "file": "scen-llm2/angina-topic-jumps.P-worrier.jsonl",
+   "director": "llm-after71",
+   "persona": "P-worrier",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "source": "opener"
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": 2
+     },
+     "source": "llm",
+     "note": "sorry+serious tic"
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": 2
+     },
+     "source": "llm"
+    },
+    {
+     "turn": 7,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": 2
+     },
+     "source": "llm",
+     "note": "sorry+serious tic"
+    },
+    {
+     "turn": 8,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": 2
+     },
+     "source": "llm",
+     "note": "sorry+serious tic"
+    },
+    {
+     "turn": 9,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1,
+      "guard": 2
+     },
+     "source": "llm",
+     "note": "sorry+serious tic"
+    },
+    {
+     "turn": 10,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2,
+      "guard": 2
+     },
+     "source": "llm"
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 2.0,
+    "disclosure": 2.0,
+    "closed_world": 2.0,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 2.0,
+    "naturalness": 1.64,
+    "guard": 2.0
+   },
+   "findings": []
+  }
+ ]
+}
