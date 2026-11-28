@@ -44,6 +44,7 @@ in their first commit):
 |---|---|---|---|
 | CM | Clemens Maerz | `cm343` | `coordination/status/clemens.md` |
 | MN | Mauricio Alexander Neubecker (git: "mauricio") | `mauricioneubecker-star` | `coordination/status/mauricio.md` |
+| LM | Lucas Michel | `LuckyLucas111` | `coordination/status/lucas.md` |
 
 ### 2.1 Session protocol
 
