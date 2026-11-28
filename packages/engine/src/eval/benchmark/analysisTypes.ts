@@ -16,6 +16,7 @@ export interface BenchSample {
     modes: TurnLogLine["mode"][];
     pipelines: NonNullable<TurnLogLine["pipeline"]>[];
     sourceCommit?: string;
+    sourceArchiveSha256?: string;
   };
 }
 

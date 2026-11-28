@@ -19,6 +19,7 @@ export interface ComparisonGroup {
     sessionIds: string[];
     sourceFiles: string[];
     sourceCommits: string[];
+    sourceArchiveSha256s: string[];
     licences: string[];
     engines: string[];
     models: BenchSample["provenance"]["models"];
@@ -78,6 +79,9 @@ function validateSample(sample: BenchSample): void {
   if (provenance.sourceCommit !== undefined && (typeof provenance.sourceCommit !== "string" || !provenance.sourceCommit.trim())) {
     throw new Error("Invalid benchmark source commit");
   }
+  if (provenance.sourceArchiveSha256 !== undefined && (typeof provenance.sourceArchiveSha256 !== "string" || !/^[a-f0-9]{64}$/u.test(provenance.sourceArchiveSha256))) {
+    throw new Error("Invalid benchmark source archive hash");
+  }
 }
 
 /** Aggregate identical per-turn measures; corpus rates use total patient words, not an average of session rates. */
@@ -115,6 +119,7 @@ export function buildComparisonReport(samples: readonly BenchSample[], generated
         sessionIds: inputs.map((input) => input.transcript.id),
         sourceFiles: unique(inputs.flatMap((input) => input.provenance.sourceFiles)),
         sourceCommits: unique(inputs.flatMap((input) => input.provenance.sourceCommit ? [input.provenance.sourceCommit] : [])),
+        sourceArchiveSha256s: unique(inputs.flatMap((input) => input.provenance.sourceArchiveSha256 ? [input.provenance.sourceArchiveSha256] : [])),
         licences: unique(inputs.map((input) => input.transcript.licence)),
         engines: unique(inputs.flatMap((input) => input.provenance.engines)),
         models: [...models.values()], modes: unique(inputs.flatMap((input) => input.provenance.modes)),
@@ -153,11 +158,18 @@ export function buildComparisonReport(samples: readonly BenchSample[], generated
       "These are speech-form distributions, not a realism score, medical-consistency validation, or evidence of zero leaks.",
       "Human mock GP consultations and VIP scripts can differ in setting, complaint, duration and question mix. This is not a matched or blinded comparison.",
       "PriMock57 joins adjacent same-speaker utterances and omits annotated unintelligible spans; VIP patient turns are committed replies. Segmentation and omitted speech affect the denominators.",
+      ...(samples.some((sample) => sample.transcript.source === "fareez") ? [
+        "Fareez transcripts were edited for grammar and punctuation and disfluencies were minimized; their filler rates do not measure raw spoken naturalness. Only the strict D:/P: accepted subset is included; ambiguous transcripts are excluded without role repair. No timing, case or persona metadata is inferred.",
+      ] : []),
       "Fake/template runs test pipeline plumbing; replay wording is pregenerated. Neither establishes the quality or latency of a live model.",
       "Missing measurements remain null with sample counts/reasons. Volunteering and leak rates are not measured here. No paid judge or human ratings are included.",
     ],
-    attributions: samples.some((sample) => sample.transcript.source === "primock57") ? [{ source: "PriMock57 — Papadopoulos Korfiatis et al. (2022), Babylon Health",
-      url: `https://github.com/babylonhealth/primock57/tree/${PRIMOCK57_COMMIT}`, licence: "CC BY 4.0; normalized, with inaudible spans omitted" }] : [],
+    attributions: [
+      ...(samples.some((sample) => sample.transcript.source === "primock57") ? [{ source: "PriMock57 — Papadopoulos Korfiatis et al. (2022), Babylon Health",
+        url: `https://github.com/babylonhealth/primock57/tree/${PRIMOCK57_COMMIT}`, licence: "CC BY 4.0; normalized, with inaudible spans omitted" }] : []),
+      ...(samples.some((sample) => sample.transcript.source === "fareez") ? [{ source: "Fareez et al. (2022) — simulated patient–physician interviews",
+        url: "https://doi.org/10.6084/m9.figshare.16550013.v1", licence: "CC0 1.0; strict accepted subset of edited transcripts; cite the source" }] : []),
+    ],
     groups,
   };
 }

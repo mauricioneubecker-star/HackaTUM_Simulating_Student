@@ -6,11 +6,33 @@ import { downloadPriMock57, normalizePriMock57Directory } from "./download.js";
 import type { BenchSample, VipEvidenceKind } from "./analysisTypes.js";
 import { buildComparisonReport, loadPriMock57Samples, writeComparisonReport } from "./comparison.js";
 import { normalizeVipTurnLog } from "./vip.js";
+import { normalizeFareezDirectory } from "./fareez.js";
+import { loadFareezSamples } from "./fareezSamples.js";
 
-const USAGE = "usage: npm run benchmark -w @vip/engine -- download|normalize primock57 [--data-dir <directory>] OR compare primock57 --vip-kind fake|replay|live --vip-log <jsonl> [--vip-log <jsonl> ...] [--data-dir <directory>] [--out-dir <directory>]";
+const USAGE = "usage: npm run benchmark -w @vip/engine -- download|normalize primock57 [--data-dir <directory>] OR normalize fareez [--data-dir <directory>] [--archive-path <Data.zip>] OR compare primock57|fareez|all --vip-kind fake|replay|live --vip-log <jsonl> [--vip-log <jsonl> ...] [--data-dir <directory>] [--out-dir <directory>]";
 
 type HumanSampleLoader = (dataRoot: string) => Promise<BenchSample[]>;
-const comparisonSources = new Map<string, HumanSampleLoader>([["primock57", loadPriMock57Samples]]);
+const comparisonSources = new Map<string, HumanSampleLoader>([
+  ["primock57", loadPriMock57Samples], ["fareez", loadFareezSamples],
+  ["all", async (dataRoot) => [...await loadPriMock57Samples(dataRoot), ...await loadFareezSamples(dataRoot)]],
+]);
+
+async function normalizeFareezInput(options: string[]): Promise<number> {
+  const values = new Map<string, string>();
+  for (let index = 0; index < options.length; index += 2) {
+    const flag = options[index];
+    const value = options[index + 1];
+    if (!flag || !["--data-dir", "--archive-path"].includes(flag) || !value || value.startsWith("--") || values.has(flag)) {
+      console.error(USAGE); return 2;
+    }
+    values.set(flag, value);
+  }
+  const cwd = process.env.INIT_CWD ?? process.cwd();
+  const dataRoot = values.has("--data-dir") ? resolve(cwd, values.get("--data-dir")!) : resolve(findRepoRoot(), "data");
+  const archivePath = values.has("--archive-path") ? resolve(cwd, values.get("--archive-path")!) : undefined;
+  console.log(JSON.stringify(await normalizeFareezDirectory(dataRoot, { archivePath }), null, 2));
+  return 0;
+}
 
 async function compare(options: string[], loadHumanSamples: HumanSampleLoader): Promise<number> {
   const values = new Map<string, string>();
@@ -51,6 +73,7 @@ async function compare(options: string[], loadHumanSamples: HumanSampleLoader): 
 /** Offline ingestion or descriptive comparison; no model/network client is constructed by compare. */
 export async function main(argv: string[]): Promise<number> {
   const [command, dataset, ...options] = argv;
+  if (command === "normalize" && dataset === "fareez") return normalizeFareezInput(options);
   const loadHumanSamples = dataset ? comparisonSources.get(dataset) : undefined;
   if (command === "compare" && loadHumanSamples) return compare(options, loadHumanSamples);
   if (!["download", "normalize"].includes(command ?? "") || dataset !== "primock57" ||
