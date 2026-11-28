@@ -6,6 +6,7 @@ import type { MvpFact, MvpIce } from "@vip/shared";
 import { loadRepoCase } from "@vip/shared/testing/contract";
 import {
   buildCaseLexicon,
+  gatedTopicsOf,
   effectiveFactMap,
   effectiveFacts,
   getPersona,
@@ -182,5 +183,29 @@ describe("buildCaseLexicon", () => {
     const lexicon = buildCaseLexicon(copy, "P-downplayer");
     expect(Object.values(lexicon).flat()).not.toContain("chest");
     expect(buildCaseLexicon(ANGINA, "P-downplayer").chief_complaint).toContain("chest");
+  });
+});
+
+describe("gatedTopicsOf (#91 R2)", () => {
+  it("maps each topic of a gated fact or ICE item to the lowest gate; a malformed gate is closed", () => {
+    const facts = [
+      { id: "F-a", triggers: ["specific_question:alcohol", "rapport>=0.7"] },
+      { id: "F-b", triggers: ["specific_question:alcohol", "specific_question:drugs", "rapport>=0.5"] },
+      { id: "F-c", triggers: ["specific_question:travel"] },
+      { id: "F-d", triggers: ["specific_question:stress", "rapport>=9"] },
+    ] as unknown as MvpFact[];
+    const ice = [{ id: "I-c", type: "concern", reveal: "rapport", unlock: ["empathy_statement"] }] as unknown as MvpIce[];
+    expect([...gatedTopicsOf(facts, ice)]).toEqual([
+      ["alcohol", 0.5],
+      ["drugs", 0.5],
+      ["stress", Number.POSITIVE_INFINITY],
+      ["concerns", 0.6],
+    ]);
+  });
+
+  it("angina Frank: only concerns is gated", () => {
+    expect([...gatedTopicsOf(ANGINA.medical.facts, ANGINA.personas.find((p) => p.id === "P-downplayer")!.ice)]).toEqual([
+      ["concerns", 0.6],
+    ]);
   });
 });

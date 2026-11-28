@@ -21,7 +21,15 @@ import {
   isBrainDecisionShape,
   safeId,
 } from "../../src/director/brainGuard.js";
-import { getPersona, rapportGateOfFact, rapportGateOfIce } from "../../src/director/caseView.js";
+import {
+  effectiveFacts,
+  getPersona,
+  QUESTION_TOPICS,
+  rapportGateOfFact,
+  rapportGateOfIce,
+  topicsOfFact,
+  topicsOfIce,
+} from "../../src/director/caseView.js";
 import { createKeywordFlagger, type TurnFlag } from "../../src/director/flags.js";
 import { MAX_OPEN_QUESTION_PICKS } from "../../src/director/policy.js";
 import { a, loadCase, st } from "./policyFixtures.js";
@@ -1137,5 +1145,46 @@ describe("rule floor (#80)", () => {
     const rules = g.policy.plan(state, r.analysis, 0.72);
     for (const x of r.releases) expect(ids(rules.releases)).toContain(x.id);
     for (const x of r.iceReleases) expect(ids(rules.iceReleases)).toContain(x.id);
+  });
+});
+
+describe("#91 R2: gated topics come from the shared helper (no behaviour change)", () => {
+  /**
+   * The guard's gated-topic set as it was computed inline before #91.
+   * @param c Case.
+   * @param p Persona id.
+   * @returns Topics of rapport-gated facts and ICE items.
+   */
+  function oldGatedTopics(c: MvpCaseFile, p: PersonaId): Set<QuestionTopic> {
+    const gated = new Set<QuestionTopic>();
+    for (const f of effectiveFacts(c, p)) if (rapportGateOfFact(f) !== undefined) topicsOfFact(f).forEach((t) => gated.add(t));
+    for (const i of getPersona(c, p).ice) if (rapportGateOfIce(i) !== undefined) topicsOfIce(i).forEach((t) => gated.add(t));
+    return gated;
+  }
+
+  it("accepts a brain rapport_too_low deflection on exactly the topics the old computation gated (3 cases x 2 personas)", async () => {
+    const PNEUMONIA = await loadCase("pneumonia-cap-001");
+    for (const c of [ANGINA, T2DM, PNEUMONIA]) {
+      for (const persona of c.personas) {
+        const old = oldGatedTopics(c, persona.id);
+        const g = brainOnly(c, persona.id);
+        expect(new Set(g.policy.rules.gatedTopics.keys()), `${c.caseId} ${persona.id}`).toEqual(old);
+        for (const topic of QUESTION_TOPICS) {
+          const r = g.guard({
+            flags: [],
+            state: st(c, persona.id, 3),
+            decision: dec({
+              analysis: brainAnalysis([[topic, "tell me"]], ["closed_question"]),
+              deflections: [{ topic, reason: "rapport_too_low" }],
+            }),
+            ruleAnalysis: a(),
+            utterance: "Tell me about that.",
+            rapport: 0.3,
+          });
+          const dropped = r.events.includes(`deflection_dropped:${topic}:rapport_too_low`);
+          expect(dropped, `${c.caseId} ${persona.id} ${topic}`).toBe(!old.has(topic));
+        }
+      }
+    }
   });
 });

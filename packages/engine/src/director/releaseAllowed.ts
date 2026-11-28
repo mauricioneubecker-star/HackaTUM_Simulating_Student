@@ -25,8 +25,10 @@ import type {
 } from "@vip/shared";
 import {
   effectiveFacts,
+  gatedTopicsOf,
   getPersona,
   parseTrigger,
+  QUESTION_TOPICS,
   rapportGateOf,
   rapportGateOfFact,
   rapportGateOfIce,
@@ -126,6 +128,11 @@ export class ReleaseRules {
   private readonly factById: ReadonlyMap<FactId, MvpFact>;
   private readonly iceById: ReadonlyMap<IceId, MvpIce>;
   private readonly knownTopics: ReadonlySet<QuestionTopic>;
+  /**
+   * Topics of rapport-gated facts / ICE items → lowest gate ({@link gatedTopicsOf}, #91 R2): a `rapport_too_low`
+   * deflection is valid only on these (brain guard), and the brain prompt prints them.
+   */
+  readonly gatedTopics: ReadonlyMap<QuestionTopic, number>;
 
   /**
    * Build the rules for one persona.
@@ -143,6 +150,20 @@ export class ReleaseRules {
     for (const f of this.facts) for (const t of topicsOfFact(f)) known.add(t);
     for (const i of this.ice) for (const t of topicsOfIce(i)) known.add(t);
     this.knownTopics = known;
+    this.gatedTopics = gatedTopicsOf(this.facts, this.ice);
+  }
+
+  /**
+   * The closed-world topic index (#91 R2): every QuestionTopic split into topics some fact or ICE item of the
+   * persona has (`covered`) and topics none has (`absent`, the only ones a `not_in_case` deflection is valid for,
+   * {@link unknownTopics}).
+   * @returns Both lists in QUESTION_TOPICS order.
+   */
+  topicIndex(): { covered: QuestionTopic[]; absent: QuestionTopic[] } {
+    return {
+      covered: QUESTION_TOPICS.filter((t) => this.knownTopics.has(t)),
+      absent: QUESTION_TOPICS.filter((t) => !this.knownTopics.has(t)),
+    };
   }
 
   /**

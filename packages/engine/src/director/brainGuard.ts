@@ -59,10 +59,7 @@ import {
   isTeachingIce,
   isTeachingPoint,
   NON_DISCRIMINATING_KEYWORDS,
-  rapportGateOfFact,
-  rapportGateOfIce,
   topicsOfFact,
-  topicsOfIce,
 } from "./caseView.js";
 import type { TurnFlag } from "./flags.js";
 import { withFlags } from "./flags.js";
@@ -355,7 +352,7 @@ export class BrainGuard {
   private readonly factLeaks: readonly LeakSource[];
   private readonly iceLeaks: readonly LeakSource[];
   private readonly factKeywords: ReadonlyMap<FactId, readonly string[]>;
-  private readonly gatedTopics: ReadonlySet<QuestionTopic>;
+  private readonly gatedTopics: ReadonlyMap<QuestionTopic, number>;
   private readonly ruleFloor: boolean;
 
   /**
@@ -386,10 +383,7 @@ export class BrainGuard {
           .filter((k) => k.length >= 3 && !NON_DISCRIMINATING_KEYWORDS.has(k) && !NOTE_GENERIC_KEYWORDS.has(k)),
       ]),
     );
-    const gated = new Set<QuestionTopic>();
-    for (const f of facts) if (rapportGateOfFact(f) !== undefined) topicsOfFact(f).forEach((t) => gated.add(t));
-    for (const i of ice) if (rapportGateOfIce(i) !== undefined) topicsOfIce(i).forEach((t) => gated.add(t));
-    this.gatedTopics = gated;
+    this.gatedTopics = this.policy.rules.gatedTopics; // shared with the brain prompt's index (#91 R2)
   }
 
   /**

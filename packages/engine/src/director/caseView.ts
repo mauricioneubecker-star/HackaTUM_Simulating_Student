@@ -226,6 +226,25 @@ export function rapportGateOfIce(item: MvpIce): number | undefined {
 }
 
 /**
+ * Gated topics (#91 R2): every topic of a rapport-gated fact or ICE item, with the lowest gate among the items that
+ * carry it. The one definition the brain guard (a `rapport_too_low` deflection is valid only on these topics) and the
+ * brain prompt's "Gated topics" index line share.
+ * @param facts Effective facts (persona overrides applied).
+ * @param ice The persona's ICE items.
+ * @returns Topic → lowest gate threshold (`Infinity` = closed), in first-seen order (facts, then ICE).
+ */
+export function gatedTopicsOf(facts: readonly MvpFact[], ice: readonly MvpIce[]): Map<QuestionTopic, number> {
+  const gated = new Map<QuestionTopic, number>();
+  const add = (topics: readonly QuestionTopic[], gate: number | undefined): void => {
+    if (gate === undefined) return;
+    for (const t of topics) gated.set(t, Math.min(gated.get(t) ?? Number.POSITIVE_INFINITY, gate));
+  };
+  for (const f of facts) add(topicsOfFact(f), rapportGateOfFact(f));
+  for (const i of ice) add(topicsOfIce(i), rapportGateOfIce(i));
+  return gated;
+}
+
+/**
  * Teaching point (D-CM18): `relevance === "key"`, an `untruth`, or a rapport gate — always on the effective fact
  * (after persona overrides). The gate includes `reveal: "rapport"` without an explicit trigger (default 0.6),
  * which D-CM18 leaves open and D-CM19 already rules for ICE; stricter = safer (reported to CM on #1).

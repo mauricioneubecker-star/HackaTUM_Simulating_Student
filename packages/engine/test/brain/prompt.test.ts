@@ -6,16 +6,24 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { DialogueTurn, LlmRequest, MvpCaseFile, PersonaId, SessionState } from "@vip/shared";
 import { loadRepoCase } from "@vip/shared/testing/contract";
-import { buildBrainMessages, BRAIN_PREFIX_MAX_CHARS, neutraliseStudentText, nextStageLine } from "../../src/brain/prompt.js";
+import {
+  buildBrainMessages,
+  BRAIN_PREFIX_MAX_CHARS,
+  disclosureLines,
+  neutraliseStudentText,
+  topicIndexLines,
+} from "../../src/brain/prompt.js";
 import {
   effectiveFacts,
   getPersona,
   isTeachingIce,
   isTeachingPoint,
+  QUESTION_TOPICS,
   rapportGateOfFact,
   rapportGateOfIce,
 } from "../../src/director/caseView.js";
 import { STUDENT_ACTS } from "../../src/brain/vocab.js";
+import { ReleaseRules } from "../../src/director/releaseAllowed.js";
 import { brainInput, freshState } from "./fixtures.js";
 
 const ANGINA = loadRepoCase("angina-stable-001");
@@ -160,7 +168,7 @@ describe("buildBrainMessages: stable prefix", () => {
   });
 
   it(`stays within ${BRAIN_PREFIX_MAX_CHARS} characters for every case and persona`, () => {
-    expect(BRAIN_PREFIX_MAX_CHARS).toBe(10_000);
+    expect(BRAIN_PREFIX_MAX_CHARS).toBe(10_500);
     for (const c of CASES) {
       for (const p of c.personas) expect(prefixOf(c, p.id).length).toBeLessThanOrEqual(BRAIN_PREFIX_MAX_CHARS);
     }
@@ -217,6 +225,13 @@ describe("buildBrainMessages: prefix content", () => {
     ["evidence never quotes the neutralised brackets", "it never contains \u2039 or \u203a (quote the words before or after them)"],
     ["no releases on a meta probe", "and propose no releases or iceReleases on that turn"],
     ["turn-1 exception", "on turn 1"],
+    [
+      "#91 R3: exact [TP] rule",
+      "A [TP] release needs one of its topics in your analysis.topics this turn (or one of its also-acts in analysis.acts); open questions release only [TP]s with reveal open_question and no gate or untruth",
+    ],
+    ["#91 R1: already told", "When every fact of the asked topic is already told, propose no release and no deflection"],
+    ["#91 R2: lacking symptom", "A specific symptom the case lacks under a topic with case content takes no deflection; the actor answers from the pertinent negatives."],
+    ["#91 R2: not_in_case only on the index", "not_in_case only on Nothing in the case topics, rapport_too_low only on Gated topics below their gate"],
     ["never invent", "Never invent medical facts, symptoms"],
     ["case-only social history", "smoking, alcohol, drugs, job exposures, travel, family history, stress, sleep and sexual history are case-only medical content"],
     ["absent social history", "With no relevant case fact, propose no release and direct the actor to say they don't know of anything"],
@@ -224,6 +239,33 @@ describe("buildBrainMessages: prefix content", () => {
     ["output: JSON only", "one JSON object"],
   ])("states the rule: %s", (_label, sentence) => {
     for (const c of CASES) for (const p of c.personas) expect(prefixOf(c, p.id)).toContain(sentence);
+  });
+
+  it("#91 R2: the topic index splits every QuestionTopic exactly as the guard's closed world and gates do", () => {
+    for (const c of CASES) {
+      for (const p of c.personas) {
+        const rules = new ReleaseRules(c, p.id);
+        const prefix = prefixOf(c, p.id);
+        const [coveredLine, absentLine, gatedLine] = topicIndexLines(rules);
+        for (const line of [coveredLine!, absentLine!, gatedLine!]) expect(prefix.split("\n")).toContain(line);
+        const list = (line: string): string[] => line.slice(line.indexOf(": ") + 2).split(", ");
+        const covered = list(coveredLine!);
+        const absent = list(absentLine!);
+        expect([...covered, ...absent].sort()).toEqual([...QUESTION_TOPICS].sort());
+        expect(absent).toEqual(rules.unknownTopics(QUESTION_TOPICS));
+        const gated = gatedLine === "Gated topics: none" ? [] : list(gatedLine!).map((g) => g.replace(/ \(rapport>=.*\)$/, ""));
+        expect(gated).toEqual([...rules.gatedTopics.keys()]);
+        // Topic names only: no fact or ICE wording.
+        for (const f of effectiveFacts(c, p.id)) for (const l of [coveredLine, absentLine, gatedLine]) expect(l).not.toContain(f.lay);
+      }
+    }
+  });
+
+  it("#91 R2: angina index lines (Frank)", () => {
+    const [covered, absent, gated] = topicIndexLines(new ReleaseRules(ANGINA, "P-downplayer"));
+    expect(covered).toContain("Topics with case content: chief_complaint, pain_site, pain_character, pain_radiation, onset, timing, triggers,");
+    expect(absent).toMatch(/^Nothing in the case \(only these may take not_in_case\): .*cough, fever/);
+    expect(gated).toBe("Gated topics: concerns (rapport>=0.6)");
   });
 
   it("offers every StudentAct, meta_probe included (D-CM30 / D-CM32)", () => {
@@ -373,29 +415,79 @@ describe("buildBrainMessages: tail", () => {
     expect(saidOf(tail)).toBe("Sorry.");
   });
 
-  it("states turn, rapport, affect, heard facts with stage and turn, released ICE and the hidden rest", () => {
+  it("states turn, rapport and affect before the turn", () => {
     const { tail } = split(buildBrainMessages(downplayerTurn4()));
-    expect(tail).toContain("turn 4");
-    expect(tail).toContain("rapport 0.42");
-    expect(tail).toContain("F-pain full (turn 1)");
-    expect(tail).toContain("F-smoking vague (turn 3)");
-    expect(tail).toContain("I-idea (turn 2)");
-    expect(tail).toContain("Everything else is hidden");
-    const heardLine = tail.split("\n").find((l) => l.startsWith("Heard facts:"))!;
-    expect(heardLine).not.toContain("F-alcohol");
+    expect(tail).toContain("State before turn 4: rapport 0.42; affect");
   });
 
-  /** #71 (T-CM40): the brain sees each fact's one legal next stage, so it stops proposing out-of-order stages. */
-  it("#71: lists every fact's legal next stage (or done) in the tail, never in the stable prefix", () => {
+  /** #71 (T-CM40), #91 R1: the brain sees each open fact's one legal next stage and the told items. */
+  it("#91 R1: lists releasable facts with their next stage and the already-told items, only in the tail", () => {
     const input = downplayerTurn4();
     const { prefix, tail } = split(buildBrainMessages(input));
-    const line = nextStageLine(input);
-    expect(tail).toContain(line);
-    expect(prefix).not.toContain("Next stage: F-");
-    expect(line).toContain("F-pain done"); // full, no vague step: done
-    expect(line).toContain("F-smoking full"); // vague heard → full next
-    expect(line).toContain("F-alcohol untruth"); // hidden lie → untruth first
-    expect(line.match(/F-[\w-]+ (vague|full|untruth|corrected|done)/g)!.length).toBe(effectiveFacts(ANGINA, "P-downplayer" as PersonaId).length);
+    const [releasable = "", told = ""] = disclosureLines(input);
+    expect(tail).toContain(releasable);
+    expect(tail).toContain(told);
+    expect(prefix).not.toContain("Releasable now: F-");
+    expect(prefix).not.toContain("Already told: F-");
+    expect(releasable).not.toContain("F-pain"); // full, no vague step: already told
+    expect(releasable).toContain("F-smoking full (told vague)"); // vague heard → full next
+    expect(releasable).toContain("F-alcohol untruth"); // hidden lie → untruth first
+    expect(told).toBe("Already told: F-pain, I-idea (repeat question: propose no release and no deflection).");
+    const listed = releasable.match(/F-[\w-]+ (vague|full|untruth|corrected)/g)!.length;
+    expect(listed + 1).toBe(effectiveFacts(ANGINA, "P-downplayer" as PersonaId).length);
+  });
+
+  it("#91 R1: marks an untruth that was told and moves a corrected one to already told", () => {
+    const input = downplayerTurn4();
+    input.state.facts["F-alcohol"] = { stage: "untruth", addressedTurns: [2], spokenAtTurn: 2 };
+    input.state.facts["F-med-bp"] = { stage: "corrected", addressedTurns: [3], spokenAtTurn: 3 };
+    const [releasable, told] = disclosureLines(input);
+    expect(releasable).toContain("F-alcohol corrected (told untruth)");
+    expect(releasable).not.toContain("F-med-bp");
+    expect(told).toContain("F-med-bp");
+  });
+
+  it("#91 R1: never prints the word done, in prefix or tail, for any case, persona or stage", () => {
+    for (const c of CASES) {
+      for (const p of c.personas) {
+        const state = freshState(c, p.id);
+        for (const f of c.medical.facts) state.facts[f.id] = { stage: "full", addressedTurns: [1], spokenAtTurn: 1 };
+        for (const st of [freshState(c, p.id), state]) {
+          const { prefix, tail } = split(buildBrainMessages(brainInput(c, p.id, { state: st, turn: 2 })));
+          expect(prefix).not.toMatch(/\bdone\b/i);
+          expect(tail).not.toMatch(/\bdone\b/i);
+        }
+      }
+    }
+  });
+
+  it("#91 R1: an empty told list says none and states no repeat rule", () => {
+    const [, told] = disclosureLines(brainInput(ANGINA, "P-worrier"));
+    expect(told).toBe("Already told: none.");
+  });
+
+  it("#91 R3: shows each pending gate against min(rapport, gateRapport) before the turn", () => {
+    const base = downplayerTurn4();
+    const state: SessionState = { ...base.state, rapport: 0.75, gateRapport: 0.55, facts: { ...base.state.facts }, ice: { ...base.state.ice } };
+    const input = { ...base, state };
+    const gates = disclosureLines(input)[2]!;
+    expect(gates).toBe(
+      "Gates (gate rapport before this turn): F-alcohol corrected: rapport 0.55 < 0.7, not yet; I-concern: rapport 0.55 < 0.6, not yet.",
+    );
+    state.gateRapport = 0.7;
+    expect(disclosureLines(input)[2]).toContain("F-alcohol corrected: rapport 0.70 >= 0.7, open; I-concern: rapport 0.70 >= 0.6, open");
+    state.ice["I-concern"] = { released: true, spokenAtTurn: 3 };
+    state.facts["F-alcohol"] = { stage: "corrected", addressedTurns: [3], spokenAtTurn: 3 };
+    expect(disclosureLines(input)).toHaveLength(2); // nothing pending: no gates line
+  });
+
+  it("#91 R3: a gated hidden fact shows its own gate; a malformed one shows closed", () => {
+    const c = structuredClone(ANGINA);
+    c.medical.facts.find((f) => f.id === "F-work")!.reveal = "rapport";
+    c.medical.facts.find((f) => f.id === "F-allergy")!.triggers = ["specific_question:allergies", "rapport>=1.5" as never];
+    const gates = disclosureLines(brainInput(c, "P-downplayer"))[2]!;
+    expect(gates).toContain("F-work full: rapport 0.35 < 0.6, not yet");
+    expect(gates).toContain("F-allergy full: gate closed");
   });
 
   it("reads the turn from input.turn, never from state.turn", () => {
