@@ -21,6 +21,7 @@ import type {
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { buildDebrief, FileCaseRepository, renderDebriefMarkdown, renderScoreMarkdown, runEval } from "../../src/index.js";
 import { evaluateObjectives, normalizeObjectives, objectiveCoverage } from "../../src/debrief/objectives.js";
+import type { MissReasonOptions } from "../../src/debrief/objectives.js";
 import { buildScoreCard, historyItems } from "../../src/debrief/score.js";
 import { deriveReferencePath } from "../../src/debrief/referencePath.js";
 import { sessionObjectives, summarizeObjectives } from "../../src/eval/report.js";
@@ -147,11 +148,12 @@ beforeAll(async () => {
  * @param c Case.
  * @param personaId Persona.
  * @param lines Turn lines.
+ * @param opts Miss-reason options.
  * @returns Results.
  */
-function objectivesOf(c: MvpCaseFile, personaId: PersonaId, lines: TurnLogLine[]): ObjectiveResult[] {
+function objectivesOf(c: MvpCaseFile, personaId: PersonaId, lines: TurnLogLine[], opts: MissReasonOptions = {}): ObjectiveResult[] {
   const comm = buildScoreCard(lines, c, personaId).communication?.items ?? null;
-  return evaluateObjectives(c, personaId, historyItems(lines, c, personaId), lines, comm);
+  return evaluateObjectives(c, personaId, historyItems(lines, c, personaId), lines, comm, opts);
 }
 
 const PERSONAS: [string, PersonaId][] = [
@@ -247,8 +249,12 @@ describe("#140 golden logs: partial students (reasons)", () => {
     });
     expect(reasonsOf(results, "obj-resp-history")).toEqual({ "F-onset": "lie_not_caught" });
     expect(reasonsOf(results, "obj-resp-disease")["F-inhaler"]).toBe("lie_not_caught");
-    // F-vaccine shares past_history with F-copd: asked at turn 6, not told.
-    expect(reasonsOf(results, "obj-resp-disease")["F-vaccine"]).toBe("asked_not_released");
+    // F-vaccine shares past_history with F-copd, but nothing names it (no withheld entry, no deflection): not asked.
+    // Cold review of #140: the old topic fallback said "asked, not released" here.
+    expect(reasonsOf(results, "obj-resp-disease")["F-vaccine"]).toBe("not_asked");
+    expect(objectivesOf(c, P, lines, { legacyTopicFallback: true }).find((r) => r.id === "obj-resp-disease")!.reasons!.find((r) => r.itemId === "F-vaccine")!.reason).toBe(
+      "asked_not_released",
+    );
     expect(reasonsOf(results, "obj-allergy")).toEqual({ "F-allergy": "not_asked" });
     expect(results.find((r) => r.id === "obj-resp-history")!.reasons![0]!.detail).toMatch(/first answer at turn 2 was wrong and never clarified/);
   });
@@ -269,6 +275,66 @@ describe("#140 golden logs: partial students (reasons)", () => {
     expect(reasonsOf(results, "obj-complications")).toEqual({ "F-wound": "asked_not_released", "pn:4": "not_asked" });
     expect(reasonsOf(results, "obj-diet-family")).toEqual({ "lie:F-diet": "lie_not_caught", "F-exercise": "not_asked" });
     expect(results.find((r) => r.id === "obj-hyperglycaemia")!.turns).toEqual([0, 2]);
+  });
+});
+
+describe("#140 miss reasons (cold review fixes)", () => {
+  /**
+   * @param results Results.
+   * @param objective Objective id.
+   * @param item Item id.
+   * @returns That item's reason entry.
+   */
+  const reasonEntry = (results: ObjectiveResult[], objective: string, item: string) =>
+    results.find((r) => r.id === objective)!.reasons!.find((r) => r.itemId === item)!;
+
+  it("a withheld entry for another id (same topic) does not make this item 'asked, not released'", () => {
+    const c = cases["pneumonia-cap-001"]!;
+    const P: PersonaId = "P-withdrawn";
+    const lines = [
+      line(c, P, 1, "Any lung disease or vaccines?", "Hm.", {
+        topics: ["past_history"],
+        withheld: [{ id: "F-copd" as FactId, topic: "past_history", why: "no_trigger" }],
+        deflections: [{ topic: "past_history", reason: "rapport_too_low" }],
+      }),
+    ];
+    const results = objectivesOf(c, P, lines);
+    expect(reasonEntry(results, "obj-resp-disease", "F-copd")).toMatchObject({ reason: "asked_not_released", turn: 1 });
+    // The deflection belongs to F-copd (its withheld entry names the topic), not to F-vaccine.
+    expect(reasonEntry(results, "obj-resp-disease", "F-vaccine").reason).toBe("not_asked");
+  });
+
+  it("repeated asks cite the most informative withheld entry (rapport_gate over no_trigger), ties the latest", () => {
+    const c = cases["t2dm-newonset-001"]!;
+    const P: PersonaId = "P-distrustful";
+    const w = (why: WithheldEntry["why"]): Opts => ({ topics: ["associated_symptoms"], withheld: [{ id: "F-wound" as FactId, topic: "associated_symptoms", why }] });
+    const lines = [
+      line(c, P, 1, "Any other problems?", "No.", w("no_trigger")),
+      line(c, P, 2, "Anything with your feet?", "No.", w("rapport_gate")),
+      line(c, P, 3, "Anything else at all?", "No.", w("no_trigger")),
+    ];
+    expect(reasonEntry(objectivesOf(c, P, lines), "obj-complications", "F-wound")).toMatchObject({ turn: 2, detail: expect.stringMatching(/did not trust you/) });
+    const ties = [line(c, P, 1, "a?", "No.", w("no_trigger")), line(c, P, 4, "b?", "No.", w("no_trigger"))];
+    expect(reasonEntry(objectivesOf(c, P, ties), "obj-complications", "F-wound").turn).toBe(4);
+  });
+
+  it("a vague mention in the opening (turn 0) is not 'only a vague answer; follow up' but a hint to ask", () => {
+    const c = cases["angina-stable-001"]!;
+    const P: PersonaId = "P-downplayer";
+    const lines = [line(c, P, 0, "", "My chest has been funny.", { revealed: [rev("F-breath", "vague")] }), line(c, P, 1, "Hello.", "Hi.", { acts: ["greeting"] })];
+    const r = reasonEntry(objectivesOf(c, P, lines), "obj-socrates", "F-breath");
+    expect(r).toMatchObject({ reason: "not_asked", turn: 0 });
+    expect(r.detail).toMatch(/only hinted at it in the opening/);
+    expect(r.detail).not.toMatch(/vague answer/);
+  });
+
+  it("a pertinent negative whose topic came up but was not named gets a note", () => {
+    const c = cases["angina-stable-001"]!;
+    const P: PersonaId = "P-downplayer";
+    const lines = [line(c, P, 1, "Where is the pain?", "In my chest.", { topics: ["pain_site"], revealed: [rev("F-pain", "full")] })];
+    const r = reasonEntry(objectivesOf(c, P, lines), "obj-socrates", "pn:7");
+    expect(r).toMatchObject({ reason: "not_asked", turn: 1 });
+    expect(r.detail).toMatch(/touched this topic, but did not name it/);
   });
 });
 

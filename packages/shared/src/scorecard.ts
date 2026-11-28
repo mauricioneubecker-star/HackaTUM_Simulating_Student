@@ -66,9 +66,9 @@ export interface MedicalScore {
 export type ObjectiveStatus = "met" | "partly" | "missed" | "not_assessable";
 
 /**
- * Since §2 0.4.3 (#140): why a linked item was missed. `asked_not_released` = its topic was asked but the patient held
- * the fact back, deflected or gave only a vague answer; `lie_not_caught` = the patient's untruth was said but never
- * corrected; `not_asked` = nothing pointed at it.
+ * Since §2 0.4.3 (#140): why a linked item was missed. `asked_not_released` = the log shows this item was asked for
+ * (its own `withheld` entry, a deflection on its topic, or a vague answer to a question) but not told;
+ * `lie_not_caught` = the patient's untruth was said but never corrected; `not_asked` = nothing points at this item.
  */
 export type ObjectiveMissReason = "asked_not_released" | "lie_not_caught" | "not_asked";
 
@@ -126,7 +126,8 @@ export interface ScoreCard {
   } | null;
   /**
    * Since §2 0.4.3 (#140): the case's learning objectives with status, reasons and quotes, in case order. Present only
-   * when the case has at least one structured objective; absent = the card looks as before.
+   * when the case has at least one structured objective; absent = the card looks as before. The score route sends it
+   * only once the session end line is logged (never mid-session).
    */
   objectives?: ObjectiveResult[];
   /** Context only, never scored: the patient's trust at the end (0..1). */

@@ -96,6 +96,21 @@ describe("GET /api/sessions/:id/score", () => {
     expect("card" in quiet.json<ScoreCardResponse>()).toBe(true);
   });
 
+  it("#140: learning objectives only once the session end line is written, never on a quiet mid-session log", async () => {
+    writeLog("2026-11-28", [1, 2, 3, 4, 5, 6].map((n) => JSON.stringify(turn(n))));
+    const old = new Date(FIXED_NOW - 60_000);
+    utimesSync(join(dir, "2026-11-28", `${ID}.jsonl`), old, old);
+    const quiet = (await (await start()).inject({ method: "GET", url: `/api/sessions/${ID}/score` })).json<ScoreCardResponse>();
+    if (!("card" in quiet)) throw new Error("expected a card");
+    expect(quiet.card.medical).not.toBeNull();
+    expect(quiet.card.objectives).toBeUndefined();
+    writeLog("2026-11-28", [...[1, 2, 3, 4, 5, 6].map((n) => JSON.stringify(turn(n))), END]);
+    const ended = (await app!.inject({ method: "GET", url: `/api/sessions/${ID}/score` })).json<ScoreCardResponse>();
+    if (!("card" in ended)) throw new Error("expected a card");
+    expect(ended.card.objectives?.map((o) => o.id)).toEqual(["obj-socrates", "obj-cv-risk", "obj-adherence", "obj-ice"]);
+    expect(ended.card.medical).toEqual(quiet.card.medical);
+  });
+
   it("400 for an id that could escape the log folder", async () => {
     const res = await (await start()).inject({ method: "GET", url: "/api/sessions/..%2F..%2Fx/score" });
     expect(res.statusCode).toBe(400);

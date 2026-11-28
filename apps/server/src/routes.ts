@@ -306,7 +306,11 @@ export function registerRoutes(app: FastifyInstance, deps: ServerDeps, sessions:
     if (!log.ended && deps.now() - log.lastWriteMs < SCORE_SETTLE_MS) return { pending: true };
     const caseFile = await deps.cases.get(first.caseId);
     if (!caseFile) throw new ApiHttpError(404, "unknown_case");
-    return { card: buildScoreCard(lines, caseFile, first.personaId) };
+    const card = buildScoreCard(lines, caseFile, first.personaId);
+    // #140 (D-CM56 Q2): learning objectives only after the session. A quiet log without the end line (a crashed
+    // session, or a long pause mid-session) still gets the card, but without the objectives.
+    if (!log.ended) delete card.objectives;
+    return { card };
   });
 
   app.post<{ Params: SessionParams }>("/api/sessions/:id/end", async (req): Promise<EndSessionResponse> => {

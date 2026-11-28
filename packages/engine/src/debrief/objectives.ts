@@ -6,9 +6,9 @@
  *   (a criterion with some points counts half);
  * - `not_assessable`: `reasoning` objectives, plain-string objectives (no evidence), or no linked item applies to this
  *   persona and session (a spontaneous ICE item has no checklist item; a criterion that did not come up is skipped).
- * Per missed linked checklist item the reason is reported (CM's Q1 answer, instead of forcing releases):
- * `lie_not_caught` (the untruth was said, never corrected), `asked_not_released` (topic asked, but withheld, deflected
- * or only a vague answer), else `not_asked`.
+ * Per missed linked checklist item the reason is reported (D-CM56 (2), instead of forcing releases):
+ * `lie_not_caught` (the untruth was said, never corrected), `asked_not_released` (the item's own `withheld` entry, a
+ * deflection on its topic, or a vague answer to a question), else `not_asked` (see `missReason`).
  * Objectives never reach the brain or the Speaker (guard: test/brain/prompt.test.ts, test/speaker/engineAnchors.test.ts).
  */
 import type {
@@ -95,14 +95,39 @@ function withheldWords(w: WithheldEntry): string {
 }
 
 /**
- * Why a linked checklist item was missed.
+ * How much a `withheld` reason tells the student; the most informative entry is cited (ties: the latest turn).
+ * @param w The entry.
+ * @returns rapport_gate 3, blocked:* 2, no_trigger 1, else 0.
+ */
+function withheldRank(w: WithheldEntry): number {
+  if (w.why === "rapport_gate") return 3;
+  if (w.why.startsWith("blocked:")) return 2;
+  if (w.why === "no_trigger") return 1;
+  return 0;
+}
+
+/** Options of {@link missReason} / {@link evaluateObjectives}. */
+export interface MissReasonOptions {
+  /**
+   * Legacy logs only (before CONTRACTS §3 0.2.17, no `withheld`): count "the item's topic was asked" as asked, not
+   * released. Off by default, because topics are shared (a lung-disease question would mark the vaccine as asked).
+   */
+  legacyTopicFallback?: boolean;
+}
+
+/**
+ * Why a linked checklist item was missed. "Asked, not released" needs evidence for this item: its own `withheld`
+ * entry (#103), a deflection on one of its topics in a turn whose `withheld` names no item of that topic, or a vague
+ * answer to a student question. Everything else is "not asked".
  * @param item Missed checklist item.
  * @param all All lines of the session, turn order (turn 0 = opener).
- * @param ice ICE items of the persona (to find the topics of an ICE item).
+ * @param ice ICE items of the persona (topics of an ICE item, for deflections and the legacy fallback).
+ * @param opts See {@link MissReasonOptions}.
  * @returns The reason with its turn and one plain sentence.
  */
-export function missReason(item: DebriefItem, all: readonly TurnLogLine[], ice: readonly MvpIce[]): ObjectiveReason {
+export function missReason(item: DebriefItem, all: readonly TurnLogLine[], ice: readonly MvpIce[], opts: MissReasonOptions = {}): ObjectiveReason {
   const base = { itemId: item.id, label: item.label };
+  const student = all.filter((l) => l.turn >= 1);
   if (item.factId !== undefined) {
     const stated = all.find((l) => l.revealed.some((r) => r.id === item.factId && r.stage === "untruth"));
     if (item.untruthKind && stated) {
@@ -112,29 +137,48 @@ export function missReason(item: DebriefItem, all: readonly TurnLogLine[], ice: 
           : `The patient's first answer at turn ${stated.turn} was wrong and never clarified; follow up.`;
       return { ...base, reason: "lie_not_caught", turn: stated.turn, detail };
     }
-    const vague = all.find((l) => l.revealed.some((r) => r.id === item.factId && r.stage === "vague"));
+    const vague = student.find((l) => l.revealed.some((r) => r.id === item.factId && r.stage === "vague"));
     if (vague) return { ...base, reason: "asked_not_released", turn: vague.turn, detail: `Only a vague answer at turn ${vague.turn}; follow up.` };
   }
   const id = item.factId ?? item.iceId;
-  const student = all.filter((l) => l.turn >= 1);
-  const held = id === undefined ? undefined : student.find((l) => l.withheld?.some((w) => w.id === id));
-  if (held) {
-    const w = held.withheld!.find((x) => x.id === id)!;
-    return { ...base, reason: "asked_not_released", turn: held.turn, detail: `Asked at turn ${held.turn}, but ${withheldWords(w)}.` };
-  }
-  if (item.kind !== "pertinent_negative") {
-    const own = item.iceId !== undefined ? ice.find((i) => i.id === item.iceId) : undefined;
-    const topics = own ? iceTopics(own) : (item.topics ?? []);
-    const asked = student.find((l) => l.topics.some((t) => topics.includes(t)));
-    if (asked) {
-      const deflected = asked.deflections.some((d) => topics.includes(d.topic));
-      const detail = deflected
-        ? `Asked at turn ${asked.turn}, but the patient deflected.`
-        : `Asked at turn ${asked.turn}, but the patient did not tell it (not released or not heard).`;
-      return { ...base, reason: "asked_not_released", turn: asked.turn, detail };
+  let held: { line: TurnLogLine; w: WithheldEntry } | undefined;
+  for (const line of student) {
+    for (const w of line.withheld ?? []) {
+      if (w.id === id && (!held || withheldRank(w) >= withheldRank(held.w))) held = { line, w };
     }
   }
-  return { ...base, reason: "not_asked", ...(item.hint ? { detail: `Next time: ${item.hint}.` } : {}) };
+  if (held) {
+    return { ...base, reason: "asked_not_released", turn: held.line.turn, detail: `Asked at turn ${held.line.turn}, but ${withheldWords(held.w)}.` };
+  }
+  const own = item.iceId !== undefined ? ice.find((i) => i.id === item.iceId) : undefined;
+  const topics: string[] = own ? iceTopics(own) : (item.topics ?? []);
+  if (item.kind !== "pertinent_negative") {
+    // A deflection names a topic, not an item: it counts only when the turn's `withheld` names no item of that topic
+    // (then the deflection is about another item); not_in_case / meta_probe deflections are never about a case item.
+    const deflected = student.find((l) =>
+      l.deflections.some(
+        (d) => topics.includes(d.topic) && d.reason !== "not_in_case" && d.reason !== "meta_probe" && !(l.withheld ?? []).some((w) => w.topic === d.topic),
+      ),
+    );
+    if (deflected) return { ...base, reason: "asked_not_released", turn: deflected.turn, detail: `Asked at turn ${deflected.turn}, but the patient deflected.` };
+    if (opts.legacyTopicFallback) {
+      const asked = student.find((l) => l.topics.some((t) => topics.includes(t)));
+      if (asked) {
+        return { ...base, reason: "asked_not_released", turn: asked.turn, detail: `Asked at turn ${asked.turn}, but the patient did not tell it (not released or not heard).` };
+      }
+    }
+  }
+  const hint = item.hint ? ` Next time: ${item.hint}.` : "";
+  if (item.factId !== undefined && all.some((l) => l.turn === 0 && l.revealed.some((r) => r.id === item.factId && r.stage === "vague"))) {
+    return { ...base, reason: "not_asked", turn: 0, detail: `The patient only hinted at it in the opening; ask about it.${hint}` };
+  }
+  if (item.kind === "pertinent_negative" && item.topic !== undefined) {
+    const near = student.find((l) => (l.topics as string[]).includes(item.topic!));
+    if (near) {
+      return { ...base, reason: "not_asked", turn: near.turn, detail: `Turn ${near.turn} touched this topic, but did not name it; ask about it directly.` };
+    }
+  }
+  return { ...base, reason: "not_asked", ...(hint ? { detail: hint.trim() } : {}) };
 }
 
 /**
@@ -167,6 +211,7 @@ function statusOf(scores: readonly number[]): ObjectiveStatus {
  * @param lines Turn lines of the session (any order).
  * @param communication The score card's communication items, or null when communication was not rated (too short);
  *   comm links are then skipped.
+ * @param opts Miss-reason options (legacy topic fallback, off by default).
  * @returns One result per objective, in case order.
  * @throws If the persona is not in the case.
  */
@@ -176,6 +221,7 @@ export function evaluateObjectives(
   items: readonly DebriefItem[],
   lines: readonly TurnLogLine[],
   communication: readonly CommunicationItem[] | null,
+  opts: MissReasonOptions = {},
 ): ObjectiveResult[] {
   const persona = caseFile.personas.find((p) => p.id === personaId);
   if (!persona) throw new Error(`evaluateObjectives: persona ${personaId} not in case ${caseFile.caseId}`);
@@ -198,7 +244,7 @@ export function evaluateObjectives(
       })),
       ...comm.filter((c) => (c.points ?? 0) > 0).flatMap((c) => c.evidence.slice(0, 2).map((e) => ({ ...e, note: e.note ? `${c.label}: ${e.note}` : c.label }))),
     ].sort((a, b) => a.turn - b.turn);
-    const reasons = linked.filter((i) => i.status === "missed").map((i) => missReason(i, all, persona.ice));
+    const reasons = linked.filter((i) => i.status === "missed").map((i) => missReason(i, all, persona.ice, opts));
     return {
       ...head,
       status: statusOf(scores),
