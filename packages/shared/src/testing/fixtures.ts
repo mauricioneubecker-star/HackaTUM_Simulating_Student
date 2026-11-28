@@ -173,7 +173,7 @@ export const FIXTURE_DIAGNOSTIC_RESULTS: Record<DiagnosticMethod, DiagnosticResu
 export const FIXTURE_DIAGNOSTIC_RESULT_WITH_REGION: DiagnosticResult = { ...FIXTURE_DIAGNOSTIC_RESULTS.xray, region: "hand" };
 
 /**
- * The region fixture with an image (#133, §2 0.3.14): `url` = `DIAGNOSTIC_IMAGE_PATH` + an opaque id (this id is in
+ * The region fixture with an image (#133, §2 0.4.1): `url` = `DIAGNOSTIC_IMAGE_PATH` + an opaque id (this id is in
  * no image bank), `attribution` = author + licence only.
  */
 export const FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE: DiagnosticResult = {

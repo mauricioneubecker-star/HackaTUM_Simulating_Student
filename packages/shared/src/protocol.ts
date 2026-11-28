@@ -283,7 +283,7 @@ export type ScoreCardResponse = { card: ScoreCard } | { pending: true };
 /**
  * Path prefix under which the server serves image-bank files: `GET /api/diagnostic-images/:id` (#133, D-LM4).
  * `DiagnosticResult.image.url` is this prefix + the opaque bank id, relative to the API origin; a client accepts no
- * other image URL. Since §2 0.3.14 / §4 0.2.7.
+ * other image URL. Since §2 0.4.1 / §4 0.2.8.
  */
 export const DIAGNOSTIC_IMAGE_PATH = "/api/diagnostic-images/";
 
@@ -314,7 +314,7 @@ export interface DiagnosticResult {
    * X-ray / MRI only, optional: the image that belongs to the report (image bank, #133, D-LM4). `url` is
    * `DIAGNOSTIC_IMAGE_PATH` + an opaque id (relative, same origin as the API); `attribution` is author + licence
    * only, never a file title (a title can name the diagnosis). Absent = report only. Whether the image comes from
-   * the case entry or from the bank's normal study cannot be told from the result. Since §2 0.3.14 / §4 0.2.7.
+   * the case entry or from the bank's normal study cannot be told from the result. Since §2 0.4.1 / §4 0.2.8.
    */
   image?: { url: string; attribution: string };
 }
