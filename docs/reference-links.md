@@ -67,3 +67,15 @@ PriMock57 text transcripts and provenance are pinned to upstream commit `cd2ac70
 The scoped text parser and bounded downloader use Node22 built-ins; no dependency was added. Existing npm parser
 candidates were old or untyped (details in the benchmark brief). Dataset/derived text stays in gitignored `data/`;
 the generated attribution and source hashes accompany analysis artifacts.
+
+## Fareez transcript ingestion (T-CM8, #7)
+
+[Figshare version 1](https://doi.org/10.6084/m9.figshare.16550013.v1),
+[official metadata](https://api.figshare.com/v2/articles/16550013/versions/1),
+[source paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC9203765/).
+The CC0 archive (file 30598530) is pinned to 1,034,153,474 bytes, MD5
+`9c79f2050dbdaf13fb1c2c5d38587d60`, and SHA-256
+`20ef65540768d49ab6368672994aaef6acb21117d139e5d91e76a32432da951e`.
+The offline adapter uses Node built-ins and the installed system `unzip` through `execFile`; no npm dependency was
+added. Only whitelisted text members are read; source audio is not extracted. The primary paper's edited-text /
+minimized-disfluency caveat accompanies the strict accepted subset and every comparison report that includes it.
