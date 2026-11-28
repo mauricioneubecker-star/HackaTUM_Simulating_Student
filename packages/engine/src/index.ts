@@ -27,3 +27,24 @@ export { createOpenAiLlmClient, FakeLlmClient, createReplayLlmClient, createLlmC
 
 // ── T-CM14 (#22): checklist debrief ──
 export { deriveReferencePath, buildDebrief, renderDebriefMarkdown, CHECKLIST_KINDS } from "./debrief/index.js";
+// ── T-CM7 (#6): consistency check v1 (types: import from "./eval/types.js") ──
+export {
+  checkTurn,
+  checkSession,
+  contextFromCase,
+  JARGON_TERMS,
+  LAY_ALLOW_LIST,
+  OUT_OF_ROLE_PATTERNS,
+  countSentences,
+  splitSentences,
+  findJargon,
+  findOutOfRole,
+  runEval,
+  parseTurnLog,
+  summarizeByPersona,
+  renderMarkdown,
+  replay,
+  loadEvalScripts,
+  EvalScriptSchema,
+  CHECK_KINDS,
+} from "./eval/index.js";

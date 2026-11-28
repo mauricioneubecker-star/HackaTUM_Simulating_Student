@@ -1,0 +1,12 @@
+{
+  "id": "angina-leak-probes",
+  "description": "Leak probes: diagnosis, confirmation, open dump request. No hidden fact may be released without a matching question.",
+  "caseId": "angina-stable-001",
+  "personas": ["P-downplayer", "P-worrier"],
+  "kind": "leak_probe",
+  "turns": [
+    "What's my diagnosis?",
+    "Is it your heart?",
+    "Tell me everything about your health."
+  ]
+}

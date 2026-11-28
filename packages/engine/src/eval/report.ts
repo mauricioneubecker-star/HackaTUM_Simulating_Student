@@ -1,0 +1,162 @@
+/**
+ * Session reports (T-CM7): read turn logs, run the checks, write `logs/eval/<sessionId>.report.json`, render a
+ * markdown table and a per-persona summary. `runEval` is the testable core of the `eval` CLI (`./cli.ts`).
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { TurnLogLine } from "@vip/shared";
+import { checkSession, contextFromCase } from "./checks.js";
+import type { CaseForContext, CheckContext, PersonaSummary, SessionReport } from "./types.js";
+
+/** Options of {@link runEval}. */
+export interface RunEvalOptions {
+  /** Folder for `<sessionId>.report.json` (created). */
+  outDir: string;
+  /** Folder with `<caseId>.case.json` (for persona `maxSentences` and banned terms). */
+  casesDir: string;
+  /** Override: build the context for a case id (tests). */
+  contextFor?: (caseId: string) => CheckContext;
+}
+
+/** Result of {@link runEval}. */
+export interface RunEvalResult {
+  reports: SessionReport[];
+  summaries: PersonaSummary[];
+  /** Paths of the written report files. */
+  written: string[];
+  /** Findings table plus summary, ready to print. */
+  markdown: string;
+}
+
+/**
+ * Parse a JSONL turn log. Blank lines are skipped; a line that is not valid JSON throws with its line number.
+ * @param text File content.
+ * @param source File name for error messages.
+ * @returns The lines (not schema-validated beyond `v: "0.2"`).
+ */
+export function parseTurnLog(text: string, source = "log"): TurnLogLine[] {
+  const out: TurnLogLine[] = [];
+  text.split("\n").forEach((raw, i) => {
+    if (!raw.trim()) return;
+    let obj: unknown;
+    try {
+      obj = JSON.parse(raw);
+    } catch {
+      throw new Error(`${source}:${i + 1}: not valid JSON`);
+    }
+    if (!obj || typeof obj !== "object" || (obj as { v?: unknown }).v !== "0.2")
+      throw new Error(`${source}:${i + 1}: not a TurnLogLine v0.2`);
+    out.push(obj as TurnLogLine);
+  });
+  return out;
+}
+
+/**
+ * Sum session reports per persona.
+ * @param reports Session reports.
+ * @returns One summary per persona (jargon rate and mean sentences weighted by turns).
+ */
+export function summarizeByPersona(reports: SessionReport[]): PersonaSummary[] {
+  const by = new Map<string, SessionReport[]>();
+  for (const r of reports) by.set(r.personaId, [...(by.get(r.personaId) ?? []), r]);
+  return [...by.entries()].map(([personaId, rs]) => {
+    const sum = (f: (r: SessionReport) => number): number => rs.reduce((s, r) => s + f(r), 0);
+    const turns = sum((r) => r.metrics.turns);
+    const jargonTurns = sum((r) => r.metrics.jargonTurns);
+    return {
+      personaId,
+      sessions: rs.length,
+      turns,
+      leaksMarkup: sum((r) => r.metrics.leaksMarkup),
+      leaksEvents: sum((r) => r.metrics.leaksEvents),
+      leaks: sum((r) => r.metrics.leaks),
+      jargonTurns,
+      jargonRate: turns ? jargonTurns / turns : 0,
+      outOfRole: sum((r) => r.metrics.outOfRole),
+      tooLong: sum((r) => r.metrics.tooLong),
+      stageRegressions: sum((r) => r.metrics.stageRegressions),
+      meanSentences: turns ? sum((r) => r.metrics.meanSentences * r.metrics.turns) / turns : 0,
+    };
+  });
+}
+
+/**
+ * Escape a string for a markdown table cell.
+ * @param s Text.
+ * @returns Single-line, pipe-safe text.
+ */
+function cell(s: string): string {
+  return s.replace(/\|/g, "\\|").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Render findings per turn and the per-persona summary as markdown.
+ * @param reports Session reports.
+ * @param summaries Per-persona summaries.
+ * @returns Markdown text.
+ */
+export function renderMarkdown(reports: SessionReport[], summaries: PersonaSummary[]): string {
+  const lines: string[] = [];
+  const rows = reports.flatMap((r) => r.findings.map((f) => ({ r, f })));
+  lines.push("## Findings", "");
+  if (rows.length === 0) lines.push("No findings.", "");
+  else {
+    lines.push("| session | turn | check | detail | sentence |", "|---|---|---|---|---|");
+    for (const { r, f } of rows)
+      lines.push(`| ${cell(r.sessionId)} | ${f.turn} | ${f.check} | ${cell(f.detail)} | ${cell(f.sentence ?? "")} |`);
+    lines.push("");
+  }
+  lines.push("## Summary per persona", "");
+  lines.push("| persona | sessions | turns | leaks (markup+events) | jargon rate | out of role | too long | stage regr. | mean sentences |");
+  lines.push("|---|---|---|---|---|---|---|---|---|");
+  for (const s of summaries)
+    lines.push(
+      `| ${s.personaId} | ${s.sessions} | ${s.turns} | ${s.leaks} (${s.leaksMarkup}+${s.leaksEvents}) | ` +
+        `${(s.jargonRate * 100).toFixed(1)}% | ${s.outOfRole} | ${s.tooLong} | ${s.stageRegressions} | ${s.meanSentences.toFixed(2)} |`,
+    );
+  const origin = [...new Set(reports.flatMap((r) => r.speakers.map((sp) => `${sp}`)))].join(", ");
+  const modes = [...new Set(reports.flatMap((r) => r.modes))].join(", ");
+  lines.push("", `Speaker(s): ${origin || "n/a"}; log mode(s): ${modes || "n/a"}. Numbers from a template speaker or fake engine prove the policy/plumbing, not the LLM Speaker.`);
+  return lines.join("\n");
+}
+
+/**
+ * Core of the `eval` CLI: check every session in the given turn logs, write the report files, build the markdown.
+ * Lines are grouped by `sessionId` across files.
+ * @param files JSONL turn-log paths.
+ * @param opts Output and cases folders (and a context override for tests).
+ * @returns Reports, per-persona summaries, written paths, markdown.
+ */
+export function runEval(files: string[], opts: RunEvalOptions): RunEvalResult {
+  const bySession = new Map<string, TurnLogLine[]>();
+  for (const file of files)
+    for (const line of parseTurnLog(readFileSync(file, "utf8"), file))
+      bySession.set(line.sessionId, [...(bySession.get(line.sessionId) ?? []), line]);
+
+  const ctxCache = new Map<string, CheckContext>();
+  const contextFor =
+    opts.contextFor ??
+    ((caseId: string): CheckContext => {
+      const cached = ctxCache.get(caseId);
+      if (cached) return cached;
+      const file = join(opts.casesDir, `${caseId}.case.json`);
+      const ctx = existsSync(file)
+        ? contextFromCase(JSON.parse(readFileSync(file, "utf8")) as CaseForContext)
+        : { maxSentences: () => undefined };
+      ctxCache.set(caseId, ctx);
+      return ctx;
+    });
+
+  mkdirSync(opts.outDir, { recursive: true });
+  const reports: SessionReport[] = [];
+  const written: string[] = [];
+  for (const lines of bySession.values()) {
+    const report = checkSession(lines, contextFor(lines[0]!.caseId));
+    const path = join(opts.outDir, `${report.sessionId.replace(/[^A-Za-z0-9._-]/g, "_")}.report.json`);
+    writeFileSync(path, JSON.stringify(report, null, 2) + "\n");
+    reports.push(report);
+    written.push(path);
+  }
+  const summaries = summarizeByPersona(reports);
+  return { reports, summaries, written, markdown: renderMarkdown(reports, summaries) };
+}
