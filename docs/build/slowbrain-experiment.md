@@ -19,13 +19,14 @@ All arms are chosen by env vars only; unset = arm A. Common base (as in the 1941
 | Arm | What | Extra env |
 |---|---|---|
 | A | baseline: fast brain reasoning `none`, no slow brain | none |
-| D | A + deterministic anti-repetition list (patient's most repeated 3/4-grams) given to the speaker, no extra LLM call | anti-repetition switch (name set by the engine branch) |
+| D | A + deterministic anti-repetition list (patient's most repeated 3/4-grams) given to the speaker, no extra LLM call | `SPEAKER_ANTI_REPEAT=on` |
 | B | fast brain reasoning `low`, no slow brain | `BRAIN_REASONING=low` |
 | C1 | A + slow brain gpt-5.4-mini, reasoning medium | `SLOW_BRAIN=on SLOW_BRAIN_MODEL=gpt-5.4-mini SLOW_BRAIN_REASONING=medium` |
 | C2 | A + slow brain gpt-5.4 (OpenAI pricing page, read 2026-11-28: $2.50 in / $0.25 cached / $15.00 out per 1M tokens, standard, <272K context) | `SLOW_BRAIN=on SLOW_BRAIN_MODEL=gpt-5.4 SLOW_BRAIN_REASONING=medium` |
 
-The exact names of the D and slow-brain switches are owned by the engine branch of #105; the table follows its README
-once merged. gpt-5.4 must be in `packages/shared/src/pricing.ts` before a C2 run (unknown models make pricing fail loudly).
+The switch names are the engine's (`docs/build/README.md` env table); every arm's resolved switches are recorded in
+`meta.json` `switches`, defaults included. gpt-5.4 is in `packages/shared/src/pricing.ts`. `SLOW_BRAIN_EVERY` (default 3)
+and `SLOW_BRAIN_TIMEOUT_MS` (default 20000) stay at default in all arms.
 Source: https://developers.openai.com/api/docs/pricing. gpt-5.5 ($5 / $0.50 / $30) is the next step up if C2 is
 inconclusive; the pricing page does not say which models accept which reasoning effort, so check the model page first.
 
@@ -43,14 +44,14 @@ report: arm table with deltas against A, one row per session, mood arc per sessi
 | Metric | Source |
 |---|---|
 | fast brain `brainMs` p50 / p95 / max, fallbacks | `latency.brainMs`, `director.source === "fallback"` |
-| slow brain calls, latency p50 / p95, errors | `slow_brain` log lines or `slowBrain` on turn lines (reader accepts both) |
+| slow brain calls, latency p50 / p95, errors | `director.slowBrain` on the turn lines whose `events` hold `slow_brain_plan:<ms>ms` or `slow_brain_error:<code>` (engine format, §3 0.2.20; a top-level `slowBrain` / `kind: slow_brain` line is also accepted) |
 | distinct affect labels, SD and range per dimension | `affect` over a session (long sessions, >= 10 turns) |
 | rep4gram, sameOpen | `scripts/repetition.ts` (imported) |
 | cost per session | `meta.json` usage priced by `pricing.ts`, split over sessions by turns |
 | detail pairs | turns 4/12 HOME, 6/14 PET, 8/16 WEEKEND, 10/15 PERSON of `angina-detail-recall` |
 
-Not in the kit (owned by the engine branch): the log format of the slow brain. The reader is tolerant and the tests pin
-both shapes; if the engine writes another shape, change `slowBrainOf` only.
+The slow-brain log format is the engine's (`director.slowBrain`, one call counted on its finishing turn); the reader
+(`turnSlowEvent` in `scripts/slowbrain-metrics.ts`) and the fixtures follow it.
 
 ### Success criteria (vs A)
 
@@ -85,8 +86,8 @@ BASE='ENGINE=real SPEAKER=llm LLM_MODE=live DIRECTOR=llm SPEAKER_MODEL=gpt-5.4-m
 ONLY=angina-long-session,angina-lie-pressure,angina-topic-jumps,angina-detail-recall
 # A
 env $BASE npm run scenario -w @vip/engine -- --live --only $ONLY --max-usd 0.75 --label sb-A-r1
-# D (switch name per the engine branch)
-env $BASE <D switch> npm run scenario -w @vip/engine -- --live --only $ONLY --max-usd 0.75 --label sb-D-r1
+# D
+env $BASE SPEAKER_ANTI_REPEAT=on npm run scenario -w @vip/engine -- --live --only $ONLY --max-usd 0.75 --label sb-D-r1
 # B
 env $BASE BRAIN_REASONING=low npm run scenario -w @vip/engine -- --live --only $ONLY --max-usd 0.90 --label sb-B-r1
 # C1
@@ -111,23 +112,23 @@ Base: the 1941 run (`docs/build/benchmark-runs/2026-11-28-1941_text-scenarios-ll
 721,546 input (96,768 cached) and 16,349 output tokens, **$0.55** (brain + speaker; $0.0037 per turn).
 
 Assumptions: one repetition = 132 turns, so A = 132 x 0.0037 = **$0.49**. D adds under 1 % (a short list in the speaker
-prompt). B adds about 150 reasoning tokens per brain call: 132 x 150 x $4.50/M = +$0.09. A slow-brain call (every 4th
-turn, 33 per repetition) reads about 6,000 input tokens (transcript, state, agenda) and writes about 400 output plus
-about 1,500 reasoning tokens at medium (1,900 billed output): mini = $0.0045 + $0.0086 = $0.013 per call, gpt-5.4 =
-$0.015 + $0.029 = $0.044 per call. The issue's "$0.10 per 34-turn session" for mini agrees (8 to 9 calls).
+prompt). B adds about 150 reasoning tokens per brain call: 132 x 150 x $4.50/M = +$0.09. A slow-brain call (every 3rd
+turn = the `SLOW_BRAIN_EVERY` default, 44 per repetition) reads about 6,000 input tokens (transcript, state, agenda) and writes about 400 output plus
+about 1,500 reasoning tokens at medium (1,900 billed output): mini = $0.0045 + $0.0086 = $0.013 per call (44 calls = $0.57), gpt-5.4 =
+$0.015 + $0.029 = $0.044 per call (44 calls = $1.94). The issue's "$0.10 per 34-turn session" for mini agrees (8 to 9 calls).
 
 | Arm | per repetition | 2 repetitions | `--max-usd` per command |
 |---|---:|---:|---:|
 | A | $0.49 | $0.98 | 0.75 |
 | D | $0.49 | $0.98 | 0.75 |
 | B | $0.58 | $1.16 | 0.90 |
-| C1 | $0.92 | $1.84 | 1.25 |
-| C2 | $1.93 | $3.86 | 2.50 |
-| **Total** | | **about $8.8** | |
+| C1 | $1.06 | $2.12 | 1.50 |
+| C2 | $2.43 | $4.86 | 3.00 |
+| **Total** | | **about $10.1** | |
 
 The slow-brain token counts are guesses; the first C1 run replaces them with a measurement. If the estimate is off by
-2x the total is still under $18 of the $30 cap, but check `coordination/BUDGET.md` first. Cheaper cut: 1 repetition
-for A / D / B and 2 for C1 / C2 (about $6.0).
+2x the total is still under $21 of the $30 cap, but check `coordination/BUDGET.md` first. Cheaper cut: 1 repetition
+for A / D / B and 2 for C1 / C2 (about $7.3).
 
 ## 8. Recording (D-CM40)
 
