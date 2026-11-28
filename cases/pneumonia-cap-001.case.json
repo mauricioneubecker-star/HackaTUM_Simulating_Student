@@ -205,8 +205,8 @@
         "jobPosition": "Nicht zutreffend",
         "industry": "Nicht zutreffend",
         "occupation": "Nicht zutreffend",
-        "kreis": "Heilbronn",
-        "region": "Baden-Württemberg",
+        "kreis": "Warendorf",
+        "region": "Nordrhein-Westfalen",
         "country": "Deutschland",
         "personaSource": { "dataset": "nvidia/Nemotron-Personas-Germany", "rowId": "bb8c5e71-8c35-4d51-a181-0d7974283a1a", "licence": "CC BY 4.0" }
       },

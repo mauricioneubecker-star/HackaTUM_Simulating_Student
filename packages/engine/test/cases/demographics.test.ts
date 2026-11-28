@@ -55,6 +55,12 @@ describe("demographics in the case data (#101)", () => {
     rows: { persona: string; uuid: string; sex: string; age: number; marital_status: string; bundesland: string }[];
   };
 
+  /**
+   * Deliberate deviations from the raw dataset row, by CM's decision (#131): Walter (married to Margaret, Kreis Warendorf)
+   * lives in Warendorf / NRW instead of the row's Heilbronn / Baden-Wuerttemberg. kreis and region only.
+   */
+  const DEVIATIONS: Record<string, { region: string }> = { "pneumonia-cap-001/P-withdrawn": { region: "Nordrhein-Westfalen" } };
+
   it("every persona is grounded in a committed source row with the same sex and age within 2", () => {
     for (const name of NAMES) {
       for (const persona of loadRepoCase(name).personas) {
@@ -65,7 +71,7 @@ describe("demographics in the case data (#101)", () => {
         expect(row!.sex).toBe(person.sex === "male" ? "Männlich" : "Weiblich");
         expect(Math.abs(row!.age - person.age)).toBeLessThanOrEqual(2);
         expect(person.maritalStatus).toBe(row!.marital_status);
-        expect(person.region).toBe(row!.bundesland);
+        expect(person.region).toBe(DEVIATIONS[row!.persona]?.region ?? row!.bundesland);
       }
     }
   });
