@@ -327,7 +327,7 @@
 }
 
 /* landscape phones: keep the controls visible, the frame is height-limited */
-@media (max-height: 500px) and (orientation: landscape) {
+@media (max-height: 500px) and (max-width: 950px) and (orientation: landscape) {
   .patient-frame,
   .encounter__interview[data-call] .patient-frame,
   .encounter__interview[data-call][data-chat="closed"] .patient-frame {
