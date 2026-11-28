@@ -30,8 +30,14 @@ const EMPATHY_RE =
   /\b(that (sounds|must be)|sounds (really |very |quite )?(worrying|scary|frightening|difficult|hard|stressful|tough)|i (can )?(understand|see) (that|why|how)|i'?m sorry (to hear|that|you)|understandabl[ey]|must (be|have been) (hard|difficult|scary|frightening|worrying)|we'?ll (find out|look into|take (good )?care|figure)|you'?re in the right place|you did the right thing)\b/i;
 /** Summarising back to the patient. */
 const SUMMARY_RE = /\b(to summari[sz]e|let me summari[sz]e|in summary|to recap|just to recap|let me (check|make sure) (that )?i('?ve)? (got|understood)|if i understand (you )?correctly)\b/i;
-/** Closing the conversation. */
-const CLOSING_RE = /\b(thank you (for|very much)|thanks (for (coming|talking|your time)|a lot)|that'?s all( for now)?|is there anything else)\b/i;
+/**
+ * Closing the conversation (#182): anchored to closing phrases, so "Thank you for being straight with me" in the middle
+ * of the interview is not one. A text match counts only in the last {@link CLOSING_WINDOW} scored turns.
+ */
+const CLOSING_RE =
+  /\b(thank(s| you) (very much )?for (coming|your time|talking|seeing me|today)|that'?s (all|everything)( for (now|today))?|anything else (you'?d like|to ask)|any (other )?questions( for me)?|take care|goodbye)\b/i;
+/** Scored turns at the end of the session in which a closing phrase counts. */
+const CLOSING_WINDOW = 3;
 
 export type { CommunicationItem, MedicalScore, ScoreCard, ScoreEvidence } from "@vip/shared";
 
@@ -127,7 +133,6 @@ export function buildScoreCard(lines: TurnLogLine[], caseFile: MvpCaseFile, pers
   const greets = (l: TurnLogLine): boolean => has(l, "greeting") || GREETING_RE.test(l.student) || INTRO_RE.test(l.student);
   const empathic = (l: TurnLogLine): boolean => has(l, "empathy_statement") || has(l, "reassurance") || EMPATHY_RE.test(l.student);
   const summarises = (l: TurnLogLine): boolean => has(l, "summary") || SUMMARY_RE.test(l.student);
-  const closes = (l: TurnLogLine): boolean => has(l, "closing") || CLOSING_RE.test(l.student);
   const jargonIn = (l: TurnLogLine): string[] => (has(l, "jargon") ? ["medical term"] : []).concat(findJargon(l.student));
   const turns = all.filter(isScored);
   const base = {
@@ -262,7 +267,8 @@ export function buildScoreCard(lines: TurnLogLine[], caseFile: MvpCaseFile, pers
 
   // e. structure
   const summary = turns.find(summarises);
-  const closing = turns.find(closes);
+  const lastScored = turns.slice(-CLOSING_WINDOW);
+  const closing = turns.find((l) => has(l, "closing") || (lastScored.includes(l) && CLOSING_RE.test(l.student)));
   const structure: CommunicationItem = {
     id: "structure",
     label: "Structure",

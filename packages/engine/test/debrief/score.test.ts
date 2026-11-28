@@ -334,3 +334,25 @@ describe("communication verdict instead of a number (#119)", () => {
     expect(communicationVerdict(20, [item("opening", 0)]).rating).toBe("needs_work");
   });
 });
+
+describe("closing detection (#182)", () => {
+  const structure = (lines: TurnLogLine[]) => item(lines, "structure");
+
+  it("'Thank you for being straight with me' mid-interview is not a closing", () => {
+    const lines = [
+      line(1, "Hello, I'm Alex. What brings you in?", "Chest.", { acts: ["greeting", "open_question"] }),
+      line(2, "Thank you for being straight with me, that's really helpful. When did it start?", "Months.", { acts: ["closed_question"] }),
+      ...filler(3, 6),
+    ];
+    expect(structure(lines)?.evidence.some((e) => e.note === "closing")).toBe(false);
+  });
+
+  it("a closing phrase counts in the last three scored turns only; the act counts anywhere", () => {
+    const early = [line(1, "Thanks for coming, that's all for now.", "Ok.", {}), ...filler(2, 6)];
+    expect(structure(early)?.evidence.some((e) => e.note === "closing")).toBe(false);
+    const late = [...filler(1, 6), line(7, "Thanks for coming, that's all for now.", "Ok.", {})];
+    expect(structure(late)?.evidence.some((e) => e.note === "closing")).toBe(true);
+    const acted = [line(1, "Right.", "Ok.", { acts: ["closing"] }), ...filler(2, 6)];
+    expect(structure(acted)?.evidence.some((e) => e.note === "closing")).toBe(true);
+  });
+});

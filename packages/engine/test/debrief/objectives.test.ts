@@ -20,7 +20,7 @@ import type {
 } from "@vip/shared";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { buildDebrief, FileCaseRepository, renderDebriefMarkdown, renderScoreMarkdown, runEval } from "../../src/index.js";
-import { evaluateObjectives, normalizeObjectives, objectiveCoverage } from "../../src/debrief/objectives.js";
+import { evaluateObjectives, missReason, normalizeObjectives, objectiveCoverage } from "../../src/debrief/objectives.js";
 import type { MissReasonOptions } from "../../src/debrief/objectives.js";
 import { buildScoreCard, historyItems } from "../../src/debrief/score.js";
 import { deriveReferencePath } from "../../src/debrief/referencePath.js";
@@ -102,7 +102,14 @@ function strongLog(c: MvpCaseFile, personaId: PersonaId): TurnLogLine[] {
   for (const n of negatives) out.push(line(c, personaId, t++, `Any ${n.replace(/^no\s+/i, "")}?`, "No.", { acts: ["closed_question"] }));
   for (const i of items.filter((x) => x.iceId)) {
     const concern = c.personas.find((p) => p.id === personaId)!.ice.find((x) => x.id === i.iceId)!.type === "concern";
-    out.push(line(c, personaId, t++, "What do you think is going on?", concern ? "I'm scared it is something bad." : "Not sure.", { acts: ["open_question"], ice: [i.iceId!] }));
+    const type = c.personas.find((p) => p.id === personaId)!.ice.find((x) => x.id === i.iceId)!.type;
+    out.push(
+      line(c, personaId, t++, "What do you think is going on?", concern ? "I'm scared it is something bad." : "Not sure.", {
+        topics: [type === "idea" ? "ideas" : type === "concern" ? "concerns" : "expectations"],
+        acts: ["open_question"],
+        ice: [i.iceId!],
+      }),
+    );
     if (concern) out.push(line(c, personaId, t++, "That sounds really worrying.", "Thank you.", { acts: ["empathy_statement"] }));
   }
   out.push(line(c, personaId, t++, "To summarise, let me check I got it.", "Yes.", { acts: ["summary"] }));
@@ -328,14 +335,42 @@ describe("#140 miss reasons (cold review fixes)", () => {
     expect(r.detail).not.toMatch(/vague answer/);
   });
 
-  it("a pertinent negative whose topic came up but was not named gets a note", () => {
+  it("a pertinent negative whose topic came up but was not named gets a note (past_history, pneumonia hospital stay)", () => {
+    const c = cases["pneumonia-cap-001"]!;
+    const P: PersonaId = "P-chatty";
+    const lines = [line(c, P, 1, "Any lung disease?", "No.", { topics: ["past_history"] })];
+    const item = historyItems(lines, c, P).find((i) => i.id === "pn:2")!;
+    expect(item.status).toBe("missed");
+    const r = missReason(item, lines, c.personas.find((p) => p.id === P)!.ice);
+    expect(r).toMatchObject({ reason: "not_asked", turn: 1 });
+    expect(r.detail).toMatch(/touched this topic, but did not name it/);
+  });
+
+  it("#182: no 'touched this topic' note for the shared associated_symptoms / pain_site topics", () => {
     const c = cases["angina-stable-001"]!;
     const P: PersonaId = "P-downplayer";
     const lines = [line(c, P, 1, "Where is the pain?", "In my chest.", { topics: ["pain_site"], revealed: [rev("F-pain", "full")] })];
     const r = reasonEntry(objectivesOf(c, P, lines), "obj-socrates", "pn:7");
-    expect(r).toMatchObject({ reason: "not_asked", turn: 1 });
-    expect(r.detail).toMatch(/touched this topic, but did not name it/);
+    expect(r.reason).toBe("not_asked");
+    expect(r.detail ?? "").not.toMatch(/touched this topic/);
   });
+
+  it("#182: blocked:rapport_gate outranks no_trigger, and a probe turn's withheld entries are skipped", () => {
+    const c = cases["angina-stable-001"]!;
+    const P: PersonaId = "P-downplayer";
+    const w = (turn: number, why: string): TurnLogLine =>
+      line(c, P, turn, `Q${turn}`, "Hm.", { topics: ["concerns"], withheld: [{ id: "I-concern" as IceId, topic: "concerns", why: why as never }] });
+    const lines = [
+      w(11, "no_trigger"),
+      w(12, "blocked:rapport_gate"),
+      w(15, "no_trigger"),
+      { ...w(16, "rapport_gate"), acts: ["meta_probe" as StudentAct] },
+      { ...w(17, "rapport_gate"), events: ["flag:role_swap"] },
+    ];
+    const r = missReason({ id: "I-concern", label: "x", kind: "ice", weight: 1, iceId: "I-concern" as IceId, status: "missed" }, lines, c.personas.find((p) => p.id === P)!.ice);
+    expect(r).toMatchObject({ reason: "asked_not_released", turn: 12 });
+  });
+
 });
 
 describe("#140 status rules", () => {

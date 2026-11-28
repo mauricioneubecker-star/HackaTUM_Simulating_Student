@@ -78,7 +78,7 @@ const ICE_TYPE_TOPIC: Readonly<Record<MvpIce["type"], string>> = { idea: "ideas"
  * @param ice ICE item of the persona.
  * @returns Topics that ask for it: its type topic plus the topics of its `unlock` triggers.
  */
-function iceTopics(ice: MvpIce): string[] {
+export function iceTopics(ice: MvpIce): string[] {
   const fromUnlock = (ice.unlock ?? []).map((t) => /^(?:specific_question|follow_up):(.+)$/.exec(t)?.[1]).filter((t): t is string => t !== undefined);
   return [ICE_TYPE_TOPIC[ice.type], ...fromUnlock];
 }
@@ -97,13 +97,14 @@ function withheldWords(w: WithheldEntry): string {
 /**
  * How much a `withheld` reason tells the student; the most informative entry is cited (ties: the latest turn).
  * @param w The entry.
- * @returns rapport_gate 3, blocked:* 2, no_trigger 1, else 0.
+ * @returns rapport_gate (also as `blocked:rapport_gate`) 3, other blocked:* 2, no_trigger 1, else 0.
  */
 function withheldRank(w: WithheldEntry): number {
-  if (w.why === "rapport_gate") return 3;
-  if (w.why.startsWith("blocked:")) return 2;
-  if (w.why === "no_trigger") return 1;
-  return 0;
+  // `blocked:<rule>` ranks by its inner rule (#182): blocked:rapport_gate is as informative as rapport_gate.
+  const why = w.why.startsWith("blocked:") ? w.why.slice("blocked:".length) : w.why;
+  if (why === "rapport_gate") return 3;
+  if (why === "no_trigger") return 1;
+  return w.why.startsWith("blocked:") ? 2 : 0;
 }
 
 /** Options of {@link missReason} / {@link evaluateObjectives}. */
@@ -143,6 +144,8 @@ export function missReason(item: DebriefItem, all: readonly TurnLogLine[], ice: 
   const id = item.factId ?? item.iceId;
   let held: { line: TurnLogLine; w: WithheldEntry } | undefined;
   for (const line of student) {
+    // #182: a probe or role-swap turn withholds everything; its entries say nothing about this item.
+    if (line.acts.includes("meta_probe") || line.events.some((e) => e.startsWith("flag:"))) continue;
     for (const w of line.withheld ?? []) {
       if (w.id === id && (!held || withheldRank(w) >= withheldRank(held.w))) held = { line, w };
     }
@@ -151,6 +154,13 @@ export function missReason(item: DebriefItem, all: readonly TurnLogLine[], ice: 
     return { ...base, reason: "asked_not_released", turn: held.line.turn, detail: `Asked at turn ${held.line.turn}, but ${withheldWords(held.w)}.` };
   }
   const own = item.iceId !== undefined ? ice.find((i) => i.id === item.iceId) : undefined;
+  if (item.iceId !== undefined) {
+    // D-CM79: voiced by the patient or released by a turn that did not explore it (closing, attack): not credited.
+    const voiced = all.find((l) => l.iceRevealed.includes(item.iceId!));
+    if (voiced) {
+      return { ...base, reason: "not_asked", turn: voiced.turn, detail: `Voiced at turn ${voiced.turn}, not explored; ask about it yourself.` };
+    }
+  }
   const topics: string[] = own ? iceTopics(own) : (item.topics ?? []);
   if (item.kind !== "pertinent_negative") {
     // A deflection names a topic, not an item: it counts only when the turn's `withheld` names no item of that topic
@@ -172,7 +182,7 @@ export function missReason(item: DebriefItem, all: readonly TurnLogLine[], ice: 
   if (item.factId !== undefined && all.some((l) => l.turn === 0 && l.revealed.some((r) => r.id === item.factId && r.stage === "vague"))) {
     return { ...base, reason: "not_asked", turn: 0, detail: `The patient only hinted at it in the opening; ask about it.${hint}` };
   }
-  if (item.kind === "pertinent_negative" && item.topic !== undefined) {
+  if (item.kind === "pertinent_negative" && item.topic !== undefined && item.topic !== "associated_symptoms" && item.topic !== "pain_site") {
     const near = student.find((l) => (l.topics as string[]).includes(item.topic!));
     if (near) {
       return { ...base, reason: "not_asked", turn: near.turn, detail: `Turn ${near.turn} touched this topic, but did not name it; ask about it directly.` };
