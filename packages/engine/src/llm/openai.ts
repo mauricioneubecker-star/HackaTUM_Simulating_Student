@@ -4,6 +4,7 @@
  */
 import OpenAI from "openai";
 import type { LlmClient, LlmRequest, LlmStreamItem } from "@vip/shared";
+import { createKeepAliveDispatcher, sharedKeepAliveDispatcher, type KeepAliveDispatcher } from "./keepAlive.js";
 
 /** Options of the OpenAI client. */
 export interface OpenAiLlmOptions {
@@ -13,6 +14,11 @@ export interface OpenAiLlmOptions {
   fetch?: typeof fetch;
   /** Override of the API base URL. */
   baseURL?: string;
+  /**
+   * #83: idle keep-alive of the HTTP connection in ms (`0` = Node's default, 4 s). Default: env `LLM_KEEPALIVE_MS`
+   * via the process-wide pool ({@link sharedKeepAliveDispatcher}). Ignored when `fetch` is injected.
+   */
+  keepAliveMs?: number;
 }
 
 /** Hard per-request timeout (ms), hot-path budget. */
@@ -38,6 +44,17 @@ export function buildOpenAiParams(req: LlmRequest): OpenAI.Chat.ChatCompletionCr
 }
 
 /**
+ * The keep-alive dispatcher for a client (#83 lever 1). None with an injected fetch: the SDK warns that a dispatcher
+ * must come from the same undici as the fetch, and a test fetch does not use one.
+ * @param opts Client options.
+ * @returns The dispatcher (shared pool for the env default, an own one for an explicit `keepAliveMs`), or undefined.
+ */
+export function keepAliveDispatcherFor(opts: OpenAiLlmOptions): KeepAliveDispatcher | undefined {
+  if (opts.fetch) return undefined;
+  return opts.keepAliveMs !== undefined ? createKeepAliveDispatcher(opts.keepAliveMs) : sharedKeepAliveDispatcher();
+}
+
+/**
  * Create the live client.
  * @param opts Optional key, injected fetch, base URL.
  * @returns LlmClient; `stream` ends silently (no usage item) when `req.signal` aborts, throws on API errors.
@@ -52,12 +69,14 @@ export function createOpenAiLlmClient(opts: OpenAiLlmOptions = {}): LlmClient {
     if (sdk) return sdk;
     const apiKey = opts.apiKey ?? process.env["OPENAI_API_KEY"];
     if (!apiKey) throw new Error("OpenAI client: no API key (set OPENAI_API_KEY or pass apiKey)");
+    const dispatcher = keepAliveDispatcherFor(opts);
     sdk = new OpenAI({
       apiKey,
       maxRetries: 1,
       timeout: TIMEOUT_MS,
       ...(opts.fetch ? { fetch: opts.fetch } : {}),
       ...(opts.baseURL ? { baseURL: opts.baseURL } : {}),
+      ...(dispatcher ? { fetchOptions: { dispatcher } } : {}),
     });
     return sdk;
   };
