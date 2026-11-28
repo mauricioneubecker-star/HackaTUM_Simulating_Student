@@ -100,9 +100,20 @@ export const GATE_RAPPORT_STEP = 0.1;
  * @returns New gateRapport.
  */
 export function nextGateRapport(prev: Unit, ruleAnalysis: Pick<TurnAnalysis, "acts">): Unit {
-  const warm = ruleAnalysis.acts.includes("empathy_statement") || ruleAnalysis.acts.includes("reassurance");
-  return warm ? Math.min(1, prev + GATE_RAPPORT_STEP) : prev;
+  return isRuleWarm(ruleAnalysis) ? Math.min(1, prev + GATE_RAPPORT_STEP) : prev;
 }
+
+/**
+ * Whether the **RuleAnalyzer** detected a warm act this turn (`empathy_statement` or `reassurance`): the one signal
+ * that moves `gateRapport` ({@link nextGateRapport}) and, since #80, lets the brain's appraisal raise rapport by more
+ * than `BRAIN_RAPPORT_MAX_UP` (brain guard `clampAppraisal`).
+ * @param ruleAnalysis The RuleAnalyzer's result for this turn (never the guarded brain analysis).
+ * @returns True on a rule-detected empathy or reassurance act.
+ */
+export function isRuleWarm(ruleAnalysis: Pick<TurnAnalysis, "acts">): boolean {
+  return ruleAnalysis.acts.includes("empathy_statement") || ruleAnalysis.acts.includes("reassurance");
+}
+
 
 /** Release rules for one persona of one case (built once per session). */
 export class ReleaseRules {
