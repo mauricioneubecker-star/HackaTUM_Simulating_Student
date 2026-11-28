@@ -633,7 +633,7 @@ describe("diagnostic orders in a call (#78)", () => {
     expect(xray.textContent).toContain(FIXTURE_DIAGNOSTIC_RESULTS.xray.report!.findings);
   });
 
-  it("order sends vip.control {type:order,method}; the published diagnostic_result shows", async () => {
+  it("order sends vip.control {type:order,method,region}; the published diagnostic_result shows", async () => {
     const { api, fakes } = await setup();
     await joinCall(() => fakes[0]!);
     await room(() => fakes[0]!.setAttrs(AGENT, { "lk.agent.state": "speaking" }));
@@ -642,7 +642,8 @@ describe("diagnostic orders in a call (#78)", () => {
     const button = screen.getByRole("button", { name: "Order X-ray" }) as HTMLButtonElement;
     expect(button.disabled).toBe(false);
     await click(button);
-    expect(fakes[0]!.sent).toContainEqual({ topic: "vip.control", text: JSON.stringify({ type: "order", method: "xray" }) });
+    await click(screen.getByRole("button", { name: "Chest" }));
+    expect(fakes[0]!.sent).toContainEqual({ topic: "vip.control", text: JSON.stringify({ type: "order", method: "xray", region: "chest" }) });
     expect(api.order).not.toHaveBeenCalled();
     expect(document.querySelectorAll(".orders__result")).toHaveLength(0);
     await room(() => fakes[0]!.stream(STATE, AGENT, [JSON.stringify(FIXTURE_DIAGNOSTIC_EVENT)]));

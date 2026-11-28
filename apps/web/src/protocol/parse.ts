@@ -10,6 +10,7 @@ import type {
   DiagnosticMethod,
   DiagnosticResult,
   EmotionLabel,
+  ImagingRegion,
   LabValue,
   TextTurnEvent,
   VipStateEvent,
@@ -75,6 +76,24 @@ const ORDER_METHODS_COMPLETE: [Exclude<DiagnosticMethod, (typeof ORDER_METHODS)[
   ? true
   : false = true;
 void ORDER_METHODS_COMPLETE;
+
+/**
+ * Every ImagingRegion of @vip/shared (case.ts `IMAGING_REGIONS`, #132), as a local runtime list in the order the
+ * region picker shows them (#133).
+ */
+export const IMAGING_REGIONS = ["chest", "head", "hand", "knee", "lumbar_spine"] as const satisfies readonly ImagingRegion[];
+
+// Compile-time check: ImagingRegion has no member missing from IMAGING_REGIONS.
+const IMAGING_REGIONS_COMPLETE: [Exclude<ImagingRegion, (typeof IMAGING_REGIONS)[number]>] extends [never]
+  ? true
+  : false = true;
+void IMAGING_REGIONS_COMPLETE;
+
+/**
+ * The only image URLs the web shows (#133): `DIAGNOSTIC_IMAGE_PATH` of @vip/shared (`/api/diagnostic-images/`) plus an
+ * opaque image-bank id (`ib-` + 4 to 8 lowercase hex). Relative, so it goes to the API origin (dev: the Vite proxy).
+ */
+export const DIAGNOSTIC_IMAGE_URL_RE = /^\/api\/diagnostic-images\/ib-[0-9a-f]{4,8}$/;
 
 /**
  * Wrap a warning sink so each key is forwarded only once.
@@ -234,8 +253,10 @@ function toLabValue(value: unknown): LabValue | undefined {
 
 /**
  * Validate one diagnostic result (§2 0.3.10 `diagnostic_result.result`, §4 0.2.3 `OrderResponse.result`) and copy it
- * field by field: only `method`, `available`, `title`, `labs` rows (name, value, unit, ref) and `report`
- * (findings, impression) are kept, so nothing that could mark a value as abnormal reaches the UI.
+ * field by field: only `method`, `available`, `title`, `labs` rows (name, value, unit, ref), `report`
+ * (findings, impression), `region` and `image` (url, attribution) are kept, so nothing that could mark a value as
+ * abnormal reaches the UI. An unknown `region` or an `image` whose url is not `DIAGNOSTIC_IMAGE_URL_RE` (another
+ * origin, another path) is dropped with a warning; the rest of the result is kept (#133).
  * @param value The parsed result.
  * @param warn Warning sink (default: console.warn once per key).
  * @returns A new result object, or undefined (warned) if the method is unknown or a field is malformed.
@@ -246,7 +267,7 @@ export function toDiagnosticResult(value: unknown, warn: WarnFn = defaultWarn): 
     return undefined;
   };
   if (!isObject(value)) return invalid();
-  const { method, available, title, labs, report } = value;
+  const { method, available, title, labs, report, region, image } = value;
   if (!(ORDER_METHODS as readonly unknown[]).includes(method) || typeof available !== "boolean") return invalid();
   const result: DiagnosticResult = { method: method as DiagnosticMethod, available };
   if (title !== undefined) {
@@ -264,6 +285,20 @@ export function toDiagnosticResult(value: unknown, warn: WarnFn = defaultWarn): 
     if (report.impression !== undefined && typeof report.impression !== "string") return invalid();
     result.report = { findings: report.findings };
     if (typeof report.impression === "string") result.report.impression = report.impression;
+  }
+  if (region !== undefined) {
+    if ((IMAGING_REGIONS as readonly unknown[]).includes(region)) result.region = region as ImagingRegion;
+    else warn("invalid_diagnostic_region", region);
+  }
+  if (image !== undefined) {
+    if (
+      isObject(image) &&
+      typeof image.url === "string" &&
+      DIAGNOSTIC_IMAGE_URL_RE.test(image.url) &&
+      typeof image.attribution === "string"
+    ) {
+      result.image = { url: image.url, attribution: image.attribution };
+    } else warn("invalid_diagnostic_image", image);
   }
   return result;
 }

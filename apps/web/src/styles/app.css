@@ -1190,6 +1190,44 @@
   margin-top: 0;
 }
 
+/* #133: region picker of an X-ray / MRI order, and the image-bank image of a result */
+.orders__regions {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.orders__regions-label {
+  color: var(--c-ink-3);
+  font-size: var(--text-sm);
+}
+
+.orders__region {
+  padding: 4px 10px;
+  font-size: var(--text-sm);
+}
+
+.orders__image {
+  margin: 8px 0 0;
+}
+
+.orders__image img {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  object-fit: contain;
+  background: #000;
+  border-radius: 6px;
+}
+
+.orders__credit {
+  margin-top: 4px;
+  color: var(--c-ink-3);
+  font-size: var(--text-xs);
+}
+
 /* notice above the composer (does not stop the interview) */
 .notice {
   margin: 0 0 8px;

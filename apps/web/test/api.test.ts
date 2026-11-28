@@ -4,7 +4,7 @@
  * mapping. No network: fetch is injected. jsdom because @microsoft/fetch-event-source uses document/window.
  */
 import { describe, expect, it, vi } from "vitest";
-import { FIXTURE_CASES, FIXTURE_DIAGNOSTIC_RESULTS, FIXTURE_TEXT_OPEN_TURN } from "@vip/shared/testing";
+import { FIXTURE_CASES, FIXTURE_DIAGNOSTIC_RESULTS, FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE, FIXTURE_TEXT_OPEN_TURN } from "@vip/shared/testing";
 import type { TextTurnEvent } from "@vip/shared";
 import { ApiRequestError, createApiClient } from "../src/api/client.js";
 
@@ -172,6 +172,13 @@ describe("order (OD-10, #78)", () => {
     expect(init?.method).toBe("POST");
     expect(new Headers(init?.headers).get("content-type")).toBe("application/json");
     expect(JSON.parse(String(init?.body))).toEqual({ method: "labs" });
+  });
+
+  it("order sends the region for X-ray / MRI (#133) and returns region and image", async () => {
+    const fetch = fakeFetch(JSON.stringify({ result: FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE }), { status: 200, headers: JSON_HEADERS });
+    const result = await createApiClient(fetch).order("s1", "xray", "hand");
+    expect(result).toEqual(FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE);
+    expect(JSON.parse(String(fetch.mock.calls[0]![1]?.body))).toEqual({ method: "xray", region: "hand" });
   });
 
   it("a lab row with abnormal: true comes back without it", async () => {

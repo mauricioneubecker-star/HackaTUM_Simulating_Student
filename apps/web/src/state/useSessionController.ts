@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import type { Room } from "livekit-client";
-import type { CaseSummary, DiagnosticMethod, PersonaId, SessionMode, TextTurnRequest, VipStateEvent, VoicePipeline } from "@vip/shared";
+import type { CaseSummary, DiagnosticMethod, ImagingRegion, PersonaId, SessionMode, TextTurnRequest, VipStateEvent, VoicePipeline } from "@vip/shared";
 import { ApiRequestError, type ApiClient } from "../api/client.js";
 import { createLazyTransport } from "../voice/lazyTransport.js";
 import type { AvatarVideo, VoiceTransport, VoiceTransportEvent, VoiceTransportFactory } from "../voice/transport.js";
@@ -37,9 +37,10 @@ export interface SessionController {
   send(text: string): boolean;
   /**
    * Order a diagnostic (OD-10): text mode over POST /order, voice mode over `vip.control`. Allowed while the patient
-   * answers; returns false (nothing sent) unless the encounter is active.
+   * answers; returns false (nothing sent) unless the encounter is active. `region` (X-ray / MRI, #133) goes along in
+   * both modes.
    */
-  order(method: DiagnosticMethod): boolean;
+  order(method: DiagnosticMethod, region?: ImagingRegion): boolean;
   /** End the interview: stops a running turn or leaves the call, and tells the server (text). */
   end(): void;
   /** Leave the end screen or an error for the picker. */
@@ -499,14 +500,14 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
   );
 
   const order = useCallback(
-    (method: DiagnosticMethod): boolean => {
+    (method: DiagnosticMethod, region?: ImagingRegion): boolean => {
       if (stateRef.current.phase !== "active") return false;
       const run = voiceRef.current;
       if (run) {
         // The result comes back as a vip.state diagnostic_result; during the End handshake nothing is sent.
         if (run.ending) return false;
         dispatch({ type: "order_sent", method });
-        run.transport.sendControl({ type: "order", method }).catch((error: unknown) => {
+        run.transport.sendControl(region ? { type: "order", method, region } : { type: "order", method }).catch((error: unknown) => {
           console.warn("[vip] sending the order failed", error);
           if (voiceRef.current === run) dispatch({ type: "notice", message: NOTICE_ORDER_FAILED });
         });
@@ -518,7 +519,7 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
       dispatch({ type: "order_sent", method });
       // A running turn does not block an order; the result never touches the turn.
       api
-        .order(sessionId, method)
+        .order(sessionId, method, region)
         .then((result) => epoch === epochRef.current && dispatch({ type: "order_result", result }))
         .catch((error: unknown) => {
           console.warn("[vip] the order failed", error);
