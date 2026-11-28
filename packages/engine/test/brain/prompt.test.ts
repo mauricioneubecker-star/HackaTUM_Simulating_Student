@@ -350,6 +350,14 @@ describe("buildBrainMessages: prefix content", () => {
         }
         for (const x of c.medical.exam) expect(prefix).not.toContain(x.finding);
         for (const lab of c.medical.diagnostics.labs) expect(prefix).not.toContain(lab.name);
+        // OD-10 (#79): results are looked up on order only and never reach the patient's prompt.
+        const dx = c.medical.diagnostics;
+        if (dx.labsPanel) expect(prefix).not.toContain(dx.labsPanel);
+        if (dx.ecg) expect(prefix).not.toContain(dx.ecg.report);
+        for (const img of dx.imaging ?? []) {
+          expect(prefix).not.toContain(img.report);
+          if (img.impression) expect(prefix).not.toContain(img.impression);
+        }
         for (const o of c.medical.scenario.learningObjectives ?? []) expect(prefix).not.toContain(o);
         expect(prefix).not.toContain(c.medical.scenario.doorNote);
       }

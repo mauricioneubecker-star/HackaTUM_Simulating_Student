@@ -92,10 +92,18 @@ describe("toCaseSummary", () => {
     const { cases } = await new FileCaseRepository(CASES_DIR).list();
     for (const c of cases) {
       const json = JSON.stringify(toCaseSummary(c));
-      for (const hidden of ['"truth"', '"facts"', '"conditions"', '"rules"', '"biography"', '"lay"']) {
+      for (const hidden of ['"truth"', '"facts"', '"conditions"', '"rules"', '"biography"', '"lay"', '"diagnostics"', '"labs"', '"imaging"']) {
         expect(json, `${c.caseId} ${hidden}`).not.toContain(hidden);
       }
       for (const fact of c.medical.facts) expect(json).not.toContain(fact.truth);
+      // OD-10 (#79): diagnostic results are looked up on order only, never part of the summary.
+      const dx = c.medical.diagnostics;
+      for (const lab of dx.labs) expect(json).not.toContain(lab.name);
+      if (dx.ecg) expect(json).not.toContain(dx.ecg.report);
+      for (const img of dx.imaging ?? []) {
+        expect(json).not.toContain(img.report);
+        if (img.impression) expect(json).not.toContain(img.impression);
+      }
     }
   });
 });

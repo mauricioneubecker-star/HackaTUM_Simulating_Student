@@ -145,6 +145,25 @@ describe("test cases in cases/", () => {
       }
     });
 
+    // OD-10 (#79): every demo case defines all four orderable results, normal ones included. Texts are agent-drafted
+    // and unreviewed, so the test checks structure only, never wording.
+    it("OD-10: defines all four diagnostic results, labs without an abnormal marker, ecg rate equal to the pulse", () => {
+      const d = m.diagnostics;
+      expect(d.labs.length).toBeGreaterThan(0);
+      expect(d.labsPanel?.trim().length ?? 0).toBeGreaterThan(0);
+      for (const l of d.labs) expect(Object.keys(l).sort(), l.name).toEqual(["name", "ref", "unit", "value"]);
+      const modalities = (d.imaging ?? []).map((i) => i.modality).sort();
+      expect(modalities).toEqual(["mri", "xray"]);
+      for (const i of d.imaging ?? []) {
+        expect(i.report.trim().length, i.modality).toBeGreaterThan(0);
+        expect(i.impression?.trim().length ?? 0, i.modality).toBeGreaterThan(0);
+      }
+      expect(d.ecg?.report.trim().length ?? 0).toBeGreaterThan(0);
+      const pulse = m.exam.find((x) => x.id === "X-pulse")?.finding.match(/(\d+)\/min/)?.[1];
+      expect(pulse, "X-pulse rate").toBeDefined();
+      expect(d.ecg?.report.match(/(\d+)\/min/)?.[1], "ecg rate").toBe(pulse);
+    });
+
     it("D-CM19: persona.never is deprecated; cases keep case-specific items in rules.never", () => {
       for (const p of c.personas) expect(p.never ?? [], p.id).toEqual([]);
     });
