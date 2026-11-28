@@ -99,8 +99,11 @@ describe("isPatientAgent", () => {
  * A fake video track that records where it is attached.
  * @returns The track and its attach / detach log.
  */
-function fakeTrack(): { attach: ReturnType<typeof vi.fn>; detach: ReturnType<typeof vi.fn> } {
-  return { attach: vi.fn((el: HTMLMediaElement) => el), detach: vi.fn((el: HTMLMediaElement) => el) };
+function fakeTrack() {
+  return {
+    attach: vi.fn<(el: HTMLMediaElement) => HTMLMediaElement>((el) => el),
+    detach: vi.fn<(el: HTMLMediaElement) => HTMLMediaElement>((el) => el),
+  };
 }
 
 describe("findAvatarVideoTrack (#93)", () => {

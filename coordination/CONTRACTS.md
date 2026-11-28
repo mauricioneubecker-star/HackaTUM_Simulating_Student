@@ -195,7 +195,7 @@ Errors: non-2xx with `ApiError {error, details?}`. Secrets stay server-side; COR
 
 ## §5 Patient runtime contract
 
-- **Version:** 0.1.32 · **Status:** DRAFT · **Owner:** CM (clemens) (persona/affect/speaker parts with T-CM3; Encounter with T-CM6)
+- **Version:** 0.1.33 · **Status:** DRAFT · **Owner:** CM (clemens) (persona/affect/speaker parts with T-CM3; Encounter with T-CM6)
 - **Types (normative):** [`packages/shared/src/runtime.ts`](../packages/shared/src/runtime.ts) · [`packages/shared/src/encounter.ts`](../packages/shared/src/encounter.ts) · Fake implementation for callers: [`fakeEngine.ts`](../packages/shared/src/testing/fakeEngine.ts) (`@vip/shared/testing`) · **Contract suite** both engines must pass: `runEngineContract(name, factory, opts?)` in [`contract.ts`](../packages/shared/src/testing/contract.ts) (`@vip/shared/testing/contract`, test files only). Framework-free (no LiveKit, no OpenAI types).
 
 Per student turn (`PatientEngine.respond`):
@@ -262,3 +262,5 @@ playback    → PatientEngine.commit(replyId, SpokenReport {heardText, interrupt
 **0.1.31 (additive, LM's #77 session, OD-10 / D-CM45, D-CM50, 2026-11-28):** `Encounter.order(method: DiagnosticMethod): DiagnosticResult` (the only `Encounter` implementation, `createEncounter`, has it; test stubs that cast keep compiling). It looks the result up in the case (`lookupDiagnostic`), emits `diagnostic_result` in student and tutor mode alike, and writes one `OrderLogLine` through the optional `TurnLogger.writeOrder` (§3 0.2.13); it never calls the engine and never changes the snapshot, so a result cannot change what the patient says. Allowed before `open()`, while a reply is in flight and repeatedly; throws after the session ended, like `turn()`. `control({type:"order"})` calls it and is ignored after the end (control never throws). `createTurnLogger` implements `writeOrder` (same file, same stream, in order with the turn lines).
 
 **0.1.32 (additive, #103, 2026-11-28):** optional `EncounterOptions.switches` (non-secret setting record for the session start line, §3 0.2.17; built by `pickSwitches` in `@vip/engine`). The Encounter also writes the session start / end lines and `TurnLogLine.withheld` (§3 0.2.17). No behaviour change for transports.
+
+**0.1.33 (additive, env only, RM's #93 session, D-CM48 / D-RM3, 2026-11-28):** agent env `AVATAR` (`none` default | `anam`), `ANAM_API_KEY`, optional `ANAM_AVATAR_ID` (one avatar for every persona) and `ANAM_AVATAR_MODEL` (default `cara-4.1-express`). `AVATAR=anam` starts the Anam `AvatarSession` in the cascade pipeline before `session.start`; it needs a public `LIVEKIT_URL`, else it is skipped with one warning. No type change. §2 check: the avatar worker uses the reserved `PARTICIPANT_ROLES.avatarAttribute` (`lk.publish_on_behalf` = agent identity, §2 0.3) unchanged; the web's own `VoiceTransportEvent` gains `avatar_video` (web-internal, not a wire type).
