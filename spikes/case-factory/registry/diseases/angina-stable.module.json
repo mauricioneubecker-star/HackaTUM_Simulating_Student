@@ -1,0 +1,294 @@
+{
+  "schema": "case-factory-disease/0.1",
+  "id": "disease:angina-stable",
+  "label": "stable angina pectoris (chronic coronary syndrome)",
+  "setting": "GP",
+  "llmDrafted": false,
+  "review": "unreviewed",
+  "drafter": null,
+  "source": {
+    "title": "DEGAM S3 guideline Brustschmerz (chest pain), primary care",
+    "awmfRegisterNo": "053-023",
+    "version": "2.2 (revised 06/2024)",
+    "url": "https://register.awmf.org/assets/guidelines/053-023l_S3_Brustschmerz%E2%80%93primaeraerztliche-Versorgung_2025-07.pdf",
+    "excerptFile": "guidelines/degam-brustschmerz.excerpts.md"
+  },
+  "symptoms": [
+    {
+      "id": "S-exertional-pressure",
+      "category": "symptom.character",
+      "relevance": "key",
+      "truth": "pressure-like retrosternal chest discomfort provoked by physical exertion, not stabbing",
+      "lay": "It feels like a tight band round my chest when I take the stairs.",
+      "disclosure": "open_question",
+      "askToReveal": "Open question about the chief complaint, then ask about the character of the pain.",
+      "cites": ["E04", "E08", "E09"]
+    },
+    {
+      "id": "S-relief-on-rest",
+      "category": "symptom.relief",
+      "relevance": "key",
+      "truth": "the discomfort fades after the exertion ends",
+      "lay": "It goes away if I stand still for a few minutes.",
+      "disclosure": "specific_question",
+      "askToReveal": "Ask what makes it better or what happens when stopping.",
+      "cites": ["E04"]
+    },
+    {
+      "id": "S-not-at-rest",
+      "category": "symptom.trigger",
+      "relevance": "key",
+      "truth": "no pain at rest and no recent worsening or change of pattern, in keeping with stable disease",
+      "lay": "No, only when I am moving. Never sitting down or at night.",
+      "disclosure": "specific_question",
+      "askToReveal": "Ask what triggers it and whether it ever comes at rest or has changed lately.",
+      "cites": ["E10"]
+    },
+    {
+      "id": "S-left-arm-radiation",
+      "category": "symptom.radiation",
+      "relevance": "key",
+      "truth": "discomfort can radiate to the left arm",
+      "lay": "Sometimes it goes down into my left arm.",
+      "disclosure": "specific_question",
+      "askToReveal": "Ask whether the pain spreads anywhere.",
+      "cites": ["E10"]
+    },
+    {
+      "id": "S-mild-breathlessness",
+      "category": "symptom.associated",
+      "relevance": "key",
+      "truth": "mild breathlessness accompanying the exertional discomfort",
+      "lay": "I get a bit out of puff with it, yes.",
+      "disclosure": "specific_question",
+      "askToReveal": "Ask about shortness of breath or other symptoms with the pain.",
+      "cites": ["E10", "E11"]
+    },
+    {
+      "id": "S-heart-worry",
+      "category": "symptom.associated",
+      "relevance": "background",
+      "truth": "the patient suspects the heart may be the cause",
+      "lay": "I wondered if it could be my heart, to be honest.",
+      "disclosure": "open_question",
+      "askToReveal": "Ask a non-leading question about the patient's own idea of the cause.",
+      "cites": ["E06", "E20"]
+    }
+  ],
+  "pertinentNegatives": [
+    {
+      "id": "N-no-palpation-pain",
+      "text": "pain cannot be reproduced by pressing on the chest wall or by deep breathing",
+      "rulesOut": ["DD-chest-wall"],
+      "cites": ["E05", "E13", "E17"]
+    },
+    {
+      "id": "N-no-cough-fever",
+      "text": "no cough, no fever, no feeling generally unwell",
+      "rulesOut": ["DD-respiratory"],
+      "cites": ["E08", "E16"]
+    },
+    {
+      "id": "N-no-meal-relation",
+      "text": "no relation to meals or swallowing, no heartburn, no relief from antacids",
+      "rulesOut": ["DD-reflux"],
+      "cites": ["E14"]
+    },
+    {
+      "id": "N-no-panic-picture",
+      "text": "no palpitations, sweating attacks or dizziness episodes",
+      "rulesOut": ["DD-anxiety"],
+      "cites": ["E15"]
+    },
+    {
+      "id": "N-no-collapse",
+      "text": "no fainting or collapse, no cold sweat, no breathlessness at rest",
+      "rulesOut": ["DD-acs"],
+      "cites": ["E10", "E11"]
+    }
+  ],
+  "riskFactors": [
+    {
+      "id": "R-known-vascular-disease",
+      "label": "known vascular disease (coronary, peripheral artery, stroke, TIA)",
+      "kind": "history",
+      "direction": "raises",
+      "strength": "strong",
+      "note": "Counts as a Marburg Heart Score item; one of the stronger clues in primary care.",
+      "cites": ["E03", "E09"]
+    },
+    {
+      "id": "R-hypertension-diabetes-smoking",
+      "label": "individual cardiac risk factors such as hypertension, smoking, diabetes",
+      "kind": "exposure",
+      "direction": "raises",
+      "strength": "weak",
+      "note": "Single risk factors change the probability only slightly; diabetes is the exception that carries more weight.",
+      "cites": ["E09"]
+    },
+    {
+      "id": "R-male-older",
+      "label": "older male patient",
+      "kind": "demographic",
+      "direction": "raises",
+      "strength": "moderate",
+      "note": "Age and sex is a score item.",
+      "cites": ["E02"]
+    },
+    {
+      "id": "R-female-older",
+      "label": "older female patient",
+      "kind": "demographic",
+      "direction": "raises",
+      "strength": "moderate",
+      "note": "The score threshold for women lies later than for men.",
+      "cites": ["E02"]
+    },
+    {
+      "id": "R-no-risk-factors",
+      "label": "no cardiac risk factors at all",
+      "kind": "history",
+      "direction": "lowers",
+      "strength": "weak",
+      "note": "Absence of risk factors makes coronary disease less likely as the cause.",
+      "cites": ["E09"]
+    }
+  ],
+  "constraints": [
+    {
+      "id": "C-male-at-or-above-threshold",
+      "label": "men at or above the Marburg Heart Score age threshold",
+      "sex": "male",
+      "ageMin": 55,
+      "strength": "weight",
+      "weight": 2,
+      "weightBasis": "author_judgement",
+      "reason": "Age and sex earns a point for men from this age; sampling multiplier is our choice, not the guideline's.",
+      "cites": ["E02"]
+    },
+    {
+      "id": "C-female-at-or-above-threshold",
+      "label": "women at or above the Marburg Heart Score age threshold",
+      "sex": "female",
+      "ageMin": 65,
+      "strength": "weight",
+      "weight": 2,
+      "weightBasis": "author_judgement",
+      "reason": "Age and sex earns a point for women from this age; sampling multiplier is our choice.",
+      "cites": ["E02"]
+    },
+    {
+      "id": "C-female-below-threshold",
+      "label": "women below the Marburg Heart Score age threshold",
+      "sex": "female",
+      "ageMax": 64,
+      "strength": "weight",
+      "weight": 0.5,
+      "weightBasis": "author_judgement",
+      "reason": "Chest pain in younger women is more often non-cardiac (for example anxiety); stable disease is possible but less typical, and the score gives no age point.",
+      "cites": ["E02", "E15"]
+    },
+    {
+      "id": "C-male-below-threshold",
+      "label": "men below the Marburg Heart Score age threshold",
+      "sex": "male",
+      "ageMax": 54,
+      "strength": "warn",
+      "weight": 0.7,
+      "weightBasis": "author_judgement",
+      "reason": "No age point for the score; possible but needs other strong clues such as known vascular disease.",
+      "cites": ["E02", "E03"]
+    }
+  ],
+  "redFlags": [
+    {
+      "id": "RF-cold-sweat",
+      "text": "cold sweat or looking pale and unwell",
+      "implication": "urgent_admission",
+      "expectedInThisDisease": false,
+      "cites": ["E11"]
+    },
+    {
+      "id": "RF-syncope",
+      "text": "recent fainting or collapse",
+      "implication": "urgent_admission",
+      "expectedInThisDisease": false,
+      "cites": ["E11"]
+    },
+    {
+      "id": "RF-dyspnoea-at-rest",
+      "text": "new breathlessness at rest",
+      "implication": "urgent_admission",
+      "expectedInThisDisease": false,
+      "cites": ["E11"]
+    },
+    {
+      "id": "RF-rest-or-worsening-pain",
+      "text": "pain that is new, occurs at rest, or has recently worsened or changed",
+      "implication": "reconsider_diagnosis",
+      "expectedInThisDisease": false,
+      "cites": ["E10"]
+    },
+    {
+      "id": "RF-gi-alarm",
+      "text": "difficulty swallowing, unexplained weight loss or signs of bleeding or anaemia",
+      "implication": "urgent_referral",
+      "expectedInThisDisease": false,
+      "cites": ["E19"]
+    }
+  ],
+  "differential": [
+    {
+      "id": "DD-chest-wall",
+      "label": "chest wall syndrome (musculoskeletal)",
+      "distinguishing": "stabbing, well-localised pain reproducible by palpation or movement, not triggered by exertion",
+      "shareMinPct": 43,
+      "shareMaxPct": 47,
+      "cites": ["E12", "E13"]
+    },
+    {
+      "id": "DD-anxiety",
+      "label": "anxiety or panic disorder",
+      "distinguishing": "younger, more often female, atypical pain with palpitations, sweating, dizziness",
+      "shareMinPct": 10,
+      "shareMaxPct": 12,
+      "cites": ["E12", "E15"]
+    },
+    {
+      "id": "DD-respiratory",
+      "label": "respiratory tract infection or pneumonia",
+      "distinguishing": "cough, fever, feeling unwell, crackles; breathing-dependent pain",
+      "shareMinPct": 10,
+      "shareMaxPct": 12,
+      "cites": ["E12", "E16"]
+    },
+    {
+      "id": "DD-reflux",
+      "label": "gastro-oesophageal reflux (GERD) and other oesophageal causes",
+      "distinguishing": "pain linked to meals or swallowing, heartburn, relief by antacids",
+      "shareMinPct": 6,
+      "shareMaxPct": 9,
+      "cites": ["E12", "E14"]
+    },
+    {
+      "id": "DD-acs",
+      "label": "acute coronary syndrome (unstable angina, infarction)",
+      "distinguishing": "new, rest or worsening pain, cold sweat, collapse, breathlessness at rest",
+      "shareMinPct": 2,
+      "shareMaxPct": 4,
+      "cites": ["E10", "E11", "E12"]
+    }
+  ],
+  "scoreItems": [
+    { "id": "SI-age-sex", "criterion": "man at or above the threshold age, or woman at or above the higher threshold age", "points": 1, "cites": ["E02"] },
+    { "id": "SI-vascular", "criterion": "known manifest vascular disease", "points": 1, "cites": ["E03"] },
+    { "id": "SI-exertional", "criterion": "pain depends on physical exertion", "points": 1, "cites": ["E04"] },
+    { "id": "SI-not-palpable", "criterion": "pain is not reproducible by palpation", "points": 1, "cites": ["E05"] },
+    { "id": "SI-patient-suspects-heart", "criterion": "patient suspects the heart as the cause", "points": 1, "cites": ["E06"] }
+  ],
+  "scoreBands": [
+    { "id": "SB-low", "label": "low probability of coronary disease", "minPoints": 0, "maxPoints": 2, "approxPct": 2.5, "cites": ["E01", "E07"] },
+    { "id": "SB-medium", "label": "medium probability", "minPoints": 3, "maxPoints": 3, "approxPct": 17, "cites": ["E07"] },
+    { "id": "SB-high", "label": "high probability", "minPoints": 4, "maxPoints": 5, "approxPct": 50, "cites": ["E07"] }
+  ]
+}

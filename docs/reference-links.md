@@ -105,6 +105,13 @@ marketing latency, unknown runtime results and vendor terms. API options were ch
 - [Audio2Face SDK](https://github.com/NVIDIA/Audio2Face-3D-SDK), [MuseTalk](https://github.com/TMElyralab/MuseTalk), [TalkingHead](https://github.com/met4citizen/TalkingHead), [HeadAudio](https://github.com/met4citizen/HeadAudio).
 - [Anam terms](https://anam.ai/terms-of-service), [HeyGen terms](https://www.heygen.com/terms), [LemonSlice terms](https://lemonslice.com/terms): benchmark/publication restrictions must be resolved before a future public measured spike; research does not approve one.
 
+## Case-factory spike (#128)
+
+| Source | Version | Used by | Link |
+|---|---|---|---|
+| DEGAM S3 guideline "Brustschmerz" (AWMF 053-023), (c) DEGAM, excerpts only | 2.2 (revised 06/2024), accessed 2026-11-28 | `spikes/case-factory/guidelines/degam-brustschmerz.excerpts.md` (disease module for stable angina) | https://register.awmf.org/assets/guidelines/053-023l_S3_Brustschmerz%E2%80%93primaeraerztliche-Versorgung_2025-07.pdf · https://www.degam.de/leitlinien |
+| zod `z.toJSONSchema` (schema for the drafter's structured output; no API call in part B) | 4.6.7 | `spikes/case-factory/src/disease/prompt.ts` | https://zod.dev/json-schema |
+
 ## Datasets
 
 | Dataset | Version / licence | Used by | Link |
