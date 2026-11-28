@@ -1,0 +1,212 @@
+/**
+ * Chat REPL core (T-CM2 S1.5, brief §4.6): argument parsing, debug formatting and the session loop through the
+ * Encounter (`mode: "cli"`), with injected input / output so it is testable without a terminal. The entry point
+ * `chat.ts` wires it to readline, `.env`, the case repository and the turn logger.
+ */
+import { parseArgs } from "node:util";
+import type {
+  CommitResult,
+  Encounter,
+  EncounterReply,
+  LlmMode,
+  SessionSnapshot,
+  SpeakerMode,
+  TurnDebug,
+  TurnLatency,
+  VipStateEvent,
+} from "@vip/shared";
+
+/** Parsed command line of `npm run chat -w @vip/engine -- …`. */
+export interface ChatArgs {
+  caseId: string;
+  /** Persona id; undefined = the case's first persona. */
+  personaId?: string;
+  speaker?: SpeakerMode;
+  llm?: LlmMode;
+  director?: "rules" | "llm";
+  debug: boolean;
+  help: boolean;
+}
+
+/** Usage text. */
+export const CHAT_USAGE = `Usage: npm run chat -w @vip/engine -- [--case <caseId>] [--persona <P-id>]
+       [--speaker template|llm] [--llm replay|fake|live] [--director rules|llm] [--debug]
+Commands: /debug (toggle plan view), /state (snapshot), /end (end the session), /quit (exit).
+Defaults: case angina-stable-001, first persona, env SPEAKER / LLM_MODE / DIRECTOR (template, replay, rules).`;
+
+/**
+ * Check a flag value against its allowed values.
+ * @param name Flag name (for the error).
+ * @param value Value or undefined.
+ * @param allowed Allowed values.
+ * @returns The value, typed.
+ */
+function oneOf<T extends string>(name: string, value: string | undefined, allowed: readonly T[]): T | undefined {
+  if (value === undefined) return undefined;
+  if (!(allowed as readonly string[]).includes(value)) throw new Error(`--${name} must be one of ${allowed.join(", ")}`);
+  return value as T;
+}
+
+/**
+ * Parse the chat command line.
+ * @param argv Arguments after the script name.
+ * @returns The parsed options; throws on unknown flags or values.
+ */
+export function parseChatArgs(argv: string[]): ChatArgs {
+  const { values } = parseArgs({
+    args: argv,
+    options: {
+      case: { type: "string" },
+      persona: { type: "string" },
+      speaker: { type: "string" },
+      llm: { type: "string" },
+      director: { type: "string" },
+      debug: { type: "boolean", default: false },
+      help: { type: "boolean", short: "h", default: false },
+    },
+    strict: true,
+    allowPositionals: false,
+  });
+  const speaker = oneOf("speaker", values.speaker, ["template", "llm"] as const);
+  const llm = oneOf("llm", values.llm, ["replay", "fake", "live"] as const);
+  const director = oneOf("director", values.director, ["rules", "llm"] as const);
+  return {
+    caseId: values.case ?? "angina-stable-001",
+    ...(values.persona ? { personaId: values.persona } : {}),
+    ...(speaker ? { speaker } : {}),
+    ...(llm ? { llm } : {}),
+    ...(director ? { director } : {}),
+    debug: values.debug ?? false,
+    help: values.help ?? false,
+  };
+}
+
+/**
+ * One-screen view of a turn's plan for `--debug` / `/debug`.
+ * @param e The `turn_debug` state event.
+ * @returns Printable lines.
+ */
+export function formatTurnDebug(e: {
+  debug: TurnDebug;
+  commit: CommitResult;
+  rapport: number;
+  affect: { label: string; intensity: number };
+  latency: TurnLatency;
+}): string {
+  const d = e.debug;
+  const rel = d.released.map((r) => `${r.id}→${r.toStage} (${r.because})`).join(", ") || "-";
+  const ice = d.iceReleased.map((r) => `${r.id} (${r.because})`).join(", ") || "-";
+  const defl = d.deflections.map((x) => `${x.topic}:${x.reason}`).join(", ") || "-";
+  const heard = e.commit.revealed.map((r) => `${r.id}:${r.stage}`).join(", ") || "-";
+  const unheard = e.commit.unheard.join(", ") || "-";
+  return [
+    `  [turn ${d.turn}] topics: ${d.topics.join(", ") || "-"} | acts: ${d.acts.join(", ") || "-"}`,
+    `  released: ${rel} | ice: ${ice} | deflections: ${defl}`,
+    `  heard: ${heard} | unheard: ${unheard} | events: ${e.commit.events?.join(", ") || "-"}`,
+    `  rapport ${e.rapport.toFixed(2)} | affect ${e.affect.label} ${e.affect.intensity.toFixed(2)} | ` +
+      `analyze ${Math.round(e.latency.analyzeMs)} ms, plan ${Math.round(e.latency.planMs)} ms, ` +
+      `first text ${e.latency.firstAudioMs ?? "-"} ms, total ${e.latency.totalMs ?? "-"} ms`,
+  ].join("\n");
+}
+
+/**
+ * Compact snapshot for `/state`.
+ * @param s Snapshot.
+ * @returns Printable lines.
+ */
+export function formatSnapshot(s: SessionSnapshot): string {
+  const facts = Object.entries(s.facts)
+    .map(([id, f]) => `${id}:${f.stage}${f.spokenAtTurn !== undefined ? `@${f.spokenAtTurn}` : ""}`)
+    .join(" ");
+  const ice = Object.entries(s.ice)
+    .map(([id, i]) => `${id}:${i.released ? "said" : "-"}`)
+    .join(" ");
+  return [
+    `  turn ${s.turn} | rapport ${s.rapport.toFixed(2)} | affect ${s.affect.label} | ended ${s.ended}`,
+    `  facts: ${facts}`,
+    `  ice: ${ice}`,
+  ].join("\n");
+}
+
+/** What the loop needs from its environment. */
+export interface ChatIo {
+  /** Student lines (readline in the terminal, an array in tests). */
+  lines: AsyncIterable<string>;
+  /** Output sink (stdout in the terminal). */
+  write: (s: string) => void;
+}
+
+/**
+ * Stream a reply to the output and commit it as fully heard (text mode).
+ * @param enc Encounter.
+ * @param reply Reply in flight.
+ * @param io Output.
+ * @param name Patient name for the prompt.
+ * @returns Nothing.
+ */
+async function playReply(enc: Encounter, reply: EncounterReply, io: ChatIo, name: string): Promise<void> {
+  io.write(`${name}: `);
+  let text = "";
+  for await (const d of reply.text) {
+    text += d;
+    io.write(d);
+  }
+  if (reply.speakerPrompt !== undefined) io.write(`(external speaker prompt)\n${reply.speakerPrompt}`);
+  io.write("\n");
+  await enc.commit(reply.replyId, { heardText: text, interrupted: false });
+}
+
+/**
+ * Run one chat session: opener, then one turn per input line, until `/quit`, `/end`, an end trigger or EOF.
+ * The Encounter writes the turn log; `turn_debug` is printed while debug is on.
+ * @param enc Encounter (created with `allowDebug: true`).
+ * @param io Input lines and output.
+ * @param session Patient name for the prompt and the engine's snapshot for `/state`.
+ * @returns The number of student turns sent.
+ */
+export async function runChat(
+  enc: Encounter,
+  io: ChatIo,
+  session: { name: string; snapshot: () => SessionSnapshot },
+): Promise<number> {
+  const { name } = session;
+  const off = enc.on((e) => {
+    if (e.kind !== "state") return;
+    const ev: VipStateEvent = e.event;
+    if (ev.type === "turn_debug") io.write(`${formatTurnDebug(ev)}\n`);
+    if (ev.type === "session_ended") io.write(`-- session ended (${ev.reason}) --\n`);
+  });
+  let turns = 0;
+  try {
+    await playReply(enc, await enc.open(), io, name);
+    for await (const raw of io.lines) {
+      const line = raw.trim();
+      if (!line) continue;
+      if (line === "/quit") break;
+      if (line === "/end") {
+        enc.control({ type: "end_session" });
+        break;
+      }
+      if (line === "/debug") {
+        enc.control({ type: "set_debug", debug: !enc.debug });
+        io.write(`-- debug ${enc.debug ? "on" : "off"} --\n`);
+        continue;
+      }
+      if (line === "/state") {
+        io.write(`${formatSnapshot(session.snapshot())}\n`);
+        continue;
+      }
+      if (line.startsWith("/")) {
+        io.write(`${CHAT_USAGE}\n`);
+        continue;
+      }
+      turns++;
+      await playReply(enc, await enc.turn(line), io, name);
+      if (enc.ended) break;
+    }
+  } finally {
+    off();
+    await enc.close();
+  }
+  return turns;
+}
