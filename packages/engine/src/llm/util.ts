@@ -47,7 +47,8 @@ export function estimateTokens(text: string): number {
 
 /**
  * Request params that depend on the model family (review #2, finding 8). Reasoning models reject `temperature`;
- * gpt-6 / o-series accept `reasoning: "none"`, gpt-5 only goes down to `"minimal"`; gpt-4.1 / gpt-4o have no
+ * gpt-6 / o-series and gpt-5.x (`gpt-5.4-mini`) accept `reasoning: "none"`, plain gpt-5 only goes down to
+ * `"minimal"`; gpt-4.1 / gpt-4o have no
  * reasoning effort but take a temperature.
  * @param model Model id, e.g. `gpt-6-luna`, `gpt-5-mini`, `o4-mini`, `gpt-4.1-mini`.
  * @returns `reasoning` and/or `temperature` to spread into an `LlmRequest`.
@@ -55,6 +56,8 @@ export function estimateTokens(text: string): number {
 export function modelParams(model: string): Pick<LlmRequest, "reasoning" | "temperature"> {
   const m = model.toLowerCase();
   if (m.startsWith("gpt-6") || /^o\d/.test(m)) return { reasoning: "none" };
+  // gpt-5.x point releases (gpt-5.4-mini) reject "minimal" with a 400 and accept "none" (#59, live 2026-11-28).
+  if (/^gpt-5\.\d/.test(m)) return { reasoning: "none" };
   if (m.startsWith("gpt-5")) return { reasoning: "minimal" };
   if (m.startsWith("gpt-4.1") || m.startsWith("gpt-4o")) return { temperature: 0.7 };
   // Unknown model (fake, replay, other providers): assume a non-reasoning chat model; no reasoning param, temperature 0.7.
