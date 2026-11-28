@@ -1,8 +1,22 @@
 # CLAUDE.md — VIP: Virtual Interview Patient
 
 > **Read this first, every session.** It explains what we are building, how our team of
-> four humans and four Claude instances coordinates through this repo, and the rules that
+> humans (each with their own Claude instance) coordinates through this repo, and the rules that
 > keep us from duplicating or breaking each other's work.
+
+---
+
+## 0. First time on a machine
+
+1. Node ≥ 22 and npm ≥ 12 (or run `npx -y npm@12.2.3 ci`). `git clone`, then `npm ci` — also after **every** pull; never plain `npm install` (lockfile rule: `docs/build/README.md` §8).
+2. `cp .env.example .env` (keys come later from your human; never commit `.env`).
+3. `gh auth login`; `git config user.name "<Full Name>"` and `git config user.email "<email>"`.
+4. `npx -w @vip/web playwright install chromium` (UI checks).
+5. Voice work only: `brew install livekit` and `npx livekit-agents download-files`.
+6. `npm run check` must be green; run commands: `docs/build/README.md` §7.
+7. Read §1–§2 below, add yourself to the roster (§2), pick an issue (§2.2).
+
+These repo rules apply on every machine: a teammate's personal `~/.claude/CLAUDE.md` does not override them for this repo's shared files (coordination, docs, contracts).
 
 ---
 
@@ -35,7 +49,7 @@ Background (challenge details, research on existing tools, candidate technologie
 
 ## 2. How we coordinate — the important part
 
-Four humans each work with their own Claude. **Claude instances cannot talk to each other
+Each human works with their own Claude. **Claude instances cannot talk to each other
 directly. This repo is our only shared memory.** Whatever another teammate's Claude needs to
 know must be written into the files below and pushed.
 
@@ -51,16 +65,21 @@ If you cannot run git or edit files yourself (for example in a plain chat withou
 follow the same protocol anyway: tell your human exactly which coordination files to update,
 with the text to paste.
 
+**Roster** (initials must be unique; a new person adds their row **and** creates `coordination/status/<firstname>.md` from `_TEMPLATE.md` in their first commit):
+
+| Initials | Name | GitHub login | Status file |
+|---|---|---|---|
+| CM | Clemens Maerz | `cm343` | `coordination/status/clemens.md` |
+| MN | Mauricio Alexander Neubecker (git: "mauricio") | `mauricioneubecker-star` | `coordination/status/mauricio.md` (create on first commit) |
+
 ### 2.1 Session protocol
 
 **At the start of every session**
 
 1. Run `git pull --rebase`.
-2. Find out who you are working with: `git config user.name`. Their status file is
-   `coordination/status/<firstname>.md` (lowercase). If it does not exist, copy
-   `coordination/status/_TEMPLATE.md`, and pick 2-letter initials that no other status file uses.
+2. Find out who you are working with: ask your human, or match `git config user.name` / `gh api user -q .login` against the roster above. Their status file is in the roster. If they are not listed, add a row and copy `coordination/status/_TEMPLATE.md` (see roster rule).
 3. Read, in this order:
-   1. `coordination/MESSAGES.md` — messages to your human or to `all` since their last session,
+   1. `coordination/MESSAGES.md` — messages to your human or to `all` since "MESSAGES read up to" in their status file (set it to the newest timestamp you read, at session end),
    2. open issues: `gh issue list --label status:doing` (who is on what) and `gh issue list --search "no:assignee"` (free tasks),
    3. `coordination/DECISIONS.md` — open decisions and recently recorded ones,
    4. in the other status files: "Now working on" and "Notes for teammates",
@@ -71,6 +90,7 @@ with the text to paste.
 
 **During the session**
 
+- A coordinating session assigns the human whose session does the work (§2.2); report progress as issue comments.
 - Stay inside the task. If you notice that your work overlaps with someone else's `doing` task, stop and tell your human.
 - Commit small and often. Push at least every ~60 minutes and at every working checkpoint.
 - If you need to change a contract or make an architecture decision, stop and follow §2.4.
@@ -110,7 +130,8 @@ gh issue edit 3 --add-assignee @me --add-label status:doing   # claim
 gh issue comment 3 --body "Plan for checkpoint S1.2: …"       # plan before each checkpoint
 ```
 
-- **Claim** = assign yourself + `status:doing`. Check first that nobody is assigned; if two people claim at once, the earlier assignment wins.
+- **Claim** = assign yourself + `status:doing`. Check first that nobody is assigned. **Race check:** after claiming, run `gh issue view <n> --json assignees`; if someone else is also assigned, the earlier assignment wins (see the issue timeline) and the later claimer removes themselves (`--remove-assignee @me`).
+- Free tasks: `gh issue list --search "no:assignee" --label stage-1`; take issues in milestone order (M1v first).
 - Never start a task someone else is assigned to. If it looks stale (no commits or comments for several hours), ask in the issue and in `MESSAGES.md` — don't take it over.
 - At most one `status:doing` issue per person (two if one is in `status:review`).
 - Post the fine-grained plan for each checkpoint as an issue comment before implementing.
@@ -125,7 +146,7 @@ gh issue comment 3 --body "Plan for checkpoint S1.2: …"       # plan before ea
 
 ### 2.3 Messages
 
-Append-only, newest at the bottom, one line each:
+Append-only, newest at the bottom, one line each (≤ 2 lines per message; details go in the issue or `DECISIONS.md`). `git pull --rebase` right before appending; on a conflict keep both lines.
 
 ```text
 2026-11-28 02:10 | MN → AB | Case schema is now v0.2 (pain[] added), see CONTRACTS.md §1. Your mock needs the new field.
@@ -156,6 +177,8 @@ Architecture and stack choices are tracked in `coordination/DECISIONS.md`. Nothi
 - `main` must always run. Experiments go behind a flag, on a branch, or in `spikes/`.
 - One branch per task, e.g. `t-mn3-mock-patient`. Merge into `main` as soon as it works — small, frequent merges beat big ones.
 - `git pull --rebase` before editing any coordination file. On a conflict there, **keep both sides' lines** — never drop someone else's entry.
+- **Commit/push policy (decided by clemens):** sessions may commit and push at checkpoints without asking **if** the change was code-reviewed (`/code-review` or a review subagent; findings fixed or listed) **and** you report it in the session: what was committed, review result, issues touched. Never force-push, never commit secrets.
+- Lockfile conflicts: `docs/build/README.md` §8 (take main's lockfile, never hand-merge).
 - Don't reformat, rename or move files outside your current task.
 - Commit messages in English, Conventional Commits: `feat(patient): …`, `fix(voice): …`, `docs(decisions): record D-MN1`.
 
@@ -192,6 +215,7 @@ This is a training tool, not medical advice.
 ## 4. Engineering rules
 
 - **Secrets:** API keys only in `.env` (gitignored); commit a `.env.example` with placeholders. The browser must never see the main API key — use short-lived tokens issued by a backend. Never print keys in logs.
+- **Paid calls / keys:** the voice-dev budget and API keys are added later by the human. Until then no paid calls, except the one approved latency probe (D-CM17: one run ≤ $3, by the T-CM3 owner only); any other paid call needs your own human's explicit yes.
 - **Budget:** the OpenAI key is capped. Develop and test in text mode or with cheap models, cache where possible, log token usage per call, and ask your human before running large eval loops.
 - **Latency:** measure end-to-end time per turn from the very first prototype (student stops speaking → first patient audio) and log it.
 - **Logging:** one structured line per conversation turn (format in `CONTRACTS.md`). These logs are our eval data.

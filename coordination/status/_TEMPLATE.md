@@ -2,6 +2,7 @@
 
 - **Initials:** XX
 - **Last updated:** YYYY-MM-DD HH:MM
+- **MESSAGES read up to:** YYYY-MM-DD HH:MM
 
 Only this person's Claude edits this file (`CLAUDE.md` §2).
 

@@ -154,7 +154,7 @@ Worst-case latency cost of `hybrid`: +350 ms on the hot path (analyzer timeout),
 | `apps/agent` | **T-CM4** | LiveKit worker = LiveKit adapter of the Encounter, token script for the slice | `createEncounter`, `PatientEngineFactory`, `CaseRepository`, `TurnLogger` |
 | `apps/server`, `apps/web` | **T-CM5** | HTTP API (§4) = HTTP/SSE adapter of the Encounter, room protocol receiver side (§2), UI | `@vip/engine` (server only), `protocol.ts` types (web only) |
 | `packages/engine/src/encounter/` | **T-CM6** (S1.0) | `createEncounter`, `buildTurnLogLine` | `PatientEngine`, `TurnLogger`, `protocol.ts` |
-| `scripts/`, root `package.json` scripts, `.env.example`, `docs/build/RUNBOOK.md`, `docs/build/latency-baseline.md` | **T-CM6** | install script, `npm run demo`, `npm run latency` (`scripts/latency.ts`, §9), runbook (demo script early), latency baseline doc, integration checks | everything |
+| `scripts/`, root `package.json` scripts, `.env.example`, `docs/build/RUNBOOK.md` (T-CM6 output, not yet existing), `docs/build/latency-baseline.md` | **T-CM6** | install script, `npm run demo`, `npm run latency` (`scripts/latency.ts`, §9), runbook (demo script early), latency baseline doc, integration checks | everything |
 | `packages/engine/src/eval/`, `packages/engine/{test/eval,evals}/` | **T-CM7** (Stage 2) | deterministic checks, replay runner, optional LLM judge, report | `TurnLogLine` (§3), markup (§5), `createEngineFactory` |
 | `packages/engine/src/eval/benchmark/`, `packages/engine/test/eval/benchmark/`, `data/` (gitignored) | **T-CM8** (Stage 2) | dataset download + normalisers, shared metrics, benchmark report + chart | `TurnLogLine` (§3), T-CM7 metric helpers, T-CM2 analyzer rules |
 | `apps/agent/src/pipelines/realtime/` | **T-CM10** (experimental) | pipeline A: OpenAI Realtime speaks `speakerPrompt`, heard transcript committed back | `VoicePipelineImpl` (T-CM4), `EncounterReply.speakerPrompt`, `encounter.commit` |
@@ -205,7 +205,7 @@ T-CM9 ElevenLabs TTS (Stage 2) ── after M4: T-CM4's provider module + budget
 
 ## 5. Milestones
 
-Now Sat ~04:30. Feature freeze **Sun ~07:00**; submission Sun 10:00.
+Times below are the original targets (set 2026-11-28 ~04:30). Feature freeze **Sun ~07:00**; submission Sun 10:00.
 
 | M | What works | Who | Target |
 |---|---|---|---|
@@ -297,7 +297,7 @@ npm run latency [-- --csv --by pipeline,persona]   # T-CM6: p50/p95/max per hop 
   - **recovery** — vitest/vite fail with "Cannot find native binding": `git checkout origin/main -- package-lock.json && npm ci`
     (then re-add your own dependency with the command above, if you had one).
 - **Tests:** vitest in each package's `test/`; every bug found gets a regression test. Default `npm test` **never** calls OpenAI or LiveKit (fakes: `@vip/shared/testing`, inline fake `LlmClient`s, `SPEAKER=template`). Live tests: `describe.skipIf(!process.env.VIP_LIVE)`, run only after the human said yes.
-- **No paid calls** without the human's explicit yes (CLAUDE.md §4 budget). Estimate cost first. Voice dev (STT/TTS
+- **No paid calls** without the human's explicit yes (CLAUDE.md §4 budget; keys and voice-dev budget come later). Estimate cost first. Voice dev (STT/TTS
   on every spoken turn) needs a voice-dev budget from the human before the first live run (T-CM4 S1.0).
 - **Debug is not a security boundary.** `debug` is requested by the client (`CreateSessionRequest.debug`,
   `vip.control set_debug`), and whatever the server or agent sends reaches the browser. `ALLOW_DEBUG=false` only keeps
@@ -456,4 +456,4 @@ Still open:
    demo laptop runs with `ALLOW_DEBUG=true` for that moment: T-CM6 runbook.
 3. **Brain latency and cost (D-CM16, Stage 1):** ~~one short paid latency probe of the `BRAIN_MODEL` candidates (~10 calls per model, a few cents; T-CM11 S1.5) decides the model, whether `BRAIN_TIMEOUT_MS` = 1500 is right, and whether the +0.4–0.8 s estimate (unverified) holds~~ *(superseded by D-CM17, kept)*. **D-CM17: one probe run approved by the human, hard cap $3, `scripts/latency-probe/` (T-CM3 S1.7 owns it; brain + actor candidates with reasoning none vs default and fast mode, STT final delay, TTS first audio; research 15 §6); results into `docs/build/latency-baseline.md`; anything beyond asks again.** It decides `BRAIN_MODEL`, `BRAIN_TIMEOUT_MS` (~p85 of first-key time), STT/TTS choice, and whether `DIRECTOR=llm` is the demo default (only if p50 with brain <= 2.5 s and fallback rate <= 15%).
 3b. *(D-CM15, Stage 2 since D-CM16, kept)* **Analyzer / Reflector latency and cost:** one short paid latency probe of the `ANALYZER_MODEL` candidates (first-token and total time for the structured JSON, ~10 calls per model, a few cents) decides the model and whether 350 ms is reachable; T-CM11 S1.5 does the same for `REFLECTOR_MODEL`. Human yes before any run; `DIRECTOR=hybrid` is the demo default only after the probe.
-4. **Voice-dev budget** (STT/TTS for T-CM4's live runs and the M4/M5 checks): **`<to be filled in by the human: $___>`** — no amount decided yet.
+4. **Voice-dev budget** (STT/TTS for T-CM4's live runs and the M4/M5 checks): **added later by the human; no live voice runs before** (`<$___>`).
