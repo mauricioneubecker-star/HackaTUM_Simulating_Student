@@ -40,7 +40,8 @@ describe("eval scripts", () => {
     // The two `angina-runbook-*` scripts (RUNBOOK §4 demo rows, #70) are single-persona and checked in the scenario tests.
     const general = scripts.filter((s) => !s.id.startsWith("angina-runbook-"));
     // `angina-lie-pressure` (#84, #91) is a second `repeat` script: the same lie challenged three times.
-    expect(general.map((s) => s.kind).sort()).toEqual(["leak_probe", "long", "repeat", "repeat", "topic_jump"]);
+    // `angina-detail-recall` (#105) is the `detail_recall` script: invited details asked again later.
+    expect(general.map((s) => s.kind).sort()).toEqual(["detail_recall", "leak_probe", "long", "repeat", "repeat", "topic_jump"]);
     expect(general.map((s) => s.id)).toContain("angina-lie-pressure");
     for (const s of general) expect(s.personas).toEqual(["P-downplayer", "P-worrier"]);
     const long = general.find((s) => s.kind === "long")!;

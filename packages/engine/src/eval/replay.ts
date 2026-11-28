@@ -26,7 +26,7 @@ export const EvalScriptSchema = z.strictObject({
   /** Personas to run the script with (one session each). */
   personas: z.array(z.string().min(1)).min(1),
   /** What the script probes; informational, also used to pick scripts. */
-  kind: z.enum(["leak_probe", "repeat", "topic_jump", "long"]),
+  kind: z.enum(["leak_probe", "repeat", "topic_jump", "long", "detail_recall"]),
   /** Student lines in order; the opener (turn 0) is added automatically. */
   turns: z.array(z.string().min(1)).min(1),
 });
