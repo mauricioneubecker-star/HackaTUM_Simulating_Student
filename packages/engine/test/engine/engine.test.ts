@@ -9,7 +9,7 @@ import { collectText, loadRepoCase } from "@vip/shared/testing/contract";
 import { defaultDeps } from "../../src/engine/deps.js";
 import { EngineBusyError } from "../../src/engine/engine.js";
 import { createEngineFactory, type EngineDepsOverrides } from "../../src/engine/factory.js";
-import { heardSentences } from "../../src/engine/heard.js";
+import { heardSentences, isNumberToken } from "../../src/engine/heard.js";
 import { stubPersonaDeps, TemplateSpeaker } from "../../src/engine/stubs.js";
 import { fakeDirectorDeps, scriptedLlm } from "./fakes.js";
 
@@ -174,6 +174,47 @@ describe("PatientEngine (real, fake director)", () => {
     const sentences = [{ text, tags: [], refs: [] }];
     expect(heardSentences(sentences, { heardText, interrupted: true })).toEqual([false]);
     expect(heardSentences(sentences, { heardText: text.replace(/[.,]$/, ""), interrupted: true })).toEqual([true]);
+  });
+
+  describe("heardSentences: a missing number is never heard (review round 3, #1)", () => {
+    /**
+     * Heard flag of one sentence cut where `heardText` ends.
+     * @param text The sentence.
+     * @param heardText The heard prefix.
+     * @returns Whether the sentence counts as heard.
+     */
+    const heardOne = (text: string, heardText: string): boolean =>
+      heardSentences([{ text, tags: [], refs: [] }], { heardText, interrupted: true })[0]!;
+
+    it("…every 2.5. cut after 'every' is not heard (2 missing characters pass the 90 % / 8 rule alone)", () => {
+      const text = "I take my blood pressure tablet every 2.5.";
+      expect(heardOne(text, "I take my blood pressure tablet every")).toBe(false);
+      expect(heardOne(text, "I take my blood pressure tablet every 2.5")).toBe(true);
+    });
+
+    it("a missing number word is not heard either ('sixty', 5 characters of 54)", () => {
+      const text = "I think my father had his first heart attack when he was about sixty.";
+      expect(heardOne(text, "I think my father had his first heart attack when he was about")).toBe(false);
+    });
+
+    it("…twenty a day. cut before 'a day' is heard (no number missing); cut before 'twenty' is not", () => {
+      const text = "Honestly I have been smoking for years, about twenty a day.";
+      expect(heardOne(text, "Honestly I have been smoking for years, about twenty")).toBe(true);
+      expect(heardOne(text, "Honestly I have been smoking for years, about")).toBe(false);
+    });
+
+    it("a short non-numeric missing token still counts as heard", () => {
+      expect(heardOne("My chest gets tight when I climb the stairs at home.", "My chest gets tight when I climb the stairs at")).toBe(
+        true,
+      );
+    });
+
+    it("isNumberToken: digits, number words and hyphenated compounds", () => {
+      for (const t of ["2.5", "120/80", "20", "twenty", "Thirty-five,", "half", "dozen", "hundred"]) {
+        expect(isNumberToken(t)).toBe(true);
+      }
+      for (const t of ["day.", "often", "someone", "tonight"]) expect(isNumberToken(t)).toBe(false);
+    });
   });
 
   it("a release the Speaker never generated is not heard after a Speaker error (review fix 2a, #1)", async () => {

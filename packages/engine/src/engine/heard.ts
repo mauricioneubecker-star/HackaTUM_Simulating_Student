@@ -2,7 +2,8 @@
  * What did the student actually hear? (T-CM2 S1.4a / S1.5b, brief §4.4 commit; CONTRACTS §5 commit semantics, 0.1.3.)
  *
  * - Our Speaker (marker-based): a sentence counts as heard if the heard text covers ≥ 90 % of its normalised
- *   characters and misses ≤ 8 of them, cut back to whole words (voice: LiveKit's cut-off estimate is approximate);
+ *   characters and misses ≤ 8 of them, cut back to whole words (voice: LiveKit's cut-off estimate is approximate),
+ *   and no missing token is a number (digits or a number word: numbers carry doses, pack-years, blood pressure);
  *   a release counts as heard if a heard sentence carries its `{F-id}` / `{I-id}` ref. No ref at all → heard only if
  *   not interrupted and the stream completed (`missing_ref:x`);
  *   refs to items not released this turn → ignored (`unexpected_ref:x`).
@@ -22,6 +23,24 @@ export const HEARD_SENTENCE_COVERAGE = 0.9;
 export const HEARD_SENTENCE_MAX_MISSING = 8;
 /** Share of a wording's content words that must occur in the heard text for a marker-free match. */
 export const WORDING_OVERLAP = 0.6;
+/**
+ * Spelled numbers: a sentence missing one of these (or any digit) at its end is not heard. Local list because the
+ * actor monitor's `NUMBER_WORDS` (speaker/actorMonitor.ts) is not exported and stops at sixty.
+ */
+export const HEARD_NUMBER_WORDS: ReadonlySet<string> = new Set([
+  "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+  "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty",
+  "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety", "hundred", "thousand", "half", "dozen",
+]);
+
+/**
+ * Whether a whitespace token is a number: it contains a digit, or one of its parts ("thirty-five") is a number word.
+ * @param token Raw token of a sentence.
+ * @returns True for "2.5", "120/80", "twenty", "thirty-five", "half".
+ */
+export function isNumberToken(token: string): boolean {
+  return /\p{N}/u.test(token) || wordsOf(token).some((w) => HEARD_NUMBER_WORDS.has(w));
+}
 
 /** Outcome of resolving one commit. */
 export interface HeardResolution {
@@ -56,7 +75,8 @@ export function wordsOf(s: string): string[] {
  * Which sentences were heard. A sentence counts as heard when the heard text covers at least
  * HEARD_SENTENCE_COVERAGE of its normalised characters **and** misses at most HEARD_SENTENCE_MAX_MISSING of them;
  * the coverage is first cut back to the end of the last complete whitespace-separated token, so a truncated word
- * ("six" for "sixty", "thirty" for "thirty-five", "2" for "2.5") never counts.
+ * ("six" for "sixty", "thirty" for "thirty-five", "2" for "2.5") never counts. A sentence whose missing tokens
+ * include a number (isNumberToken: digits or a number word) is never heard, however short the missing part.
  * @param sentences Parsed sentences of the reply (clean text).
  * @param spoken Heard text and interruption flag.
  * @returns One flag per sentence.
@@ -70,21 +90,27 @@ export function heardSentences(sentences: readonly ParsedSentence[], spoken: Spo
   while (common < heard.length && common < full.length && heard[common] === full[common]) common++;
   // A heard text that is (nearly) a prefix of the reply covers its own length; otherwise only the common prefix.
   const raw = common >= 0.8 * heard.length ? Math.min(heard.length, full.length) : common;
-  // Snap down to the end of the last complete whitespace-separated token of the reply, so "thirty" never counts
-  // for "thirty-five" nor "2" for "2.5" (splitting on "-" or "." would make those word ends).
-  let coverage = 0;
+  // Token ends in normalised characters; whitespace alone ends a token, so "thirty" never counts for "thirty-five"
+  // nor "2" for "2.5" (splitting on "-" or "." would make those word ends).
+  const tokens: { end: number; sentence: number; number: boolean }[] = [];
   let offset = 0;
-  for (const s of sentences) {
+  sentences.forEach((s, sentence) => {
     for (const token of s.text.split(/\s+/)) {
-      offset += normaliseChars(token).length;
-      if (offset <= raw) coverage = offset;
+      const len = normaliseChars(token).length;
+      if (len === 0) continue;
+      offset += len;
+      tokens.push({ end: offset, sentence, number: isNumberToken(token) });
     }
-  }
+  });
+  // Snap down to the end of the last complete token.
+  let coverage = 0;
+  for (const t of tokens) if (t.end <= raw) coverage = t.end;
+  const missingNumber = new Set(tokens.filter((t) => t.end > coverage && t.number).map((t) => t.sentence));
   let start = 0;
-  return norms.map((n) => {
+  return norms.map((n, i) => {
     const needed = start + Math.max(Math.ceil(HEARD_SENTENCE_COVERAGE * n.length), n.length - HEARD_SENTENCE_MAX_MISSING);
     start += n.length;
-    return n.length > 0 && coverage >= needed;
+    return n.length > 0 && coverage >= needed && !missingNumber.has(i);
   });
 }
 
