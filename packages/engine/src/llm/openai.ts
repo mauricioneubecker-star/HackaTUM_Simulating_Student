@@ -1,0 +1,92 @@
+/**
+ * OpenAI Chat Completions client behind the LlmClient seam (live mode). Streaming only.
+ * The API key is never logged or put into error messages.
+ */
+import OpenAI from "openai";
+import type { LlmClient, LlmRequest, LlmStreamItem } from "@vip/shared";
+
+/** Options of the OpenAI client. */
+export interface OpenAiLlmOptions {
+  /** API key; defaults to env `OPENAI_API_KEY`. Resolved lazily at the first request. */
+  apiKey?: string;
+  /** Fetch implementation injected into the SDK (tests use a mock; never a real key there). */
+  fetch?: typeof fetch;
+  /** Override of the API base URL. */
+  baseURL?: string;
+}
+
+/** Hard per-request timeout (ms), hot-path budget. */
+const TIMEOUT_MS = 15000;
+
+/**
+ * Build the streaming Chat Completions body from an LlmRequest.
+ * @param req Provider-neutral request.
+ * @returns Request body for `chat.completions.create` with `stream: true`.
+ */
+export function buildOpenAiParams(req: LlmRequest): OpenAI.Chat.ChatCompletionCreateParamsStreaming {
+  return {
+    model: req.model,
+    messages: req.messages,
+    stream: true,
+    stream_options: { include_usage: true },
+    ...(req.maxTokens !== undefined ? { max_completion_tokens: req.maxTokens } : {}),
+    ...(req.temperature !== undefined ? { temperature: req.temperature } : {}),
+    ...(req.reasoning !== undefined ? { reasoning_effort: req.reasoning } : {}),
+    // "fast" = OpenAI fast mode = service_tier "priority" (decision on issue #2, D-CM17).
+    ...(req.serviceTier === "fast" ? { service_tier: "priority" as const } : {}),
+  };
+}
+
+/**
+ * Create the live client.
+ * @param opts Optional key, injected fetch, base URL.
+ * @returns LlmClient; `stream` ends silently (no usage item) when `req.signal` aborts, throws on API errors.
+ */
+export function createOpenAiLlmClient(opts: OpenAiLlmOptions = {}): LlmClient {
+  let sdk: OpenAI | undefined;
+  /**
+   * Lazily construct the SDK so the engine can be wired without a key in replay mode.
+   * @returns The SDK instance.
+   */
+  const getSdk = (): OpenAI => {
+    if (sdk) return sdk;
+    const apiKey = opts.apiKey ?? process.env["OPENAI_API_KEY"];
+    if (!apiKey) throw new Error("OpenAI client: no API key (set OPENAI_API_KEY or pass apiKey)");
+    sdk = new OpenAI({
+      apiKey,
+      maxRetries: 1,
+      timeout: TIMEOUT_MS,
+      ...(opts.fetch ? { fetch: opts.fetch } : {}),
+      ...(opts.baseURL ? { baseURL: opts.baseURL } : {}),
+    });
+    return sdk;
+  };
+
+  return {
+    async *stream(req: LlmRequest): AsyncIterable<LlmStreamItem> {
+      if (req.signal?.aborted) return;
+      try {
+        const stream = await getSdk().chat.completions.create(
+          buildOpenAiParams(req),
+          req.signal ? { signal: req.signal } : {},
+        );
+        for await (const chunk of stream) {
+          const text = chunk.choices[0]?.delta?.content;
+          if (text) yield { type: "delta", text };
+          if (chunk.usage) {
+            const cached = chunk.usage.prompt_tokens_details?.cached_tokens;
+            yield {
+              type: "usage",
+              inputTokens: chunk.usage.prompt_tokens,
+              outputTokens: chunk.usage.completion_tokens,
+              ...(cached !== undefined ? { cachedTokens: cached } : {}),
+            };
+          }
+        }
+      } catch (err) {
+        if (req.signal?.aborted) return;
+        throw err;
+      }
+    },
+  };
+}

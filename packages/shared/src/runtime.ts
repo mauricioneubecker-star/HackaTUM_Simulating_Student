@@ -522,6 +522,23 @@ export interface LlmRequest {
   /** Since 0.1.7 (research 15 T2): "fast" = OpenAI fast mode (`service_tier`); only if the latency probe shows a gain. */
   serviceTier?: "default" | "fast";
   signal?: AbortSignal;
+  /** Since 0.1.x (T-CM3, issue #2): optional side channel for non-network clients; see `LlmRequestMeta`. */
+  meta?: LlmRequestMeta;
+}
+/**
+ * Structured context next to the chat messages (since 0.1.x). Real clients (OpenAI) ignore it; the
+ * `ReplayLlmClient` uses it to pick pregenerated phrases by persona / fact id / stage instead of parsing the
+ * prompt. `LlmSpeaker` fills it for the actor; it is also the seam for the brain (`kind: "brain"`, T-CM11).
+ */
+export interface LlmRequestMeta {
+  kind: "actor" | "brain" | "analyzer";
+  personaId?: PersonaId;
+  /** Actor: the SpeakerContext the prompt was built from. */
+  ctx?: SpeakerContext;
+  /** Actor: stage of each fact in `ctx.factsNow` (the version to say). */
+  stages?: Record<FactId, FactStage>;
+  /** Brain: the BrainInput the prompt was built from. */
+  brain?: BrainInput;
 }
 export type LlmStreamItem =
   | { type: "delta"; text: string }
