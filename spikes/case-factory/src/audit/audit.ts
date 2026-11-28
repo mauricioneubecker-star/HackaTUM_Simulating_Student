@@ -14,6 +14,7 @@ import { parseExcerpts } from "../guidelines.js";
 import { baseFacts } from "../assemble.js";
 import type { Assembly } from "../assembly.js";
 import { draftBinding } from "../binding/draft.js";
+import { DEFAULT_LIE_RULE, type LieRuleVersion } from "../binding/lie.js";
 import { personaProfile, renderFacts } from "../binding/prompt.js";
 import type { Msg } from "../llm.js";
 import type { Lie } from "@vip/shared";
@@ -240,10 +241,11 @@ export async function auditOnce(ctx: StageContext, disease: DiseaseModule, perso
  * @param assembly Assembly data.
  * @param maxRounds Repair rounds (default 2).
  * @param excerpts Rendered cited guideline excerpts for the auditor (default none).
+ * @param lieRule Lie-rule version for the repair redrafts (default {@link DEFAULT_LIE_RULE}; the same as the first draft, #163).
  * @returns Final binding (marked audited) and the non-error findings.
  * @throws AuditFailedError if errors remain after the last round.
  */
-export async function auditWithRepair(ctx: StageContext, disease: DiseaseModule, persona: PersonaDraft, binding: Binding, assembly: Assembly, maxRounds = 2, excerpts = ""): Promise<{ binding: Binding; findings: AuditFinding[] }> {
+export async function auditWithRepair(ctx: StageContext, disease: DiseaseModule, persona: PersonaDraft, binding: Binding, assembly: Assembly, maxRounds = 2, excerpts = "", lieRule: LieRuleVersion = DEFAULT_LIE_RULE): Promise<{ binding: Binding; findings: AuditFinding[] }> {
   let current = binding;
   let lastFindings: AuditFinding[] = [];
   for (let round = 0; ; round++) {
@@ -256,6 +258,6 @@ export async function auditWithRepair(ctx: StageContext, disease: DiseaseModule,
       return { binding: done, findings };
     }
     if (round >= maxRounds) throw new AuditFailedError(errors);
-    current = await draftBinding(ctx, disease, persona, assembly, { binding: current, findings: errors });
+    current = await draftBinding(ctx, disease, persona, assembly, { binding: current, findings: errors }, 2, lieRule);
   }
 }

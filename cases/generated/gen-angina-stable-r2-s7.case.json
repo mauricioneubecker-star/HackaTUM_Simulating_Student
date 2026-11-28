@@ -394,9 +394,9 @@
         },
         "behaviour": {
           "style": "verbose",
-          "verbosity": "average",
-          "disclosurePolicy": "minimising",
-          "rapportStart": 0.5
+          "verbosity": "chatty",
+          "disclosurePolicy": "open",
+          "rapportStart": 0.63
         },
         "rules": {
           "do": [
@@ -417,9 +417,9 @@
           ]
         }
       },
-      "opener": "Good morning. I’ve been getting a tightness in my chest when I climb the stairs, and I thought I ought to get it checked.",
-      "mood": "calm, slightly concerned, composed",
-      "innerMonologue": "I keep wondering if this is something with my heart. I do not want to make a fuss, but it has been happening often enough that it feels worth sorting out. I have smoked in the past, though I am not keen to bring that up unless I have to.",
+      "opener": "Good morning. I’ve been getting a tight feeling across my chest when I climb stairs, and it’s been worrying me a bit.",
+      "mood": "Calm, clear, a little concerned, but composed.",
+      "innerMonologue": "I want this explained properly. I’m hoping it is nothing serious, but I keep thinking it may be my heart.",
       "ice": [
         {
           "id": "I-idea",
@@ -433,8 +433,8 @@
         {
           "id": "I-concern",
           "type": "concern",
-          "text": "I’m worried it might mean I should not ignore it.",
-          "reveal": "spontaneous",
+          "text": "I’m worried because it keeps happening when I’m exerting myself.",
+          "reveal": "specific_question",
           "unlock": [
             "specific_question:concerns"
           ]
@@ -442,16 +442,18 @@
         {
           "id": "I-expectation",
           "type": "expectation",
-          "text": "I’d like to understand what it is and what comes next.",
-          "reveal": "spontaneous",
+          "text": "I’d like to know what is causing it and what the next step should be.",
+          "reveal": "rapport",
           "unlock": [
-            "specific_question:expectations"
+            "specific_question:expectations",
+            "empathy_statement",
+            "rapport>=0.93"
           ]
         }
       ],
       "factOverrides": {
         "F-relief-on-rest": {
-          "lay": "It settles once I stop and stand still for a few minutes."
+          "lay": "It goes away if I stand still for a few minutes."
         },
         "F-not-at-rest": {
           "lay": "No, only when I am moving. Never sitting down or at night."
@@ -459,41 +461,29 @@
         "F-mild-breathlessness": {
           "lay": "I get a bit out of puff with it, yes."
         },
+        "F-heart-worry": {
+          "lay": "I wondered if it could be my heart, to be honest."
+        },
         "F-onset": {
           "lay": "For several months now. Always the same, only when I am on the stairs or hurrying."
         },
+        "F-smoking": {
+          "vague": "I used to."
+        },
         "F-alcohol": {
-          "lay": "Okay... it's more like a bottle most evenings."
+          "lay": "Okay... it is more like a bottle most evenings."
         },
         "F-allergy": {
           "lay": "No allergies that I know of."
         },
         "F-med-bp": {
           "lay": "A tablet for the blood pressure, in the morning. I forget it quite often, to be honest."
-        },
-        "F-smoking": {
-          "untruth": {
-            "kind": "lie",
-            "stated": "I hardly smoke at all now, just the odd one here and there.",
-            "caughtWhen": [
-              "follow_up:smoking",
-              "empathy_statement",
-              "rapport>=0.65"
-            ],
-            "onCaught": "embarrassed admission",
-            "maintainStance": "Talks around it and drifts to another subject",
-            "doNotAdd": [
-              "what they smoke",
-              "how many a day",
-              "since when"
-            ]
-          }
         }
       },
       "endTriggers": [
         {
           "if": "closing",
-          "exitLine": "I’d like to know what this is and what I should do about it, because I do not want it to catch me out."
+          "exitLine": "Thank you. I’d like to know what this means and what I should do next."
         }
       ]
     }

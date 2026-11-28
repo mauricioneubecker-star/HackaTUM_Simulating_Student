@@ -178,10 +178,13 @@ describe("behaviour-map@2 calibration (#163, research 10 section 4)", () => {
     return k / n;
   };
 
-  it("the default stays behaviour-map@1, so the committed generated cases keep replaying (#163)", () => {
-    expect(DEFAULT_BEHAVIOUR_MAP).toBe("behaviour-map@1");
-    expect(samplePersona(rows, 7, 0).behaviour).toEqual({ style: "neutral", verbosity: "average", disclosurePolicy: "open", rapportStart: 0.61 });
-    expect(samplePersona(rows, 7, 2).behaviour).toEqual({ style: "verbose", verbosity: "average", disclosurePolicy: "minimising", rapportStart: 0.5 });
+  it("the default is behaviour-map@2 since D-CM74; @1 stays selectable and unchanged (pre-#163 r0/r2 seed 7) (#163)", () => {
+    expect(DEFAULT_BEHAVIOUR_MAP).toBe("behaviour-map@2");
+    expect(samplePersona(rows, 7, 0).behaviour).toEqual({ style: "neutral", verbosity: "terse", disclosurePolicy: "open", rapportStart: 0.55 });
+    expect(samplePersona(rows, 7, 2).behaviour).toEqual({ style: "verbose", verbosity: "chatty", disclosurePolicy: "open", rapportStart: 0.63 });
+    expect(samplePersona(rows, 1, 2).behaviour).toEqual({ style: "stoic_minimiser", verbosity: "average", disclosurePolicy: "minimising", rapportStart: 0.49 });
+    expect(samplePersona(rows, 7, 0, "behaviour-map@1").behaviour).toEqual({ style: "neutral", verbosity: "average", disclosurePolicy: "open", rapportStart: 0.61 });
+    expect(samplePersona(rows, 7, 2, "behaviour-map@1").behaviour).toEqual({ style: "verbose", verbosity: "average", disclosurePolicy: "minimising", rapportStart: 0.5 });
   });
   it("parses map versions (#163)", () => {
     expect(parseBehaviourMap("2")).toBe("behaviour-map@2");

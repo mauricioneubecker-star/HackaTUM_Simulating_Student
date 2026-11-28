@@ -9,7 +9,7 @@ import { assembleCase, baseFacts, factIdOf } from "../assemble.js";
 import type { Assembly } from "../assembly.js";
 import type { AuditFinding, Binding, DiseaseModule, PersonaDraft, StageContext } from "../types.js";
 import { checkBindingDraft } from "./guards.js";
-import { LIE_RULE_VERSION, buildLie, decideLie, type LieCandidate, type LieDecision } from "./lie.js";
+import { DEFAULT_LIE_RULE, buildLie, decideLie, type LieCandidate, type LieDecision, type LieRuleVersion } from "./lie.js";
 import { buildBindingMessages } from "./prompt.js";
 import { BINDING_PROMPT_VERSION, ICE_GATES_VERSION, buildBindingSchema, iceRapportGate, type BindingDraft, type RapportGate } from "./schema.js";
 
@@ -79,16 +79,17 @@ export function bindingFromDraft(d: BindingDraft, persona: PersonaDraft, disease
 }
 
 /**
- * Code's lie decision for a pairing (`lie-rule@1`): from the persona's OCEAN and behaviour and the (seed, row) stream,
- * over the case's lie-eligible facts. Never reads demographics.
+ * Code's lie decision for a pairing: from the persona's OCEAN and behaviour and the (seed, row) stream, over the case's
+ * lie-eligible facts. Never reads demographics.
  * @param persona Persona draft (only `personality` and `rowIndex` are read).
  * @param candidates Lie-eligible facts.
  * @param seed Base seed.
+ * @param rule Lie-rule version (default {@link DEFAULT_LIE_RULE}, #163).
  * @returns The decision.
  */
-export function lieDecisionFor(persona: Pick<PersonaDraft, "personality" | "rowIndex">, candidates: readonly LieCandidate[], seed: number): LieDecision {
+export function lieDecisionFor(persona: Pick<PersonaDraft, "personality" | "rowIndex">, candidates: readonly LieCandidate[], seed: number, rule: LieRuleVersion = DEFAULT_LIE_RULE): LieDecision {
   const ocean = persona.personality.ocean ?? { A: 50 };
-  return decideLie({ ocean, behaviour: persona.personality.behaviour, seed, row: persona.rowIndex, candidates });
+  return decideLie({ ocean, behaviour: persona.personality.behaviour, seed, row: persona.rowIndex, candidates, rule });
 }
 
 /**
@@ -99,6 +100,7 @@ export function lieDecisionFor(persona: Pick<PersonaDraft, "personality" | "rowI
  * @param assembly Assembly data.
  * @param prior Previous binding plus findings to fix (audit repair round), if any.
  * @param maxGuardRepairs Extra attempts after a guard failure (default 2).
+ * @param lieRule Lie-rule version (default {@link DEFAULT_LIE_RULE}, #163).
  * @returns A binding that passed the guards and assembles into a valid case.
  * @throws BindingRejectedError after the repair rounds.
  */
@@ -109,12 +111,13 @@ export async function draftBinding(
   assembly: Assembly,
   prior?: { binding: Binding; findings: AuditFinding[] },
   maxGuardRepairs = 2,
+  lieRule: LieRuleVersion = DEFAULT_LIE_RULE,
 ): Promise<Binding> {
   const facts = baseFacts(disease, assembly);
   const overridable = facts.filter((f) => !f.fact.body).map((f) => f.fact.id as string);
   const candidates = facts.filter((f) => f.lieTopic).map((f) => ({ factId: f.fact.id as string, topic: f.lieTopic as string }));
-  const lie = lieDecisionFor(persona, candidates, ctx.seed);
-  ctx.recordPrompt("lie-rule", LIE_RULE_VERSION);
+  const lie = lieDecisionFor(persona, candidates, ctx.seed, lieRule);
+  ctx.recordPrompt("lie-rule", lie.rule);
   ctx.recordPrompt("ice-gates", ICE_GATES_VERSION);
   ctx.recordLie?.({ rule: lie.rule, p: lie.p, ...(lie.factId ? { factId: lie.factId } : {}) });
   const schema = buildBindingSchema({ overridableFactIds: overridable, lie: lie.factId !== undefined });

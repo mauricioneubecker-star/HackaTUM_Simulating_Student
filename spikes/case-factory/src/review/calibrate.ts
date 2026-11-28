@@ -3,7 +3,7 @@
  * rates, stoic rapport, lie rate, research 10 presets) and the fit of the @2 style intercepts. Free: sampler only, no
  * LLM. Used by the `report --sample` CLI, the tests that pin the rates, and to regenerate `STYLE_INTERCEPTS_V2`.
  */
-import { decideLie } from "../binding/lie.js";
+import { LIE_RULE_FOR_MAP, decideLie, type LieRuleVersion } from "../binding/lie.js";
 import { rowSubstream } from "../persona/prng.js";
 import {
   DEFAULT_GAIN,
@@ -47,6 +47,8 @@ export function shares(xs: readonly string[]): Shares {
 /** Population statistics of one mapping version. */
 export interface BehaviourStats {
   version: BehaviourMapVersion;
+  /** Lie rule behind `lieRate`. */
+  lieRule: LieRuleVersion;
   n: number;
   style: Shares;
   disclosure: Shares;
@@ -79,13 +81,14 @@ export function populationDraws(version: BehaviourMapVersion, n: number): { seed
  * @param version Mapping version.
  * @param n Population draws (default 20000, the #163 review sample).
  * @param presetN Draws per preset (default 2000).
+ * @param lieRule Lie rule for the lie rate (default: the one calibrated for `version`, {@link LIE_RULE_FOR_MAP}; #163).
  * @returns The statistics.
  */
-export function behaviourStats(version: BehaviourMapVersion, n = 20000, presetN = 2000): BehaviourStats {
+export function behaviourStats(version: BehaviourMapVersion, n = 20000, presetN = 2000, lieRule: LieRuleVersion = LIE_RULE_FOR_MAP[version]): BehaviourStats {
   const pop = populationDraws(version, n);
   const stoic = pop.filter((d) => d.b.style === "stoic_minimiser");
   const cand = [{ factId: "F-x", topic: "smoking" }];
-  const lies = pop.filter((d) => decideLie({ ocean: d.ocean, behaviour: d.b, seed: d.seed, row: d.row, candidates: cand }).factId !== undefined).length;
+  const lies = pop.filter((d) => decideLie({ ocean: d.ocean, behaviour: d.b, seed: d.seed, row: d.row, candidates: cand, rule: lieRule }).factId !== undefined).length;
   const share = (k: number, of: number): number => (of ? Math.round((k / of) * 1000) / 1000 : 0);
   const presets: BehaviourStats["presets"] = {};
   for (const [name, o] of Object.entries(PRESETS)) {
@@ -94,6 +97,7 @@ export function behaviourStats(version: BehaviourMapVersion, n = 20000, presetN 
   }
   return {
     version,
+    lieRule,
     n,
     style: shares(pop.map((d) => d.b.style)),
     disclosure: shares(pop.map((d) => d.b.disclosurePolicy)),

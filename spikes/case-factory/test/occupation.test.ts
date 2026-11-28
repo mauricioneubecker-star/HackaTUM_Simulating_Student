@@ -102,7 +102,7 @@ describe("germanLeakCaseLint", () => {
     expect(defaultLints).toContain(germanLeakCaseLint);
   });
   it("the committed cases (regenerated with @3) are clean; \"retired\" and the English labels are no German terms", () => {
-    for (const n of ["gen-angina-stable-r0-s7.case.json", "gen-angina-stable-r2-s7.case.json"]) {
+    for (const n of ["gen-angina-stable-r0-s7.case.json", "gen-angina-stable-r2-s7.case.json", "gen-angina-stable-r2-s1.case.json"]) {
       expect(germanLeakCaseLint(gen(n)), n).toEqual([]);
     }
     const retired = { personas: [{ person: { biography: "She is retired now.", occupation: "retired", jobPosition: "Nicht zutreffend" } }] };

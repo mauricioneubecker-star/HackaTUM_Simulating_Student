@@ -1,13 +1,14 @@
 /** Unit tests of the lie rule (#148, D-CM55): code decides the lie from OCEAN and behaviour, never from demographics. Free, no LLM. */
 import { describe, expect, it } from "vitest";
 import {
-  LIE_RULE_VERSION, buildLie, decideLie, doNotAddFor, lieGateProblems, lieProbability, lieRapportGate, maintainStanceFor, metaDoNotAdd, spokenStance,
+  BASE_LOGIT, DEFAULT_LIE_RULE, LIE_RULE_FOR_MAP, buildLie, decideLie, parseLieRule, doNotAddFor, lieGateProblems, lieProbability, lieRapportGate, maintainStanceFor, metaDoNotAdd, spokenStance,
   type LieCandidate,
 } from "../src/binding/lie.js";
 import { lieDecisionFor } from "../src/binding/draft.js";
 import { codeBuiltLieField } from "../src/audit/audit.js";
 import { loadRows, samplePersona, type SampledBehaviour } from "../src/persona/sample.js";
 import { behaviourStats } from "../src/review/calibrate.js";
+import { parseCliArgs } from "../src/cli.js";
 
 const rows = loadRows();
 const CANDIDATES: LieCandidate[] = [{ factId: "F-smoking", topic: "smoking" }, { factId: "F-alcohol", topic: "alcohol" }];
@@ -55,7 +56,7 @@ describe("lie rule (#148, D-CM55)", () => {
     for (let seed = 1; seed <= 50; seed++) {
       const a = decideLie({ ocean: { A: 45 }, behaviour, seed, row: 2, candidates: CANDIDATES });
       expect(decideLie({ ocean: { A: 45 }, behaviour, seed, row: 2, candidates: [...CANDIDATES].reverse() })).toEqual(a);
-      expect(a.rule).toBe(LIE_RULE_VERSION);
+      expect(a.rule).toBe(DEFAULT_LIE_RULE);
     }
     const byRow = new Set(Array.from({ length: 6 }, (_, row) => JSON.stringify(decideLie({ ocean: { A: 45 }, behaviour, seed: 7, row, candidates: CANDIDATES }))));
     expect(byRow.size).toBeGreaterThan(1);
@@ -89,7 +90,7 @@ describe("lie rule (#148, D-CM55)", () => {
     }
     expect(lieRapportGate(0.9)).toBeUndefined();
     expect(lieRapportGate(0.96)).toBeUndefined();
-    const lie = buildLie({ rule: LIE_RULE_VERSION, p: 0.9, factId: "F-alcohol", topic: "alcohol" }, { stated: "Hardly anything.", onCaught: "grudging admission" }, { style: "impatient", rapportStart: 0.32 });
+    const lie = buildLie({ rule: DEFAULT_LIE_RULE, p: 0.9, factId: "F-alcohol", topic: "alcohol" }, { stated: "Hardly anything.", onCaught: "grudging admission" }, { style: "impatient", rapportStart: 0.32 });
     expect(lie.caughtWhen).toEqual(["follow_up:alcohol", "empathy_statement", "rapport>=0.47"]);
     expect(lieGateProblems(lie.caughtWhen, 0.32)).toEqual([]);
     expect(lieGateProblems(["follow_up:alcohol", "rapport>=0.35"], 0.96)).toEqual([0.35]);
@@ -142,14 +143,57 @@ describe("lie topic tables (#148)", () => {
 });
 
 describe("population lie rate (#163)", () => {
-  it("is pinned at about 0.35 under the default behaviour-map@1 (20k draws) (#163)", () => {
-    const r = behaviourStats("behaviour-map@1", 20000, 1).lieRate;
-    expect(r).toBeGreaterThan(0.33);
-    expect(r).toBeLessThan(0.37);
+  it("is pinned at about 0.35 under behaviour-map@1 with lie-rule@1 (20k draws) (#163)", () => {
+    const s = behaviourStats("behaviour-map@1", 20000, 1);
+    expect(s.lieRule).toBe("lie-rule@1"); // the paired rule
+    expect(s.lieRate).toBeGreaterThan(0.33);
+    expect(s.lieRate).toBeLessThan(0.37);
   });
-  it("is pinned at about 0.28 under behaviour-map@2: more open patients lie less with lie-rule@1 (#163)", () => {
-    const r = behaviourStats("behaviour-map@2", 20000, 1).lieRate;
+  it("is pinned at about 0.28 under behaviour-map@2 with lie-rule@1: more open patients lie less (#163)", () => {
+    const r = behaviourStats("behaviour-map@2", 20000, 1, "lie-rule@1").lieRate;
     expect(r).toBeGreaterThan(0.26);
     expect(r).toBeLessThan(0.30);
+  });
+  it("is pinned at about 0.35 under the defaults behaviour-map@2 + lie-rule@2 (20k draws) (#163, D-CM74)", () => {
+    const s = behaviourStats("behaviour-map@2", 20000, 1);
+    expect(s.lieRule).toBe("lie-rule@2");
+    expect(s.lieRate).toBeGreaterThan(0.33);
+    expect(s.lieRate).toBeLessThan(0.37);
+  });
+});
+
+describe("lie-rule versions (#163, D-CM74)", () => {
+  it("defaults to lie-rule@2, paired with behaviour-map@2; behaviour-map@1 pairs with lie-rule@1", () => {
+    expect(DEFAULT_LIE_RULE).toBe("lie-rule@2");
+    expect(LIE_RULE_FOR_MAP).toEqual({ "behaviour-map@1": "lie-rule@1", "behaviour-map@2": "lie-rule@2" });
+  });
+  it("lie-rule@1 is unchanged: intercept -1.5 and the committed pre-#163 decision (r2 seed 7 under behaviour-map@1: p 0.42, lies about F-smoking)", () => {
+    expect(BASE_LOGIT["lie-rule@1"]).toBe(-1.5);
+    expect(BASE_LOGIT["lie-rule@2"]).toBe(-0.95);
+    const p = samplePersona(rows, 7, 2, "behaviour-map@1");
+    const d = decideLie({ ocean: p.ocean, behaviour: p.behaviour, seed: 7, row: 2, candidates: CANDIDATES, rule: "lie-rule@1" });
+    expect(d).toMatchObject({ rule: "lie-rule@1", factId: "F-smoking" });
+    expect(d.p).toBeCloseTo(0.416, 3);
+  });
+  it("only the intercept differs: same draws, so @2 lies whenever @1 does (higher p, same uniform draw)", () => {
+    for (let seed = 1; seed <= 300; seed++) {
+      const p = samplePersona(rows, seed, seed % 6);
+      const one = decideLie({ ocean: p.ocean, behaviour: p.behaviour, seed, row: seed % 6, candidates: CANDIDATES, rule: "lie-rule@1" });
+      const two = decideLie({ ocean: p.ocean, behaviour: p.behaviour, seed, row: seed % 6, candidates: CANDIDATES, rule: "lie-rule@2" });
+      expect(two.p).toBeGreaterThanOrEqual(one.p);
+      if (one.factId) expect(two.factId).toBe(one.factId);
+    }
+  });
+  it("the generate CLI defaults to the rule paired with --behaviour-map and accepts --lie-rule", () => {
+    const base = ["generate", "--disease", "angina-stable", "--row", "0"];
+    expect(parseCliArgs(base)).toMatchObject({ behaviourMap: "behaviour-map@2", lieRule: "lie-rule@2" });
+    expect(parseCliArgs([...base, "--behaviour-map", "1"])).toMatchObject({ behaviourMap: "behaviour-map@1", lieRule: "lie-rule@1" });
+    expect(parseCliArgs([...base, "--behaviour-map", "1", "--lie-rule", "2"])).toMatchObject({ behaviourMap: "behaviour-map@1", lieRule: "lie-rule@2" });
+    expect(() => parseCliArgs([...base, "--lie-rule", "9"])).toThrow(/unknown lie rule/);
+  });
+  it("parses rule versions", () => {
+    expect(parseLieRule("1")).toBe("lie-rule@1");
+    expect(parseLieRule("lie-rule@2")).toBe("lie-rule@2");
+    expect(() => parseLieRule("3")).toThrow(/unknown lie rule/);
   });
 });

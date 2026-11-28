@@ -10,6 +10,7 @@ import { assembleCase } from "./assemble.js";
 import { applyAssemblyV2, DEFAULT_ASSEMBLY_VERSION, deriveExposures, loadAssembly, loadAssemblyV2, resolveAssembly, type Assembly, type AssemblyV2, type AssemblyVersion, type ExposureDraw } from "./assembly.js";
 import { auditWithRepair } from "./audit/audit.js";
 import { draftBinding } from "./binding/draft.js";
+import { LIE_RULE_FOR_MAP, type LieRuleVersion } from "./binding/lie.js";
 import { explainResults } from "./constraints/explain.js";
 import { citedIds, readExcerptFile, renderExcerpts } from "./guidelines.js";
 import { evaluateModule } from "./constraints/module.js";
@@ -52,6 +53,11 @@ export interface RealStagesOptions {
    * behaviour and so the binding and audit prompts: cached cases made with the default then replay with a miss.
    */
   behaviourMap?: BehaviourMapVersion;
+  /**
+   * Lie rule (#163). Default: the rule calibrated for the behaviour map ({@link LIE_RULE_FOR_MAP}), so the default is
+   * `lie-rule@2` and `behaviourMap: "behaviour-map@1"` alone reproduces the pre-#163 cases.
+   */
+  lieRule?: LieRuleVersion;
 }
 
 /**
@@ -120,6 +126,7 @@ function exposureFacts(assembly: Assembly, age: number, draw: ExposureDraw): Per
 export function createRealStages(opts: RealStagesOptions = {}): Stages {
   const dir = opts.registryDir ?? REGISTRY_DIR;
   const behaviourMap = opts.behaviourMap ?? DEFAULT_BEHAVIOUR_MAP;
+  const lieRule = opts.lieRule ?? LIE_RULE_FOR_MAP[behaviourMap];
   const version = opts.assemblyVersion ?? DEFAULT_ASSEMBLY_VERSION;
   const assemblies = new Map<string, { assembly: Assembly; text: string; overlay?: { overlay: AssemblyV2; text: string } }>();
 
@@ -263,11 +270,11 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
     },
 
     async fusion(ctx, disease, persona) {
-      return draftBinding(ctx, disease, persona, assemblyFor(ctx, persona));
+      return draftBinding(ctx, disease, persona, assemblyFor(ctx, persona), undefined, 2, lieRule);
     },
 
     async audit(ctx, disease, persona, binding) {
-      const r = await auditWithRepair(ctx, disease, persona, binding, assemblyFor(ctx, persona), 2, excerpts.get(slugOf(ctx.disease)) ?? "");
+      const r = await auditWithRepair(ctx, disease, persona, binding, assemblyFor(ctx, persona), 2, excerpts.get(slugOf(ctx.disease)) ?? "", lieRule);
       ctx.recordFindings(r.findings);
       return r;
     },

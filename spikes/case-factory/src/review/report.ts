@@ -10,6 +10,7 @@ import type { MvpCaseFile } from "@vip/shared";
 import { flatnessCaseLint } from "../lints.js";
 import { drawFirstName, drawSurname } from "../persona/names.js";
 import { rowSubstream } from "../persona/prng.js";
+import type { LieRuleVersion } from "../binding/lie.js";
 import type { BehaviourMapVersion, NemotronRow } from "../persona/sample.js";
 import { behaviourStats, shares, type BehaviourStats, type Shares } from "./calibrate.js";
 import { difficultyOf, hasLie, personaFacts, type Difficulty } from "./difficulty.js";
@@ -193,9 +194,10 @@ export interface SampleReport {
  * @param rows Dataset rows.
  * @param n Draws (seeds 0..n-1, row = seed mod rows).
  * @param version Behaviour mapping.
+ * @param lieRule Lie rule (default: the one calibrated for `version`, #163).
  * @returns The report.
  */
-export function sampleReport(rows: readonly NemotronRow[], n: number, version: BehaviourMapVersion): SampleReport {
+export function sampleReport(rows: readonly NemotronRow[], n: number, version: BehaviourMapVersion, lieRule?: LieRuleVersion): SampleReport {
   const names = Array.from({ length: n }, (_, seed) => {
     const idx = seed % rows.length;
     const r = rows[idx]!;
@@ -210,7 +212,7 @@ export function sampleReport(rows: readonly NemotronRow[], n: number, version: B
     repeats: { full, first: repeated(names.map((x) => x.first)), surname: repeated(names.map((x) => x.surname)) },
     uniqueFullNames: n ? Math.round(((n - dupDraws) / n) * 1000) / 1000 : 0,
     distinctFullNames: new Set(names.map((x) => x.full)).size,
-    behaviour: behaviourStats(version, n),
+    behaviour: behaviourStats(version, n, 2000, lieRule),
   };
 }
 
@@ -257,7 +259,7 @@ export function renderSampleReport(r: SampleReport): string {
     `Disclosure: ${pct(b.disclosure)}`,
     `Verbosity: ${pct(b.verbosity)}`,
     `Stoic rapportStart > 0.5: ${Math.round(b.stoicRapportAbove05 * 1000) / 10}%, > 0.7: ${Math.round(b.stoicRapportAbove07 * 1000) / 10}%`,
-    `Lie rate (lie-rule with one eligible fact): ${b.lieRate}`,
+    `Lie rate (${b.lieRule}, one eligible fact): ${b.lieRate}`,
     "Research 10 presets:",
     ...Object.entries(b.presets).map(([k, v]) => `  ${k}: style ${pct(v.style)} | disclosure ${pct(v.disclosure)}`),
   ];

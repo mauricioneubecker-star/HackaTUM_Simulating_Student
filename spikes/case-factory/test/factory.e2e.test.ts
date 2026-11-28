@@ -17,6 +17,7 @@ import { demographicsLine } from "../../../packages/engine/src/brain/demographic
 import { explain, generate } from "../src/pipeline.js";
 import { PersonaRejectedError, createRealStages } from "../src/stages-real.js";
 import { DEFAULT_BEHAVIOUR_MAP, type BehaviourMapVersion } from "../src/persona/sample.js";
+import { DEFAULT_LIE_RULE } from "../src/binding/lie.js";
 import { traceObjectives } from "../src/review/trace.js";
 
 const fx = (name: string): unknown => JSON.parse(readFileSync(join(import.meta.dirname, "fixtures", name), "utf8"));
@@ -70,19 +71,23 @@ describe("ICE gates and versions (#163)", () => {
     expect(lock.promptVersions).toMatchObject({ "ice-gates": "ice-gates@2", names: "names@2", "behaviour-map": DEFAULT_BEHAVIOUR_MAP });
   });
 
-  it("the behaviour-map option reaches the persona and the lock; @2 changes the binding prompt, so a cache made with the default misses (#163)", async () => {
+  it("the behaviour-map option reaches the persona and the lock with its paired lie rule; @1 changes the binding prompt, so a cache made with the default misses (#163)", async () => {
     const cache = tmp();
     await run(cache, tmp(), "live", fakeTransport(goodScript).transport);
-    const r = await run(tmp(), tmp(), "live", fakeTransport(goodScript).transport, { behaviourMap: "behaviour-map@2" });
+    const r = await run(tmp(), tmp(), "live", fakeTransport(goodScript).transport, { behaviourMap: "behaviour-map@1" });
     const lock = JSON.parse(readFileSync(r.lockPath, "utf8"));
-    expect(lock.promptVersions["behaviour-map"]).toBe("behaviour-map@2");
-    await expect(run(cache, tmp(), "replay", undefined, { behaviourMap: "behaviour-map@2" })).rejects.toThrow(/no cached response/);
+    expect(lock.promptVersions).toMatchObject({ "behaviour-map": "behaviour-map@1", "lie-rule": "lie-rule@1" });
+    await expect(run(cache, tmp(), "replay", undefined, { behaviourMap: "behaviour-map@1" })).rejects.toThrow(/no cached response/);
   });
 
-  it("the committed generated cases still replay with the default map: their locks name behaviour-map@1 (#163)", () => {
-    for (const r of [0, 2]) {
-      const lock = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "..", "cases", "generated", `gen-angina-stable-r${r}-s7.lock.json`), "utf8"));
-      expect(lock.promptVersions["behaviour-map"]).toBe(DEFAULT_BEHAVIOUR_MAP);
+  it("the committed generated cases replay with the defaults: their locks name behaviour-map@2 and lie-rule@2 (#163, D-CM74)", () => {
+    const dir = join(import.meta.dirname, "..", "..", "..", "cases", "generated");
+    const locks = readdirSync(dir).filter((f) => f.endsWith(".lock.json"));
+    expect(locks).toEqual(expect.arrayContaining(["gen-angina-stable-r0-s7.lock.json", "gen-angina-stable-r2-s1.lock.json", "gen-angina-stable-r2-s7.lock.json"]));
+    for (const f of locks) {
+      const lock = JSON.parse(readFileSync(join(dir, f), "utf8"));
+      expect(lock.promptVersions["behaviour-map"], f).toBe(DEFAULT_BEHAVIOUR_MAP);
+      expect(lock.promptVersions["lie-rule"], f).toBe(DEFAULT_LIE_RULE);
     }
   });
 });
@@ -131,7 +136,7 @@ describe("fake-LLM end to end", () => {
     expect(readFileSync(live.lockPath, "utf8")).toBe(readFileSync(r1.lockPath, "utf8"));
     expect(JSON.parse(readFileSync(r1.lockPath, "utf8"))).not.toHaveProperty("mode");
     const lock = JSON.parse(readFileSync(r1.lockPath, "utf8"));
-    expect(lock.promptVersions).toMatchObject({ "persona-enrich": "persona-enrich@3", assembly: "assembly@2", "behaviour-map": "behaviour-map@1", binding: "binding-draft@2", audit: "case-audit@4", "lie-rule": "lie-rule@1" });
+    expect(lock.promptVersions).toMatchObject({ "persona-enrich": "persona-enrich@3", assembly: "assembly@2", "behaviour-map": "behaviour-map@2", binding: "binding-draft@2", audit: "case-audit@4", "lie-rule": "lie-rule@2" });
     expect(lock.cacheKeys).toHaveLength(3);
     expect(lock.inputs.map((i: { id: string }) => i.id)).toEqual(expect.arrayContaining(["registry/diseases/angina-stable.module.json", "registry/diseases/angina-stable.assembly.json", "dataset-row:0", "guidelines/degam-brustschmerz.excerpts.md"]));
     expect(lock.findings.some((f: { source: string }) => f.source === "auditor")).toBe(true);
@@ -393,7 +398,7 @@ describe("number detection", () => {
 });
 
 describe("lie decided by code, lie fields well-formed (#148, D-CM55)", () => {
-  /** Row 0's demographics with seed 3: the lie rule gives this persona (withdrawn, concealing) a lie about F-alcohol. */
+  /** Row 0's demographics with seed 3: the default lie rule gives this persona (withdrawn, guarded under behaviour-map@2) a lie about F-alcohol. */
   const LYING_SEED = 3;
 
   it("a lying persona gets the code-built lie: stance from style, content doNotAdd, gate above rapportStart (#148)", async () => {
@@ -437,11 +442,11 @@ describe("lie decided by code, lie fields well-formed (#148, D-CM55)", () => {
     expect(none.prompts.case_audit?.[0]).toMatch(/Lie \(intended; check its fields\):\nnone/);
   });
 
-  it("the lock records the lie decision (p to two decimals, fact or none) next to lie-rule@1 (#148)", async () => {
+  it("the lock records the lie decision (p to two decimals, fact or none) next to the lie rule (#148, #163)", async () => {
     const lying = await run(tmp(), tmp(), "live", fakeTransport(goodScript).transport, { rowsPath: rowsFile({}), seed: LYING_SEED });
     const lock = JSON.parse(readFileSync(lying.lockPath, "utf8"));
-    expect(lock.promptVersions["lie-rule"]).toBe("lie-rule@1");
-    expect(lock.lieDecision).toMatchObject({ rule: "lie-rule@1", factId: "F-alcohol" });
+    expect(lock.promptVersions["lie-rule"]).toBe("lie-rule@2");
+    expect(lock.lieDecision).toMatchObject({ rule: "lie-rule@2", factId: "F-alcohol" });
     expect(lock.lieDecision.p).toBe(Math.round(lock.lieDecision.p * 100) / 100);
     const none = JSON.parse(readFileSync((await run(tmp(), tmp(), "live", fakeTransport(goodScript).transport)).lockPath, "utf8"));
     expect(none.lieDecision.factId).toBeUndefined();

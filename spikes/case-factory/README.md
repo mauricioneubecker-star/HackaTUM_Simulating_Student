@@ -14,11 +14,12 @@ npm run case -- generate --disease angina-stable --row 0 --seed 7               
 npm run case -- explain  --disease angina-stable --row 0 --seed 7                 # why (not) possible
 npm run case -- generate --disease angina-stable --row 0 --seed 7 --live --max-usd 1.5 [--max-usd-total <usd>] [--budget-ledger <file>] [--model gpt-5.4-mini] [--audit-model <m>] [--audit-reasoning medium] [--assembly assembly@2]
 npm run case -- report [--dir cases/generated] [--trace] [--json]                 # batch diversity report (free, #161)
-npm run case -- report --sample 20000 [--behaviour-map 2]                         # sampler-only: names, behaviour rates, lie rate (free, no LLM)
+npm run case -- report --sample 20000 [--behaviour-map 1|2] [--lie-rule 1|2]      # sampler-only: names, behaviour rates, lie rate (free, no LLM)
 ```
 
-`generate` and `explain` take `--behaviour-map 1|2` (default 1, #163). A non-default map changes the persona's behaviour and so the
-binding and audit prompts: the committed cases (made with @1) then replay with a miss.
+`generate` and `explain` take `--behaviour-map 1|2` (default 2 since D-CM74, #163) and `--lie-rule 1|2` (default: the rule paired
+with the map, 1 -> 1, 2 -> 2). A non-default map or rule changes the persona's behaviour or lie and so the binding and audit prompts:
+the committed cases (made with the defaults) then replay with a miss. `--behaviour-map 1` alone reproduces the pre-#163 cases.
 
 `explain` is free: it first runs the module/timeline constraints on the raw dataset row (no LLM) and prints them; only the
 post-enrichment checks (job tenure, children, household claims) need the persona enrichment, and without a cached one it prints
@@ -31,17 +32,17 @@ post-enrichment checks (job tenure, children, household claims) need the persona
 
 1. **disease**: load + zod-validate the module (part B: `disease/schema.ts`; every item cites a guideline excerpt).
 2. **persona**: dataset row (demographics, never LLM-chosen, B8) + seeded OCEAN keyed on (seed, row) and behaviour derived from OCEAN
-   plus seeded noise (`persona/sample.ts`, `behaviour-map@1`, research 10; #146, #147) + first name and surname drawn in code
+   plus seeded noise (`persona/sample.ts`, `behaviour-map@2` by default, research 10; #146, #147, #163) + first name and surname drawn in code
    (`persona/names.ts`, by sex and birth cohort) + LLM enrichment (non-medical biography/family, `persona-enrich@2`; it no longer picks the first name) with the **purity lint** (B7, EN+DE) and 2 repair rounds.
    Known deviations of `behaviour-map@1` from research 10 (found in review, #148): style base rates are skewed (neutral about 5 %, stoic 22 %,
    withdrawn 17 %, anxious 12 %); the extreme-score override is not implemented; the distrustful preset comes out concealing about 99 % of
    the time; the overanxious preset comes out mostly guarded; stoic without minimising disclosure is not under the 0.5 rapport cap.
-   **`behaviour-map@2` (#163) fixes these** and is selectable (`--behaviour-map 2`, `RealStagesOptions.behaviourMap`); the default stays
-   @1 until a paid regenerate of the committed cases is approved (then flip `DEFAULT_BEHAVIOUR_MAP`). @2: normalised per-label weights
+   **`behaviour-map@2` (#163) fixes these** and is the default since D-CM74 (`DEFAULT_BEHAVIOUR_MAP`; @1 stays selectable, unchanged,
+   via `--behaviour-map 1` / `RealStagesOptions.behaviourMap`). @2: normalised per-label weights
    plus fitted intercepts (`review/calibrate.ts` `fitStyleIntercepts`; neutral 30 %, every other style 11-12 %), the research 10 §4
    extreme-score override (T ≥ 70 / ≤ 30 on a strong driver forces its label with p ≥ 0.85), disclosure led by the style (distrustful
-   preset 75 % guarded, overanxious 87 % open, stoic 92 % minimising), stoic under the 0.5 rapport cap. Population lie rate with
-   `lie-rule@1`: 0.35 under @1, 0.28 under @2 (pinned in `test/lie.test.ts`). Names (`names@2`, #163) now have 1980, 1990 and 2000 cohorts.
+   preset 75 % guarded, overanxious 87 % open, stoic 92 % minimising), stoic under the 0.5 rapport cap. Population lie rate (20k draws,
+   pinned in `test/lie.test.ts`): @1 + `lie-rule@1` 0.348; @2 + `lie-rule@1` 0.281; @2 + `lie-rule@2` (the default pair) 0.352. Names (`names@2`, #163) now have 1980, 1990 and 2000 cohorts.
 3. **constraints** (part C, `constraints/`): the module's own age/sex constraints (hard / warn / weight; e.g. the hard adult minimum 18)
    plus timeline and household checks. Smoking years and hypertension onset are derived from the assembly's `exposures` parameters
    relative to the persona's age in code (smoking years = min(30, age - 16), hypertension min(5, age - 18)) and feed both the fact texts
@@ -50,11 +51,13 @@ post-enrichment checks (job tenure, children, household claims) need the persona
    Runs before fusion **and again after the audit**; a hard failure stops the run with an `explain` line such as
    `row 0: 58-year-old man, ... person is 58 (hard) -> rejected`.
 4. **fusion** (`binding/`, `binding-draft@2`): the LLM drafts opener, mood, inner monologue, ICE (idea/concern/expectation), persona
-   wording (`factOverrides`) and gates. **The lie is decided by code** (`binding/lie.ts`, `lie-rule@1`, #148, D-CM55): yes/no and which
+   wording (`factOverrides`) and gates. **The lie is decided by code** (`binding/lie.ts`, `lie-rule@2` by default, #148, #163, D-CM55): yes/no and which
    lie-eligible fact (assembly `lieAllowed` + `lieTopic`) come from OCEAN A and behaviour only, never demographics, drawn from the stream
-   (seed, row, "lie"); logit = -1.5 + 0.8·(50-A)/10 + disclosure (open -1.5, guarded +0.5, minimising +1, concealing +1.5) + style
-   (distrustful +1, stoic_minimiser +0.75), p clamped 0.02-0.95 (about a third of sampled personas lie). The drafter is told the fact (or
-   "Lie: none") and writes only `stated` and `onCaught`; its demographics line leaves out only the migration background (the auditor sees it all). The lock records `lieDecision` `{rule, p, factId?}` next to `lie-rule@1`. Code builds `caughtWhen`
+   (seed, row, "lie"); logit = intercept + 0.8·(50-A)/10 + disclosure (open -1.5, guarded +0.5, minimising +1, concealing +1.5) + style
+   (distrustful +1, stoic_minimiser +0.75), p clamped 0.02-0.95 (about a third of sampled personas lie). Intercept: `lie-rule@1` -1.5
+   (calibrated for `behaviour-map@1`), `lie-rule@2` -0.95 (D-CM74: brings the rate under the more open `behaviour-map@2` back to 0.35;
+   same draws, so a persona that lies under @1 also lies under @2). The drafter is told the fact (or
+   "Lie: none") and writes only `stated` and `onCaught`; its demographics line leaves out only the migration background (the auditor sees it all). The lock records `lieDecision` `{rule, p, factId?}` next to `promptVersions["lie-rule"]`. Code builds `caughtWhen`
    (`follow_up:<topic>`, `empathy_statement`, `rapport>=min(0.9, rapportStart+0.15)`, no gate at rapportStart ≥ 0.9), `maintainStance`
    (a behaviour description by style) and `doNotAdd` (content details by topic). Strict JSON schema. **Numbers never come from the LLM**:
    the schema offers only coarse enums (rapport gate none/low/medium/high is mapped to a threshold by code: since `ice-gates@2`, #163,
@@ -164,6 +167,15 @@ The committed `cases/generated/gen-angina-stable-r{0,2}-s7.*` and their cache en
 
 Replay is byte-identical again, so the Case lab (#142) serves both rows. #163 re-ran both (after the #149/#150 regenerate below) as a free replay (no LLM call): the case
 files are unchanged (neither cached draft uses an ICE rapport gate, both names are pre-1980), the locks gained `names@2` and `ice-gates@2`. Older cache files from before these changes stay in `cache/` unused. Do not edit the cache by hand.
+
+**behaviour-map@2 + lie-rule@2 regenerate (#163, D-CM74, 2026-11-29, gpt-5.4-mini, $0.041, 10 calls; BUDGET line #163).** r0 and r2 seed 7
+were regenerated with the new defaults (the persona enrichment hit the cache; only binding and audit were new). Under @2 r2 seed 7 no
+longer lies (p 0.42 -> 0.09), so the lying demo patient is now **r2 seed 1** (same dataset row, new seed, found with the free sampler).
+All three passed the audit in one round; replay is byte-identical.
+- **r0 s7:** Detlef Huber, 58, neutral/terse/open, rapport 0.55 (was average, 0.61), no lie (p 0.04). Easy.
+- **r2 s7:** Angelika Schmitt, 71, verbose/chatty/open, rapport 0.63 (was average/minimising, 0.50), no lie (p 0.09). Medium; `L-overcooperative`.
+- **r2 s1:** Heike Fuchs, 71, stoic_minimiser/average/minimising, rapport 0.49, lies about F-smoking (p 0.75, gate `rapport>=0.64`). Hard.
+The pre-#163 r0/r2 s7 cache entries stay in `cache/` and replay with `--behaviour-map 1`.
 
 ## persona-enrich@3 (#149; the default since the paid regenerate of 2026-11-28 23:10, MN, $0.030)
 

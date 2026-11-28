@@ -1,0 +1,30 @@
+{
+  "key": "d001988c7efe4e5a3c2719bf984609b29b16b7ec77e829517ec505c9e243cf54",
+  "stage": "persona-enrich",
+  "promptVersion": "persona-enrich@3",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 1
+  },
+  "usage": {
+    "inputTokens": 423,
+    "cachedTokens": 0,
+    "outputTokens": 276
+  },
+  "output": {
+    "biography": "Heike Fuchs is a 71-year-old retired woman from Warendorf in North Rhine-Westphalia. She spent much of her working life as a secretary in a council office, where she became known for keeping paperwork in order and remembering the small details that helped daily office life run smoothly. Since retiring, she and her husband have enjoyed a quieter routine in their own home, with time for errands, reading, and the small projects that tend to fill a household after a long working life. She has a university degree and takes a practical, well-organized approach to everyday life. Her days are steady rather than rushed, and she likes having things planned in a sensible way without making a fuss about it.",
+    "yearsInCurrentJob": 0,
+    "children": [],
+    "partnerLivesWithPerson": true,
+    "family": "Married and living with her husband in their own home; no children in the household.",
+    "hobbies": [
+      "reading",
+      "gardening",
+      "keeping the home in order",
+      "walking in the neighborhood",
+      "planning meals and household routines"
+    ],
+    "speechStyle": "She speaks in a clear, composed way and tends to be factual and practical. Her tone is friendly but reserved, with a slight preference for straightforward explanations over long stories. She is comfortable in conversation, though not especially chatty, and usually gets to the point without sounding冷"
+  }
+}

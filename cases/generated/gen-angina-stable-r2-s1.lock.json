@@ -1,0 +1,72 @@
+{
+  "schema": "vip-case-lock/0.1",
+  "disease": "angina-stable",
+  "row": 2,
+  "seed": 1,
+  "model": "gpt-5.4-mini",
+  "promptVersions": {
+    "assembly": "assembly@2",
+    "persona-enrich": "persona-enrich@3",
+    "behaviour-map": "behaviour-map@2",
+    "names": "names@2",
+    "lie-rule": "lie-rule@2",
+    "ice-gates": "ice-gates@2",
+    "binding": "binding-draft@2",
+    "audit": "case-audit@4"
+  },
+  "lieDecision": {
+    "rule": "lie-rule@2",
+    "p": 0.75,
+    "factId": "F-smoking"
+  },
+  "models": {
+    "persona-enrich": "gpt-5.4-mini",
+    "binding": "gpt-5.4-mini",
+    "audit": "gpt-5.4-mini",
+    "default": "gpt-5.4-mini"
+  },
+  "findings": [],
+  "auditRounds": [
+    {
+      "round": 0,
+      "model": "gpt-5.4-mini",
+      "reasoning": "medium",
+      "findings": [],
+      "previous": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "registry/diseases/angina-stable.module.json",
+      "sha256": "ed27fd286a3241716a2d5b10d9795186829c94c2ee7f16cde7aeb3af9f089e50"
+    },
+    {
+      "id": "registry/diseases/angina-stable.assembly-v2.json",
+      "sha256": "9f992221b7170cdff31344d412b0b69e626ce437a95790bf6d0f9f1801c093cc"
+    },
+    {
+      "id": "registry/diseases/angina-stable.assembly.json",
+      "sha256": "ea7b0db514ec9b6cf5c0747593b901897b4e3284d26280f8c95ad01a88d7bd86"
+    },
+    {
+      "id": "guidelines/degam-brustschmerz.excerpts.md",
+      "sha256": "95d5356807281efe276c059d0786e21933a94fb94ae22ac06b18e732e417dbfe"
+    },
+    {
+      "id": "dataset-row:2",
+      "sha256": "863e947168b76f956ca257ed7f284bbad715a685aeffff943a67813761d63788"
+    },
+    {
+      "id": "dataset-occupation-de:Nicht zutreffend",
+      "sha256": "522857a2f06a96faa0831f1f8b8eebaad0ec32283bcbe14ba5319d2687bb0024"
+    }
+  ],
+  "cacheKeys": [
+    "d001988c7efe4e5a3c2719bf984609b29b16b7ec77e829517ec505c9e243cf54",
+    "92bc162eb4d4ee15acc75df1935274784d778a19c9cbcc6f4327ae31b3634b2b",
+    "e2a54da13b1fc4f9b4b086ace8cd7736ffffaf300114c7b9400b0faa1fdeabef",
+    "b20ba725515b6728eff38d504fcb5f973351be7d80f0d9e45e22a767a58b33c4"
+  ],
+  "caseId": "gen-angina-stable-r2-s1",
+  "output": "dbc59a9a53667c6bd1ebb8a4749d1e04b254da6fab914b1198a5cd06b0f16222"
+}

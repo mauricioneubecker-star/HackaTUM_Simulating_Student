@@ -1,0 +1,115 @@
+{
+  "key": "04f642d7d373c12ff79d2a7ae32ab373090532376bb714427bc5baebeb7b363d",
+  "stage": "binding",
+  "promptVersion": "binding-draft@2",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 1740,
+    "cachedTokens": 0,
+    "outputTokens": 579
+  },
+  "output": {
+    "opener": "Good morning. I’ve been getting a tight feeling across my chest when I climb stairs, and it’s been worrying me a bit.",
+    "mood": "Calm, clear, a little concerned, but composed.",
+    "innerMonologue": "I want this explained properly. I’m hoping it is nothing serious, but I keep thinking it may be my heart.",
+    "exitLine": "Thank you. I’d like to know what this means and what I should do next.",
+    "ice": [
+      {
+        "type": "idea",
+        "text": "I wondered if it could be my heart, to be honest.",
+        "reveal": "spontaneous",
+        "unlockTopics": [
+          "ideas"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      },
+      {
+        "type": "concern",
+        "text": "I’m worried because it keeps happening when I’m exerting myself.",
+        "reveal": "specific_question",
+        "unlockTopics": [
+          "concerns"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      },
+      {
+        "type": "expectation",
+        "text": "I’d like to know what is causing it and what the next step should be.",
+        "reveal": "rapport",
+        "unlockTopics": [
+          "expectations"
+        ],
+        "unlockByEmpathy": true,
+        "rapportGate": "medium"
+      }
+    ],
+    "factOverrides": [
+      {
+        "factId": "F-relief-on-rest",
+        "lay": "It goes away if I stand still for a few minutes.",
+        "vague": null
+      },
+      {
+        "factId": "F-not-at-rest",
+        "lay": "No, only when I am moving. Never sitting down or at night.",
+        "vague": null
+      },
+      {
+        "factId": "F-mild-breathlessness",
+        "lay": "I get a bit out of puff with it, yes.",
+        "vague": null
+      },
+      {
+        "factId": "F-heart-worry",
+        "lay": "I wondered if it could be my heart, to be honest.",
+        "vague": null
+      },
+      {
+        "factId": "F-duration",
+        "lay": "Five, ten minutes, then it eases.",
+        "vague": null
+      },
+      {
+        "factId": "F-severity",
+        "lay": "Maybe a five out of ten when it is at its worst.",
+        "vague": null
+      },
+      {
+        "factId": "F-onset",
+        "lay": "For several months now. Always the same, only when I am on the stairs or hurrying.",
+        "vague": null
+      },
+      {
+        "factId": "F-smoking",
+        "lay": null,
+        "vague": "I used to."
+      },
+      {
+        "factId": "F-alcohol",
+        "lay": "Okay... it is more like a bottle most evenings.",
+        "vague": null
+      },
+      {
+        "factId": "F-bp-history",
+        "lay": "They said my blood pressure was high, about 5 years ago.",
+        "vague": null
+      },
+      {
+        "factId": "F-allergy",
+        "lay": "No allergies that I know of.",
+        "vague": null
+      },
+      {
+        "factId": "F-med-bp",
+        "lay": "A tablet for the blood pressure, in the morning. I forget it quite often, to be honest.",
+        "vague": null
+      }
+    ]
+  }
+}

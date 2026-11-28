@@ -6,13 +6,44 @@
  */
 import type { Lie, Trigger } from "@vip/shared";
 import { rowSubstream } from "../persona/prng.js";
-import type { SampledBehaviour, SampledOcean } from "../persona/sample.js";
+import type { BehaviourMapVersion, SampledBehaviour, SampledOcean } from "../persona/sample.js";
 
-/** Version of the lie rule; recorded in the lock (`promptVersions["lie-rule"]`). */
-export const LIE_RULE_VERSION = "lie-rule@1";
+/** Versions of the lie rule; the one used is recorded in the lock (`promptVersions["lie-rule"]`, #148, #163). */
+export const LIE_RULE_VERSIONS = ["lie-rule@1", "lie-rule@2"] as const;
+export type LieRuleVersion = (typeof LIE_RULE_VERSIONS)[number];
 
-/** Intercept of the lie logit (an average-A, guarded, neutral persona lies with p about 0.27). */
-const BASE_LOGIT = -1.5;
+/**
+ * The lie rule calibrated for each behaviour map: the population lie rate is about 0.35 with each pair (#163, D-CM74).
+ * A stage that is given a behaviour map but no lie rule uses this pairing, so `--behaviour-map 1` reproduces the
+ * pre-#163 cases exactly.
+ */
+export const LIE_RULE_FOR_MAP: Record<BehaviourMapVersion, LieRuleVersion> = {
+  "behaviour-map@1": "lie-rule@1",
+  "behaviour-map@2": "lie-rule@2",
+};
+
+/** Default lie rule, paired with the default `behaviour-map@2` (#163, D-CM74). */
+export const DEFAULT_LIE_RULE: LieRuleVersion = "lie-rule@2";
+
+/**
+ * Parse a lie-rule version from a CLI or option value (`1`, `2`, `lie-rule@2`).
+ * @param v The value.
+ * @returns The version.
+ * @throws On an unknown version.
+ */
+export function parseLieRule(v: string): LieRuleVersion {
+  const full = /^\d+$/.test(v) ? `lie-rule@${v}` : v;
+  if (!(LIE_RULE_VERSIONS as readonly string[]).includes(full)) throw new Error(`unknown lie rule "${v}" (known: ${LIE_RULE_VERSIONS.join(", ")})`);
+  return full as LieRuleVersion;
+}
+
+/**
+ * Intercept of the lie logit per rule version. Every other term is shared.
+ * - `lie-rule@1`: -1.5 (an average-A, guarded, neutral persona lies with p about 0.27); population lie rate 0.35 under
+ *   `behaviour-map@1`, 0.28 under `behaviour-map@2` (which has more open patients).
+ * - `lie-rule@2` (#163, D-CM74): retuned so the population lie rate is about 0.35 again under `behaviour-map@2`.
+ */
+export const BASE_LOGIT: Record<LieRuleVersion, number> = { "lie-rule@1": -1.5, "lie-rule@2": -0.95 };
 /** Weight on low agreeableness: logit += A_WEIGHT * (50 - A) / 10. */
 const A_WEIGHT = 0.8;
 /** Logit term per disclosure policy. */
@@ -33,7 +64,7 @@ export const LIE_GATE_MAX = 0.9;
 /** The lie decision for one persona x disease pairing. */
 export interface LieDecision {
   /** Rule version (lock). */
-  rule: typeof LIE_RULE_VERSION;
+  rule: LieRuleVersion;
   /** Probability the rule gave (for review and tests). */
   p: number;
   /** The fact the patient lies about, or undefined for no lie. */
@@ -58,20 +89,22 @@ function sigmoid(x: number): number {
 }
 
 /**
- * Probability that a persona lies (`lie-rule@1`). Inputs are OCEAN and behaviour only:
- * logit = -1.5 + 0.8 * (50 - A) / 10 + disclosure (open -1.5, guarded +0.5, minimising +1.0, concealing +1.5)
+ * Probability that a persona lies. Inputs are OCEAN and behaviour only:
+ * logit = intercept (`lie-rule@1` -1.5, `lie-rule@2` -0.95) + 0.8 * (50 - A) / 10
+ *       + disclosure (open -1.5, guarded +0.5, minimising +1.0, concealing +1.5)
  *       + style (distrustful +1.0, stoic_minimiser +0.75, others 0); p = sigmoid(logit) clamped to [0.02, 0.95].
  * @param ocean OCEAN T-scores (only A is used).
  * @param behaviour Behaviour (style and disclosure policy are used).
+ * @param rule Lie-rule version (default {@link DEFAULT_LIE_RULE}).
  * @returns Probability in [LIE_P_MIN, LIE_P_MAX].
  */
-export function lieProbability(ocean: Pick<SampledOcean, "A">, behaviour: Pick<SampledBehaviour, "style" | "disclosurePolicy">): number {
-  const logit = BASE_LOGIT + A_WEIGHT * ((50 - ocean.A) / 10) + DISCLOSURE_LOGIT[behaviour.disclosurePolicy] + STYLE_LOGIT[behaviour.style];
+export function lieProbability(ocean: Pick<SampledOcean, "A">, behaviour: Pick<SampledBehaviour, "style" | "disclosurePolicy">, rule: LieRuleVersion = DEFAULT_LIE_RULE): number {
+  const logit = BASE_LOGIT[rule] + A_WEIGHT * ((50 - ocean.A) / 10) + DISCLOSURE_LOGIT[behaviour.disclosurePolicy] + STYLE_LOGIT[behaviour.style];
   return Math.min(LIE_P_MAX, Math.max(LIE_P_MIN, sigmoid(logit)));
 }
 
 /**
- * Decide the lie (`lie-rule@1`): one uniform draw against {@link lieProbability}, then a uniform pick among the
+ * Decide the lie: one uniform draw against {@link lieProbability}, then a uniform pick among the
  * lie-eligible facts (sorted by id, so the module's file order does not matter). Both draws come from the stream
  * `(seed, row, "lie")` and are always made, so the decision is deterministic per (seed, row, traits, candidates).
  * The signature takes no demographics on purpose.
@@ -80,16 +113,18 @@ export function lieProbability(ocean: Pick<SampledOcean, "A">, behaviour: Pick<S
  * @param a.seed Base seed.
  * @param a.row Dataset row index (stream key only, never its values).
  * @param a.candidates Lie-eligible facts of the case (empty = no lie possible).
+ * @param a.rule Lie-rule version (default {@link DEFAULT_LIE_RULE}); only the intercept differs, the draws are the same.
  * @returns The decision.
  */
-export function decideLie(a: { ocean: Pick<SampledOcean, "A">; behaviour: Pick<SampledBehaviour, "style" | "disclosurePolicy">; seed: number; row: number; candidates: readonly LieCandidate[] }): LieDecision {
-  const p = lieProbability(a.ocean, a.behaviour);
+export function decideLie(a: { ocean: Pick<SampledOcean, "A">; behaviour: Pick<SampledBehaviour, "style" | "disclosurePolicy">; seed: number; row: number; candidates: readonly LieCandidate[]; rule?: LieRuleVersion }): LieDecision {
+  const rule = a.rule ?? DEFAULT_LIE_RULE;
+  const p = lieProbability(a.ocean, a.behaviour, rule);
   const r = rowSubstream(a.seed, a.row, "lie");
   const u = r.next();
   const sorted = [...a.candidates].sort((x, y) => (x.factId < y.factId ? -1 : x.factId > y.factId ? 1 : 0));
   const pick = sorted.length ? r.pick(sorted) : undefined;
-  if (!pick || u >= p) return { rule: LIE_RULE_VERSION, p };
-  return { rule: LIE_RULE_VERSION, p, factId: pick.factId, topic: pick.topic };
+  if (!pick || u >= p) return { rule, p };
+  return { rule, p, factId: pick.factId, topic: pick.topic };
 }
 
 /** How a lying patient holds the lie when challenged, by style (a behaviour description, never a spoken line). */

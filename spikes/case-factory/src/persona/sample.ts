@@ -91,14 +91,10 @@ export const BEHAVIOUR_MAP_VERSIONS = ["behaviour-map@1", "behaviour-map@2"] as 
 export type BehaviourMapVersion = (typeof BEHAVIOUR_MAP_VERSIONS)[number];
 
 /**
- * Default mapping version. Stays `behaviour-map@1` while the committed generated cases (r0/r2 seed 7) were made with it:
- * @2 changes their behaviour and so the binding and audit prompts, which would turn their replay into a cache miss
- * until a paid regenerate (#163). Flip this constant together with that regenerate.
+ * Default mapping version: `behaviour-map@2` since D-CM74 (#163), paired with `lie-rule@2`. The committed generated cases
+ * were regenerated with it. `behaviour-map@1` stays selectable and unchanged (the pre-#163 cases replay with it).
  */
-export const DEFAULT_BEHAVIOUR_MAP: BehaviourMapVersion = "behaviour-map@1";
-
-/** @deprecated Use {@link DEFAULT_BEHAVIOUR_MAP}; kept for callers of #147. */
-export const BEHAVIOUR_MAP_VERSION = DEFAULT_BEHAVIOUR_MAP;
+export const DEFAULT_BEHAVIOUR_MAP: BehaviourMapVersion = "behaviour-map@2";
 
 /**
  * Parse a mapping version from a CLI or option value (`1`, `2`, `behaviour-map@2`).

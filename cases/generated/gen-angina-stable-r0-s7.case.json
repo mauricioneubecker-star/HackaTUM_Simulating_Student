@@ -394,9 +394,9 @@
         },
         "behaviour": {
           "style": "neutral",
-          "verbosity": "average",
+          "verbosity": "terse",
           "disclosurePolicy": "open",
-          "rapportStart": 0.61
+          "rapportStart": 0.55
         },
         "rules": {
           "do": [
@@ -417,9 +417,9 @@
           ]
         }
       },
-      "opener": "Good day. I’ve been getting a tight feeling in my chest when I climb stairs.",
-      "mood": "calm, a bit concerned",
-      "innerMonologue": "I keep thinking it’s probably something with the heart. I want to explain it clearly and not waste anyone’s time.",
+      "opener": "It's this pressure in my chest when I climb stairs.",
+      "mood": "calm, a bit concerned, cooperative",
+      "innerMonologue": "Keep it plain and straight. I want to understand what is going on and whether it is serious.",
       "ice": [
         {
           "id": "I-idea",
@@ -433,8 +433,8 @@
         {
           "id": "I-concern",
           "type": "concern",
-          "text": "I’m worried it could be something serious if it keeps happening like this.",
-          "reveal": "specific_question",
+          "text": "I am worried it might be something serious.",
+          "reveal": "open_question",
           "unlock": [
             "specific_question:concerns"
           ]
@@ -442,8 +442,8 @@
         {
           "id": "I-expectation",
           "type": "expectation",
-          "text": "I’d like to know what this means and what I should do about it.",
-          "reveal": "specific_question",
+          "text": "I want to know what it is and what needs to be done about it.",
+          "reveal": "open_question",
           "unlock": [
             "specific_question:expectations"
           ]
@@ -451,31 +451,37 @@
       ],
       "factOverrides": {
         "F-relief-on-rest": {
-          "lay": "It settles down after I stop and rest for a bit."
+          "lay": "It goes away if I stand still for a while."
         },
         "F-not-at-rest": {
-          "lay": "No, only when I’m moving. Not when I’m sitting still or in bed."
+          "lay": "No, only when I am moving. Never sitting down or at night."
+        },
+        "F-mild-breathlessness": {
+          "lay": "I get a bit out of puff with it, yes."
+        },
+        "F-heart-worry": {
+          "lay": "I wondered if it could be my heart, to be honest."
         },
         "F-onset": {
-          "lay": "It’s been like this for several months now, always the same pattern."
+          "lay": "For several months now. Always the same, only when I am on the stairs or hurrying."
         },
         "F-smoking": {
           "vague": "Now and then."
         },
         "F-alcohol": {
-          "lay": "I drink quite a bit on most evenings."
+          "lay": "Okay... it's more like a bottle most evenings."
         },
         "F-allergy": {
-          "lay": "I don’t know of any allergies."
+          "lay": "No allergies that I know of."
         },
         "F-med-bp": {
-          "lay": "I take a tablet for my blood pressure in the morning, but I do forget it fairly often."
+          "lay": "A tablet for the blood pressure, in the morning. I forget it quite often, to be honest."
         }
       },
       "endTriggers": [
         {
           "if": "closing",
-          "exitLine": "Right, thank you. I’ll answer whatever else you need."
+          "exitLine": "Right. I will tell you everything I can, and I hope we can sort out what is causing it."
         }
       ]
     }

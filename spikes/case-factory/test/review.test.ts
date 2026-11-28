@@ -22,7 +22,10 @@ const load = (path: string): MvpCaseFile => JSON.parse(readFileSync(path, "utf8"
 const handWritten = readdirSync(CASES).filter((f) => f.endsWith(".case.json")).map((f) => load(join(CASES, f)));
 const angina = load(join(CASES, "angina-stable-001.case.json"));
 const r0 = load(join(GENERATED, "gen-angina-stable-r0-s7.case.json"));
+/** Row 2 seed 7: open and honest under behaviour-map@2 (#163). */
 const r2 = load(join(GENERATED, "gen-angina-stable-r2-s7.case.json"));
+/** Row 2 seed 1: the lying generated patient (stoic, minimising, lies about smoking; #163, D-CM74). */
+const r2Lie = load(join(GENERATED, "gen-angina-stable-r2-s1.case.json"));
 
 /**
  * A copy of a case with one persona patched.
@@ -57,7 +60,7 @@ describe("ICE gates relative to rapportStart (#163)", () => {
   it("the lint rejects an ICE gate at or below rapportStart; hand-written and committed generated cases pass (#163)", () => {
     const bad = withPersona(r0, { ice: [{ id: "I-concern", type: "concern", text: "x", reveal: "rapport", unlock: ["rapport>=0.55"] }] });
     expect(iceGateCaseLint(bad).map((f) => f.id)).toEqual(["L-ice-gate"]);
-    for (const c of [...handWritten, r0, r2]) expect(iceGateCaseLint(c), c.caseId).toEqual([]);
+    for (const c of [...handWritten, r0, r2, r2Lie]) expect(iceGateCaseLint(c), c.caseId).toEqual([]);
     expect(defaultLints).toContain(iceGateCaseLint);
   });
 });
@@ -65,11 +68,12 @@ describe("ICE gates relative to rapportStart (#163)", () => {
 describe("flatness lints (#161)", () => {
   it("are warnings only and part of the default lints (#161)", () => {
     expect(defaultLints).toContain(flatnessCaseLint);
-    for (const c of [...handWritten, r0, r2]) for (const f of flatnessCaseLint(c)) expect(f.severity).toBe("warn");
+    for (const c of [...handWritten, r0, r2, r2Lie]) for (const f of flatnessCaseLint(c)) expect(f.severity).toBe("warn");
   });
-  it("flag the committed generated cases: r0 over-cooperative and flat, r2 volunteers every ICE item (#161)", () => {
-    expect(flatnessCaseLint(r0).map((f) => f.id)).toEqual(["L-overcooperative", "L-flat-persona"]);
-    expect(flatnessCaseLint(r2).map((f) => f.id)).toEqual(["L-flat-ice"]);
+  it("flag the committed generated cases: r2 seed 7 (open, honest, rapport 0.63) over-cooperative; r0 and the lying r2 seed 1 clean (#161, #163)", () => {
+    expect(flatnessCaseLint(r0).map((f) => f.id)).toEqual([]);
+    expect(flatnessCaseLint(r2).map((f) => f.id)).toEqual(["L-overcooperative"]);
+    expect(flatnessCaseLint(r2Lie).map((f) => f.id)).toEqual([]);
   });
   it("flag a patient with no gated fact (#161)", () => {
     const flat = structuredClone(r0);
@@ -79,24 +83,24 @@ describe("flatness lints (#161)", () => {
     expect(flatnessCaseLint(r0).map((f) => f.id)).not.toContain("L-flat-gates");
   });
   it("leave a guarded, lying, low-rapport patient alone (#161)", () => {
-    const hard = withPersona(r2, { personality: { ...r2.personas[0]!.personality, behaviour: { style: "distrustful", verbosity: "terse", disclosurePolicy: "guarded", rapportStart: 0.3 } }, ice: r2.personas[0]!.ice!.map((i) => ({ ...i, reveal: "specific_question" })) });
+    const hard = withPersona(r2Lie, { personality: { ...r2Lie.personas[0]!.personality, behaviour: { style: "distrustful", verbosity: "terse", disclosurePolicy: "guarded", rapportStart: 0.3 } }, ice: r2Lie.personas[0]!.ice!.map((i) => ({ ...i, reveal: "specific_question" })) });
     expect(flatnessCaseLint(hard)).toEqual([]);
   });
 });
 
 describe("difficulty tags (#161)", () => {
-  it("are derived from content and ordered: r0 (open, honest) easier than r2 (lies, minimising) (#161)", () => {
+  it("are derived from content and ordered: r0 (open, honest) easier than r2 seed 1 (lies, minimising) (#161, #163)", () => {
     const d0 = difficultyOf(r0, r0.personas[0]!);
-    const d2 = difficultyOf(r2, r2.personas[0]!);
+    const d2 = difficultyOf(r2Lie, r2Lie.personas[0]!);
     expect(d0.level).toBe("easy");
     expect(d2.tags).toContain("lie");
     expect(d2.score).toBeGreaterThan(d0.score);
     expect(d0.tags).toEqual(expect.arrayContaining(["gated-facts:1", "behaviour:neutral/open", "hidden-ice:2"]));
   });
   it("a distrustful, concealing, lying patient with rapport-gated ICE is hard (#161)", () => {
-    const hard = withPersona(r2, {
-      personality: { ...r2.personas[0]!.personality, behaviour: { style: "distrustful", verbosity: "terse", disclosurePolicy: "concealing", rapportStart: 0.25 } },
-      ice: r2.personas[0]!.ice!.map((i) => ({ ...i, reveal: "rapport", unlock: ["rapport>=0.45"] })),
+    const hard = withPersona(r2Lie, {
+      personality: { ...r2Lie.personas[0]!.personality, behaviour: { style: "distrustful", verbosity: "terse", disclosurePolicy: "concealing", rapportStart: 0.25 } },
+      ice: r2Lie.personas[0]!.ice!.map((i) => ({ ...i, reveal: "rapport", unlock: ["rapport>=0.45"] })),
     });
     const d = difficultyOf(hard, hard.personas[0]!);
     expect(d.level).toBe("hard");
@@ -151,12 +155,12 @@ describe("batch diversity report (#161)", () => {
   });
   it("summarises the committed generated cases (#161)", () => {
     const r = batchReport(caseRows(loadGeneratedCases(GENERATED)), loadRows());
-    expect(r.n).toBe(2);
-    expect(r.lieRate).toBe(0.5);
-    expect(r.rows.map((x) => x.name)).toEqual(["Detlef Huber", "Angelika Schmitt"]);
-    expect(r.rows.every((x) => x.behaviourMap === "behaviour-map@1")).toBe(true);
-    expect(r.demographics.sex.tvd).toBe(0);
-    expect(r.flatness).toEqual({ "L-overcooperative": 1, "L-flat-persona": 1, "L-flat-ice": 1 });
+    expect(r.n).toBe(3);
+    expect(r.lieRate).toBe(0.333);
+    expect(r.rows.map((x) => x.name)).toEqual(["Detlef Huber", "Heike Fuchs", "Angelika Schmitt"]);
+    expect(r.rows.every((x) => x.behaviourMap === "behaviour-map@2")).toBe(true);
+    expect(r.demographics.migrationBackground.tvd).toBe(0);
+    expect(r.flatness).toEqual({ "L-overcooperative": 1 });
     const text = renderBatchReport(r, { trace: true });
     expect(text).toMatch(/Demographic mismatch/);
     expect(text).toMatch(/plain-string objective/);
@@ -172,9 +176,11 @@ describe("batch diversity report (#161)", () => {
     expect(renderSampleReport(a)).toMatch(/behaviour-map@2/);
   });
   it("the CLI parses report options and runs on the committed cases (#161)", () => {
-    expect(parseReportArgs(["report", "--sample", "50", "--behaviour-map", "2"])).toMatchObject({ sample: 50, behaviourMap: "behaviour-map@2" });
+    expect(parseReportArgs(["report", "--sample", "50", "--behaviour-map", "2"])).toMatchObject({ sample: 50, behaviourMap: "behaviour-map@2", lieRule: "lie-rule@2" });
+    expect(parseReportArgs(["report", "--sample", "50", "--behaviour-map", "1"])).toMatchObject({ behaviourMap: "behaviour-map@1", lieRule: "lie-rule@1" }); // paired rule (#163)
+    expect(parseReportArgs(["report", "--sample", "50", "--lie-rule", "1"])).toMatchObject({ behaviourMap: "behaviour-map@2", lieRule: "lie-rule@1" });
     expect(() => parseReportArgs(["report", "--sample", "0"])).toThrow(/positive integer/);
-    expect(runReport(parseReportArgs(["report"]), ROOT)).toMatch(/Batch diversity report: 2 persona/);
+    expect(runReport(parseReportArgs(["report"]), ROOT)).toMatch(/Batch diversity report: 3 persona/);
     expect(JSON.parse(runReport(parseReportArgs(["report", "--sample", "30", "--json"]), ROOT)).n).toBe(30);
   });
 });
