@@ -3,10 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "VIP contracts: case schema, runtime interfaces, client protocol, turn log (CONTRACTS.md \u00a71-\u00a75)",
+  "description": "VIP contracts: case schema, runtime interfaces, client protocol, turn log (CONTRACTS.md §1-§5)",
   "exports": {
     ".": "./src/index.ts",
-    "./testing": "./src/testing/fakeEngine.ts"
+    "./testing": "./src/testing/index.ts",
+    "./testing/contract": "./src/testing/contract.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",

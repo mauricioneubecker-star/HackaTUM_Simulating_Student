@@ -180,6 +180,12 @@ This is a training tool, not medical advice.
 - **Latency:** measure end-to-end time per turn from the very first prototype (student stops speaking → first patient audio) and log it.
 - **Logging:** one structured line per conversation turn (format in `CONTRACTS.md`). These logs are our eval data.
 - **Language:** code, comments, commits, docs and patient dialogue in English. Talk to your human in whatever language they use.
+- **Modular, extensible by design:** every part sits behind a narrow interface from `packages/shared` and can be
+  swapped or added without touching the others: providers (STT/TTS/LLM), analyzer, Speaker, case source, UI
+  pieces. Planned extensions must stay possible without rework, e.g. a **live avatar** (LiveKit `AvatarSession`:
+  keep patient audio on the AgentSession's standard output; render the patient only through the swappable
+  `PatientView`), exam/results lookups, debrief, consistency checking. Before merging, ask: "could we add X
+  later without changing this?" If not, fix the seam first. Extension points: `docs/build/README.md`.
 - **Libraries first:** anything a well-maintained library does easily (validation, parsing, HTTP/SSE, CLI args,
   logging, retries, fuzzy/keyword matching, sentence splitting, seeded randomness, audio, UI components) is done
   with that library, not hand-rolled. **Before writing any new module, check** whether a library already covers it:

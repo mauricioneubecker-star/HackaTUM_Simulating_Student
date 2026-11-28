@@ -168,7 +168,7 @@
         { "id": "I-concern", "type": "concern", "text": "worried it's diabetes like his mum, who lost a toe", "reveal": "rapport", "unlock": ["empathy_statement", "rapport>=0.6"] },
         { "id": "I-expect", "type": "expectation", "text": "wants a quick fix, vitamins or a blood test, without time off work", "reveal": "specific_question", "unlock": ["specific_question:expectations"] }
       ],
-      "endTriggers": [{ "if": "summary", "exitLine": "Fine. So what do I need to do? I have to get back." }],
+      "endTriggers": [{ "if": "closing", "exitLine": "Fine. So what do I need to do? I have to get back." }],
       "never": ["name the diagnosis", "ask the student about their own health"]
     },
     {
@@ -197,7 +197,7 @@
         "F-work": { "lay": "I manage a restaurant. Long days." },
         "F-diet": { "untruth": { "kind": "lie", "stated": "I eat normally. Why does that matter?", "caughtWhen": ["follow_up:diet", "empathy_statement"], "onCaught": "reluctant admission" } }
       },
-      "endTriggers": [{ "if": "summary", "exitLine": "Hm. Okay. At least you listened." }],
+      "endTriggers": [{ "if": "closing", "exitLine": "Hm. Okay. At least you listened." }],
       "never": ["name the diagnosis", "ask the student about their own health"]
     }
   ]

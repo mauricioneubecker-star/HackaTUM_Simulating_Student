@@ -1,0 +1,109 @@
+# T-CM6 — Demo runbook + integration
+
+> Self-contained brief. Read first: `CLAUDE.md` (§6 milestones: always keep a backup video and a text fallback),
+> [`docs/build/README.md`](README.md) (§5 milestones, §6 env vars, §7 commands, §8 lockfile rule), the other briefs'
+> acceptance criteria. Branch: `t-cm6-demo` · Board: `T-CM6` · Area: `demo` · Owner: CM (or whoever claims it).
+
+## 1. Goal
+
+Make the demo **start on one laptop with one command** and survive a noisy hall: install script, complete
+`.env.example`, `npm run demo`, warm-up, a headset + push-to-talk / mic-mute fallback, a rehearsed runbook, a backup
+video, and the cross-task integration checks for M4 and M5. This task writes little product code; it finds and
+reports integration gaps early (MESSAGES `→ owner`).
+
+## 2. Ownership
+
+| Owns | Must not touch |
+|---|---|
+| `scripts/` (install + demo helpers) | `packages/**`, `apps/**` source (report gaps to the owners) |
+| root `package.json` **scripts** (`demo`, `setup`) | dependencies — `concurrently` 10.0.7 is installed; nothing else in Stage 1 |
+| `.env.example` (all vars of README §6; others post theirs `→ CM`) | `.env` (never committed) |
+| `docs/build/RUNBOOK.md` (demo runbook) | |
+| T-S12 backup video (with its owner) | |
+
+## 3. Behaviour spec
+
+### 3.1 Install (`scripts/install.sh`, `npm run setup`)
+
+Idempotent, prints what it does, never prints secrets:
+
+1. Check Node ≥ 22 (`node -v`), npm present; warn if Node < 22.13 (jsdom 29 for web tests).
+2. `brew install livekit` if `livekit-server` is missing (macOS; Linux: `curl -sSL https://get.livekit.io | bash` — verify on the LiveKit docs first).
+3. `npm ci` (not `npm install`, README §8).
+4. Turn-detector / VAD model files: `npx livekit-agents download-files` run from `apps/agent` (check the exact
+   invocation against `@livekit/agents` 1.11 docs; the `cli.runApp download-files` subcommand is deprecated).
+5. `cp .env.example .env` if `.env` is missing, then remind to fill `OPENAI_API_KEY`.
+
+### 3.2 `.env.example`
+
+Every variable of README §6 with a placeholder or the local default (`LIVEKIT_URL=ws://localhost:7880`,
+`LIVEKIT_API_KEY=devkey`, `LIVEKIT_API_SECRET=secret`, `ENGINE=fake`, `SPEAKER=template`, `PORT=8787`,
+`WEB_ORIGIN=http://localhost:5173`, `CASES_DIR=cases`, `VIP_LOG_DIR=logs`, models). One comment line per var.
+
+### 3.3 One-laptop start (`npm run demo`)
+
+Root script with `concurrently` (installed, docs in `docs/reference-links.md`):
+
+```bash
+concurrently -n lk,server,agent,web -c auto --kill-others-on-fail \
+  "livekit-server --dev" "npm run dev -w @vip/server" "npm run dev -w @vip/agent" "npm run dev -w @vip/web"
+```
+
+Check whether the agent worker retries until `livekit-server` is up; if not, delay it (`sh -c 'sleep 2 && …'`) or use a
+small wait loop in `scripts/`. `ENGINE` / `SPEAKER` come from `.env`; document `ENGINE=real SPEAKER=llm npm run demo`.
+
+### 3.4 Warm-up and hall noise
+
+- **Warm-up** (runbook step, ~2 min before judges arrive): `curl localhost:8787/api/health`; one short voice session per
+  persona (loads VAD/turn-detector models, opens OpenAI STT/TTS connections, primes the Speaker prompt cache); end it.
+- **Hall noise:** a headset with a close mic; agree with T-CM5 on a mic-mute toggle (Stage 1) and, if cheap, push-to-talk
+  (hold Space = unmute); with T-CM4, a demo profile with higher `interruption.minDuration` so background talk doesn't cut
+  the patient off. **Fallback order:** voice → voice with mute/PTT → text mode (no LiveKit) → backup video.
+
+### 3.5 Runbook (`docs/build/RUNBOOK.md`)
+
+Setup, start, warm-up, the 3-minute demo script (which case, which personas back to back, which questions show
+vague → full, the caught lie and the closing line; debug toggle for the "behind the scenes" moment), known failure
+modes with the fix for each, fallback order, how to show turn logs / `firstAudioMs`.
+
+## 4. Plan
+
+> **Before each checkpoint: fine-grained planning step** (README §8): files, commands, checks, risks → written down
+> and OK'd by your human (subagents: by the coordinating session), then implement.
+
+### Stage 1 (first functional prototype) — each step ≤ 1 h with its own ✔
+
+1. **S1.1 Install + env** (1 h): `scripts/install.sh`, `npm run setup`, `.env.example`. ✔ fresh clone → `npm run setup`
+   → `livekit-server --dev` starts; `npm run check` green.
+2. **S1.2 Runbook draft** (0.5 h): sections of 3.5 with placeholders. ✔ reviewed by one teammate.
+3. **S1.3 `npm run demo`** (1 h, once server, agent and web have a `dev` script): 3.3. ✔ one command, all four
+   processes up, picker reachable at :5173, Ctrl-C stops everything.
+4. **S1.4 M4 integration check** (1 h, Sat ~17:00): voice + real engine end to end, `SPEAKER=template` then `llm` (after
+   the human's yes); 10 turns per persona; turn logs have `firstAudioMs`; `lk.chat` typed input works; student mode shows
+   no debug data. ✔ checklist in the status file; gaps posted `→ owner`.
+5. **S1.5 Rehearsal + warm-up + noise** (1 h): run the demo script twice with a headset in a noisy room; tune with T-CM4/T-CM5.
+   ✔ two clean runs back to back.
+6. **S1.6 Backup video (T-S12)** (1 h, before Sun ~06:00): screen + audio recording of the demo script, both personas.
+   ✔ video file shared with the team; link in MESSAGES. **→ M5**
+
+### Stage 2 (after the demo works)
+
+- One slide with measured latency (p50 `firstAudioMs`) and, if T-CM7/T-CM8 ran, their numbers.
+- Q&A sheet (privacy D-CM7, medical review status, what is scripted vs. generated).
+
+## 5. Acceptance criteria (Stage 1)
+
+- Fresh clone → `npm run setup` → `npm run demo` works on the demo laptop without manual steps beyond filling `.env`.
+- Runbook rehearsed twice; fallback order tested (voice → mute/PTT → text → video).
+- M4 and M5 checklists done and posted; backup video exists.
+
+## 6. Risks
+
+- Hall Wi-Fi: everything runs locally except OpenAI; have a phone hotspot ready; text mode with `ENGINE=fake` +
+  `SPEAKER=template` works fully offline as the last live fallback.
+- Browser mic permissions and autoplay: use Chrome, click Start, test before judges arrive.
+- Model files and `brew` downloads take time: run S1.1 early, not on Sunday morning.
+
+## 7. When done — post in `coordination/MESSAGES.md`
+
+`YYYY-MM-DD HH:MM | <XX> → all | T-CM6 done: npm run setup / npm run demo; runbook docs/build/RUNBOOK.md; M4/M5 checks <result>; backup video <link>. Known gaps: …`

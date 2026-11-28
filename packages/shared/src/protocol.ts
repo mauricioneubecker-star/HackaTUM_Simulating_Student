@@ -1,6 +1,6 @@
 /**
- * VIP client ↔ backend protocol (DRAFT): CONTRACTS.md §2 LiveKit room protocol v0.2
- * and §4 HTTP API v0.1.
+ * VIP client ↔ backend protocol (DRAFT): CONTRACTS.md §2 LiveKit room protocol v0.3
+ * and §4 HTTP API v0.2.
  *
  * The frontend (apps/web, T-CM5) only knows these types. It never sees a
  * case file: case data reaches it as CaseSummary (picker) and, behind the
@@ -22,7 +22,7 @@ import type {
 import type { QuestionTopic } from "./case.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// HTTP API (apps/server, T-CM4) — base path /api, JSON
+// HTTP API (apps/server, T-CM5) — base path /api, JSON
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Persona entry for the picker (no hidden data). */
@@ -51,7 +51,10 @@ export interface CreateSessionRequest {
   caseId: string;
   personaId: PersonaId;
   mode: SessionMode;
-  /** Send debug events (vip.state turn payloads with plans). Default true in dev. */
+  /**
+   * Tutor mode: send debug data (turn_debug events, snapshots in session_ended / end response).
+   * Default false everywhere; the web app sets it only when the tutor toggle is on.
+   */
   debug?: boolean;
 }
 
@@ -80,9 +83,13 @@ export type TextTurnEvent =
   | { type: "state"; event: VipStateEvent }
   | { type: "error"; message: string };
 
-/** POST /api/sessions/:id/end → { snapshot } (text mode; voice mode ends via vip.control). */
+/**
+ * POST /api/sessions/:id/end (text mode; voice mode ends via vip.control).
+ * `snapshot` (fact ids + stages) only when the session was created with debug: true;
+ * student mode gets `{}` (since §4 0.2).
+ */
 export interface EndSessionResponse {
-  snapshot: SessionSnapshot;
+  snapshot?: SessionSnapshot;
 }
 
 /** Error body for every non-2xx response. */
@@ -152,8 +159,12 @@ export type VipStateEvent =
       personaName: string;
       doorNote: string;
     }
-  /** Emotion of the reply that is starting; drives the 2D face. Always sent (no hidden data). */
-  | { type: "patient_emotion"; turn: number; emotion: EmotionLabel; intensity: number }
+  /**
+   * Emotion of the reply that is starting. The input for every embodiment (Stage 1: SVG face;
+   * later: a live avatar). Always sent (no hidden data). `at` = sender clock (epoch ms) when the
+   * reply started, so an embodiment can align expression and audio (optional, since §2 0.3).
+   */
+  | { type: "patient_emotion"; turn: number; emotion: EmotionLabel; intensity: number; at?: number }
   /** After each committed turn; only when DispatchMetadata.debug. */
   | {
       type: "turn_debug";
@@ -164,9 +175,24 @@ export type VipStateEvent =
       latency: TurnLatency;
       snapshot: SessionSnapshot;
     }
-  /** End trigger fired or tutor ended the session. */
-  | { type: "session_ended"; reason: "end_trigger" | "user" | "timeout" | "error"; snapshot: SessionSnapshot }
+  /**
+   * End trigger fired or the user ended the session. `snapshot` only when debug is on
+   * (since §2 0.3; never send fact ids/stages in student mode).
+   */
+  | { type: "session_ended"; reason: "end_trigger" | "user" | "timeout" | "error"; snapshot?: SessionSnapshot }
   | { type: "error"; message: string; recoverable: boolean };
+
+/**
+ * Reserved room participant roles (§2 0.3). The agent is the patient's voice; an optional
+ * avatar worker (LiveKit `AvatarSession`, stage 2+) joins as its own participant, takes the
+ * agent's audio and publishes video + lip-synced audio. It marks itself with the attribute
+ * `lk.publish_on_behalf` = the agent's identity (LiveKit convention, `@livekit/agents`
+ * constants). The web app shows that participant's video if present, else the SVG face.
+ */
+export const PARTICIPANT_ROLES = {
+  /** Attribute set by an avatar worker; value = identity of the agent it speaks for. */
+  avatarAttribute: "lk.publish_on_behalf",
+} as const;
 
 /** web → agent on `vip.control`. */
 export type VipControlMessage = { type: "end_session" } | { type: "set_debug"; debug: boolean };

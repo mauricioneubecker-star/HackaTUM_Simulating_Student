@@ -165,7 +165,7 @@
         { "id": "I-concern", "type": "concern", "text": "worried she'll miss the choir's Christmas concert", "reveal": "specific_question", "unlock": ["specific_question:concerns", "empathy_statement"] },
         { "id": "I-expect", "type": "expectation", "text": "hopes for antibiotics and to go home tonight", "reveal": "specific_question", "unlock": ["specific_question:expectations"] }
       ],
-      "endTriggers": [{ "if": "summary", "exitLine": "Thank you, dear, you've been very patient with me." }],
+      "endTriggers": [{ "if": "closing", "exitLine": "Thank you, dear, you've been very patient with me." }],
       "never": ["name the diagnosis", "ask the student about their own health"]
     },
     {
@@ -195,7 +195,7 @@
         "F-living": { "lay": "With my wife. Ground floor." },
         "F-allergy": { "lay": "Penicillin. Rash." }
       },
-      "endTriggers": [{ "if": "summary", "exitLine": "Hm. Can I go home then?" }],
+      "endTriggers": [{ "if": "closing", "exitLine": "Hm. Can I go home then?" }],
       "never": ["name the diagnosis", "ask the student about their own health"]
     }
   ]

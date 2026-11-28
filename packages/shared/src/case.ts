@@ -1,5 +1,5 @@
 /**
- * VIP case schema v0.2.1 (DRAFT; files keep schemaVersion "0.2"): normative types for CONTRACTS.md §1.
+ * VIP case schema v0.2.2 (DRAFT; files keep schemaVersion "0.2"): normative types for CONTRACTS.md §1.
  *
  * Runtime validation: Zod schemas in packages/engine (task T-CM2) must accept
  * exactly this shape and enforce the validation rules in CONTRACTS.md §1.
@@ -75,14 +75,16 @@ export type QuestionTopic =
  *   follow_up:<t>          topic t again, after the fact was already said once
  *                          (vague stage or untruth)
  *   rapport>=<x>           a gate, never fires alone: combined with a topic hit
- *   open_question / empathy_statement / summary / asks_medication_list /
+ *   open_question / empathy_statement / summary / closing / asks_medication_list /
  *   points_out_discrepancy  student acts; fire on their own
+ *   (closing = "Thank you, that's all", added in 0.2.2; use it for endTriggers, not summary)
  *   exam:<X-id>            the student performed that exam (later)
  */
 export type Trigger =
   | "open_question"
   | "empathy_statement"
   | "summary"
+  | "closing"
   | "asks_medication_list"
   | "points_out_discrepancy"
   | `specific_question:${QuestionTopic}`
@@ -298,7 +300,7 @@ export interface FactOverride {
   untruth?: Untruth;
 }
 
-/** How a scene ends. */
+/** How a scene ends. Use `if: "closing"` (a mid-interview recap must not end the demo). */
 export interface EndTrigger {
   if: Trigger;
   exitLine: string;

@@ -19,3 +19,6 @@ dist/
 
 # Turn logs (eval data, local only)
 logs/
+
+# Benchmark datasets (downloaded by T-CM8 scripts, never committed)
+data/

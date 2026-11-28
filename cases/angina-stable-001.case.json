@@ -163,7 +163,7 @@
         { "id": "I-concern", "type": "concern", "text": "scared it's a heart attack like his dad's", "reveal": "rapport", "unlock": ["empathy_statement", "rapport>=0.6"] },
         { "id": "I-expect", "type": "expectation", "text": "wants something for the pain, no hospital, must be fit for the wedding", "reveal": "specific_question", "unlock": ["specific_question:expectations"] }
       ],
-      "endTriggers": [{ "if": "summary", "exitLine": "Right. Thanks, doctor. I'll tell Petra." }],
+      "endTriggers": [{ "if": "closing", "exitLine": "Right. Thanks, doctor. I'll tell Petra." }],
       "never": ["name the diagnosis", "ask the student about their own health"]
     },
     {
@@ -196,7 +196,7 @@
         "F-family": { "lay": "My father had a heart attack at sixty. That's why I'm so scared." },
         "F-work": { "lay": "I'm a secretary at a primary school, mostly at my desk." }
       },
-      "endTriggers": [{ "if": "summary", "exitLine": "Thank you, really. That helps a bit." }],
+      "endTriggers": [{ "if": "closing", "exitLine": "Thank you, really. That helps a bit." }],
       "never": ["name the diagnosis", "ask the student about their own health"]
     }
   ]

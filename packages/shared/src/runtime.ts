@@ -1,5 +1,5 @@
 /**
- * VIP patient runtime contract v0.1 (DRAFT): CONTRACTS.md §5.
+ * VIP patient runtime contract v0.1.1 (DRAFT): CONTRACTS.md §5.
  *
  * Interfaces between the parts of the conversational engine
  * (packages/engine) and its callers (apps/agent, apps/server, CLI, eval).
@@ -454,7 +454,21 @@ export interface Speaker {
 // 6. Engine facade — owner T-CM2; used by T-CM4 (agent, server) and CLI
 // ─────────────────────────────────────────────────────────────────────────────
 
+/**
+ * Which Speaker the engine uses. `template` = deterministic TemplateSpeaker, no LLM, free
+ * (CLI, tests, voice dev); `llm` = LlmSpeaker via LlmClient (costs tokens).
+ * One rule for everyone: `createEngineFactory` reads `EngineConfig.speaker`
+ * (default DEFAULT_SPEAKER_MODE) and picks `EngineDeps.speakers[mode]`; callers never
+ * build a Speaker themselves. `loadEngineConfig` maps env `SPEAKER` onto it.
+ */
+export type SpeakerMode = "llm" | "template";
+/** Used when EngineConfig.speaker is unset: never spend tokens by accident. */
+export const DEFAULT_SPEAKER_MODE: SpeakerMode = "template";
+
 export interface EngineConfig {
+  /** Speaker selection (since §5 0.1.1); unset = DEFAULT_SPEAKER_MODE. */
+  speaker?: SpeakerMode;
+  /** LLM model for SPEAKER=llm (ignored by the TemplateSpeaker). */
   speakerModel: string;
   /** Optional LLM analyzer model; unset = rules only. */
   analyzerModel?: string;
@@ -493,7 +507,11 @@ export interface ReplyResult {
 
 /** What actually happened to a reply after playback. */
 export interface SpokenReport {
-  /** Clean text the student actually heard (LiveKit truncates on interruption). Text mode: the full clean text. */
+  /**
+   * Clean text the student actually heard (LiveKit truncates on interruption). Text mode: the full clean text.
+   * Voice: the cut-off point is estimated by LiveKit's transcription sync (OpenAI TTS has no word
+   * alignment), so "sentence fully heard" is approximate (± a few words).
+   */
   heardText: string;
   interrupted: boolean;
 }
@@ -565,3 +583,44 @@ export interface CaseRepository {
    */
   get(caseId: string): Promise<MvpCaseFile | undefined>;
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 7. Engine wiring (since §5 0.1.1) — dependency bundle and package surface
+//    of @vip/engine. Owner T-CM2 (engine side) / T-CM3 (persona parts).
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Dependency-injection bundle of the engine. T-CM2 provides stubs for the T-CM3
+ * parts (`defaultDeps()` in packages/engine/src/engine/deps.ts); T-CM3 replaces them
+ * with `personaDeps()`. Tests pass a Partial to override single parts.
+ */
+export interface EngineDeps {
+  /** Turn analyzer per session (RuleAnalyzer; LlmAnalyzer only if config.analyzerModel). T-CM2. */
+  analyzer: (caseFile: MvpCaseFile, config: EngineConfig, llm: LlmClient) => TurnAnalyzer;
+  /** Disclosure policy per session (RuleDisclosurePolicy). T-CM2. */
+  policy: (caseFile: MvpCaseFile, personaId: PersonaId, profile: PersonaProfile) => DisclosurePolicy;
+  /** T-CM3. */
+  personaFactory: PersonaProfileFactory;
+  /** Affect model per session. T-CM3. */
+  affectModel: (profile: PersonaProfile) => AffectModel;
+  /** T-CM3. */
+  voiceStyler: VoiceStyler;
+  /**
+   * Speakers by mode; the factory picks `speakers[config.speaker ?? DEFAULT_SPEAKER_MODE]`.
+   * `llm`: LlmSpeaker (T-CM3). `template`: TemplateSpeaker (T-CM2).
+   */
+  speakers: Record<SpeakerMode, (llm: LlmClient, config: EngineConfig) => Speaker>;
+  /** One parser per reply. T-CM3 (T-CM2 stub until then). */
+  markupParser: (allowedTags: EmotionTag[]) => MarkupParser;
+  /** Clock in ms (performance.now in production; injectable for tests). */
+  now: () => number;
+}
+
+/** Signature of `createEngineFactory` exported by @vip/engine (T-CM2). Missing deps fall back to defaultDeps(). */
+export type CreateEngineFactory = (deps?: Partial<EngineDeps>) => PatientEngineFactory;
+
+/**
+ * Signature of `loadEngineConfig` exported by @vip/engine (T-CM2): reads SPEAKER, SPEAKER_MODEL,
+ * ANALYZER_MODEL, ANALYZER_TIMEOUT_MS (README §6) and fills defaults; speaker is always set.
+ */
+export type LoadEngineConfig = (env: Record<string, string | undefined>) => EngineConfig & { speaker: SpeakerMode };

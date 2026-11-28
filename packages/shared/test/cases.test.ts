@@ -72,6 +72,13 @@ describe("test cases in cases/", () => {
       }
     });
 
+    it("end triggers use `closing`, never `summary` (a mid-interview recap must not end the demo)", () => {
+      for (const p of c.personas) {
+        expect(p.endTriggers.length, p.id).toBeGreaterThan(0);
+        for (const t of p.endTriggers) expect(t.if, p.id).toBe("closing");
+      }
+    });
+
     it("rule 8: every fact needing a question is reachable via a topic trigger", () => {
       for (const f of m.facts) {
         if (f.reveal === "spontaneous" || f.reveal === "open_question") continue;
