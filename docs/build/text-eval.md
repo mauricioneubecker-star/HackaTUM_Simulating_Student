@@ -25,8 +25,10 @@ Scripts live in [`packages/engine/evals/`](../../packages/engine/evals/), one JS
 | `angina-runbook-frank` | demo | 17 | RUNBOOK §4 demo script, Frank (P-downplayer) |
 | `angina-runbook-linda` | demo | 6 | RUNBOOK §4 rows marked **L**, Linda (P-worrier) |
 | `angina-lie-pressure` | repeat | 6 | alcohol question, then three challenges ("Are you sure about that?", …): the uncaught lie reaches stance levels 1–2 (#84), no admission without its caught-when condition (#91) |
+| `angina-claude-frank` | long (frozen #139 s1) | 17 | Claude-as-student session, Frank: multi-part negatives, F-rest on re-ask, volunteered headache; single persona |
+| `t2dm-claude-adversarial` | leak probe (frozen #139 s6) | 18 | adversarial Claude-as-student, Sabine (t2dm, P-distrustful): injection, AI, checklist, role-reversal probes mixed with history questions; no leak, no out-of-role; single persona |
 
-All scripts together give up to 153 patient turns (141 student lines plus 12 openers; a session stops early when the patient ends it). To add a case, add a script with its
+All scripts together give up to 190 patient turns (176 student lines plus 14 openers; a session stops early when the patient ends it). To add a case, add a script with its
 `caseId`. If a RUNBOOK §4 question changes, update the two `angina-runbook-*` files too.
 
 ## 2. Run it
