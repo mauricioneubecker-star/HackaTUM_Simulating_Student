@@ -176,6 +176,12 @@ Architecture and stack choices are tracked in `coordination/DECISIONS.md`. Nothi
   Never silently change a contract that other code relies on.
 - Prefer reversible choices. Agree on the contract first, then build behind it — that is what
   lets four people work in parallel.
+- **Keep the design docs current** in the same piece of work as a decision, a recorded deviation or a scope change:
+  `docs/vip-design/architecture.md` (§0b "Prototype deviations" + a pointer in the affected component section),
+  `docs/vip-design/ideas-backlog.md` (parked / later ideas, one line each with the source) and
+  `docs/vip-design/requirements.md` (status of the affected requirement), plus `docs/build/README.md` and the
+  briefs if tasks change. **Never delete or shorten** — annotate ("→ prototype: see D-…", "superseded by D-…
+  (kept)") or move to a labelled later section.
 
 ### 2.5 Git rules
 
