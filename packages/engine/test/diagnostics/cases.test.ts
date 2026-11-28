@@ -128,10 +128,10 @@ describe("images of the demo cases (#133, D-LM4)", () => {
       const bank = imageBankEntry(img.imageBankId);
       expect([bank?.modality, bank?.region], img.imageBankId).toEqual([img.modality, img.region]);
     }
-    // Only pneumonia has all its #170 fixes; the other two wait for the bank text of "Bony thorax" (#165).
-    expect(c.review).toBe(caseId === "pneumonia-cap-001" ? "reviewed" : "unreviewed");
+    // D-CM67 / #170: all three cases are AI-reviewed.
+    expect(c.review).toBe("reviewed");
     expect((c as { meta?: { reviewedBy?: string } }).meta?.reviewedBy).toBe(
-      caseId === "pneumonia-cap-001" ? "AI agent review (Claude Opus 5.5, 2026-11-28, #170)" : undefined,
+      "AI agent review (Claude Opus 5.5, 2026-11-28, #170)",
     );
   });
 });
