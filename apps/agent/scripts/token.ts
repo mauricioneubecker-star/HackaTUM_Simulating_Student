@@ -3,12 +3,14 @@
  * Prints a join token whose room config dispatches the `vip-patient` agent with the DispatchMetadata.
  * T-CM5's server issues the real tokens with the same construction.
  */
+import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { AccessToken, RoomAgentDispatch, RoomConfiguration } from "livekit-server-sdk";
 import { AGENT_NAME, type DispatchMetadata, type PersonaId } from "@vip/shared";
-import { findRepoRoot, loadEnv } from "../src/stubs/index.js";
+import dotenv from "dotenv";
+import { findRepoRoot } from "@vip/engine";
 
 /**
  * Build a student join token that dispatches the patient agent into room `vip-<sessionId>`.
@@ -44,7 +46,7 @@ export async function buildToken(
  * @returns Nothing.
  */
 async function main(argv: string[]): Promise<void> {
-  loadEnv(findRepoRoot());
+  dotenv.config({ path: join(findRepoRoot(import.meta.dirname), ".env"), quiet: true });
   const { values } = parseArgs({
     args: argv,
     options: { case: { type: "string" }, persona: { type: "string" }, debug: { type: "boolean", default: false } },

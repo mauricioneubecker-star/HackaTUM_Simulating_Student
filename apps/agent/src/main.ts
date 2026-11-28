@@ -4,42 +4,56 @@
  * main.ts keeps only what every pipeline shares: dispatch parsing, case + engine, Encounter,
  * `vip.state` publishing, `vip.control` handling and shutdown.
  */
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ServerOptions, cli, defineAgent, type JobContext, type JobProcess, type voice } from "@livekit/agents";
 import * as silero from "@livekit/agents-plugin-silero";
-import { createEncounter } from "@vip/engine";
-import { AGENT_NAME, TOPICS, type DispatchMetadata, type PatientEngine, type VipStateEvent } from "@vip/shared";
+import dotenv from "dotenv";
+import {
+  FileCaseRepository,
+  createEncounter,
+  createEngineFactory,
+  createLlmClient,
+  createTurnLogger,
+  defaultDeps,
+  findRepoRoot,
+  loadEngineConfig,
+} from "@vip/engine";
+import { AGENT_NAME, TOPICS, type DispatchMetadata, type EngineEnvConfig, type MvpCaseFile, type PatientEngine, type VipStateEvent } from "@vip/shared";
 import { fakeEngineFactory } from "@vip/shared/testing";
 import { handleControlText, forwardStateEvents, stopSessionOnEnd } from "./control.js";
 import { readAgentEnv } from "./env.js";
 import { pickPipeline } from "./pipelines/index.js";
 import { parseDispatchMetadata } from "./protocol.js";
 import { createVoiceProviders } from "./providers/index.js";
-import { createNullLlmClient, createTurnLogger, findRepoRoot, loadCase, loadEngineConfigStub, loadEnv } from "./stubs/index.js";
 
-const repoRoot = findRepoRoot();
-loadEnv(repoRoot);
+// Anchor on this file, not the cwd (`npm run -w` starts in apps/agent). loadEngineConfig does not read .env itself.
+const repoRoot = findRepoRoot(import.meta.dirname);
+dotenv.config({ path: join(repoRoot, ".env"), quiet: true });
 
 /**
  * Build the patient engine for this session.
- * @param engine `ENGINE` switch.
+ * @param engine `ENGINE` switch (`fake` = fakeEngineFactory, `real` = the engine package's factory).
  * @param meta Dispatch metadata.
  * @param externalSpeaker Whether the chosen pipeline speaks for itself (realtime).
- * @returns The engine and its case file.
- * @throws For `ENGINE=real` (needs T-CM2).
+ * @returns The engine, its engine config and its validated case file.
+ * @throws If the config is invalid, the case is unknown, or the factory cannot create the engine
+ *   (e.g. `ENGINE=real` before the real engine is implemented).
  */
 async function buildEngine(
   engine: "fake" | "real",
   meta: DispatchMetadata,
   externalSpeaker: boolean,
-): Promise<{ engine: PatientEngine; cfg: ReturnType<typeof loadEngineConfigStub>; caseFile: Awaited<ReturnType<typeof loadCase>> }> {
-  if (engine === "real") throw new Error("ENGINE=real needs T-CM2 (#1); use ENGINE=fake for now");
-  const cfg = loadEngineConfigStub(process.env, repoRoot);
-  const caseFile = await loadCase(cfg.casesDir, meta.caseId);
-  const eng = fakeEngineFactory.create({
+): Promise<{ engine: PatientEngine; cfg: EngineEnvConfig; caseFile: MvpCaseFile }> {
+  const cfg = loadEngineConfig(process.env, { repoRoot });
+  const caseFile = await new FileCaseRepository(cfg.casesDir).get(meta.caseId);
+  if (!caseFile) throw new Error(`case not found: ${meta.caseId}`);
+  const factory = engine === "real" ? createEngineFactory(defaultDeps()) : fakeEngineFactory;
+  // No-op client unless SPEAKER=llm or a brain/analyzer model is set (default: template + rules, no LLM call).
+  const eng = factory.create({
     caseFile,
     personaId: meta.personaId,
-    llm: createNullLlmClient(),
+    llm: createLlmClient(cfg, { apiKey: process.env.OPENAI_API_KEY }),
     config: { ...cfg, externalSpeaker },
     sessionId: meta.sessionId,
   });
@@ -89,7 +103,10 @@ export default defineAgent({
         debug: meta.debug,
         allowDebug: cfg.allowDebug,
         pipeline: pipeline.name,
-        models: { speaker: cfg.speaker, stt: providers.sttModel, tts: providers.ttsModel },
+        models: {
+          speaker: cfg.speaker === "llm" ? cfg.speakerModel : cfg.speaker,
+          ...(cfg.analyzerModel ? { analyzer: cfg.analyzerModel } : {}),
+          stt: providers.sttModel, tts: providers.ttsModel },
       });
       encounter.on(forwardStateEvents(publish));
 
@@ -123,7 +140,8 @@ export default defineAgent({
       if (encounter.ended) session.shutdown({ drain: false, reason: "vip_ended_during_start" });
     } catch (e) {
       console.error(`[vip] session setup failed: ${e instanceof Error ? e.message : String(e)}`);
-      publish({ type: "error", message: "The session could not be started.", recoverable: false });
+      publish({ type: "error", message: "The session could not be started.", recoverable: true });
+      ctx.shutdown("setup_failed");
     }
   },
 });
