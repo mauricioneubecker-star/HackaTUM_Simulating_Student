@@ -15,6 +15,7 @@ import type {
   MvpCaseFile,
   PatientEngine,
 } from "@vip/shared";
+import { speakerLabel } from "./config.js";
 import { ApiHttpError } from "./errors.js";
 import { parseCreateSession, parseTextTurn } from "./schemas.js";
 import type { ServerDeps } from "./server.js";
@@ -104,7 +105,7 @@ function createTextSession(
     debug,
     allowDebug: cfg.allowDebug,
     models: {
-      speaker: cfg.speaker === "llm" ? cfg.speakerModel : cfg.speaker,
+      speaker: speakerLabel(cfg),
       ...(cfg.analyzerModel ? { analyzer: cfg.analyzerModel } : {}),
     },
     now: deps.now,

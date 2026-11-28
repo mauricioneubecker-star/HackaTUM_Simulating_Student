@@ -1,5 +1,6 @@
 /** Server env → ServerConfig (ENGINE, PORT, WEB_ORIGIN, LIVEKIT_*); engine vars are read by loadEngineConfig. */
 import { z } from "zod";
+import type { EngineEnvConfig } from "@vip/shared";
 
 /** LiveKit credentials for voice tokens; present only when all three LIVEKIT_* vars are set. */
 export interface LiveKitEnv {
@@ -51,4 +52,13 @@ export function loadServerConfig(env: Record<string, string | undefined>): Serve
       ? { url: e.LIVEKIT_URL, apiKey: e.LIVEKIT_API_KEY, apiSecret: e.LIVEKIT_API_SECRET }
       : undefined;
   return { engine: e.ENGINE, port: e.PORT, webOrigin: e.WEB_ORIGIN, livekit };
+}
+
+/**
+ * Speaker label for the turn log's `models.speaker`.
+ * @param cfg Engine config (speaker, speakerModel).
+ * @returns The model name for SPEAKER=llm, else the speaker mode (e.g. "template").
+ */
+export function speakerLabel(cfg: Pick<EngineEnvConfig, "speaker" | "speakerModel">): string {
+  return cfg.speaker === "llm" ? cfg.speakerModel : cfg.speaker;
 }
