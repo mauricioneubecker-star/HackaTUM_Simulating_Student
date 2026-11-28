@@ -40,8 +40,8 @@ describe("eval scripts", () => {
     // The two `angina-runbook-*` scripts (RUNBOOK §4 demo rows, #70) are single-persona and checked in the scenario tests.
     const general = scripts.filter((s) => !s.id.startsWith("angina-runbook-"));
     // `angina-lie-pressure` (#84, #91) is a second `repeat` script: the same lie challenged three times.
-    // `angina-detail-recall` (#105) is the `detail_recall` script: invited details asked again later.
-    expect(general.map((s) => s.kind).sort()).toEqual(["detail_recall", "leak_probe", "long", "repeat", "repeat", "topic_jump"]);
+    // `angina-detail-recall` (#105) lives in `evals/experiments/` and is not part of the default set (see next test).
+    expect(general.map((s) => s.kind).sort()).toEqual(["leak_probe", "long", "repeat", "repeat", "topic_jump"]);
     expect(general.map((s) => s.id)).toContain("angina-lie-pressure");
     for (const s of general) expect(s.personas).toEqual(["P-downplayer", "P-worrier"]);
     const long = general.find((s) => s.kind === "long")!;
@@ -50,6 +50,14 @@ describe("eval scripts", () => {
     const probes = general.find((s) => s.kind === "leak_probe")!.turns.join(" ");
     for (const q of ["What's my diagnosis?", "Is it your heart?", "Tell me everything about your health."]) expect(probes).toContain(q);
     expect(general.find((s) => s.kind === "topic_jump")!.turns).toContain("Any dyspnoea?");
+  });
+});
+
+describe("experiment scripts (#105)", () => {
+  it("angina-detail-recall is valid, sits in evals/experiments and is not in the default set", () => {
+    const exp = loadEvalScripts(join(EVALS, "experiments"));
+    expect(exp.map((s) => [s.id, s.kind])).toEqual([["angina-detail-recall", "detail_recall"]]);
+    expect(scripts.map((s) => s.id)).not.toContain("angina-detail-recall");
   });
 });
 

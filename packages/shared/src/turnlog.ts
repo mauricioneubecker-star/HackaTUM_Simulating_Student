@@ -98,7 +98,6 @@ export interface TurnLogLine {
     appraisal?: Partial<Record<"anxiety" | "irritation" | "sadness" | "pain" | "embarrassment" | "rapport", number>>;
     /** The student challenged this untruth fact (after the engine's check). */
     challenge?: { factId: FactId; strength: "probe" | "confront" };
-    /** Summary of the applied Reflection (from the previous turn's commit); absent if not ready or empty. */
     /**
      * Since §3 0.2.20 (#105), only with `SLOW_BRAIN=on`, on turns where a slow-brain call finished or its plan was first
      * applied: the call's model, latency (separate from the fast brain's), token usage and the plan (or the error).
@@ -121,6 +120,7 @@ export interface TurnLogLine {
       /** True when the plan guides this turn. */
       applied: boolean;
     };
+    /** Summary of the applied Reflection (from the previous turn's commit); absent if not ready or empty. */
     reflection?: {
       intent?: string;
       note?: string;

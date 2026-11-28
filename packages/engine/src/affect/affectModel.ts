@@ -124,8 +124,8 @@ export function createAffectModel(profile: PersonaProfile): AffectModel {
           if (v !== undefined) delta[k] += bound(v, k === "rapport" ? APPRAISAL_RAPPORT_MAX_DELTA : APPRAISAL_MAX_DELTA);
         }
       }
-      // 4. slow brain (#105): drift towards its target by at most SLOW_MOOD_STEP per turn and dimension, never past
-      // it; added to the delta, so the per-turn clamp below still bounds the total move (single writer: this model).
+      // 4. slow brain (#105): drift towards its target by at most SLOW_MOOD_STEP per turn and dimension (the step is
+      // bounded by the remaining distance, so one step never overshoots the target); added to the delta, so the per-turn clamp below still bounds the total move (single writer: this model).
       const target = ctx.moodTarget;
       if (target) {
         for (const k of DIMS) {

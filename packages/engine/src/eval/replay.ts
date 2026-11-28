@@ -134,12 +134,14 @@ export async function replay(script: EvalScript, factory: PatientEngineFactory, 
     for await (const d of r.text) text += d;
     await enc.commit(r.replyId, { heardText: text, interrupted: false });
   };
+  engine.expectTurns?.(script.turns.length);
   await hear(await enc.open());
   for (const student of script.turns) {
     if (enc.ended || opts.shouldStop?.()) break;
     await engine.settleSlowBrain?.(); // before the Encounter starts its latency clock
     await hear(await enc.turn(student));
   }
+  await engine.settleSlowBrain?.({ all: true }); // a pending slow call finishes (and is metered) before the run ends
   await enc.close();
   return logger.lines;
 }

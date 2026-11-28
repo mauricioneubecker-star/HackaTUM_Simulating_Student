@@ -66,10 +66,10 @@ const EnvSchema = z.object({
   DIRECTOR: z.enum(["rules", "llm", "hybrid"]).default(DEFAULT_DIRECTOR_MODE),
   BRAIN_MODEL: optionalModel,
   BRAIN_TIMEOUT_MS: positiveInt.default(DEFAULT_BRAIN_TIMEOUT_MS),
-  BRAIN_REASONING: z.enum(["none", "minimal", "low", "medium"]).optional(), // #105 arm B
+  BRAIN_REASONING: z.enum(["none", "low", "medium"]).optional(), // #105 arm B
   SLOW_BRAIN: onOff.default("off"), // #105
   SLOW_BRAIN_MODEL: optionalModel,
-  SLOW_BRAIN_REASONING: z.enum(["none", "minimal", "low", "medium", "high"]).default(DEFAULT_SLOW_BRAIN_REASONING),
+  SLOW_BRAIN_REASONING: z.enum(["none", "low", "medium", "high"]).default(DEFAULT_SLOW_BRAIN_REASONING),
   SLOW_BRAIN_EVERY: positiveInt.default(DEFAULT_SLOW_BRAIN_EVERY),
   SLOW_BRAIN_TIMEOUT_MS: positiveInt.default(DEFAULT_SLOW_BRAIN_TIMEOUT_MS),
   SPEAKER_ANTI_REPEAT: onOff.default("off"), // #105 arm D

@@ -125,3 +125,7 @@ marketing latency, unknown runtime results and vendor terms. API options were ch
 | pyarrow (Python, `scripts/nemotron-match.py` only, not an npm dep) | 21.0.0 (local) | read Parquet (`pyarrow.parquet.read_table(path, columns=[...])`) | https://arrow.apache.org/docs/21.0/python/parquet.html |
 | pandas (Python, same script) | 2.3.3 (local) | filter / rank rows | https://pandas.pydata.org/pandas-docs/version/2.3.3/ |
 | mulberry32 PRNG (hand-written, ~10 lines, no dep) | n/a | `spikes/case-factory/src/persona/prng.ts` (#128 seeded persona sampler) | https://gist.github.com/tommyettinger/46a874533244883189143505d203312c (public domain; not cryptographic) |
+
+## OpenAI models (#105)
+
+- [gpt-5.4 model page](https://developers.openai.com/api/docs/models/gpt-5.4), read 2026-11-28: "Reasoning.effort supports: none (default), low, medium, high and xhigh." So `SLOW_BRAIN_REASONING=medium` is valid for gpt-5.4 (arm C2). The same check for gpt-5.4-mini rests on the live 2026-11-28 runs (#59: `none` accepted, `minimal` rejected; `low` is used by arm B and verified by the first live call).

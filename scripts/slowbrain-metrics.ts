@@ -57,6 +57,21 @@ export interface SlowBrainStats {
   maxMs: number | null;
 }
 
+/** Prompt-cache and prompt-hygiene counters of a set of turn lines (#120 / #121 / #122). */
+export interface Hygiene {
+  /** Speaker calls (turns with speaker input tokens) and those with cached tokens > 0. */
+  speakerCalls: number;
+  speakerCachedCalls: number;
+  speakerIn: number;
+  speakerCached: number;
+  /** Ref markers in `patientRaw` that the turn did not release (invented / placeholder ids such as `{F-1}`), counted per marker. */
+  strayRefs: number;
+  /** Events `unexpected_ref:*` / `ref_unknown*` (the engine's own strip log). */
+  refEvents: number;
+  /** Turns flagged `flag:meta_probe` (patient answered a meta-probe with the deflection). */
+  metaProbeTurns: number;
+}
+
 /** All metrics of one session. */
 export interface SessionMetrics {
   arm: string;
@@ -74,11 +89,14 @@ export interface SessionMetrics {
   affect: Record<AffectDim, DimStats>;
   rep4gram: number;
   sameOpen: number;
-  /** Estimated USD of the session (run cost from `meta.json` split by turns); null without `meta.json`. */
+  /**
+   * Estimated USD of the session: the run's cost from `meta.json` split over its sessions by turn count. APPROXIMATE
+   * (a long session and a short one do not cost proportionally to turns; slow calls land on whichever session made
+   * them); use the run total for budget questions. Null without `meta.json`.
+   */
   costUsd: number | null;
-  /** USD of speaker + analyzer tokens found in the turn lines (brain and slow brain are not in them). */
-  costTurnLogUsd: number;
   detailPairs: DetailPair[];
+  hygiene: Hygiene;
 }
 
 /**
@@ -226,31 +244,15 @@ interface MetaUsage {
 /**
  * USD of a run's `meta.json` usage (every model of the run, brain and slow brain included).
  * @param usage `meta.usage`, model -> tokens.
- * @returns USD.
+ * @returns USD; a model without a price in `pricing.ts` (fake / replay labels) counts as 0 instead of throwing.
  */
 export function metaCostUsd(usage: Record<string, MetaUsage> | undefined): number {
-  return Object.entries(usage ?? {}).reduce((a, [model, u]) => a + priceUsage({ model, inputTokens: u.inputTokens, cachedTokens: u.cachedTokens ?? 0, outputTokens: u.outputTokens }), 0);
-}
-
-/**
- * USD of the speaker / analyzer tokens recorded in the turn lines.
- * @param turnLines Turn lines.
- * @returns USD (0 for template / replay models and unpriced labels).
- */
-export function turnLogCostUsd(turnLines: readonly Record<string, any>[]): number {
   let usd = 0;
-  for (const l of turnLines) {
-    const t = l.tokens ?? {};
-    for (const [model, i, c, o] of [
-      [l.models?.speaker, t.speakerIn, t.speakerCached, t.speakerOut],
-      [l.models?.analyzer, t.analyzerIn, 0, t.analyzerOut],
-    ] as const) {
-      if (typeof model !== "string" || !(i || o)) continue;
-      try {
-        usd += priceUsage({ model, inputTokens: i ?? 0, cachedTokens: c ?? 0, outputTokens: o ?? 0 });
-      } catch {
-        // an unpriced model label (e.g. "llm"): no price, no cost
-      }
+  for (const [model, u] of Object.entries(usage ?? {})) {
+    try {
+      usd += priceUsage({ model, inputTokens: u.inputTokens, cachedTokens: u.cachedTokens ?? 0, outputTokens: u.outputTokens });
+    } catch {
+      // unpriced model: no price, no cost
     }
   }
   return usd;
@@ -265,6 +267,72 @@ export function turnLogCostUsd(turnLines: readonly Record<string, any>[]): numbe
 export function scriptIdOf(sessionId: string, personaId: string): string {
   const stripped = sessionId.replace(/^eval-/, "").replace(new RegExp(`-${personaId}$`), "");
   return stripped || "?";
+}
+
+const MARKUP_RE = /\{[^{}]{0,38}\}/g;
+const REF_ID_RE = /\b[FI]-[A-Za-z0-9_-]+/g;
+
+/**
+ * Cache and hygiene counters of turn lines.
+ * @param lines Turn lines (turn >= 0 is fine; the opener has no speaker tokens).
+ * @returns Counters; `strayRefs` counts markers whose id is not among the turn's `released` / `iceRevealed` ids.
+ */
+export function hygieneOf(lines: readonly Record<string, any>[]): Hygiene {
+  const h: Hygiene = { speakerCalls: 0, speakerCachedCalls: 0, speakerIn: 0, speakerCached: 0, strayRefs: 0, refEvents: 0, metaProbeTurns: 0 };
+  for (const l of lines) {
+    const t = l.tokens ?? {};
+    if (typeof t.speakerIn === "number" && t.speakerIn > 0) {
+      h.speakerCalls += 1;
+      h.speakerIn += t.speakerIn;
+      const c = typeof t.speakerCached === "number" ? t.speakerCached : 0;
+      h.speakerCached += c;
+      if (c > 0) h.speakerCachedCalls += 1;
+    }
+    const ok = new Set<string>([...(Array.isArray(l.released) ? l.released.map((r: any) => r?.id) : []), ...(Array.isArray(l.iceRevealed) ? l.iceRevealed : [])]);
+    for (const m of String(l.patientRaw ?? "").match(MARKUP_RE) ?? []) {
+      const ids = m.match(REF_ID_RE) ?? [];
+      // `{F-1}` style markers with no id of this turn's releases; a marker with no id at all is also stray
+      if (!ids.length || ids.some((id) => !ok.has(id))) h.strayRefs += 1;
+    }
+    const ev: string[] = Array.isArray(l.events) ? l.events : [];
+    h.refEvents += ev.filter((e) => e.startsWith("unexpected_ref:") || e.startsWith("ref_unknown")).length;
+    if (ev.includes("flag:meta_probe")) h.metaProbeTurns += 1;
+  }
+  return h;
+}
+
+/** Call-level cache counters read from a run's `usage-calls.ndjson` (the runner collects the usage records of the run). */
+export interface KindCache {
+  calls: number;
+  cachedCalls: number;
+  inputTokens: number;
+  cachedTokens: number;
+}
+
+/**
+ * Cache counters per call kind (`brain`, `speaker`, ...).
+ * @param text NDJSON of usage records (`kind`, `inputTokens`, `cachedTokens`; see `logs/usage/`).
+ * @returns Kind -> counters.
+ */
+export function usageCacheByKind(text: string): Record<string, KindCache> {
+  const out: Record<string, KindCache> = {};
+  for (const l of text.split("\n")) {
+    if (!l.trim()) continue;
+    let o: any;
+    try {
+      o = JSON.parse(l);
+    } catch {
+      continue;
+    }
+    if (typeof o?.kind !== "string" || typeof o.inputTokens !== "number") continue;
+    const k = (out[o.kind] ??= { calls: 0, cachedCalls: 0, inputTokens: 0, cachedTokens: 0 });
+    const c = typeof o.cachedTokens === "number" ? o.cachedTokens : 0;
+    k.calls += 1;
+    k.inputTokens += o.inputTokens;
+    k.cachedTokens += c;
+    if (c > 0) k.cachedCalls += 1;
+  }
+  return out;
 }
 
 /**
@@ -318,8 +386,8 @@ export function analyzeRun(arm: string, run: string, parsed: ParsedRun, runCostU
       rep4gram: rep?.repeated4gramRate ?? 0,
       sameOpen: rep?.sameOpeningRate ?? 0,
       costUsd: runCostUsd !== null && runTurns ? (runCostUsd * lines.length) / runTurns : null,
-      costTurnLogUsd: turnLogCostUsd(lines),
       detailPairs: detailPairs(scriptId, lines),
+      hygiene: hygieneOf(lines),
     });
   }
   return out.sort((a, b) => a.sessionId.localeCompare(b.sessionId));
@@ -332,6 +400,8 @@ export interface LoadedRun {
   brainMs: number[];
   /** Every slow-brain latency of the run. */
   slowMs: number[];
+  /** Cache counters per call kind from `usage-calls.ndjson` in the run folder; empty without that file. */
+  usageCache: Record<string, KindCache>;
 }
 
 /**
@@ -375,7 +445,9 @@ export function loadRun(arm: string, dir: string): LoadedRun {
     const v = slowMsOf(l);
     if (v !== undefined) slowMs.push(v);
   }
-  return { sessions: analyzeRun(arm, basename(resolve(dir)), parsed, cost), brainMs, slowMs };
+  const usageFile = join(dir, "usage-calls.ndjson");
+  const usageCache = existsSync(usageFile) ? usageCacheByKind(readFileSync(usageFile, "utf8")) : {};
+  return { sessions: analyzeRun(arm, basename(resolve(dir)), parsed, cost), brainMs, slowMs, usageCache };
 }
 
 /** Arm-level aggregate. */
@@ -404,6 +476,9 @@ export interface ArmSummary {
   /** Mean USD per session; null without `meta.json`. */
   costPerSession: number | null;
   costTotal: number | null;
+  hygiene: Hygiene;
+  /** Brain / speaker cache counters from the runs' usage files; null when no run of the arm had one. */
+  brainCache: KindCache | null;
 }
 
 /**
@@ -422,7 +497,7 @@ const mean = (xs: readonly number[]): number | null => (xs.length ? xs.reduce((a
  * @param minTurns Sessions shorter than this are left out of the mood / variety means.
  * @returns Summary.
  */
-export function summarizeArm(arm: string, sessions: readonly SessionMetrics[], rawBrainMs: readonly number[], rawSlowMs: readonly number[], minTurns = 10): ArmSummary {
+export function summarizeArm(arm: string, sessions: readonly SessionMetrics[], rawBrainMs: readonly number[], rawSlowMs: readonly number[], minTurns = 10, brainCache: KindCache | null = null): ArmSummary {
   const long = sessions.filter((s) => s.turns >= minTurns);
   const turns = sessions.reduce((a, s) => a + s.turns, 0);
   const longTurns = long.reduce((a, s) => a + s.turns, 0);
@@ -450,6 +525,8 @@ export function summarizeArm(arm: string, sessions: readonly SessionMetrics[], r
     sameOpen: longTurns ? long.reduce((a, s) => a + s.sameOpen * s.turns, 0) / longTurns : null,
     costPerSession: costTotal !== null && sessions.length ? costTotal / sessions.length : null,
     costTotal,
+    hygiene: sessions.reduce<Hygiene>((a, s) => Object.fromEntries(Object.keys(a).map((k) => [k, (a as any)[k] + (s.hygiene as any)[k]])) as unknown as Hygiene, hygieneOf([])),
+    brainCache,
   };
 }
 
@@ -483,6 +560,16 @@ export function parseArmArgs(args: readonly string[]): ArmSpec[] {
 }
 
 /**
+ * Sum two cache counters.
+ * @param a Running total or null.
+ * @param b Counters to add.
+ * @returns The sum.
+ */
+function addCache(a: KindCache | null, b: KindCache): KindCache {
+  return { calls: (a?.calls ?? 0) + b.calls, cachedCalls: (a?.cachedCalls ?? 0) + b.cachedCalls, inputTokens: (a?.inputTokens ?? 0) + b.inputTokens, cachedTokens: (a?.cachedTokens ?? 0) + b.cachedTokens };
+}
+
+/**
  * Compute all metrics of the given arms.
  * @param specs Arms and their run folders.
  * @param opts `baseline` arm label (default: the first arm), `minTurns`.
@@ -495,14 +582,17 @@ export function computeMetrics(specs: readonly ArmSpec[], opts: { baseline?: str
     const own: SessionMetrics[] = [];
     const brainMs: number[] = [];
     const slowMs: number[] = [];
+    let brainCache: KindCache | null = null;
     for (const dir of spec.dirs) {
       const run = loadRun(spec.arm, dir);
       own.push(...run.sessions);
       brainMs.push(...run.brainMs);
       slowMs.push(...run.slowMs);
+      const b = run.usageCache.brain;
+      if (b) brainCache = addCache(brainCache, b);
     }
     sessions.push(...own);
-    arms.push(summarizeArm(spec.arm, own, brainMs, slowMs, opts.minTurns));
+    arms.push(summarizeArm(spec.arm, own, brainMs, slowMs, opts.minTurns, brainCache));
   }
   return { arms, sessions, baseline: opts.baseline ?? arms[0]?.arm ?? "" };
 }
@@ -549,6 +639,19 @@ const ROWS: readonly { label: string; get: (a: ArmSummary) => number | null; d: 
 ];
 
 /**
+ * One summary line of an arm's cache and hygiene counters.
+ * @param a Arm summary.
+ * @returns Text: brain and speaker cached share, stray markers, meta-probe turns, fallbacks.
+ */
+export function hygieneLine(a: ArmSummary): string {
+  const share = (cached: number, input: number): string => (input ? `${((cached / input) * 100).toFixed(0)}%` : "-");
+  const b = a.brainCache;
+  const h = a.hygiene;
+  const brain = b ? `brain ${b.cachedCalls}/${b.calls} calls cached (${share(b.cachedTokens, b.inputTokens)} of input tokens)` : "brain n/a (no usage-calls.ndjson in the run folder)";
+  return `${brain}; speaker ${h.speakerCachedCalls}/${h.speakerCalls} calls cached (${share(h.speakerCached, h.speakerIn)} of input tokens); stray ref markers ${h.strayRefs} (log events ${h.refEvents}); meta-probe turns ${h.metaProbeTurns}; brain fallbacks ${a.fallbacks}`;
+}
+
+/**
  * Markdown report: arm comparison with deltas, per-session table, mood detail, detail-recall pairs.
  * @param r Metrics result.
  * @returns Markdown.
@@ -569,6 +672,9 @@ export function renderMarkdown(r: MetricsResult): string {
     lines.push(`| ${row.label} | ${r.arms.map((a) => fmt(g(a), row.d)).join(" | ")} | ${others.map((a) => (base ? delta(g(a), g(base), row.d) : "-")).join(" | ")} |`);
   }
   lines.push("", `Sessions per arm: ${r.arms.map((a) => `${a.arm} ${a.sessions} (${a.runs} run${a.runs === 1 ? "" : "s"}, ${a.longSessions} long)`).join(", ")}.`, "");
+  lines.push("## Cache and prompt hygiene (#120 / #121 / #122; 1941 baseline: brain 36/136 calls cached, speaker 0/148)", "");
+  for (const a of r.arms) lines.push(`- **${a.arm}**: ${hygieneLine(a)}`);
+  lines.push("");
   lines.push("## Sessions", "");
   lines.push("| arm | run | script | persona | turns | brain p50 | p95 | max | fallbacks | slow calls | slow p95 | slow err | labels | anxiety SD | rep4gram | sameOpen | cost USD |");
   lines.push("|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
