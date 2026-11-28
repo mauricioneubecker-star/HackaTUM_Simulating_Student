@@ -1161,3 +1161,18 @@
 .casefile__line { margin: 0; font-size: var(--text-sm); color: var(--c-ink-2, inherit); overflow-wrap: anywhere; }
 .casefile__label { font-weight: var(--weight-semibold); color: var(--c-ink-3); }
 .casefile__plain { margin: 0; padding-left: 18px; font-size: var(--text-sm); }
+
+/* S1.8: tutor-only per-hop latency bars */
+.latency { margin: 8px 0; display: grid; gap: 8px; }
+.latency__title { margin: 0; font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--c-tutor-ink); }
+.latency__turns, .latency__rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.latency__turn-title { margin: 0 0 2px; font-size: var(--text-xs); font-weight: var(--weight-bold); color: var(--c-ink-3); }
+.latency__row { display: grid; grid-template-columns: minmax(0, 9em) minmax(0, 1fr) 4.5em; align-items: center; gap: 6px; font-size: var(--text-xs); }
+.latency__track { height: 8px; border-radius: 4px; background: var(--c-panel); overflow: hidden; }
+.latency__bar { display: block; height: 100%; border-radius: 4px; background: var(--c-tutor-ink); }
+.latency__ms { text-align: right; font-variant-numeric: tabular-nums; }
+.latency__empty { margin: 0; font-size: var(--text-xs); }
+.latency__stats { width: 100%; border-collapse: collapse; font-size: var(--text-xs); }
+.latency__stats th, .latency__stats td { padding: 2px 4px; text-align: right; }
+.latency__stats th[scope="row"], .latency__caption { text-align: left; }
+.latency__caption { font-weight: var(--weight-bold); color: var(--c-ink-3); }

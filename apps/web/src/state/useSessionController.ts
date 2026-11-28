@@ -51,6 +51,10 @@ export interface SessionControllerOptions {
   joinTimeoutMs?: number;
   /** How long after the agent left a late `session_ended` may still arrive (default 1.5 s). */
   agentLeftGraceMs?: number;
+  /** How long End waits for the agent's `session_ended` before leaving the room anyway (default 3 s). */
+  endWaitMs?: number;
+  /** How long an agent-side end trigger waits for the exit line to finish speaking (default 10 s). */
+  drainMaxMs?: number;
 }
 
 /** Readable texts for the server's error codes (ApiError.error) that can stop an interview. */
@@ -62,6 +66,7 @@ const ERROR_TEXT: Record<string, string> = {
   internal: "The server had a problem. Please try again.",
 };
 
+const NOTICE_SEND_FAILED = "Your message could not be sent. Please try again.";
 const VOICE_UNAVAILABLE = "Voice is not available.";
 const VOICE_NOT_JOINED = "The patient did not join.";
 const VOICE_AGENT_LEFT = "The patient left the call.";
@@ -118,8 +123,16 @@ interface VoiceRun {
   /** Aborts a pending connect. */
   abort: AbortController;
   agentJoined: boolean;
-  /** `session_ended` from the agent, held until the agent or the connection is gone (end flows: S1.8). */
+  /**
+   * `session_ended` from the agent that is not shown yet: an end trigger waits until the exit line is
+   * spoken, the agent leaves, the connection drops or `drainMaxMs` passed (end flows, S1.8).
+   */
   pendingEnd: Extract<VipStateEvent, { type: "session_ended" }> | null;
+  /** The student pressed End: the handshake owns the run, transport events only resolve `endWaiter`. */
+  ending: boolean;
+  /** Resolves the End handshake's wait (set while `ending`). */
+  endWaiter: (() => void) | undefined;
+  drainTimer: ReturnType<typeof setTimeout> | undefined;
   /** Message of the last recoverable `error` event, shown if the agent then leaves. */
   lastRecoverableError: string | null;
   joinTimer: ReturnType<typeof setTimeout> | undefined;
@@ -142,6 +155,8 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
   const createVoiceTransport = opts.createVoiceTransport ?? defaultVoiceTransport;
   const joinTimeoutMs = opts.joinTimeoutMs ?? 15_000;
   const agentLeftGraceMs = opts.agentLeftGraceMs ?? 1_500;
+  const endWaitMs = opts.endWaitMs ?? 3_000;
+  const drainMaxMs = opts.drainMaxMs ?? 10_000;
   const [state, dispatch] = useReducer(sessionReducer, undefined, () => createInitialState(loadDebugPref()));
   const [loadRequest, setLoadRequest] = useState(0);
   const [voiceRoom, setVoiceRoom] = useState<Room | undefined>(undefined);
@@ -183,6 +198,8 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
     voiceRef.current = null;
     clearTimeout(run.joinTimer);
     clearTimeout(run.leftTimer);
+    clearTimeout(run.drainTimer);
+    run.endWaiter?.();
     run.unsubscribe();
     run.abort.abort();
     return run.transport
@@ -273,6 +290,12 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
   const onVoiceEvent = useCallback(
     (run: VoiceRun, e: VoiceTransportEvent): void => {
       if (voiceRef.current !== run || run.epoch !== epochRef.current) return;
+      if (run.ending) {
+        // End handshake: only the agent's session_ended or the room closing matters now.
+        const done = (e.type === "state" && e.event.type === "session_ended") || (e.type === "connection" && e.state === "disconnected");
+        if (done) run.endWaiter?.();
+        return;
+      }
       const at = Date.now();
       switch (e.type) {
         case "connection":
@@ -309,7 +332,10 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
           const event = e.event;
           if (event.type === "session_ended") {
             run.pendingEnd = event;
-            if (!run.agentJoined && run.leftTimer !== undefined) finishVoice(run, event);
+            // An end trigger lets the exit line finish; every other reason ends the call at once.
+            const drain = event.reason === "end_trigger" && stateRef.current.activity === "speaking" && run.agentJoined;
+            if (!drain) finishVoice(run, event);
+            else run.drainTimer ??= setTimeout(() => finishVoice(run, event), drainMaxMs);
             return;
           }
           if (event.type === "error" && event.recoverable) run.lastRecoverableError = event.message;
@@ -317,11 +343,16 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
           if (event.type === "error" && !event.recoverable) void releaseVoice();
           return;
         }
+        case "agent_state":
+          dispatch({ type: "voice_event", event: e, at });
+          // The exit line after an end trigger is done.
+          if (run.pendingEnd && e.state !== "speaking") finishVoice(run, run.pendingEnd);
+          return;
         default:
           dispatch({ type: "voice_event", event: e, at });
       }
     },
-    [failVoice, finishVoice, releaseVoice, joinTimeoutMs, agentLeftGraceMs],
+    [failVoice, finishVoice, releaseVoice, joinTimeoutMs, agentLeftGraceMs, drainMaxMs],
   );
 
   /**
@@ -353,6 +384,9 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
         abort: new AbortController(),
         agentJoined: false,
         pendingEnd: null,
+        ending: false,
+        endWaiter: undefined,
+        drainTimer: undefined,
         lastRecoverableError: null,
         joinTimer: undefined,
         leftTimer: undefined,
@@ -412,8 +446,17 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
   const send = useCallback(
     (text: string) => {
       const sessionId = sessionIdRef.current;
-      // Typed input in a voice call arrives with S1.8 (lk.chat).
-      if (voiceRef.current) return false;
+      const run = voiceRef.current;
+      if (run) {
+        // Typed input in a call goes on lk.chat; it is never blocked by the agent state (it interrupts).
+        if (run.ending || !canSend(stateRef.current)) return false;
+        dispatch({ type: "student_sent", text, at: Date.now() });
+        run.transport.sendText(text).catch((error: unknown) => {
+          console.warn("[vip] sending typed text failed", error);
+          if (voiceRef.current === run) dispatch({ type: "notice", message: NOTICE_SEND_FAILED });
+        });
+        return true;
+      }
       // streamRef guards two sends before the next commit updates stateRef.
       if (!sessionId || streamRef.current || !canSend(stateRef.current)) return false;
       dispatch({ type: "student_sent", text, at: Date.now() });
@@ -423,15 +466,50 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
     [runTurn],
   );
 
+  /**
+   * End click in a voice call: send `end_session` on `vip.control`, wait up to `endWaitMs` for the
+   * agent's `session_ended` (or the room closing), leave the room, show the end screen. A failed send
+   * (room not connected yet) skips the wait.
+   * @param run The voice run.
+   * @returns Resolves once the end screen was requested.
+   */
+  const endVoice = useCallback(
+    async (run: VoiceRun): Promise<void> => {
+      run.epoch = epochRef.current;
+      run.ending = true;
+      run.pendingEnd = null;
+      clearTimeout(run.joinTimer);
+      clearTimeout(run.leftTimer);
+      clearTimeout(run.drainTimer);
+      const ended = new Promise<void>((resolve) => (run.endWaiter = resolve));
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<void>((resolve) => (timer = setTimeout(resolve, endWaitMs)));
+      const sent = await run.transport.sendControl({ type: "end_session" }).then(
+        () => true,
+        (error: unknown) => {
+          console.warn("[vip] sending end_session failed", error);
+          return false;
+        },
+      );
+      if (sent) await Promise.race([ended, timeout]);
+      clearTimeout(timer);
+      if (voiceRef.current !== run) return; // a new session started meanwhile
+      await releaseVoice();
+      dispatch({ type: "end_done" });
+    },
+    [endWaitMs, releaseVoice],
+  );
+
   const end = useCallback(() => {
+    const run = voiceRef.current;
+    if (run?.ending) return; // a second click during the handshake
     const sessionId = sessionIdRef.current;
     epochRef.current += 1;
     streamRef.current?.abort();
     sessionIdRef.current = null;
     dispatch({ type: "end_requested" });
-    if (voiceRef.current) {
-      // S1.8 adds the handshake (vip.control end_session, wait for session_ended); now: leave the room.
-      void releaseVoice().then(() => dispatch({ type: "end_done" }));
+    if (run) {
+      void endVoice(run);
       return;
     }
     if (!sessionId) {
@@ -440,7 +518,7 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
     }
     // The session ends here even if the server call fails.
     void endQuietly(api, sessionId).then(() => dispatch({ type: "end_done" }));
-  }, [api, releaseVoice]);
+  }, [api, releaseVoice, endVoice]);
 
   const newSession = useCallback(() => {
     epochRef.current += 1;

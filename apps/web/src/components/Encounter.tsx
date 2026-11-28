@@ -111,9 +111,9 @@ export function Encounter({ state, onSend, onEnd, onToggleMic, onUseText, room }
               {state.notice}
             </p>
           )}
-          {/* Voice: typed input on lk.chat arrives with S1.8; until then the fallback line is shown disabled. */}
+          {/* Voice: typed input goes on lk.chat (S1.8) and is allowed while the patient talks (it interrupts). */}
           <Composer
-            disabled={voice !== null || !canSend(state)}
+            disabled={!canSend(state)}
             onSend={onSend}
             variant={voice ? "fallback" : "primary"}
           />

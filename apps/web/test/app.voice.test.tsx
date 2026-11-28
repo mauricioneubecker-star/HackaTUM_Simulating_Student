@@ -286,11 +286,14 @@ describe("App (voice)", () => {
     expectNoTutorData();
     expect(document.body.textContent).not.toContain("Voice pipeline");
 
-    // Typed input arrives with S1.8: the fallback composer is shown but disabled.
     const input = screen.getByRole("textbox", { name: "Message to the patient" }) as HTMLInputElement;
     expect(input.placeholder).toBe("Type instead…");
+    expect(input.disabled).toBe(false);
 
     await click(screen.getByRole("button", { name: "End Session" }));
+    expect(fake.sent.at(-1)).toEqual({ topic: "vip.control", text: JSON.stringify({ type: "end_session" }) });
+    expect(screen.getByText("Ending …")).toBeTruthy();
+    await room(() => fake.stream(STATE, AGENT, [JSON.stringify({ type: "session_ended", reason: "user" })]));
     expect(fake.disconnects).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole("heading", { name: "Session ended" })).toBeTruthy();
     const ended = screen.getByRole("list", { name: "Conversation" });
@@ -418,7 +421,8 @@ describe("App (voice)", () => {
   it("a session_ended before the agent leaves ends the call once the agent is gone", async () => {
     const { fakes } = await setup();
     await joinCall(() => fakes[0]!);
-    await room(() => fakes[0]!.stream(STATE, AGENT, [JSON.stringify({ type: "session_ended", reason: "time_limit" })]));
+    await room(() => fakes[0]!.setAttrs(AGENT, { "lk.agent.state": "speaking" }));
+    await room(() => fakes[0]!.stream(STATE, AGENT, [JSON.stringify({ type: "session_ended", reason: "end_trigger" })]));
     expect(screen.getByRole("heading", { name: "Patient Interview" })).toBeTruthy();
     await room(() => fakes[0]!.leave(AGENT));
     expect(screen.getByRole("heading", { name: "Session ended" })).toBeTruthy();
@@ -455,6 +459,7 @@ describe("App (voice)", () => {
     });
     await joinCall(() => fakes[0]!);
     await click(screen.getByRole("button", { name: "End Session" }));
+    await advance(3_000); // no session_ended from the fake agent: End leaves after endWaitMs
     expect(screen.getByText("Ending …")).toBeTruthy();
     const useText = screen.getByRole("button", { name: "Use text instead" }) as HTMLButtonElement;
     expect(useText.disabled).toBe(true);
@@ -505,6 +510,70 @@ describe("App (voice)", () => {
   });
 });
 
+describe("S1.8 end flows and typed input", () => {
+  it("typed text goes on lk.chat, shows in the transcript and is allowed while the patient speaks", async () => {
+    const { fakes } = await setup();
+    await joinCall(() => fakes[0]!);
+    await room(() => fakes[0]!.setAttrs(AGENT, { "lk.agent.state": "speaking" }));
+    const input = screen.getByRole("textbox", { name: "Message to the patient" }) as HTMLInputElement;
+    expect(input.disabled).toBe(false);
+    act(() => {
+      fireEvent.change(input, { target: { value: "Any allergies?" } });
+    });
+    await click(screen.getByRole("button", { name: "Send" }));
+    expect(fakes[0]!.sent).toContainEqual({ topic: "lk.chat", text: "Any allergies?" });
+    expect(screen.getByText("Any allergies?")).toBeTruthy();
+    expect(input.value).toBe("");
+  });
+
+  it("End click without session_ended leaves after endWaitMs and shows the end screen", async () => {
+    const { fakes } = await setup();
+    await joinCall(() => fakes[0]!);
+    await click(screen.getByRole("button", { name: "End Session" }));
+    expect(screen.getByText("Ending …")).toBeTruthy();
+    await advance(2_900);
+    expect(screen.queryByRole("heading", { name: "Session ended" })).toBeNull();
+    await advance(200);
+    expect(screen.getByRole("heading", { name: "Session ended" })).toBeTruthy();
+    expect(fakes[0]!.disconnects).toBeGreaterThanOrEqual(1);
+  });
+
+  it("an end-trigger session_ended waits for the exit line to finish speaking", async () => {
+    const { fakes } = await setup();
+    await joinCall(() => fakes[0]!);
+    await room(() => fakes[0]!.setAttrs(AGENT, { "lk.agent.state": "speaking" }));
+    await room(() => fakes[0]!.stream(STATE, AGENT, [JSON.stringify({ type: "session_ended", reason: "end_trigger" })]));
+    expect(screen.queryByRole("heading", { name: "Session ended" })).toBeNull();
+    await room(() => fakes[0]!.setAttrs(AGENT, { "lk.agent.state": "listening" }));
+    expect(screen.getByRole("heading", { name: "Session ended" })).toBeTruthy();
+  });
+
+  it("an end-trigger session_ended while the patient is not speaking ends at once; drain is capped at 10 s", async () => {
+    const { fakes } = await setup();
+    await joinCall(() => fakes[0]!);
+    await room(() => fakes[0]!.stream(STATE, AGENT, [JSON.stringify({ type: "session_ended", reason: "end_trigger" })]));
+    expect(screen.getByRole("heading", { name: "Session ended" })).toBeTruthy();
+  });
+
+  it("drain cap: a patient that never stops speaking cannot hold the end screen back", async () => {
+    const { fakes } = await setup();
+    await joinCall(() => fakes[0]!);
+    await room(() => fakes[0]!.setAttrs(AGENT, { "lk.agent.state": "speaking" }));
+    await room(() => fakes[0]!.stream(STATE, AGENT, [JSON.stringify({ type: "session_ended", reason: "end_trigger" })]));
+    await advance(10_100);
+    expect(screen.getByRole("heading", { name: "Session ended" })).toBeTruthy();
+  });
+
+  it("student mode: the end flow never shows tutor data", async () => {
+    const { fakes } = await setup();
+    await joinCall(() => fakes[0]!);
+    await click(screen.getByRole("button", { name: "End Session" }));
+    await room(() => fakes[0]!.stream(STATE, AGENT, [JSON.stringify({ type: "session_ended", reason: "user" })]));
+    expectNoTutorData();
+    expect(document.querySelector(".latency")).toBeNull();
+  });
+});
+
 describe("useSessionController (voice)", () => {
   it("switchToText while the call ends is ignored: no text session is created or left running", async () => {
     const api = fakeApi();
@@ -523,7 +592,7 @@ describe("useSessionController (voice)", () => {
     await settle();
     await room(() => fakes[0]!.join(AGENT, { "lk.agent.state": "listening" }));
     act(() => result.current.end());
-    await settle();
+    await advance(3_000);
     expect(result.current.state.phase).toBe("ending");
 
     act(() => result.current.switchToText());
