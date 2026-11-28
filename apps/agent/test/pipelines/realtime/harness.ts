@@ -6,7 +6,7 @@
 import type { CommitResult, EncounterCommitExtra, EncounterReply, PatientEngine, SpokenReport } from "@vip/shared";
 import { fakeEngineFactory } from "@vip/shared/testing";
 import { loadRepoCase } from "@vip/shared/testing/contract";
-import type { AssistantItemLike, EncounterPort, ReplyWithPrompt, SpeechHandleLike } from "../../../src/pipelines/realtime/TurnController.js";
+import type { AssistantItemLike, EncounterPort, SpeechHandleLike } from "../../../src/pipelines/realtime/TurnController.js";
 
 /** One recorded commit. */
 export interface CommitRecord {
@@ -46,7 +46,7 @@ export function stubEncounter(opts: { hold?: () => Promise<void> | undefined; dr
    * @param r The engine reply.
    * @returns The reply with `speakerPrompt`.
    */
-  const view = (r: Awaited<ReturnType<PatientEngine["open"]>>): ReplyWithPrompt => ({
+  const view = (r: Awaited<ReturnType<PatientEngine["open"]>>): EncounterReply => ({
     replyId: r.replyId,
     turn: r.turn,
     emotion: { label: r.plan.affect.label, intensity: r.plan.affect.intensity },
@@ -63,7 +63,7 @@ export function stubEncounter(opts: { hold?: () => Promise<void> | undefined; dr
     async open(o) {
       calls.push({ kind: "open", ...(o?.t0 !== undefined ? { t0: o.t0 } : {}), ...(o?.signal ? { signal: o.signal } : {}) });
       await opts.hold?.();
-      return view(await engine.open(o?.signal)) as EncounterReply;
+      return view(await engine.open(o?.signal));
     },
     async turn(text, o) {
       calls.push({
@@ -74,7 +74,7 @@ export function stubEncounter(opts: { hold?: () => Promise<void> | undefined; dr
         ...(o?.signal ? { signal: o.signal } : {}),
       });
       await opts.hold?.();
-      return view(await engine.respond(text, o?.signal ? { signal: o.signal } : undefined)) as EncounterReply;
+      return view(await engine.respond(text, o?.signal ? { signal: o.signal } : undefined));
     },
     async commit(replyId, spoken, extra = {}): Promise<CommitResult> {
       commits.push({ replyId, spoken, extra });

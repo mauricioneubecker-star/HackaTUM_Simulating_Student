@@ -24,12 +24,6 @@ import { LatencyTracker } from "../../latency.js";
 /** The slice of {@link Encounter} the controller uses (a stub in tests). */
 export type EncounterPort = Pick<Encounter, "open" | "turn" | "commit" | "ended">;
 
-/**
- * An `EncounterReply` with the engine's `speakerPrompt`. The shared `EncounterReply` type does not carry the field yet
- * (CONTRACTS §5 0.1.3 puts it on `PatientReply` only); the Encounter must pass it through for `externalSpeaker`.
- */
-export type ReplyWithPrompt = EncounterReply & { speakerPrompt?: string };
-
 /** A reply handed to the realtime model, bound to its speech handle. */
 interface SpokenReply {
   replyId: string;
@@ -80,7 +74,7 @@ export interface AssistantItemLike {
   type?: string;
   role?: string;
   textContent?: string | undefined;
-  interrupted: boolean;
+  interrupted?: boolean;
 }
 
 /**
@@ -89,7 +83,7 @@ export interface AssistantItemLike {
  * @returns The heard-text report.
  */
 export function heardOfItem(item: AssistantItemLike): { heardText: string; interrupted: boolean } {
-  return { heardText: item.textContent ?? "", interrupted: item.interrupted };
+  return { heardText: item.textContent ?? "", interrupted: item.interrupted === true };
 }
 
 /**
@@ -271,7 +265,7 @@ export class TurnController {
         onNoReply?.();
         return;
       }
-      const reply: ReplyWithPrompt = await call(abort.signal, tracker.t0Value ?? this.now());
+      const reply = await call(abort.signal, tracker.t0Value ?? this.now());
       void drain(reply.text);
       if (abort.signal.aborted) {
         onNoReply?.();
