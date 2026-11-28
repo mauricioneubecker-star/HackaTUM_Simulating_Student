@@ -22,6 +22,18 @@ The three design documents: [requirements](requirements.md) · [architecture](ar
 | Semantic guideline search | ⬇️ optional later module |
 | Live avatar | ⬇️ phase 2 |
 | Fine-tuning, speech-to-speech as main stack, 3D/photoreal avatar now, Consumer Health Vocabulary | ❌ dropped |
+| Behaviour anchors for the actor: 3–4 example phrases per persona + a non-secret inner-monologue line + a 2–3 line persona reminder at the end of every turn's prompt (research 13 R5) | ⏭️ later (improvement vector, recorded 2026-11-28) |
+
+### Improvement vector: behaviour anchors in the actor prompt (later)
+
+- **What:** per persona, 3–4 short `examplePhrases` in the case (Level-2 field, today absent in all 6 personas) and a non-secret `innerMonologue` line ("I'm scared it's my heart, like Dad"), passed to the actor via `SpeakerContext` (additive); plus a 2–3 line persona reminder (style + anchors) at the **end** of each turn's prompt, after the dynamic state, so the cached prefix stays unchanged.
+- **What it improves:**
+  - **Persona distinctness** — two personas of one case sound audibly different (judging criterion "same disease, different feel"); style descriptions alone are weaker than concrete examples (research 10 rules 2 and 5).
+  - **Drift resistance** — instruction/persona drift within ~8 rounds and fidelity decay over long sessions; a persona block at the end of the context is the documented mitigation (research 02).
+  - **Naturalness** — less formal, less uniform wording; LLM patients are more formal and lexically uniform than humans (research 01, arXiv 2611.09909); the inner monologue primes mood like the GMA template (research 01).
+  - **Measurable via** T-CM8 (lexical diversity, disfluency vs. human SP transcripts) and a blinded persona-distinctness test (OD-8).
+- **Cost:** ~1 h (case data for 6 personas, medical teammate review, T-CM3 prompt change). Risk: examples get copied verbatim → keep them short and varied; check repetition in T-CM7.
+- **Where it lands:** `cases/*.case.json`, `SpeakerContext` (§5, additive), T-CM3 §4.4 `buildSpeakerMessages` and `renderSpeakerPrompt`. Source: `docs/vip-design/research/13-architecture-vs-prior-work.md` §4 R5, rows 12, 13, 15.
 
 
 ---

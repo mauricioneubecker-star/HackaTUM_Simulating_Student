@@ -116,6 +116,12 @@ gh issue comment 3 --body "Plan for checkpoint S1.2: …"       # plan before ea
 - Post the fine-grained plan for each checkpoint as an issue comment before implementing.
 - Finish with `Closes #<n>` in the merging commit or PR.
 - A task should fit into one session (about 1–3 hours). Split bigger ones into new issues.
+- **Keep the issues current — in the same piece of work as the change, before or with the commit + push.** After
+  every plan, brief or scope change (also from a subagent's result): new task → create its issue (title, `area:*`,
+  stage label, milestone, brief link); changed scope, new checkpoints or a renamed brief → comment on / retitle the
+  affected issues and fix stage label + milestone; checkpoint done → short progress comment; blocked →
+  `status:blocked` + reason; task done → close via `Closes #<n>` (never close partly done ones). Before committing,
+  list which issues the change touches and update each.
 
 ### 2.3 Messages
 
