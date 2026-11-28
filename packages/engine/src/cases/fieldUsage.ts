@@ -159,7 +159,7 @@ function untruthEntries(p: string): Record<string, FieldUsage> {
     [`${p}.resolvedWhen[]`]: used("yes", [RELEASE]),
     [`${p}.onCaught`]: used("yes", [c("rules-director", "engine/src/director/policy.ts:cueFor")]),
     [`${p}.maintainStance`]: used("yes", [c("speaker-prompt", "engine/src/engine/lieStance.ts:lieStanceFor")]),
-    [`${p}.doNotAdd[]`]: used("yes", [c("speaker-prompt", "engine/src/engine/lieStance.ts:lieStanceFor"), c("speaker-prompt", "engine/src/speaker/prompt.ts:turnLines")]),
+    [`${p}.doNotAdd[]`]: used("yes", [c("speaker-prompt", "engine/src/engine/lieStance.ts:lieStanceFor"), c("speaker-prompt", "engine/src/speaker/prompt.ts:lieStanceLine")]),
   };
 }
 

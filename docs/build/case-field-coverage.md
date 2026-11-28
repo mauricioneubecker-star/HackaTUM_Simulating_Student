@@ -44,7 +44,7 @@ Totals: 84 schema leaf fields, 12 GAP (read by nothing), 14 more that never reac
 | `medical.facts[].truth` | brain-prompt: `engine/src/brain/prompt.ts:factLine`<br>monitor: `engine/src/director/brainGuard.ts:leakSource`<br>speaker-prompt: `engine/src/engine/lieStance.ts:lieStanceFor` | indirect | Never spoken as is; leak source and brain context. |
 | `medical.facts[].untruth.caughtWhen[]` | rules-director: `engine/src/director/releaseAllowed.ts:ReleaseRules` | yes |  |
 | `medical.facts[].untruth.clarifiedWhen[]` | rules-director: `engine/src/director/releaseAllowed.ts:ReleaseRules` | yes |  |
-| `medical.facts[].untruth.doNotAdd[]` | speaker-prompt: `engine/src/engine/lieStance.ts:lieStanceFor`<br>speaker-prompt: `engine/src/speaker/prompt.ts:turnLines` | yes |  |
+| `medical.facts[].untruth.doNotAdd[]` | speaker-prompt: `engine/src/engine/lieStance.ts:lieStanceFor`<br>speaker-prompt: `engine/src/speaker/prompt.ts:lieStanceLine` | yes |  |
 | `medical.facts[].untruth.kind` | rules-director: `engine/src/director/releaseAllowed.ts:ReleaseRules`<br>brain-prompt: `engine/src/brain/prompt.ts:factLine` | yes |  |
 | `medical.facts[].untruth.maintainStance` | speaker-prompt: `engine/src/engine/lieStance.ts:lieStanceFor` | yes |  |
 | `medical.facts[].untruth.onCaught` | rules-director: `engine/src/director/policy.ts:cueFor` | yes |  |
@@ -66,7 +66,7 @@ Totals: 84 schema leaf fields, 12 GAP (read by nothing), 14 more that never reac
 | `personas[].factOverrides.*.triggers[]` | rules-director: `engine/src/director/caseView.ts:effectiveFacts` | yes |  |
 | `personas[].factOverrides.*.untruth.caughtWhen[]` | rules-director: `engine/src/director/releaseAllowed.ts:ReleaseRules` | yes |  |
 | `personas[].factOverrides.*.untruth.clarifiedWhen[]` | rules-director: `engine/src/director/releaseAllowed.ts:ReleaseRules` | yes |  |
-| `personas[].factOverrides.*.untruth.doNotAdd[]` | speaker-prompt: `engine/src/engine/lieStance.ts:lieStanceFor`<br>speaker-prompt: `engine/src/speaker/prompt.ts:turnLines` | yes |  |
+| `personas[].factOverrides.*.untruth.doNotAdd[]` | speaker-prompt: `engine/src/engine/lieStance.ts:lieStanceFor`<br>speaker-prompt: `engine/src/speaker/prompt.ts:lieStanceLine` | yes |  |
 | `personas[].factOverrides.*.untruth.kind` | rules-director: `engine/src/director/releaseAllowed.ts:ReleaseRules`<br>brain-prompt: `engine/src/brain/prompt.ts:factLine` | yes |  |
 | `personas[].factOverrides.*.untruth.maintainStance` | speaker-prompt: `engine/src/engine/lieStance.ts:lieStanceFor` | yes |  |
 | `personas[].factOverrides.*.untruth.onCaught` | rules-director: `engine/src/director/policy.ts:cueFor` | yes |  |

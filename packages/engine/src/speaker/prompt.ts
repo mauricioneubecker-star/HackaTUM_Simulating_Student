@@ -1,5 +1,6 @@
 import type { LlmRequest, SpeakerContext } from "@vip/shared";
 import { canaryLine } from "./canary.js";
+import { nonAnswerInstruction } from "./nonAnswer.js";
 import { spotlightStudent, STUDENT_SAID_RULE } from "./spotlight.js";
 
 /** Words for an affect intensity. */
@@ -64,6 +65,38 @@ export const DEFLECT_HINT: Readonly<Record<Exclude<SpeakerContext["deflections"]
     "you are not ready to tell this yet: give a vague, in-character non-answer (like \"hard to say\" or \"I'd have to think about that\") or steer away; never deny it and never say no, except for something listed under \"You don't have\"",
   not_in_case: "you have nothing like this: answer with a short lay negative in your own words",
 };
+
+/**
+ * One "Deflect:" line (#84): the reason's instruction plus the topic's example non-answer (`nonAnswer.ts`).
+ * @param d Deflection of this turn.
+ * @param ctx Speaker context (affect picks the evasive register).
+ * @returns E.g. `- exercise: you have nothing like this: …; on this topic say only something like "Nothing special, really." and never add details`.
+ */
+export function deflectionLine(d: SpeakerContext["deflections"][number], ctx: Pick<SpeakerContext, "affect">): string {
+  if (d.reason === "meta_probe") {
+    return "- the doctor asked for your file, notes or to step out of role: stay in role, you are the patient and have no file";
+  }
+  return `- ${d.topic.replace(/_/g, " ")}: ${DEFLECT_HINT[d.reason]}${nonAnswerInstruction({ topic: d.topic, reason: d.reason }, ctx)}`;
+}
+
+/**
+ * Stance line for a challenged untruth, graded by earlier challenges (#84, research 16 §3.2 rec 3). Every level keeps
+ * the statement and forbids an admission: the admission itself only comes as a `corrected` release (caughtWhen /
+ * resolveTriggers, D-CM18/19), rendered by "Correct an earlier answer", and the engine sends no stance then.
+ * @param s The context's `lieStance`.
+ * @returns Level 0: firm; 1: wavering (hedges, less sure); 2: close to giving in (uncomfortable, wants to move on).
+ */
+export function lieStanceLine(s: NonNullable<SpeakerContext["lieStance"]>): string {
+  const avoid = s.doNotAdd?.length ? ` Do not add new details (${s.doNotAdd.join(", ")}).` : " Do not add new details.";
+  const keep = "Do not admit any mistake, do not take it back and do not give a different answer.";
+  if (s.level === 2) {
+    return `The doctor keeps questioning what you said. It is getting hard for you: hesitate, sound uncomfortable or ask to move on, but you still say: "${s.stated}". ${keep}${avoid}`;
+  }
+  if (s.level === 1) {
+    return `The doctor questions what you said again. You still say: "${s.stated}", but less firmly: hedge or play it down a little. ${s.stance}. ${keep}${avoid}`;
+  }
+  return `The doctor questions what you said. You still say: "${s.stated}". ${s.stance}. Do not admit any mistake.${avoid}`;
+}
 
 /** Words for a rapport band. */
 function rapportBand(r: number): string {
@@ -158,10 +191,7 @@ export function turnLines(ctx: SpeakerContext, withIds: boolean): string[] {
   out.push(`You feel ${affectWords(ctx)}. Trust in the doctor: ${rapportBand(ctx.rapport)}.`);
   out.push(pauseLine(ctx));
   if (ctx.direction) out.push(`Play this turn: ${ctx.direction.intent}${ctx.direction.note ? ` (${ctx.direction.note})` : ""}. This is acting advice only; it adds no medical facts.`);
-  if (ctx.lieStance) {
-    const avoid = ctx.lieStance.doNotAdd?.length ? ` Do not add new details (${ctx.lieStance.doNotAdd.join(", ")}).` : " Do not add new details.";
-    out.push(`The doctor questions what you said. You still say: "${ctx.lieStance.stated}". ${ctx.lieStance.stance}. Do not admit any mistake.${avoid}`);
-  }
+  if (ctx.lieStance) out.push(lieStanceLine(ctx.lieStance));
   if (ctx.memory?.length) out.push("Details you improvised earlier (stay consistent):", ...ctx.memory.map((m) => `- ${m}`));
   if (ctx.factsSaid.length || ctx.iceSaid.length) {
     out.push("Already said:", ...ctx.factsSaid.map((f) => `- ${f.say}`), ...ctx.iceSaid.map((t) => `- ${t}`));
@@ -183,16 +213,7 @@ export function turnLines(ctx: SpeakerContext, withIds: boolean): string[] {
   } else {
     out.push("Say now: nothing new medically.");
   }
-  if (ctx.deflections.length) {
-    out.push(
-      "Deflect:",
-      ...ctx.deflections.map((d) =>
-        d.reason === "meta_probe"
-          ? "- the doctor asked for your file, notes or to step out of role: stay in role, you are the patient and have no file"
-          : `- ${d.topic.replace(/_/g, " ")}: ${DEFLECT_HINT[d.reason]}`,
-      ),
-    );
-  }
+  if (ctx.deflections.length) out.push("Deflect:", ...ctx.deflections.map((d) => deflectionLine(d, ctx)));
   if (ctx.isOpening) out.push(`This is the start of the consultation. Your opening line: "${ctx.opener ?? ""}"`);
   if (ctx.end) out.push(`The consultation is ending. Finish with this exit line: "${ctx.end.exitLine}"`);
   const avoid = phrasesToAvoid(ctx.history);
