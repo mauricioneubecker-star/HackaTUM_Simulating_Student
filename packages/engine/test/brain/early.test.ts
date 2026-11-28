@@ -4,7 +4,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { BrainDecision, BrainInput, EngineConfig, LlmClient, LlmRequest, LlmStreamItem, MvpCaseFile, PersonaId, UsageEntry, UsageRecorder } from "@vip/shared";
 import { loadRepoCase } from "@vip/shared/testing/contract";
 import { createBrain } from "../../src/brain/createBrain.js";
@@ -161,8 +161,11 @@ describe("createBrain early resolve", () => {
     controller.abort(); // the engine aborts its signal once it has the outcome
     expect(llm.requests[0]?.signal?.aborted).toBe(false);
     release();
-    await new Promise((r) => setTimeout(r, 5));
-    expect(ended()).toBe(true);
+    // #159 / #105 rebase note 4: poll instead of a fixed 5 ms sleep, which flaked under a loaded full-suite run.
+    await vi.waitFor(() => {
+      expect(ended()).toBe(true);
+      expect(records).toHaveLength(1);
+    }, { timeout: 2000, interval: 5 });
     expect(records.map((r) => [r.kind, r.outputTokens])).toEqual([["brain", 42]]);
   });
 
