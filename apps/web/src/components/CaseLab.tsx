@@ -82,8 +82,18 @@ function messageOf(error: unknown): string {
   if (error instanceof ApiRequestError) {
     const detail = (error.details as { message?: unknown } | undefined)?.message;
     if (typeof detail === "string") return detail;
-    if (error.code === "live_disabled") return "Live generation is off on this server.";
-    return error.message;
+    const known: Record<string, string> = {
+      live_disabled: "Live generation is off on this server.",
+      not_in_replay_cache: "This combination is not cached; pick one marked ready.",
+      budget_exceeded: "The live spend cap is reached.",
+      generation_failed: "Generation failed.",
+      rejected_by_constraints: "The checks rejected this combination.",
+      upstream_unavailable: "The model provider could not be reached; try again.",
+      unknown_disease: "Unknown disease.",
+      unknown_case: "That generated case no longer exists.",
+      invalid_body: "Invalid choice (check row and seed).",
+    };
+    return (error.code ? known[error.code] : undefined) ?? error.message;
   }
   return error instanceof Error ? error.message : String(error);
 }
@@ -276,6 +286,8 @@ export function CaseLab({ lab, onPlay }: CaseLabProps) {
   const [busy, setBusy] = useState<"generate" | "play" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const request = useRef(0);
+  // Generate has its own counter: a change of the choices cancels it (and clears busy) instead of stranding "Generating".
+  const genRequest = useRef(0);
 
   const seedNumber = /^\d+$/.test(seed.trim()) ? Number(seed) : null;
   const rowNumber = row === RANDOM ? (explained?.row ?? null) : Number(row);
@@ -313,6 +325,8 @@ export function CaseLab({ lab, onPlay }: CaseLabProps) {
       return;
     }
     const mine = ++request.current;
+    ++genRequest.current;
+    setBusy((b) => (b === "generate" ? null : b));
     setResult(null);
     setError(null);
     lab
@@ -342,14 +356,14 @@ export function CaseLab({ lab, onPlay }: CaseLabProps) {
    */
   function generate(): void {
     if (!disease || seedNumber === null) return;
-    const mine = ++request.current;
+    const mine = ++genRequest.current;
     setBusy("generate");
     setError(null);
     lab
       .generate({ disease, row: row === RANDOM ? null : Number(row), seed: seedNumber, mode: "replay" })
-      .then((r) => mine === request.current && setResult(r))
-      .catch((e: unknown) => mine === request.current && setError(messageOf(e)))
-      .finally(() => mine === request.current && setBusy(null));
+      .then((r) => mine === genRequest.current && setResult(r))
+      .catch((e: unknown) => mine === genRequest.current && setError(messageOf(e)))
+      .finally(() => mine === genRequest.current && setBusy(null));
   }
 
   /**

@@ -1,5 +1,5 @@
 /** Case lab routes (#142, D-MN5): off by default, replay from the committed cache, no network, no paid call. */
-import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -15,7 +15,12 @@ import type {
   CaseSummary,
   HealthResponse,
 } from "@vip/shared";
-import { loadCaseFactoryOptions } from "../src/caseFactory.js";
+import { z } from "zod";
+import { priceUsage } from "@vip/shared";
+import { loadCaseFactoryOptions, type CaseFactoryOptions } from "../src/caseFactory.js";
+import { BindingRejectedError } from "../../../spikes/case-factory/src/binding/draft.js";
+import { DEFAULT_MODEL, type Transport } from "../../../spikes/case-factory/src/llm.js";
+import type { StageContext, Stages } from "../../../spikes/case-factory/src/types.js";
 import { buildServer } from "../src/server.js";
 import { REPO_ROOT, testDeps } from "./helpers.js";
 
@@ -51,10 +56,10 @@ afterEach(async () => {
  * @param extra Overrides of the lab options.
  * @returns The app.
  */
-async function start(on: boolean, extra: { live?: boolean } = {}): Promise<FastifyInstance> {
+async function start(on: boolean, extra: Partial<CaseFactoryOptions> = {}, env: Record<string, string> = { ALLOW_DEBUG: "true" }): Promise<FastifyInstance> {
   tmp = mkdtempSync(join(tmpdir(), "case-lab-"));
   const options = on ? { ...loadCaseFactoryOptions({ CASE_FACTORY: "1" }, REPO_ROOT)!, generatedDir: tmp, ...extra } : undefined;
-  app = await buildServer({ ...testDeps().deps, ...(options ? { caseFactory: options } : {}) });
+  app = await buildServer({ ...testDeps({ env }).deps, ...(options ? { caseFactory: options } : {}) });
   return app;
 }
 
@@ -84,7 +89,23 @@ describe("Case lab is off by default", () => {
     expect(loadCaseFactoryOptions({ CASE_FACTORY: "0" }, REPO_ROOT)).toBeUndefined();
     const o = loadCaseFactoryOptions({ CASE_FACTORY: "1" }, REPO_ROOT)!;
     expect(o).toMatchObject({ live: false, maxUsd: 1 });
-    expect(loadCaseFactoryOptions({ CASE_FACTORY: "1", CASE_FACTORY_LIVE: "1", CASE_FACTORY_MAX_USD: "0.4" }, REPO_ROOT)).toMatchObject({ live: true, maxUsd: 0.4 });
+    expect(loadCaseFactoryOptions({ CASE_FACTORY: "1", CASE_FACTORY_LIVE: "1", CASE_FACTORY_MAX_USD: "0.4", CASE_FACTORY_MAX_USD_TOTAL: "5" }, REPO_ROOT)).toMatchObject({ live: true, maxUsd: 0.4, maxUsdTotal: 5 });
+  });
+
+  it("rejects a bad cap instead of silently using 1.0", () => {
+    for (const bad of ["0", "-1", "abc", "NaN"]) {
+      expect(() => loadCaseFactoryOptions({ CASE_FACTORY: "1", CASE_FACTORY_MAX_USD: bad }, REPO_ROOT), bad).toThrow(/CASE_FACTORY_MAX_USD/);
+      expect(() => loadCaseFactoryOptions({ CASE_FACTORY: "1", CASE_FACTORY_MAX_USD_TOTAL: bad }, REPO_ROOT), bad).toThrow(/CASE_FACTORY_MAX_USD_TOTAL/);
+    }
+    expect(loadCaseFactoryOptions({ CASE_FACTORY: "1", CASE_FACTORY_MAX_USD: "" }, REPO_ROOT)).toMatchObject({ maxUsd: 1 });
+  });
+
+  it("is tutor-only on the server: no routes and no health flag without ALLOW_DEBUG", async () => {
+    const a = await start(true, {}, { ALLOW_DEBUG: "false" });
+    for (const [url, method, payload] of LAB_ROUTES) {
+      expect((await a.inject({ method, url, ...(payload ? { payload } : {}) })).statusCode, url).toBe(404);
+    }
+    expect("caseFactory" in ((await a.inject({ method: "GET", url: "/api/health" })).json() as HealthResponse)).toBe(false);
   });
 });
 
@@ -218,8 +239,94 @@ describe("GET /api/case-factory/cached", () => {
     expect(((await a.inject({ method: "GET", url: "/api/case-factory/cached" })).json() as CaseFactoryCachedResponse).combos).toEqual([]);
     const repo = loadCaseFactoryOptions({ CASE_FACTORY: "1" }, REPO_ROOT)!;
     await app!.close();
-    app = await buildServer({ ...testDeps().deps, caseFactory: repo });
+    app = await buildServer({ ...testDeps({ env: { ALLOW_DEBUG: "true" } }).deps, caseFactory: repo });
     const body = (await app.inject({ method: "GET", url: "/api/case-factory/cached" })).json() as CaseFactoryCachedResponse;
     expect(body.combos[0]).toMatchObject({ disease: "angina-stable", row: 0, seed: 7 });
+  });
+});
+
+describe("Case lab live path (fake transport, free)", () => {
+  const BODY = { disease: "angina-stable", row: 0, seed: 7, mode: "live" };
+  const USAGE = { inputTokens: 100, cachedTokens: 0, outputTokens: 4000 };
+  const CALL_USD = priceUsage({ model: DEFAULT_MODEL, ...USAGE });
+
+  /**
+   * Stages whose first step makes one paid call (distinct prompt, so never cached) and then fails like the spike does.
+   * @param fail Error thrown after the call.
+   * @returns Stages with only `disease` doing something.
+   */
+  const stagesThatSpend = (fail: () => Error): { stages: Stages; started: () => number } => {
+    let n = 0;
+    const stages = {
+      disease: async (ctx: StageContext) => {
+        await ctx.llm.call({ stage: "disease", promptVersion: "t", messages: [{ role: "user", content: `call ${++n}` }], schema: z.object({ ok: z.boolean() }), schemaName: "t", maxTokens: 4096 });
+        throw fail();
+      },
+    } as unknown as Stages;
+    return { stages, started: () => n };
+  };
+  const okTransport = (calls: { n: number }, delayMs = 0): Transport => async () => {
+    calls.n++;
+    await new Promise((r) => setTimeout(r, delayMs));
+    return { content: '{"ok":true}', ...USAGE };
+  };
+  const ledgerTotal = (path: string): number => (JSON.parse(readFileSync(path, "utf8")) as { totalUsd: number }).totalUsd;
+
+  let scratch: string | undefined;
+  afterEach(() => {
+    if (scratch) rmSync(scratch, { recursive: true, force: true });
+    scratch = undefined;
+  });
+
+  /**
+   * Live server with a cap that allows exactly one call (own temp ledger and cache, never the committed ones).
+   * @param fail Stage error.
+   * @param transport Fake transport.
+   * @returns App and ledger path.
+   */
+  async function live(fail: () => Error, transport: Transport): Promise<{ a: FastifyInstance; ledgerPath: string }> {
+    scratch = mkdtempSync(join(tmpdir(), "case-lab-live-"));
+    const ledgerPath = join(scratch, "ledger.json");
+    const { stages } = stagesThatSpend(fail);
+    const a = await start(true, { live: true, maxUsd: CALL_USD * 1.5, stages, transport, ledgerPath, cacheDir: join(scratch, "cache") });
+    return { a, ledgerPath };
+  }
+
+  it("keeps one process-wide cap: parallel and later live requests are refused once it is spent, the ledger never exceeds it", async () => {
+    const calls = { n: 0 };
+    const { a, ledgerPath } = await live(() => new BindingRejectedError([]), okTransport(calls, 20));
+    const results = await Promise.all([1, 2, 3, 4].map(() => post(a, "/api/case-factory/generate", BODY)));
+    expect(results.map((r) => r.statusCode).sort()).toEqual([402, 402, 402, 422]);
+    expect(calls.n).toBe(1);
+    expect(ledgerTotal(ledgerPath)).toBeLessThanOrEqual(CALL_USD * 1.5);
+    expect((await post(a, "/api/case-factory/generate", BODY)).statusCode).toBe(402);
+    expect(calls.n).toBe(1);
+  });
+
+  it("maps parse / binding / audit errors to 422 generation_failed and transport errors to 502", async () => {
+    const { a } = await live(() => new BindingRejectedError([]), okTransport({ n: 0 }));
+    const r = await post(a, "/api/case-factory/generate", BODY);
+    expect(r.statusCode).toBe(422);
+    expect((r.json() as ApiError).error).toBe("generation_failed");
+    expect(JSON.stringify((r.json() as ApiError).details)).toContain("binding draft rejected");
+    await a.close();
+
+    const boom: Transport = async () => {
+      throw new Error("connect ECONNRESET");
+    };
+    const { a: b } = await live(() => new Error("unused"), boom);
+    const r2 = await post(b, "/api/case-factory/generate", BODY);
+    expect(r2.statusCode).toBe(502);
+    expect((r2.json() as ApiError).error).toBe("upstream_unavailable");
+  });
+});
+
+describe("voice with a generated case", () => {
+  it("answers 400 voice_unsupported_for_generated_case for a gen- id", async () => {
+    const a = await start(true);
+    copyFileSync(join(REPO_ROOT, "cases", "generated", "gen-angina-stable-r0-s7.case.json"), join(tmp!, "gen-angina-stable-r0-s7.case.json"));
+    const res = await post(a, "/api/sessions", { caseId: "gen-angina-stable-r0-s7", personaId: "P-generated", mode: "voice" });
+    expect(res.statusCode).toBe(400);
+    expect((res.json() as ApiError).error).toBe("voice_unsupported_for_generated_case");
   });
 });

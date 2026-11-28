@@ -33,7 +33,7 @@ export interface ServerDeps {
   /** Idle time after which a session expires; default 30 min. */
   idleMs?: number;
   /**
-   * Case lab settings (#142, D-MN5); set only with server env CASE_FACTORY=1. Present: `caseFactory.ts` is loaded, its routes
+   * Case lab settings (#142, D-MN5); set only with server env CASE_FACTORY=1 and honoured only when `engineConfig.allowDebug` (ALLOW_DEBUG) is on. Present: `caseFactory.ts` is loaded, its routes
    * exist, `cases.get` also finds generated cases (`list` unchanged) and /api/health says `caseFactory: true`.
    */
   caseFactory?: CaseFactoryOptions;
@@ -48,9 +48,12 @@ export interface ServerDeps {
  * @param deps Server dependencies.
  * @returns The Fastify instance.
  */
-export async function buildServer(given: ServerDeps): Promise<FastifyInstance> {
-  let deps = given;
+export async function buildServer(givenDeps: ServerDeps): Promise<FastifyInstance> {
+  let given = givenDeps;
   // The only place that loads the case-factory spike: off unless CASE_FACTORY=1 (D-MN5).
+  // Tutor-only is enforced here: the lab also needs ALLOW_DEBUG (a plain `CASE_FACTORY=1` with debug off exposes nothing).
+  if (given.caseFactory && !given.engineConfig.allowDebug) given = { ...given, caseFactory: undefined };
+  let deps = given;
   const lab = given.caseFactory ? await import("./caseFactory.js") : undefined;
   if (lab && given.caseFactory) deps = { ...given, cases: lab.withGeneratedCases(given.cases, given.caseFactory.generatedDir) };
   const app = Fastify({ logger: deps.logger ?? false });

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom-web
 /** Case lab page (#142, D-MN5): nav gate, explain panel, generate result card, Play starts a normal text session. */
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CaseFactoryGenerateResponse, CaseFactoryPlayResponse, HealthResponse } from "@vip/shared";
@@ -225,6 +225,18 @@ describe("Case lab UX", () => {
     expect(await screen.findByText(/Not in the replay cache/)).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
     expect((screen.getByRole("button", { name: /generate/i }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("does not stay on Generating when the seed is edited while a generate is in flight", async () => {
+    let release: (() => void) | undefined;
+    const lab = fakeLab({ generate: vi.fn(() => new Promise<typeof GENERATED>((resolve) => (release = () => resolve(GENERATED)))) });
+    await renderApp(fakeApi(lab));
+    await userEvent.click(screen.getByRole("button", { name: /case lab/i }));
+    await userEvent.click(await screen.findByRole("button", { name: "Generate (replay, free)" }));
+    expect(await screen.findByRole("button", { name: /generating/i })).toBeTruthy();
+    await userEvent.type(screen.getByLabelText("Seed"), "1");
+    release?.();
+    await waitFor(() => expect(screen.queryByRole("button", { name: /generating/i })).toBeNull());
   });
 
   it("sets the form with one click on a ready chip", async () => {

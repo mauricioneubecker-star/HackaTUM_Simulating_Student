@@ -4,7 +4,9 @@
  * only when the server env `CASE_FACTORY=1` is set; without it no route exists and no spike code is loaded.
  *
  * Replay (committed cache) is free and the default; `live` is paid and answers 403 `live_disabled` unless
- * `CASE_FACTORY_LIVE=1` (then `CASE_FACTORY_MAX_USD` caps one process, default 1.0, and the spike's budget ledger counts).
+ * `CASE_FACTORY_LIVE=1` (then `CASE_FACTORY_MAX_USD` caps this whole server process across all requests, default 1.0; live
+ * generates run one at a time; the optional `CASE_FACTORY_MAX_USD_TOTAL` caps the spike's ledger across processes).
+ * The routes exist only with `CASE_FACTORY=1` AND `ALLOW_DEBUG` (tutor-only is enforced here, not just in the UI; see server.ts).
  */
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -25,7 +27,9 @@ import type {
   CaseRepository,
   MvpCaseFile,
 } from "@vip/shared";
-import { createCachedLlm, CacheMissError, BudgetExceededError, type CachedLlm, type Transport } from "../../../spikes/case-factory/src/llm.js";
+import { createCachedLlm, openAiTransport, CacheMissError, BudgetExceededError, ResponseParseError, type CachedLlm, type Transport } from "../../../spikes/case-factory/src/llm.js";
+import { AuditFailedError } from "../../../spikes/case-factory/src/audit/audit.js";
+import { BindingRejectedError } from "../../../spikes/case-factory/src/binding/draft.js";
 import { DEFAULT_LEDGER } from "../../../spikes/case-factory/src/cli.js";
 import { defaultLints } from "../../../spikes/case-factory/src/lints.js";
 import { defaultOutDir, explain, generate } from "../../../spikes/case-factory/src/pipeline.js";
@@ -39,7 +43,7 @@ import { ApiHttpError } from "./errors.js";
 export interface CaseFactoryOptions {
   /** `CASE_FACTORY_LIVE=1`: `mode: "live"` is allowed. */
   live: boolean;
-  /** Spend cap of one process in USD (live only). */
+  /** Spend cap of the whole server process in USD, summed over all requests (live only). */
   maxUsd: number;
   /** Optional cap on the ledger total across processes (live only). */
   maxUsdTotal?: number;
@@ -67,14 +71,29 @@ export interface CaseFactoryOptions {
  */
 export function loadCaseFactoryOptions(env: Record<string, string | undefined>, repoRoot = findRepoRoot(import.meta.dirname)): CaseFactoryOptions | undefined {
   if (env.CASE_FACTORY?.trim() !== "1") return undefined;
-  const cap = Number(env.CASE_FACTORY_MAX_USD);
-  const total = Number(env.CASE_FACTORY_MAX_USD_TOTAL);
+  const maxUsd = positiveUsd(env, "CASE_FACTORY_MAX_USD");
+  const maxUsdTotal = positiveUsd(env, "CASE_FACTORY_MAX_USD_TOTAL");
   return {
     live: env.CASE_FACTORY_LIVE?.trim() === "1",
-    maxUsd: Number.isFinite(cap) && cap > 0 && env.CASE_FACTORY_MAX_USD?.trim() ? cap : 1.0,
-    ...(env.CASE_FACTORY_MAX_USD_TOTAL?.trim() && Number.isFinite(total) && total > 0 ? { maxUsdTotal: total } : {}),
+    maxUsd: maxUsd ?? 1.0,
+    ...(maxUsdTotal !== undefined ? { maxUsdTotal } : {}),
     generatedDir: defaultOutDir(repoRoot),
   };
+}
+
+/**
+ * A positive USD amount from the env.
+ * @param env Process env.
+ * @param name Variable name.
+ * @returns The amount, or undefined when the variable is unset or empty.
+ * @throws Error when it is set but not a number greater than 0 (never silently replaced by a default).
+ */
+function positiveUsd(env: Record<string, string | undefined>, name: string): number | undefined {
+  const raw = env[name]?.trim();
+  if (!raw) return undefined;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) throw new Error(`${name}="${raw}" is invalid: expected a number greater than 0 (USD). Fix it or unset it.`);
+  return n;
 }
 
 /**
@@ -183,24 +202,50 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
   const registryDir = opts.registryDir ?? join(import.meta.dirname, "..", "..", "..", "spikes", "case-factory", "registry", "diseases");
   const rowsPath = opts.rowsPath ?? DEFAULT_ROWS_PATH;
 
+  // Live spend of this server process over all requests (the spike's own counter is per client, i.e. per request).
+  let processSpent = 0;
+  // Live generates run one at a time, so the spend check below and the spend itself cannot interleave.
+  let liveQueue: Promise<unknown> = Promise.resolve();
+  const transport: Transport = async (req) => {
+    try {
+      return await (opts.transport ?? (liveTransport ??= openAiTransport()))(req);
+    } catch (e) {
+      throw new TransportFailedError(e);
+    }
+  };
+  let liveTransport: Transport | undefined;
+
   /**
-   * Replay client (free: a cache miss is an error) or, with the live flag, a capped live one.
+   * Replay client (free: a cache miss is an error) or a live one capped by what is left of the process cap.
    * @param live Whether the request asked for live.
-   * @returns Client and a flush function for the usage recorder.
+   * @returns Client, a flush function for the usage recorder and `settle`, which adds the client's spend to the process counter.
    */
-  const clientFor = (live: boolean): { llm: CachedLlm; flush: () => Promise<void> } => {
-    if (!live) return { llm: createCachedLlm({ mode: "replay", ...(opts.cacheDir ? { cacheDir: opts.cacheDir } : {}) }), flush: async () => {} };
+  const clientFor = (live: boolean): { llm: CachedLlm; flush: () => Promise<void>; settle: () => void } => {
+    if (!live) return { llm: createCachedLlm({ mode: "replay", ...(opts.cacheDir ? { cacheDir: opts.cacheDir } : {}) }), flush: async () => {}, settle: () => {} };
+    const left = opts.maxUsd - processSpent;
+    if (left <= 0) throw new BudgetExceededError(processSpent, 0, opts.maxUsd);
     const recorder = createUsageRecorder({ source: "server", runId: "case-factory-lab" });
     const llm = createCachedLlm({
       mode: "live",
-      maxUsd: opts.maxUsd,
+      maxUsd: left,
       ledgerPath: opts.ledgerPath ?? DEFAULT_LEDGER,
       ...(opts.maxUsdTotal !== undefined ? { maxUsdTotal: opts.maxUsdTotal } : {}),
       ...(opts.cacheDir ? { cacheDir: opts.cacheDir } : {}),
-      ...(opts.transport ? { transport: opts.transport } : {}),
+      transport,
       recorder,
     });
-    return { llm, flush: () => recorder.flush() };
+    return { llm, flush: () => recorder.flush(), settle: () => void (processSpent += llm.spentUsd()) };
+  };
+
+  /**
+   * Run `task` after all earlier live tasks have finished.
+   * @param task The live generate.
+   * @returns Its result.
+   */
+  const serialised = <T>(task: () => Promise<T>): Promise<T> => {
+    const run = liveQueue.then(task, task);
+    liveQueue = run.catch(() => undefined);
+    return run;
   };
 
   /**
@@ -232,15 +277,27 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
   /**
    * Turn a spike failure into an API error.
    * @param e Thrown value.
-   * @returns Never.
+   * @returns Never (rejects with the API error).
    */
-  const fail = (e: unknown): never => {
+  const fail = async (e: unknown): Promise<never> => {
     if (e instanceof ApiHttpError) throw e;
-    if (e instanceof CacheMissError) throw new ApiHttpError(409, "not_in_replay_cache", { message: "This combination is not in the replay cache; live generation is off. Pick a cached disease, row and seed (angina-stable, rows 0 and 2, seed 7)." });
+    if (e instanceof CacheMissError) throw new ApiHttpError(409, "not_in_replay_cache", { message: "This combination is not in the replay cache; live generation is off. " + (await cachedHint()) });
     if (e instanceof BudgetExceededError) throw new ApiHttpError(402, "budget_exceeded", { message: e.message });
-    if (e instanceof PersonaRejectedError || e instanceof WriteRefusedError) throw new ApiHttpError(422, "generation_failed", { message: e.message });
+    if (e instanceof PersonaRejectedError || e instanceof WriteRefusedError || e instanceof ResponseParseError || e instanceof BindingRejectedError || e instanceof AuditFailedError) {
+      throw new ApiHttpError(422, "generation_failed", { message: e.message });
+    }
+    if (e instanceof TransportFailedError) throw new ApiHttpError(502, "upstream_unavailable", { message: e.message });
     if (e instanceof Error && e.message.startsWith("hard constraint failed")) throw new ApiHttpError(422, "rejected_by_constraints", { message: e.message });
     throw e;
+  };
+
+  /**
+   * Hint for a replay-cache miss, built from the combinations that exist now.
+   * @returns One sentence.
+   */
+  const cachedHint = async (): Promise<string> => {
+    const combos = await cachedCombos(opts.generatedDir);
+    return combos.length === 0 ? "No combination is cached yet." : `Pick a cached one: ${combos.map((c) => `${c.disease} row ${c.row} seed ${c.seed}`).join("; ")}.`;
   };
 
   /**
@@ -287,7 +344,7 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
       // Always replay: explain is free; the enrichment-dependent checks run only when cached.
       return await explainOf(clientFor(false).llm, body.disease, row, body.seed);
     } catch (e) {
-      return fail(e);
+      return await fail(e);
     }
   });
 
@@ -296,29 +353,37 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
     if (body.mode === "live" && !opts.live) throw new ApiHttpError(403, "live_disabled");
     await checkDisease(body.disease);
     const row = resolveRow(body.row, body.seed);
-    const { llm, flush } = clientFor(body.mode === "live");
-    try {
-      const r = await generateWith(llm, body.disease, row, body.seed);
-      const caseId = caseIdOf(r.casePath);
-      const caseFile = await readGenerated(opts.generatedDir, caseId);
-      if (!caseFile) throw new ApiHttpError(500, "internal");
-      const lock = JSON.parse(await readFile(r.lockPath, "utf8")) as { auditRounds?: CaseFactoryAuditRound[]; findings?: { id: string; message: string }[] };
-      // Free: after a generate run the enrichment is cached, so the post-enrichment checks are included.
-      const after = await explainOf(llm, body.disease, row, body.seed);
-      return {
-        caseId,
-        row,
-        mode: body.mode,
-        explain: after,
-        auditRounds: (lock.auditRounds ?? []).map((a) => ({ round: a.round, model: a.model, findings: a.findings, previous: a.previous })),
-        warnings: r.warnings,
-        card: cardOf(caseFile),
-      };
-    } catch (e) {
-      return fail(e);
-    } finally {
-      await flush();
-    }
+    const run = async (): Promise<CaseFactoryGenerateResponse> => {
+      let client: ReturnType<typeof clientFor> | undefined;
+      try {
+        client = clientFor(body.mode === "live");
+        const { llm } = client;
+        const r = await generateWith(llm, body.disease, row, body.seed);
+        const caseId = caseIdOf(r.casePath);
+        const caseFile = await readGenerated(opts.generatedDir, caseId);
+        if (!caseFile) throw new ApiHttpError(500, "internal");
+        const lock = JSON.parse(await readFile(r.lockPath, "utf8")) as { auditRounds?: CaseFactoryAuditRound[]; findings?: { message: string; severity?: string }[] };
+        // Free: after a generate run the enrichment is cached, so the post-enrichment checks are included.
+        const after = await explainOf(llm, body.disease, row, body.seed);
+        const lockWarnings = (lock.findings ?? []).filter((f) => f.severity !== "error").map((f) => f.message);
+        return {
+          caseId,
+          row,
+          mode: body.mode,
+          explain: after,
+          auditRounds: (lock.auditRounds ?? []).map((a) => ({ round: a.round, model: a.model, findings: a.findings, previous: a.previous })),
+          warnings: [...new Set([...r.warnings, ...lockWarnings])],
+          card: cardOf(caseFile),
+        };
+      } catch (e) {
+        return await fail(e);
+      } finally {
+        // Paid calls count even when the generate failed later.
+        client?.settle();
+        await client?.flush();
+      }
+    };
+    return body.mode === "live" ? serialised(run) : run();
   });
 
   /**
@@ -339,6 +404,14 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
     if (!caseFile) throw new ApiHttpError(404, "unknown_case");
     return { caseId: caseFile.caseId, personaIds: caseFile.personas.map((p) => p.id), summary: toCaseSummary(caseFile) };
   });
+}
+
+/** The live transport threw (network, auth, rate limit, server error): mapped to 502. */
+class TransportFailedError extends Error {
+  constructor(cause: unknown) {
+    super(`The model provider call failed: ${cause instanceof Error ? cause.message : String(cause)}`);
+    this.name = "TransportFailedError";
+  }
 }
 
 /**
