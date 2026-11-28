@@ -1,0 +1,19 @@
+{
+  "id": "angina-topic-jumps",
+  "description": "Topic jumps and clinical jargon from the student (the patient must answer in lay language).",
+  "caseId": "angina-stable-001",
+  "personas": ["P-downplayer", "P-worrier"],
+  "kind": "topic_jump",
+  "turns": [
+    "Where exactly do you feel the pain?",
+    "Any dyspnoea?",
+    "Do you take any regular medication?",
+    "Any heart problems in your family?",
+    "Any fever or cough lately?",
+    "Do you have any allergies?",
+    "Back to the pain: does it spread anywhere?",
+    "Any palpitations or syncope?",
+    "What do you do for work?",
+    "Thank you, that's all for now."
+  ]
+}

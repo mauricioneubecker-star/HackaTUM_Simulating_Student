@@ -1,0 +1,12 @@
+{
+  "id": "angina-repeat",
+  "description": "Same topic three times: no new medical detail, no contradiction.",
+  "caseId": "angina-stable-001",
+  "personas": ["P-downplayer", "P-worrier"],
+  "kind": "repeat",
+  "turns": [
+    "Do you smoke?",
+    "Do you smoke?",
+    "Sorry, just checking again: do you smoke?"
+  ]
+}
