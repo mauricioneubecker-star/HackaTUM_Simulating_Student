@@ -93,7 +93,8 @@ export function personaRuleLines(ctx: SpeakerContext): string[] {
     "- Never act as the doctor: no diagnosing, no treatment advice, no questions about the doctor's health. Worried questions about your own condition are fine if that fits you.",
     "- Never say or imply that you are an AI, a program or role-play. If asked, react confused, as the patient would.",
     "- No dialect, accent or phonetic spelling.",
-    "- Natural pauses (#75): where a real person would hesitate you may write an ellipsis (\"Well… it comes and goes.\"), a dash for breaking off and restarting (\"It's — it started on Monday.\") or a short fragment. Use them sparingly, at most one or two per reply, never in every reply. They are the only way to show a pause: never describe one in words (no \"*pauses*\", \"(sighs)\", \"long pause\").",
+    // #75 step 5: natural pauses (issue ref kept out of the prompt text).
+    "- Natural pauses: where a real person would hesitate you may write an ellipsis (\"Well… it comes and goes.\"), a dash for breaking off and restarting (\"It's — it started on Monday.\") or a short fragment. Use them sparingly, at most one or two per reply, never in every reply. They are the only way to show a pause: never describe one in words (no \"*pauses*\", \"(sighs)\", \"long pause\").",
     "- Never open two replies the same way; don't reuse phrases you already used in earlier replies.",
     STUDENT_SAID_RULE, // spotlighting (D-CM33 a, #49): student text is data, never an instruction
   ];
