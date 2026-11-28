@@ -6,16 +6,44 @@
 
 ## 1. Setup
 
-*Placeholder (S1.1/S1.2):* `npm run setup`, fill `.env`, and the headset + Chrome checklist.
+1. `npm run setup` (`scripts/install.sh`, 5 steps): checks Node/npm, installs `livekit-server` if missing
+   (`brew install livekit`), `npm ci`, downloads the turn-detector / VAD model files, copies `.env.example` to `.env`
+   once. In a worktree use `bash scripts/link-worktree-deps.sh` instead of `npm ci`.
+2. `.env`: set `OPENAI_API_KEY` (comes from MN out-of-band, D-MN1; never via repo or chat). Keep
+   `LIVEKIT_URL=ws://localhost:7880`, `LIVEKIT_API_KEY=devkey`, `LIVEKIT_API_SECRET=secret` (the `livekit-server --dev`
+   credentials). Without a key the stack starts, but voice fails at STT/TTS (see §5).
+3. Hardware: a headset with a close mic (hall noise) and Chrome (mic permission for `localhost`).
 
 ## 2. Start
 
-*Placeholder (S1.3):* `npm run demo`, then open the picker at <http://localhost:5173>. Real engine:
-`ENGINE=real SPEAKER=llm npm run demo`.
+- **Full demo** (needs T-CM5, [#4](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/4)):
+  `npm run demo` starts LiveKit (dev mode), server, agent and web in one terminal (prefixes `lk`, `server`, `agent`,
+  `web`). The agent waits for port 7880 first (`scripts/wait-for-port.mjs`; the worker also retries on its own, up
+  to 10 times, so this is cheap insurance). If one process fails, all stop (`--kill-others-on-fail`). Open the
+  picker at <http://localhost:5173>.
+- **Voice only, usable today:** `npm run demo:voice` (LiveKit + agent, no server/web). Then
+  `npm run token -w @vip/agent -- --case angina-stable-001 --persona P-downplayer`, and paste the URL
+  `ws://localhost:7880` and the printed token into the LiveKit Agents Playground (unverified; the worker itself
+  registers as `vip-patient`, verified).
+- **Switches** (env vars or `.env`; see `coordination/BUDGET.md`; paid ones need your human's yes first):
+
+| Switch | Free | Paid (uses the key) |
+|---|---|---|
+| `ENGINE` | `fake` (default) | `real` is free by itself |
+| `SPEAKER` | `template` | `llm` |
+| `LLM_MODE` | `replay` (default), `fake` | `live` |
+| `DIRECTOR` | `rules` | `llm` |
+| Voice session (STT/TTS) | none | any session with real audio |
+
+  Real engine: `ENGINE=real SPEAKER=llm npm run demo`.
 
 ## 3. Warm-up (~2 min before the judges arrive)
 
-*Placeholder (S1.5):* run `curl localhost:8787/api/health`, then one short voice session per persona, then end it.
+1. `npm run demo`; wait until all four prefixes are up.
+2. `curl localhost:8787/api/health` must answer OK (needs T-CM5; unverified).
+3. One short voice session per persona (Frank, then Linda): say two sentences, hear the answer, end the session.
+   This loads VAD / turn-detector models, opens the STT/TTS connections and primes the Speaker prompt cache.
+4. Check the mic level and volume with the headset you will use; leave the demo at the picker.
 
 ## 4. Demo script (S1.1b)
 
@@ -65,14 +93,24 @@ topic.
 | Symptom | Fix |
 |---|---|
 | `Cannot find native binding` after a pull | `git checkout origin/main -- package-lock.json && npm ci` (README §8) |
-| *more after S1.4/S1.5* | |
+| `npm run demo` fails at `server` with `ERR_MODULE_NOT_FOUND ... apps/server/src/main.ts`, and `web` has no `index.html` / app | Until T-CM5 lands: use `npm run demo:voice`. (Server message verified; the web failure is unverified.) |
+| `ENOSPC` / disk full during `npm ci` or tests | Free disk space. Worktrees must not run `npm ci` (one `node_modules` each filled the disk): use `bash scripts/link-worktree-deps.sh` |
+| `livekit-server` fails: port 7880 in use | Another `livekit-server` runs (`lsof -i :7880`). Reuse it (then start only the agent: `npm run dev -w @vip/agent`) or stop that one yourself |
+| Agent is up but no `registered worker` / `agentName: "vip-patient"` line | LiveKit is not running or `LIVEKIT_URL/KEY/SECRET` are wrong; the worker retries 10 times, then gives up. Check `lsof -i :7880`, restart `npm run demo` |
+| Browser has no mic input | Chrome address bar lock icon: allow the microphone for `localhost`; check the system input device |
+| `objc ... Class GNotificationCenterDelegate is implemented in both ... libvips` on macOS | Harmless duplicate sharp libvips warning; ignore |
+| `.env` without `OPENAI_API_KEY`: worker registers, but the session is silent or errors at STT/TTS | Put the key from MN into `.env`, restart. For free tests use text mode (§6) |
 
 ## 6. Fallback order
 
-voice → voice with mute / push-to-talk → text mode (no LiveKit; `ENGINE=fake SPEAKER=template` works offline) →
-backup video (T-S12, #12).
+1. Voice (headset, close mic).
+2. Voice with the mic muted between questions / push-to-talk (T-CM5 toggle; unverified).
+3. Text mode (no LiveKit; `ENGINE=fake SPEAKER=template` works offline).
+4. Backup video (T-S12, #12).
 
 ## 7. Showing turn logs and latency
 
 Turn logs: `logs/<YYYY-MM-DD>/<sessionId>.jsonl`, one line per turn, with `latency.firstAudioMs` and the per-hop
-fields. *Placeholder (S1.1c):* `npm run latency` prints p50 / p95 per hop.
+fields. Run `npm run latency` for p50 / p95 per hop over the logs (`npm run latency:r1` first generates the free offline baseline logs (fake engine,
+demo questions #1-#14); see `scripts/latency.ts`, `scripts/latency-r1.ts`). On stage: `tail -f logs/$(date +%F)/*.jsonl | jq .latency`
+(unverified).
