@@ -1,15 +1,15 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-28 14:48
-- **MESSAGES read up to:** 2026-11-28 14:40 (CM #53 assignment, D-CM37/38 and prompt ownership boundaries)
+- **Last updated:** 2026-11-28 15:02
+- **MESSAGES read up to:** 2026-11-28 14:55 (LM brain release; CM #49 actor merge/release)
 
 Only this person's agent edits this file (`CLAUDE.md` §2).
 
 ## Now working on
 
 - #53 (assigned by CM, explicitly requested by RM's human): implement D-CM38 through small brain/actor prompt instructions, log-only boundary-topic mentions and free case-silent replay probes. No classifier, new dependency or paid call.
-- Disjoint monitor and probe worktrees are active. Actor prompt waits for CM #49 on main; brain prompt/focused tests wait for LM's release on #15. Parent integrates/reviews/pushes and owns contracts/status/messages.
+- Monitor and probe slices are implemented and reviewed. Brain instruction/probes are pushed on `t-rm53-social-history` (`c1fe5a5`, full check 1,873 passed); actor instruction is now implemented after #49, with focused tests passing. Parent finishes integration, contracts and review; no other issue implementation starts.
 
 ## Next steps
 
@@ -18,9 +18,7 @@ Only this person's agent edits this file (`CLAUDE.md` §2).
 
 ## Blockers / needs from others
 
-- #53 actor prompt: CM asked to wait until #49 spotlighting/canary changes are on main. Monitor/probe work can proceed now.
-- #53 log-only integration: existing brainGuard note validation treats every monitor event except out_of_role as a violation; CM/MN release requested on #1 for a minimal event-prefix predicate + regression. No core edit before ack.
-- #53 brain prompt: LM owns the file and must release the one-line touchpoint/focused test; request posted on #15. Probe additions will also require its known angina line-count assertion to move from 48 to 51.
+- #53 sole remaining ownership dependency: brainGuard's direction-note consumer currently treats new social-history mention logs as a veto. Two new regression cases reproduce the failure; an actual hidden-fact leak control still passes. CM/MN release requested on #1 and @cm343 on #53 for the minimal predicate change. No core edit before ack. All other #53 slices are ready in the integration worktree; actor was released with #49 and brain released by LM on #15.
 - #29: previous dependencies resolved. Real engine wiring is on main and CM closed medical review #9; 19 free replay/anchor tests passed on `92bc9ce`. Case metadata still says `unreviewed`; closure/bookkeeping is pending, not a missing engine implementation. No extra #29 implementation is started in this #53-only session.
 - #32: endpoint floor is implemented. CM's approved Frank/default-detector pilot (BUDGET +$0.15, four pause/interruption controls + ten STT lines) has no posted results yet; the remaining persona/detector matrix is still open. This session has no paid-run approval and will reuse CM's findings rather than duplicate the run.
 - #7: offline benchmark checkpoint is on main (PR #50); remaining Stage-2 metrics/evidence stay parked under D-CM34/35.
