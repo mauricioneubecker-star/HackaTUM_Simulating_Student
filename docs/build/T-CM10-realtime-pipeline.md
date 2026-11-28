@@ -3,7 +3,7 @@
 > Self-contained brief. **Stage 1, experimental track:** runs in parallel, never blocks M4/M5 (the demo falls back to
 > the cascade, B). Read first: `CLAUDE.md`, [`docs/build/README.md`](README.md) (§2 one turn, §9 voice pipelines),
 > [T-CM4](T-CM4-voice-backend.md) (§3 pipeline seam, §4, §9 gotchas — the same LiveKit worker), `coordination/DECISIONS.md`
-> OD-1 / D-CM14, CONTRACTS §2 0.3.2, §5 0.1.3 (`externalSpeaker`, `speakerPrompt`, commit rule),
+> OD-1 / D-CM14, CONTRACTS §2 0.3.2, §5 0.1.3 (`externalSpeaker`, `speakerPrompt`, commit rule) and §5 0.1.4 (hybrid Director, `direction` / `memory`, D-CM15),
 > `docs/vip-design/research/06-voice-emotion-avatar.md` (S2S findings: role confusion, oversharing).
 > Branch: `t-cm10-realtime` · Issue: [#14](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/14) (`T-CM10`) · Area: `voice`.
 
@@ -55,6 +55,7 @@ is supported; audio leaves through `realtimeAudioOutputNode` → `session.output
   persona's timing (same `timingToTurnHandling` as T-CM4); on the final student transcript → `encounter.turn` →
   inject `reply.speakerPrompt` → one realtime response. Typed `lk.chat` input must reach the same path (the default text
   callback bypasses it — custom `textInputCallback`).
+- **Direction and memory (D-CM15, `director: "hybrid"`):** `speakerPrompt` (from T-CM3's `renderSpeakerPrompt`) now also carries the guarded stage direction (`intent` + `note`) and the improvised-details memory of `SpeakerContext` v0.3.1. Nothing to build here beyond injecting the string as before; the pipeline never sees the Reflector, the analyzer or any case data. The hybrid analyzer adds at most `ANALYZER_TIMEOUT_MS` (350 ms) to the gated path before the prompt is injected: measure it in the A/B run (`DIRECTOR=rules` vs `hybrid`, both pipelines), since A's latency advantage is already thin in gated mode.
 - **Open mode (optional, `REALTIME_GATING=open`, comparison only):** server VAD auto-replies, one session prompt with
   persona + disclosure rules; no per-turn gating. Shows what gating buys (leak count). Never the default; never in the demo.
 - **Emotion:** the voice is fixed per session (realtime voice list ≠ TTS voice list → per-provider voice map, like
@@ -88,7 +89,7 @@ All installed: `@livekit/agents` 1.11.0 + `@livekit/agents-plugin-openai` 1.11.0
 ## 7. Acceptance criteria
 
 - Switching is per session (`pipeline` in the request/token) or per env (`VOICE_PIPELINE`); B keeps working unchanged.
-- In gated mode the realtime model never receives anything outside `SpeakerContext` (prompt snapshot test).
+- In gated mode the realtime model never receives anything outside `SpeakerContext` (prompt snapshot test, also with `direction` / `memory` set).
 - What was heard is committed every turn; the next plan reads it (log).
 - `npm run check` green; default tests make no network calls.
 
@@ -98,6 +99,7 @@ All installed: `@livekit/agents` 1.11.0 + `@livekit/agents-plugin-openai` 1.11.0
   exactly what S1.4 measures.
 - Speech-to-speech models improvise and may add medical details not in the prompt (research 06: role confusion,
   oversharing) → `leak_suspect` only catches *known* facts; also read transcripts for invented findings.
+- Stage direction is a hint to a model that improvises: it may over- or under-play it; read transcripts for direction leaks (the engine already drops notes that match unreleased facts, T-CM2 S1.4c).
 - Realtime voice can't change mid-session; emotion only via tone instructions.
 - Audio processed by OpenAI outside the EU (D-CM7): synthetic cases, team voices only.
 

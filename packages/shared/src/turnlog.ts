@@ -1,5 +1,5 @@
 /**
- * Turn log line v0.2 (DRAFT; contract section 0.2.1): CONTRACTS.md §3.
+ * Turn log line v0.2 (DRAFT; contract section 0.2.3): CONTRACTS.md §3.
  *
  * One JSON object per patient turn, JSON Lines, one file per session:
  * logs/<YYYY-MM-DD>/<sessionId>.jsonl (gitignored). Written by whoever runs
@@ -41,7 +41,26 @@ export interface TurnLogLine {
   interrupted: boolean;
   topics: QuestionTopic[];
   acts: StudentAct[];
-  analyzer: "rules" | "llm" | "rules+llm";
+  analyzer: "rules" | "llm" | "rules+llm" | "llm_timeout";
+  /**
+   * Since §3 0.2.3 (D-CM15), optional: the TurnAnalysis extras of this turn and the Reflection applied at its
+   * start (after guards), for eval and debrief. Absent with `director: "rules"`.
+   */
+  director?: {
+    /** Appraisal deltas actually applied (after clamping). */
+    appraisal?: Partial<Record<"anxiety" | "irritation" | "sadness" | "pain" | "embarrassment" | "rapport", number>>;
+    /** The student challenged this untruth fact (after the engine's check). */
+    challenge?: { factId: FactId; strength: "probe" | "confront" };
+    /** Summary of the applied Reflection (from the previous turn's commit); absent if not ready or empty. */
+    reflection?: {
+      intent?: string;
+      note?: string;
+      lieStance?: Record<FactId, "maintain" | "waver" | "admit">;
+      memoryAdded?: number;
+      /** Turn whose commit started this reflection. */
+      fromTurn: number;
+    };
+  };
   /** Released by the plan this turn. */
   released: { id: FactId; toStage: Exclude<FactStage, "hidden">; because: string }[];
   /** Actually heard (after commit). */
@@ -53,7 +72,10 @@ export interface TurnLogLine {
   ttsInstructions?: string;
   latency: TurnLatency;
   tokens: { speakerIn: number; speakerOut: number; speakerCached?: number; analyzerIn?: number; analyzerOut?: number };
-  /** Free-form events, e.g. "analyzer_timeout", "autocommit", "stt_empty". */
+  /**
+   * Free-form events, e.g. "analyzer_timeout", "autocommit", "stt_empty"; since 0.2.3 also
+   * "direction_dropped_leak", "memory_dropped_leak", "reflection_skipped" (not ready), "reflection_failed".
+   */
   events: string[];
 }
 

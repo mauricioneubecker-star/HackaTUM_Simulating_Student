@@ -1,5 +1,5 @@
 /**
- * VIP patient runtime contract v0.1.2 (DRAFT): CONTRACTS.md §5.
+ * VIP patient runtime contract v0.1.4 (DRAFT): CONTRACTS.md §5.
  * Session orchestration on top of PatientEngine (Encounter): ./encounter.ts.
  *
  * Interfaces between the parts of the conversational engine
@@ -9,7 +9,8 @@
  * Per student turn (one writer of session state: the engine):
  *
  *   studentText
- *     → TurnAnalyzer.analyze        topics + acts                    (T-CM2, rules; LLM optional)
+ *     → TurnAnalyzer.analyze        topics + acts (+ appraisal, challenge)  (T-CM2; rules, or HybridAnalyzer
+ *                                   = rules ∥ LLM with timeout, D-CM15)
  *     → AffectModel.onStudentTurn   rapport + affect after appraisal (T-CM3)
  *     → DisclosurePolicy.plan       which facts/ICE may be said now  (T-CM2)
  *     → AffectModel.onReleases      reaction to own disclosure       (T-CM3)
@@ -22,6 +23,11 @@
  * Hot path budget: analyze + plan ≤ 30 ms (rules only). Any LLM call before
  * the Speaker must have a hard timeout (EngineConfig.analyzerTimeoutMs) and
  * fall back to rules.
+ *
+ * Hybrid Director (since 0.1.4, D-CM15): the LLM understands and proposes, deterministic rules decide what may be
+ * revealed. Fast brain = HybridAnalyzer (hot path, timeout). Slow brain = Reflector (after commit, never waited
+ * for, applied at the next respond if ready). Engine-side guards keep the closed world: DisclosurePolicy alone
+ * decides releases; Reflection output is restricted to case ids, enums and guarded short texts.
  */
 
 import type {
@@ -62,10 +68,43 @@ export type StudentAct =
 export interface TurnAnalysis {
   topics: QuestionTopic[];
   acts: StudentAct[];
-  /** Which analyzer produced it (logged). */
-  source: "rules" | "llm" | "rules+llm";
+  /**
+   * Which analyzer produced it (logged). Since 0.1.4 also `llm` (HybridAnalyzer: LLM result arrived in time)
+   * and `llm_timeout` (HybridAnalyzer: LLM too slow or invalid, rule result used). `rules+llm` is kept for
+   * older implementations.
+   */
+  source: "rules" | "llm" | "rules+llm" | "llm_timeout";
   /** Analyzer latency in ms (logged). */
   ms: number;
+  /**
+   * Since 0.1.4 (D-CM15), optional, LLM analyzer only: how the student's turn affects the patient's mood.
+   * Deltas are applied by `AffectModel.onStudentTurn`, clamped to ±APPRAISAL_MAX_DELTA per dimension per turn.
+   */
+  appraisal?: Appraisal;
+  /**
+   * Since 0.1.4 (D-CM15), optional, LLM analyzer only: the student challenges something the patient said that
+   * is a case `untruth`. Only a *student* action; `DisclosurePolicy` decides whether it satisfies `caughtWhen`.
+   */
+  challenge?: Challenge;
+}
+
+/** Max change of one affect dimension (or rapport) per turn from appraisal / moodTarget (since 0.1.4). */
+export const APPRAISAL_MAX_DELTA = 0.2;
+
+/** How a student turn affects the patient's mood (LLM analyzer output, since 0.1.4). */
+export interface Appraisal {
+  /** Signed change per affect dimension or rapport, typically −1…1 before clamping. */
+  deltas: Partial<Record<keyof Pick<AffectState, "anxiety" | "irritation" | "sadness" | "pain" | "embarrassment"> | "rapport", number>>;
+  /** Short reason, log/debug only; never sent to the actor. */
+  reason: string;
+}
+
+/** The student challenges a stated untruth (since 0.1.4). */
+export interface Challenge {
+  /** Fact with a case `untruth` that the student challenges. Unknown / untruth-less ids are dropped by the engine. */
+  factId: FactId;
+  /** probe = gentle doubt ("are you sure?"); confront = explicit contradiction ("earlier you said …"). */
+  strength: "probe" | "confront";
 }
 
 /** Context an analyzer may use; built by the engine from the case. */
@@ -78,7 +117,11 @@ export interface AnalyzerContext {
   lastPatientText?: string;
 }
 
-/** Maps a student utterance to topics and acts. Implementations: RuleAnalyzer (default), LlmAnalyzer (optional). */
+/**
+ * Maps a student utterance to topics and acts. Implementations: RuleAnalyzer (default), LlmAnalyzer (LLM only,
+ * structured output), HybridAnalyzer (since 0.1.4, D-CM15: both in parallel, LLM result if within
+ * `EngineConfig.analyzerTimeoutMs`, else rules → `source: "llm_timeout"`).
+ */
 export interface TurnAnalyzer {
   /**
    * Analyse one utterance.
@@ -347,6 +390,17 @@ export interface VoiceStyler {
 // 5. Speaker — owner T-CM3 (context built by T-CM2's engine)
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** How the patient should play this turn (Reflector output, since 0.1.4). */
+export type StageIntent =
+  | "open_up"
+  | "deflect"
+  | "minimise"
+  | "worry"
+  | "irritated"
+  | "joke"
+  | "hesitate"
+  | "neutral";
+
 /** A fact as the Speaker may say it: wording only, never the clinical truth. */
 export interface SpeakableFact {
   id: FactId;
@@ -389,6 +443,17 @@ export interface SpeakerContext {
   negatives: string[];
   deflections: Deflection[];
   end?: { exitLine: string };
+  /**
+   * Since v0.3.1 (§5 0.1.4, D-CM15), optional: guarded stage direction from the Reflector (slow brain). Only
+   * refs to already released facts/ICE survive the engine guards; `note` is leak-checked. Absent when the
+   * Reflection was not ready or `director` is `rules`.
+   */
+  direction?: { intent: StageIntent; note: string };
+  /**
+   * Since v0.3.1, optional: improvised non-medical details to keep consistent (e.g. the dog's name), leak-checked.
+   * Accumulated by the engine over the session.
+   */
+  memory?: string[];
 }
 
 /**
@@ -455,6 +520,73 @@ export interface Speaker {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// 5b. Slow brain (Reflector) — since 0.1.4 (D-CM15), owner T-CM11
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Max length of `StageDirection.note` in characters (longer notes are truncated by the engine). */
+export const STAGE_NOTE_MAX_CHARS = 120;
+
+/** Stance of the patient towards a stated untruth (since 0.1.4). */
+export type LieStance = "maintain" | "waver" | "admit";
+
+/**
+ * Guarded advice for the actor. Engine guards (D-CM15): `refs` only to facts/ICE already released (stage ≠
+ * hidden / ice released), else dropped; `note` dropped (turn-log event `direction_dropped_leak`) if it matches
+ * the keywords or lay wording of any *unreleased* fact.
+ */
+export interface StageDirection {
+  intent: StageIntent;
+  /** ≤ STAGE_NOTE_MAX_CHARS, plain words, no medical conclusions. */
+  note: string;
+  refs: Array<FactId | IceId>;
+}
+
+/**
+ * Output of the slow brain. Zod-validated by the implementation; every field optional. The engine guards
+ * each part before use (D-CM15): moodTarget clamped like an appraisal; stageDirection as above; `lieStance`
+ * only for facts that have a case `untruth` (`"admit"` never releases on its own: it lets the policy treat the
+ * student's `challenge` on that fact as satisfying `caughtWhen`); `memory` leak-checked like `note`
+ * (event `memory_dropped_leak`).
+ */
+export interface Reflection {
+  /** Mood the patient drifts towards; applied by AffectModel, clamped ±APPRAISAL_MAX_DELTA per turn per dimension. */
+  moodTarget?: Partial<Pick<AffectState, "anxiety" | "irritation" | "sadness" | "pain" | "embarrassment">>;
+  stageDirection?: StageDirection;
+  lieStance?: Record<FactId, LieStance>;
+  /** Improvised non-medical details to keep consistent (e.g. "dog is called Max"). Partly closes OD-18. */
+  memory?: string[];
+}
+
+/**
+ * What the Reflector sees. The brain may know everything (full case), but its output is guarded.
+ * Built by the engine after `commit`.
+ */
+export interface ReflectInput {
+  /** Full validated case, including truth and unreleased facts. Never forwarded to the actor. */
+  caseFile: MvpCaseFile;
+  personaId: PersonaId;
+  /** State after the commit that triggered the reflection (read-only copy). */
+  state: Readonly<SessionState>;
+  /** Recent dialogue as heard (last EngineConfig.historyTurns). */
+  history: DialogueTurn[];
+  /** The turn the reflection is about (just committed). */
+  turn: number;
+}
+
+/**
+ * Slow brain: reflects on the conversation between turns. Started fire-and-forget by the engine after each
+ * `commit`; the result is applied at the next `respond` if ready, otherwise skipped (never waited for).
+ */
+export interface Reflector {
+  /**
+   * @param input Case, state and dialogue after the committed turn.
+   * @param signal Aborted when the session ends or the next turn needs the engine; must stop the LLM request.
+   * @returns A validated Reflection; may reject (the engine ignores and logs failures).
+   */
+  reflect(input: ReflectInput, signal: AbortSignal): Promise<Reflection>;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // 6. Engine facade — owner T-CM2; used by T-CM4 (agent, server) and CLI
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -469,14 +601,27 @@ export type SpeakerMode = "llm" | "template";
 /** Used when EngineConfig.speaker is unset: never spend tokens by accident. */
 export const DEFAULT_SPEAKER_MODE: SpeakerMode = "template";
 
+/**
+ * Which Director the engine runs (since 0.1.4, D-CM15). `rules` = RuleAnalyzer + rule AffectModel, no LLM,
+ * no Reflector; `hybrid` = HybridAnalyzer (fast brain) + Reflector (slow brain), policy stays rule-based.
+ * `createEngineFactory` reads `EngineConfig.director`; `loadEngineConfig` maps env `DIRECTOR`.
+ */
+export type DirectorMode = "rules" | "hybrid";
+/** Used when EngineConfig.director is unset: no LLM calls by accident. */
+export const DEFAULT_DIRECTOR_MODE: DirectorMode = "rules";
+
 export interface EngineConfig {
+  /** Since §5 0.1.4 (D-CM15): Director mode; unset = DEFAULT_DIRECTOR_MODE. Env `DIRECTOR`. */
+  director?: DirectorMode;
+  /** Since §5 0.1.4: model of the slow brain (Reflector) for `director: "hybrid"`. Env `REFLECTOR_MODEL`. */
+  reflectorModel?: string;
   /** Speaker selection (since §5 0.1.1); unset = DEFAULT_SPEAKER_MODE. */
   speaker?: SpeakerMode;
   /** LLM model for SPEAKER=llm (ignored by the TemplateSpeaker). */
   speakerModel: string;
   /** Optional LLM analyzer model; unset = rules only. */
   analyzerModel?: string;
-  /** Hard budget for the LLM analyzer before falling back to rules, ms (default 250). */
+  /** Hard budget for the LLM analyzer before falling back to rules, ms (default 350 since 0.1.4; only used by `director: "hybrid"`). */
   analyzerTimeoutMs?: number;
   /**
    * Dialogue turns passed to the Speaker (default 40, since §5 0.1.2: a whole 15-minute interview,
@@ -633,8 +778,16 @@ export interface CaseRepository {
  * with `personaDeps()`. Tests pass a Partial to override single parts.
  */
 export interface EngineDeps {
-  /** Turn analyzer per session (RuleAnalyzer; LlmAnalyzer only if config.analyzerModel). T-CM2. */
+  /**
+   * Turn analyzer per session (RuleAnalyzer; HybridAnalyzer when `config.director === "hybrid"`, since 0.1.4).
+   * T-CM2. The factory receives the same `llm` as everyone (built only by `createLlmClient`).
+   */
   analyzer: (caseFile: MvpCaseFile, config: EngineConfig, llm: LlmClient) => TurnAnalyzer;
+  /**
+   * Since 0.1.4 (D-CM15), optional: slow brain per session. Unset or `config.director !== "hybrid"` = no
+   * reflection. Implemented by T-CM11 (`packages/engine/src/brain/`), wired into `defaultDeps()` by T-CM2.
+   */
+  reflector?: (caseFile: MvpCaseFile, config: EngineConfig, llm: LlmClient) => Reflector;
   /** Disclosure policy per session (RuleDisclosurePolicy). T-CM2. */
   policy: (caseFile: MvpCaseFile, personaId: PersonaId, profile: PersonaProfile) => DisclosurePolicy;
   /** T-CM3. */
