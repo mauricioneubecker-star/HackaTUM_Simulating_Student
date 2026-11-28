@@ -1,0 +1,75 @@
+/**
+ * VIP HTTP server entry point (T-CM5). `npm run dev -w @vip/server` runs this file with tsx.
+ * Reads `<repo root>/.env` (existing env vars win), builds the deps and listens on PORT (default 8787).
+ */
+import { join } from "node:path";
+import dotenv from "dotenv";
+import {
+  FileCaseRepository,
+  createEngineFactory,
+  createLlmClient,
+  createTurnLogger,
+  findRepoRoot,
+  loadEngineConfig,
+} from "@vip/engine";
+import { fakeEngineFactory } from "@vip/shared/testing";
+import { loadServerConfig } from "./config.js";
+import { buildServer, type ServerDeps } from "./server.js";
+
+// Anchor on this file, not the cwd (`npm run -w` starts in apps/server). loadEngineConfig does not read .env itself.
+const repoRoot = findRepoRoot(import.meta.dirname);
+dotenv.config({ path: join(repoRoot, ".env"), quiet: true });
+
+/**
+ * Build the deps, start listening and close cleanly on SIGINT/SIGTERM.
+ * @returns Resolves once the server listens.
+ */
+async function main(): Promise<void> {
+  const config = loadServerConfig(process.env);
+  const engineConfig = loadEngineConfig(process.env, { repoRoot });
+  const cases = new FileCaseRepository(engineConfig.casesDir);
+  const deps: ServerDeps = {
+    config,
+    engineConfig,
+    cases,
+    engineFactory: config.engine === "real" ? createEngineFactory() : fakeEngineFactory,
+    createLlm: () => createLlmClient(engineConfig, { apiKey: process.env.OPENAI_API_KEY }),
+    createTurnLogger,
+    now: Date.now,
+    logger: true,
+  };
+  const app = await buildServer(deps);
+
+  const { cases: valid, errors } = await cases.list();
+  for (const e of errors) app.log.warn({ file: e.file, issues: e.issues }, "invalid case file skipped");
+  app.log.info({ engine: config.engine, cases: valid.length, voice: config.livekit !== undefined }, "config loaded");
+
+  let closing = false;
+  /**
+   * Close the app once, then exit.
+   * @param signal Signal name, for the log.
+   */
+  const shutdown = (signal: string): void => {
+    if (closing) return;
+    closing = true;
+    app.log.info(`${signal}: closing`);
+    app.close().then(
+      () => process.exit(0),
+      (err: unknown) => {
+        app.log.error({ err }, "close failed");
+        process.exit(1);
+      },
+    );
+  };
+  process.on("SIGINT", () => shutdown("SIGINT"));
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+
+  // Default host "localhost": Fastify binds every address localhost resolves to, the same lookup the Vite proxy
+  // target http://localhost:8787 uses.
+  await app.listen({ port: config.port });
+}
+
+main().catch((err: unknown) => {
+  console.error(`[vip-server] ${err instanceof Error ? err.message : String(err)}`);
+  process.exit(1);
+});
