@@ -362,7 +362,9 @@ export class RealPatientEngine implements PatientEngine {
       this.state.ice[r.id] = { released: true, spokenAtTurn: plan.turn };
       result.iceRevealed.push(r.id as IceId);
     }
-    const text = spoken.interrupted || spoken.heardText ? spoken.heardText : p.run.clean();
+    // Trimmed: the canary cut forwards a sentence with its trailing space, so a cut or aborted last sentence would
+    // otherwise leave one in the history (#49).
+    const text = (spoken.interrupted || spoken.heardText ? spoken.heardText : p.run.clean()).trim();
     this.state.history.push({
       role: "patient",
       text,

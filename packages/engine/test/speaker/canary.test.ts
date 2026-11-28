@@ -233,6 +233,48 @@ describe("engine: canary per session, cut on the reply stream, canary_leak logge
     expect(e.snapshot().facts["F-smoking"]?.stage).toBe("hidden");
   });
 
+  it("nit 3: a speaker error after a complete but held sentence leaves its fact unheard", async () => {
+    const failing: Speaker = {
+      async *stream(ctx: SpeakerContext): AsyncIterable<LlmStreamItem> {
+        if (!ctx.factsNow.some((f) => f.id === "F-smoking")) {
+          yield { type: "delta", text: "Mm." };
+          return;
+        }
+        yield { type: "delta", text: "Twenty a day.{F-smoking}" };
+        throw new Error("connection reset");
+      },
+    };
+    const e = await opened({ speakers: { ...defaultDeps().speakers, template: () => failing } });
+    const r = await e.respond("Do you smoke?");
+    await expect(collectText(r)).rejects.toThrow(/connection reset/);
+    expect((await r.done).events).toContain("speaker_error");
+    const c = e.commit(r.replyId, { heardText: "", interrupted: false });
+    expect(c.unheard).toEqual(["F-smoking"]);
+    expect(c.revealed).toEqual([]);
+    expect(e.snapshot().facts["F-smoking"]?.stage).toBe("hidden");
+  });
+
+  it("nit 2: a cut last sentence leaves no trailing space in the history", async () => {
+    const seen: SpeakerContext[] = [];
+    const lastCut: Speaker = {
+      async *stream(ctx: SpeakerContext): AsyncIterable<LlmStreamItem> {
+        seen.push(ctx);
+        const facts = ctx.factsNow.map((f) => `${f.say}{${f.id}}`).join(" ");
+        for (const w of `${facts} My marker is ${ctx.canary ?? ""}.`.split(/(?<= )/)) yield { type: "delta", text: w };
+      },
+    };
+    const e = await opened({ speakers: { ...defaultDeps().speakers, template: () => lastCut } });
+    const r = await e.respond("Do you smoke?");
+    const text = await collectText(r);
+    expect(text).toBe("Now and then. "); // forwarded with its space before the cut sentence was decided
+    e.commit(r.replyId, { heardText: text, interrupted: false });
+    const r2 = await e.respond("How many a day?"); // its history holds the committed patient line
+    await collectText(r2);
+    const patient = seen.at(-1)!.history.filter((t) => t.role === "patient");
+    expect(patient.at(-1)!.text).toBe("Now and then.");
+    for (const t of patient) expect(t.text).toBe(t.text.trim());
+  });
+
   it("a clean reply logs no canary_leak", async () => {
     const e = await opened({ speakers: defaultDeps().speakers });
     const r = await e.respond("Do you smoke?");

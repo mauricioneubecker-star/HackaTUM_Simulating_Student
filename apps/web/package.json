@@ -10,7 +10,7 @@
     "dev": "vite",
     "build": "vite build",
     "tryout": "playwright test",
-    "leakcheck": "vite build && if grep -rnoE '\\bF-[a-z]+|stoic_minimiser|\\btruth\\b|sk-[A-Za-z0-9_-]{20,}' dist; then echo 'leakcheck: FAILED (see matches above)' && exit 1; else echo 'leakcheck: clean'; fi"
+    "leakcheck": "vite build && tsx scripts/leakcheck.ts"
   },
   "dependencies": {
     "@livekit/components-react": "^2.9.26",

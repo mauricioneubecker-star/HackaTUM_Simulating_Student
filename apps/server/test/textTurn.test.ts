@@ -124,7 +124,7 @@ describe("runTextTurn", () => {
     expect(opened).toBe(true);
     const lines = log.lines.get(sessionId) ?? [];
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatchObject({ interrupted: true, patientHeard: sent });
+    expect(lines[0]).toMatchObject({ interrupted: true, patientHeard: sent.trim() }); // the Encounter trims patientHeard (#49)
   });
 
   it("engine throws in open: one error event, the stream ends, done resolves, onOpened not called", async () => {
@@ -163,7 +163,7 @@ describe("runTextTurn", () => {
     const sent = events.filter((e) => e.type === "patient_delta").map((e) => e.text).join("");
     const lines = log.lines.get(sessionId) ?? [];
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatchObject({ interrupted: true, patientHeard: sent });
+    expect(lines[0]).toMatchObject({ interrupted: true, patientHeard: sent.trim() }); // the Encounter trims patientHeard (#49)
 
     broken = false;
     await collect(encounter, { kind: "student", text: "Do you smoke?" });

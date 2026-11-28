@@ -10,7 +10,10 @@
  *   - A reply nobody will hear is committed at once as interrupted with empty heard text (event `reply_aborted`,
  *     re-review #3), so the next turn does not wait for the Encounter's pending-commit rule (`commit_missing`, up
  *     to pendingCommitWaitMs + 150 ms): a reply that comes back after its abort (committed before the chain settles),
- *     and a reply cancelled before any of its text was forwarded (LiveKit adds no assistant item for it).
+ *     a reply cancelled before any of its text was forwarded (LiveKit adds no assistant item for it), and a reply
+ *     whose audio stream was cancelled before its first TTS frame (`ttsNode`; nothing played, so again no item, #3).
+ *   - Aborts are never errors (#3): an aborted engine call, reply text or TTS request ends its stream quietly; the
+ *     session's `error` handler ignores abort-type errors (`pipelines/sessionErrors.ts`, `abort.ts`).
  *   - A user message counts as handled only once its engine call returned a reply that was not aborted. Messages
  *     whose call never reached the engine are sent along with the next turn (see `pickEngineCall`).
  *   - The opener is attempted once (`opened` is set before `encounter.open`), so an aborted or failed opener never
@@ -26,6 +29,7 @@ import type { llm } from "@livekit/agents";
 import { ReadableStream } from "node:stream/web";
 import type { AudioFrame } from "@livekit/rtc-node";
 import type { Encounter, EncounterReply, PersonaProfile, VipStateEvent } from "@vip/shared";
+import { isAbortError } from "../../abort.js";
 import { LatencyTracker, ReplyLatencies } from "../../latency.js";
 import type { TtsAdapter } from "../../providers/index.js";
 import { pickEngineCall, takeAwaitingReply, type AwaitingReply, type ChatItemLike, type EngineCall } from "./pickEngineCall.js";
@@ -257,29 +261,50 @@ export class PatientAgent extends voice.Agent {
     stream.updateInputStream(input);
     const now = this.now;
     let closed = false;
+    let frames = 0;
     const cleanup = async (): Promise<void> => {
       if (closed) return;
       closed = true;
       stream.close();
       await input.cancel("tts node cleanup").catch(() => {});
     };
+    /**
+     * Cancelled (interruption) before any audio frame existed: nothing was heard and LiveKit adds no assistant item
+     * (no forwarded text), so commit the reply as unspoken now instead of leaving it to the next turn's
+     * pending-commit wait (`commit_missing`, #3).
+     * @returns Resolves when the stream is cleaned up.
+     */
+    const cancelled = async (): Promise<void> => {
+      if (!closed && frames === 0 && this.awaiting.some((r) => r.replyId === reply.replyId)) this.commitUnspoken(reply);
+      await cleanup();
+    };
     return new ReadableStream<AudioFrame>({
       async start(controller) {
         try {
           for await (const chunk of stream) {
             if (chunk === lkTts.SynthesizeStream.END_OF_STREAM) break;
+            if (closed) break;
+            frames++;
             tracker?.onTtsFirstAudio(now());
             controller.enqueue(chunk.frame);
           }
-          if (stream.error) throw stream.error;
+          // An aborted request (interruption, cancel) ends the audio quietly; only a real failure errors the stream.
+          if (stream.error && !closed && !isAbortError(stream.error)) throw stream.error;
           controller.close();
         } catch (e) {
-          controller.error(e);
+          if (!closed && !isAbortError(e)) controller.error(e);
+          else {
+            try {
+              controller.close();
+            } catch {
+              /* already closed or cancelled */
+            }
+          }
         } finally {
           await cleanup();
         }
       },
-      cancel: cleanup,
+      cancel: cancelled,
     });
   }
 
@@ -341,6 +366,7 @@ export class PatientAgent extends voice.Agent {
     if (this.watchedTts.has(t) || t === this.sessionTts()) return;
     this.watchedTts.add(t);
     t.on("error", (e) => {
+      if (isAbortError(e.error)) return; // an interrupted reply's request, not an error (#3)
       this.log(`tts error (recoverable=${e.recoverable}): ${e.error?.message ?? String(e.error)}`);
       this.opts.onTtsError?.(e);
     });
@@ -409,7 +435,10 @@ function replyStream(
         }
       } catch (e) {
         finished = true;
-        if (!cancelled) controller.error(e);
+        if (cancelled) return;
+        // An aborted reply ends its text quietly (#3); only a real failure errors the stream.
+        if (abort.signal.aborted || isAbortError(e)) controller.close();
+        else controller.error(e);
       }
     },
     cancel() {
