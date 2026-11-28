@@ -194,7 +194,7 @@ npm run demo                                  # T-CM6: livekit-server + server +
 ## 8. Conventions
 
 - **Branch per task:** `t-cm2-engine`, `t-cm3-persona`, `t-cm4-voice`, `t-cm5-web`, `t-cm6-demo`; merge to `main` at every working checkpoint (`main` must run).
-- **Claim first:** set your line in `coordination/BOARD.md` to `doing`, push, then code (CLAUDE.md §2.1).
+- **Claim first:** assign yourself on the task's GitHub issue + label `status:doing` ([issues](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues), CLAUDE.md §2.2), then code. Post each checkpoint's plan as an issue comment.
 - **Stage 1 first:** work the Stage-1 checkpoints in order; Stage 2 only after M4 (§5). Each checkpoint is ≤ 1 h and has its own ✔.
 - **Plan each checkpoint before coding:** every checkpoint starts with a fine-grained planning step. Write down
   (in your status file under "Now working on", or as a plan-mode plan): the files you will create or change, the
@@ -229,7 +229,7 @@ npm run demo                                  # T-CM6: livekit-server + server +
   logs) an unknown `type`, with one test each, so new message types can be added without breaking older peers.
 - **Library first:** before writing a module, check existing deps, then npm. Each brief lists libraries as *installed* or *stage 2*; record choices in [`docs/reference-links.md`](../reference-links.md). Use docs for the pinned version.
 - **Docstrings:** JSDoc on every function (description, `@param`, `@returns`).
-- **Done** = acceptance criteria of the brief met, tests green, `npm run check` passes, board + status file updated, MESSAGES line posted, pushed.
+- **Done** = acceptance criteria of the brief met, tests green, `npm run check` passes, issue + status file updated, MESSAGES line posted, pushed.
 
 ## 9. Extension points (stage 2+)
 

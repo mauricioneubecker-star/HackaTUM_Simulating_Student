@@ -4,7 +4,7 @@
 > [`docs/build/README.md`](README.md), `coordination/CONTRACTS.md` §3 (turn log), [T-CM7](T-CM7-consistency-check.md)
 > (shares the eval folder and metric helpers), `docs/vip-design/research/12-nemotron-and-dataset-licences.md`
 > (dataset licences) and `docs/vip-design/research/01-simulated-patients-prior-art.md` (R13 recordings/transcripts,
-> R15 evaluation methods). Branch: `t-cm8-benchmark` · Board: `T-CM8` · Area: `eval`.
+> R15 evaluation methods). Branch: `t-cm8-benchmark` · Issue: [#7](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/7) (`T-CM8`) · Area: `eval`.
 
 ## 1. Goal
 

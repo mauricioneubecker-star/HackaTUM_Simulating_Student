@@ -41,7 +41,7 @@ know must be written into the files below and pushed.
 
 | File | Purpose | Who edits |
 |---|---|---|
-| `coordination/BOARD.md` | Task list: who does what, status | Everyone — one line per task |
+| [GitHub Issues](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues) | Task list: who does what, status (labels, milestones) — `coordination/BOARD.md` only points there (D-CM12) | Everyone — one issue per task |
 | `coordination/DECISIONS.md` | Open decisions + log of decisions made | Everyone — append only |
 | `coordination/CONTRACTS.md` | Shared interfaces between components (data formats, events, APIs) | Section owner; changes announced |
 | `coordination/MESSAGES.md` | Short messages between teammates and their Claudes | Everyone — append only |
@@ -61,14 +61,13 @@ with the text to paste.
    `coordination/status/_TEMPLATE.md`, and pick 2-letter initials that no other status file uses.
 3. Read, in this order:
    1. `coordination/MESSAGES.md` — messages to your human or to `all` since their last session,
-   2. `coordination/BOARD.md` — what is `doing`, and by whom,
+   2. open issues: `gh issue list --label status:doing` (who is on what) and `gh issue list --search "no:assignee"` (free tasks),
    3. `coordination/DECISIONS.md` — open decisions and recently recorded ones,
    4. in the other status files: "Now working on" and "Notes for teammates",
    5. the sections of `coordination/CONTRACTS.md` that your task touches.
 4. Brief your human in 3–5 lines: what changed since their last session, messages for them,
    anything that conflicts with what they want to do.
-5. Agree on **one** task. If it is not on the board, add it. **Claim it** (§2.2), then commit
-   and push the claim **before writing any code**.
+5. Agree on **one** task. If it has no issue yet, create one. **Claim it** (§2.2) **before writing any code**.
 
 **During the session**
 
@@ -78,7 +77,7 @@ with the text to paste.
 
 **At the end of the session** — or when your human says "wrap up", or your context is getting long
 
-1. Update your task line on the board (`done`, `review`, `blocked`, or still `doing` with a short note).
+1. Update your issue: close it via `Closes #<n>` when merged, or set `status:review` / `status:blocked` (with a comment), or leave `status:doing` with a progress comment.
 2. Update your status file: "Now working on", a new entry at the top of "Session log", "Next steps", "Blockers".
 3. Record decisions in `DECISIONS.md`, contract changes in `CONTRACTS.md`, messages in `MESSAGES.md`.
 4. `git pull --rebase`, commit, push. Then summarise to your human in 3–5 lines.
@@ -86,26 +85,32 @@ with the text to paste.
 > A session is not finished until the handoff is pushed. Someone else's Claude may continue
 > your work tomorrow with nothing but these files.
 
-### 2.2 The board
+### 2.2 Tasks (GitHub Issues)
 
-One task per line, so git can merge parallel edits:
-
-```text
-T-MN3 | doing | @mauricio 2026-11-28 01:30 | Mock patient that answers from case-file keywords | area:patient-engine | files: spikes/mock-patient/
-```
+One issue per task: https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues (D-CM12).
+Without `gh` or repo access, tell your human exactly what to click.
 
 | Field | Rule |
 |---|---|
-| ID | `T-` + your human's initials + running number (`T-MN3`) — unique without coordination. Seed tasks: `T-S1`, `T-S2`, … |
-| Status | `todo` · `doing` · `blocked` · `review` · `done` |
-| Owner | `@firstname` + claim time, or `—` if free |
-| Area | `patient-engine` · `voice` · `case-data` · `tracking` · `feedback` · `eval` · `ui` · `avatar` · `case-creator` · `infra` · `demo` |
-| files | Folders/files you expect to touch — this is how others spot overlap early |
+| Title | `T-` + your human's initials + running number + `: ` + short description (`T-MN3: Mock patient`) — unique without coordination. Seed tasks: `T-S1`, … |
+| Status | open = todo · label `status:doing` · `status:review` · `status:blocked` (reason in a comment) · closed = done |
+| Owner | the assignee; unassigned = free |
+| Labels | one `area:*` (`patient-engine` · `voice` · `case-data` · `tracking` · `feedback` · `eval` · `ui` · `avatar` · `case-creator` · `infra` · `demo`) + `stage-1` or `stage-2` |
+| Milestone | M1v … M5 or Stage 2 (`docs/build/README.md` §5) |
+| Body | brief link + folders/files you expect to touch — this is how others spot overlap early |
 
-- Never start a task someone else has in `doing`. If it looks stale (no commits for several hours), ask in `MESSAGES.md` — don't take it over.
-- At most one `doing` task per person (two if one is waiting in `review`).
-- Only edit your own lines — except adding new `todo` tasks.
-- A task should fit into one session (about 1–3 hours). Split bigger ones.
+```bash
+gh issue list --search "no:assignee" --label stage-1          # free tasks
+gh issue edit 3 --add-assignee @me --add-label status:doing   # claim
+gh issue comment 3 --body "Plan for checkpoint S1.2: …"       # plan before each checkpoint
+```
+
+- **Claim** = assign yourself + `status:doing`. Check first that nobody is assigned; if two people claim at once, the earlier assignment wins.
+- Never start a task someone else is assigned to. If it looks stale (no commits or comments for several hours), ask in the issue and in `MESSAGES.md` — don't take it over.
+- At most one `status:doing` issue per person (two if one is in `status:review`).
+- Post the fine-grained plan for each checkpoint as an issue comment before implementing.
+- Finish with `Closes #<n>` in the merging commit or PR.
+- A task should fit into one session (about 1–3 hours). Split bigger ones into new issues.
 
 ### 2.3 Messages
 
@@ -141,7 +146,7 @@ Architecture and stack choices are tracked in `coordination/DECISIONS.md`. Nothi
 - One branch per task, e.g. `t-mn3-mock-patient`. Merge into `main` as soon as it works — small, frequent merges beat big ones.
 - `git pull --rebase` before editing any coordination file. On a conflict there, **keep both sides' lines** — never drop someone else's entry.
 - Don't reformat, rename or move files outside your current task.
-- Commit messages in English, Conventional Commits: `feat(patient): …`, `fix(voice): …`, `chore(board): claim T-MN3`, `docs(decisions): record D-MN1`.
+- Commit messages in English, Conventional Commits: `feat(patient): …`, `fix(voice): …`, `docs(decisions): record D-MN1`.
 
 ---
 
@@ -199,7 +204,7 @@ This is a training tool, not medical advice.
 - **Repo layout:** `packages/shared` (contracts, types only) · `packages/engine` (patient engine, no LiveKit) ·
   `apps/agent` (LiveKit worker) · `apps/server` (HTTP API) · `apps/web` (React frontend) · `cases/` (case files) ·
   `docs/` · `coordination/`. npm workspaces; Node ≥ 22. Build plan: [`docs/build/README.md`](docs/build/README.md).
-- **Done means:** it runs; there is a test or a written manual check; board and status file are updated; contracts are updated if touched; everything is pushed.
+- **Done means:** it runs; there is a test or a written manual check; issue and status file are updated; contracts are updated if touched; everything is pushed.
 
 ---
 

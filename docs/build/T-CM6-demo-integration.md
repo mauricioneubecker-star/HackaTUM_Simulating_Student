@@ -3,7 +3,7 @@
 > Self-contained brief. Read first: `CLAUDE.md` (§6 milestones: always keep a backup video and a text fallback),
 > [`docs/build/README.md`](README.md) (§2–§4, §5 milestones, §6 env vars, §7 commands, §8 lockfile rule),
 > `packages/shared/src/{encounter,protocol,turnlog}.ts`, `coordination/CONTRACTS.md` §2, §3, §5, the other briefs'
-> acceptance criteria. Branch: `t-cm6-demo` · Board: `T-CM6` · Area: `demo` · Owner: CM (or whoever claims it).
+> acceptance criteria. Branch: `t-cm6-demo` · Issue: [#5](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/5) (`T-CM6`) · Area: `demo` · Owner: CM (or whoever claims it).
 
 ## 1. Goal
 

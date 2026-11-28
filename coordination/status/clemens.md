@@ -1,23 +1,23 @@
 # Status — clemens
 
 - **Initials:** CM
-- **Last updated:** 2026-11-28 03:30
+- **Last updated:** 2026-11-28 05:40
 
 Only this person's Claude edits this file (`CLAUDE.md` §2).
 
 ## Now working on
 
-- T-CM1 done: prototype plan (docs/build/), interfaces (packages/shared), 3 test cases, test suite. T-S3 (case schema) still in review.
+- T-CM6 (#5, assigned): shared Encounter layer first, then demo runbook. T-S3 (#8) in review.
 
 ## Next steps
 
-1. Team review of CONTRACTS §1–§5 (DRAFT) and decisions D-CM2…D-CM5 → mark AGREED
-2. Claim one of T-CM2…T-CM5 (or hand them to subagents/teammates)
-3. Answer open questions in docs/build/README.md §9 (LiveKit Cloud vs local, Speaker model, …)
+1. Team: review contracts §1–§5, claim #1–#4 (T-CM2…T-CM5) on GitHub
+2. T-CM6 S1.0: Encounter layer (packages/engine/src/encounter/)
+3. Open questions: voice-dev budget, H-8/debrief in pitch, OD-5/6/7, medical review (#9), split T-CM5?
 
 ## Blockers / needs from others
 
-- Team review of contracts; LiveKit server choice + keys
+- Two teammates must be added as repo collaborators (Mauricio) to self-assign issues
 
 ## Notes for teammates
 
@@ -25,6 +25,11 @@ Only this person's Claude edits this file (`CLAUDE.md` §2).
 - Design docs and research: `docs/vip-design/` (start with requirements.md)
 
 ## Session log (newest first, keep the last ~5)
+
+### 2026-11-28 05:40
+- **Did:** two cold reviews of the build plan + fixes (stage 1/2, T-CM4 agent-only with voice slice first, T-CM5 server+web, new T-CM6 encounter/demo, T-CM7 consistency, T-CM8 benchmark, extension points incl. live avatar, lockfile guard); architecture §0b prototype deviations; board moved to GitHub Issues #1–#12 with labels + milestones (D-CM12)
+- **Decided / learned:** D-CM6…D-CM12; npm 11 drops native bindings from the lockfile → npm ci only
+- **Left open:** budget, H-8/debrief, OD-5/6/7, medical review, T-CM5 split
 
 ### 2026-11-28 03:30
 - **Did:** cold architecture review (findings folded into the design); packages/shared contracts (case schema moved here, runtime §5, protocol §2/§4, turn log §3, fake engine); npm workspaces with pinned deps; 3 MVP test cases × 2 personas; vitest suite (28 tests); docs/build/ plan + 4 briefs T-CM2…T-CM5; D-CM2…D-CM5; restored and losslessly merged the full design docs (they had been shortened and deleted)

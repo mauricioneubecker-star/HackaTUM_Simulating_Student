@@ -4,7 +4,7 @@
 > rules), [`docs/build/README.md`](README.md), `coordination/CONTRACTS.md` §1 (release rules), §3 (turn log), §5
 > (markup + commit), `packages/shared/src/{turnlog,runtime,case}.ts`. Architecture background:
 > `docs/vip-design/architecture.md` K9 (consistency checker, offline mode) and K15 (system evaluation harness, test 1).
-> Branch: `t-cm7-eval` · Board: `T-CM7` · Area: `eval`.
+> Branch: `t-cm7-eval` · Issue: [#6](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/6) (`T-CM7`) · Area: `eval`.
 
 ## 1. Goal
 

@@ -2,7 +2,7 @@
 
 > Self-contained brief. Read first: `CLAUDE.md`, [`docs/build/README.md`](README.md),
 > `coordination/CONTRACTS.md` §1, §3, §5, and `packages/shared/src/{case,runtime,turnlog,encounter}.ts`.
-> Branch: `t-cm2-engine` · Board: `T-CM2` · Area: `patient-engine`.
+> Branch: `t-cm2-engine` · Issue: [#1](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/1) (`T-CM2`) · Area: `patient-engine`.
 > Work **Stage 1** (§6) first; Stage 2 items only after M4 (README §5). **Your first push is the compiling skeleton
 > (S1.0)** so T-CM3, T-CM4 and T-CM5 can import `@vip/engine` right away.
 

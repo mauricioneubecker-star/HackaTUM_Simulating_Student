@@ -2,7 +2,7 @@
 
 > Self-contained brief. Read first: `CLAUDE.md`, [`docs/build/README.md`](README.md) (§2 diagram, §8 conventions),
 > `coordination/CONTRACTS.md` §2 and §4, `packages/shared/src/{protocol,encounter}.ts`, `packages/shared/src/testing/`
-> (fake engine + golden fixtures). Branch: `t-cm5-web` · Board: `T-CM5` · Area: `ui`.
+> (fake engine + golden fixtures). Branch: `t-cm5-web` · Issue: [#4](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/4) (`T-CM5`) · Area: `ui`.
 > Since D-CM10 this task owns **`apps/server`** too (its only consumer is the web app).
 
 ## 1. Goal

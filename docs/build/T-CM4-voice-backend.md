@@ -2,7 +2,7 @@
 
 > Self-contained brief. Read first: `CLAUDE.md`, [`docs/build/README.md`](README.md) (§2 diagram, §8 conventions),
 > `coordination/CONTRACTS.md` §2, §3, §5, `packages/shared/src/{protocol,runtime,turnlog,encounter}.ts`,
-> `packages/shared/src/testing/` (fake engine, fixtures). Branch: `t-cm4-voice` · Board: `T-CM4` · Area: `voice`.
+> `packages/shared/src/testing/` (fake engine, fixtures). Branch: `t-cm4-voice` · Issue: [#3](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/3) (`T-CM4`) · Area: `voice`.
 > Since D-CM10 the HTTP server is **T-CM5**; this task is the LiveKit agent only.
 
 ## 1. Goal

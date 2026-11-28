@@ -2,7 +2,7 @@
 
 > Self-contained brief. Read first: `CLAUDE.md` (§3 domain rules!), [`docs/build/README.md`](README.md),
 > `coordination/CONTRACTS.md` §1 and §5, `packages/shared/src/runtime.ts` (sections 4 and 5), the
-> personas in `cases/*.case.json`. Branch: `t-cm3-persona` · Board: `T-CM3` · Area: `patient-engine`.
+> personas in `cases/*.case.json`. Branch: `t-cm3-persona` · Issue: [#2](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/2) (`T-CM3`) · Area: `patient-engine`.
 > Work **Stage 1** (§6) first; Stage 2 items only after M4 (README §5).
 
 ## 1. Goal
