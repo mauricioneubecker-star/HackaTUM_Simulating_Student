@@ -65,6 +65,19 @@ const TextList = z.array(z.string());
 const id = <P extends string>(prefix: P) =>
   z.string().refine((s) => s.startsWith(prefix) && s.length > prefix.length, { message: `id must start with "${prefix}"` }) as unknown as z.ZodType<`${P}${string}`>;
 
+/** Fact / ICE id shape, the same as the brain guard's `SAFE_ID` (director/brainGuard.ts). */
+const SAFE_ITEM_ID = /^[FI]-[\w-]{1,40}$/u;
+
+/**
+ * Schema for a fact or ICE id: prefix plus the guard's id shape, so no case id is sanitised to `?` by the guard.
+ * @param prefix "F-" or "I-".
+ * @returns Zod string schema typed as the template-literal id.
+ */
+const itemId = <P extends "F-" | "I-">(prefix: P) =>
+  z.string().refine((s) => s.startsWith(prefix) && SAFE_ITEM_ID.test(s), {
+    message: `id must start with "${prefix}" and match ${String(SAFE_ITEM_ID)}`,
+  }) as unknown as z.ZodType<`${P}${string}`>;
+
 const UntruthSchema = z.discriminatedUnion("kind", [
   z.looseObject({
     kind: z.literal("lie"),
@@ -83,7 +96,7 @@ const UntruthSchema = z.discriminatedUnion("kind", [
 ]);
 
 const FactSchema = z.looseObject({
-  id: id("F-"),
+  id: itemId("F-"),
   category: z.string().regex(new RegExp(`^(${FACT_CATEGORY_ROOTS.join("|")})(\\..+)?$`), "unknown fact category") as unknown as z.ZodType<FactCategory>,
   relevance: z.enum(["key", "risk_factor", "background", "red_herring"]),
   truth: z.string(),
@@ -161,7 +174,7 @@ const PersonaSchema = z.looseObject({
   // innerMonologue: Level-2 field on `Persona`, preserved and validated since 0.2.4 (RM #29).
   innerMonologue: z.string().optional(),
   ice: z.array(z.looseObject({
-    id: id("I-"),
+    id: itemId("I-"),
     type: z.enum(["idea", "concern", "expectation"]),
     text: z.string(),
     reveal: RevealSchema,

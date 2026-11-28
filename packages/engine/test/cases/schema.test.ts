@@ -113,6 +113,16 @@ describe("validateCase: shape", () => {
     expectRules(broken((c) => (c.medical.exam[0].id = "foot")), ["shape"]);
     expectRules(broken((c) => (c.personas[0].id = "impatient")), ["shape"]);
   });
+  it("fact / ICE ids must have the guard's SAFE_ID shape (review of ec29873, LOW 7)", () => {
+    for (const bad of ["F-pain:full", `F-${"x".repeat(41)}`, "F-", "F-a b"]) {
+      const r = broken((c) => (c.medical.facts[0].id = bad));
+      expect(r.ok, bad).toBe(false);
+      if (!r.ok) expect(r.errors.some((e) => e.rule === "shape" && e.path === "medical.facts[0].id"), bad).toBe(true);
+    }
+    const ice = broken((c) => (c.personas[0].ice[0].id = "I-<img>"));
+    expect(ice.ok).toBe(false);
+    if (!ice.ok) expect(ice.errors.some((e) => e.rule === "shape" && e.path === "personas[0].ice[0].id")).toBe(true);
+  });
   it("empty personas", () => {
     expectRules(broken((c) => (c.personas = [])), ["shape"]);
   });

@@ -9,6 +9,7 @@ import { canSend, revealedSoFar, type State } from "../state/session.js";
 import { BodyView, markersFromPoints } from "./BodyView.js";
 import { Composer } from "./Composer.js";
 import { DebugPanel } from "./DebugPanel.js";
+import { UntruthBadges } from "./UntruthBadges.js";
 import { DoorNote } from "./DoorNote.js";
 import { InterviewHeader } from "./InterviewHeader.js";
 import { PatientView } from "./PatientView.js";
@@ -58,6 +59,7 @@ export function Encounter({ state, onSend, onEnd }: EncounterProps) {
           {tutor && (
             <div className="tutor-block">
               <RevealedList items={revealed} />
+              <UntruthBadges events={state.debugEvents} />
               <DebugPanel events={state.debugEvents} />
             </div>
           )}

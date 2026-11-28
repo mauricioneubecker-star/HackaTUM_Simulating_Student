@@ -12,15 +12,20 @@ import type {
   EmotionLabel,
   HealthResponse,
   PersonaId,
+  SessionMode,
   Setting,
   TextTurnEvent,
   VipStateEvent,
 } from "@vip/shared";
+import { defaultMode } from "./mode.js";
 
 export type Phase = "idle" | "loadingCases" | "picking" | "connecting" | "active" | "ending" | "ended" | "error";
 
-/** What the patient side is doing in an active encounter (voice adds "speaking" later). */
-export type Activity = "listening" | "thinking" | "streaming";
+/**
+ * What the patient side is doing in an active encounter. Text mode uses listening, thinking and
+ * streaming; voice adds speaking (audio plays) and joining (the patient has not joined the call yet).
+ */
+export type Activity = "listening" | "thinking" | "streaming" | "speaking" | "joining";
 
 export type TurnDebugEvent = Extract<VipStateEvent, { type: "turn_debug" }>;
 export type EndReason = Extract<VipStateEvent, { type: "session_ended" }>["reason"];
@@ -59,6 +64,8 @@ export interface State {
   health: HealthResponse | null;
   /** The remembered toggle; effective only if the server allows debug (see effectiveDebug). */
   debugPref: boolean;
+  /** Interview mode chosen in the picker; preset by defaultMode when the cases arrive. */
+  mode: SessionMode;
   session: SessionInfo | null;
   transcript: TranscriptLine[];
   /** Latest `patient_emotion`: the only input of PatientView. */
@@ -79,6 +86,7 @@ export type Action =
   | { type: "cases_loaded"; cases: CaseSummary[]; health: HealthResponse | null }
   | { type: "cases_failed"; message: string }
   | { type: "debug_toggled"; debug: boolean }
+  | { type: "mode_selected"; mode: SessionMode }
   | { type: "start_requested"; caseId: string; personaId: PersonaId }
   | { type: "session_created"; sessionId: string }
   | { type: "student_sent"; text: string; at?: number }
@@ -130,6 +138,7 @@ export function createInitialState(debugPref: boolean): State {
     cases: [],
     health: null,
     debugPref,
+    mode: "text",
     transcript: [],
     debugEvents: [],
     bodyPoints: [],
@@ -293,12 +302,21 @@ export function sessionReducer(state: State, action: Action): State {
       return { ...state, ...NO_ENCOUNTER, phase: "loadingCases" };
     case "cases_loaded":
       if (state.phase !== "loadingCases") return state;
-      return { ...state, phase: "picking", cases: action.cases, health: action.health, error: null };
+      return {
+        ...state,
+        phase: "picking",
+        cases: action.cases,
+        health: action.health,
+        mode: defaultMode(action.health, false),
+        error: null,
+      };
     case "cases_failed":
       if (state.phase !== "loadingCases") return state;
       return { ...state, phase: "error", error: { message: action.message, offerTextMode: false } };
     case "debug_toggled":
       return { ...state, debugPref: action.debug };
+    case "mode_selected":
+      return { ...state, mode: action.mode };
     case "start_requested": {
       if (state.phase !== "picking" && state.phase !== "error") return state;
       const summary = state.cases.find((c) => c.caseId === action.caseId);

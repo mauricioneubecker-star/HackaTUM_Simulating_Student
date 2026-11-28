@@ -17,7 +17,10 @@ Review every screenshot of a cycle against this list. A failed item is a finding
 7. The interview panel is the dominant element (about 70 % of the content width); the patient frame is large
    and 16:9.
 8. The face is visible, centred in its frame and (from S1.6) changes with emotion.
-9. Listening / thinking / speaking states are distinguishable (from S1.7).
+9. Voice layout (from V0; live states from S1.7): each agent state (joining / listening / thinking / speaking)
+   has its own label, icon and colour and stays readable in grayscale; the mic state is written out
+   ("Mic on" / "Mic off"); "Use text instead" is visible but secondary; the typed input is clearly secondary to
+   the call bar; text mode shows no call bar.
 10. The body figure looks calm and neutral; pain points are clearly visible with a readable callout.
 11. The look matches the chosen draft (`apps/web/design/erstentwurf_ui.jpeg` + look decision): navy ground,
     sidebar with brand and navigation, white rounded panels, accent blue, red End Session pill.

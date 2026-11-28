@@ -16,7 +16,8 @@ import type {
 import { parseTrigger, topicsOfFact } from "../director/caseView.js";
 
 /**
- * Fresh state at turn 0: every fact hidden, every ICE item unreleased, baseline rapport and affect.
+ * Fresh state at turn 0: every fact hidden, every ICE item unreleased, baseline rapport and affect; `gateRapport`
+ * (#31, D-CM19) starts at the persona's baseline rapport too.
  * @param args Session id, case id, persona, effective facts and the persona profile.
  * @returns The initial session state.
  */
@@ -37,6 +38,7 @@ export function createSessionState(args: {
     personaId: args.persona.id,
     turn: 0,
     rapport: args.profile.baselineRapport,
+    gateRapport: args.profile.baselineRapport,
     affect: { ...args.profile.baselineAffect },
     facts,
     ice,

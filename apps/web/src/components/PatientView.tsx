@@ -1,12 +1,14 @@
 /**
  * The only component that renders the patient (brief §5, README §9 avatar-ready). Stage 1: a
  * stylised SVG face in front of a consultation-room backdrop, filling the 16:9 patient frame.
- * The face is neutral until the emotion mapping (`faceParams`) arrives; a live avatar video
- * (`avatarTrack`) will take this same frame.
+ * Brows, lids, mouth and cheeks follow the latest `patient_emotion` through `faceParams`
+ * (neutral before the first one); styles/face.css animates the change and the talking mouth.
+ * A live avatar video (`avatarTrack`) will take this same frame.
  */
-import { useId } from "react";
+import { useId, type CSSProperties } from "react";
 import type { TrackReference } from "@livekit/components-react";
 import type { EmotionLabel } from "@vip/shared";
+import { faceParams, facePaths } from "../face/faceParams.js";
 
 export interface PatientViewProps {
   /** Latest `patient_emotion`, or null before the first one (neutral face). */
@@ -15,6 +17,16 @@ export interface PatientViewProps {
   speaking: boolean;
   /** Video of an avatar participant; reserved for the avatar stage, not rendered yet. */
   avatarTrack?: TrackReference;
+}
+
+/**
+ * Style that lets CSS transition a path between expressions (Chromium and Firefox animate `d`;
+ * other browsers use the `d` attribute and snap).
+ * @param d Path data.
+ * @returns Inline style with the CSS `d` property.
+ */
+function pathStyle(d: string): CSSProperties {
+  return { d: `path("${d}")` };
 }
 
 /**
@@ -27,6 +39,12 @@ export function PatientView({ emotion, speaking }: PatientViewProps) {
   const uid = useId().replace(/[^A-Za-z0-9_-]/g, "");
   const eyeL = `${uid}-eye-l`;
   const eyeR = `${uid}-eye-r`;
+  const blush = `${uid}-blush`;
+  const mouthClip = `${uid}-mouth`;
+  const p = faceParams(emotion?.label ?? null, emotion?.intensity ?? 0);
+  const g = facePaths(p);
+  const lid: CSSProperties = { transform: `translateY(${g.lidOffset}px)` };
+  const cheek: CSSProperties = { opacity: +(p.blush * 0.55).toFixed(3) };
   return (
     <div
       className="patient-view"
@@ -51,6 +69,13 @@ export function PatientView({ emotion, speaking }: PatientViewProps) {
           <clipPath id={eyeR}>
             <ellipse cx="118" cy="94" rx="10" ry="7" />
           </clipPath>
+          <clipPath id={mouthClip}>
+            <path d={g.mouth} style={pathStyle(g.mouth)} className="face__mouth-clip" />
+          </clipPath>
+          <radialGradient id={blush}>
+            <stop className="face__blush-stop" offset="0" />
+            <stop className="face__blush-stop face__blush-stop--edge" offset="1" />
+          </radialGradient>
         </defs>
         <g className="face__body">
           <path className="face__neck" d="M85 126 L85 160 Q100 170 115 160 L115 126 Z" />
@@ -65,27 +90,44 @@ export function PatientView({ emotion, speaking }: PatientViewProps) {
             className="face__hair"
             d="M60 94 C57 63 75 43 100 43 C125 43 143 63 140 94 C138.5 88 137 80 134 74 C131 66 126 61 121 60 C114 62 107 58 100 58.5 C93 58 86 62 79 60 C74 61 69 66 66 74 C63 80 61.5 88 60 94 Z"
           />
+          <ellipse className="face__cheek" cx="76" cy="112" rx="11" ry="7" fill={`url(#${blush})`} style={cheek} />
+          <ellipse className="face__cheek" cx="124" cy="112" rx="11" ry="7" fill={`url(#${blush})`} style={cheek} />
           <g clipPath={`url(#${eyeL})`}>
             <ellipse className="face__sclera" cx="82" cy="94" rx="10" ry="7" />
             <circle className="face__iris" cx="82" cy="94.5" r="4.7" />
             <circle className="face__glint" cx="83.7" cy="92.8" r="1.15" />
-            <path className="face__lid-skin" d="M68 72 H96 V91 Q82 86 68 91 Z" />
-            <path className="face__lash" d="M68 91 Q82 86 96 91" />
+            <g className="face__lid" style={lid}>
+              <path className="face__lid-skin" d="M68 70 H96 V93 Q82 86 68 93 Z" />
+              <path className="face__lash" d="M68 93 Q82 86 96 93" />
+            </g>
             <rect className="face__lid-skin face__blink" x="70" y="86" width="24" height="16" />
           </g>
+          <ellipse className="face__eye-rim" cx="82" cy="94" rx="10" ry="7" />
           <g clipPath={`url(#${eyeR})`}>
             <ellipse className="face__sclera" cx="118" cy="94" rx="10" ry="7" />
             <circle className="face__iris" cx="118" cy="94.5" r="4.7" />
             <circle className="face__glint" cx="119.7" cy="92.8" r="1.15" />
-            <path className="face__lid-skin" d="M104 72 H132 V91 Q118 86 104 91 Z" />
-            <path className="face__lash" d="M104 91 Q118 86 132 91" />
+            <g className="face__lid" style={lid}>
+              <path className="face__lid-skin" d="M104 70 H132 V93 Q118 86 104 93 Z" />
+              <path className="face__lash" d="M104 93 Q118 86 132 93" />
+            </g>
             <rect className="face__lid-skin face__blink" x="106" y="86" width="24" height="16" />
           </g>
-          <path className="face__brow" d="M72 80 Q81 75.5 91 78" />
-          <path className="face__brow" d="M109 78 Q119 75.5 128 80" />
+          <ellipse className="face__eye-rim" cx="118" cy="94" rx="10" ry="7" />
+          <path className="face__brow face__brow--l" d={g.browL} style={pathStyle(g.browL)} />
+          <path className="face__brow face__brow--r" d={g.browR} style={pathStyle(g.browR)} />
           <path className="face__nose" d="M101 97 Q99 108 95 113 Q99 116 105 114" />
-          <path className="face__mouth" d="M85 126 Q100 128 115 126 Q100 129 85 126 Z" />
-          <ellipse className="face__talk" cx="100" cy="127" rx="8" ry="5" />
+          <path className="face__mouth" d={g.mouth} style={pathStyle(g.mouth)} />
+          <rect
+            className="face__teeth"
+            clipPath={`url(#${mouthClip})`}
+            x={g.teeth.x}
+            y={g.teeth.y}
+            width={g.teeth.width}
+            height={g.teeth.height}
+          />
+          <path className="face__lips" d={g.mouth} style={pathStyle(g.mouth)} />
+          <ellipse className="face__talk" cx="100" cy={g.talk.cy} rx={g.talk.rx} ry={g.talk.ry} />
         </g>
       </svg>
     </div>

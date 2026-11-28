@@ -1,23 +1,34 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-28 13:12
-- **MESSAGES read up to:** 2026-11-28 13:12 (including CM core handover at13:08)
+- **Last updated:** 2026-11-28 14:48
+- **MESSAGES read up to:** 2026-11-28 14:40 (CM #53 assignment, D-CM37/38 and prompt ownership boundaries)
 
-Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress live in the GitHub issue, not here.
+Only this person's agent edits this file (`CLAUDE.md` §2).
+
+## Now working on
+
+- #53 (assigned by CM, explicitly requested by RM's human): implement D-CM38 through small brain/actor prompt instructions, log-only boundary-topic mentions and free case-silent replay probes. No classifier, new dependency or paid call.
+- Disjoint monitor and probe worktrees are active. Actor prompt waits for CM #49 on main; brain prompt/focused tests wait for LM's release on #15. Parent integrates/reviews/pushes and owns contracts/status/messages.
 
 ## Next steps
 
-1. #39 completed via PR #43; M4-only audit remains blocked in #40. Stage3 remains excluded, including mixed labels.
-2. #29 data/renderer checkpoint merged via PR #42, CONTRACTS §5 0.1.15. CM's core-handover streams C/D now own optional MVP/schema preservation and context mapping; real-engine replay remains pending.
-3. #32 free endpointing-floor checkpoint merged via PR #41; live pause/mhm/wait/typed/STT probes remain pending a separate bounded per-run approval.
-4. #7 checkpoint1 merged via PR #44: 57 pinned PriMock57 consultations normalize locally. Checkpoints2/3 (shared-helper metrics, strict VIP input, JSON/Markdown report) are active in a separate worktree. Initial VIP inputs are explicitly fake/template: 8 sessions, 108 turns.
+1. Finish only #53, run focused tests plus `npm run check`, cold-review and push/merge; close when all four checklist items are verified.
+2. Update #29/#32 with current evidence, then stop per the user's instruction. Do not start #8 or other issues; Stage 2 remains parked and Stage 3 excluded.
 
 ## Blockers / needs from others
 
-- #29: CM now continues #1 after MN's session limit (handover on #1); streams C/D preserve/map the optional anchors. Do not resume core edits without that handover.
-- #32: no paid-run authorization in this session; actual voice results remain unmeasured. CM may supply reusable P1 evidence.
-- #7: requested an occurrence-count jargon helper from CM; existing distinct-hit helper is reused with explicit labels meanwhile. Real-engine, live-model and Fareez comparisons are not yet evidence.
+- #53 actor prompt: CM asked to wait until #49 spotlighting/canary changes are on main. Monitor/probe work can proceed now.
+- #53 log-only integration: existing brainGuard note validation treats every monitor event except out_of_role as a violation; CM/MN release requested on #1 for a minimal event-prefix predicate + regression. No core edit before ack.
+- #53 brain prompt: LM owns the file and must release the one-line touchpoint/focused test; request posted on #15. Probe additions will also require its known angina line-count assertion to move from 48 to 51.
+- #29: previous dependencies resolved. Real engine wiring is on main and CM closed medical review #9; 19 free replay/anchor tests passed on `92bc9ce`. Case metadata still says `unreviewed`; closure/bookkeeping is pending, not a missing engine implementation. No extra #29 implementation is started in this #53-only session.
+- #32: endpoint floor is implemented. CM's approved Frank/default-detector pilot (BUDGET +$0.15, four pause/interruption controls + ten STT lines) has no posted results yet; the remaining persona/detector matrix is still open. This session has no paid-run approval and will reuse CM's findings rather than duplicate the run.
+- #7: offline benchmark checkpoint is on main (PR #50); remaining Stage-2 metrics/evidence stay parked under D-CM34/35.
+
+## Completed checkpoints
+
+- #53 preflight is free; no paid calls or secrets. Existing #20/#39 are cleanly closed. #29 data/renderers (PR #42) and isolated 22-context regression (PR #51) are on main; #32 floor/probe plan (PR #41) is on main.
+- Local source data, full benchmark report/plotter and the template transcript remain ignored and preserved. The committed baseline is descriptive fake/template fixture evidence.
 
 ## Notes for teammates
 

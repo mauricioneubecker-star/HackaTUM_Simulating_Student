@@ -16,6 +16,7 @@ import type {
 import { collectText, loadRepoCase } from "@vip/shared/testing/contract";
 import { defaultDeps } from "../../src/engine/deps.js";
 import { RuleAnalyzerError } from "../../src/engine/director.js";
+import { createRealEngine } from "../../src/engine/engine.js";
 import { createEngineFactory, type EngineDepsOverrides } from "../../src/engine/factory.js";
 import { stubBrainGuard, TemplateSpeaker } from "../../src/engine/stubs.js";
 import type { BrainGuardFactory } from "../../src/engine/types.js";
@@ -198,7 +199,14 @@ describe("brain path (director: llm)", () => {
   });
 
   it("director: llm without a brain falls back visibly (brain_error:no_brain)", async () => {
-    const e = await opened({});
+    // defaultDeps() wires createBrain, so the factory cannot drop it; build the engine without a brain directly.
+    const { brain: _brain, ...noBrain } = defaultDeps();
+    const e = createRealEngine(
+      { ...noBrain, ...fakeDirectorDeps, brainGuard: passGuard },
+      { caseFile: CASE, personaId: "P-downplayer", llm: { stream: async function* () {} }, config: LLM_CONFIG, sessionId: "b" },
+    );
+    const o = await e.open();
+    e.commit(o.replyId, { heardText: await collectText(o), interrupted: false });
     const { result } = await ask(e, "Do you smoke?");
     expect(result.events).toEqual(["brain_fallback", "brain_error:no_brain"]);
     expect(result.director).toEqual({ source: "fallback" });

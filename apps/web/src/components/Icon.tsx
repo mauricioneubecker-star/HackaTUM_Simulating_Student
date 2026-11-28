@@ -9,6 +9,14 @@ const PATHS = {
   restart: "M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4",
   arrow: "M5 12h14M13 6l6 6-6 6",
   check: "M5 12.5l4.5 4.5L19 7.5",
+  mic: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4M9 21h6",
+  micOff: "M3 3l18 18M15 10V6a3 3 0 0 0-5.7-1.3M9 9v2a3 3 0 0 0 4.6 2.5M18 11a6 6 0 0 1-1 3.3M6 11a6 6 0 0 0 9.4 4.9M12 17v4M9 21h6",
+  keyboard: "M3 7h18v10H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10",
+  /* agent states: each one its own shape, so they read without colour */
+  joining: "M7 3h10M7 21h10M8 3c0 4 8 5 8 9s-8 5-8 9M16 3c0 4-8 5-8 9s8 5 8 9",
+  listening: "M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-5.5 1.6M10 9.5a2 2 0 0 1 4 0",
+  thinking: "M6 12h.01M12 12h.01M18 12h.01",
+  speaking: "M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4",
 } as const;
 
 export type IconName = keyof typeof PATHS;

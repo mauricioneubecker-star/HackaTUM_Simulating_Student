@@ -1,12 +1,15 @@
 /** End screen: the full transcript and "New session". */
-import type { TranscriptLine } from "../state/session.js";
+import type { TranscriptLine, TurnDebugEvent } from "../state/session.js";
 import { Icon } from "./Icon.js";
 import { Transcript } from "./Transcript.js";
+import { UntruthBadges } from "./UntruthBadges.js";
 
 export interface EndScreenProps {
   lines: TranscriptLine[];
   patientName: string;
   onNew(): void;
+  /** Tutor mode only: the session's `turn_debug` events (empty in student mode). */
+  debugEvents?: readonly TurnDebugEvent[];
 }
 
 /**
@@ -14,7 +17,7 @@ export interface EndScreenProps {
  * @param props See EndScreenProps.
  * @returns The panel.
  */
-export function EndScreen({ lines, patientName, onNew }: EndScreenProps) {
+export function EndScreen({ lines, patientName, onNew, debugEvents = [] }: EndScreenProps) {
   return (
     <section className="panel end-screen" aria-labelledby="end-title">
       <header className="end-screen__head">
@@ -29,6 +32,7 @@ export function EndScreen({ lines, patientName, onNew }: EndScreenProps) {
           New session
         </button>
       </header>
+      <UntruthBadges events={debugEvents} />
       <div className="end-screen__transcript">
         <Transcript lines={lines} patientName={patientName} />
       </div>

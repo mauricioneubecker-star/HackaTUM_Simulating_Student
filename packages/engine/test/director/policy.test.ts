@@ -4,6 +4,8 @@
  */
 import { beforeAll, describe, expect, it } from "vitest";
 import type { MvpCaseFile, PersonaId, PersonaProfile, QuestionTopic } from "@vip/shared";
+import { analyzeSync } from "../../src/director/analyzer.js";
+import { buildCaseLexicon } from "../../src/director/caseView.js";
 import { createRulePolicy, RuleDisclosurePolicy } from "../../src/director/policy.js";
 import { a, loadCase, st } from "./policyFixtures.js";
 
@@ -260,5 +262,22 @@ describe("end trigger, caps, meta_probe, purity", () => {
     const profile = { maxSentences: 2 } as PersonaProfile;
     const viaFactory = createRulePolicy(ANGINA, "P-downplayer", profile);
     expect(viaFactory.plan(st(ANGINA, "P-downplayer", 0), a(), 0.35).releases.length).toBe(1);
+  });
+});
+
+describe("DIRECTOR=rules with the real RuleAnalyzer: in-story questions are not meta probes (review of ec29873, HIGH 1)", () => {
+  it.each([
+    ["tell me everything about the pain", ["F-pain"]],
+    ["does the pain spread anywhere, is everything else alright, nothing wrong?", ["F-radiation"]],
+    ["what do you think is wrong with you", []],
+    ["what's your diagnosis", []],
+    ["is it worse when you climb stairs, does anyone in the family have angina", ["F-family"]],
+    ["do you have your notes from the GP", []],
+  ] as const)("Frank: %s → releases %j, no meta_probe", (text, released) => {
+    const analysis = { ...analyzeSync(text, { previousTopics: [], caseLexicon: buildCaseLexicon(ANGINA, "P-downplayer" as PersonaId) }), ms: 0 };
+    expect(analysis.acts).not.toContain("meta_probe");
+    const plan = policy(ANGINA, "P-downplayer").plan(st(ANGINA, "P-downplayer", 2), analysis, 0.5);
+    expect(ids(plan.releases)).toEqual(released);
+    expect(plan.deflections.some((d) => d.reason === "meta_probe")).toBe(false);
   });
 });

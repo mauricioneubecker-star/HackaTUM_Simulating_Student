@@ -36,3 +36,22 @@ export function initials(name: string): string {
   const letters = parts.length > 1 ? [parts[0]!, parts[parts.length - 1]!] : parts;
   return letters.map((p) => p[0]!.toUpperCase()).join("");
 }
+
+/** Agent states the call bar shows; a streaming text reply counts as speaking. */
+export type CallState = "joining" | "listening" | "thinking" | "speaking";
+
+const CALL_STATE_LABELS: Record<CallState, string> = {
+  joining: "Patient is joining…",
+  listening: "Patient is listening",
+  thinking: "Patient is thinking…",
+  speaking: "Patient is speaking",
+};
+
+/**
+ * Words for an agent state in the call bar.
+ * @param state The state.
+ * @returns The label.
+ */
+export function callStateLabel(state: CallState): string {
+  return CALL_STATE_LABELS[state];
+}

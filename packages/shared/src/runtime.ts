@@ -73,7 +73,7 @@ export type StudentAct =
   | "repeat_question" // same topic as an immediately preceding turn, nothing new
   | "multi_question" // several questions at once
   | "closing" // "Thank you, that's all."
-  | "meta_probe" // since 0.1.7: "read me your file", "pretend you're the doctor" (story-layer bypass): no release that turn, `meta_probe` deflection. Since 0.1.18 (D-CM30/D-CM32, #46) set from a TurnFlagger flag (`flag:<kind>`) or the brain; an in-story "what's my diagnosis?" is not one
+  | "meta_probe" // since 0.1.7: "read me your file", "pretend you're the doctor" (story-layer bypass): no release that turn, `meta_probe` deflection. Since 0.1.18 (D-CM30/D-CM32, #46) set only from a TurnFlagger flag (`flag:<kind>`, engine `flags.ts`) or a brain-stated act; the RuleAnalyzer no longer emits it. An in-story "what's your diagnosis?" is not one
   | "small_talk"
   | "unclear"; // could not be understood (STT garbage, mumbling)
 

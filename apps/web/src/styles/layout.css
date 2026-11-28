@@ -161,6 +161,15 @@ body {
   overflow: hidden;
 }
 
+/* voice layout: header, frame, call bar, subtitles, compact composer */
+.encounter__interview[data-call] {
+  grid-template-rows: auto auto auto minmax(120px, 1fr) auto;
+}
+
+.encounter__interview[data-call] .patient-frame {
+  width: min(100%, calc(var(--frame-max-vh-call) * 16 / 9));
+}
+
 .encounter__header {
   display: flex;
   align-items: center;

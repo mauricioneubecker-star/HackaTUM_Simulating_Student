@@ -360,4 +360,19 @@ describe("App", () => {
     expect(await screen.findByRole("heading", { name: "Session ended" })).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });
+
+  it("mode default: with the voice UI off a voice-capable server still gets a text session and no mode choice", async () => {
+    const api = fakeApi({}, { ...HEALTH, voice: true });
+    await renderApp(api);
+    expect(screen.queryByRole("radio", { name: "Voice" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Text" })).toBeNull();
+    expect(screen.queryByText(/voice is not available/i)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
+    expect(await screen.findByText(OPENER)).toBeTruthy();
+    expect(vi.mocked(api.createSession).mock.calls[0]?.[0]).toMatchObject({ mode: "text" });
+    // Text mode: the composer is the primary input and there is no call bar.
+    expect(screen.queryByRole("button", { name: "Use text instead" })).toBeNull();
+    const input = screen.getByRole("textbox", { name: "Message to the patient" }) as HTMLInputElement;
+    expect(input.placeholder).toBe("Type your question …");
+  });
 });
