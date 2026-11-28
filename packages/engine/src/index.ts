@@ -15,5 +15,12 @@ export { createTurnLogger } from "./log/turnLogger.js";
 // T-CM6 S1.0: Encounter layer.
 export { createEncounter, buildTurnLogLine } from "./encounter/index.js";
 
-// ── T-CM3 (#2): createOpenAiLlmClient, FakeLlmClient, ReplayLlmClient ──
+// ── T-CM3 (#2) ──
+export { personaDeps } from "./persona/deps.js";
+export { personaFactory } from "./persona/index.js";
+export { createAffectModel, voiceStyler } from "./affect/index.js";
+export { createMarkupParser } from "./speaker/markupParser.js";
+export { createLlmSpeaker } from "./speaker/llmSpeaker.js";
+export { renderSpeakerPrompt } from "./speaker/renderSpeakerPrompt.js";
+export { createOpenAiLlmClient, FakeLlmClient, createReplayLlmClient, createLlmClientFor, modelParams } from "./llm/index.js";
 // ── T-CM11 (#15): createBrain ──
