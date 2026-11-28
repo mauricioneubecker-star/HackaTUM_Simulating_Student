@@ -1,0 +1,553 @@
+/**
+ * The real PatientEngine (T-CM2 S1.4a / S1.4d / S1.5b; brief §4.4, CONTRACTS §5).
+ *
+ * open / respond: Director step (rules, or brain + guard with rule fallback) → SpeakerContext (released wording
+ * only) → Speaker → MarkupParser → clean deltas; or, with `externalSpeaker`, `speakerPrompt` and no text.
+ * commit: advances stages only for what was heard (markers for our Speaker, heard-text matching for an external
+ * one); unheard releases stay releasable. Single writer of SessionState; calls are sequential.
+ */
+import { randomUUID } from "node:crypto";
+import {
+  DEFAULT_BRAIN_TIMEOUT_MS,
+  DEFAULT_SPEAKER_MODE,
+  type AffectModel,
+  type CommitResult,
+  type DisclosurePolicy,
+  type EngineConfig,
+  type FactId,
+  type FactStage,
+  type IceId,
+  type LlmClient,
+  type MvpCaseFile,
+  type MvpFact,
+  type MvpPersona,
+  type ParsedSentence,
+  type PatientEngine,
+  type PatientReply,
+  type PersonaId,
+  type PersonaProfile,
+  type QuestionTopic,
+  type SessionSnapshot,
+  type SessionState,
+  type Speaker,
+  type SpeakerContext,
+  type SpokenReport,
+  type TurnAnalysis,
+  type TurnAnalyzer,
+  type TurnPlan,
+} from "@vip/shared";
+import { buildCaseLexicon, effectiveFacts, getPersona } from "../director/caseView.js";
+import { buildActorMonitorView, checkActorText, type ActorMonitorView } from "../speaker/actorMonitor.js";
+import { DEFAULT_HISTORY_TURNS } from "./config.js";
+import { buildSpeakerContext, plainSpeakerPrompt } from "./context.js";
+import { runDirector, type DirectorParts, type DirectorResult } from "./director.js";
+import { resolveMarked, resolveUnmarked, type HeardResolution } from "./heard.js";
+import { emptyReply, startReply, type ReplyBase, type ReplyRun } from "./replyStream.js";
+import { addressedFactIds, createSessionState, toSnapshot } from "./session.js";
+import type { AddressAwarePolicy, BrainGuard, EngineInternalDeps } from "./types.js";
+
+/** A reply that waits for its commit. */
+interface Pending {
+  plan: TurnPlan;
+  run: ReplyRun;
+  external: boolean;
+  /** Reply-owned abort (linked to the caller's signal); aborted on commit / autocommit so a late Speaker stops. */
+  abort: AbortController;
+  /** Removes the abort listener from the caller's signal (a long-lived signal must not collect one per turn). */
+  unlink: () => void;
+}
+
+/**
+ * Thrown when `open()` / `respond()` is called while another `open()` / `respond()` is still running (before its
+ * reply was returned): overlapping turns would break the transaction's rollback. CONTRACTS §5: calls are sequential.
+ */
+export class EngineBusyError extends Error {
+  readonly code = "engine_busy";
+
+  /**
+   * @param method The method that was called while busy.
+   */
+  constructor(method: "open" | "respond") {
+    super(
+      `PatientEngine.${method}() called while another open()/respond() is still running; ` +
+        "await the previous call first (CONTRACTS §5: calls are sequential)",
+    );
+    this.name = "EngineBusyError";
+  }
+}
+
+/** Everything `create()` resolved for one session. */
+export interface EngineParts {
+  caseFile: MvpCaseFile;
+  personaId: PersonaId;
+  sessionId: string;
+  config: EngineConfig;
+  llm: LlmClient;
+  deps: EngineInternalDeps;
+  analyzer: TurnAnalyzer;
+  policy: DisclosurePolicy;
+  profile: PersonaProfile;
+  affect: AffectModel;
+  speaker: Speaker;
+  brain?: DirectorParts["brain"];
+}
+
+/**
+ * @param policy Disclosure policy.
+ * @returns True if it exposes `addressedFacts` (RuleDisclosurePolicy does).
+ */
+function isAddressAware(policy: DisclosurePolicy): policy is DisclosurePolicy & AddressAwarePolicy {
+  return typeof (policy as Partial<AddressAwarePolicy>).addressedFacts === "function";
+}
+
+/**
+ * Finish a pending reply's run: abort its Speaker and drop the listener on the caller's signal.
+ * @param p The pending reply (already removed from the map).
+ * @returns Nothing.
+ */
+function release(p: Pending): void {
+  p.abort.abort();
+  p.unlink();
+}
+
+/**
+ * `resolveMarked` for a reply's run; if the markup parser throws on `sentences()`, the reply counts as heard-nothing
+ * (every release unheard and releasable again), so commit() / autocommit never throw out of respond() outside its
+ * transaction. The stream's `done` already reports `speaker_error` when the parser failed during the stream.
+ * @param plan The turn's plan.
+ * @param run The reply's run.
+ * @param spoken Heard text and interruption flag.
+ * @returns Heard facts / ICE and events.
+ */
+function resolveMarkedSafely(plan: TurnPlan, run: ReplyRun, spoken: SpokenReport): HeardResolution {
+  let sentences: ParsedSentence[];
+  try {
+    sentences = run.sentences();
+  } catch {
+    return { facts: new Set(), ice: new Set(), events: [] };
+  }
+  return resolveMarked(plan, sentences, spoken, run.completed());
+}
+
+/** One encounter with one persona. */
+export class RealPatientEngine implements PatientEngine {
+  readonly sessionId: string;
+  readonly profile: PersonaProfile;
+  private readonly persona: MvpPersona;
+  private readonly facts: MvpFact[];
+  private readonly factMap: Map<FactId, MvpFact>;
+  private readonly caseLexicon: Partial<Record<QuestionTopic, string[]>>;
+  private readonly state: SessionState;
+  private readonly pending = new Map<string, Pending>();
+  private previousTopics: QuestionTopic[] = [];
+  /** True while open()/respond() runs (until its reply is returned or rolled back); see EngineBusyError. */
+  private busy = false;
+  private readonly historyTurns: number;
+  private readonly monitor: ActorMonitorView;
+
+  /** @param parts Case, persona, config and the resolved per-session parts. */
+  constructor(private readonly parts: EngineParts) {
+    this.sessionId = parts.sessionId;
+    this.profile = parts.profile;
+    this.persona = getPersona(parts.caseFile, parts.personaId);
+    this.facts = effectiveFacts(parts.caseFile, parts.personaId);
+    this.factMap = new Map(this.facts.map((f) => [f.id, f]));
+    this.caseLexicon = buildCaseLexicon(parts.caseFile, parts.personaId);
+    this.historyTurns = parts.config.historyTurns ?? DEFAULT_HISTORY_TURNS;
+    this.monitor = buildActorMonitorView(parts.caseFile, parts.personaId);
+    this.state = createSessionState({
+      sessionId: parts.sessionId,
+      caseId: parts.caseFile.caseId,
+      persona: this.persona,
+      facts: this.facts,
+      profile: parts.profile,
+    });
+  }
+
+  /** @returns Case id. */
+  get caseId(): string {
+    return this.parts.caseFile.caseId;
+  }
+
+  /** @returns Persona id. */
+  get personaId(): PersonaId {
+    return this.persona.id;
+  }
+
+  /**
+   * Turn 0: opener + spontaneous facts / ICE via the policy (no analyzer, no brain).
+   * @param signal Aborts the Speaker.
+   * @returns The opener in flight.
+   */
+  async open(signal?: AbortSignal): Promise<PatientReply> {
+    const { deps, policy, affect } = this.parts;
+    const now = deps.now;
+    const t0 = now();
+    if (this.busy) throw new EngineBusyError("open");
+    return this.transaction(() => {
+      const analysis: TurnAnalysis = { topics: [], acts: [], source: "rules", ms: 0 };
+      const planned = policy.plan(this.state, analysis, this.state.rapport);
+      const after = affect.onReleases(
+        { rapport: this.state.rapport, affect: this.state.affect },
+        planned.releases,
+        planned.iceReleases,
+      );
+      const plan: TurnPlan = { ...planned, rapport: after.rapport, affect: after.affect };
+      const tPlan = now() - t0;
+      this.applyAffect(plan, analysis);
+      return this.reply(plan, undefined, signal, t0, {
+        analyzeMs: 0,
+        planMs: tPlan,
+        brainMs: 0,
+        guardMs: tPlan,
+        marks: { brainEnd: 0, guardEnd: tPlan },
+        events: [],
+      });
+    });
+  }
+
+  /**
+   * One student turn (brief §4.4).
+   * @param studentText Final transcript or typed text.
+   * @param opts signal aborts the brain and the Speaker; studentInterrupted feeds the affect model.
+   * @returns The reply in flight.
+   */
+  async respond(
+    studentText: string,
+    opts: { signal?: AbortSignal; studentInterrupted?: boolean } = {},
+  ): Promise<PatientReply> {
+    const now = this.parts.deps.now;
+    const t0 = now();
+    if (this.busy) throw new EngineBusyError("respond");
+    this.busy = true; // from here: the transaction clears it once the reply is returned or rolled back
+    let events: string[];
+    try {
+      events = this.autocommit();
+    } catch (err) {
+      this.busy = false;
+      throw err;
+    }
+    return this.transaction(async () => {
+      this.state.turn += 1;
+      const turn = this.state.turn;
+      const lastPatient = [...this.state.history].reverse().find((t) => t.role === "patient");
+      this.state.history.push({ role: "student", text: studentText, turn });
+      const result: DirectorResult = await this.runDirectorFor(studentText, lastPatient?.text, opts, t0);
+      const { plan } = result;
+      this.recordAddressed(plan.analysis, turn);
+      this.previousTopics = [...plan.analysis.topics];
+      this.applyAffect(plan, plan.analysis);
+      return this.reply(plan, studentText, opts.signal, t0, {
+        ...result.timings,
+        events: [...events, ...result.events],
+        ...(result.director ? { director: result.director } : {}),
+      }, result.direction);
+    });
+  }
+
+  /**
+   * Run one turn's state changes all-or-nothing: if anything throws before the reply is registered (Director,
+   * context, parser, TTS instructions, speaker prompt), state, `previousTopics` and the pending map are restored,
+   * so a retry neither skips a turn nor autocommits a reply the student never got. Marks the engine busy until the
+   * reply is returned or rolled back (re-entrant calls throw EngineBusyError).
+   * @param body The turn; mutates the state and ends by calling `reply()`.
+   * @returns The body's reply.
+   */
+  private async transaction(body: () => PatientReply | Promise<PatientReply>): Promise<PatientReply> {
+    this.busy = true;
+    const backup = structuredClone(this.state);
+    const topics = [...this.previousTopics];
+    const pendingBefore = new Set(this.pending.keys());
+    try {
+      return await body();
+    } catch (err) {
+      Object.assign(this.state, backup);
+      this.previousTopics = topics;
+      for (const [id, p] of [...this.pending]) {
+        if (pendingBefore.has(id)) continue;
+        this.pending.delete(id);
+        release(p);
+      }
+      throw err;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /**
+   * Run the Director step for the current turn.
+   * @param studentText Student utterance.
+   * @param lastPatientText Last patient line as heard, if any.
+   * @param opts Signal and studentInterrupted.
+   * @param t0 `now()` when respond() was called.
+   * @returns The Director's result.
+   */
+  private runDirectorFor(
+    studentText: string,
+    lastPatientText: string | undefined,
+    opts: { signal?: AbortSignal; studentInterrupted?: boolean },
+    t0: number,
+  ): Promise<DirectorResult> {
+    return runDirector(this.directorParts(), {
+      state: this.state,
+      utterance: studentText,
+      analyzerContext: {
+        previousTopics: [...this.previousTopics],
+        caseLexicon: this.caseLexicon,
+        ...(lastPatientText !== undefined ? { lastPatientText } : {}),
+      },
+      caseFile: this.parts.caseFile,
+      personaId: this.persona.id,
+      studentInterrupted: opts.studentInterrupted ?? false,
+      historyTurns: this.historyTurns,
+      ...(opts.signal ? { signal: opts.signal } : {}),
+      t0,
+    });
+  }
+
+  /**
+   * Report what was heard (brief §4.4 commit; CONTRACTS §5 0.1.3 for the external speaker).
+   * @param replyId Reply to commit.
+   * @param spoken Heard text and interruption flag.
+   * @returns Revealed / unheard items and commit events; an empty result for unknown ids.
+   */
+  commit(replyId: string, spoken: SpokenReport): CommitResult {
+    const p = this.pending.get(replyId);
+    if (!p) return { revealed: [], iceRevealed: [], unheard: [] };
+    this.pending.delete(replyId);
+    release(p); // a Speaker still streaming stops here; completed() stays false for it
+    const { plan } = p;
+    const released = new Set<string>(plan.releases.map((r) => r.id));
+    const heard = p.external
+      ? resolveUnmarked(
+          plan,
+          spoken,
+          this.factMap,
+          this.persona.ice,
+          this.facts.filter((f) => this.state.facts[f.id]?.stage === "hidden" && !released.has(f.id)),
+        )
+      : resolveMarkedSafely(plan, p.run, spoken);
+    const result: CommitResult = { revealed: [], iceRevealed: [], unheard: [] };
+    for (const r of plan.releases) {
+      if (!heard.facts.has(r.id)) {
+        result.unheard.push(r.id);
+        continue;
+      }
+      const prev = this.state.facts[r.id] ?? { stage: "hidden", addressedTurns: [] };
+      const fact = this.factMap.get(r.id);
+      const contradiction = fact?.untruth?.kind === "contradiction" && r.toStage === "untruth";
+      this.state.facts[r.id] = {
+        ...prev,
+        stage: r.toStage,
+        spokenAtTurn: plan.turn,
+        ...(contradiction ? { contradictionIndex: 0 } : {}),
+      };
+      result.revealed.push({ id: r.id, stage: r.toStage });
+    }
+    for (const r of plan.iceReleases) {
+      if (!heard.ice.has(r.id)) {
+        result.unheard.push(r.id);
+        continue;
+      }
+      this.state.ice[r.id] = { released: true, spokenAtTurn: plan.turn };
+      result.iceRevealed.push(r.id as IceId);
+    }
+    const text = spoken.interrupted || spoken.heardText ? spoken.heardText : p.run.clean();
+    this.state.history.push({
+      role: "patient",
+      text,
+      turn: plan.turn,
+      ...(spoken.interrupted ? { interrupted: true } : {}),
+    });
+    if (plan.end) this.state.ended = true;
+    // T-CM22 actor-text monitor on what was heard, against the stages after this commit; both sources may emit
+    // `leak_suspect:<id>`, so the merged list is deduplicated (CONTRACTS §3 0.2.7).
+    const stages: Record<string, FactStage> = {};
+    for (const [id, fs] of Object.entries(this.state.facts)) stages[id] = fs.stage;
+    const events = [...new Set([...heard.events, ...checkActorText(text, this.monitor, { released: stages })])];
+    return events.length ? { ...result, events } : result;
+  }
+
+  /** @returns Read-only copy of the state. */
+  snapshot(): SessionSnapshot {
+    return toSnapshot(this.state);
+  }
+
+  /**
+   * Commit every uncommitted reply as fully heard (CONTRACTS §5 single-writer rule): what was generated so far counts
+   * as heard; a Speaker still streaming is aborted, and releases it never produced stay releasable.
+   * @returns `["autocommit"]` if something was committed, else `[]`.
+   */
+  private autocommit(): string[] {
+    if (this.pending.size === 0) return [];
+    for (const [id, p] of [...this.pending]) this.commit(id, { heardText: p.run.clean(), interrupted: false });
+    return ["autocommit"];
+  }
+
+  /**
+   * Record this turn in `addressedTurns` of every addressed fact (after the plan: the policy sees earlier turns only).
+   * @param analysis The turn's (guarded) analysis.
+   * @param turn The turn.
+   * @returns Nothing.
+   */
+  private recordAddressed(analysis: TurnAnalysis, turn: number): void {
+    const { policy } = this.parts;
+    const ids = isAddressAware(policy) ? policy.addressedFacts(analysis) : addressedFactIds(this.facts, analysis);
+    for (const id of ids) {
+      const fs = this.state.facts[id];
+      if (fs && !fs.addressedTurns.includes(turn)) fs.addressedTurns.push(turn);
+    }
+  }
+
+  /**
+   * Write the turn's final rapport and affect into the state.
+   * @param plan Plan with rapport/affect after both affect steps.
+   * @param analysis The turn's analysis.
+   * @returns Nothing.
+   */
+  private applyAffect(plan: TurnPlan, analysis: TurnAnalysis): void {
+    this.state.rapport = plan.rapport;
+    this.state.affect = { ...plan.affect };
+    // TODO(#31, stream A): when `SessionState.gateRapport?` lands, update it here from rule-detected acts only:
+    // +0.1 for `empathy_statement` / `reassurance` in `analysis.acts` (once per turn, clamped to [0, 1]); the brain's
+    // appraisal never moves it. Gates then read `gateRapport` (CM's #31 approach in `isReleaseAllowed`).
+    void analysis;
+  }
+
+  /**
+   * The Director's parts for this session.
+   * @returns Analyzer, policy, affect, brain (llm mode) and clock.
+   */
+  private directorParts(): DirectorParts {
+    const { analyzer, policy, affect, brain, config, deps } = this.parts;
+    const llmMode = config.director === "llm";
+    return {
+      analyzer,
+      policy,
+      affect,
+      ...(llmMode && brain ? { brain } : {}),
+      ...(llmMode && !brain ? { brainMissing: true } : {}),
+      now: deps.now,
+    };
+  }
+
+  /**
+   * Build the SpeakerContext, start the Speaker (or render the external prompt), register the pending reply.
+   * @param plan The turn's plan.
+   * @param studentUtterance Student text (undefined on the opener).
+   * @param signal Abort signal of the turn.
+   * @param t0 `now()` when open()/respond() was called.
+   * @param base Timings, events and director block so far.
+   * @param direction Guarded stage direction, if any.
+   * @returns The reply in flight.
+   */
+  private reply(
+    plan: TurnPlan,
+    studentUtterance: string | undefined,
+    signal: AbortSignal | undefined,
+    t0: number,
+    base: ReplyBase,
+    direction?: SpeakerContext["direction"],
+  ): PatientReply {
+    const { deps, profile, config } = this.parts;
+    const ctx = buildSpeakerContext({
+      persona: this.persona,
+      profile,
+      facts: this.factMap,
+      negatives: this.parts.caseFile.medical.pertinentNegatives,
+      state: this.state,
+      plan,
+      ...(studentUtterance !== undefined ? { studentUtterance } : {}),
+      historyTurns: this.historyTurns,
+      ...(direction ? { direction } : {}),
+    });
+    const replyId = `${this.sessionId}-r${plan.turn}`;
+    const external = config.externalSpeaker === true;
+    // Everything that can throw comes before the Speaker starts and before the reply is registered.
+    const tts = {
+      voice: profile.voice.ttsVoice,
+      instructions: deps.voiceStyler.instructions(profile.voice, plan.affect),
+      speed: profile.voice.speed,
+    };
+    const speakerPrompt = external ? (deps.renderSpeakerPrompt ?? plainSpeakerPrompt)(ctx) : undefined;
+    const parser = external ? undefined : deps.markupParser(profile.voice.allowedTags);
+    const abort = new AbortController();
+    /** Forward the caller's abort to the reply. */
+    const onAbort = (): void => abort.abort(signal?.reason);
+    if (signal?.aborted) abort.abort(signal.reason);
+    else signal?.addEventListener("abort", onAbort, { once: true });
+    const unlink = (): void => signal?.removeEventListener("abort", onAbort);
+    const run = parser
+      ? startReply({ speaker: this.parts.speaker, ctx, parser, signal: abort.signal, now: deps.now, t0, base })
+      : emptyReply({ now: deps.now, t0, base });
+    this.pending.set(replyId, { plan, run, external, abort, unlink });
+    return {
+      replyId,
+      turn: plan.turn,
+      plan,
+      tts,
+      text: run.text,
+      ...(speakerPrompt !== undefined ? { speakerPrompt } : {}),
+      done: run.done,
+    };
+  }
+}
+
+/**
+ * Resolve the per-session parts and build an engine. Stub errors ("not implemented (T-CM2 …)") win over any other
+ * error, so callers that probe `create()` to detect missing parts (test skip guards) keep working until every stub
+ * is replaced.
+ * @param deps Resolved dependency bundle.
+ * @param opts Case, persona, LLM client, config, session id.
+ * @returns The engine.
+ */
+export function createRealEngine(
+  deps: EngineInternalDeps,
+  opts: { caseFile: MvpCaseFile; personaId: PersonaId; llm: LlmClient; config: EngineConfig; sessionId?: string },
+): RealPatientEngine {
+  const errors: unknown[] = [];
+  /**
+   * Run a build step; remember its error instead of throwing.
+   * @param build Step.
+   * @returns Its value, or undefined after an error.
+   */
+  const attempt = <T>(build: () => T): T | undefined => {
+    try {
+      return build();
+    } catch (err) {
+      errors.push(err);
+      return undefined;
+    }
+  };
+  const analyzer = attempt(() => deps.analyzer(opts.caseFile, opts.config, opts.llm));
+  const profile = attempt(() => deps.personaFactory.build(opts.caseFile, opts.personaId));
+  const policy = attempt(() => deps.policy(opts.caseFile, opts.personaId, profile as PersonaProfile));
+  if (errors.length) {
+    throw errors.find((e) => e instanceof Error && /^not implemented \(T-CM2 /.test(e.message)) ?? errors[0];
+  }
+  const p = profile as PersonaProfile;
+  const config = opts.config;
+  let brain: DirectorParts["brain"];
+  if (config.director === "llm" && deps.brain) {
+    const guard: BrainGuard = deps.brainGuard(opts.caseFile, opts.personaId, p);
+    brain = {
+      director: deps.brain(opts.caseFile, config, opts.llm),
+      guard,
+      timeoutMs: config.brainTimeoutMs ?? DEFAULT_BRAIN_TIMEOUT_MS,
+    };
+  }
+  return new RealPatientEngine({
+    caseFile: opts.caseFile,
+    personaId: opts.personaId,
+    sessionId: opts.sessionId ?? randomUUID(),
+    config,
+    llm: opts.llm,
+    deps,
+    analyzer: analyzer as TurnAnalyzer,
+    policy: policy as DisclosurePolicy,
+    profile: p,
+    affect: deps.affectModel(p),
+    speaker: deps.speakers[config.speaker ?? DEFAULT_SPEAKER_MODE](opts.llm, config),
+    ...(brain ? { brain } : {}),
+  });
+}
