@@ -4,7 +4,7 @@ import type { AffectModel, AffectState, PersonaId, Speaker, SpeakerContext } fro
 import { brainAffectWords } from "../../src/brain/prompt.js";
 import { TemplateSpeaker } from "../../src/engine/stubs.js";
 import { collectText, loadRepoCase } from "@vip/shared/testing/contract";
-import { expressCue, positiveCue, POSITIVE_CUE_INTENSITY } from "../../src/affect/expression.js";
+import { atEase, expressCue, positiveCue, POSITIVE_CUE_INTENSITY } from "../../src/affect/expression.js";
 import { defaultDeps } from "../../src/engine/deps.js";
 import { createEngineFactory } from "../../src/engine/factory.js";
 import { NOOP_LLM_CLIENT } from "../../src/engine/llmClient.js";
@@ -47,6 +47,34 @@ describe("expressCue", () => {
   });
   it("returns the same object when no rule matches", () => {
     expect(expressCue(calm, { acts: ["closed_question"], rapport: 0.5 })).toBe(calm);
+  });});
+
+describe("#157 (D-MN6): a cue at the persona's normal, not only below 0.3", () => {
+  // Frank-like stoic baseline: anxiety 0.35 → label concerned from the first turn.
+  const base = { anxiety: 0.35, irritation: 0.1, sadness: 0.1, pain: 0, embarrassment: 0.05 };
+  const atNormal: AffectState = { ...base, label: "concerned", intensity: 0.35 };
+  const ctx = { acts: ["reassurance"] as const, rapport: 0.6, baseline: base, previous: base };
+
+  it("at baseline (+ margin) with no rise: reassurance → warm", () => {
+    expect(expressCue(atNormal, { ...ctx, acts: [...ctx.acts] })).toEqual({ ...atNormal, label: "warm", intensity: POSITIVE_CUE_INTENSITY });
+    const slightly = { ...atNormal, anxiety: 0.39 };
+    expect(atEase(slightly, { baseline: base, previous: slightly })).toBe(true);
+  });
+  it("above baseline + margin: the negative label stays", () => {
+    const worried = { ...atNormal, anxiety: 0.45, intensity: 0.45 };
+    expect(expressCue(worried, { ...ctx, acts: [...ctx.acts], previous: worried })).toBe(worried);
+  });
+  it("a dimension that rose this turn blocks the cue, even inside the margin", () => {
+    expect(atEase({ ...atNormal, anxiety: 0.38 }, { baseline: base, previous: { ...base, anxiety: 0.33 } })).toBe(false);
+  });
+  it("pain stays absolute: no positive cue at pain ≥ 0.3, even with a high pain baseline", () => {
+    const sore = { ...base, pain: 0.4 };
+    const a: AffectState = { ...sore, label: "distressed", intensity: 0.4 };
+    expect(atEase(a, { baseline: sore, previous: sore })).toBe(false);
+  });
+  it("without a baseline only neutral allows a cue (old rule for other callers)", () => {
+    expect(atEase(atNormal, {})).toBe(false);
+    expect(atEase(calm, {})).toBe(true);
   });
 });
 
@@ -117,12 +145,13 @@ describe("engine hook (#95): the turn's emitted emotion carries the cue", () => 
     expect(plain.plan.affect.label).toBe("neutral");
   });
 
-  it("the real affect model: a worried patient stays concerned, whatever the student does", async () => {
+  it("the real affect model (#157): a stoic patient at his normal shows the cue; the dimensions stay as they are", async () => {
     const e = engine();
     const opener = await e.open();
     e.commit(opener.replyId, { heardText: await collectText(opener), interrupted: false });
     const r = await turn(e, "So, to summarise, you get chest tightness when you climb stairs.");
-    expect(r.plan.affect.anxiety).toBeGreaterThanOrEqual(0.3);
-    expect(r.plan.affect.label).toBe("concerned");
+    expect(r.plan.affect.anxiety).toBeGreaterThanOrEqual(0.3); // still worried underneath: the brain sees "anxious"
+    expect(r.plan.affect.label).toBe("curious");
+    expect(brainAffectWords(r.plan.affect)).toMatch(/^anxious/);
   });
 });

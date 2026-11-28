@@ -250,7 +250,7 @@ export class RealPatientEngine implements PatientEngine {
       // #135: with the kill switch (`config.orderSpeech === false`) the plan carries no orders, so the patient does
       // not ask back or acknowledge a test that nobody places.
       const directed = this.parts.config.orderSpeech === false ? withoutOrders(result.plan) : result.plan;
-      // #95: a positive / reactive Anam cue when no negative feeling is on (expression.ts); dimensions unchanged.
+      // #95/#157: a positive / reactive Anam cue when the patient is at ease (expression.ts); dimensions unchanged.
       const plan: TurnPlan = {
         ...directed,
         affect: expressCue(directed.affect, {
@@ -258,6 +258,8 @@ export class RealPatientEngine implements PatientEngine {
           intent: result.direction?.intent,
           rapport: directed.rapport,
           style: this.profile.style ?? inferStyle(this.profile.baselineAffect, this.profile.timing.minEndpointingMs),
+          baseline: this.profile.baselineAffect, // #157: a cue may show when the patient is at their normal
+          previous: this.state.affect, // before applyAffect: the affect of the last turn
         }),
       };
       if (speakerOrders(plan)?.some((o) => o.needsRegion)) this.askBackTurn = turn;
