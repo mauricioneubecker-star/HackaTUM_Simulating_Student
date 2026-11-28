@@ -23,6 +23,21 @@ The three design documents: [requirements](requirements.md) · [architecture](ar
 | Live avatar | ⬇️ phase 2 |
 | Fine-tuning, speech-to-speech as main stack, 3D/photoreal avatar now, Consumer Health Vocabulary | ❌ dropped |
 | Behaviour anchors for the actor: 3–4 example phrases per persona + a non-secret inner-monologue line + a 2–3 line persona reminder at the end of every turn's prompt (research 13 R5) | ⏭️ later (improvement vector, recorded 2026-11-28) |
+| Hybrid two-speed Director: fast `HybridAnalyzer` (rules ∥ LLM, 350 ms) + slow-brain `Reflector` (mood, stage direction, lie stance, memory; blind input per research 14 S2-1) | ⏭️ Stage 2 (D-CM15, moved from Stage 1 by D-CM16; T-CM11); Stage 1 = one brain LLM + hard case rules (D-CM16/18) |
+| ElevenLabs TTS adapter (inline tags, streaming, word alignment) behind `TtsAdapter` / `TTS_PROVIDER` | ⏭️ Stage 2 (D-CM13, T-CM9, #13) |
+| Speech-to-speech "Realtime" pipeline A (OpenAI Realtime, gated by the Director) side by side with cascade B | 🔬 experimental Stage-1 track, A/B report decides the demo (D-CM14, T-CM10, #14); earlier "dropped" status for S2S as main stack is superseded by this test (kept) |
+| Need-to-know `BrainCaseView` (brain sees only the facts it needs; research 14 C2) | ❌ rejected for Stage 1 (D-CM17: risks fuzzy mapping of vague questions); Stage-2 option (T-CM11) |
+| `RecordingLlmClient`: refresh the phrase bank `cases/phrases/` from live model output (recording mode) | ⏭️ Stage 2, paid, human's yes (D-CM21) |
+| Research 14–16 Stage-2 items (one line each below) | ⏭️ Stage 2 / measure first (D-CM17) |
+
+### Improvement vectors from research 14–16 (Stage 2 / measure first; D-CM17, 2026-11-28)
+
+One line each; details in the reports. Items already named in the status table above are not repeated.
+
+- **Leak-proofing (research 14, `research/14-leak-proofing-llm-brain.md`):** S2-1 blind `ReflectInput` + enum-only `Reflection`; S2-2 semantic filter as second line on `memory`; S2-3 `not_in_case` deflections drawn like hidden-topic deflections (L10); S2-4 CaMeL-style quarantined analyzer, only if the red-team shows the guards are not enough.
+- **Latency (research 15, `research/15-hot-path-latency.md`):** brain on interim/preflight transcripts with idempotent `llmNode` + LiveKit `preemptiveGeneration`; streaming STT (~0.1 s final) + fast TTS (ElevenLabs Flash, T-CM9) as the only route to the ~1.3 s stretch; late brain result for the next turn; hybrid fast path only if the probe shows brain first-key p50 > 1 s; self-hosted tiny brain model on the H100 only if hosted p50 stays > 0.8 s.
+- **Actor invention / lie persistence (research 16, `research/16-actor-invention-and-lie-persistence.md`):** next-turn repair line after `invention_suspect`; interrupt+truncate on clear `out_of_role` (flag); embedding or local NLI check of heard sentences off the audio path; async small-LLM judge for a teacher dashboard; optional `maintainStance` text and `doNotAdd: string[]` in the case format (CM decides).
+- **D-CM19 case-format cleanups:** see the improvement vector at the end of this file (exists, not duplicated).
 
 ### Improvement vector: behaviour anchors in the actor prompt (later)
 
