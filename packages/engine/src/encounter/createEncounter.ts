@@ -37,7 +37,7 @@ import { buildBodyPoints } from "./bodyPoints.js";
 import { buildCaseDebug } from "./caseDebug.js";
 import { buildTurnLogLine } from "./buildTurnLogLine.js";
 import { assembleTurnLatency, hasCompleteSentence, type StreamTimes } from "./latency.js";
-import { turnGuards } from "./turnGuards.js";
+import { turnDirector, turnGuards } from "./turnGuards.js";
 
 /**
  * Max wait in commit() for the engine's `reply.done` (the transport has finished playback, so the stream normally
@@ -439,6 +439,7 @@ class EncounterImpl implements Encounter {
             iceReleased: plan.iceReleases,
             deflections: plan.deflections,
             ...turnGuards(result, events), // tutor/debug only (#49): flags + blocked releases
+            ...turnDirector(result, events), // tutor/debug only (#49, §2 0.3.9): plan source + merged events
           },
           commit,
           rapport: plan.rapport,

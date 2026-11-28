@@ -183,6 +183,18 @@ export interface TurnDebug {
    * them; absent when nothing was blocked. Tutor/debug only.
    */
   blocked?: TurnBlockedRelease[];
+  /**
+   * Since §2 0.3.9 (#49): who produced this turn's plan, as in `TurnLogLine.director.source` (`llm` = guarded brain
+   * decision, `rules` = rule Director by choice, `fallback` = brain timeout / invalid / missing, event
+   * `brain_fallback`). Tutor/debug only.
+   */
+  source?: "llm" | "rules" | "fallback";
+  /**
+   * Since §2 0.3.9 (#49): the turn's merged log events (reply, commit and transport events, same list as
+   * `TurnLogLine.events`), e.g. `rule_floor:<id>`, `brain_fallback`, `brain_error:<code>`, `stage_coerced:…`,
+   * `canary_leak`, `leak_suspect:<id>`. May name fact ids: tutor/debug only, like the whole `turn_debug`.
+   */
+  events?: string[];
 }
 
 /** Since §2 0.3.6 (#49): one release the brain guard blocked (`TurnDebug.blocked`). */

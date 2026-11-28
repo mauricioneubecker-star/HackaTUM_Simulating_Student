@@ -5,6 +5,7 @@
  */
 import type { ReplyResult, TurnBlockedRelease, TurnDebug } from "@vip/shared";
 import { GUARD_EVENT } from "../director/brainGuard.js";
+import { BRAIN_FALLBACK_EVENT } from "../director/brainCall.js";
 
 /**
  * Parse one `release_blocked:<id>:<rule>` turn-log event (CONTRACTS §3 0.2.4). Ids never contain `:` (the guard
@@ -41,4 +42,23 @@ export function turnGuards(
     ...(flags.length ? { flags } : {}),
     ...(blocked.length ? { blocked } : {}),
   };
+}
+
+/**
+ * Director fields of a `TurnDebug` (CONTRACTS §2 0.3.9, #49): who produced the plan and the turn's merged log
+ * events, for the tutor trail. Called only while debug is on, like {@link turnGuards}; the events may name fact ids,
+ * so they must never reach a student-mode client.
+ * `source`: the turn's `director.source` when the engine set one; else `fallback` when the events carry
+ * `brain_fallback`; else `rules` (the rule Director sets no director block). Absent without a reply result.
+ * @param result The engine's reply result (may be missing when the transport never consumed the stream).
+ * @param events The turn's merged log events (reply, commit and transport events).
+ * @returns `{ source?, events }` to spread into `TurnDebug` (`events` is a copy, possibly empty).
+ */
+export function turnDirector(
+  result: Pick<ReplyResult, "director"> | undefined,
+  events: readonly string[],
+): Pick<TurnDebug, "source" | "events"> {
+  const fallback = events.includes(BRAIN_FALLBACK_EVENT);
+  const source: TurnDebug["source"] = result?.director?.source ?? (fallback ? "fallback" : result ? "rules" : undefined);
+  return { ...(source ? { source } : {}), events: [...events] };
 }

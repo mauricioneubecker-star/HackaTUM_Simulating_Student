@@ -122,6 +122,29 @@ function isTurnDebug(value: Json): boolean {
 }
 
 /**
+ * Drop malformed optional trail fields of a valid `turn_debug` (§2 0.3.9, #49): `debug.source` must be one of
+ * `llm` / `rules` / `fallback` and `debug.events` an array of strings; anything else is removed (the event stays).
+ * @param value A `turn_debug` event that passed {@link isTurnDebug}.
+ * @param warn Warning sink.
+ * @returns The event, with invalid `source` / `events` removed.
+ */
+function cleanTurnDebug(value: Json, warn: WarnFn): VipStateEvent {
+  const debug = { ...(value.debug as Json) };
+  let changed = false;
+  if ("source" in debug && debug.source !== "llm" && debug.source !== "rules" && debug.source !== "fallback") {
+    delete debug.source;
+    changed = true;
+  }
+  if ("events" in debug && !(Array.isArray(debug.events) && debug.events.every((e) => typeof e === "string"))) {
+    delete debug.events;
+    changed = true;
+  }
+  if (!changed) return value as VipStateEvent;
+  warn("invalid_field:turn_debug", value);
+  return { ...value, debug } as unknown as VipStateEvent;
+}
+
+/**
  * Check the shape of a `case_debug` payload (§2 0.3.7): the fields the tutor panel reads.
  * @param value The event's `case`.
  * @returns True if persona is an object and facts / ice / pertinentNegatives are arrays.
@@ -199,7 +222,7 @@ export function toStateEvent(value: unknown, warn: WarnFn = defaultWarn): VipSta
       return { ...value, intensity } as VipStateEvent;
     }
     case "turn_debug":
-      return isTurnDebug(value) ? (value as VipStateEvent) : invalid();
+      return isTurnDebug(value) ? cleanTurnDebug(value, warn) : invalid();
     case "case_debug":
       return isCaseDebug(value.case) ? (value as VipStateEvent) : invalid();
     case "patient_body":
