@@ -34,3 +34,14 @@ saved as JPEG (quality 85) without EXIF or other metadata, with Pillow. Further 
 - **Licence:** CC0 (Creative Commons Zero, Public Domain Dedication)
 - **Changes:** resized from the 1280 x 1818 px Commons rendering (original 1466 x 2082 px) to 721 x 1024 px.
 - **Checked:** no
+
+## ib-0d93.jpg
+
+- **Shows:** X-ray of the right knee, AP view, normal (by the uploader's description: 31-year-old man, normal anatomy
+  and no injuries). Small lead marker "Dx" (right) at the left edge.
+- **Commons title:** File:X-ray of a normal knee by anteroposterior projection.jpg
+- **Source:** https://commons.wikimedia.org/wiki/File:X-ray_of_a_normal_knee_by_anteroposterior_projection.jpg
+- **Author:** Mikael Häggström, M.D.
+- **Licence:** CC0 (Creative Commons Zero, Public Domain Dedication)
+- **Changes:** resized from the original 1067 x 1913 px to 571 x 1024 px.
+- **Checked:** no

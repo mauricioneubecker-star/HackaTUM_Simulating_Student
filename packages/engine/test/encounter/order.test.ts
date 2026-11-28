@@ -193,12 +193,12 @@ describe("Encounter.order", () => {
     it("the line has the result's region, the case's indication and source button", () => {
       const { enc, logger } = setup();
       enc.order("xray", "chest");
-      enc.order("xray", "knee");
+      enc.order("xray", "lumbar_spine"); // no case entry and no normal study in the image bank (#133): not available
       enc.order("ecg");
       enc.order("xray");
       expect(logger.orders.map((o) => [o.method, o.region, o.indication, o.source, o.available])).toEqual([
         ["xray", "chest", "plausible", "button", true],
-        ["xray", "knee", "not_relevant", "button", false],
+        ["xray", "lumbar_spine", "not_relevant", "button", false],
         ["ecg", undefined, "must", "button", true],
         // No region ordered: the chest entry answers, so the line is rated and labelled as that chest film.
         ["xray", "chest", "plausible", "button", true],

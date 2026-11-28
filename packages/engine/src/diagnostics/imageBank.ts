@@ -83,6 +83,24 @@ export const IMAGE_BANK: readonly ImageBankEntry[] = [
       "Normal by the uploader's description (31-year-old man, normal anatomy, no injuries). Mirrored lead marker 'Sin' (left) top left. The Commons title says 'dorsoplantar', meant is dorsopalmar.",
     checked: null,
   },
+  {
+    id: "ib-0d93",
+    file: "ib-0d93.jpg",
+    modality: "xray",
+    region: "knee",
+    view: "AP, right knee",
+    normal: true,
+    report:
+      "Right knee, AP view. Joint space preserved in both compartments, joint surfaces smooth. No fracture, no osteophytes. Bone density normal. Soft tissues unremarkable.",
+    impression: "No abnormality of the knee.",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:X-ray_of_a_normal_knee_by_anteroposterior_projection.jpg",
+    licence: "CC0",
+    author: "Mikael Häggström, M.D.",
+    attribution: "Mikael Häggström, M.D., CC0",
+    note:
+      "Normal by the uploader's description (31-year-old man, normal anatomy, no injuries). Small lead marker 'Dx' (right) at the left edge. One view only (AP).",
+    checked: null,
+  },
 ];
 
 /**
