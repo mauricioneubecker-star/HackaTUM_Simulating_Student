@@ -1,0 +1,1143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VIP Exam Station (Option C)</title>
+<!--
+  VIP – Virtual Interview Patient · LOOK OPTION C "Exam station" (D-CM22 mockup, not the app).
+  Self-contained: no external resources. Sample data is hard-coded (cases/*.case.json, @vip/shared/testing fixtures).
+  Class names map to future React components:
+    .picker .case-card .persona-card .mode-switch      → Picker
+    .encounter .door-note .patient-view .subtitles      → Encounter (+ PatientView = only place that draws the patient)
+    .line--student .line--patient .composer .agent-state
+    .debug-panel .latency-bars                          → tutor-only DebugPanel / LatencyBars
+    .end-screen                                         → EndScreen
+  Everything below .mock-controls is mockup scaffolding and NOT part of the design.
+  URL hash: #screen=picker|encounter-text|encounter-voice|end &tutor=1 &emotion=anxious &intensity=1 &speaking=1
+            &streaming=1 &error=1 &agent=listening|thinking|speaking &controls=0 &voice=0 (picker: voice unavailable)
+            &mode=voice|text (picker) &mic=0
+-->
+<style>
+:root {
+  /* ---- colour tokens (light "exam station") ---- */
+  --c-bg: #e9edf1;            /* clinic wall */
+  --c-surface: #ffffff;
+  --c-surface-2: #f5f7f9;
+  --c-line: #cfd7df;
+  --c-line-strong: #9aa7b4;
+  --c-ink: #121c27;           /* 17.2:1 on white */
+  --c-ink-2: #3a4756;         /* 9.5:1 on white */
+  --c-ink-3: #55626f;         /* 6.2:1 on white, 5.3:1 on --c-bg */
+  --c-accent: #1b4b84;        /* station blue, 8.8:1 on white */
+  --c-accent-ink: #ffffff;
+  --c-accent-soft: #e3ecf7;
+  --c-patient: #0d5a52;       /* patient teal, 8.1:1 on white */
+  --c-patient-soft: #e4f1ee;
+  --c-student: #3b3f8c;       /* student indigo, 9.2:1 on white */
+  --c-danger: #a2241a;        /* 7.5:1 on white */
+  --c-danger-soft: #fbe9e7;
+  --c-warn-ink: #7a4b00;      /* 7.4:1 on white */
+  --c-warn-soft: #fbf1dc;
+  --c-ok: #24643a;
+  --c-board: #a87d4a;         /* clipboard masonite */
+  --c-board-edge: #8a643a;
+  --c-paper: #fffdf7;
+  --c-clip-1: #c9d0d7;
+  --c-clip-2: #8d98a4;
+  --c-tutor-bg: #18212c;      /* examiner console */
+  --c-tutor-surface: #212c39;
+  --c-tutor-line: #34404e;
+  --c-tutor-ink: #e8eef4;     /* 13.9:1 on --c-tutor-bg */
+  --c-tutor-ink-2: #b4c0cc;   /* 8.8:1 */
+  --c-tutor-accent: #f2c14e;  /* 9.7:1 */
+  --c-bar-hop: #6fa8dc;
+  --c-bar-total: #f2c14e;
+  --c-state-listen: #0d5a52;
+  --c-state-think: #7a4b00;
+  --c-state-speak: #1b4b84;
+  --c-focus: #1b4b84;
+  /* face */
+  --c-skin: #e7c3a3;
+  --c-skin-shade: #c99a78;
+  --c-skin-line: #a8775a;
+  --c-hair: #8f969d;
+  --c-brow: #5d646b;
+  --c-iris: #3c5266;
+  --c-sclera: #fbf8f3;
+  --c-mouth: #7a3b37;
+  --c-lip: #a8615a;
+  --c-shirt: #6f8aa6;
+  --c-shirt-shade: #5b7590;
+  --c-face-tile: #dfe6ed;
+
+  /* ---- type ---- */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", "DejaVu Sans Mono", monospace;
+  --fs-2xs: 12px;
+  --fs-xs: 13px;
+  --fs-sm: 14px;
+  --fs-md: 16px;
+  --fs-lg: 18px;
+  --fs-xl: 22px;
+  --fs-name: 26px;
+  --fs-title: 28px;
+  --fs-sub: 24px;            /* subtitles, min 24 px (projector) */
+  --fs-sub-current: 28px;    /* current patient line */
+  --lh-sub: 1.38;
+
+  /* ---- shape & layout ---- */
+  --r-xs: 3px;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-pill: 999px;
+  --sidebar-w: clamp(256px, 21vw, 312px);
+  --tutor-w: clamp(320px, 26vw, 392px);
+  --face-size: 200px;
+  --gutter: 20px;
+  --controls-h: 0px;          /* set by JS from the mockup strip height */
+  --shadow-1: 0 1px 2px rgba(18, 28, 39, .08), 0 2px 6px rgba(18, 28, 39, .06);
+  --shadow-2: 0 2px 4px rgba(18, 28, 39, .10), 0 8px 24px rgba(18, 28, 39, .08);
+}
+@media (max-height: 780px) { :root { --face-size: 176px; --gutter: 16px; } }
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--c-bg);
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  font-size: var(--fs-md);
+  line-height: 1.45;
+  padding-bottom: var(--controls-h);
+  overflow: hidden;
+}
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; }
+.mono { font-family: var(--font-mono); }
+.eyebrow {
+  font-family: var(--font-mono); font-size: var(--fs-2xs); letter-spacing: .08em;
+  text-transform: uppercase; color: var(--c-ink-3); margin: 0;
+}
+.app { height: calc(100vh - var(--controls-h)); }
+.screen { display: none; height: 100%; }
+body[data-screen="picker"] .picker,
+body[data-screen="encounter"] .encounter,
+body[data-screen="end"] .end-screen { display: grid; }
+body:not(.tutor-on) .tutor-only { display: none !important; }
+
+/* ---------- shared atoms ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border: 1.5px solid var(--c-line-strong); background: var(--c-surface); color: var(--c-ink);
+  border-radius: var(--r-sm); padding: 9px 16px; font-weight: 600; font-size: var(--fs-md);
+  min-height: 44px;
+}
+.btn:hover { border-color: var(--c-ink-2); }
+.btn--primary { background: var(--c-accent); border-color: var(--c-accent); color: var(--c-accent-ink); }
+.btn--primary:hover { background: #163f70; border-color: #163f70; }
+.btn--danger { border-color: var(--c-danger); color: var(--c-danger); background: var(--c-surface); }
+.btn--danger:hover { background: var(--c-danger-soft); }
+.btn--block { width: 100%; }
+.btn--lg { min-height: 54px; padding: 12px 26px; font-size: var(--fs-lg); }
+.btn svg { width: 18px; height: 18px; flex: none; }
+.btn[disabled] { background: #e4e8ec; border-color: #c6ced6; color: var(--c-ink-3); cursor: not-allowed; }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; border-radius: var(--r-xs);
+  padding: 2px 8px; font-size: var(--fs-2xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  border: 1.5px solid currentColor; line-height: 1.5; white-space: nowrap;
+}
+.chip--setting { color: var(--c-accent); background: var(--c-accent-soft); }
+.chip--review { color: var(--c-warn-ink); background: var(--c-warn-soft); border-style: dashed; }
+.chip--tutor {
+  color: var(--c-tutor-ink); background: var(--c-tutor-bg); border-color: var(--c-tutor-bg);
+  font-family: var(--font-mono); text-transform: none; letter-spacing: 0; font-weight: 600;
+}
+.chip--tutor::before { content: "T"; font-weight: 800; color: var(--c-tutor-accent); }
+
+.mode-switch {
+  display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1.5px solid var(--c-line-strong);
+  border-radius: var(--r-sm); background: var(--c-surface); padding: 3px; gap: 3px;
+}
+.mode-switch button {
+  border: 0; background: transparent; border-radius: var(--r-xs); padding: 7px 16px; min-height: 38px;
+  font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 7px; color: var(--c-ink-2);
+}
+.mode-switch button svg { width: 16px; height: 16px; }
+.mode-switch button[aria-pressed="true"] { background: var(--c-accent); color: var(--c-accent-ink); }
+.mode-switch button:disabled {
+  color: var(--c-ink-3); cursor: not-allowed; text-decoration: line-through;
+  background: repeating-linear-gradient(-45deg, #eef1f4 0 6px, #e2e7ec 6px 12px);
+}
+.tutor-toggle {
+  display: inline-flex; align-items: center; gap: 10px; font-size: var(--fs-sm); color: var(--c-ink-2);
+  background: none; border: 0; padding: 6px 2px; min-height: 36px;
+}
+.tutor-toggle__track {
+  width: 36px; height: 20px; border-radius: var(--r-pill); background: #c4ccd5; position: relative; transition: background .2s;
+  flex: none;
+}
+.tutor-toggle__track::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; box-shadow: var(--shadow-1); transition: transform .2s;
+}
+.tutor-toggle[aria-checked="true"] .tutor-toggle__track { background: var(--c-tutor-bg); }
+.tutor-toggle[aria-checked="true"] .tutor-toggle__track::after { transform: translateX(16px); background: var(--c-tutor-accent); }
+
+/* ================= PICKER ================= */
+.picker { grid-template-rows: auto minmax(0, 1fr) auto; }
+.picker__head {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 24px;
+  padding: 22px 32px 16px; border-bottom: 1px solid var(--c-line); background: var(--c-surface);
+}
+.brand { display: flex; align-items: center; gap: 14px; }
+.brand__mark {
+  width: 44px; height: 44px; border-radius: var(--r-sm); background: var(--c-accent); color: #fff;
+  display: grid; place-items: center; font-weight: 800; font-size: 15px; letter-spacing: .04em; flex: none;
+}
+.brand__title { font-size: var(--fs-title); font-weight: 750; letter-spacing: -.01em; margin: 0; line-height: 1.1; }
+.brand__sub { margin: 4px 0 0; color: var(--c-ink-3); font-size: var(--fs-md); }
+.picker__grid {
+  overflow: auto; padding: 20px 32px; display: grid; gap: 20px;
+  grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start;
+}
+.case-card {
+  background: var(--c-surface); border: 1.5px solid var(--c-line); border-radius: var(--r-md);
+  display: flex; flex-direction: column; box-shadow: var(--shadow-1); min-width: 0;
+}
+.case-card[aria-current="true"] { border-color: var(--c-accent); box-shadow: 0 0 0 3px var(--c-accent-soft), var(--shadow-1); }
+.case-card__head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 12px 16px; border-bottom: 1px dashed var(--c-line);
+}
+.case-card__station { font-family: var(--font-mono); font-weight: 700; font-size: var(--fs-sm); letter-spacing: .08em; color: var(--c-ink); }
+.case-card__chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.task-card {
+  margin: 14px 16px 4px; background: var(--c-paper); border: 1px solid #e3dccb; border-top: 6px solid var(--c-board);
+  border-radius: var(--r-xs); padding: 10px 12px 12px; position: relative;
+}
+.task-card::before {
+  content: ""; position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
+  width: 46px; height: 10px; border-radius: 4px 4px 0 0;
+  background: linear-gradient(var(--c-clip-1), var(--c-clip-2));
+}
+.task-card__label { margin-bottom: 4px; }
+.task-card__text { margin: 0; font-size: var(--fs-lg); font-weight: 600; line-height: 1.35; color: var(--c-ink); }
+.task-card__meta { margin: 6px 0 0; font-size: var(--fs-xs); color: var(--c-ink-3); }
+.case-card__personas { padding: 10px 16px 16px; display: grid; gap: 8px; }
+.persona-card {
+  display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  text-align: left; width: 100%; background: var(--c-surface-2); border: 1.5px solid var(--c-line);
+  border-radius: var(--r-sm); padding: 9px 12px; min-height: 60px;
+}
+.persona-card:hover { border-color: var(--c-ink-3); }
+.persona-card[aria-checked="true"] { border-color: var(--c-accent); background: var(--c-accent-soft); box-shadow: inset 4px 0 0 var(--c-accent); }
+.persona-card__initials {
+  width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 700;
+  background: #fff; border: 1.5px solid var(--c-line-strong); color: var(--c-ink-2); font-size: var(--fs-sm);
+}
+.persona-card__name { display: block; font-weight: 700; font-size: var(--fs-md); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.persona-card__meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: var(--fs-sm); color: var(--c-ink-2); }
+.persona-card__check {
+  width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--c-line-strong); display: grid; place-items: center;
+}
+.persona-card[aria-checked="true"] .persona-card__check { background: var(--c-accent); border-color: var(--c-accent); }
+.persona-card[aria-checked="true"] .persona-card__check::after {
+  content: ""; width: 9px; height: 5px; border-left: 2.5px solid #fff; border-bottom: 2.5px solid #fff; transform: translateY(-1px) rotate(-45deg);
+}
+.picker__bar {
+  display: flex; align-items: center; gap: 24px; flex-wrap: wrap;
+  padding: 14px 32px; background: var(--c-surface); border-top: 1px solid var(--c-line);
+  box-shadow: 0 -4px 16px rgba(18, 28, 39, .05);
+}
+.setup-field { display: flex; flex-direction: column; gap: 6px; }
+.setup-field__row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.voice-hint {
+  display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--c-warn-ink);
+  background: var(--c-warn-soft); border-radius: var(--r-xs); padding: 4px 8px;
+}
+.voice-hint[hidden] { display: none; }
+.voice-hint svg { width: 15px; height: 15px; flex: none; }
+.pipeline-select {
+  display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-sm); font-family: var(--font-mono);
+  background: var(--c-tutor-bg); color: var(--c-tutor-ink); border-radius: var(--r-sm); padding: 4px 4px 4px 10px;
+}
+.pipeline-select select {
+  background: var(--c-tutor-surface); color: var(--c-tutor-ink); border: 1px solid var(--c-tutor-line);
+  border-radius: var(--r-xs); padding: 6px 8px; font-family: var(--font-mono); font-size: var(--fs-sm);
+}
+.picker__summary { margin-left: auto; text-align: right; font-size: var(--fs-sm); color: var(--c-ink-2); }
+.picker__summary strong { display: block; color: var(--c-ink); font-size: var(--fs-md); }
+
+/* ================= ENCOUNTER ================= */
+.encounter, .end-screen { grid-template-columns: var(--sidebar-w) minmax(0, 1fr); }
+body.tutor-on .encounter { grid-template-columns: var(--sidebar-w) minmax(0, 1fr) var(--tutor-w); }
+
+.sidebar {
+  background: var(--c-surface); border-right: 1px solid var(--c-line); display: flex; flex-direction: column;
+  gap: 16px; padding: 16px; min-height: 0; overflow: auto;
+}
+.sidebar__brand { display: flex; align-items: center; gap: 10px; }
+.sidebar__brand .brand__mark { width: 34px; height: 34px; font-size: 12px; }
+.sidebar__brand-text { font-weight: 700; font-size: var(--fs-sm); line-height: 1.2; }
+.sidebar__brand-text span { display: block; color: var(--c-ink-3); font-weight: 500; font-size: var(--fs-2xs); }
+.station-strip {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  border-top: 2px solid var(--c-ink); padding-top: 8px;
+}
+.station-strip__name { font-family: var(--font-mono); font-weight: 700; letter-spacing: .08em; font-size: var(--fs-sm); }
+.station-clock { font-family: var(--font-mono); font-size: var(--fs-lg); font-weight: 700; font-variant-numeric: tabular-nums; }
+.station-clock span { color: var(--c-ink-3); font-weight: 500; font-size: var(--fs-sm); }
+
+/* the door note as a task card on a clipboard */
+.door-note {
+  position: relative; background: var(--c-board); border: 1px solid var(--c-board-edge);
+  border-radius: var(--r-md); padding: 20px 10px 10px; box-shadow: var(--shadow-1);
+}
+.door-note::before {
+  content: ""; position: absolute; top: -9px; left: 50%; transform: translateX(-50%);
+  width: 92px; height: 24px; border-radius: 7px 7px 4px 4px;
+  background: linear-gradient(var(--c-clip-1), var(--c-clip-2)); box-shadow: 0 1px 2px rgba(0,0,0,.25);
+}
+.door-note::after {
+  content: ""; position: absolute; top: -3px; left: 50%; transform: translateX(-50%);
+  width: 22px; height: 8px; border-radius: 4px; background: var(--c-board-edge);
+}
+.door-note__paper {
+  background: var(--c-paper); border-radius: var(--r-xs); padding: 12px 14px 14px; position: relative;
+  box-shadow: 0 1px 0 rgba(0,0,0,.08);
+}
+.door-note__label { display: flex; justify-content: space-between; align-items: center; gap: 6px; border-bottom: 1px solid #e6dfcf; padding-bottom: 6px; margin-bottom: 8px; }
+.door-note__text { margin: 0; font-size: var(--fs-lg); font-weight: 650; line-height: 1.35; color: var(--c-ink); }
+.door-note__meta { margin: 10px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: var(--fs-xs); }
+.door-note__meta dt { color: var(--c-ink-3); }
+.door-note__meta dd { margin: 0; color: var(--c-ink-2); font-weight: 600; }
+.stamp {
+  display: table; margin: 12px 4px 0 auto; transform: rotate(-6deg);
+  border: 3px solid var(--c-ok); color: var(--c-ok); border-radius: var(--r-xs);
+  padding: 1px 8px; font-family: var(--font-mono); font-weight: 800; letter-spacing: .12em; font-size: var(--fs-sm);
+  background: rgba(255, 253, 247, .85);
+}
+.sidebar__group { display: flex; flex-direction: column; gap: 8px; }
+.sidebar__group .mode-switch { width: 100%; }
+.sidebar__spacer { flex: 1; }
+.sidebar__foot { border-top: 1px solid var(--c-line); padding-top: 8px; }
+
+/* centre column */
+.stage { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.error-banner {
+  display: none; align-items: center; gap: 14px; margin: var(--gutter) var(--gutter) 0;
+  padding: 12px 14px 12px 16px; border-radius: var(--r-sm); background: var(--c-danger-soft);
+  border: 1.5px solid var(--c-danger); border-left-width: 6px; color: var(--c-ink);
+}
+body.has-error .error-banner { display: flex; }
+.error-banner svg { width: 22px; height: 22px; color: var(--c-danger); flex: none; }
+.error-banner__text { flex: 1; min-width: 0; }
+.error-banner__text strong { display: block; font-size: var(--fs-lg); color: var(--c-danger); }
+.error-banner__text span { font-size: var(--fs-sm); color: var(--c-ink-2); }
+
+/* PatientView card — the only place that renders the patient */
+.patient-view {
+  margin: var(--gutter) var(--gutter) 0; display: grid; grid-template-columns: var(--face-size) minmax(0, 1fr);
+  gap: 20px; align-items: center; background: var(--c-surface); border: 1.5px solid var(--c-line);
+  border-radius: var(--r-md); padding: 10px 20px 10px 10px; box-shadow: var(--shadow-1); flex: none;
+  position: relative;
+}
+.patient-view__face {
+  width: var(--face-size); height: var(--face-size); border-radius: var(--r-sm); background: var(--c-face-tile);
+  overflow: hidden; position: relative; outline: 3px solid transparent; outline-offset: -3px; transition: outline-color .2s;
+}
+.patient-view.is-speaking .patient-view__face { outline-color: var(--c-state-speak); }
+.patient-view__face svg { width: 100%; height: 100%; display: block; }
+.patient-view__info { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 20px; }
+.patient-view__name { margin: 0; font-size: var(--fs-name); font-weight: 750; line-height: 1.15; }
+.patient-view__meta { margin: 2px 0 0; font-size: var(--fs-md); color: var(--c-ink-2); }
+
+/* face parts: transitions so expressions blend */
+.face .brow, .face .eye, .face .cheek { transition: transform .35s cubic-bezier(.3,.7,.3,1), opacity .35s; transform-box: fill-box; transform-origin: center; }
+.face .mouth { transition: d .12s linear; }
+.face.is-settling .mouth { transition: d .35s cubic-bezier(.3,.7,.3,1); }
+
+/* agent state (voice) / text status — distinguishable by icon shape + label, not colour alone */
+.agent-state {
+  display: inline-grid; grid-template-columns: 44px auto; grid-template-rows: auto auto; column-gap: 12px; align-items: center;
+  border: 2px solid currentColor; border-radius: var(--r-sm); padding: 10px 18px 10px 12px; min-width: 260px;
+  background: var(--c-surface);
+}
+.agent-state__glyph { grid-row: span 2; width: 44px; height: 36px; display: grid; place-items: center; }
+.agent-state__label { font-weight: 800; font-size: var(--fs-lg); letter-spacing: .02em; text-transform: uppercase; line-height: 1.2; }
+.agent-state__hint { font-size: var(--fs-sm); color: var(--c-ink-2); }
+.agent-state .g { display: none; }
+.agent-state[data-state="listening"] { color: var(--c-state-listen); background: var(--c-patient-soft); }
+.agent-state[data-state="thinking"] { color: var(--c-state-think); background: var(--c-warn-soft); border-style: dashed; }
+.agent-state[data-state="speaking"] { color: var(--c-state-speak); background: var(--c-accent-soft); }
+.agent-state[data-state="text"] { color: var(--c-ink-2); background: var(--c-surface-2); border-width: 1.5px; }
+.agent-state[data-state="listening"] .g--listen,
+.agent-state[data-state="thinking"] .g--think,
+.agent-state[data-state="speaking"] .g--speak,
+.agent-state[data-state="text"] .g--text,
+.agent-state[data-state="streaming"] .g--think { display: block; }
+.agent-state[data-state="streaming"] { color: var(--c-state-think); background: var(--c-warn-soft); border-style: dashed; }
+/* listening: concentric rings (ear / radar) */
+.g--listen circle { fill: none; stroke: currentColor; stroke-width: 2.5; transform-box: fill-box; transform-origin: center; }
+.g--listen .ring2 { animation: ring 1.8s ease-out infinite; }
+.g--listen .ring3 { animation: ring 1.8s .6s ease-out infinite; }
+@keyframes ring { 0% { opacity: .9; transform: scale(.6); } 100% { opacity: 0; transform: scale(1.15); } }
+/* thinking: three dots */
+.g--think circle { fill: currentColor; animation: dot 1.2s ease-in-out infinite; }
+.g--think circle:nth-child(2) { animation-delay: .2s; }
+.g--think circle:nth-child(3) { animation-delay: .4s; }
+@keyframes dot { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-4px); } }
+/* speaking: equaliser bars */
+.g--speak rect { fill: currentColor; transform-box: fill-box; transform-origin: center; animation: eq .9s ease-in-out infinite; }
+.g--speak rect:nth-child(2) { animation-delay: .15s; } .g--speak rect:nth-child(3) { animation-delay: .3s; }
+.g--speak rect:nth-child(4) { animation-delay: .45s; } .g--speak rect:nth-child(5) { animation-delay: .6s; }
+@keyframes eq { 0%, 100% { transform: scaleY(.35); } 50% { transform: scaleY(1); } }
+.g--text path { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+@media (prefers-reduced-motion: reduce) { .g--listen circle, .g--think circle, .g--speak rect { animation: none !important; } }
+
+/* subtitles: a clean protocol-style transcript */
+.subtitles {
+  flex: 1; min-height: 0; overflow: auto; margin: 12px var(--gutter) 0; padding: 4px 4px 12px 0;
+  scroll-behavior: smooth;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 28px);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 28px);
+}
+.subtitles__list { list-style: none; margin: 0; padding: 0; }
+.line {
+  display: grid; grid-template-columns: 2.4rem 6.4rem minmax(0, 1fr); column-gap: 12px; align-items: baseline;
+  padding: 10px 12px 10px 0; border-bottom: 1px solid var(--c-line);
+}
+.subtitles__list { padding-top: 20px !important; }
+.line__who .line__live { display: table; margin: 6px 0 0; }
+.line__turn { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--c-ink-3); text-align: right; font-variant-numeric: tabular-nums; }
+.line__who { font-family: var(--font-mono); font-size: var(--fs-xs); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.line__text { margin: 0; font-size: var(--fs-sub); line-height: var(--lh-sub); }
+.line--student .line__who { color: var(--c-student); }
+.line--student .line__text { color: var(--c-ink-2); }
+.line--student .line__who::before { content: "› "; }
+.line--patient { box-shadow: inset 4px 0 0 var(--c-patient); background: linear-gradient(90deg, var(--c-patient-soft), transparent 40%); }
+.line--patient .line__who { color: var(--c-patient); }
+.line--patient .line__text { color: var(--c-ink); font-weight: 520; }
+.line--patient.is-current { background: var(--c-patient-soft); box-shadow: inset 6px 0 0 var(--c-patient); border-bottom-color: transparent; }
+.line--patient.is-current .line__text { font-size: var(--fs-sub-current); font-weight: 600; }
+.line__live { display: inline-block; margin-left: 8px; font-family: var(--font-mono); font-size: var(--fs-2xs); font-weight: 700; letter-spacing: .08em; color: var(--c-patient); border: 1.5px solid currentColor; border-radius: var(--r-xs); padding: 0 5px; vertical-align: middle; }
+.caret { display: inline-block; width: .5em; height: 1em; background: var(--c-patient); vertical-align: -0.12em; margin-left: 3px; animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* composer */
+.composer {
+  flex: none; display: flex; align-items: center; gap: 12px; margin: 0 var(--gutter);
+  padding: 14px 0 var(--gutter); border-top: 2px solid var(--c-ink);
+}
+.composer__input {
+  flex: 1; min-width: 0; height: 52px; border: 1.5px solid var(--c-line-strong); border-radius: var(--r-sm);
+  background: var(--c-surface); padding: 0 16px; font-size: var(--fs-lg);
+}
+.composer__input::placeholder { color: var(--c-ink-3); }
+.composer__input:disabled { background: #e4e8ec; color: var(--c-ink-3); cursor: not-allowed; }
+.composer__label { font-family: var(--font-mono); font-size: var(--fs-2xs); letter-spacing: .08em; text-transform: uppercase; color: var(--c-ink-3); white-space: nowrap; }
+.composer--voice .composer__input { height: 44px; font-size: var(--fs-md); max-width: 420px; }
+.composer--voice .btn { min-height: 44px; }
+.mic-toggle {
+  display: inline-flex; align-items: center; gap: 10px; border-radius: var(--r-pill); min-height: 52px; padding: 6px 20px 6px 8px;
+  border: 2px solid var(--c-accent); background: var(--c-accent); color: #fff; font-weight: 700; font-size: var(--fs-md);
+}
+.mic-toggle__icon { width: 38px; height: 38px; border-radius: 50%; background: rgba(255,255,255,.18); display: grid; place-items: center; }
+.mic-toggle svg { width: 20px; height: 20px; }
+.mic-toggle[aria-pressed="false"] { background: var(--c-surface); color: var(--c-danger); border-color: var(--c-danger); }
+.mic-toggle[aria-pressed="false"] .mic-toggle__icon { background: var(--c-danger-soft); }
+.mic-toggle .icon-off { display: none; }
+.mic-toggle[aria-pressed="false"] .icon-on { display: none; }
+.mic-toggle[aria-pressed="false"] .icon-off { display: block; }
+.composer__sep { width: 1px; align-self: stretch; background: var(--c-line); margin: 0 4px; }
+.mode-text .composer--voice, .mode-voice .composer--text { display: none; }
+
+/* tutor / debug column (examiner console) */
+.debug-panel {
+  background: var(--c-tutor-bg); color: var(--c-tutor-ink); min-height: 0; overflow: auto;
+  display: flex; flex-direction: column; border-left: 4px solid var(--c-tutor-accent);
+}
+.debug-panel__head { padding: 16px 18px 12px; border-bottom: 1px solid var(--c-tutor-line); }
+.debug-panel__tag { display: inline-block; font-family: var(--font-mono); font-size: var(--fs-2xs); font-weight: 800; letter-spacing: .12em; color: var(--c-tutor-bg); background: var(--c-tutor-accent); border-radius: var(--r-xs); padding: 1px 6px; }
+.debug-panel__title { margin: 6px 0 0; font-size: var(--fs-lg); font-weight: 700; }
+.debug-panel__note { margin: 2px 0 0; font-size: var(--fs-xs); color: var(--c-tutor-ink-2); }
+.debug-section { padding: 14px 18px; border-bottom: 1px solid var(--c-tutor-line); }
+.debug-section h3 { margin: 0 0 10px; font-family: var(--font-mono); font-size: var(--fs-2xs); letter-spacing: .1em; text-transform: uppercase; color: var(--c-tutor-ink-2); font-weight: 700; display: flex; justify-content: space-between; }
+.debug-kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-family: var(--font-mono); font-size: var(--fs-xs); margin: 0; }
+.debug-kv dt { color: var(--c-tutor-ink-2); } .debug-kv dd { margin: 0; color: var(--c-tutor-ink); }
+.latency-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.latency-bars li { display: grid; grid-template-columns: 8.4rem minmax(0, 1fr) 3.9rem; gap: 8px; align-items: center; font-family: var(--font-mono); font-size: var(--fs-xs); }
+.latency-bars__label { color: var(--c-tutor-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.latency-bars__track { height: 12px; background: var(--c-tutor-surface); border-radius: 2px; position: relative; }
+.latency-bars__bar { position: absolute; top: 0; bottom: 0; background: var(--c-bar-hop); border-radius: 2px; min-width: 3px; }
+.latency-bars__ms { text-align: right; color: var(--c-tutor-ink); font-variant-numeric: tabular-nums; }
+.latency-bars li.is-total { border-top: 1px dashed var(--c-tutor-line); padding-top: 7px; }
+.latency-bars li.is-total .latency-bars__label { color: var(--c-tutor-ink); font-weight: 700; }
+.latency-bars li.is-total .latency-bars__bar { background: var(--c-bar-total); }
+.latency-bars li.is-total .latency-bars__ms { color: var(--c-tutor-accent); font-weight: 700; }
+.latency-foot { margin: 8px 0 0; font-size: var(--fs-2xs); color: var(--c-tutor-ink-2); font-family: var(--font-mono); }
+.debug-raw summary { cursor: pointer; font-family: var(--font-mono); font-size: var(--fs-2xs); letter-spacing: .1em; text-transform: uppercase; color: var(--c-tutor-ink-2); font-weight: 700; padding: 2px 0; list-style-position: inside; }
+.debug-raw pre {
+  margin: 10px 0 0; padding: 12px; background: #0f161e; border: 1px solid var(--c-tutor-line); border-radius: var(--r-sm);
+  font-family: var(--font-mono); font-size: var(--fs-2xs); line-height: 1.5; color: #d6e2ee;
+  white-space: pre-wrap; word-break: break-word; max-height: 420px; overflow: auto;
+}
+.debug-raw .k { color: #9fc7f0; } .debug-raw .s { color: #b8e0a8; } .debug-raw .n { color: #f2c14e; }
+
+/* ================= END SCREEN ================= */
+.end-main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.end-main__head {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap;
+  margin: var(--gutter) var(--gutter) 0; padding-bottom: 12px; border-bottom: 2px solid var(--c-ink);
+}
+.end-main__title { margin: 4px 0 0; font-size: var(--fs-title); font-weight: 750; line-height: 1.15; }
+.end-facts { display: flex; gap: 0; flex-wrap: wrap; margin: 10px 0 0; padding: 0; list-style: none; }
+.end-facts li { padding: 0 16px; border-left: 1px solid var(--c-line); font-size: var(--fs-sm); color: var(--c-ink-2); }
+.end-facts li:first-child { padding-left: 0; border-left: 0; }
+.end-facts b { display: block; color: var(--c-ink); font-size: var(--fs-lg); }
+.end-screen .subtitles { margin-top: 4px; }
+
+/* ================= MOCKUP CONTROLS (not part of the design) ================= */
+.mock-controls {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+  background: repeating-linear-gradient(-45deg, #2a2a2a 0 10px, #303030 10px 20px);
+  border-top: 3px dashed #ffd400; color: #f4f4f4; font: 12px/1.2 var(--font-mono);
+  padding: 6px 10px; display: flex; flex-direction: column; gap: 5px;
+}
+body.no-controls .mock-controls { display: none; }
+.mock-controls__row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.mock-controls__tag { background: #ffd400; color: #111; font-weight: 800; padding: 2px 6px; border-radius: 2px; margin-right: 6px; }
+.mock-controls button { background: #111; color: #f4f4f4; border: 1px solid #666; border-radius: 3px; padding: 3px 7px; font: inherit; min-height: 0; }
+.mock-controls button[aria-pressed="true"] { background: #ffd400; color: #111; border-color: #ffd400; font-weight: 700; }
+.mock-controls .sep { width: 1px; height: 16px; background: #777; margin: 0 4px; }
+.mock-controls input[type="range"] { width: 120px; accent-color: #ffd400; }
+</style>
+</head>
+<body data-screen="picker">
+<div class="app">
+
+  <!-- ===================== PICKER ===================== -->
+  <section class="screen picker" aria-label="Choose a case">
+    <header class="picker__head">
+      <div class="brand">
+        <div class="brand__mark" aria-hidden="true">VIP</div>
+        <div>
+          <h1 class="brand__title">VIP – Virtual Interview Patient</h1>
+          <p class="brand__sub">History-taking practice. Pick a station, read the door note, choose your patient.</p>
+        </div>
+      </div>
+      <button class="tutor-toggle" role="switch" aria-checked="false" data-action="tutor">
+        <span class="tutor-toggle__track" aria-hidden="true"></span> Tutor view
+      </button>
+    </header>
+
+    <div class="picker__grid" id="caseGrid"><!-- .case-card × 3, rendered from CASES --></div>
+
+    <footer class="picker__bar">
+      <div class="setup-field">
+        <span class="eyebrow">Mode</span>
+        <div class="setup-field__row">
+          <div class="mode-switch" role="group" aria-label="Mode">
+            <button type="button" data-mode="voice" aria-pressed="false" id="pickVoice">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Voice
+            </button>
+            <button type="button" data-mode="text" aria-pressed="true">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 6h16M4 12h10M4 18h13"/></svg>Text
+            </button>
+          </div>
+          <span class="voice-hint" id="voiceHint" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v6M12 16.5v.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+            Voice unavailable — start LiveKit or use text mode
+          </span>
+          <label class="pipeline-select tutor-only" id="pipelineSelect">Voice:
+            <select aria-label="Voice pipeline"><option value="cascade">Cascade (B)</option><option value="realtime">Realtime (A)</option></select>
+          </label>
+        </div>
+      </div>
+      <div class="picker__summary" id="pickSummary"></div>
+      <button class="btn btn--primary btn--lg" data-action="start">
+        Start encounter
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+    </footer>
+  </section>
+
+  <!-- ===================== ENCOUNTER ===================== -->
+  <section class="screen encounter mode-text" aria-label="Encounter" id="encounter">
+    <aside class="sidebar" aria-label="Station">
+      <div class="sidebar__brand">
+        <div class="brand__mark" aria-hidden="true">VIP</div>
+        <div class="sidebar__brand-text">Virtual Interview Patient<span>History-taking practice</span></div>
+      </div>
+      <div class="station-strip">
+        <span class="station-strip__name">STATION 1</span>
+        <span class="station-clock" aria-label="Elapsed time 5 minutes 42 seconds of 8 minutes">05:42 <span>/ 08:00</span></span>
+      </div>
+      <div class="door-note" data-slot="doorNote"></div>
+      <div class="sidebar__group">
+        <span class="eyebrow">Mode</span>
+        <div class="mode-switch" role="group" aria-label="Mode">
+          <button type="button" data-goto="encounter-voice" data-m="voice" aria-pressed="false">Voice</button>
+          <button type="button" data-goto="encounter-text" data-m="text" aria-pressed="true">Text</button>
+        </div>
+      </div>
+      <button class="btn btn--danger btn--block" data-goto="end">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>
+        End encounter
+      </button>
+      <div class="sidebar__spacer"></div>
+      <div class="sidebar__foot">
+        <button class="tutor-toggle" role="switch" aria-checked="false" data-action="tutor">
+          <span class="tutor-toggle__track" aria-hidden="true"></span> Tutor view
+        </button>
+      </div>
+    </aside>
+
+    <main class="stage">
+      <div class="error-banner" role="alert">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 1 21h22L12 2zm0 6.5c.6 0 1 .4 1 1v5a1 1 0 0 1-2 0v-5c0-.6.4-1 1-1zm0 9a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4z"/></svg>
+        <div class="error-banner__text"><strong>Can't reach the voice agent.</strong><span>The patient did not join within 15 seconds. Your session is kept.</span></div>
+        <button class="btn btn--primary" data-goto="encounter-text">Switch to text mode</button>
+      </div>
+
+      <section class="patient-view" aria-label="Patient">
+        <div class="patient-view__face">
+          <!-- faceParams(emotion, intensity) drives #brow-l/#brow-r (transform), #eye-l/#eye-r (scaleY), #mouth (d) -->
+          <svg class="face" id="face" viewBox="16 26 168 168" role="img" aria-label="Patient face">
+            <defs>
+              <clipPath id="clip-eye-l"><ellipse cx="78" cy="100" rx="9.5" ry="6"/></clipPath>
+              <clipPath id="clip-eye-r"><ellipse cx="122" cy="100" rx="9.5" ry="6"/></clipPath>
+            </defs>
+            <!-- shoulders & shirt -->
+            <path d="M22 200 C26 170 56 158 100 158 C144 158 174 170 178 200 Z" fill="var(--c-shirt)"/>
+            <path d="M86 156 L100 178 L114 156 Z" fill="var(--c-skin-shade)"/>
+            <path d="M80 158 L100 182 L92 200 L70 164 Z M120 158 L100 182 L108 200 L130 164 Z" fill="var(--c-shirt-shade)"/>
+            <!-- neck -->
+            <path d="M86 140 L86 160 Q100 170 114 160 L114 140 Z" fill="var(--c-skin-shade)"/>
+            <!-- ears -->
+            <ellipse cx="51" cy="104" rx="7.5" ry="12" fill="var(--c-skin)" stroke="var(--c-skin-line)" stroke-width="1"/>
+            <ellipse cx="149" cy="104" rx="7.5" ry="12" fill="var(--c-skin)" stroke="var(--c-skin-line)" stroke-width="1"/>
+            <!-- head -->
+            <path d="M100 42 C130 42 150 62 150 98 C150 128 132 150 100 150 C68 150 50 128 50 98 C50 62 70 42 100 42 Z" fill="var(--c-skin)" stroke="var(--c-skin-line)" stroke-width="1.2"/>
+            <!-- hair: short, greying, slightly receding -->
+            <path d="M51 96 C47 60 70 38 100 38 C130 38 153 60 149 96 C147 84 143 74 136 68 C128 60 118 58 108 62 C104 58 96 58 92 62 C82 58 72 60 64 68 C57 74 53 84 51 96 Z" fill="var(--c-hair)"/>
+            <!-- brows -->
+            <path class="brow" id="brow-l" d="M65 86 Q76 81.5 89 84.5" fill="none" stroke="var(--c-brow)" stroke-width="4.6" stroke-linecap="round"/>
+            <path class="brow" id="brow-r" d="M111 84.5 Q124 81.5 135 86" fill="none" stroke="var(--c-brow)" stroke-width="4.6" stroke-linecap="round"/>
+            <!-- eyes (group scales vertically = eyelid opening) -->
+            <g class="eye" id="eye-l">
+              <ellipse cx="78" cy="100" rx="9.5" ry="6" fill="var(--c-sclera)"/>
+              <g clip-path="url(#clip-eye-l)"><circle cx="78.5" cy="100.5" r="4.6" fill="var(--c-iris)"/><circle cx="78.5" cy="100.5" r="2" fill="#16202a"/><circle cx="80" cy="99" r="1.1" fill="#fff"/></g>
+              <path d="M68.5 100 Q78 92.5 87.5 100" fill="none" stroke="var(--c-skin-line)" stroke-width="1.6" stroke-linecap="round"/>
+            </g>
+            <g class="eye" id="eye-r">
+              <ellipse cx="122" cy="100" rx="9.5" ry="6" fill="var(--c-sclera)"/>
+              <g clip-path="url(#clip-eye-r)"><circle cx="121.5" cy="100.5" r="4.6" fill="var(--c-iris)"/><circle cx="121.5" cy="100.5" r="2" fill="#16202a"/><circle cx="123" cy="99" r="1.1" fill="#fff"/></g>
+              <path d="M112.5 100 Q122 92.5 131.5 100" fill="none" stroke="var(--c-skin-line)" stroke-width="1.6" stroke-linecap="round"/>
+            </g>
+            <!-- cheeks (flush: embarrassed only) -->
+            <ellipse class="cheek" id="cheek-l" cx="70" cy="121" rx="9" ry="5" fill="#d9776a" opacity="0"/>
+            <ellipse class="cheek" id="cheek-r" cx="130" cy="121" rx="9" ry="5" fill="#d9776a" opacity="0"/>
+            <!-- nose -->
+            <path d="M101.5 105 Q99 114 98.5 119" fill="none" stroke="var(--c-skin-line)" stroke-width="1.6" stroke-linecap="round" opacity=".7"/><path d="M94.5 120.5 Q100 124.5 105.5 120.5" fill="none" stroke="var(--c-skin-line)" stroke-width="1.8" stroke-linecap="round"/>
+            <!-- mouth -->
+            <path class="mouth" id="mouth" d="M84 135 Q100 136 116 135 Q100 136 84 135 Z" fill="var(--c-mouth)" stroke="var(--c-lip)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="patient-view__info">
+          <div>
+            <p class="eyebrow">Patient</p>
+            <h2 class="patient-view__name" data-slot="patientName">Frank Miller</h2>
+            <p class="patient-view__meta" data-slot="patientMeta">58 · male</p>
+          </div>
+          <div class="agent-state" id="agentState" data-state="text" role="status" aria-live="polite">
+            <svg class="agent-state__glyph g g--listen" viewBox="0 0 44 36" aria-hidden="true"><circle cx="22" cy="18" r="5" style="fill:currentColor"/><circle class="ring2" cx="22" cy="18" r="15"/><circle class="ring3" cx="22" cy="18" r="15"/></svg>
+            <svg class="agent-state__glyph g g--think" viewBox="0 0 44 36" aria-hidden="true"><circle cx="10" cy="20" r="4.5"/><circle cx="22" cy="20" r="4.5"/><circle cx="34" cy="20" r="4.5"/></svg>
+            <svg class="agent-state__glyph g g--speak" viewBox="0 0 44 36" aria-hidden="true"><rect x="5" y="6" width="5" height="24" rx="2.5"/><rect x="13" y="6" width="5" height="24" rx="2.5"/><rect x="21" y="6" width="5" height="24" rx="2.5"/><rect x="29" y="6" width="5" height="24" rx="2.5"/><rect x="37" y="6" width="5" height="24" rx="2.5"/></svg>
+            <svg class="agent-state__glyph g g--text" viewBox="0 0 44 36" aria-hidden="true"><rect x="6" y="7" width="32" height="22" rx="3" style="fill:none;stroke:currentColor;stroke-width:2.2"/><path d="M12 15h20M12 21h12"/></svg>
+            <span class="agent-state__label" id="agentLabel">Text mode</span>
+            <span class="agent-state__hint" id="agentHint">Type your question below</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="subtitles" id="subs" aria-live="polite" aria-label="Conversation">
+        <ol class="subtitles__list" id="subsList"></ol>
+      </div>
+
+      <form class="composer composer--text" onsubmit="return false">
+        <label class="composer__label" for="ask">Ask</label>
+        <input class="composer__input" id="ask" placeholder="Ask the patient a question…" autocomplete="off">
+        <button class="btn btn--primary btn--lg" id="sendBtn" type="submit">
+          Send <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 20.5 21 12 3 3.5 3 10l12 2-12 2z"/></svg>
+        </button>
+      </form>
+
+      <form class="composer composer--voice" onsubmit="return false">
+        <button class="mic-toggle" type="button" aria-pressed="true" data-action="mic">
+          <span class="mic-toggle__icon">
+            <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+            <svg class="icon-off" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3M4 4l16 16"/></svg>
+          </span>
+          <span class="mic-toggle__label">Mic on</span>
+        </button>
+        <span class="composer__sep" aria-hidden="true"></span>
+        <label class="composer__label" for="askVoice">or type</label>
+        <input class="composer__input" id="askVoice" placeholder="or type …" autocomplete="off">
+        <button class="btn" type="submit">Send</button>
+      </form>
+    </main>
+
+    <aside class="debug-panel tutor-only" aria-label="Tutor panel">
+      <header class="debug-panel__head">
+        <span class="debug-panel__tag">TUTOR</span>
+        <h2 class="debug-panel__title">Examiner view</h2>
+        <p class="debug-panel__note">Never shown in student mode · debug events only arrive with the toggle on</p>
+      </header>
+      <section class="debug-section">
+        <h3>Session</h3>
+        <dl class="debug-kv" id="debugKv"></dl>
+      </section>
+      <section class="debug-section">
+        <h3><span>Latency per hop</span><span id="latTurn">turn 1</span></h3>
+        <ol class="latency-bars" id="latBars"></ol>
+        <p class="latency-foot">Waterfall from t0 · hops without data omitted</p>
+      </section>
+      <details class="debug-section debug-raw" open>
+        <summary>turn_debug · raw JSON</summary>
+        <pre id="rawJson"></pre>
+      </details>
+    </aside>
+  </section>
+
+  <!-- ===================== END SCREEN ===================== -->
+  <section class="screen end-screen" aria-label="Encounter ended">
+    <aside class="sidebar" aria-label="Station">
+      <div class="sidebar__brand">
+        <div class="brand__mark" aria-hidden="true">VIP</div>
+        <div class="sidebar__brand-text">Virtual Interview Patient<span>History-taking practice</span></div>
+      </div>
+      <div class="station-strip">
+        <span class="station-strip__name">STATION 1</span>
+        <span class="station-clock">05:42 <span>/ 08:00</span></span>
+      </div>
+      <div class="door-note" data-slot="doorNote" data-stamp="1"></div>
+      <button class="btn btn--primary btn--block btn--lg" data-goto="picker">New session</button>
+      <div class="sidebar__spacer"></div>
+    </aside>
+    <main class="end-main">
+      <header class="end-main__head">
+        <div>
+          <p class="eyebrow">Encounter ended</p>
+          <h1 class="end-main__title">Transcript — Frank Miller</h1>
+          <ul class="end-facts">
+            <li><b>58 · male</b>Patient</li>
+            <li><b id="endMode">Text</b>Mode</li>
+            <li><b id="endTurns">6</b>Questions asked</li>
+            <li><b>05:42</b>Duration</li>
+          </ul>
+        </div>
+        <button class="btn btn--primary btn--lg" data-goto="picker">New session</button>
+      </header>
+      <div class="subtitles" aria-label="Full transcript"><ol class="subtitles__list" id="endList"></ol></div>
+    </main>
+  </section>
+</div>
+
+<!-- ===================== MOCKUP CONTROLS (not part of the design) ===================== -->
+<div class="mock-controls" id="mock" role="toolbar" aria-label="Mockup controls">
+  <div class="mock-controls__row">
+    <span class="mock-controls__tag">MOCKUP CONTROLS — not part of the design</span>
+    <button data-m-screen="picker">Picker</button>
+    <button data-m-screen="encounter-text">Encounter (text)</button>
+    <button data-m-screen="encounter-voice">Encounter (voice)</button>
+    <button data-m-screen="end">End screen</button>
+    <span class="sep"></span>
+    <button data-m-toggle="tutor">Tutor/debug</button>
+    <button data-m-toggle="speaking">speaking</button>
+    <button data-m-toggle="streaming">streaming</button>
+    <button data-m-toggle="error">error banner</button>
+    <button data-m-toggle="voice">voice available</button>
+    <span class="sep"></span>
+    agent:
+    <button data-m-agent="listening">listening</button>
+    <button data-m-agent="thinking">thinking</button>
+    <button data-m-agent="speaking">speaking</button>
+  </div>
+  <div class="mock-controls__row">
+    emotion:
+    <button data-m-emotion="calm">calm</button>
+    <button data-m-emotion="anxious">anxious</button>
+    <button data-m-emotion="irritated">irritated</button>
+    <button data-m-emotion="sad">sad</button>
+    <button data-m-emotion="in_pain">in_pain</button>
+    <button data-m-emotion="embarrassed">embarrassed</button>
+    <button data-m-emotion="relieved" title="also in EmotionLabel">relieved</button>
+    <button data-m-emotion="guarded" title="also in EmotionLabel">guarded</button>
+    <span class="sep"></span>
+    intensity <input type="range" min="0" max="1" step="0.05" id="mIntensity"> <span id="mIntensityVal"></span>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ------------------------------------------------------------------ sample data */
+const CASES = [
+  { caseId: "angina-stable-001", setting: "GP", settingLabel: "General practice", review: "unreviewed",
+    doorNote: "Patient with chest discomfort. Take a focused history. 8 minutes.",
+    personas: [
+      { personaId: "P-downplayer", name: "Frank Miller", age: 58, sex: "male", style: "stoic_minimiser" },
+      { personaId: "P-worrier", name: "Linda Hoffmann", age: 61, sex: "female", style: "anxious" } ] },
+  { caseId: "pneumonia-cap-001", setting: "ED", settingLabel: "Emergency department", review: "unreviewed",
+    doorNote: "Older adult with fever and cough, brought in by family. Take a focused history. 8 minutes.",
+    personas: [
+      { personaId: "P-chatty", name: "Margaret Klein", age: 71, sex: "female", style: "verbose" },
+      { personaId: "P-withdrawn", name: "Walter Klein", age: 74, sex: "male", style: "withdrawn" } ] },
+  { caseId: "t2dm-newonset-001", setting: "GP", settingLabel: "General practice", review: "unreviewed",
+    doorNote: "Adult in their early 50s, tired for weeks. Take a focused history. 8 minutes.",
+    personas: [
+      { personaId: "P-impatient", name: "Tom Berger", age: 52, sex: "male", style: "impatient" },
+      { personaId: "P-distrustful", name: "Sabine Wolf", age: 54, sex: "female", style: "distrustful" } ] },
+];
+/* angina-stable-001 · P-downplayer (lay wording from the case file) */
+const TRANSCRIPT = [
+  { role: "patient", turn: 0, text: "Morning. Honestly, it's probably nothing. My wife made me come." },
+  { role: "student", turn: 1, text: "Hello Mr Miller, what brings you in today?" },
+  { role: "patient", turn: 1, text: "It's like a tight band round my chest when I take the stairs. Goes away if I stand still for a few minutes." },
+  { role: "student", turn: 2, text: "Do you smoke?" },
+  { role: "patient", turn: 2, text: "Now and then." },
+  { role: "student", turn: 3, text: "How much is now and then?" },
+  { role: "patient", turn: 3, text: "Twenty a day, for thirty years." },
+  { role: "student", turn: 4, text: "Does the tightness spread anywhere?" },
+  { role: "patient", turn: 4, text: "Sometimes it goes down into my left arm." },
+  { role: "student", turn: 5, text: "When did you first notice it?" },
+  { role: "patient", turn: 5, text: "About six weeks ago. It's been coming more often the last couple of weeks." },
+  { role: "student", turn: 6, text: "Does it ever come on when you're sitting down, or at night?" },
+  { role: "patient", turn: 6, text: "No, only when I'm moving. Never sitting down or at night." },
+];
+const STREAMING_PREFIX = "No, only when I'm moving. Never sit";
+/* @vip/shared/testing FIXTURE_TEXT_STUDENT_TURN → turn_debug event (text) and FIXTURE_VOICE_TURN latency (voice) */
+const AFFECT = { anxiety: 0.35, irritation: 0.2, sadness: 0.1, pain: 0.2, embarrassment: 0, label: "anxious", intensity: 0.35 };
+const TURN_DEBUG = {
+  type: "turn_debug",
+  debug: { turn: 1, topics: ["smoking"], acts: ["closed_question"],
+    released: [{ id: "F-smoking", toStage: "vague", say: "Now and then.", because: "addressed:smoking" }],
+    iceReleased: [], deflections: [] },
+  commit: { revealed: [{ id: "F-smoking", stage: "vague" }], iceRevealed: [], unheard: [] },
+  rapport: 0.37,
+  affect: AFFECT,
+  latency: { analyzeMs: 2, planMs: 1, llmFirstTokenMs: 380, firstAudioMs: 420 },
+  snapshot: { sessionId: "fixture-session", caseId: "angina-stable-001", personaId: "P-downplayer", turn: 1, rapport: 0.37,
+    affect: AFFECT, ended: false,
+    facts: { "F-headache": { stage: "full", spokenAtTurn: 0 }, "F-smoking": { stage: "vague", spokenAtTurn: 1 }, "F-pain": { stage: "hidden" } },
+    ice: {} },
+};
+const VOICE_LATENCY = { sttMs: 310, analyzeMs: 2, planMs: 1, llmFirstTokenMs: 380, ttsFirstAudioMs: 450, firstAudioMs: 1240 };
+
+/* ------------------------------------------------------------------ face mapping
+ * faceParams(emotion, intensity) → { browTilt, browRaise, eyeOpen, mouthCurve, mouthOpen }   (pure, unit-testable)
+ *   browTilt   -1..1   +1 = inner ends raised (worry / sadness), -1 = inner ends pulled down (anger / pain); 0 neutral
+ *   browRaise  -1..1   vertical brow shift, +1 up, -1 down; 0 neutral
+ *   eyeOpen     0..1   0 closed, 0.6 neutral, 1 wide open
+ *   mouthCurve -1..1   +1 smile, -1 frown; 0.05 neutral (relaxed)
+ *   mouthOpen   0..1   0 closed, 1 fully open
+ * Linear blend from NEUTRAL to the emotion's target by intensity (clamped 0..1), so intensity 0 = neutral
+ * for every label and unknown labels fall back to neutral. Covers all 8 EmotionLabel members.
+ */
+const NEUTRAL = Object.freeze({ browTilt: 0, browRaise: 0, eyeOpen: 0.6, mouthCurve: 0.05, mouthOpen: 0 });
+const EMOTION_TARGETS = Object.freeze({
+  calm:        { browTilt: 0,    browRaise: 0.1,  eyeOpen: 0.58, mouthCurve: 0.4,  mouthOpen: 0 },
+  anxious:     { browTilt: 0.85, browRaise: 0.7,  eyeOpen: 1,    mouthCurve: -0.3, mouthOpen: 0.18 },
+  irritated:   { browTilt: -1,   browRaise: -0.6, eyeOpen: 0.42, mouthCurve: -0.45, mouthOpen: 0 },
+  sad:         { browTilt: 1,    browRaise: 0.15, eyeOpen: 0.38, mouthCurve: -0.9, mouthOpen: 0 },
+  in_pain:     { browTilt: -0.7, browRaise: -0.4, eyeOpen: 0.1,  mouthCurve: -0.55, mouthOpen: 0.55 },
+  embarrassed: { browTilt: 0.45, browRaise: 0.3,  eyeOpen: 0.32, mouthCurve: 0.35, mouthOpen: 0 },
+  relieved:    { browTilt: 0.3,  browRaise: 0.35, eyeOpen: 0.5,  mouthCurve: 0.65, mouthOpen: 0.06 },
+  guarded:     { browTilt: -0.35, browRaise: -0.25, eyeOpen: 0.45, mouthCurve: -0.12, mouthOpen: 0 },
+});
+function faceParams(emotion, intensity) {
+  const t = Math.min(1, Math.max(0, Number(intensity) || 0));
+  const target = EMOTION_TARGETS[emotion] || NEUTRAL;
+  const out = {};
+  for (const k of Object.keys(NEUTRAL)) out[k] = +(NEUTRAL[k] + (target[k] - NEUTRAL[k]) * t).toFixed(4);
+  return out;
+}
+
+/* SVG render of the params (PatientView internals) */
+function mouthPath(curve, open) {
+  const L = 84, R = 116, cx = 100, base = 136;
+  const yc = base - 5.5 * curve;             // corners rise when smiling
+  const ym = base + 5.5 * curve;             // centre of the lip line
+  const up = ym - open * 3.5, lo = ym + open * 15;
+  const cu = 2 * up - yc, cl = 2 * lo - yc;  // quadratic control points through (cx, up/lo)
+  const w = 0.6 * open;                      // corners pull in a little when the mouth opens
+  return `M ${L + w * 6} ${yc.toFixed(2)} Q ${cx} ${cu.toFixed(2)} ${R - w * 6} ${yc.toFixed(2)} Q ${cx} ${cl.toFixed(2)} ${L + w * 6} ${yc.toFixed(2)} Z`;
+}
+const faceEl = () => document.getElementById("face");
+function renderFace(p, emotion, intensity, extraOpen) {
+  const tiltDeg = p.browTilt * 13, dy = -p.browRaise * 6.5, knit = Math.max(0, -p.browTilt) * 2.6;
+  document.getElementById("brow-l").style.transform = `translate(${knit}px, ${dy}px) rotate(${-tiltDeg}deg)`;
+  document.getElementById("brow-r").style.transform = `translate(${-knit}px, ${dy}px) rotate(${tiltDeg}deg)`;
+  const e = p.eyeOpen, sy = e <= 0.6 ? 0.12 + (e / 0.6) * 0.88 : 1 + ((e - 0.6) / 0.4) * 0.38; // 0→0.12, 0.6→1, 1→1.38
+  for (const id of ["eye-l", "eye-r"]) document.getElementById(id).style.transform = `scaleY(${sy.toFixed(3)})`;
+  const flush = emotion === "embarrassed" ? Math.min(1, intensity) * 0.55 : 0;
+  for (const id of ["cheek-l", "cheek-r"]) document.getElementById(id).style.opacity = flush;
+  const d = mouthPath(p.mouthCurve, Math.min(1, p.mouthOpen + (extraOpen || 0)));
+  const m = document.getElementById("mouth");
+  m.setAttribute("d", d); m.style.d = `path("${d}")`;
+}
+
+/* ------------------------------------------------------------------ state */
+const DEFAULTS = { screen: "picker", tutor: false, emotion: "calm", intensity: 0.4, speaking: false, streaming: false,
+  error: false, agent: "listening", controls: true, voice: true, mode: "text", mic: true, caseIdx: 0, personaIdx: 0 };
+const S = { ...DEFAULTS };
+const SCREENS = ["picker", "encounter-text", "encounter-voice", "end"];
+
+function readHash() {
+  const h = new URLSearchParams(location.hash.replace(/^#/, ""));
+  Object.assign(S, DEFAULTS, { caseIdx: S.caseIdx, personaIdx: S.personaIdx }); // the hash is the whole state
+  const b = (k) => h.has(k) ? h.get(k) === "1" || h.get(k) === "true" : undefined;
+  if (SCREENS.includes(h.get("screen"))) S.screen = h.get("screen");
+  for (const k of ["tutor", "speaking", "streaming", "error", "controls", "voice", "mic"]) { const v = b(k); if (v !== undefined) S[k] = v; }
+  if (h.get("emotion") in EMOTION_TARGETS) S.emotion = h.get("emotion");
+  if (h.has("intensity")) S.intensity = Math.min(1, Math.max(0, parseFloat(h.get("intensity")) || 0));
+  if (["listening", "thinking", "speaking"].includes(h.get("agent"))) S.agent = h.get("agent");
+  if (["voice", "text"].includes(h.get("mode"))) S.mode = h.get("mode");
+  if (!S.voice && S.mode === "voice") S.mode = "text";
+}
+function writeHash() {
+  const p = new URLSearchParams();
+  p.set("screen", S.screen);
+  for (const k of ["tutor", "speaking", "streaming", "error"]) if (S[k]) p.set(k, "1");
+  p.set("emotion", S.emotion); p.set("intensity", String(S.intensity));
+  if (S.screen === "encounter-voice") p.set("agent", S.agent);
+  if (!S.voice) p.set("voice", "0");
+  if (S.screen === "picker") p.set("mode", S.mode);
+  if (!S.mic) p.set("mic", "0");
+  if (!S.controls) p.set("controls", "0");
+  history.replaceState(null, "", "#" + p.toString());
+}
+
+/* ------------------------------------------------------------------ render helpers */
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const initials = (n) => n.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+const pad2 = (n) => String(n).padStart(2, "0");
+
+function renderPicker() {
+  const grid = document.getElementById("caseGrid");
+  grid.innerHTML = CASES.map((c, ci) => `
+    <article class="case-card" aria-current="${ci === S.caseIdx}">
+      <header class="case-card__head">
+        <span class="case-card__station">STATION ${ci + 1}</span>
+        <span class="case-card__chips">
+          <span class="chip chip--setting" title="${esc(c.settingLabel)}">${esc(c.setting)}</span>
+          ${c.review === "unreviewed" ? '<span class="chip chip--review">Unreviewed</span>' : ""}
+        </span>
+      </header>
+      <div class="task-card">
+        <p class="eyebrow task-card__label">Door note</p>
+        <p class="task-card__text">${esc(c.doorNote)}</p>
+        <p class="task-card__meta">Setting: ${esc(c.settingLabel)}</p>
+      </div>
+      <div class="case-card__personas" role="radiogroup" aria-label="Patient for station ${ci + 1}">
+        ${c.personas.map((p, pi) => `
+          <button type="button" class="persona-card" role="radio" aria-checked="${ci === S.caseIdx && pi === S.personaIdx}" data-ci="${ci}" data-pi="${pi}">
+            <span class="persona-card__initials" aria-hidden="true">${initials(p.name)}</span>
+            <span>
+              <span class="persona-card__name">${esc(p.name)}</span>
+              <span class="persona-card__meta">${p.age} · ${esc(p.sex)}
+                ${S.tutor ? `<span class="chip chip--tutor tutor-only" title="persona style (tutor only)">${esc(p.style)}</span>` : ""}</span>
+            </span>
+            <span class="persona-card__check" aria-hidden="true"></span>
+          </button>`).join("")}
+      </div>
+    </article>`).join("");
+  const c = CASES[S.caseIdx], p = c.personas[S.personaIdx];
+  document.getElementById("pickSummary").innerHTML =
+    `<strong>Station ${S.caseIdx + 1} · ${esc(p.name)}</strong>${S.mode === "voice" ? "Voice" : "Text"} mode`;
+  const vBtn = document.getElementById("pickVoice");
+  vBtn.disabled = !S.voice;
+  document.getElementById("voiceHint").hidden = S.voice;
+  document.querySelectorAll(".picker [data-mode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === S.mode)));
+  document.getElementById("pipelineSelect").style.display = S.mode === "voice" ? "" : "none";
+}
+
+function renderDoorNotes() {
+  const c = CASES[S.caseIdx];
+  document.querySelectorAll('[data-slot="doorNote"]').forEach((el) => {
+    el.innerHTML = `<div class="door-note__paper">
+      <div class="door-note__label"><span class="eyebrow">Door note</span><span class="chip chip--review">Unreviewed</span></div>
+      <p class="door-note__text">${esc(c.doorNote)}</p>
+      <dl class="door-note__meta"><dt>Setting</dt><dd>${esc(c.settingLabel)}</dd><dt>Task</dt><dd>Focused history</dd><dt>Time</dt><dd>8 minutes</dd></dl>
+      ${el.dataset.stamp ? '<span class="stamp">COMPLETED</span>' : ""}
+    </div>`;
+  });
+}
+
+function lineHtml(l, opts) {
+  const who = l.role === "student" ? "Student" : "Patient";
+  const cur = opts.current ? " is-current" : "";
+  const text = opts.text ?? l.text;
+  return `<li class="line line--${l.role}${cur}"><span class="line__turn">${pad2(l.turn)}</span><span class="line__who">${who}${opts.caret ? '<span class="line__live">LIVE</span>' : ""}</span>
+    <p class="line__text">${esc(text)}${opts.caret ? '<span class="caret" aria-hidden="true"></span>' : ""}</p></li>`;
+}
+function renderTranscript() {
+  const list = document.getElementById("subsList");
+  const last = TRANSCRIPT.length - 1;
+  const voice = S.screen === "encounter-voice";
+  const awaiting = voice && S.agent === "thinking";            // student just spoke, no reply yet
+  const partial = (voice && S.agent === "speaking") || (!voice && S.streaming);
+  const lines = awaiting ? TRANSCRIPT.slice(0, last) : TRANSCRIPT;
+  list.innerHTML = lines.map((l, i) => {
+    if (i === last) return lineHtml(l, { current: true, text: partial ? STREAMING_PREFIX : l.text, caret: partial });
+    return lineHtml(l, {});
+  }).join("");
+  document.getElementById("endList").innerHTML = TRANSCRIPT.map((l) => lineHtml(l, {})).join("");
+}
+
+function jsonHtml(obj) {
+  return esc(JSON.stringify(obj, null, 2))
+    .replace(/(&quot;[^&]*?&quot;)(\s*:)/g, '<span class="k">$1</span>$2')
+    .replace(/:\s(&quot;.*?&quot;)/g, ': <span class="s">$1</span>')
+    .replace(/:\s(-?\d+\.?\d*)/g, ': <span class="n">$1</span>');
+}
+const HOPS = [ // order of the hop table (docs/build/README.md §9); absent hops are omitted, never shown as 0
+  ["endpointingMs", "endpointing"], ["sttMs", "STT"], ["analyzeMs", "analyze"], ["planMs", "plan"],
+  ["brainMs", "brain"], ["guardMs", "guard"], ["actorFirstTokenMs", "actor 1st token", "llmFirstTokenMs"],
+  ["firstSentenceMs", "first sentence"], ["ttsFirstAudioMs", "TTS 1st audio"],
+];
+function renderDebug(voice) {
+  if (!S.tutor) { // student mode: tutor data is not rendered at all (not merely hidden)
+    for (const id of ["latBars", "rawJson", "debugKv"]) document.getElementById(id).innerHTML = "";
+    return;
+  }
+  const lat = voice ? VOICE_LATENCY : TURN_DEBUG.latency;
+  const total = lat.firstAudioMs ?? 1;
+  let t = 0; const rows = [];
+  for (const [key, label, alt] of HOPS) {
+    const v = lat[key] ?? (alt ? lat[alt] : undefined);
+    if (v === undefined) continue;
+    const left = Math.min(100, (t / total) * 100), width = Math.min(100 - left, (v / total) * 100);
+    rows.push(`<li><span class="latency-bars__label">${label}</span><span class="latency-bars__track"><span class="latency-bars__bar" style="left:${left}%;width:${width}%"></span></span><span class="latency-bars__ms">${v} ms</span></li>`);
+    t += v;
+  }
+  rows.push(`<li class="is-total"><span class="latency-bars__label">${voice ? "first audio" : "first text"}</span><span class="latency-bars__track"><span class="latency-bars__bar" style="left:0;width:100%"></span></span><span class="latency-bars__ms">${lat.firstAudioMs} ms</span></li>`);
+  document.getElementById("latBars").innerHTML = rows.join("");
+  const ev = voice ? { ...TURN_DEBUG, latency: VOICE_LATENCY } : TURN_DEBUG;
+  document.getElementById("rawJson").innerHTML = jsonHtml(ev);
+  document.getElementById("debugKv").innerHTML =
+    `<dt>case</dt><dd>angina-stable-001</dd><dt>persona</dt><dd>P-downplayer · stoic_minimiser</dd>` +
+    (voice ? `<dt>pipeline</dt><dd>Cascade (B)</dd>` : `<dt>transport</dt><dd>text · SSE</dd>`) +
+    `<dt>rapport</dt><dd>${TURN_DEBUG.rapport}</dd>`;
+}
+
+const AGENT_COPY = {
+  listening: ["Listening", "Your turn — speak now"],
+  thinking: ["Thinking", "Patient is about to answer"],
+  speaking: ["Speaking", "You can interrupt at any time"],
+  text: ["Text mode", "Type your question below"],
+  streaming: ["Answering", "Wait for the reply to finish"],
+};
+
+/* talking animation: modulates mouthOpen while speaking */
+let talkTimer = null, talkIdx = 0;
+const TALK = [0.32, 0.12, 0.42, 0.2, 0.05, 0.36, 0.16, 0.28, 0.02];
+function updateFace() {
+  const p = faceParams(S.emotion, S.intensity);
+  const speaking = isSpeaking();
+  const face = faceEl();
+  if (speaking && !talkTimer) {
+    face.classList.remove("is-settling");
+    talkTimer = setInterval(() => { talkIdx = (talkIdx + 1) % TALK.length; renderFace(faceParams(S.emotion, S.intensity), S.emotion, S.intensity, TALK[talkIdx]); }, 120);
+  } else if (!speaking && talkTimer) { clearInterval(talkTimer); talkTimer = null; }
+  if (!speaking) face.classList.add("is-settling");
+  renderFace(p, S.emotion, S.intensity, speaking ? TALK[talkIdx] : 0);
+  document.querySelector(".patient-view").classList.toggle("is-speaking", speaking);
+}
+function isSpeaking() {
+  if (!S.screen.startsWith("encounter")) return false;
+  return S.speaking || (S.screen === "encounter-voice" && S.agent === "speaking") || (S.screen === "encounter-text" && S.streaming);
+}
+
+function render() {
+  const body = document.body;
+  const scr = S.screen.startsWith("encounter") ? "encounter" : S.screen;
+  body.dataset.screen = scr;
+  body.classList.toggle("tutor-on", S.tutor);
+  body.classList.toggle("has-error", S.error && scr === "encounter");
+  body.classList.toggle("no-controls", !S.controls);
+  document.querySelectorAll('[data-action="tutor"]').forEach((b) => b.setAttribute("aria-checked", String(S.tutor)));
+
+  const voice = S.screen === "encounter-voice";
+  const enc = document.getElementById("encounter");
+  enc.classList.toggle("mode-voice", voice); enc.classList.toggle("mode-text", !voice);
+  enc.querySelectorAll(".mode-switch [data-m]").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.m === "voice") === voice)));
+
+  const stateKey = voice ? S.agent : (S.streaming ? "streaming" : "text");
+  const as = document.getElementById("agentState");
+  as.dataset.state = stateKey;
+  document.getElementById("agentLabel").textContent = AGENT_COPY[stateKey][0];
+  document.getElementById("agentHint").textContent = AGENT_COPY[stateKey][1];
+
+  const ask = document.getElementById("ask"), send = document.getElementById("sendBtn");
+  ask.disabled = S.streaming; send.disabled = S.streaming;
+  ask.placeholder = S.streaming ? "Frank Miller is answering…" : "Ask the patient a question…";
+  const mic = document.querySelector('[data-action="mic"]');
+  mic.setAttribute("aria-pressed", String(S.mic));
+  mic.querySelector(".mic-toggle__label").textContent = S.mic ? "Mic on" : "Mic off";
+
+  document.getElementById("endMode").textContent = S.mode === "voice" ? "Voice" : "Text";
+  renderPicker();
+  renderTranscript();
+  renderDebug(voice);
+  updateFace();
+  syncMock();
+  writeHash();
+  scrollSubs(); requestAnimationFrame(scrollSubs);
+}
+function scrollSubs() {
+  const subs = document.getElementById("subs");
+  subs.style.scrollBehavior = "auto"; subs.scrollTop = subs.scrollHeight; subs.style.scrollBehavior = "";
+}
+
+/* ------------------------------------------------------------------ mockup controls */
+function syncMock() {
+  document.querySelectorAll("[data-m-screen]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mScreen === S.screen)));
+  document.querySelectorAll("[data-m-toggle]").forEach((b) => b.setAttribute("aria-pressed", String(!!S[b.dataset.mToggle])));
+  document.querySelectorAll("[data-m-agent]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mAgent === S.agent)));
+  document.querySelectorAll("[data-m-emotion]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mEmotion === S.emotion)));
+  document.getElementById("mIntensity").value = S.intensity;
+  document.getElementById("mIntensityVal").textContent = S.intensity.toFixed(2);
+  const h = S.controls ? document.getElementById("mock").offsetHeight : 0;
+  document.documentElement.style.setProperty("--controls-h", h + "px");
+}
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("button");
+  if (!t) return;
+  if (t.dataset.mScreen) S.screen = t.dataset.mScreen;
+  else if (t.dataset.mToggle) { S[t.dataset.mToggle] = !S[t.dataset.mToggle]; if (!S.voice && S.mode === "voice") S.mode = "text"; }
+  else if (t.dataset.mAgent) { S.agent = t.dataset.mAgent; if (S.screen !== "encounter-voice") S.screen = "encounter-voice"; }
+  else if (t.dataset.mEmotion) S.emotion = t.dataset.mEmotion;
+  else if (t.dataset.action === "tutor") S.tutor = !S.tutor;
+  else if (t.dataset.action === "mic") S.mic = !S.mic;
+  else if (t.dataset.action === "start") S.screen = S.mode === "voice" ? "encounter-voice" : "encounter-text";
+  else if (t.dataset.mode) { if (!t.disabled) S.mode = t.dataset.mode; }
+  else if (t.dataset.goto) { S.screen = t.dataset.goto; if (t.dataset.goto === "encounter-text") { S.error = false; S.mode = "text"; } if (t.dataset.goto === "encounter-voice") S.mode = "voice"; }
+  else if (t.dataset.ci !== undefined) { S.caseIdx = +t.dataset.ci; S.personaIdx = +t.dataset.pi; }
+  else return;
+  render();
+});
+document.getElementById("mIntensity").addEventListener("input", (e) => { S.intensity = parseFloat(e.target.value); render(); });
+window.addEventListener("hashchange", () => { readHash(); render(); });
+window.addEventListener("resize", syncMock);
+
+readHash();
+renderDoorNotes();
+render();
+</script>
+</body>
+</html>
