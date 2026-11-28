@@ -21,7 +21,7 @@
     "latency:r1": "tsx scripts/latency-r1.ts",
     "test:watch": "vitest",
     "test:live": "VIP_LIVE=1 vitest run",
-    "check": "npm run typecheck && npm test"
+    "check": "npm run typecheck && npm test && npm run leakcheck -w @vip/web"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
