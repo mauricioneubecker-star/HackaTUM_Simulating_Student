@@ -127,3 +127,52 @@ Add libraries only with the lockfile workflow (README §8) and record them in `d
 ## 10. When done — post in `coordination/MESSAGES.md`
 
 `YYYY-MM-DD HH:MM | <XX> → all | T-CM8 done: npm run benchmark -w @vip/engine; PriMock57 (+ Fareez) vs. VIP: median answer <a> vs <b> words, volunteering <x>% vs <y>%, jargon <j> vs <k> /100 words; chart logs/benchmark/. Known gaps: …`
+
+## Checkpoint 1 implementation — transcript ingestion (#7)
+
+The RM coordinator's Stage-1/2 work delegation is recorded as D-RM1; Stage-3 work stays excluded.
+The `benchmark` script currently implements **ingestion only**:
+
+```bash
+npm run benchmark -w @vip/engine -- download primock57
+npm run benchmark -w @vip/engine -- normalize primock57
+# Optional explicit destination (both commands): --data-dir /absolute/path/to/data
+```
+
+`download` retrieves 114 paired doctor/patient TextGrids and three provenance files, then normalizes the 57
+consultations. It fetches no audio or LFS content. `normalize` reads the local inputs without network access.
+The source is pinned to [PriMock57 commit cd2ac707](https://github.com/babylonhealth/primock57/tree/cd2ac707ad03cb4d2531f4ec6b90c659bf4357c5);
+the [licence](https://github.com/babylonhealth/primock57/blob/cd2ac707ad03cb4d2531f4ec6b90c659bf4357c5/LICENSE.md)
+is CC BY 4.0. `data/ATTRIBUTION.md` preserves credits from other downloads and adds the PriMock57 credit.
+All raw and normalized speech remains in gitignored `data/`; no source excerpts are test fixtures in git.
+
+The downloader uses four concurrent requests, a 15-second response timeout, a two-minute overall timeout,
+512 KiB per-file limit and 8 MiB total limit. `data/primock57/source.json` records the pin and SHA-256 hashes;
+offline normalization rejects changed inputs. Derived files and counts go to `data/primock57/normalized/`.
+
+Normalization follows the [upstream transcript description](https://github.com/babylonhealth/primock57/blob/cd2ac707ad03cb4d2531f4ec6b90c659bf4357c5/transcripts/README.md):
+retain words inside `<UNSURE>` tags, omit `<UNIN/>` markers and empty speech, normalize whitespace, then join
+chronologically adjacent same-speaker utterances. Cross-speaker overlap is preserved; timestamps are milliseconds.
+Most files name their sole interval tier `Speaker`; the paired `_doctor` / `_patient` filename supplies that role.
+An ambiguous generic tier is rejected instead of guessed.
+The pinned files also contain 814 `<INAUDIBLE_SPEECH/>` markers, an observed alias absent from the upstream README.
+Only that explicit alias is treated like `<UNIN/>`; surrounding speech remains. Omitted unintelligible spans are
+never reconstructed, and no general tag-stripping rule is applied.
+This produces conversational turns rather than counting each source utterance as an answer. Source settings and
+annotation granularity still differ from VIP; later reports must describe this limitation.
+
+Library check (2026-11-28): no TextGrid reader exists in current dependencies. npm metadata shows `textgrid` 2.2.0
+(2014), `praatio` 2.3.4 (2021/2022; no types), and typed `@nianyi-wang/textgrid` 1.0.0 (2023; extra encoding dependency).
+No dependency was added for this bounded text-only import. The small reader handles the full/short token formats,
+doubled quotes and interval/point tiers described in the [primary Praat format documentation](https://praat.org/manual/TextGrid_file_formats.html),
+and rejects malformed counts/time domains instead of repairing them. Binary TextGrid and other formats are outside scope.
+
+Validation uses synthetic parser/normalizer/download fixtures and the actual pinned 57-pair import. Shared metrics,
+VIP normalization, comparison report/chart, Fareez and optional paid judges remain later checkpoints; #7 stays open.
+
+Observed import (2026-11-28): all 114 TextGrid files plus provenance downloaded, about 1.76 MB total. All 57
+consultations normalized successfully. Before handling the observed `INAUDIBLE_SPEECH` alias, counts were 2,762
+patient / 2,778 clinician turns; omitting those unintelligible spans produced **2,666 patient / 2,681 clinician
+turns**, with zero remaining annotation tags. These are ingestion counts, not a VIP comparison or recovered speech.
+37 synthetic tests cover parsing, exact role binding, overlap, annotations, complete pair ingestion, provenance,
+HTTP/licence failures, byte limits, changed-input rejection, attribution preservation and CLI arguments.
