@@ -10,7 +10,8 @@
  */
 import * as anam from "@livekit/agents-plugin-anam";
 import type { voice } from "@livekit/agents";
-import type { Room } from "@livekit/rtc-node";
+import { RoomEvent, type RemoteParticipant, type Room } from "@livekit/rtc-node";
+import { RoomServiceClient } from "livekit-server-sdk";
 import { ANAM_AVATARS } from "./anamAvatars.js";
 
 /** Avatar model when `ANAM_AVATAR_MODEL` is unset: Cara 4, the model Director Notes need (Anam's recommendation). */
@@ -38,12 +39,14 @@ export function isPublicLiveKitUrl(url: string | undefined): boolean {
   } catch {
     return false;
   }
+  if (host.endsWith(".")) host = host.slice(0, -1);
   if (host.startsWith("[")) return false; // IPv6 literals: loopback / private in practice here
-  if (host === "localhost" || host.endsWith(".localhost") || !host.includes(".")) return false;
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || !host.includes(".")) return false;
   const v4 = host.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
   if (!v4) return true;
   const [a, b] = [Number(v4[1]), Number(v4[2])];
-  return !(a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168));
+  const cgnat = a === 100 && b >= 64 && b <= 127; // 100.64.0.0/10 (e.g. Tailscale)
+  return !(a === 10 || a === 127 || a === 0 || cgnat || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168));
 }
 
 /**
@@ -76,6 +79,8 @@ export function planAvatar(env: Record<string, string | undefined>, personaId: s
 
 /** The part of an avatar session `startAvatar` uses (the Anam plugin's `AvatarSession`; a fake in tests). */
 export interface AvatarSessionLike {
+  /** Identity the avatar worker joins with (plugin default `anam-avatar-agent`). */
+  readonly avatarIdentity: string;
   start(session: voice.AgentSession, room: Room): Promise<unknown>;
   /** Resolves once the avatar participant joined and published video; rejects after `timeout` ms. */
   waitForJoin(opts: { timeout: number }): Promise<void>;
@@ -83,8 +88,25 @@ export interface AvatarSessionLike {
   aclose(): Promise<void>;
 }
 
+/** Overall deadline for the Anam session request (the plugin's fetch has no timeout of its own) (ms). */
+export const AVATAR_START_TIMEOUT_MS = 15_000;
 /** How long `startAvatar` waits for the Anam worker to join with video before giving up (ms). */
 export const AVATAR_JOIN_TIMEOUT_MS = 20_000;
+/** After giving up, a worker of the abandoned session may still join (its token lives 60 s): removed in this window. */
+export const AVATAR_LATE_JOIN_WATCH_MS = 90_000;
+
+/** Timeouts of `startAvatar` (tests shorten them). */
+export interface AvatarTimeouts {
+  start: number;
+  join: number;
+  lateJoin: number;
+}
+
+const DEFAULT_TIMEOUTS: AvatarTimeouts = {
+  start: AVATAR_START_TIMEOUT_MS,
+  join: AVATAR_JOIN_TIMEOUT_MS,
+  lateJoin: AVATAR_LATE_JOIN_WATCH_MS,
+};
 
 /** Options of the Anam plugin's `AvatarSession` constructor that we set. */
 export type AnamSessionOptions = ConstructorParameters<typeof anam.AvatarSession>[0];
@@ -92,54 +114,142 @@ export type AnamSessionOptions = ConstructorParameters<typeof anam.AvatarSession
 /** Injectable parts (tests). */
 export interface StartAvatarDeps {
   create(opts: AnamSessionOptions): AvatarSessionLike;
+  /**
+   * Call `cb` when the participant `identity` joins or leaves the room.
+   * @returns Unsubscribe.
+   */
+  onParticipant(room: Room, kind: "joined" | "left", identity: string, cb: () => void): () => void;
+  /** Remove a participant from the room (server API). */
+  removeParticipant(room: Room, identity: string): Promise<void>;
   warn(line: string): void;
   info(line: string): void;
 }
 
 const defaultDeps: StartAvatarDeps = {
   create: (opts) => new anam.AvatarSession(opts),
+  onParticipant: (room, kind, identity, cb) => {
+    const event = kind === "joined" ? RoomEvent.ParticipantConnected : RoomEvent.ParticipantDisconnected;
+    const listener = (p: RemoteParticipant): void => {
+      if (p.identity === identity) cb();
+    };
+    room.on(event, listener);
+    return () => void room.off(event, listener);
+  },
+  removeParticipant: async (room, identity) => {
+    const { LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET } = process.env;
+    if (!LIVEKIT_URL || !LIVEKIT_API_KEY || !LIVEKIT_API_SECRET || !room.name) return;
+    await new RoomServiceClient(LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET).removeParticipant(room.name, identity);
+  },
   warn: (l) => console.warn(`[vip] ${l}`),
   info: (l) => console.log(`[vip] ${l}`),
 };
 
+/** What the pipeline does with a started (or skipped) avatar. */
+export interface AvatarHandle {
+  /** True when the avatar joined and the agent's audio goes to it. */
+  readonly active: boolean;
+  /**
+   * Call right after `session.start`. Active: `onLeave` fires once if the avatar leaves mid-session (the agent's audio
+   * still goes to it, so the caller must end the voice session instead of leaving a silent patient). Abandoned start:
+   * remembers RoomIO's audio output so a start that lands late can hand it back.
+   */
+  afterSessionStart(onLeave: () => void): void;
+}
+
+const INACTIVE: AvatarHandle = { active: false, afterSessionStart: () => undefined };
+
 /**
- * Start the avatar for this session, if planned. Call after `new AgentSession(...)` and before `session.start(...)`.
+ * Reject after `ms` unless `p` settles first.
+ * @param p The promise.
+ * @param ms Deadline.
+ * @param what Error text.
+ * @returns `p`'s result.
+ */
+function withDeadline<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(what)), ms);
+  });
+  return Promise.race([p, deadline]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * Start the avatar for this session, if planned. Call after `new AgentSession(...)` and before `session.start(...)`,
+ * then `handle.afterSessionStart(...)` right after `session.start`.
+ * On failure (refused, start over the deadline, no join in time) the audio output is reset to RoomIO's normal track,
+ * a start landing late hands it back, and a worker joining late is removed, so the web never shows a mute face.
  * @param session The agent session (its audio output is redirected to the avatar on success).
  * @param room The job's room (connected).
  * @param plan From `planAvatar`.
- * @param deps Injectable constructor and loggers.
- * @param joinTimeoutMs Join wait (default `AVATAR_JOIN_TIMEOUT_MS`).
- * @returns True when the avatar joined; false for `none`, `skip`, a failed start or no join in time (never throws).
+ * @param deps Injectable constructor, room helpers and loggers.
+ * @param timeouts Start, join and late-join windows (ms).
+ * @returns The handle; never throws.
  */
 export async function startAvatar(
   session: voice.AgentSession,
   room: Room,
   plan: AvatarPlan,
   deps: StartAvatarDeps = defaultDeps,
-  joinTimeoutMs = AVATAR_JOIN_TIMEOUT_MS,
-): Promise<boolean> {
-  if (plan.kind === "none") return false;
+  timeouts: AvatarTimeouts = DEFAULT_TIMEOUTS,
+): Promise<AvatarHandle> {
+  if (plan.kind === "none") return INACTIVE;
   if (plan.kind === "skip") {
     deps.warn(`avatar off: ${plan.reason}`);
-    return false;
+    return INACTIVE;
   }
-  let avatar: AvatarSessionLike | undefined;
+  let avatar: AvatarSessionLike;
   try {
     avatar = deps.create({
       personaConfig: { name: plan.name, avatarId: plan.avatarId, avatarModel: plan.avatarModel },
       apiKey: plan.apiKey,
+      connOptions: { maxRetry: 2, retryInterval: 1 }, // a refused config falls back in ~1 s, not ~4 s
     });
-    await avatar.start(session, room);
+  } catch (e) {
+    deps.warn(`avatar off: ${e instanceof Error ? e.message : String(e)}`);
+    return INACTIVE;
+  }
+  let abandoned = false;
+  /** RoomIO's audio output once the session started (undefined before): what a late start must hand back. */
+  let roomIoOutput: voice.AgentSession["output"]["audio"] | undefined;
+  const started = avatar.start(session, room).then(() => {
+    if (!abandoned) return;
+    // Landed after we gave up: the plugin just pointed the audio at a DataStream output nobody plays.
+    session.output.audio = roomIoOutput ?? null;
+    void avatar.aclose().catch(() => undefined);
+  });
+  try {
+    await withDeadline(started, timeouts.start, "Anam session start timed out");
     // The DataStream audio output waits for the avatar's video track: without a joined avatar the patient would stay
     // silent, so wait here (before session.start) and fall back on a timeout.
-    await avatar.waitForJoin({ timeout: joinTimeoutMs });
-    deps.info(`avatar on: anam ${plan.name} (${plan.avatarId}, ${plan.avatarModel})`);
-    return true;
+    await avatar.waitForJoin({ timeout: timeouts.join });
   } catch (e) {
+    abandoned = true;
+    started.catch(() => undefined); // a late rejection is expected and handled here
     // Never log the key: the plugin's own errors carry only status and response body.
     deps.warn(`avatar off: Anam start failed: ${e instanceof Error ? e.message : String(e)}`);
-    session.output.audio = null; // back to RoomIO's normal audio track (set in session.start)
-    await avatar?.aclose().catch(() => undefined);
-    return false;
+    session.output.audio = null; // back to RoomIO's normal audio track (created in session.start)
+    await avatar.aclose().catch(() => undefined);
+    const identity = avatar.avatarIdentity;
+    const stopWatch = deps.onParticipant(room, "joined", identity, () => {
+      deps.removeParticipant(room, identity).catch((err: unknown) => deps.warn(`late avatar not removed: ${String(err)}`));
+    });
+    setTimeout(stopWatch, timeouts.lateJoin).unref?.();
+    return {
+      active: false,
+      afterSessionStart: () => {
+        roomIoOutput = session.output.audio;
+      },
+    };
   }
+  deps.info(`avatar on: anam ${plan.name} (${plan.avatarId}, ${plan.avatarModel})`);
+  return {
+    active: true,
+    afterSessionStart: (onLeave) => {
+      const stop = deps.onParticipant(room, "left", avatar.avatarIdentity, () => {
+        stop();
+        deps.warn("avatar left mid-session (e.g. Anam plan session limit); ending the voice session");
+        onLeave();
+      });
+    },
+  };
 }

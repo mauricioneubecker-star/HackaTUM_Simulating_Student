@@ -14,6 +14,8 @@ interface FakeParticipant {
   identity: string;
   isAgent: boolean;
   attributes: Record<string, string>;
+  /** Video publications (#93 avatar), keyed by track sid; `track` set while subscribed. */
+  videoTrackPublications: Map<string, { track?: unknown }>;
 }
 
 /** Scripted room plus the controls a test or replay uses to drive it. */
@@ -54,6 +56,13 @@ export interface FakeRoom {
     attrs?: Record<string, string>,
     opts?: { delayMs?: number },
   ): Promise<void>;
+  /**
+   * Subscribe (track) or unsubscribe (undefined) a participant's video in livekit-client 2.x order (#93):
+   * `trackSubscribed` after the publication holds the track; `trackUnsubscribed` while it still holds the old one.
+   * @param identity Participant identity.
+   * @param track The track, or undefined to unsubscribe.
+   */
+  setVideoTrack(identity: string, track: unknown): void;
   /** Simulate a lost connection: the room disconnects without the client asking. */
   drop(): void;
   /**
@@ -241,7 +250,12 @@ export function createFakeRoom(localIdentity = "student"): FakeRoom {
     room: room as unknown as RoomLike,
 
     join(identity, attrs, opts = {}) {
-      const p: FakeParticipant = { identity, isAgent: opts.isAgent ?? true, attributes: { ...attrs } };
+      const p: FakeParticipant = {
+        identity,
+        isAgent: opts.isAgent ?? true,
+        attributes: { ...attrs },
+        videoTrackPublications: new Map(),
+      };
       if (state === "connected") {
         remoteParticipants.set(identity, p);
         emit("participantConnected", p);
@@ -255,6 +269,22 @@ export function createFakeRoom(localIdentity = "student"): FakeRoom {
       if (!p) throw new Error(`fake room: no participant ${identity}`);
       p.attributes = { ...p.attributes, ...attrs };
       if (remoteParticipants.has(identity)) emit("participantAttributesChanged", { ...attrs }, p);
+    },
+
+    setVideoTrack(identity, track) {
+      const p = remoteParticipants.get(identity);
+      if (!p) throw new Error(`fake room: no participant ${identity}`);
+      const pub = p.videoTrackPublications.get("TR_video") ?? {};
+      p.videoTrackPublications.set("TR_video", pub);
+      if (track !== undefined) {
+        pub.track = track;
+        emit("trackSubscribed", track, pub, p);
+        return;
+      }
+      const prev = pub.track;
+      if (prev === undefined) return;
+      emit("trackUnsubscribed", prev, pub, p);
+      pub.track = undefined;
     },
 
     leave(identity) {

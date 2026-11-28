@@ -400,11 +400,7 @@ describe("App (voice)", () => {
     const track = { attach: vi.fn((el: HTMLMediaElement) => el), detach: vi.fn((el: HTMLMediaElement) => el) };
     await room(() => {
       fakes[0]!.join("anam-avatar-agent", { "lk.publish_on_behalf": AGENT });
-      const p = fakes[0]!.room.remoteParticipants.get("anam-avatar-agent") as unknown as {
-        videoTrackPublications?: Map<string, { track?: unknown }>;
-      };
-      p.videoTrackPublications = new Map([["TR_v", { track }]]);
-      fakes[0]!.setAttrs("anam-avatar-agent", {});
+      fakes[0]!.setVideoTrack("anam-avatar-agent", track);
     });
     const video = document.querySelector("video.patient-view__avatar");
     expect(video).toBeTruthy();

@@ -122,8 +122,8 @@ describe("findAvatarVideoTrack (#93)", () => {
     expect(findAvatarVideoTrack([{ attributes: avatar.attributes }], AGENT)).toBeUndefined();
   });
 
-  it("takes any avatar while the agent is not known", () => {
-    expect(findAvatarVideoTrack([avatar], undefined)).toBe(track);
+  it("skips the track being unsubscribed", () => {
+    expect(findAvatarVideoTrack([avatar], AGENT, track)).toBeUndefined();
   });
 });
 
@@ -218,18 +218,14 @@ describe("createLiveKitTransport", () => {
     expect(ofType(events, "agent_state")).toEqual([]);
   });
 
-  it("#93: reports the avatar's video once it is subscribed, and null when the avatar leaves", async () => {
+  it("#93: reports the avatar's video on subscribe, null on unsubscribe (library order) and when the avatar leaves", async () => {
     const { fake, transport, events } = setup();
     await transport.connect(CREDS, new AbortController().signal);
     fake.join(AGENT, {});
     fake.join("anam-avatar-agent", { "lk.publish_on_behalf": AGENT });
     expect(ofType(events, "avatar_video")).toEqual([]);
     const track = fakeTrack();
-    const p = fake.room.remoteParticipants.get("anam-avatar-agent") as unknown as {
-      videoTrackPublications?: Map<string, { track?: unknown }>;
-    };
-    p.videoTrackPublications = new Map([["TR_v", { track }]]);
-    fake.setAttrs("anam-avatar-agent", {}); // any participant change re-checks the avatar
+    fake.setVideoTrack("anam-avatar-agent", track);
     fake.setAttrs("anam-avatar-agent", {}); // unchanged track: no second event
     const shown = ofType(events, "avatar_video");
     expect(shown).toHaveLength(1);
@@ -238,8 +234,22 @@ describe("createLiveKitTransport", () => {
     shown[0]?.video?.detach(el);
     expect(track.attach).toHaveBeenCalledWith(el);
     expect(track.detach).toHaveBeenCalledWith(el);
+    // trackUnsubscribed fires while the publication still holds the track: the face must come back anyway.
+    fake.setVideoTrack("anam-avatar-agent", undefined);
+    expect(ofType(events, "avatar_video").at(-1)).toEqual({ type: "avatar_video", video: null });
+    fake.setVideoTrack("anam-avatar-agent", track);
+    expect(ofType(events, "avatar_video").at(-1)?.video).not.toBeNull();
     fake.leave("anam-avatar-agent");
     expect(ofType(events, "avatar_video").at(-1)).toEqual({ type: "avatar_video", video: null });
+  });
+
+  it("#93: ignores an avatar that speaks for another agent", async () => {
+    const { fake, transport, events } = setup();
+    await transport.connect(CREDS, new AbortController().signal);
+    fake.join(AGENT, {});
+    fake.join("other-avatar", { "lk.publish_on_behalf": "agent-other" });
+    fake.setVideoTrack("other-avatar", fakeTrack());
+    expect(ofType(events, "avatar_video")).toEqual([]);
   });
 
   it("reports agent state changes once each, warns on an unknown state, and the agent leaving", async () => {

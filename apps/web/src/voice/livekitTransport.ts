@@ -58,19 +58,21 @@ export interface AvatarCandidate {
 
 /**
  * Find the subscribed video track of the avatar worker that speaks for the patient agent (#93): a participant whose
- * `lk.publish_on_behalf` names the agent (any avatar while the agent is not known yet).
+ * `lk.publish_on_behalf` names the agent.
  * @param participants The room's remote participants.
- * @param agentIdentity The patient agent's identity, if known.
+ * @param agentIdentity The patient agent's identity.
+ * @param exclude A track being unsubscribed: livekit-client emits `TrackUnsubscribed` while the publication still
+ *   holds it (2.x `RemoteTrackPublication.setTrack`), so it must not count as present.
  * @returns The first subscribed video track of that avatar, or undefined.
  */
 export function findAvatarVideoTrack(
   participants: Iterable<AvatarCandidate>,
-  agentIdentity: string | undefined,
+  agentIdentity: string,
+  exclude?: unknown,
 ): AttachableTrack | undefined {
   for (const p of participants) {
-    const onBehalfOf = p.attributes[PARTICIPANT_ROLES.avatarAttribute];
-    if (onBehalfOf === undefined || (agentIdentity !== undefined && onBehalfOf !== agentIdentity)) continue;
-    for (const pub of p.videoTrackPublications?.values() ?? []) if (pub.track) return pub.track;
+    if (p.attributes[PARTICIPANT_ROLES.avatarAttribute] !== agentIdentity) continue;
+    for (const pub of p.videoTrackPublications?.values() ?? []) if (pub.track && pub.track !== exclude) return pub.track;
   }
   return undefined;
 }
@@ -211,11 +213,14 @@ export function createLiveKitTransport(opts: { createRoom?: () => RoomLike; warn
   /**
    * Re-find the avatar's video track (#93) and report it when it changed: joins, leaves, attribute changes and track
    * (un)subscriptions. Gone with the agent. Skipped while reconnecting, like refreshAgent.
+   * @param exclude The track a `TrackUnsubscribed` event is about (still attached to its publication then).
    */
-  const refreshAvatar = (): void => {
+  const refreshAvatar = (exclude?: unknown): void => {
     if (!room || reconnecting || phase !== "connected") return;
     const track =
-      agentIdentity === undefined ? undefined : findAvatarVideoTrack(room.remoteParticipants.values(), agentIdentity);
+      agentIdentity === undefined
+        ? undefined
+        : findAvatarVideoTrack(room.remoteParticipants.values(), agentIdentity, exclude);
     if (track === avatarTrack) return;
     avatarTrack = track;
     emit({ type: "avatar_video", video: track ? toAvatarVideo(track) : null });
@@ -289,8 +294,13 @@ export function createLiveKitTransport(opts: { createRoom?: () => RoomLike; warn
 
   /** Joins, leaves and attribute changes (agent state, avatar marker) all re-pick the agent. */
   const onParticipantChange = (): void => refreshAgent();
-  /** A track was (un)subscribed: the avatar's video may have come or gone. */
-  const onTrackChange = (): void => refreshAvatar();
+  /** A track was subscribed: the avatar's video may have come. */
+  const onTrackSubscribed = (): void => refreshAvatar();
+  /**
+   * A track was unsubscribed: the avatar's video may have gone.
+   * @param track The track being removed.
+   */
+  const onTrackUnsubscribed = (track: unknown): void => refreshAvatar(track);
   /** The room lost its connection and is trying to get it back. */
   const onReconnecting = (): void => {
     reconnecting = true;
@@ -317,8 +327,8 @@ export function createLiveKitTransport(opts: { createRoom?: () => RoomLike; warn
     room.off(RoomEvent.ParticipantConnected, onParticipantChange);
     room.off(RoomEvent.ParticipantDisconnected, onParticipantChange);
     room.off(RoomEvent.ParticipantAttributesChanged, onParticipantChange);
-    room.off(RoomEvent.TrackSubscribed, onTrackChange);
-    room.off(RoomEvent.TrackUnsubscribed, onTrackChange);
+    room.off(RoomEvent.TrackSubscribed, onTrackSubscribed);
+    room.off(RoomEvent.TrackUnsubscribed, onTrackUnsubscribed);
     room.off(RoomEvent.Reconnecting, onReconnecting);
     room.off(RoomEvent.Reconnected, onReconnected);
     room.off(RoomEvent.Disconnected, onDisconnected);
@@ -365,8 +375,8 @@ export function createLiveKitTransport(opts: { createRoom?: () => RoomLike; warn
       r.on(RoomEvent.ParticipantConnected, onParticipantChange);
       r.on(RoomEvent.ParticipantDisconnected, onParticipantChange);
       r.on(RoomEvent.ParticipantAttributesChanged, onParticipantChange);
-      r.on(RoomEvent.TrackSubscribed, onTrackChange);
-      r.on(RoomEvent.TrackUnsubscribed, onTrackChange);
+      r.on(RoomEvent.TrackSubscribed, onTrackSubscribed);
+      r.on(RoomEvent.TrackUnsubscribed, onTrackUnsubscribed);
       r.on(RoomEvent.Reconnecting, onReconnecting);
       r.on(RoomEvent.Reconnected, onReconnected);
       r.on(RoomEvent.Disconnected, onDisconnected);

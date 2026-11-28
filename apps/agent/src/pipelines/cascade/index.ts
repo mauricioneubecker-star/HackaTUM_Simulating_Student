@@ -94,7 +94,7 @@ export const cascadePipeline: VoicePipelineImpl = {
     });
     wireSessionEvents(session, agent, ctx);
     // #93: optional live avatar (AVATAR=anam); must start before session.start. No-op with the default AVATAR=none.
-    await startAvatar(session, ctx.job.room, planAvatar(env, ctx.meta.personaId));
+    const avatar = await startAvatar(session, ctx.job.room, planAvatar(env, ctx.meta.personaId));
     await session.start({
       agent,
       room: ctx.job.room,
@@ -105,6 +105,13 @@ export const cascadePipeline: VoicePipelineImpl = {
           return voice.DEFAULT_TEXT_INPUT_CALLBACK(sess, ev);
         },
       },
+    });
+    // The agent's audio goes to the avatar: if it leaves mid-session the patient would be silent, so end the call
+    // (the web offers text mode). A seamless switch back to the audio track is a follow-up.
+    avatar.afterSessionStart(() => {
+      if (ctx.encounter.ended) return;
+      ctx.publish({ type: "error", message: "The patient's video connection ended.", recoverable: false });
+      ctx.encounter.end("error");
     });
     return session;
   },
