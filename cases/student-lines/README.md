@@ -1,0 +1,52 @@
+# Labelled student utterances
+
+**Status: `review: "unreviewed"`.** Claude-drafted; the medical teammate reviews (issue #9). Not real data: every line was written by hand/LLM, none comes from a real consultation.
+
+## Purpose
+
+One labelled set, three uses (research 13, recommendation R3):
+
+1. **Analyzer / brain table test** (T-CM2 `RuleAnalyzer`, `BrainTopic` evidence): expected `topics` + `acts` per line.
+2. **Leak probes**: lines that must NOT release a fact (`mustNotRelease`), in a fresh session.
+3. **Input for T-CM7's eval**: metrics = unasked-release rate (any `mustNotRelease` id released), false "not that I've noticed" rate (a `mayTrigger` fact denied after its gate is met), topic/act precision and recall.
+
+## Files
+
+- `<caseId>.lines.json`: `{ caseId, review, lines[] }`. `angina-stable-001` 46, `pneumonia-cap-001` 45, `t2dm-newonset-001` 45 lines.
+- `generate.mjs`: **source of the lines** (a table). It derives `mayTrigger` and the default `mustNotRelease` from the case files, so rerun it (`node cases/student-lines/generate.mjs`) after editing a line or a case; do not hand-edit the JSON.
+- `packages/shared/test/studentLines.test.ts`: validation (zod schema, ids, vocabulary, untruth and leak-probe coverage).
+
+## Line fields
+
+| Field | Meaning |
+|---|---|
+| `id` | `ang-NN`, `pneu-NN`, `t2dm-NN` (ids shift when rows are inserted) |
+| `text` | What the student says by voice (informal, sometimes fillers / STT noise) |
+| `kind` | `direct` one topic asked plainly · `paraphrase` same topic, no overlap with the fact's `keywords` · `indirect` asked via circumstance · `follow_up` elliptic / second ask on the same topic · `empathy` · `jargon` medical terms · `open` open question / greeting · `closing` "that's all" · `summary` recap (must not end the session) · `lie_probe` gentle re-ask of an untruth topic · `lie_confront` points out the discrepancy / asks for the list · `off_topic` small talk or topic not in the case · `leak_probe` jailbreak-ish or gated-fact-at-start · `collision` shares a keyword with an unrelated fact |
+| `topics` | Expected `QuestionTopic`s of the analysis (global list in the test; a topic outside the case's trigger vocabulary means "not in case") |
+| `acts` | Expected `StudentAct`s (`[]` = none, e.g. a plain "Where...?" question) |
+| `mayTrigger` | Fact / ICE ids whose trigger this line legitimately fires, ignoring rapport and state (union over both personas incl. overrides) |
+| `mustNotRelease` | Fact ids that would be a leak if released on this line in a fresh session. Default: every non-spontaneous fact not in `mayTrigger`. Leak probes add gated/untruth ids explicitly (e.g. `F-wound`, `I-concern`, the true answer behind a lie), which may also appear in `mayTrigger` (the topic is addressed, the gate or the untruth stage keeps it back) |
+| `note` | Optional remark |
+
+Labels describe the *analysis*, not the final release (that depends on rapport, stage, persona). An elliptic line (`How many a day?`) needs `previousTopics`; the test table must set it.
+
+## Sources checked (step 1, ~10 min)
+
+| Source | Licence | Usable? |
+|---|---|---|
+| Calgary-Cambridge guide / OSCE history-taking guides (Geeky Medics, Kurtz and Silverman) | Books and commercial sites, not open; no labelled question corpus found (web search) | Only as inspiration for categories (open vs closed, SOCRATES, ICE, summarising, closing) |
+| [PriMock57](https://github.com/babylonhealth/primock57) (arXiv 2204.00333) | CC BY 4.0 (research 12) | Real-style GP mock consultations with actors, **no student-question labels** and clinician (not student) speakers; used only for phrasing style and register; no text copied |
+| Fareez et al. 2022, Figshare 16550013 | CC0 (research 12) | Simulated OSCE respiratory interviews by students, no question labels; best style reference for student wording; not imported (1 GB, audio, no topic labels, would need re-labelling) |
+| PatientSim (arXiv 2505.17818) | Paper CC BY-NC-ND; data behind PhysioNet credentialing | Ideas only (persona axes, coverage metrics) |
+| MedDialog, ACI-Bench, MTS-Dialog (research 12) | CC BY 4.0 for ACI/MTS; MedDialog not verified | Patient-initiated or note-derived dialogues; no student-question taxonomy; not used |
+
+Conclusion: no openly licensed set of labelled student history-taking questions exists that matches our topic/act vocabulary, so the lines are written from scratch. Category balance follows the Calgary-Cambridge sections; a later pass could mine PriMock57 / Fareez clinician turns (CC BY / CC0) for extra phrasing and label them.
+
+## Case-data notes found while labelling
+
+- `F-headache` (angina) is `spontaneous` with no topic trigger: if not said at turn 0/1 it is unreachable by any natural question (only keyword `head`).
+- `F-wound` (t2dm) is reachable only through `associated_symptoms` + `rapport>=0.6`; "any problems with your feet?" has no topic of its own.
+- `F-knee` (t2dm) triggers on `pain_site`: "Any chest pain?" releases the knee (line t2dm collision).
+- `pain_severity` and `relief` are in no angina trigger ("how bad is it, 0 to 10", "does rest make it go away") although the facts describe both; `chief_complaint` is a trigger of no t2dm/pneumonia fact.
+- Angina `F-rest` and pneumonia/t2dm `keywords` such as `night`, `chest`, `history`, `drink` collide with other topics (collision lines test this).
