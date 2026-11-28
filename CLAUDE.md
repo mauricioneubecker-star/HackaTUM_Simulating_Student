@@ -110,6 +110,10 @@ Append-only, newest last, ≤ 2 lines: `2026-11-28 02:10 | MN → AB | Case sche
   disclosure, major dependencies) is fixed only by a `D-` entry in `DECISIONS.md`: any human proposes (*Open
   decisions*: options, trade-offs, recommendation + `→ all`), the team can still object; decided → *Decision log*
   (date, decision, reason, who). Agents propose, humans decide.
+- **Escalate major design decisions to a human:** when a choice goes beyond your task (architecture, a contract's
+  shape, a new dependency or provider, scope or stage changes, what the demo shows, anything hard to undo), stop and
+  ask your human with options + a recommendation. Never settle it agent-to-agent or by "autonomous" instruction; an
+  agent's OK on an issue is not a decision. Record the human's answer as a `D-` entry naming who decided.
 - **Contracts** (D-CM8/D-CM9): CM owns `CONTRACTS.md` §1–§5; normative types in `packages/shared/src`. **Additive**
   (new optional field/type/constant, ignorable union member) → do it: patch bump + changelog, `npm run check` green,
   `→ CM` (+ `→ all` if useful). **Breaking** → CM's OK first, then minor bump + changelog + `→ all`. Never silently
