@@ -42,6 +42,11 @@ export interface PatientAgentOptions {
   encounter: Encounter;
   profile: PersonaProfile;
   tts: TtsAdapter;
+  /**
+   * #75 step 4: synthesize per sentence (`reply.segments` + `TtsAdapter.forSegment`) instead of one TTS stream per
+   * reply. Default false until a live listen check confirms it (env `TTS_PER_SENTENCE=1`, cascade pipeline).
+   */
+  perSentenceTts?: boolean;
   /** Logger for non-fatal problems (default console.warn). */
   log?: (line: string) => void;
   /**
@@ -253,7 +258,7 @@ export class PatientAgent extends voice.Agent {
 
   /**
    * TTS with this reply's voice, instructions and speed (provider adapter builds the TTS instance). Records the
-   * reply's `ttsRequest` and `ttsFirstAudio` marks and routes errors of the per-reply TTS. With `reply.segments` and
+   * reply's `ttsRequest` and `ttsFirstAudio` marks and routes errors of the per-reply TTS. With `perSentenceTts`, `reply.segments` and
    * an adapter that has `forSegment` (#75 step 4) every sentence is synthesized by its own request with its own
    * instructions (prefetched, frames in sentence order, see `segmentAudio.ts`); otherwise one TTS stream per reply.
    * @param text Reply text stream.
@@ -276,7 +281,7 @@ export class PatientAgent extends voice.Agent {
     const connOptions = this.session.connOptions.ttsConnOptions;
     /** Where the audio comes from: per-sentence requests (#75 step 4) or one TTS stream per reply (fallback). */
     let source: { frames: AsyncIterable<AudioFrame>; close(): void; failure(): Error | undefined; dropInput(): Promise<void> };
-    if (reply.segments && forSegment) {
+    if (this.opts.perSentenceTts && reply.segments && forSegment) {
       // Each sentence is synthesized with its own instructions; LiveKit's text input is not used for synthesis, so it is
       // drained (it also feeds the transcript, which LiveKit handles on its own copy).
       const reader = input.getReader();

@@ -254,7 +254,7 @@ class FakeTts extends EventEmitter {
  *   replaces the fake engine (e.g. the real one).
  * @returns Everything the tests drive or inspect.
  */
-function setup(o: { ignoreAbort?: boolean; pendingCommitWaitMs?: number; engine?: PatientEngine; adapter?: (fake: unknown) => TtsAdapter } = {}) {
+function setup(o: { ignoreAbort?: boolean; pendingCommitWaitMs?: number; engine?: PatientEngine; adapter?: (fake: unknown) => TtsAdapter; perSentenceTts?: boolean } = {}) {
   const clock = { t: T };
   const inner =
     o.engine ??
@@ -292,6 +292,7 @@ function setup(o: { ignoreAbort?: boolean; pendingCommitWaitMs?: number; engine?
     encounter: enc,
     profile: wrapped.engine.profile,
     tts: adapter,
+    perSentenceTts: o.perSentenceTts ?? false,
     log: (l) => logs.push(l),
     onTtsError: (e) => ttsErrors.push(e),
     publish: (e) => published.push(e),
@@ -863,7 +864,7 @@ describe("PatientAgent: per-sentence TTS (#75 step 4)", () => {
   }
 
   /** Harness whose adapter has `forSegment`; sentence gates are opened by the tests. */
-  function segSetup() {
+  function segSetup(perSentenceTts = true) {
     const gates = new Map<string, () => void>();
     const started: string[] = [];
     const synths: FakeSynth[] = [];
@@ -878,6 +879,7 @@ describe("PatientAgent: per-sentence TTS (#75 step 4)", () => {
       },
     });
     const h = setup({
+      perSentenceTts,
       adapter: (fake) => ({
         forReply: () => fake as lkTts.TTS,
         forSegment: (_r, instructions) => {
@@ -923,7 +925,13 @@ describe("PatientAgent: per-sentence TTS (#75 step 4)", () => {
     expect(h1.h.fakeTts.streams).toBe(1);
     expect(h1.started).toEqual([]);
 
-    const h2 = setup(); // plain adapter: forReply only
+    const h3 = segSetup(false); // segments + forSegment, but TTS_PER_SENTENCE off (the default)
+    const t3 = (await startSegments(h3.h, [seg("A.")])).reader;
+    expect((await t3.read()).value).toBe("f1");
+    expect(h3.h.fakeTts.streams).toBe(1);
+    expect(h3.started).toEqual([]);
+
+    const h2 = setup({ perSentenceTts: true }); // plain adapter: forReply only
     await playOpener(h2);
     const t2 = await readAll(await h2.agent.llmNode(chat({ role: "user", text: "Do you smoke?", id: "u1" })));
     (h2.agent as unknown as { current: { segments?: AsyncIterable<Seg> } }).current.segments = segments([seg("A.")]);
