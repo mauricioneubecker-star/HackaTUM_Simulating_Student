@@ -255,6 +255,20 @@ This is a training tool, not medical advice.
 - If you find duplicated work, conflicting assumptions or a stale claim, say so right away.
 - Keep summaries short and concrete: what changed, where, what's next.
 
+**How implementation agents work (every agent, every checkpoint):**
+
+1. **Read critically before planning.** Briefs, issues and contracts were written fast and may be wrong, outdated or
+   contradict each other or the code. Check the task statement against the current code, `CONTRACTS.md`, the latest
+   `DECISIONS.md` lines and `MESSAGES.md`. If something is unclear, contradictory, needlessly complex or doesn't serve
+   the first prototype, **say so and propose the simpler alternative** — don't silently follow it and don't silently
+   deviate. Decisions that change contracts or architecture go to your human (§2.4).
+2. **Plan first.** Before code: files, functions with signatures, tests you write first, library check (§4), risks
+   and open questions → issue comment + OK from your human (subagents: from the coordinating session). Re-plan when
+   reality differs from the plan.
+3. **Review before committing.** Run `npm run check`, then a code review (Claude Code: `/code-review` or a review
+   subagent; Codex: `/review`) and fix or list the findings. Re-read your own diff against the plan and the task
+   statement: did you build what was needed, and nothing more?
+
 ---
 
 ## 6. Milestones (keep this section up to date)
