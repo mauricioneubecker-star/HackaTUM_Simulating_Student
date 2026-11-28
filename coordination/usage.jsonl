@@ -15,3 +15,5 @@
 {"date":"2026-11-28 16:50","who":"CM","issue":"#71","what":"llm text re-run after #71 (runner UsageMeter)","model":"gpt-5.4-mini","inputTokens":587162,"cachedTokens":45696,"outputTokens":15939}
 {"date":"2026-11-28 17:07","who":"MN","issue":"#74","what":"auto: scenario run scenario","model":"gpt-5.4-mini","key":"scenario-db6e7246|gpt-5.4-mini","inputTokens":240389,"cachedTokens":0,"outputTokens":4644}
 {"date":"2026-11-28 17:34","who":"CM","issue":"80","what":"auto: scenario run scenario","model":"gpt-5.4-mini","key":"scenario-ffce5ea0|gpt-5.4-mini","inputTokens":598157,"cachedTokens":51072,"outputTokens":16692}
+{"date":"2026-11-28 18:19","who":"CM","issue":"83","what":"auto: probe run probe-9a","model":"gpt-5.4-mini","key":"probe-9ad22c10|gpt-5.4-mini","inputTokens":78019,"cachedTokens":2688,"outputTokens":3009}
+{"date":"2026-11-28 18:23","who":"CM","issue":"83","what":"auto: probe run probe-5c","model":"gpt-5.4-mini","key":"probe-5c559db9|gpt-5.4-mini","inputTokens":77558,"cachedTokens":0,"outputTokens":2989}

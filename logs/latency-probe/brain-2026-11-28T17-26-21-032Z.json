@@ -1,0 +1,897 @@
+{
+  "live": true,
+  "models": [
+    "gpt-5.4-mini"
+  ],
+  "maxUsd": 0.3,
+  "summaries": [
+    {
+      "model": "gpt-5.4-mini",
+      "turns": 28,
+      "p50": 1156.4893750000047,
+      "p95": 1473.9934999999996,
+      "max": 1560.9822920000006,
+      "overProdTimeout": 14,
+      "llmTurns": 27,
+      "fallbacks": 1,
+      "errorCodes": {
+        "schema:releases.0.toStage": 1
+      },
+      "blocked": 3,
+      "agreement": 0.9642857142857143,
+      "inputTokens": 77558,
+      "cachedTokens": 0,
+      "outputTokens": 2989,
+      "upperBoundUsd": 0.17902799999999996
+    }
+  ],
+  "turns": [
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 1,
+      "brainMs": 1473.9934999999996,
+      "source": "llm",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-pain"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 2,
+      "brainMs": 1245.3770409999997,
+      "source": "llm",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-radiation"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 3,
+      "brainMs": 1365.8378749999974,
+      "source": "llm",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-onset"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 4,
+      "brainMs": 1132.3856669999986,
+      "source": "llm",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-rest"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 5,
+      "brainMs": 780.9877080000006,
+      "source": "llm",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-smoking"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 6,
+      "brainMs": 1370.6362080000035,
+      "source": "llm",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-smoking"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 7,
+      "brainMs": 1150.742624999999,
+      "source": "llm",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-alcohol"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 8,
+      "brainMs": 1059.471375000001,
+      "source": "llm",
+      "blocked": 0,
+      "early": false,
+      "releases": []
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 9,
+      "brainMs": 1270.999582999997,
+      "source": "llm",
+      "blocked": 1,
+      "early": false,
+      "releases": []
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 10,
+      "brainMs": 958.0904169999994,
+      "source": "llm",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-med-bp"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 11,
+      "brainMs": 1146.963334,
+      "source": "llm",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-med-bp"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 12,
+      "brainMs": 1229.2204999999958,
+      "source": "llm",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-family"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 13,
+      "brainMs": 1130.6077499999956,
+      "source": "llm",
+      "blocked": 0,
+      "early": false,
+      "releases": []
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 14,
+      "brainMs": 950.231958999997,
+      "source": "llm",
+      "blocked": 0,
+      "early": false,
+      "releases": []
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 1,
+      "brainMs": 1356.8902090000047,
+      "source": "llm",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-pain"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 2,
+      "brainMs": 969.8607079999929,
+      "source": "llm",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-radiation"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 3,
+      "brainMs": 1066.8638340000034,
+      "source": "llm",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-onset"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 4,
+      "brainMs": 987.473708999998,
+      "source": "llm",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-rest"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 5,
+      "brainMs": 1058.1017920000013,
+      "source": "llm",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-smoking"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 6,
+      "brainMs": 1352.4642079999903,
+      "source": "llm",
+      "blocked": 1,
+      "early": false,
+      "releases": []
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 7,
+      "brainMs": 1387.2911659999809,
+      "source": "llm",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-alcohol"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 8,
+      "brainMs": 1444.815499999997,
+      "source": "llm",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-alcohol"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 9,
+      "brainMs": 1560.9822920000006,
+      "source": "fallback",
+      "errorCode": "schema:releases.0.toStage",
+      "blocked": 0,
+      "early": false,
+      "releases": []
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 10,
+      "brainMs": 1311.8962499999907,
+      "source": "llm",
+      "blocked": 1,
+      "early": false,
+      "releases": []
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 11,
+      "brainMs": 1336.5687919999764,
+      "source": "llm",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-med-bp"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 12,
+      "brainMs": 1156.4893750000047,
+      "source": "llm",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-family"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 13,
+      "brainMs": 1314.724583000003,
+      "source": "llm",
+      "blocked": 0,
+      "early": false,
+      "releases": []
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 14,
+      "brainMs": 1031.4210420000018,
+      "source": "llm",
+      "blocked": 0,
+      "early": false,
+      "releases": []
+    }
+  ],
+  "rules": [
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 1,
+      "brainMs": 13.320415999999966,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-pain"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 2,
+      "brainMs": 5.285250000000019,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-radiation"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 3,
+      "brainMs": 0.9617919999999458,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-onset"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 4,
+      "brainMs": 2.1280830000000037,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-rest"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 5,
+      "brainMs": 0.336749999999995,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-smoking"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 6,
+      "brainMs": 0.8271660000000338,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-smoking"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 7,
+      "brainMs": 1.8131250000000136,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-alcohol"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 8,
+      "brainMs": 1.4980830000000083,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": []
+    },
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 9,
+      "brainMs": 9.926417000000015,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": []
+    },
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 10,
+      "brainMs": 0.7769589999999766,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-med-bp"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 11,
+      "brainMs": 1.3789160000000038,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-med-bp"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 12,
+      "brainMs": 0.7307500000000005,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-family"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 13,
+      "brainMs": 0.5285420000000158,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": []
+    },
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 14,
+      "brainMs": 0.8002500000000055,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": []
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 1,
+      "brainMs": 1.736709000000019,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-pain"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 2,
+      "brainMs": 0.5385420000000067,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-radiation"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 3,
+      "brainMs": 0.6124580000000037,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-onset"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 4,
+      "brainMs": 1.488790999999992,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-rest"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 5,
+      "brainMs": 0.26766699999996035,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-smoking"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 6,
+      "brainMs": 0.578708000000006,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": []
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 7,
+      "brainMs": 1.3801669999999717,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-alcohol"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 8,
+      "brainMs": 1.2102920000000381,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-alcohol"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 9,
+      "brainMs": 2.427084000000036,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": []
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 10,
+      "brainMs": 0.7942500000000337,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-med-bp"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 11,
+      "brainMs": 1.4784999999999968,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-med-bp"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 12,
+      "brainMs": 0.818458000000021,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": [
+        "F-family"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 13,
+      "brainMs": 0.5451249999999845,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": []
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 14,
+      "brainMs": 0.9830000000000041,
+      "source": "rules",
+      "blocked": 0,
+      "early": false,
+      "releases": []
+    }
+  ],
+  "calls": [
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 1567.6177500000003,
+      "inputTokens": 2522,
+      "outputTokens": 115,
+      "cachedTokens": 0,
+      "firstTokenMs": 1050.3535000000002
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 1408.846708000001,
+      "inputTokens": 2568,
+      "outputTokens": 125,
+      "cachedTokens": 0,
+      "firstTokenMs": 804.3685829999995
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 1525.202624999998,
+      "inputTokens": 2599,
+      "outputTokens": 88,
+      "cachedTokens": 0,
+      "firstTokenMs": 1119.6518340000002
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 1271.1679579999982,
+      "inputTokens": 2643,
+      "outputTokens": 126,
+      "cachedTokens": 0,
+      "firstTokenMs": 609.2822909999995
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 863.5429999999978,
+      "inputTokens": 2675,
+      "outputTokens": 72,
+      "cachedTokens": 0,
+      "firstTokenMs": 558.5479159999959
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 1371.3324169999978,
+      "inputTokens": 2700,
+      "outputTokens": 127,
+      "cachedTokens": 0,
+      "firstTokenMs": 841.9164999999994
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 1300.2152080000014,
+      "inputTokens": 2726,
+      "outputTokens": 133,
+      "cachedTokens": 0,
+      "firstTokenMs": 632.3049580000006
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 1193.2460419999989,
+      "inputTokens": 2758,
+      "outputTokens": 119,
+      "cachedTokens": 0,
+      "firstTokenMs": 656.7245840000032
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 1270.224666999995,
+      "inputTokens": 2787,
+      "outputTokens": 130,
+      "cachedTokens": 0,
+      "firstTokenMs": 754.1496249999982
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 1138.9064999999973,
+      "inputTokens": 2802,
+      "outputTokens": 88,
+      "cachedTokens": 0,
+      "firstTokenMs": 654.8131250000006
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 1251.2795840000035,
+      "inputTokens": 2845,
+      "outputTokens": 106,
+      "cachedTokens": 0,
+      "firstTokenMs": 848.8712090000045
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 1508.1129159999982,
+      "inputTokens": 2876,
+      "outputTokens": 113,
+      "cachedTokens": 0,
+      "firstTokenMs": 1003.3099999999977
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 1224.0310420000023,
+      "inputTokens": 2905,
+      "outputTokens": 140,
+      "cachedTokens": 0,
+      "firstTokenMs": 643.671417000005
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 961.0135420000006,
+      "inputTokens": 2923,
+      "outputTokens": 32,
+      "cachedTokens": 0,
+      "firstTokenMs": 843.0035420000058
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 1399.4324999999953,
+      "inputTokens": 2567,
+      "outputTokens": 128,
+      "cachedTokens": 0,
+      "firstTokenMs": 860.806792000003
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 1004.9255419999972,
+      "inputTokens": 2613,
+      "outputTokens": 102,
+      "cachedTokens": 0,
+      "firstTokenMs": 569.8629170000058
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 1152.7806249999994,
+      "inputTokens": 2644,
+      "outputTokens": 105,
+      "cachedTokens": 0,
+      "firstTokenMs": 680.7630840000056
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 1080.127416000003,
+      "inputTokens": 2688,
+      "outputTokens": 104,
+      "cachedTokens": 0,
+      "firstTokenMs": 633.2987500000017
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 1116.7438750000147,
+      "inputTokens": 2720,
+      "outputTokens": 113,
+      "cachedTokens": 0,
+      "firstTokenMs": 708.6235840000154
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 1440.6639580000192,
+      "inputTokens": 2759,
+      "outputTokens": 114,
+      "cachedTokens": 0,
+      "firstTokenMs": 837.9692910000158
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 1489.448000000004,
+      "inputTokens": 2779,
+      "outputTokens": 126,
+      "cachedTokens": 0,
+      "firstTokenMs": 939.3886670000211
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 1446.7379160000128,
+      "inputTokens": 2815,
+      "outputTokens": 76,
+      "cachedTokens": 0,
+      "firstTokenMs": 1126.8976250000123
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 1554.653416999994,
+      "inputTokens": 2881,
+      "outputTokens": 96,
+      "cachedTokens": 0,
+      "firstTokenMs": 815.3457920000073
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 1311.110584000009,
+      "inputTokens": 2896,
+      "outputTokens": 104,
+      "cachedTokens": 0,
+      "firstTokenMs": 785.2550000000047
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 1347.9872500000056,
+      "inputTokens": 2917,
+      "outputTokens": 135,
+      "cachedTokens": 0,
+      "firstTokenMs": 810.3907079999917
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 1197.9421249999723,
+      "inputTokens": 2954,
+      "outputTokens": 103,
+      "cachedTokens": 0,
+      "firstTokenMs": 823.4362079999992
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 1316.7203749999753,
+      "inputTokens": 2989,
+      "outputTokens": 94,
+      "cachedTokens": 0,
+      "firstTokenMs": 789.3923329999961
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 1028.635042000009,
+      "inputTokens": 3007,
+      "outputTokens": 75,
+      "cachedTokens": 0,
+      "firstTokenMs": 806.3454999999958
+    }
+  ]
+}
