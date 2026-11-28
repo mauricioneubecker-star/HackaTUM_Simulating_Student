@@ -165,21 +165,15 @@ export class RealPatientEngine implements PatientEngine {
     const turn = this.state.turn;
     const lastPatient = [...this.state.history].reverse().find((t) => t.role === "patient");
     this.state.history.push({ role: "student", text: studentText, turn });
-    const result: DirectorResult = await runDirector(this.directorParts(), {
-      state: this.state,
-      utterance: studentText,
-      analyzerContext: {
-        previousTopics: [...this.previousTopics],
-        caseLexicon: this.caseLexicon,
-        ...(lastPatient ? { lastPatientText: lastPatient.text } : {}),
-      },
-      caseFile: this.parts.caseFile,
-      personaId: this.persona.id,
-      studentInterrupted: opts.studentInterrupted ?? false,
-      historyTurns: this.historyTurns,
-      ...(opts.signal ? { signal: opts.signal } : {}),
-      t0,
-    });
+    let result: DirectorResult;
+    try {
+      result = await this.runDirectorFor(studentText, lastPatient?.text, opts, t0);
+    } catch (err) {
+      // No reply for this turn: undo the turn so the state stays consistent (the caller may retry).
+      this.state.history.pop();
+      this.state.turn -= 1;
+      throw err;
+    }
     const { plan } = result;
     this.recordAddressed(plan.analysis, turn);
     this.previousTopics = [...plan.analysis.topics];
@@ -189,6 +183,37 @@ export class RealPatientEngine implements PatientEngine {
       events: [...events, ...result.events],
       ...(result.director ? { director: result.director } : {}),
     }, result.direction);
+  }
+
+  /**
+   * Run the Director step for the current turn.
+   * @param studentText Student utterance.
+   * @param lastPatientText Last patient line as heard, if any.
+   * @param opts Signal and studentInterrupted.
+   * @param t0 `now()` when respond() was called.
+   * @returns The Director's result.
+   */
+  private runDirectorFor(
+    studentText: string,
+    lastPatientText: string | undefined,
+    opts: { signal?: AbortSignal; studentInterrupted?: boolean },
+    t0: number,
+  ): Promise<DirectorResult> {
+    return runDirector(this.directorParts(), {
+      state: this.state,
+      utterance: studentText,
+      analyzerContext: {
+        previousTopics: [...this.previousTopics],
+        caseLexicon: this.caseLexicon,
+        ...(lastPatientText !== undefined ? { lastPatientText } : {}),
+      },
+      caseFile: this.parts.caseFile,
+      personaId: this.persona.id,
+      studentInterrupted: opts.studentInterrupted ?? false,
+      historyTurns: this.historyTurns,
+      ...(opts.signal ? { signal: opts.signal } : {}),
+      t0,
+    });
   }
 
   /**

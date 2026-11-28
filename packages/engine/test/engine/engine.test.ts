@@ -192,6 +192,24 @@ describe("PatientEngine (real, fake director)", () => {
     expect(new Set(res.events).size).toBe(res.events!.length);
   });
 
+  it("a failing Director step undoes the turn (state stays consistent, the caller may retry)", async () => {
+    let fail = true;
+    const e = engineWith({
+      analyzer: () => ({
+        analyze: async (u, ctx) => {
+          if (fail) throw new Error("analyzer down");
+          return fakeDirectorDeps.analyzer(CASE, { speakerModel: "x" }, NOOP).analyze(u, ctx);
+        },
+      }),
+    });
+    await hear(e, await e.open());
+    await expect(e.respond("Do you smoke?")).rejects.toThrow(/analyzer down/);
+    expect(e.snapshot().turn).toBe(0);
+    fail = false;
+    const r = await e.respond("Do you smoke?");
+    expect(r.turn).toBe(1);
+  });
+
   it("commit of an unknown replyId is a no-op; a second commit of the same reply too", async () => {
     const e = engineWith();
     const r = await e.open();
