@@ -8,6 +8,8 @@
 import { useEffect, useRef, useState } from "react";
 import type {
   CaseFactoryAuditRound,
+  CaseFactoryCachedCombo,
+  CaseFactoryConstraint,
   CaseFactoryDisease,
   CaseFactoryExplainResponse,
   CaseFactoryGenerateResponse,
@@ -28,7 +30,48 @@ const RANDOM = "random";
 
 /** Traffic-light class of a constraint status (the score card's tokens). */
 const STATUS_CLASS = { pass: "score--good", warn: "score--mid", reject: "score--bad" } as const;
-const STATUS_WORD = { pass: "pass", warn: "warn", reject: "reject" } as const;
+const STATUS_WORD = { pass: "PASS", warn: "WARN", reject: "REJECT" } as const;
+
+/** Short human titles of the known constraint ids. */
+const CHECK_TITLES: Record<string, string> = {
+  "C-adult-minimum": "Adult (18+)",
+  "C-male-below-threshold": "Age score (men ≤ 54)",
+  "C-male-at-or-above-threshold": "Age score (men ≥ 55)",
+  "C-female-below-threshold": "Age score (women ≤ 64)",
+  "C-female-at-or-above-threshold": "Age score (women ≥ 65)",
+  "timeline.smoking.start": "Smoking start",
+  "timeline.smoking.packyears": "Pack-years",
+  "timeline.hypertension": "Hypertension onset",
+};
+
+/**
+ * Short human title of a constraint id; unknown ids are prettified.
+ * @param id Constraint id.
+ * @returns Title.
+ */
+export function checkTitle(id: string): string {
+  const known = CHECK_TITLES[id];
+  if (known) return known;
+  const words = id.replace(/^[A-Za-z]-/, "").replace(/[-_.]+/g, " ").trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : id;
+}
+
+/**
+ * One-line summary of a constraint message: the bracketed reason, or the reason with its verdict after the last arrow.
+ * @param message Full explain line.
+ * @returns A short line.
+ */
+export function checkSummary(message: string): string {
+  const bracket = /\[([^\]]+)\]/.exec(message);
+  if (bracket?.[1]) return bracket[1];
+  const arrow = message.lastIndexOf("→");
+  if (arrow < 0) return message.length > 100 ? `${message.slice(0, 97)}...` : message;
+  const verdict = message.slice(arrow + 1).trim();
+  const head = message.slice(0, arrow).trim();
+  if (verdict.length > 12) return verdict;
+  const reason = (head.split(", ").pop() ?? head).replace(/\s*\((hard|soft|warn)\)\s*$/, "");
+  return `${reason} → ${verdict}`;
+}
 
 /**
  * Readable text of a failed lab request.
@@ -46,30 +89,49 @@ function messageOf(error: unknown): string {
 }
 
 /**
- * The explain panel: one coloured line per constraint.
+ * One check row: status chip, short title, one-line summary and the full text behind a toggle.
+ * @param props.c The constraint.
+ * @returns The row.
+ */
+function CheckRow({ c }: { c: CaseFactoryConstraint }) {
+  return (
+    <li className={`lab__check ${STATUS_CLASS[c.status]}`}>
+      <span className="lab__badge">{STATUS_WORD[c.status]}</span>
+      <div className="lab__check-body">
+        <div className="lab__check-line">
+          <strong className="lab__check-title">{checkTitle(c.id)}</strong>
+          <span className="lab__check-sum">{checkSummary(c.message)}</span>
+        </div>
+        <details className="lab__check-details">
+          <summary>details</summary>
+          <p className="lab__check-text">
+            <code>{c.id}</code> {c.message}
+            {c.suggestion ? <em> Fix: {c.suggestion}</em> : null}
+          </p>
+        </details>
+      </div>
+    </li>
+  );
+}
+
+/**
+ * The explain panel: a summary line and one compact row per constraint.
  * @param props.result Explain answer.
  * @returns The panel.
  */
 function ExplainPanel({ result }: { result: CaseFactoryExplainResponse }) {
+  const count = (status: CaseFactoryConstraint["status"]): number => result.constraints.filter((c) => c.status === status).length;
   return (
     <section className="lab__panel" aria-label="Constraint checks">
       <h3 className="lab__h">
-        Checks for row {result.row}: {result.accepted ? "possible" : "rejected"}
+        {result.constraints.length} checks: {count("pass")} pass · {count("warn")} warn · {count("reject")} reject → {result.accepted ? "possible" : "rejected"}
       </h3>
       <ul className="lab__checks">
         {result.constraints.map((c) => (
-          <li key={c.id} className={`lab__check ${STATUS_CLASS[c.status]}`}>
-            <span className="lab__badge">{STATUS_WORD[c.status]}</span>
-            <span className="lab__check-text">
-              <strong>{c.id}</strong> {c.message}
-              {c.suggestion ? <em> Fix: {c.suggestion}</em> : null}
-            </span>
-          </li>
+          <CheckRow key={c.id} c={c} />
         ))}
       </ul>
-      {!result.enriched && (
-        <p className="lab__note">Checks that need the persona enrichment (job tenure, children, household) are not cached for this combination.</p>
-      )}
+      {!result.enriched && <p className="lab__note">Checks that need the persona enrichment (job tenure, children, household) are not cached for this combination.</p>}
     </section>
   );
 }
@@ -120,6 +182,30 @@ function Result({ result, onPlay, playing }: { result: CaseFactoryGenerateRespon
   const { card } = result;
   return (
     <section className="lab__panel" aria-label="Generated case">
+      <article className="lab__card" aria-label="Case card">
+        <header className="lab__card-head">
+          <h3 className="lab__h">{card.personaName}</h3>
+          <span className="lab__review">{card.review === "reviewed" ? "reviewed" : "unreviewed"}</span>
+        </header>
+        <p className="lab__meta">
+          {card.age} years, {card.sex}
+          {card.occupation ? `, ${card.occupation}` : ""} · {result.caseId}
+        </p>
+        <p className="lab__opener">"{card.opener}"</p>
+        <ul className="lab__list lab__ice">
+          {card.ice.map((i) => (
+            <li key={i.type}>
+              <strong>{i.type}:</strong> {i.text}
+            </li>
+          ))}
+        </ul>
+        <p className="lab__lie">
+          <strong>Lie:</strong> {card.lie ? `says "${card.lie.stated}" (caught by ${card.lie.caughtWhen.join(", ")})` : "none"}
+        </p>
+        <button type="button" className="btn btn--primary lab__play" disabled={playing} onClick={onPlay}>
+          Play this case
+        </button>
+      </article>
       <details className="lab__steps">
         <summary>Pipeline steps</summary>
         <ol className="lab__list">
@@ -151,35 +237,11 @@ function Result({ result, onPlay, playing }: { result: CaseFactoryGenerateRespon
           </ul>
         )}
       </details>
-      <article className="lab__card" aria-label="Case card">
-        <header className="lab__card-head">
-          <h3 className="lab__h">{card.personaName}</h3>
-          <span className="lab__review">{card.review === "reviewed" ? "reviewed" : "unreviewed"}</span>
-        </header>
-        <p className="lab__meta">
-          {card.age} years, {card.sex}
-          {card.occupation ? `, ${card.occupation}` : ""} · {result.caseId}
-        </p>
-        <p>
-          <strong>Opener:</strong> "{card.opener}"
-        </p>
-        <ul className="lab__list">
-          {card.ice.map((i) => (
-            <li key={i.type}>
-              <strong>{i.type}:</strong> {i.text}
-            </li>
-          ))}
-        </ul>
-        <p>
-          <strong>Lie:</strong> {card.lie ? `says "${card.lie.stated}" (caught by ${card.lie.caughtWhen.join(", ")})` : "none"}
-        </p>
-        <button type="button" className="btn btn--primary" disabled={playing} onClick={onPlay}>
-          Play
-        </button>
-      </article>
     </section>
   );
 }
+
+const STEPS = ["Choose", "Check", "Generate", "Play"] as const;
 
 /**
  * The Case lab page.
@@ -189,6 +251,7 @@ function Result({ result, onPlay, playing }: { result: CaseFactoryGenerateRespon
 export function CaseLab({ lab, onPlay }: CaseLabProps) {
   const [diseases, setDiseases] = useState<CaseFactoryDisease[]>([]);
   const [rows, setRows] = useState<CaseFactoryPersonaRow[]>([]);
+  const [combos, setCombos] = useState<CaseFactoryCachedCombo[]>([]);
   const [disease, setDisease] = useState("");
   const [row, setRow] = useState<string>("0");
   const [seed, setSeed] = useState("7");
@@ -199,14 +262,27 @@ export function CaseLab({ lab, onPlay }: CaseLabProps) {
   const request = useRef(0);
 
   const seedNumber = /^\d+$/.test(seed.trim()) ? Number(seed) : null;
+  const rowNumber = row === RANDOM ? (explained?.row ?? null) : Number(row);
+  const isCached = seedNumber !== null && rowNumber !== null && combos.some((c) => c.disease === disease && c.row === rowNumber && c.seed === seedNumber);
+  const cachedRows = new Set(combos.filter((c) => c.disease === disease && c.seed === seedNumber).map((c) => c.row));
+  const diseaseLabel = (id: string): string => id.split("-")[0] ?? id;
 
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([lab.getDiseases(controller.signal), lab.getPersonas(controller.signal)])
-      .then(([d, p]) => {
+    Promise.all([lab.getDiseases(controller.signal), lab.getPersonas(controller.signal), lab.getCached(controller.signal)])
+      .then(([d, p, c]) => {
         setDiseases(d.diseases);
         setRows(p.rows);
-        setDisease((current) => current || d.diseases[0]?.id || "");
+        setCombos(c.combos);
+        const first = c.combos[0];
+        if (first) {
+          // Open on something that works: the first cached combination.
+          setDisease(first.disease);
+          setRow(String(first.row));
+          setSeed(String(first.seed));
+        } else {
+          setDisease((current) => current || d.diseases[0]?.id || "");
+        }
       })
       .catch((e: unknown) => {
         if (!controller.signal.aborted) setError(messageOf(e));
@@ -232,6 +308,17 @@ export function CaseLab({ lab, onPlay }: CaseLabProps) {
         setError(messageOf(e));
       });
   }, [lab, disease, row, seedNumber]);
+
+  /**
+   * Set the form to a cached combination.
+   * @param c The combination.
+   * @returns Nothing.
+   */
+  function pick(c: CaseFactoryCachedCombo): void {
+    setDisease(c.disease);
+    setRow(String(c.row));
+    setSeed(String(c.seed));
+  }
 
   /**
    * Run the replay generation.
@@ -267,51 +354,85 @@ export function CaseLab({ lab, onPlay }: CaseLabProps) {
       .finally(() => setBusy(null));
   }
 
+  const step = result ? 4 : explained?.accepted && isCached ? 3 : explained ? 2 : 1;
+  const rowLabel = (r: CaseFactoryPersonaRow): string => `Row ${r.index} · ${r.age} ${r.sex === "male" ? "m" : "f"} · ${r.occupation}, ${r.place}${cachedRows.has(r.index) ? " ✓ ready" : ""}`;
+  const orderedRows = [...rows].sort((a, b) => Number(cachedRows.has(b.index)) - Number(cachedRows.has(a.index)) || a.index - b.index);
+
   return (
     <section className="panel lab" aria-labelledby="lab-title">
       <h2 className="panel__title" id="lab-title">
         Case lab
       </h2>
       <p className="panel__lead">Build a case from a disease module and a dataset persona. Replay is free and uses the committed cache; generated cases stay unreviewed.</p>
-      <div className="lab__form">
-        <label className="lab__field">
-          <span>Disease</span>
-          <select value={disease} onChange={(e) => setDisease(e.target.value)}>
-            {diseases.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="lab__field">
-          <span>Persona row</span>
-          <select value={row} onChange={(e) => setRow(e.target.value)}>
-            <option value={RANDOM}>Seeded random (the seed picks)</option>
-            {rows.map((r) => (
-              <option key={r.index} value={String(r.index)}>
-                {`Row ${r.index}: ${r.age}, ${r.sex}, ${r.occupation}, ${r.place}`}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="lab__field lab__field--seed">
-          <span>Seed</span>
-          <input inputMode="numeric" value={seed} onChange={(e) => setSeed(e.target.value)} aria-invalid={seedNumber === null || undefined} />
-        </label>
-      </div>
+      <ol className="lab__steps-bar" aria-label="Steps">
+        {STEPS.map((name, i) => (
+          <li key={name} className="lab__stepi" aria-current={step === i + 1 ? "step" : undefined} data-done={step > i + 1 || undefined}>
+            <span className="lab__stepn">{i + 1}</span> {name}
+          </li>
+        ))}
+      </ol>
       {error && (
         <p className="lab__error" role="alert">
           {error}
         </p>
       )}
-      {explained && <ExplainPanel result={explained} />}
-      <div className="lab__actions">
-        <button type="button" className="btn btn--secondary" disabled={!explained?.accepted || busy !== null || seedNumber === null} onClick={generate}>
-          {busy === "generate" ? "Generating …" : "Generate (replay, free)"}
-        </button>
+      <div className="lab__cols">
+        <div className="lab__left">
+          {combos.length > 0 && (
+            <div className="lab__ready" aria-label="Ready to generate">
+              <span className="lab__ready-h">Ready to generate:</span>
+              {combos.map((c) => (
+                <button
+                  key={c.caseId}
+                  type="button"
+                  className="lab__chip"
+                  aria-pressed={c.disease === disease && String(c.row) === row && String(c.seed) === seed.trim()}
+                  onClick={() => pick(c)}
+                >
+                  {diseaseLabel(c.disease)} × row {c.row} (seed {c.seed})
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="lab__form">
+            <label className="lab__field">
+              <span>Disease</span>
+              <select value={disease} onChange={(e) => setDisease(e.target.value)}>
+                {diseases.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="lab__field">
+              <span>Persona row</span>
+              <select value={row} onChange={(e) => setRow(e.target.value)}>
+                {orderedRows.map((r) => (
+                  <option key={r.index} value={String(r.index)}>
+                    {rowLabel(r)}
+                  </option>
+                ))}
+                <option value={RANDOM}>Seeded random (the seed picks)</option>
+              </select>
+            </label>
+            <label className="lab__field lab__field--seed">
+              <span>Seed</span>
+              <input inputMode="numeric" value={seed} onChange={(e) => setSeed(e.target.value)} aria-invalid={seedNumber === null || undefined} />
+            </label>
+          </div>
+          {explained && <ExplainPanel result={explained} />}
+          <div className="lab__actions">
+            <button type="button" className="btn btn--secondary" disabled={!explained?.accepted || !isCached || busy !== null || seedNumber === null} onClick={generate}>
+              {busy === "generate" ? "Generating …" : "Generate (replay, free)"}
+            </button>
+            {explained && !isCached && <span className="lab__hint">Not in the replay cache — pick a ready combination.</span>}
+          </div>
+        </div>
+        <div className="lab__right">
+          {result ? <Result result={result} onPlay={play} playing={busy === "play"} /> : <p className="lab__empty">Generate to see the case.</p>}
+        </div>
       </div>
-      {result && <Result result={result} onPlay={play} playing={busy === "play"} />}
     </section>
   );
 }

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CaseFactoryGenerateResponse, CaseFactoryPlayResponse, HealthResponse } from "@vip/shared";
 import { FIXTURE_CASES, FIXTURE_TEXT_OPEN_TURN } from "@vip/shared/testing";
 import { App } from "../src/App.js";
+import { checkSummary, checkTitle } from "../src/components/CaseLab.js";
 import { ApiRequestError, type ApiClient, type CaseLabApi } from "../src/api/client.js";
 
 const HEALTH_LAB: HealthResponse = { ok: true, engine: "fake", voice: false, debugAllowed: true, caseFactory: true };
@@ -55,16 +56,22 @@ afterEach(() => {
 function fakeLab(over: Partial<CaseLabApi> = {}): CaseLabApi {
   return {
     getDiseases: vi.fn(async () => ({ diseases: [{ id: "angina-stable", label: "stable angina pectoris" }] })),
-    getPersonas: vi.fn(async () => ({ rows: [{ index: 0, age: 58, sex: "male" as const, occupation: "Warendisponent", place: "Warendorf, NRW", household: "Paare mit Kind(ern)" }, { index: 1, age: 17, sex: "female" as const, occupation: "Schueler", place: "Hamm, NRW", household: "Paare mit Kind(ern)" }] })),
+    getPersonas: vi.fn(async () => ({ rows: [{ index: 0, age: 58, sex: "male" as const, occupation: "Warendisponent", place: "Warendorf, NRW", household: "Paare mit Kind(ern)" }, { index: 2, age: 61, sex: "female" as const, occupation: "Lehrerin", place: "Soest, NRW", household: "Alleinlebend" }, { index: 1, age: 17, sex: "female" as const, occupation: "Schueler", place: "Hamm, NRW", household: "Paare mit Kind(ern)" }] })),
     explain: vi.fn(async (req) => ({
       row: req.row ?? 3,
       accepted: req.row !== 1,
       enriched: true,
       constraints: [
         { id: "C-adult-minimum", status: req.row === 1 ? ("reject" as const) : ("pass" as const), message: "person is 58 (hard) → ok" },
-        { id: "C-weight", status: "warn" as const, message: "weighted x2", suggestion: "check" },
+        { id: "timeline.smoking.packyears", status: "warn" as const, message: "row 0: man, 20 a day for 30 years [30 pack-years is plausible] → warn", suggestion: "check" },
       ],
       text: "",
+    })),
+    getCached: vi.fn(async () => ({
+      combos: [
+        { disease: "angina-stable", row: 0, seed: 7, caseId: "gen-angina-stable-r0-s7" },
+        { disease: "angina-stable", row: 2, seed: 7, caseId: "gen-angina-stable-r2-s7" },
+      ],
     })),
     generate: vi.fn(async () => GENERATED),
     play: vi.fn(async () => PLAY),
@@ -129,14 +136,18 @@ describe("Case lab page", () => {
 
     // explain panel: colour-coded constraints with reasons
     const checks = await screen.findByRole("region", { name: "Constraint checks" });
-    expect(within(checks).getByText("C-adult-minimum", { exact: false })).toBeTruthy();
+    expect(within(checks).getByText("Adult (18+)")).toBeTruthy();
+    expect(within(checks).getByText("Pack-years")).toBeTruthy();
+    expect(within(checks).getByText(/2 checks: 1 pass · 1 warn · 0 reject → possible/)).toBeTruthy();
+    expect(within(checks).getByText("30 pack-years is plausible")).toBeTruthy();
+    expect(within(checks).getAllByText("details")).toHaveLength(2);
     expect(checks.querySelector(".score--good")).toBeTruthy();
     expect(checks.querySelector(".score--mid")).toBeTruthy();
     expect(lab.explain).toHaveBeenLastCalledWith({ disease: "angina-stable", row: 0, seed: 7 });
 
     // a rejected row blocks Generate
     await userEvent.selectOptions(screen.getByLabelText("Persona row"), "1");
-    expect(await screen.findByText(/rejected/)).toBeTruthy();
+    expect(await screen.findByText(/→ rejected/)).toBeTruthy();
     expect((screen.getByRole("button", { name: /generate/i }) as HTMLButtonElement).disabled).toBe(true);
     expect(document.querySelector(".score--bad")).toBeTruthy();
 
@@ -163,7 +174,7 @@ describe("Case lab page", () => {
     expect(details.textContent).toContain("fixed");
 
     // Play: normal text session with the generated case; the picker list never had it
-    await userEvent.click(within(card).getByRole("button", { name: "Play" }));
+    await userEvent.click(within(card).getByRole("button", { name: "Play this case" }));
     expect(lab.play).toHaveBeenCalledWith("gen-angina-stable-r0-s7");
     expect(await screen.findByRole("heading", { name: "Patient Interview" })).toBeTruthy();
     expect(api.createSession).toHaveBeenCalledWith({ caseId: "gen-angina-stable-r0-s7", personaId: "P-generated", mode: "text", debug: true });
@@ -179,5 +190,60 @@ describe("Case lab page", () => {
     await userEvent.click(screen.getByRole("button", { name: /case lab/i }));
     await userEvent.click(await screen.findByRole("button", { name: "Generate (replay, free)" }));
     expect((await screen.findByRole("alert")).textContent).toContain("not in the replay cache");
+  });
+});
+
+describe("Case lab UX", () => {
+  it("opens on the first cached combination, lists ready rows first and shows an empty result state", async () => {
+    const lab = fakeLab();
+    await renderApp(fakeApi(lab));
+    await userEvent.click(screen.getByRole("button", { name: /case lab/i }));
+    await screen.findByRole("region", { name: "Constraint checks" });
+    expect(lab.explain).toHaveBeenCalledWith({ disease: "angina-stable", row: 0, seed: 7 });
+    expect((screen.getByLabelText("Persona row") as HTMLSelectElement).value).toBe("0");
+    expect((screen.getByLabelText("Seed") as HTMLInputElement).value).toBe("7");
+    const options = within(screen.getByLabelText("Persona row")).getAllByRole("option").map((o) => o.textContent ?? "");
+    expect(options[0]).toContain("Row 0");
+    expect(options[0]).toContain("✓ ready");
+    expect(options[1]).toContain("Row 2");
+    expect(options[1]).toContain("✓ ready");
+    expect(options[2]).toContain("Row 1");
+    expect(options[2]).not.toContain("ready");
+    expect(options[options.length - 1]).toContain("Seeded random");
+    expect(screen.getByText("Generate to see the case.")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(document.querySelector('.lab__stepi[aria-current="step"]')?.textContent).toContain("Generate");
+  });
+
+  it("shows a calm note instead of a red banner and disables Generate for a combination that is not cached", async () => {
+    await renderApp(fakeApi(fakeLab()));
+    await userEvent.click(screen.getByRole("button", { name: /case lab/i }));
+    await screen.findByRole("region", { name: "Constraint checks" });
+    await userEvent.selectOptions(screen.getByLabelText("Persona row"), "random");
+    expect(await screen.findByText(/Not in the replay cache/)).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect((screen.getByRole("button", { name: /generate/i }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("sets the form with one click on a ready chip", async () => {
+    const lab = fakeLab();
+    await renderApp(fakeApi(lab));
+    await userEvent.click(screen.getByRole("button", { name: /case lab/i }));
+    await screen.findByRole("region", { name: "Constraint checks" });
+    await userEvent.selectOptions(screen.getByLabelText("Persona row"), "1");
+    await userEvent.click(screen.getByRole("button", { name: /row 2 \(seed 7\)/ }));
+    expect((screen.getByLabelText("Persona row") as HTMLSelectElement).value).toBe("2");
+    expect(lab.explain).toHaveBeenLastCalledWith({ disease: "angina-stable", row: 2, seed: 7 });
+  });
+});
+
+describe("check titles and summaries", () => {
+  it("maps known ids, prettifies unknown ones and shortens messages", () => {
+    expect(checkTitle("C-male-below-threshold")).toBe("Age score (men ≤ 54)");
+    expect(checkTitle("timeline.smoking.start")).toBe("Smoking start");
+    expect(checkTitle("timeline.hypertension")).toBe("Hypertension onset");
+    expect(checkTitle("C-some-new-check")).toBe("Some new check");
+    expect(checkSummary("row 0: 58-year-old man, person is 58 (hard) → ok")).toBe("person is 58 → ok");
+    expect(checkSummary("x [too young] → rejected")).toBe("too young");
   });
 });

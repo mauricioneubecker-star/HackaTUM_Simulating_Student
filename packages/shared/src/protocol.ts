@@ -111,6 +111,19 @@ export interface CaseFactoryPersonasResponse {
   rows: CaseFactoryPersonaRow[];
 }
 
+/** One combination the replay cache can generate (since §4 0.2.7; derived from the committed `gen-<disease>-r<row>-s<seed>` cases). */
+export interface CaseFactoryCachedCombo {
+  /** Registry slug, e.g. `angina-stable`. */
+  disease: string;
+  row: number;
+  seed: number;
+  caseId: string;
+}
+/** GET /api/case-factory/cached → 200. */
+export interface CaseFactoryCachedResponse {
+  combos: CaseFactoryCachedCombo[];
+}
+
 /** Body of POST /api/case-factory/explain. */
 export interface CaseFactoryExplainRequest {
   disease: string;

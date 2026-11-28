@@ -1,11 +1,12 @@
 /** Case lab routes (#142, D-MN5): off by default, replay from the committed cache, no network, no paid call. */
-import { mkdtempSync, rmSync, existsSync, readFileSync } from "node:fs";
+import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import type {
   ApiError,
+  CaseFactoryCachedResponse,
   CaseFactoryDiseasesResponse,
   CaseFactoryExplainResponse,
   CaseFactoryGenerateResponse,
@@ -21,6 +22,7 @@ import { REPO_ROOT, testDeps } from "./helpers.js";
 const LAB_ROUTES: [string, "GET" | "POST", object?][] = [
   ["/api/case-factory/diseases", "GET"],
   ["/api/case-factory/personas", "GET"],
+  ["/api/case-factory/cached", "GET"],
   ["/api/case-factory/explain", "POST", { disease: "angina-stable", row: 0, seed: 7 }],
   ["/api/case-factory/generate", "POST", { disease: "angina-stable", row: 0, seed: 7, mode: "replay" }],
   ["/api/case-factory/play", "POST", { caseId: "gen-angina-stable-r0-s7" }],
@@ -190,5 +192,27 @@ describe("Case lab routes (CASE_FACTORY=1)", () => {
     expect((await post(a, "/api/case-factory/play", { caseId: "gen-angina-stable-r0-s7" })).statusCode).toBe(404); // temp folder is empty
     expect((await post(a, "/api/case-factory/play", { caseId: "../../package" })).statusCode).toBe(404);
     expect((await post(a, "/api/case-factory/play", {})).statusCode).toBe(400);
+  });
+});
+
+describe("GET /api/case-factory/cached", () => {
+  it("lists the combinations found as gen-<disease>-r<row>-s<seed>.case.json, sorted, ignoring other files", async () => {
+    const a = await start(true);
+    for (const f of ["gen-angina-stable-r2-s7.case.json", "gen-angina-stable-r0-s7.case.json", "gen-angina-stable-r0-s7.lock.json", "notes.txt"]) writeFileSync(join(tmp!, f), "{}");
+    const body = (await a.inject({ method: "GET", url: "/api/case-factory/cached" })).json() as CaseFactoryCachedResponse;
+    expect(body.combos).toEqual([
+      { disease: "angina-stable", row: 0, seed: 7, caseId: "gen-angina-stable-r0-s7" },
+      { disease: "angina-stable", row: 2, seed: 7, caseId: "gen-angina-stable-r2-s7" },
+    ]);
+  });
+
+  it("is empty for an empty folder and the repo's committed cases include angina row 0 seed 7", async () => {
+    const a = await start(true);
+    expect(((await a.inject({ method: "GET", url: "/api/case-factory/cached" })).json() as CaseFactoryCachedResponse).combos).toEqual([]);
+    const repo = loadCaseFactoryOptions({ CASE_FACTORY: "1" }, REPO_ROOT)!;
+    await app!.close();
+    app = await buildServer({ ...testDeps().deps, caseFactory: repo });
+    const body = (await app.inject({ method: "GET", url: "/api/case-factory/cached" })).json() as CaseFactoryCachedResponse;
+    expect(body.combos[0]).toMatchObject({ disease: "angina-stable", row: 0, seed: 7 });
   });
 });

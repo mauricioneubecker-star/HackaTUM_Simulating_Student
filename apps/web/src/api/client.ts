@@ -11,6 +11,7 @@ import type {
   CaseFactoryExplainResponse,
   CaseFactoryGenerateRequest,
   CaseFactoryGenerateResponse,
+  CaseFactoryCachedResponse,
   CaseFactoryPersonasResponse,
   CaseFactoryPlayResponse,
   CaseSummary,
@@ -52,6 +53,8 @@ export interface CaseLabApi {
   getDiseases(signal?: AbortSignal): Promise<CaseFactoryDiseasesResponse>;
   /** GET /api/case-factory/personas. */
   getPersonas(signal?: AbortSignal): Promise<CaseFactoryPersonasResponse>;
+  /** Combinations the replay cache can generate (since §4 0.2.7). */
+  getCached(signal?: AbortSignal): Promise<CaseFactoryCachedResponse>;
   /** POST /api/case-factory/explain (free). */
   explain(req: CaseFactoryExplainRequest): Promise<CaseFactoryExplainResponse>;
   /** POST /api/case-factory/generate; `mode: "replay"` is free. */
@@ -192,6 +195,7 @@ export function createApiClient(fetchImpl?: typeof fetch, base = "/api"): ApiCli
     caseLab: {
       getDiseases: (signal) => getObject<CaseFactoryDiseasesResponse>("/case-factory/diseases", signal),
       getPersonas: (signal) => getObject<CaseFactoryPersonasResponse>("/case-factory/personas", signal),
+      getCached: (signal) => getObject<CaseFactoryCachedResponse>("/case-factory/cached", signal),
       explain: (req) => postForJson<CaseFactoryExplainResponse>("/case-factory/explain", req),
       generate: (req) => postForJson<CaseFactoryGenerateResponse>("/case-factory/generate", req),
       play: (caseId) => postForJson<CaseFactoryPlayResponse>("/case-factory/play", { caseId }),

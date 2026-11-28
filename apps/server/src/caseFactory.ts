@@ -15,6 +15,8 @@ import type {
   CaseFactoryAuditRound,
   CaseFactoryCaseCard,
   CaseFactoryConstraint,
+  CaseFactoryCachedCombo,
+  CaseFactoryCachedResponse,
   CaseFactoryDiseasesResponse,
   CaseFactoryExplainResponse,
   CaseFactoryGenerateResponse,
@@ -275,6 +277,8 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
     })),
   }));
 
+  app.get("/api/case-factory/cached", async (): Promise<CaseFactoryCachedResponse> => ({ combos: await cachedCombos(opts.generatedDir) }));
+
   app.post("/api/case-factory/explain", async (req): Promise<CaseFactoryExplainResponse> => {
     const body = parse(ExplainSchema, req.body);
     await checkDisease(body.disease);
@@ -345,6 +349,21 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
 async function diseaseSlugs(dir: string): Promise<string[]> {
   const files = await readdir(dir).catch(() => [] as string[]);
   return files.filter((f) => f.endsWith(".module.json")).map((f) => f.slice(0, -".module.json".length)).sort();
+}
+
+/**
+ * Combinations the replay cache can generate: the committed `gen-<disease>-r<row>-s<seed>.case.json` files.
+ * @param dir Generated-cases folder.
+ * @returns Combos sorted by disease, row, seed.
+ */
+async function cachedCombos(dir: string): Promise<CaseFactoryCachedCombo[]> {
+  const files = await readdir(dir).catch(() => [] as string[]);
+  const combos: CaseFactoryCachedCombo[] = [];
+  for (const f of files) {
+    const m = /^(gen-(.+)-r(\d+)-s(\d+))\.case\.json$/.exec(f);
+    if (m) combos.push({ disease: m[2]!, row: Number(m[3]), seed: Number(m[4]), caseId: m[1]! });
+  }
+  return combos.sort((a, b) => a.disease.localeCompare(b.disease) || a.row - b.row || a.seed - b.seed);
 }
 
 /**
