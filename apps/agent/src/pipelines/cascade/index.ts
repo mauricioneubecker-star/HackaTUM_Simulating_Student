@@ -1,6 +1,7 @@
 /** Cascade pipeline (B): STT, engine (via Encounter), per-reply TTS. */
 import { voice } from "@livekit/agents";
 import { placeholderLlm } from "../../providers/index.js";
+import { sttJunkFilterEnabled } from "../../sttJunkFilter.js";
 import { makeTurnDetector, timingToTurnHandling } from "../../turnHandling.js";
 import { usageMetricsHandler } from "../../usageMetrics.js";
 import { handleSessionError } from "../sessionErrors.js";
@@ -75,6 +76,7 @@ export const cascadePipeline: VoicePipelineImpl = {
       profile,
       tts: providers.tts,
       perSentenceTts: env.TTS_PER_SENTENCE?.trim() === "1", // #75 step 4, off until the listen check
+      sttJunkFilter: sttJunkFilterEnabled(env), // #98, default on
       publish: ctx.publish,
       onTtsError: (e) => ctx.publish({ type: "error", message: "The patient's voice had a problem.", recoverable: e.recoverable }),
     });

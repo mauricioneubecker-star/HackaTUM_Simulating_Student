@@ -27,12 +27,13 @@
  * `metrics.stoppedSpeakingAt` (spoken) or the `llmNode` call time (typed); `ttsFirstAudio` is measured in `ttsNode`.
  */
 import { tts as lkTts, toStream, voice } from "@livekit/agents";
-import type { llm } from "@livekit/agents";
+import type { llm, stt } from "@livekit/agents";
 import { ReadableStream } from "node:stream/web";
 import type { AudioFrame } from "@livekit/rtc-node";
 import type { Encounter, EncounterReply, PersonaProfile, VipStateEvent } from "@vip/shared";
 import { isAbortError } from "../../abort.js";
 import { segmentAudio } from "./segmentAudio.js";
+import { filterJunkTranscripts, type JunkReason } from "../../sttJunkFilter.js";
 import { LatencyTracker, ReplyLatencies } from "../../latency.js";
 import type { TtsAdapter } from "../../providers/index.js";
 import { pickEngineCall, takeAwaitingReply, type AwaitingReply, type ChatItemLike, type EngineCall } from "./pickEngineCall.js";
@@ -58,6 +59,11 @@ export interface PatientAgentOptions {
   publish?: (e: VipStateEvent) => void;
   /** Wall clock in epoch ms (default Date.now; injectable for tests). */
   now?: () => number;
+  /**
+   * #98: drop junk final transcripts (`");`, "Uh", non-Latin noise) in `sttNode` before they become a user turn
+   * (`sttJunkFilter.ts`; env `STT_JUNK_FILTER`, default on). Typed `lk.chat` never passes `sttNode`.
+   */
+  sttJunkFilter?: boolean;
 }
 
 /** A TTS `error` event (`TTSError` in tts/tts.d.ts; read through the exported `TTSCallbacks`). */
@@ -65,6 +71,8 @@ export type TtsErrorEvent = Parameters<lkTts.TTSCallbacks["error"]>[0];
 
 /** How many texts of replies committed as unspoken are remembered (only the latest few can still get a late item). */
 const MAX_UNSPOKEN_TEXTS = 8;
+/** Max `stt_dropped:*` events carried to the next commit (a long noise burst must not bloat one log line). */
+const MAX_STT_EVENTS = 10;
 
 /**
  * Consume a reply's text to its end, ignoring it (lets the engine's `done` resolve for a reply nobody speaks).
@@ -104,6 +112,8 @@ export class PatientAgent extends voice.Agent {
   /** The student started a turn while the patient was speaking (see {@link noteUserTurnStarted}). */
   private bargedIn = false;
   private readonly watchedTts = new WeakSet<object>();
+  /** `stt_dropped:<reason>` events not yet written; they go with the next commit's turn log line (#98). */
+  private sttEvents: string[] = [];
 
   /**
    * @param opts Encounter, persona profile, TTS adapter, optional logger / TTS error sink / clock.
@@ -160,6 +170,43 @@ export class PatientAgent extends voice.Agent {
    */
   override async onEnter(): Promise<void> {
     this.session.generateReply();
+  }
+
+  /**
+   * LiveKit's default STT node, with junk final transcripts dropped when `sttJunkFilter` is on (#98). A dropped final
+   * never reaches LiveKit's audio recognition: no user turn, no interruption and no engine call follow from it.
+   * @param audio Student audio frames.
+   * @param modelSettings LiveKit model settings.
+   * @returns Speech events (filtered), or null when there is no STT.
+   */
+  override async sttNode(
+    audio: ReadableStream<AudioFrame> | AsyncIterable<AudioFrame>,
+    modelSettings: voice.ModelSettings,
+  ): Promise<ReadableStream<stt.SpeechEvent | string> | null> {
+    const events = await voice.Agent.default.sttNode(this, audio, modelSettings);
+    if (!events || this.opts.sttJunkFilter === false) return events;
+    return filterJunkTranscripts(events, (reason, text) => this.noteSttDropped(reason, text));
+  }
+
+  /**
+   * Record a dropped transcript: an agent log line now, and `stt_dropped:<reason>` on the next turn log line.
+   * @param reason Why it was dropped.
+   * @param text The transcript.
+   * @returns Nothing.
+   */
+  noteSttDropped(reason: JunkReason, text: string): void {
+    this.log(`stt_dropped:${reason} ${JSON.stringify(text.slice(0, 80))}`);
+    if (this.sttEvents.length < MAX_STT_EVENTS) this.sttEvents.push(`stt_dropped:${reason}`);
+  }
+
+  /**
+   * Take the pending `stt_dropped:*` events for a commit.
+   * @returns The events (empty when none); the pending list is cleared.
+   */
+  private takeSttEvents(): string[] {
+    const events = this.sttEvents;
+    this.sttEvents = [];
+    return events;
   }
 
   /**
@@ -252,7 +299,7 @@ export class PatientAgent extends voice.Agent {
     }
     this.latency.discard(reply.replyId);
     this.opts.encounter
-      .commit(reply.replyId, { heardText: "", interrupted: true }, { events: ["reply_aborted"] })
+      .commit(reply.replyId, { heardText: "", interrupted: true }, { events: ["reply_aborted", ...this.takeSttEvents()] })
       .catch((e: unknown) => this.log(`commit of unspoken reply failed: ${e instanceof Error ? e.message : String(e)}`));
   }
 
@@ -388,11 +435,12 @@ export class PatientAgent extends voice.Agent {
     for (const d of taken.dropped) this.latency.discard(d.replyId);
     if (taken.fallback) this.log(`assistant item matched no reply text; committing newest reply ${taken.reply.replyId}`);
     const latency = this.latency.take(taken.reply.replyId);
+    const events = [...(taken.fallback ? ["commit_match_fallback"] : []), ...this.takeSttEvents()];
     try {
       await this.opts.encounter.commit(
         taken.reply.replyId,
         { heardText, interrupted: item.interrupted },
-        { latency, ...(taken.fallback ? { events: ["commit_match_fallback"] } : {}) },
+        { latency, ...(events.length > 0 ? { events } : {}) },
       );
     } catch (e) {
       this.log(`commit failed: ${e instanceof Error ? e.message : String(e)}`);

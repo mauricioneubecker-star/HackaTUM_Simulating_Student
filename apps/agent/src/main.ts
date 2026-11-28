@@ -30,6 +30,7 @@ import { pickPipeline, voiceModelLabels } from "./pipelines/index.js";
 import { parseDispatchMetadata } from "./protocol.js";
 import { createVoiceProviders } from "./providers/index.js";
 import { realtimeModelId } from "./providers/openaiRealtime.js";
+import { sileroVadOptions } from "./vadOptions.js";
 
 // Anchor on this file, not the cwd (`npm run -w` starts in apps/agent). loadEngineConfig does not read .env itself.
 const repoRoot = findRepoRoot(import.meta.dirname);
@@ -68,12 +69,12 @@ async function buildEngine(
 
 export default defineAgent({
   /**
-   * Load the Silero VAD once per worker process.
+   * Load the Silero VAD once per worker process, tuned by `VAD_*` env (#98; plugin defaults when unset).
    * @param proc Job process.
    * @returns Resolves when loaded.
    */
   prewarm: async (proc: JobProcess) => {
-    proc.userData.vad = await silero.VAD.load();
+    proc.userData.vad = await silero.VAD.load(sileroVadOptions(process.env));
   },
 
   /**

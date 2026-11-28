@@ -5,13 +5,13 @@
  */
 import { EventEmitter } from "node:events";
 import { ReadableStream } from "node:stream/web";
-import { llm, tts as lkTts, USERDATA_TIMED_TRANSCRIPT, voice } from "@livekit/agents";
+import { llm, stt, tts as lkTts, USERDATA_TIMED_TRANSCRIPT, voice } from "@livekit/agents";
 import { AudioFrame } from "@livekit/rtc-node";
 import { createEncounter, createEngineFactory, findRepoRoot, loadEngineConfig } from "@vip/engine";
 import type { Encounter, LlmClient, PatientEngine, PatientReply, TurnLogLine, TurnLogger, VipStateEvent } from "@vip/shared";
 import { fakeEngineFactory } from "@vip/shared/testing";
 import { loadRepoCase } from "@vip/shared/testing/contract";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { PatientAgent, type TtsErrorEvent } from "../src/pipelines/cascade/PatientAgent.js";
 import type { TtsAdapter } from "../src/providers/index.js";
 
@@ -255,7 +255,7 @@ class FakeTts extends EventEmitter {
  *   replaces the fake engine (e.g. the real one).
  * @returns Everything the tests drive or inspect.
  */
-function setup(o: { ignoreAbort?: boolean; pendingCommitWaitMs?: number; engine?: PatientEngine; adapter?: (fake: unknown) => TtsAdapter; perSentenceTts?: boolean } = {}) {
+function setup(o: { ignoreAbort?: boolean; pendingCommitWaitMs?: number; engine?: PatientEngine; adapter?: (fake: unknown) => TtsAdapter; perSentenceTts?: boolean; sttJunkFilter?: boolean } = {}) {
   const clock = { t: T };
   const inner =
     o.engine ??
@@ -294,6 +294,7 @@ function setup(o: { ignoreAbort?: boolean; pendingCommitWaitMs?: number; engine?
     profile: wrapped.engine.profile,
     tts: adapter,
     perSentenceTts: o.perSentenceTts ?? false,
+    ...(o.sttJunkFilter !== undefined ? { sttJunkFilter: o.sttJunkFilter } : {}),
     log: (l) => logs.push(l),
     onTtsError: (e) => ttsErrors.push(e),
     publish: (e) => published.push(e),
@@ -1088,5 +1089,71 @@ describe("PatientAgent: per-sentence TTS keeps transcript and commit (#92)", () 
     expect(line).toMatchObject({ patientHeard: spoken, interrupted: true });
     expect(line?.revealed.map((r) => r.id)).toEqual(["F-pain"]);
     expect(line?.events ?? []).not.toContain("commit_missing");
+  });
+});
+
+describe("PatientAgent STT junk filter (#98)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /**
+   * A final transcript event.
+   * @param text Transcript.
+   * @returns The event.
+   */
+  const final = (text: string): stt.SpeechEvent => ({
+    type: stt.SpeechEventType.FINAL_TRANSCRIPT,
+    alternatives: [{ text, language: "en" as stt.SpeechData["language"], startTime: 0, endTime: 0, confidence: 1 }],
+  });
+
+  /**
+   * Run `sttNode` over LiveKit's default node stubbed to emit the given events.
+   * @param h Harness.
+   * @param events Events of the stubbed default node.
+   * @returns The transcripts that passed.
+   */
+  async function runSttNode(h: ReturnType<typeof setup>, events: stt.SpeechEvent[]): Promise<string[]> {
+    vi.spyOn(voice.Agent.default, "sttNode").mockResolvedValue(
+      new ReadableStream<stt.SpeechEvent | string>({
+        start(c) {
+          for (const e of events) c.enqueue(e);
+          c.close();
+        },
+      }),
+    );
+    const out = await h.agent.sttNode(new ReadableStream<AudioFrame>(), {});
+    const texts: string[] = [];
+    for await (const e of out!) texts.push(typeof e === "string" ? e : (e.alternatives?.[0]?.text ?? ""));
+    return texts;
+  }
+
+  it("drops junk finals in sttNode, logs them and puts stt_dropped:<reason> on the next turn log line only", async () => {
+    const h = setup();
+    await playOpener(h);
+    expect(await runSttNode(h, [final('");'), final("Any fever or cough?"), final("Uh")])).toEqual(["Any fever or cough?"]);
+    expect(h.logs).toContain('stt_dropped:no_words "\\");"');
+    expect(h.logs).toContain('stt_dropped:noise_only "Uh"');
+    const u1 = { role: "user", text: "Any fever or cough?", id: "u1" } as const;
+    const text1 = await readAll(await h.agent.llmNode(chat(u1)));
+    await h.agent.onAssistantItem({ textContent: text1, interrupted: false });
+    const u2 = { role: "user", text: "Do you smoke?", id: "u2" } as const;
+    const text2 = await readAll(await h.agent.llmNode(chat(u1, u2)));
+    await h.agent.onAssistantItem({ textContent: text2, interrupted: false });
+    const [l1, l2] = [h.logger.lines[1], h.logger.lines[2]];
+    expect(l1?.events).toEqual(expect.arrayContaining(["stt_dropped:no_words", "stt_dropped:noise_only"]));
+    expect(l2?.events ?? []).not.toContain("stt_dropped:no_words");
+    expect(h.calls.filter((c) => c.kind === "respond").map((c) => c.text)).toEqual(["Any fever or cough?", "Do you smoke?"]);
+  });
+
+  it("STT_JUNK_FILTER=0 (sttJunkFilter false) passes every transcript", async () => {
+    const h = setup({ sttJunkFilter: false });
+    expect(await runSttNode(h, [final('");'), final("Uh")])).toEqual(['");', "Uh"]);
+    expect(h.logs.some((l) => l.startsWith("stt_dropped"))).toBe(false);
+  });
+
+  it("typed lk.chat input is never filtered: a junk-looking typed line still reaches the engine", async () => {
+    const h = setup();
+    await playOpener(h);
+    await readAll(await h.agent.llmNode(chat({ role: "user", text: '");', id: "typed-1" })));
+    expect(h.calls.filter((c) => c.kind === "respond").map((c) => c.text)).toEqual(['");']);
   });
 });
