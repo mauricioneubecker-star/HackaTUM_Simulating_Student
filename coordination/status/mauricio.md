@@ -1,15 +1,16 @@
 # Status — mauricio
 
 - **Initials:** MN
-- **Last updated:** 2026-11-28 11:25
-- **MESSAGES read up to:** 2026-11-28 11:30 (incl. CM → MN 11:14: add the Encounter export line to the S1.0 skeleton)
+- **Last updated:** 2026-11-28 14:50
+- **MESSAGES read up to:** 2026-11-28 14:09
 
 Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress live in the GitHub issue, not here.
 
 ## Next steps
 
-1. #1 T-CM2 engine core: plan checkpoint S1.0 (compiling skeleton: `src/index.ts`, `engine/deps.ts`, `findRepoRoot`, `loadEngineConfig`, `createLlmClient`) → issue comment → OK → build.
-2. Then S1.1 onwards in brief order (`docs/build/T-CM2-engine-core.md`).
+1. #1 is continued by CM's session (handover 13:08); MN no longer works on `t-cm2-engine`.
+2. #30 done (e0837e0). Next candidate: #33 (client-payload leak test + scripted-lie badge; badge needs LM on #4).
+3. Human tasks as key holder: key to CM for the approved P1 voice test (#16), decide paid voice probes (#32), ask Avelios mentors before 18:00 (#11).
 
 ## Blockers / needs from others
 

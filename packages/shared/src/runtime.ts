@@ -499,6 +499,12 @@ export interface SpeakerContext {
    */
   direction?: { intent: StageIntent; note: string };
   /**
+   * Since §5 0.1.19 (#30, research 16), optional: the student challenged a scripted untruth this turn and its
+   * `caughtWhen` did not fire. The patient keeps `stated`, reacts with `stance`, admits nothing and adds none of
+   * `doNotAdd`. Never carries the truth. Set by the engine (both Director modes); absent otherwise.
+   */
+  lieStance?: { stated: string; stance: string; doNotAdd?: string[] };
+  /**
    * Since v0.3.1, optional: improvised non-medical details to keep consistent (e.g. the dog's name), leak-checked.
    * Accumulated by the engine over the session. **Stage 2 since D-CM16** (Reflector `memory`); unset in Stage 1.
    */
