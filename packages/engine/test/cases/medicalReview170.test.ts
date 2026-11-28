@@ -5,6 +5,8 @@
 import { describe, expect, it } from "vitest";
 import { loadRepoCase } from "@vip/shared/testing/contract";
 import { validateCase } from "../../src/cases/validate.js";
+import { imageBankEntry } from "../../src/diagnostics/imageBank.js";
+import { lookupDiagnostic } from "../../src/diagnostics/lookup.js";
 
 /**
  * @param caseId Demo case id.
@@ -32,11 +34,15 @@ describe("medical review fixes (#170)", () => {
     for (const id of ["X-lung-ausc", "X-lung-perc"]) expect(exam.find((x) => x.id === id)?.finding).toMatch(/right lower back, just below the scapula/);
   });
 
-  it("the pneumonia chest X-ray has no bank image: a female film must not be shown for male Walter", () => {
+  it("the pneumonia chest X-ray: a female film must not be shown for male Walter (since #194 the lookup drops it for him)", () => {
     const c = loadRepoCase("pneumonia-cap-001");
     const chest = c.medical.diagnostics.imaging?.find((i) => i.modality === "xray" && i.region === "chest");
-    expect(c.personas.some((p) => p.person.sex === "male")).toBe(true);
-    expect(chest?.imageBankId).toBeUndefined();
+    const walter = c.personas.find((p) => p.person.sex === "male");
+    expect(walter).toBeDefined();
+    // Either the entry names no film, or it names a female film that the lookup drops for Walter.
+    const film = chest?.imageBankId === undefined ? undefined : imageBankEntry(chest.imageBankId);
+    expect(film === undefined || film.sex === "female").toBe(true);
+    expect("image" in lookupDiagnostic(c, "xray", "chest", { patientSex: walter?.person.sex })).toBe(false);
   });
 
   it("angina F-family: father's MI at 52 in the truth and in every lay text", () => {

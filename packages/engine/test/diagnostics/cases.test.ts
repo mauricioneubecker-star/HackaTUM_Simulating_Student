@@ -88,37 +88,52 @@ describe("region entries that keep a normal fallback from contradicting the case
 });
 
 describe("images of the demo cases (#133, D-LM4)", () => {
-  it.each(["angina-stable-001", "t2dm-newonset-001"])("%s: the chest X-ray is the bank's normal film, with the report written from that image", (caseId) => {
+  it.each(["angina-stable-001", "t2dm-newonset-001"])("%s: the chest X-ray is the bank's normal film of the persona's sex, with the report written from that image (#194)", (caseId) => {
     const c = loadRepoCase(caseId);
-    const normal = normalStudy("xray", "chest");
     const entry = caseEntry(c, "xray", "chest");
-    expect(normal).toBeDefined();
-    expect(entry?.imageBankId).toBe(normal?.id);
-    expect([entry?.report, entry?.impression]).toEqual([normal?.report, normal?.impression]);
-    expect(lookupDiagnostic(c, "xray", "chest").image).toEqual({ url: `/api/diagnostic-images/${normal?.id}`, attribution: normal?.attribution });
+    expect(entry?.imageBankId).toBe(normalStudy("xray", "chest")?.id);
+    expect(c.personas.map((p) => p.person.sex).sort()).toEqual(["female", "male"]);
+    for (const p of c.personas) {
+      const film = normalStudy("xray", "chest", p.person.sex);
+      expect(film?.sex, p.id).toBe(p.person.sex);
+      const r = lookupDiagnostic(c, "xray", "chest", { patientSex: p.person.sex });
+      expect(r.image, p.id).toEqual({ url: `/api/diagnostic-images/${film?.id}`, attribution: film?.attribution });
+      expect(r.report, p.id).toEqual({ findings: film?.report, impression: film?.impression });
+    }
+    // Both normal films carry the same words, so both personas read the case's report.
+    expect([entry?.report, entry?.impression]).toEqual([normalStudy("xray", "chest", "male")?.report, normalStudy("xray", "chest", "male")?.impression]);
   });
 
-  it("pneumonia: the chest X-ray has no image (the only fitting film is a female film, Walter is male; #170) and keeps its report", () => {
+  it("pneumonia: the chest X-ray shows the female film to Margaret and no image to Walter (#170, #194); both read the report", () => {
     const c = loadRepoCase("pneumonia-cap-001");
     const entry = caseEntry(c, "xray", "chest");
-    expect(entry?.imageBankId).toBeUndefined();
-    const r = lookupDiagnostic(c, "xray", "chest");
-    expect("image" in r).toBe(false);
-    expect(r.report).toEqual({ findings: entry?.report, impression: entry?.impression });
-    // The report describes, it does not name the diagnosis; the side fits the case (right lower lobe).
-    const text = `${r.report?.findings} ${r.report?.impression}`;
-    expect(text).not.toMatch(/pneumoni|infect|bacteri|pneumococc/i);
-    expect(text).toMatch(/right lower lobe/);
+    expect(entry?.imageBankId).toBe("ib-b90c");
+    const sexOf = (id: string) => c.personas.find((p) => p.id === id)?.person.sex;
+    expect([sexOf("P-chatty"), sexOf("P-withdrawn")]).toEqual(["female", "male"]);
+    const her = lookupDiagnostic(c, "xray", "chest", { patientSex: sexOf("P-chatty") });
+    expect(her.image?.url).toBe("/api/diagnostic-images/ib-b90c");
+    const him = lookupDiagnostic(c, "xray", "chest", { patientSex: sexOf("P-withdrawn") });
+    expect("image" in him).toBe(false);
+    for (const r of [her, him]) {
+      expect(r.report).toEqual({ findings: entry?.report, impression: entry?.impression });
+      // The report describes, it does not name the diagnosis; the side fits the case (right lower lobe).
+      const text = `${r.report?.findings} ${r.report?.impression}`;
+      expect(text).not.toMatch(/pneumoni|infect|bacteri|pneumococc/i);
+      expect(text).toMatch(/right lower lobe/);
+    }
   });
 
-  it("t2dm: the knee entries of the case win over a normal knee study of the bank and show no image", () => {
+  it("t2dm: the knee entries of the case win over a normal knee study of the bank and show the case's own images (#194)", () => {
     const c = loadRepoCase("t2dm-newonset-001");
-    for (const modality of IMAGING_MODALITIES) {
+    for (const [modality, id] of [["xray", "ib-c4d2"], ["mri", "ib-58c7"]] as const) {
       const entry = caseEntry(c, modality, "knee");
-      const r = lookupDiagnostic(c, modality, "knee");
-      expect(entry?.imageBankId, modality).toBeUndefined();
-      expect(r.report, modality).toEqual({ findings: entry?.report, impression: entry?.impression });
-      expect("image" in r, modality).toBe(false);
+      expect(entry?.imageBankId, modality).toBe(id);
+      expect(imageBankEntry(id)?.normal, modality).toBe(false);
+      for (const p of c.personas) {
+        const r = lookupDiagnostic(c, modality, "knee", { patientSex: p.person.sex });
+        expect(r.report, modality).toEqual({ findings: entry?.report, impression: entry?.impression });
+        expect(r.image?.url, modality).toBe(`/api/diagnostic-images/${id}`);
+      }
     }
   });
 

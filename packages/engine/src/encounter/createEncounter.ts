@@ -364,7 +364,8 @@ class EncounterImpl implements Encounter {
     if (this.endedFlag) throw new Error(`Encounter ${this.sessionId} has ended`);
     const { caseFile, engine, logger, mode } = this.opts;
     const imagingRegion = method === "xray" || method === "mri" ? region : undefined;
-    const result = lookupDiagnostic(caseFile, method, imagingRegion, otherRegion ? { otherRegion } : {});
+    const patientSex = caseFile.personas.find((p) => p.id === engine.personaId)?.person.sex;
+    const result = lookupDiagnostic(caseFile, method, imagingRegion, { ...(otherRegion ? { otherRegion } : {}), ...(patientSex ? { patientSex } : {}) });
     // Tutor data: goes into the log line only, never into the result or a state event. Rated with the result's region
     // (the ordered one, or the region of the entry that answered an order without one), so the line and the result
     // the student got describe the same study.

@@ -185,9 +185,24 @@ describe("Encounter.order", () => {
     it("order(method, region) returns and emits the region's result", () => {
       const { enc, states } = setup();
       const result = enc.order("xray", "chest");
-      expect(result).toEqual(lookupDiagnostic(CASE, "xray", "chest"));
+      // P-downplayer (Frank Miller) is male: the lookup gets his sex (#194).
+      expect(result).toEqual(lookupDiagnostic(CASE, "xray", "chest", { patientSex: "male" }));
       expect(result.region).toBe("chest");
       expect(states()).toEqual([{ type: "diagnostic_result", result }]);
+    });
+
+    it.each([
+      ["angina-stable-001", "P-downplayer", "ib-0fe9"],
+      ["angina-stable-001", "P-worrier", "ib-7c2e"],
+      ["pneumonia-cap-001", "P-chatty", "ib-b90c"],
+      ["pneumonia-cap-001", "P-withdrawn", undefined],
+    ] as const)("%s / %s: the chest film follows the persona's sex (#194)", (caseId, personaId, imageId) => {
+      const caseFile = loadRepoCase(caseId);
+      const engine = fakeEngineFactory.create({ caseFile, personaId, llm: {} as LlmClient, config: { speakerModel: "none" }, sessionId: "sex-session" });
+      const { enc } = setup({ caseFile, engine });
+      const result = enc.order("xray", "chest");
+      expect(result.image?.url).toBe(imageId === undefined ? undefined : `/api/diagnostic-images/${imageId}`);
+      expect(result.report?.findings).toBeTruthy();
     });
 
     it("the line has the result's region, the case's indication and source button", () => {
@@ -253,7 +268,7 @@ describe("Encounter.order", () => {
     it("control {type:'order', region} passes the region on", () => {
       const { enc, logger, states } = setup();
       enc.control({ type: "order", method: "xray", region: "chest" });
-      expect(states()).toEqual([{ type: "diagnostic_result", result: lookupDiagnostic(CASE, "xray", "chest") }]);
+      expect(states()).toEqual([{ type: "diagnostic_result", result: lookupDiagnostic(CASE, "xray", "chest", { patientSex: "male" }) }]);
       expect(logger.orders.map((o) => [o.method, o.region, o.source])).toEqual([["xray", "chest", "button"]]);
     });
   });
@@ -261,7 +276,7 @@ describe("Encounter.order", () => {
   it("control {type:'order'} places the order", () => {
     const { enc, logger, states } = setup();
     enc.control({ type: "order", method: "xray" });
-    expect(states()).toEqual([{ type: "diagnostic_result", result: lookupDiagnostic(CASE, "xray") }]);
+    expect(states()).toEqual([{ type: "diagnostic_result", result: lookupDiagnostic(CASE, "xray", undefined, { patientSex: "male" }) }]);
     expect(logger.orders.map((o) => o.method)).toEqual(["xray"]);
   });
 });

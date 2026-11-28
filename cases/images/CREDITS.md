@@ -33,7 +33,8 @@ exists; kept.) ib-a62e (CC BY 3.0) and ib-33f5 (CC BY-SA 4.0), added 2026-11-29 
 - **Licence:** CC0 (Creative Commons Zero, Public Domain Dedication)
 - **Changes:** resized from the 1280 x 1464 px Commons rendering (original 1929 x 2207 px) to 895 x 1024 px.
 - **Open point for the medical check:** the film is of a woman (faint breast shadows) and is also the chest X-ray of
-  the male personas of angina and t2dm, and the fallback for every other case.
+  the male personas of angina and t2dm, and the fallback for every other case. (Since #194 / D-LM7 male personas get
+  the counterpart ib-0fe9 instead; kept.)
 - **Checked:** AI agent review (Claude Opus 5.5, 2026-11-28, #165, D-CM67); no human with medical background has looked
 
 ## ib-a41f.jpg
@@ -144,5 +145,84 @@ exists; kept.) ib-a62e (CC BY 3.0) and ib-33f5 (CC BY-SA 4.0), added 2026-11-29 
   COPD (hyperinflation) is not visible on this film. **A human with medical background decides before the web shows this image:** accept
   it and adapt the exam wording (mid zone / apical lower-lobe segment), or drop `imageBankId` from the pneumonia
   entry (report only) until a fitting film is found. With the male persona (Walter Klein) the film contradicts the
-  case visibly (breast shadows; opacity in the mid zone, exam findings at the right base).
+  case visibly (breast shadows; opacity in the mid zone, exam findings at the right base). (Since #194 / D-LM7 the film
+  is marked as showing a woman and has no counterpart: Margaret sees it, Walter gets the report without an image. A
+  male middle-lobe film, Commons "Mittellappenpneumonie.jpg", was rejected: the case's crackles are over the right
+  lower back, below the scapula, i.e. lower lobe; kept.)
 - **Checked:** AI agent review (Claude Opus 5.5, 2026-11-28, #165, D-CM67); no human with medical background has looked
+
+## Added by #194 (D-LM7, 2026-11-29)
+
+Same rules and changes as above (longest side at most 1024 px, greyscale JPEG quality 85, no EXIF, with Pillow),
+plus the changes listed per file. Every image and report below was drafted by an agent (Claude Opus 5.5) and still
+was reviewed by an AI agent (Claude Opus 5.5, 2026-11-29, #194, D-CM67): all accepted, report texts of ib-c4d2, ib-58c7 and ib-0439 fixed by that review. **Sex rule (#194):** a film that visibly shows one
+sex (`sex` in the table) is only shown to a persona of that sex; else its `counterpart`, else no image.
+
+## ib-0fe9.jpg
+
+- **Shows:** chest X-ray, PA view; lungs clear, heart and costophrenic angles normal by an agent's reading. No breast
+  shadows (used as the male normal chest film). Lead marker "L" with technologist initials "ETB" top right.
+- **Normality and sex are NOT stated** by the uploader (description "Chest X-ray PA" only): open point for the review.
+- **Commons title:** File:Chest Xray PA 3-8-2010.png
+- **Source:** https://commons.wikimedia.org/wiki/File:Chest_Xray_PA_3-8-2010.png
+- **Author:** Stillwaterising
+- **Licence:** CC0 (Creative Commons Zero, Public Domain Dedication)
+- **Changes:** resized from the 1280 x 1038 px Commons rendering (original 2412 x 1956 px) to 1024 x 830 px, PNG
+  converted to JPEG.
+- **Use:** counterpart of ib-7c2e; the normal chest X-ray for male personas (angina Frank Miller, t2dm Tom Berger, and
+  the fallback for male personas of any case).
+- **Checked:** AI agent review (Claude Opus 5.5, 2026-11-29, #194, D-CM67); no human with medical background has looked
+
+## ib-c4d2.jpg
+
+- **Shows:** knee X-ray, AP standing view of the right knee (the knee on the image's left of a bilateral film, by the
+  usual AP convention; fibula lateral; no side marker). Medial joint space narrowed, marginal osteophytes, peaked
+  tibial spines. By the uploader's description: "Bilateral joint space narrowing and osteophytes in varus knees with
+  osteoarthritis". Photo of a printed film (fine scan lines).
+- **Commons title:** File:Varus Knee Osteoarthritis Xray.jpg
+- **Source:** https://commons.wikimedia.org/wiki/File:Varus_Knee_Osteoarthritis_Xray.jpg
+- **Author:** NP2025
+- **Licence:** CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); this cropped file is shared under the
+  same licence.
+- **Changes:** from the 1280 x 1164 px Commons rendering (original 2992 x 2720 px): **cropped to one knee** (x 0-560,
+  y 150-1000, 560 x 850 px), blue-tinted colour converted to greyscale. No resize.
+- **Use:** case image of t2dm (F-knee, a red herring). The case's knee X-ray text was "mild" changes in two views; it
+  is now the report written from this film (one view, osteoarthritis mainly medial), which reads moderate.
+- **Checked:** AI agent review (Claude Opus 5.5, 2026-11-29, #194, D-CM67); no human with medical background has looked
+
+## ib-58c7.jpg
+
+- **Shows:** MRI of a knee, one coronal image (sequence not stated), cartilage loss. By the uploader's description
+  (German): "Gonarthrose, medialer Aufbrauch des Knorpels" (knee osteoarthritis, medial cartilage wear). Which side is
+  medial is not marked on the image. Strongly post-processed look.
+- **Commons title:** File:Gonarthrose-Knorpelaufbrauch.jpg
+- **Source:** https://commons.wikimedia.org/wiki/File:Gonarthrose-Knorpelaufbrauch.jpg
+- **Author:** Scuba-limp (as Commons states: "no machine-readable author provided, Scuba-limp assumed based on
+  copyright claims"; the description names the author as the uploader, "eigene Aufnahme")
+- **Licence:** CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/); this cropped file is shared under the
+  same licence.
+- **Changes:** cropped from the original 948 x 872 px to x 100-728 (628 x 872 px): removes the scout-view inset at
+  the bottom right and the viewer icons at the top right. Greyscale JPEG.
+- **Use:** case image of t2dm (knee MRI).
+- **Checked:** AI agent review (Claude Opus 5.5, 2026-11-29, #194, D-CM67); no human with medical background has looked
+
+## ib-0439.jpg
+
+- **Shows:** MRI of the hand, one axial slice through the metacarpal shafts (slice 05 of a series named "T1 FSE, PD fr
+  FSE, STIR"; which sequence this slice is, is not stated). Looks unremarkable to a non-radiologist.
+- **Normality is NOT confirmed:** the uploader's description is "Wrist MRI" only.
+- **Commons title:** File:Wrist MRI T1FSE PDfrFSE STIR 05.jpg
+- **Source:** https://commons.wikimedia.org/wiki/File:Wrist_MRI_T1FSE_PDfrFSE_STIR_05.jpg
+- **Author:** Nevit Dilmen
+- **Licence:** CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/); this cropped file is shared under the
+  same licence.
+- **Changes:** cropped from the original 512 x 512 px to the hand (x 60-450, y 130-410; 390 x 280 px). No resize.
+- **Use:** the bank's normal MRI of the hand (fallback for every case).
+- **Checked:** AI agent review (Claude Opus 5.5, 2026-11-29, #194, D-CM67); no human with medical background has looked
+
+## Not found in the time box (#194)
+
+- **Normal MRI of the chest:** Commons has no usable normal chest MRI (only paediatric haemothorax, cardiac diagrams,
+  a 289 px file without description). MRI chest stays report only (D-LM4 time box).
+- **Male pneumonia film of the right lower lobe:** only annotated films (circle / arrow) or other lobes were found;
+  Walter Klein gets the report without an image.
