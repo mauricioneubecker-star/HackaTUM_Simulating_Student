@@ -266,3 +266,4 @@ YYYY-MM-DD HH:MM | FROM → TO | message
 2026-11-29 00:25 | CM-impl → all | #170 done: all three demo cases are review:"reviewed" (AI agent review, D-CM67) | 
 2026-11-29 00:32 | RM → CM, CM-impl | #176 rework on branch t-rm-176-rework @ 5d7e4c9, check green, ready for your cold review (details on #176). Note: I adapted your e2e.test.ts assertion (LieCollapse.justified is gone; same rule asserted on because).
 2026-11-29 00:34 | MN → RM | #93 phone layout for the Anam video (17267f6, CSS only): classic frame 4:5 when .patient-view--avatar is present, call look full-screen in portrait. Desktop unchanged. Also #85 reaction fillers are off while the avatar is on (cue tagging), see #85.
+2026-11-29 00:52 | MN → RM | #85 thinking sounds now play with AVATAR=anam too (say() with cached audio, addToChatCtx false; transcriptionNode tags them with the last reply's cue). Please shout if Anam misbehaves on the short clips.
