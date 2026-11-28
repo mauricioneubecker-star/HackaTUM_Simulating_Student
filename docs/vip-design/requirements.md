@@ -387,7 +387,7 @@ Starting points from memory for R16/R17, to be checked. The maturity column is a
 ### Case file open points (from the former `case-file-schema.md` §6)
 
 - **To confirm** (still open from earlier): three kinds of untruth (A6a), comorbidities (B8), red herrings (B9), medical/non-medical boundary (Q-A4). The structure already supports them.
-- **Disease library (proposed K18):** if accepted, `conditions` and parts of `facts`, `exam` and `diagnostics` would be instantiated from library entries, and the case file would keep a `library_ref`.
+- **Disease library (proposed K18):** if accepted, `conditions` and parts of `facts`, `exam` and `diagnostics` would be instantiated from library entries, and the case file would keep a `library_ref`. *Its first piece is K3's disease template ([T-CM17, #25](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/25)): built as a reusable, sourced library entry, not tied to one case; adopting K18 (case files instantiated from entries, `library_ref`) needs a `D-` entry first (case file format, CONTRACTS §1).*
 - **Reference path:** separate file (as now) or embedded in `evaluation`?
 - ~~**Validation format**~~ → **decided: JSON files typed by TypeScript interfaces** (JSON Schema deleted). Earlier note: the structure was defined in a **JSON Schema** (language-neutral, also usable as the structured-output schema for the generator LLM) and every generated case is validated against it in the reviewer (K4) with a standard validator library.
 - **Size:** the GMA template warns against over-long scripts. Keep the Speaker's cached block short (≈ 1–2k tokens).

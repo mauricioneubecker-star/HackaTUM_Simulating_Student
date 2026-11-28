@@ -27,6 +27,15 @@
 | T-S14 | [#16](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/16) |
 | T-S15 | [#17](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/17) |
 | T-CM11b | [#18](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/18) |
+| T-CM12 | [#19](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/19) |
+| T-RM1 | [#20](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/20) |
+| T-CM13 | [#21](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/21) |
+| T-CM14 | [#22](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/22) |
+| T-CM15 | [#23](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/23) |
+| T-CM16 | [#24](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/24) |
+| T-CM17 | [#25](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/25) |
+| T-CM18 | [#26](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/26) |
+| T-CM19 | [#27](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/27) |
 
 ## Archive (the file-based board before the move; read-only)
 

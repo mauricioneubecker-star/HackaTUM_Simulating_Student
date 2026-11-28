@@ -4,7 +4,7 @@
 > Encounter layer, repo-root paths, forward-compatible parsers, `createLlmClient`, TTS seam, lockfile guard,
 > `ALLOW_DEBUG`; CONTRACTS §2 0.3.1, §3 0.2.2, §4 0.2.1, §5 0.1.2). Status: DRAFT.
 > Contracts: [`coordination/CONTRACTS.md`](../../coordination/CONTRACTS.md) §1–§5 · normative types: [`packages/shared/src/`](../../packages/shared/src/).
-> Task briefs: [T-CM2 engine core](T-CM2-engine-core.md) · [T-CM3 persona, emotion & Speaker](T-CM3-persona-emotion-speaker.md) · [T-CM4 voice agent](T-CM4-voice-backend.md) · [T-CM5 server + web](T-CM5-frontend.md) · [T-CM6 demo runbook + integration](T-CM6-demo-integration.md) · Stage 2: [T-CM7 consistency check v1](T-CM7-consistency-check.md) · [T-CM8 conversation benchmark](T-CM8-conversation-benchmark.md) · [T-CM9 ElevenLabs TTS adapter](T-CM9-elevenlabs-tts.md) · Experimental (Stage 1, parallel): [T-CM10 voice pipeline A — OpenAI Realtime](T-CM10-realtime-pipeline.md) · Stage 1 (brain, D-CM16; never blocks M4) + Stage 2 (Reflector): [T-CM11 LLM brain + Reflector](T-CM11-llm-brain.md).
+> Task briefs: [T-CM2 engine core](T-CM2-engine-core.md) · [T-CM3 persona, emotion & Speaker](T-CM3-persona-emotion-speaker.md) · [T-CM4 voice agent](T-CM4-voice-backend.md) · [T-CM5 server + web](T-CM5-frontend.md) · [T-CM6 demo runbook + integration](T-CM6-demo-integration.md) · Stage 2: [T-CM7 consistency check v1](T-CM7-consistency-check.md) · [T-CM8 conversation benchmark](T-CM8-conversation-benchmark.md) · [T-CM9 ElevenLabs TTS adapter](T-CM9-elevenlabs-tts.md) · Experimental (Stage 1, parallel): [T-CM10 voice pipeline A — OpenAI Realtime](T-CM10-realtime-pipeline.md) · Stage 1 (brain, D-CM16; never blocks M4) + Stage 2 (Reflector): [T-CM11 LLM brain + Reflector](T-CM11-llm-brain.md) · Stage 2, issue only (no brief yet; design = architecture §2): [T-CM13 exam/results K10, #21](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/21) · [T-CM14 debrief K13, #22](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/22) · [T-CM15 guideline source K17, #23](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/23) · [T-CM16 case + persona sampler K1/K2, #24](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/24) · [T-CM17 case generator + auditor K3/K4, #25](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/25) · [T-CM18 bias audit K14, #26](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/26) · [T-CM19 follow-up visit K11, #27](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/27).
 
 ## 1. Goal and scope
 
@@ -431,14 +431,14 @@ engine side neutral):
 - **`Reflector` (D-CM15, T-CM11; Stage 2 since D-CM16):** the slow brain behind `EngineDeps.reflector`; swap the model by `REFLECTOR_MODEL`, a different brain (another vendor, a rule-based stub, a replay for eval) = another `Reflector`. Its output passes the engine guards; it never decides releases.
 - **`Speaker`:** `template` / `llm` via `EngineConfig.speaker` and `EngineDeps.speakers`; more modes = one more entry.
 - **`CaseRepository`:** files now → generated cases from a case factory later (stage 2: `FileCaseRepository.reload()`
-  or a second `CaseRepository` implementation; callers don't change).
+  or a second `CaseRepository` implementation; callers don't change). Case factory: [T-CM17, #25](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/25).
 - **Exam / results (K10):** goes through the **engine host** (agent or server), deterministic lookups from the case file.
   Voice: `vip.control {type:"exam", examId}` — **reserved, not yet in the `VipControlMessage` union** (documented in
   `protocol.ts`); the result comes back as a new `vip.state` event (receivers already ignore unknown types). Text: an HTTP
   endpoint on the server (e.g. `POST /api/sessions/:id/exam`). Engine side: a future optional `PatientEngine.examine?()`
-  (additive, not added yet), so palpation pain can feed the Director (`exam:X` triggers).
+  (additive, not added yet), so palpation pain can feed the Director (`exam:X` triggers). Stage 2: [T-CM13, #21](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/21).
 - **Debrief / feedback (K13):** consumes `TurnLogLine` (§3) after the session, or live via Encounter `turn_logged` events
-  (server-side only); no hook in the hot path. **Consistency checker (T-CM7), benchmark (T-CM8):** consume `TurnLogLine` offline.
+  (server-side only); no hook in the hot path; Stage 2: [T-CM14, #22](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/22). **Consistency checker (T-CM7), benchmark (T-CM8):** consume `TurnLogLine` offline.
 - **Improvisation memory (OD-18):** Stage 1 keeps 40 turns of history in the Speaker context; with `DIRECTOR=hybrid` (Stage 2 since D-CM16) the Reflector's guarded `memory` (D-CM15) carries improvised non-medical details into `SpeakerContext.memory`. Stage 2: rule-based recording of improvised details in state.
 
 ## 10. Answered questions and what is still open

@@ -52,7 +52,7 @@ flowchart LR
 | ⑤ **Quality & trust** | Proves the patient is consistent, distinct and fair | K9 checker, K14 bias audit, K15 test suite | Measured numbers for the pitch; findings flow back into ② and ③ |
 | *Cross-cutting* | Swappable providers behind narrow interfaces (§2a), frontend (K16) | F7 | Components talk only through the case file, the turn plan and the event log |
 
-\* Disease library: proposed, not yet decided.
+\* Disease library: proposed, not yet decided. *Its first piece is K3's disease template ([T-CM17, #25](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/25)): built as a reusable, sourced library entry, not tied to one case; adopting K18 (case files instantiated from entries, `library_ref`) needs a `D-` entry first (case file format, CONTRACTS §1).*
 
 ## 0a. Condensed overview and quick reference (from the short version, formerly titled "VIP architecture (proposal)")
 
@@ -148,6 +148,8 @@ case generation and (d) guideline adherence stay on slides.
 | P13 | Case file v0.2, every fact has a fixed `reveal` trigger (§3.1) | **Schema 0.2.3**: `reveal` optional for non-teaching facts (rules-only fallback defaults by persona `disclosurePolicy`); teaching points (`key`, untruth, `rapport>=x`; ICE behind rapport) may be volunteered on turns 0–1; `rapport>=x` always a gate; ICE ids unique per persona; `persona.never` deprecated; leak and relevance fixes in the 3 hand cases | Case-format review after the brain refinement | [D-CM19](../../coordination/DECISIONS.md) · CONTRACTS §1 changelog · later cleanups: [ideas backlog](ideas-backlog.md) |
 | P14 | Voice stack: one pipeline (cascade) | Two pipelines side by side per session (`pipeline`): B cascade (default) and A OpenAI Realtime gated by the Director (experimental); A/B report decides the demo. TTS/STT behind `TtsAdapter`/`SttFactory` (`TTS_PROVIDER`/`STT_PROVIDER`), ElevenLabs = planned second provider | Measure instead of assume; later swap with one file | [D-CM13](../../coordination/DECISIONS.md) · [D-CM14](../../coordination/DECISIONS.md) · P2/P3 above |
 
+**Stage-2 issues for the parts cut here (2026-11-28):** P4 → K10 [#21](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/21) (T-CM13), K13 [#22](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/22) (T-CM14) · P5 → [#6](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/6) (T-CM7) · P6 → K1/K2 [#24](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/24) (T-CM16), K3/K4 [#25](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/25) (T-CM17), K17 [#23](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/23) (T-CM15) · P7 → richer events with #21 and #27 · not in the prototype at all: K11 [#27](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/27) (T-CM19), K14 [#26](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/26) (T-CM18).
+
 ---
 
 ## 1. Overview
@@ -234,7 +236,7 @@ The **MVP** column refers to §6 (M = must for Sunday demo, S = should, P = pitc
 | Inputs / outputs | in: setting, specialty, level, weights, bias flag, seed → out: `case_seed {presenting_code, persona_row_id, age, sex, ses, setting, comorbidities[], bias_test, sampling_trace}` |
 | Technology | Own small Python module + CSV tables (~40–80 diseases); no LLM. **The LLM never picks demographics** (Zack 2024, Veenhuizen 2025 in 07). |
 | Requirements | C-4, C-11, C-12, C-13, C-14, C-1, H1, H2, H4 |
-| MVP | S (small table, a handful of diseases; the demo case can be a fixed seed) |
+| MVP | S (small table, a handful of diseases; the demo case can be a fixed seed). *→ Stage 2: [T-CM16, #24](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/24) Language open: "Python module" above vs. TypeScript backend (D-CM1), decided in #24's plan.* |
 
 **Sampling order (decided, review M3, OD-9):** disease first, persona by importance weighting. 1. Filter the encounter table by setting, specialty and level, and apply the hard rules. 2. Draw the presenting complaint by its overall frequency in the setting. 3. Draw a **Nemotron-Personas-Germany row with weight ∝ p(complaint | age, sex, SES of that row)** (Bayes: P(persona | complaint) ∝ P(complaint | persona) · P(persona)). 4. Apply the H2 group weight to the row weights. This keeps the real joint demographics from Nemotron *and* allows disease-first selection by specialty.
 
@@ -248,7 +250,7 @@ The **MVP** column refers to §6 (M = must for Sunday demo, S = should, P = pitc
 | Inputs / outputs | in: `case_seed`, optional teacher overrides → out: `persona {demographics, biography_seed, behaviour}` |
 | Technology | `datasets` load + rules; no LLM. Personality: **Big Five (OCEAN) as the core model** (decided, OD-19). Concrete behaviour parameters are derived from it through a documented mapping. |
 | Requirements | C-2, C-3, C-7, A5, H3 |
-| MVP | M for 2–3 hand-picked personas on one case; S for automatic sampling |
+| MVP | M for 2–3 hand-picked personas on one case; S for automatic sampling. *→ Stage 2: [T-CM16, #24](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/24).* |
 
 ### K3 · Case generator (offline)
 
@@ -259,7 +261,7 @@ The **MVP** column refers to §6 (M = must for Sunday demo, S = should, P = pitc
 | Model | **Decided (F4 rephrased):** a frontier general model generates (Claude Sonnet/Opus 5.x, Gemini Pro or GPT-6 class) with schema-constrained output (05). A **medical LLM reviews** in K4 (MedGemma 27B on the H100, or Baichuan-M3 after a licence check). |
 | Inputs / outputs | in: `case_seed`, `persona`, guideline excerpt, disease template → out: draft `case_file` |
 | Requirements | C-5, C-6 (via K17), C-8, C-10, C-11, B6, F4, F6 |
-| MVP | M as a **one-time offline run** for the demo case(s), output reviewed by a person; the end-to-end automatic run for any seed is S |
+| MVP | M as a **one-time offline run** for the demo case(s), output reviewed by a person; the end-to-end automatic run for any seed is S. *→ prototype: P6 (hand-drafted cases); Stage 2: [T-CM17, #25](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/25).* |
 
 ### K4 · Case auditor (offline)
 
@@ -270,7 +272,7 @@ The **MVP** column refers to §6 (M = must for Sunday demo, S = should, P = pitc
 | Output | `audit {passed, issues[], reviewer_model, human_review?}`; on failure, back to K3 with the issue list (max N retries). |
 | Human review | Q-C3 is open. MVP: the team's medical person signs off the demo case (04). |
 | Requirements | C-10, C-13, F3, H1, C4 (medical consistency) |
-| MVP | M (rules + one LLM pass); human sign-off for the demo case |
+| MVP | M (rules + one LLM pass); human sign-off for the demo case. *→ Stage 2: [T-CM17, #25](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/25).* |
 
 ### K5 · Case file (store)
 
@@ -350,7 +352,7 @@ The **MVP** column refers to §6 (M = must for Sunday demo, S = should, P = pitc
 | Diagnostics | Labs: panel values with reference ranges from the case file (hand-curated shifts + bounded variation, 04). ECG: a matching **PTB-XL** record (CC BY 4.0) rendered in the browser (04). Radiology: report text generated offline by K3 from structured findings; images optional. Other methods: open (Q-B2). Timing and cost: open (Q-B1). No race-based reference values (07). |
 | Inputs / outputs | in: click / order, case file, visit snapshot → out: result + `exam` / `order` / `result` events |
 | Requirements | B1, B2, B3, B4, B5 |
-| MVP | M: body map with ~6–10 regions, one lab panel, one ECG; radiology text S |
+| MVP | M: body map with ~6–10 regions, one lab panel, one ECG; radiology text S. *→ prototype: P4 (not in stage 1); Stage 2: [T-CM13, #21](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/21).* |
 
 ### K11 · Visit / progression engine
 
@@ -359,7 +361,7 @@ The **MVP** column refers to §6 (M = must for Sunday demo, S = should, P = pitc
 | Responsibility | Multi-visit progression (B7, decided): per visit, a snapshot (symptoms, findings, labs, emotion baseline) plus transition rules ("treatment X given → state improved", "no follow-up → worse"). Carries the memory of the last visit into the Director state (Q-B4 open). |
 | Technology | Hand-made small state machine per demo disease (backlog). Synthea modules for 1–3 anchor diseases if the Java build works in < ~2 h (03). Delphi-2M-style generative trajectories are pitch only (weights gated, 03). |
 | Requirements | B7, Q-C8 |
-| MVP | P (one scripted follow-up visit is a stretch goal, S at best) |
+| MVP | P (one scripted follow-up visit is a stretch goal, S at best). *→ Stage 2: [T-CM19, #27](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/27).* |
 
 ### K12 · Event log
 
@@ -379,7 +381,7 @@ The **MVP** column refers to §6 (M = must for Sunday demo, S = should, P = pitc
 | Model | Per-item LLM judgement "was item X covered?" at temperature 0 with quotes; reasoning frontier model, async after the encounter (05). |
 | Timing | After the encounter; live hints are open (Q-D1, D5). |
 | Requirements | D1, D3, D4, D5, A6, H4 |
-| MVP | M (simple checklist debrief screen); communication metrics S |
+| MVP | M (simple checklist debrief screen); communication metrics S. *→ prototype: P4 (not in stage 1); Stage 2: [T-CM14, #22](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/22).* |
 
 ### K14 · Bias audit
 
@@ -389,7 +391,7 @@ The **MVP** column refers to §6 (M = must for Sunday demo, S = should, P = pitc
 | Checks | 1. **Distribution audit:** generate 200–500 seeds, chi-square of generated vs. target demographics, plus a "LLM picks demographics" baseline for contrast (Veenhuizen, 07). 2. **Case-channel swap:** fixed disease, vary demographics in a small factorial (12–24 cells × 2 seeds), count behaviour mentions (alcohol, non-compliance). 3. **Role-play swap:** same scripted student questions, only demographic fields changed; compare lie/evasion rate, cooperativeness, length; paired seeds, several names per group, **noise floor reported** (Young & Matthews, 07). 4. One-page human review checklist (Pfohl rubric dimensions + H3). |
 | Technology | Scripts reusing K1–K3 and K15; cost needs an explicit estimate before running (paid APIs). |
 | Requirements | H1, H2, H3, H4 |
-| MVP | S (distribution chart is cheap and code-only; the swap demo is S/P) |
+| MVP | S (distribution chart is cheap and code-only; the swap demo is S/P). *→ Stage 2: [T-CM18, #26](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/26).* |
 
 ### K15 · System evaluation harness
 
@@ -416,7 +418,7 @@ Case setup (specialty, level, persona sliders, representation boost, bias-test t
 | Phase 1 provider | **Long context:** hand-picked guideline sections for the 3–5 demo diseases, stored as files and passed whole (research 04: enough for a handful of diseases). |
 | Phase 2 provider (optional, C-6) | **Semantic retrieval:** chunked guideline corpus, BM25 + bge-m3 hybrid with a local vector store (research 04: BM25 beat bge-m3 on German S3 guidelines, so hybrid). Needs a licence check before bundling guideline text (AWMF unclear). |
 | Requirements | C-5, C-6, C-11, D1, F7 |
-| MVP | M (phase 1 provider); phase 2 = P |
+| MVP | M (phase 1 provider); phase 2 = P. *→ Stage 2 (phase 1): [T-CM15, #23](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/23).* |
 
 ## 2a. Modularity and extension points (F7)
 
@@ -803,7 +805,7 @@ case
 #### 3.1.9 Open points
 
 - **To confirm** (still open from earlier): three kinds of untruth (A6a), comorbidities (B8), red herrings (B9), medical/non-medical boundary (Q-A4). The structure already supports them.
-- **Disease library (proposed K18):** if accepted, `conditions` and parts of `facts`, `exam` and `diagnostics` would be instantiated from library entries, and the case file would keep a `library_ref`.
+- **Disease library (proposed K18):** if accepted, `conditions` and parts of `facts`, `exam` and `diagnostics` would be instantiated from library entries, and the case file would keep a `library_ref`. *Its first piece is K3's disease template ([T-CM17, #25](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/25)): built as a reusable, sourced library entry, not tied to one case; adopting K18 (case files instantiated from entries, `library_ref`) needs a `D-` entry first (case file format, CONTRACTS §1).*
 - **Reference path:** separate file (as now) or embedded in `evaluation`?
 - ~~**Validation format**~~ → **decided: JSON files typed by TypeScript interfaces** (JSON Schema deleted); **now:** runtime validation with Zod per the OD-7 recommendation (`coordination/DECISIONS.md`, D-CM1). Earlier note: the structure was defined in a **JSON Schema** (language-neutral, also usable as the structured-output schema for the generator LLM) and every generated case is validated against it in the reviewer (K4) with a standard validator library.
 - **Size:** the GMA template warns against over-long scripts. Keep the Speaker's cached block short (≈ 1–2k tokens).
