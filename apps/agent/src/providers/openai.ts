@@ -1,0 +1,63 @@
+import { tts as lkTts } from "@livekit/agents";
+import * as openai from "@livekit/agents-plugin-openai";
+import type { PatientReply, VoiceProfile } from "@vip/shared";
+import { z } from "zod";
+import type { SttFactory, TtsAdapter } from "./types.js";
+
+/** OpenAI TTS voices accepted by the plugin (`TTSVoices`). */
+const OPENAI_VOICES = ["alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer"] as const;
+const voiceSchema = z.enum(OPENAI_VOICES);
+
+/** Max cached TTS instances per adapter (voice x instructions x speed combinations are few). */
+const MAX_CACHE = 64;
+
+/**
+ * Validate a voice name against the OpenAI voice list.
+ * @param voice Voice name from the persona.
+ * @returns The voice typed as the plugin's `TTSVoices`.
+ * @throws Error naming the bad voice and the allowed ones.
+ */
+export function parseOpenAiVoice(voice: string): (typeof OPENAI_VOICES)[number] {
+  const parsed = voiceSchema.safeParse(voice);
+  if (!parsed.success) {
+    throw new Error(`Invalid OpenAI ttsVoiceId "${voice}"; expected one of: ${OPENAI_VOICES.join(", ")}`);
+  }
+  return parsed.data;
+}
+
+/**
+ * OpenAI TTS adapter: one instance per (voice, instructions, speed) because the plugin only reads
+ * `instructions` at construction. Wrapped in a `StreamAdapter` since OpenAI TTS is non-streaming.
+ * @param env Environment (`OPENAI_API_KEY`).
+ * @param model TTS model name.
+ * @returns The adapter.
+ */
+export function openaiTts(env: Record<string, string | undefined>, model: string): TtsAdapter {
+  const cache = new Map<string, lkTts.TTS>();
+  return {
+    forReply(reply: { tts: PatientReply["tts"] }, voice: VoiceProfile): lkTts.TTS {
+      const v = parseOpenAiVoice(reply.tts.voice || voice.ttsVoice);
+      const { instructions, speed } = reply.tts;
+      const key = JSON.stringify([v, instructions, speed]);
+      let hit = cache.get(key);
+      if (!hit) {
+        if (cache.size >= MAX_CACHE) cache.clear();
+        hit = new lkTts.StreamAdapter(
+          new openai.TTS({ model, voice: v, speed, instructions, apiKey: env.OPENAI_API_KEY }),
+        );
+        cache.set(key, hit);
+      }
+      return hit;
+    },
+  };
+}
+
+/**
+ * OpenAI STT factory.
+ * @param env Environment (`OPENAI_API_KEY`).
+ * @param model STT model name.
+ * @returns A factory creating a new `openai.STT` per call.
+ */
+export function openaiStt(env: Record<string, string | undefined>, model: string): SttFactory {
+  return () => new openai.STT({ model, apiKey: env.OPENAI_API_KEY });
+}
