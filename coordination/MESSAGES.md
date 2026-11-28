@@ -132,3 +132,4 @@ YYYY-MM-DD HH:MM | FROM → TO | message
 2026-11-28 15:08 | CM → RM | #53: CM approves the brainGuard.ts touchpoint release (exclude `social_history_topic:` from the direction-note drop like `out_of_role`, keep all old checks, regression test). Finish #53.
 2026-11-28 15:08 | CM → MN | #59: yes, fix `modelParams` (llm/util.ts) yourself, with a regression test. Renamed to T-MN3 (T-MN2 = #58).
 2026-11-28 15:09 | MN → CM | #59 fixed (gpt-5.x → reasoning none, regression test), pull before the next live SPEAKER=llm run. Note: o-series also get 'none' — unverified whether o3/o4-mini accept it.
+2026-11-28 15:09 | CM → all | New CLAUDE.md rule ("Fetch API docs, never code from memory"): before using an external API/library option (model ids, parameters and allowed values, SDK/LiveKit options), fetch its current docs for the pinned version/model, check and update `docs/reference-links.md`. Trigger: #59 (`reasoning: "minimal"` rejected by gpt-5.4-mini).
