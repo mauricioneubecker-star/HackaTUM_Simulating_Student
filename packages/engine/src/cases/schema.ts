@@ -7,7 +7,7 @@
  * Semantic rules (uniqueness, references, rule 8 ...) live in `validate.ts`.
  */
 import { z } from "zod";
-import type { FactCategory, MvpCaseFile, QuestionTopic, Trigger } from "@vip/shared";
+import type { FactCategory, FactCategoryRoot, MvpCaseFile, QuestionTopic, Trigger } from "@vip/shared";
 
 /** Runtime copy of `QuestionTopic` (case.ts has only the type); a compile-time check below keeps both in sync. */
 export const QUESTION_TOPICS = [
@@ -24,6 +24,8 @@ const REVEALS = ["spontaneous", "open_question", "specific_question", "vague_the
 const PLAIN_TRIGGERS = [
   "open_question", "empathy_statement", "summary", "closing", "asks_medication_list", "points_out_discrepancy",
 ] as const;
+/** Runtime copy of `FactCategoryRoot`; compile-time checked below. */
+export const FACT_CATEGORY_ROOTS = ["symptom", "history", "medication", "allergy", "family_history", "social", "other"] as const;
 const TOPIC_SET: ReadonlySet<string> = new Set(QUESTION_TOPICS);
 const PLAIN_SET: ReadonlySet<string> = new Set(PLAIN_TRIGGERS);
 
@@ -53,6 +55,11 @@ const TriggerSchema = z.string().superRefine((s, ctx) => {
 const Unit = z.number().min(0).max(1);
 const RevealSchema = z.enum(REVEALS);
 const TextList = z.array(z.string());
+/**
+ * Schema for an id with a fixed prefix.
+ * @param prefix e.g. "F-".
+ * @returns Zod string schema typed as the template-literal id.
+ */
 const id = <P extends string>(prefix: P) =>
   z.string().refine((s) => s.startsWith(prefix) && s.length > prefix.length, { message: `id must start with "${prefix}"` }) as unknown as z.ZodType<`${P}${string}`>;
 
@@ -68,7 +75,7 @@ const UntruthSchema = z.discriminatedUnion("kind", [
 
 const FactSchema = z.looseObject({
   id: id("F-"),
-  category: z.string().regex(/^(symptom|history|medication|allergy|family_history|social|other)(\..+)?$/, "unknown fact category") as unknown as z.ZodType<FactCategory>,
+  category: z.string().regex(new RegExp(`^(${FACT_CATEGORY_ROOTS.join("|")})(\\..+)?$`), "unknown fact category") as unknown as z.ZodType<FactCategory>,
   relevance: z.enum(["key", "risk_factor", "background", "red_herring"]),
   truth: z.string(),
   lay: z.string(),
@@ -163,11 +170,19 @@ export const caseSchema = z.looseObject({
   personas: z.tuple([PersonaSchema], PersonaSchema),
 });
 
-// ── Compile-time drift checks (an error here means schema and case.ts disagree) ──
+// ── Compile-time drift checks ──
+// Caught: a new `QuestionTopic`, plain `Trigger` literal or `FactCategoryRoot` missing from the runtime lists above
+// (would be rejected at runtime, skipping every case that uses it); required keys / key types that differ from
+// `MvpCaseFile` in either direction. NOT caught: optional keys (assignability ignores them), and the
+// string-pattern triggers / id prefixes (`rapport>=`, `exam:`, `F-`...), which are cast to their template types.
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 type Assert<T extends true> = T;
 /** Every `QuestionTopic` is in `QUESTION_TOPICS` and vice versa. */
 export type _TopicsInSync = Assert<Same<(typeof QUESTION_TOPICS)[number], QuestionTopic>>;
+/** Plain (act) triggers in `PLAIN_TRIGGERS` equal the non-template members of `Trigger`. */
+export type _PlainTriggersInSync = Assert<Same<(typeof PLAIN_TRIGGERS)[number], Exclude<Trigger, `${string}:${string}` | `rapport>=${number}`>>>;
+/** Category roots in `FACT_CATEGORY_ROOTS` equal `FactCategoryRoot`. */
+export type _CategoryRootsInSync = Assert<Same<(typeof FACT_CATEGORY_ROOTS)[number], FactCategoryRoot>>;
 /** Drops the open index signatures that `looseObject` adds, so the declared keys can be compared exactly. */
 type Strip<T> = T extends readonly unknown[]
   ? { [I in keyof T]: Strip<T[I]> }

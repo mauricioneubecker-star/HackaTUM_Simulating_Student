@@ -61,6 +61,7 @@ export class FileCaseRepository implements CaseRepository {
   }
 
   /**
+   * Lint warnings of the loaded cases.
    * @returns Lint warnings (W-rules, CONTRACTS §1) of the valid cases, per file; fresh copy per call.
    */
   async warnings(): Promise<ListResult["warnings"]> {
@@ -104,7 +105,7 @@ export class FileCaseRepository implements CaseRepository {
       }
       const caseFile = checked.caseFile;
       if (seen.has(caseFile.caseId)) {
-        result.errors.push({ file, issues: [`caseId: duplicate "${caseFile.caseId}"`] });
+        result.errors.push({ file, issues: [`caseId: R1: duplicate "${caseFile.caseId}"`] });
         continue;
       }
       seen.add(caseFile.caseId);

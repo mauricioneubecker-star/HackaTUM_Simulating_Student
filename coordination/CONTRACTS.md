@@ -73,7 +73,7 @@ CaseFile
 
 **Release rules note (D-CM18):** teaching points are hard case rules (`reveal` kind vs the brain's `addressedBy`, gates, `caughtWhen`, steps, caps, never `volunteered`); `reveal` / `triggers` of all other facts are hints for the brain and the rules-only fallback (defaults by persona `disclosurePolicy`).
 
-**Lint warnings (reported, not fatal):** W1 persona `rules` / `opener` / `mood` mention a keyword of a non-spontaneous fact (leak risk) · W2 an `open_question` fact without topic triggers (reachable only through open questions; a direct question gets a `not_in_case` deflection) · W3 `allowedTags` outside `EMOTION_TAGS` · W4 a non-teaching fact needing a question without topic trigger (D-CM18; reachable only via the brain).
+**Lint warnings (reported, not fatal):** W1 persona `rules` / `opener` / `mood` mention a keyword of a non-spontaneous fact (leak risk) · W2 an `open_question` fact without topic triggers (reachable only through open questions; a direct question gets a `not_in_case` deflection) · W3 `allowedTags` outside `EMOTION_TAGS` · W4 a non-teaching fact needing a question without topic trigger (D-CM18; reachable only via the brain) · W5 an untruth without any resolving trigger (can never be corrected) · W6 an untruth resolved only by `rapport>=x` triggers (they only gate, D-CM19). Stage 1 implements rules 1–6 and 8 and W1–W6 (`validateCase`, tested); W1 also scans `innerMonologue`.
 
 **Release rules (normative; implemented by `DisclosurePolicy`, T-CM2).** Per student turn *t*, after applying persona `factOverrides` (each override field replaces the base field):
 

@@ -216,6 +216,10 @@ describe("validateCase: lint warnings (never fatal)", () => {
     const rules = warnRules((c) => (c.personas[0].mood += " Had a cigarette this morning."));
     expect(rules.filter((r) => r === "W1").length).toBeGreaterThan(validateCase(load()).warnings.length);
   });
+  it("W1 also scans innerMonologue", () => {
+    const r = broken((c) => (c.personas[0].innerMonologue = "Still smoke a cigarette now and then."));
+    expect(r.warnings.some((w) => w.rule === "W1" && w.path === "personas[0].innerMonologue")).toBe(true);
+  });
   it("W1 ignores keywords of spontaneous facts", () => {
     const base = validateCase(load()).warnings.length;
     expect(warnRules((c) => (c.personas[0].mood += " Very tired and exhausted.")).length).toBe(base);

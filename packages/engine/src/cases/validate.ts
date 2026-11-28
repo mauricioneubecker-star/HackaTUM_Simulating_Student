@@ -115,12 +115,29 @@ function semanticIssues(c: MvpCaseFile): { errors: CaseIssue[]; warnings: CaseIs
   const add = (list: CaseIssue[], issue: CaseIssue): void => {
     if (!list.some((x) => x.rule === issue.rule && x.path === issue.path && x.message === issue.message)) list.push(issue);
   };
+  /**
+   * Record an error.
+   * @param rule Rule id.
+   * @param path Location.
+   * @param message Text.
+   */
   const err = (rule: string, path: string, message: string): void => add(errors, { rule, path, message });
+  /**
+   * Record a warning.
+   * @param rule Rule id.
+   * @param path Location.
+   * @param message Text.
+   */
   const warn = (rule: string, path: string, message: string): void => add(warnings, { rule, path, message });
   const m = c.medical;
 
   // R1: ids unique across conditions, facts, exam; ICE per persona; persona ids unique.
   const seen = new Map<string, string>();
+  /**
+   * Register an id, reporting R1 if seen before.
+   * @param id Id.
+   * @param path Where it is defined.
+   */
   const claim = (id: string, path: string): void => {
     const first = seen.get(id);
     if (first) err("R1", path, `duplicate id "${id}" (first at ${first})`);
@@ -144,6 +161,11 @@ function semanticIssues(c: MvpCaseFile): { errors: CaseIssue[]; warnings: CaseIs
   const factIds = new Set(m.facts.map((f) => f.id));
   const conditionIds = new Set(m.conditions.map((x) => x.id));
   const examIds = new Set(m.exam.map((x) => x.id));
+  /**
+   * R2: `exam:` triggers must name an existing exam finding.
+   * @param ts Triggers.
+   * @param path Path of the list.
+   */
   const checkExamTriggers = (ts: readonly Trigger[] | undefined, path: string): void => {
     (ts ?? []).forEach((t, i) => {
       if (t.startsWith("exam:") && !examIds.has(t.slice(5) as `X-${string}`)) err("R2", `${path}[${i}]`, `trigger "${t}" names no exam finding`);
@@ -235,6 +257,7 @@ function semanticIssues(c: MvpCaseFile): { errors: CaseIssue[]; warnings: CaseIs
     const texts: [string, string][] = [
       [`personas[${pi}].opener`, p.opener],
       [`personas[${pi}].mood`, p.mood],
+      ...(p.innerMonologue ? [[`personas[${pi}].innerMonologue`, p.innerMonologue] as [string, string]] : []),
       ...p.personality.rules.do.map((t, i): [string, string] => [`personas[${pi}].personality.rules.do[${i}]`, t]),
       ...p.personality.rules.never.map((t, i): [string, string] => [`personas[${pi}].personality.rules.never[${i}]`, t]),
       ...(p.personality.rules.examplePhrases ?? []).map((t, i): [string, string] => [`personas[${pi}].personality.rules.examplePhrases[${i}]`, t]),
@@ -257,6 +280,11 @@ function semanticIssues(c: MvpCaseFile): { errors: CaseIssue[]; warnings: CaseIs
   });
 
   // W5/W6: an untruth that can never be resolved (D-CM19: rapport>=x only gates, never fires alone).
+  /**
+   * W5/W6: warn about an untruth that can never be resolved.
+   * @param u Untruth or undefined.
+   * @param path Location.
+   */
   const checkUntruth = (u: Untruth | undefined, path: string): void => {
     if (!u) return;
     const ts = untruthTriggers(u);
