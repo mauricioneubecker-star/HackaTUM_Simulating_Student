@@ -25,7 +25,7 @@ lockfile for Stage 1.
 | @livekit/agents-plugin-livekit | 1.11.0 | agent (turn detector) | https://github.com/livekit/agents-js |
 | @livekit/rtc-node | 1.2.3 | agent (room, text streams) | https://github.com/livekit/node-sdks |
 | livekit-server-sdk | 2.20.1 (declared in `apps/server` and `apps/agent`) | server (T-CM5), agent token script (T-CM4) (AccessToken, RoomConfiguration, RoomAgentDispatch) | https://github.com/livekit/node-sdks |
-| livekit-server (binary) | not installed (`brew install livekit`, T-CM6 install script) | local dev + demo | https://github.com/livekit/livekit · https://docs.livekit.io/home/self-hosting/local/ |
+| livekit-server (binary) | 1.13.11 (brew, via `npm run setup` = `scripts/install.sh`, T-CM6; checked 2026-11-28) | local dev + demo | https://github.com/livekit/livekit · https://docs.livekit.io/home/self-hosting/local/ |
 | fastify | 5.12.8 | server (T-CM5) | https://fastify.dev/docs/latest/ |
 | @fastify/cors | 11.4.3 | server (T-CM5) | https://github.com/fastify/fastify-cors |
 | @fastify/sse | 0.6.2 (exact) | server (text-mode SSE, T-CM5) | https://github.com/fastify/sse#readme (POST route: `{ sse: 'manual' }` or `'only'`; `reply.sse.send(asyncIterable)`) |

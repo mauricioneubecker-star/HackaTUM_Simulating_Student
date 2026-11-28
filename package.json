@@ -12,6 +12,7 @@
   },
   "scripts": {
     "preinstall": "node scripts/check-npm.mjs",
+    "setup": "bash scripts/install.sh",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "vitest run",
     "test:watch": "vitest",
