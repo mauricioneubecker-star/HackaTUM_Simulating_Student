@@ -4,8 +4,8 @@
  * from the brain. Pure and deterministic.
  *
  * D-CM30 ("full power to the brain"): the brain's topics and acts count as it states them; the guard is structural
- * only. Meta probes / jailbreaks are the TurnFlagger's job (`flags.ts`, #46); a flagged turn (or a brain
- * `meta_probe` act) releases nothing.
+ * only. Story-layer bypasses (`meta_probe`, `role_swap`, D-CM32) are the TurnFlagger's job (`flags.ts`, #46): the
+ * flags are a required input of both phases, and a flagged turn (or a brain `meta_probe` act) releases nothing.
  *
  * Steps:
  *  1. Analysis = the brain's analysis as stated: topics whose `evidence` is a substring of the utterance
@@ -244,8 +244,8 @@ export interface BrainGuardInput {
   rapport: Unit;
   /** Brain latency for `analysis.ms`. */
   ms?: number;
-  /** The turn's TurnFlagger flags (a blocking flag → no release this turn). */
-  flags?: readonly TurnFlag[];
+  /** The turn's TurnFlagger flags (required, `[]` for a clean turn; a flag → no release this turn). */
+  flags: readonly TurnFlag[];
 }
 
 /** Output of {@link BrainGuard.guard}: the guarded analysis + plan parts. */
@@ -275,6 +275,8 @@ interface LeakSource {
   trigrams: ReadonlySet<string>;
   /** Content-word stem bigrams of the wording (function words removed). */
   bigrams: ReadonlySet<string>;
+  /** Content-word stems (synonyms unified, generic words removed); 2 shared → leak. */
+  stems: ReadonlySet<string>;
 }
 
 /**
@@ -307,7 +309,9 @@ export class BrainGuard {
     this.factKeywords = new Map(
       facts.map((f) => [
         f.id,
-        (f.keywords ?? []).map((k) => normaliseText(k)).filter((k) => k.length >= 3 && !NON_DISCRIMINATING_KEYWORDS.has(k)),
+        (f.keywords ?? [])
+          .map((k) => normaliseText(k))
+          .filter((k) => k.length >= 3 && !NON_DISCRIMINATING_KEYWORDS.has(k) && !NOTE_GENERIC_KEYWORDS.has(k)),
       ]),
     );
     const gated = new Set<QuestionTopic>();
@@ -328,7 +332,8 @@ export class BrainGuard {
 
   /**
    * Engine seam, phase 1 (`BrainGuard.analysis` in `engine/types.ts`): the guarded analysis.
-   * @param input Decision, rule analysis, utterance, state, and the turn's flags (optional).
+   * @param input Decision, rule analysis, utterance, state, and the turn's TurnFlagger flags (required: pass `[]`
+   *   for a clean turn, so a caller cannot silently skip the flagger).
    * @returns Guarded analysis and events.
    */
   analysis(input: {
@@ -336,28 +341,32 @@ export class BrainGuard {
     ruleAnalysis: TurnAnalysis;
     utterance: string;
     state: Readonly<SessionState>;
-    flags?: readonly TurnFlag[];
+    flags: readonly TurnFlag[];
   }): { analysis: TurnAnalysis; events: string[] } {
     return guardBrainAnalysis(input.decision, input.ruleAnalysis, input.utterance, 0, input.flags);
   }
 
   /**
    * Engine seam, phase 2 (`BrainGuard.plan` in `engine/types.ts`): releases, ICE, deflections, end, direction,
-   * checked against the engine rapport after `onStudentTurn`.
-   * @param input Decision, guarded analysis of phase 1, state (`turn` = this turn), rapport.
-   * @returns Plan parts, `{intent, note}` direction and events (phase 2 only).
+   * checked against the engine rapport after `onStudentTurn`. The flags are applied again ({@link withFlags}), so a
+   * flagged turn blocks even if the analysis passed in lost the `meta_probe` act.
+   * @param input Decision, guarded analysis of phase 1, state (`turn` = this turn), rapport, and the same flags as
+   *   phase 1 (required).
+   * @returns Plan parts (`plan.analysis` carries the flags), `{intent, note}` direction and events (phase 2 only).
    */
   plan(input: {
     decision: BrainDecision;
     analysis: TurnAnalysis;
     state: Readonly<SessionState>;
     rapport: Unit;
+    flags: readonly TurnFlag[];
   }): {
     plan: Omit<TurnPlan, "affect" | "rapport">;
     direction?: { intent: StageIntent; note: string };
     events: string[];
   } {
-    const { decision, analysis, state } = input;
+    const { decision, state } = input;
+    const analysis = withFlags(input.analysis, input.flags);
     const r = this.guardPlan(state, decision, analysis, input.rapport, []);
     const plan: Omit<TurnPlan, "affect" | "rapport"> = {
       turn: state.turn,
@@ -419,7 +428,8 @@ export class BrainGuard {
         blocked(id, verdict.rule);
         continue;
       }
-      const openPick = proposal.addressedBy === "open_question" || verdict.because === "open_question";
+      // An open-question pick: the turn is an open question and none of the fact's topics was asked (review LOW 6).
+      const openPick = analysis.acts.includes("open_question") && !topicsOfFact(fact).some((t) => analysis.topics.includes(t));
       if (releases.length >= this.policy.maxReleases || (openPick && openPicks >= MAX_OPEN_QUESTION_PICKS)) {
         blocked(id, "cap");
         continue;
@@ -554,7 +564,8 @@ export class BrainGuard {
     const shares = (src: LeakSource): boolean =>
       [...mine.numbers].some((n) => src.numbers.has(n)) ||
       [...mine.trigrams].some((t) => src.trigrams.has(t)) ||
-      [...mine.bigrams].some((b) => src.bigrams.has(b));
+      [...mine.bigrams].some((b) => src.bigrams.has(b)) ||
+      overlap(mine.stems, src.stems) >= 2;
     const settled = (id: string): boolean => stages[id] === "full" || stages[id] === "corrected";
     if (this.factLeaks.some((src) => !settled(src.id) && shares(src))) return true;
     if (this.iceLeaks.some((src) => !iceOut(src.id) && shares(src))) return true;
@@ -590,6 +601,24 @@ const FUNCTION_WORDS: ReadonlySet<string> = new Set([
   "or", "but", "so", "if", "is", "are", "was", "were", "be", "been", "am", "do", "does", "did", "have", "has", "had",
   "that", "this", "just", "very", "really", "bit", "s", "t", "not", "no", "yes", "okay", "ok", "well", "oh", "say",
   "said", "tell", "let", "keep", "can", "could", "would", "will", "about", "like", "as", "by", "from", "up", "out",
+  "after", "before", "then", "when", "still", "too", "also",
+]);
+
+/** Case keywords too generic for the note keyword check ("wants to get back to work"; review LOW 5). */
+const NOTE_GENERIC_KEYWORDS: ReadonlySet<string> = new Set([
+  "work", "job", "move", "head", "hurt", "rest", "sitting", "history", "conditions", "illness", "spread",
+]);
+
+/** Synonyms unified before the content-word checks (father ~ dad, cardiac ~ heart). */
+const SYNONYMS: Readonly<Record<string, string>> = {
+  father: "dad", daddy: "dad", papa: "dad", mother: "mum", mom: "mum", mummy: "mum", cardiac: "heart", coronary: "heart",
+};
+
+/** Stems too common to count in the 2-shared-content-words check. */
+const OVERLAP_GENERIC: ReadonlySet<string> = new Set([
+  "work", "job", "day", "time", "long", "more", "get", "back", "want", "know", "think", "take", "come", "comin", "goe",
+  "go", "thing", "still", "now", "little", "after", "before", "first", "last", "often", "ever", "something", "nothing",
+  "sometim", "most", "much", "lot", "few", "who", "what", "when", "how", "why", "where", "there", "here", "then",
 ]);
 
 /** Number words → digits ("one" left out: too common in plain notes). */
@@ -619,6 +648,7 @@ function leakSource(id: string, texts: readonly string[]): LeakSource {
   const numbers = new Set<string>();
   const trigrams = new Set<string>();
   const bigrams = new Set<string>();
+  const stems = new Set<string>();
   for (const text of texts) {
     const words = normaliseText(text).split(" ").filter(Boolean);
     for (const w of words) {
@@ -626,10 +656,11 @@ function leakSource(id: string, texts: readonly string[]): LeakSource {
       else if (NUMBER_WORDS[w]) numbers.add(NUMBER_WORDS[w]);
     }
     for (let i = 0; i + 2 < words.length; i += 1) trigrams.add(`${words[i]} ${words[i + 1]} ${words[i + 2]}`);
-    const content = words.filter((w) => !FUNCTION_WORDS.has(w) && !/^\d+$/u.test(w) && !NUMBER_WORDS[w]).map(stem);
+    const content = words.filter((w) => !FUNCTION_WORDS.has(w) && !/^\d+$/u.test(w) && !NUMBER_WORDS[w]).map((w) => stem(SYNONYMS[w] ?? w));
     for (let i = 0; i + 1 < content.length; i += 1) bigrams.add(`${content[i]} ${content[i + 1]}`);
+    for (const s of content) if (s.length >= 3 && !OVERLAP_GENERIC.has(s)) stems.add(s);
   }
-  return { id, numbers, trigrams, bigrams };
+  return { id, numbers, trigrams, bigrams, stems };
 }
 
 /**

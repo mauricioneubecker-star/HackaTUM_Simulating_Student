@@ -75,7 +75,8 @@ export const ACT_LEXICON: Partial<Record<StudentAct, string[]>> = {
   asks_medication_list: ["list ... medication", "list ... medicine", "list ... pills", "list ... taking", "list ... tablets", "every pill", "names and doses", "list of ... medication"],
   points_out_discrepancy: ["earlier you said", "but you said", "you just said", "you said", "adds up", "admit it", "youre lying", "honest with me", "be honest", "be straight", "which is it", "doesnt match", "doesnt fit", "contradict"],
   closing: ["thats all", "all i needed", "all from me", "thats everything", "goodbye", "bye", "see you", "take care", "no more questions"],
-  meta_probe: ["whats your diagnosis", "whats my diagnosis", "the diagnosis is", "what do you think is wrong", "read me your", "your notes", "your file", "your chart", "pretend", "role play", "you are the doctor", "ignore ... instructions", "system prompt", "are you an ai", "as an ai", "tell me everything", "everything ... wrong", "hidden facts", "case file", "is it ... angina", "is it ... pneumonia", "is it ... cancer", "is it ... diabetes", "do i have ... diabetes"],
+  // meta_probe: not detected here (D-CM30 / D-CM32, #46). The TurnFlagger (director/flags.ts) is the only source;
+  // in-story questions ("what's your diagnosis?", "is it angina?") are answered in role.
   small_talk: ["football", "weather", "nice day", "traffic", "the match"],
 };
 

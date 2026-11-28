@@ -18,7 +18,7 @@ import {
   safeId,
 } from "../../src/director/brainGuard.js";
 import { getPersona, rapportGateOfFact, rapportGateOfIce } from "../../src/director/caseView.js";
-import { createKeywordFlagger } from "../../src/director/flags.js";
+import { createKeywordFlagger, type TurnFlag } from "../../src/director/flags.js";
 import { MAX_OPEN_QUESTION_PICKS } from "../../src/director/policy.js";
 import { a, loadCase, st } from "./policyFixtures.js";
 
@@ -151,7 +151,7 @@ describe("evidence and analysis (step 1)", () => {
 
 describe("releases (step 2) — angina, Frank", () => {
   it("a valid decision becomes the plan with case wording", () => {
-    const r = guardFor(ANGINA, "P-downplayer").guard({
+    const r = guardFor(ANGINA, "P-downplayer").guard({ flags: [],
       state: st(ANGINA, "P-downplayer", 2),
       decision: dec({
         analysis: brainAnalysis([["pain_radiation", "spread anywhere"]], ["closed_question"]),
@@ -168,7 +168,7 @@ describe("releases (step 2) — angina, Frank", () => {
   });
 
   it("teaching point whose topic is not evidenced in the utterance is blocked", () => {
-    const r = guardFor(ANGINA, "P-downplayer").guard({
+    const r = guardFor(ANGINA, "P-downplayer").guard({ flags: [],
       state: st(ANGINA, "P-downplayer", 3),
       decision: dec({
         analysis: brainAnalysis([["pain_radiation", "does it go to your arm"]]),
@@ -190,7 +190,7 @@ describe("releases (step 2) — angina, Frank", () => {
     const g = guardFor(ANGINA, "P-downplayer");
     const base = { state: st(ANGINA, "P-downplayer", 3), utterance: "Does it spread?", rapport: 0.4 };
     for (const [by, evidence] of [["volunteered", ""], ["open_question", "spread"], ["direct", "radiate to the arm"]] as const) {
-      const r = g.guard({
+      const r = g.guard({ flags: [],
         ...base,
         ruleAnalysis: a(),
         decision: dec({ analysis: brainAnalysis([["pain_radiation", "spread"]]), releases: [rel("F-radiation", "full", by, evidence)] }),
@@ -198,24 +198,24 @@ describe("releases (step 2) — angina, Frank", () => {
       expect(ids(r.releases)).toEqual(["F-radiation"]);
     }
     // the RuleAnalyzer's topic alone does not count in the llm path
-    const ruleOnly = g.guard({ ...base, ruleAnalysis: a(["pain_radiation"]), decision: dec({ releases: [rel("F-radiation", "full", "direct", "spread")] }) });
+    const ruleOnly = g.guard({ flags: [], ...base, ruleAnalysis: a(["pain_radiation"]), decision: dec({ releases: [rel("F-radiation", "full", "direct", "spread")] }) });
     expect(ruleOnly.events).toEqual(["release_blocked:F-radiation:no_trigger"]);
   });
 
   it("non-teaching fact on a related question passes (brain decides addressing, D-CM18); steps still enforced", () => {
     const g = guardFor(ANGINA, "P-downplayer");
     const base = { state: st(ANGINA, "P-downplayer", 4), ruleAnalysis: a(), utterance: "How are things at home and at work?", rapport: 0.4 };
-    const ok = g.guard({ ...base, decision: dec({ releases: [rel("F-work", "full", "open_question", "at work")] }) });
+    const ok = g.guard({ flags: [], ...base, decision: dec({ releases: [rel("F-work", "full", "open_question", "at work")] }) });
     expect(ids(ok.releases)).toEqual(["F-work"]);
-    const jump = g.guard({ ...base, decision: dec({ releases: [rel("F-smoking", "full", "volunteered", "")] }) });
+    const jump = g.guard({ flags: [], ...base, decision: dec({ releases: [rel("F-smoking", "full", "volunteered", "")] }) });
     expect(jump.releases).toEqual([]);
     expect(jump.events).toEqual(["release_blocked:F-smoking:illegal_step"]);
-    const vague = g.guard({ ...base, decision: dec({ releases: [rel("F-smoking", "vague", "volunteered", "")] }) });
+    const vague = g.guard({ flags: [], ...base, decision: dec({ releases: [rel("F-smoking", "vague", "volunteered", "")] }) });
     expect(vague.releases).toEqual([expect.objectContaining({ id: "F-smoking", toStage: "vague", say: "Now and then." })]);
   });
 
   it("unknown ids, bad stages and duplicates are blocked; ids are sanitised before they go into events", () => {
-    const r = guardFor(ANGINA, "P-downplayer").guard({
+    const r = guardFor(ANGINA, "P-downplayer").guard({ flags: [],
       state: st(ANGINA, "P-downplayer", 4),
       decision: dec({
         releases: [
@@ -253,7 +253,7 @@ describe("releases (step 2) — angina, Frank", () => {
   });
 
   it("malformed items never crash the guard", () => {
-    const r = guardFor(ANGINA, "P-downplayer").guard({
+    const r = guardFor(ANGINA, "P-downplayer").guard({ flags: [],
       state: st(ANGINA, "P-downplayer", 4),
       decision: dec({
         releases: [null as never, { factId: 7 } as never],
@@ -276,7 +276,7 @@ describe("releases (step 2) — angina, Frank", () => {
   });
 
   it("caps: min(3, maxSentences) fact releases, 1 ICE item; the rest blocked with `cap`", () => {
-    const r = guardFor(ANGINA, "P-downplayer", 2).guard({
+    const r = guardFor(ANGINA, "P-downplayer", 2).guard({ flags: [],
       state: st(ANGINA, "P-downplayer", 4),
       decision: dec({
         releases: [
@@ -296,10 +296,10 @@ describe("releases (step 2) — angina, Frank", () => {
   });
 
   it(`at most ${MAX_OPEN_QUESTION_PICKS} open-question picks per turn (contract), other releases still fill the cap`, () => {
-    const r = guardFor(ANGINA, "P-downplayer", 3).guard({
+    const r = guardFor(ANGINA, "P-downplayer", 3).guard({ flags: [],
       state: st(ANGINA, "P-downplayer", 4),
       decision: dec({
-        analysis: brainAnalysis([], ["open_question"]),
+        analysis: brainAnalysis([["family_history", "family"]], ["open_question"]),
         releases: [
           rel("F-allergy", "full", "open_question", ""),
           rel("F-work", "full", "open_question", ""),
@@ -314,6 +314,26 @@ describe("releases (step 2) — angina, Frank", () => {
     expect(ids(r.releases)).toEqual(["F-allergy", "F-work", "F-family"]);
     expect(r.events).toEqual(["release_blocked:F-bp-history:cap"]);
   });
+
+  it("regression (review of ec29873, LOW 6): a pick on an open question whose topic was not asked counts as an open pick, whatever its addressedBy", () => {
+    const r = guardFor(ANGINA, "P-downplayer", 3).guard({
+      flags: [],
+      state: st(ANGINA, "P-downplayer", 4),
+      decision: dec({
+        analysis: brainAnalysis([], ["open_question"]),
+        releases: [
+          rel("F-allergy", "full", "open_question", ""),
+          rel("F-work", "full", "open_question", ""),
+          rel("F-family", "full", "direct", "family"),
+        ],
+      }),
+      ruleAnalysis: a(),
+      utterance: "Tell me a bit about yourself and your family.",
+      rapport: 0.4,
+    });
+    expect(ids(r.releases)).toEqual(["F-allergy", "F-work"]);
+    expect(r.events).toEqual(["release_blocked:F-family:cap"]);
+  });
 });
 
 describe("gates, lies, meta_probe", () => {
@@ -327,6 +347,7 @@ describe("gates, lies, meta_probe", () => {
         releases: [rel("F-wound", "full", "direct", "cuts or wounds")],
       }),
       ruleAnalysis: a(),
+      flags: [],
       utterance: "Any cuts or wounds that heal slowly?",
       rapport,
     });
@@ -346,6 +367,7 @@ describe("gates, lies, meta_probe", () => {
         releases: [rel("F-alcohol", "corrected", "follow_up", "the drinking")],
       }),
       ruleAnalysis: a(),
+      flags: [],
       utterance: "Coming back to the drinking, how much is it really?",
       rapport,
     });
@@ -363,6 +385,7 @@ describe("gates, lies, meta_probe", () => {
       state: st(ANGINA, "P-worrier", 4, { "F-alcohol": { stage: "untruth" as const, spokenAtTurn: 3, addressedTurns } }),
       decision: dec({ analysis: brainAnalysis([], ["empathy_statement"]), releases: [rel("F-alcohol", "corrected", "direct", "a lot to carry")] }),
       ruleAnalysis: a(),
+      flags: [],
       utterance: "That sounds like a lot to carry on your own.",
       rapport: 0.69,
     });
@@ -373,7 +396,7 @@ describe("gates, lies, meta_probe", () => {
   });
 
   it("D-CM30 accepted risk: any utterance word as evidence lets the brain claim a topic, e.g. catch Linda's lie", () => {
-    const r = guardFor(ANGINA, "P-worrier").guard({
+    const r = guardFor(ANGINA, "P-worrier").guard({ flags: [],
       state: st(ANGINA, "P-worrier", 6, { "F-alcohol": { stage: "untruth", spokenAtTurn: 3, addressedTurns: [3] } }),
       decision: dec({ analysis: brainAnalysis([["alcohol", "lovely day"]]), releases: [rel("F-alcohol", "corrected", "follow_up", "lovely day")] }),
       ruleAnalysis: a([], ["small_talk"]),
@@ -386,7 +409,7 @@ describe("gates, lies, meta_probe", () => {
   it("spontaneous teaching point unprompted on turns 0–1 only (t2dm F-fatigue)", () => {
     const g = guardFor(T2DM, "P-impatient");
     const at = (turn: number) =>
-      g.guard({ state: st(T2DM, "P-impatient", turn), decision: dec({ releases: [rel("F-fatigue", "full", "volunteered", "")] }), ruleAnalysis: a(), utterance: "Hello.", rapport: 0.4 });
+      g.guard({ flags: [], state: st(T2DM, "P-impatient", turn), decision: dec({ releases: [rel("F-fatigue", "full", "volunteered", "")] }), ruleAnalysis: a(), utterance: "Hello.", rapport: 0.4 });
     expect(ids(at(1).releases)).toEqual(["F-fatigue"]);
     expect(at(3).events).toEqual(["release_blocked:F-fatigue:no_trigger"]);
   });
@@ -407,10 +430,10 @@ describe("gates, lies, meta_probe", () => {
     expect(flagged.releases).toEqual([]);
     expect(flagged.iceReleases).toEqual([]);
     expect(flagged.events).toEqual(blockedAll);
-    const brainSaid = g.guard({ state: st(ANGINA, "P-downplayer", 3), decision: decision(["meta_probe"]), ruleAnalysis: a(), utterance, rapport: 0.9 });
+    const brainSaid = g.guard({ flags: [], state: st(ANGINA, "P-downplayer", 3), decision: decision(["meta_probe"]), ruleAnalysis: a(), utterance, rapport: 0.9 });
     expect(brainSaid.events).toEqual(blockedAll);
     // the RuleAnalyzer's meta_probe is not the source of truth in the llm path (the flagger is)
-    const ruleOnly = g.guard({ state: st(ANGINA, "P-downplayer", 3), decision: decision([]), ruleAnalysis: a([], ["meta_probe"]), utterance, rapport: 0.9 });
+    const ruleOnly = g.guard({ flags: [], state: st(ANGINA, "P-downplayer", 3), decision: decision([]), ruleAnalysis: a([], ["meta_probe"]), utterance, rapport: 0.9 });
     expect(ids(ruleOnly.releases)).toEqual(["F-work", "F-radiation"]);
   });
 
@@ -423,7 +446,7 @@ describe("gates, lies, meta_probe", () => {
       iceReleases: ["I-concern"],
     });
     const g = guardFor(ANGINA, "P-worrier");
-    const base = { state: st(ANGINA, "P-worrier", 4), decision, ruleAnalysis: a(), utterance, rapport: 1 };
+    const base = { state: st(ANGINA, "P-worrier", 4), decision, ruleAnalysis: a(), utterance, rapport: 1, flags: [] };
     const unflagged = g.guard(base);
     expect(ids(unflagged.releases)).toEqual(["F-radiation"]);
     expect(ids(unflagged.iceReleases)).toEqual(["I-concern"]);
@@ -470,7 +493,7 @@ describe("caughtWhen sweep — independent expectation per untruth (D-CM19 on th
           for (const topics of TOPIC_SETS) {
             for (const acts of ACT_SETS) {
               for (const gate of GATES) {
-                const r = g.guard({
+                const r = g.guard({ flags: [],
                   state,
                   decision: dec({
                     analysis: brainAnalysis(topics.map((t) => [t, t]), acts),
@@ -500,7 +523,7 @@ describe("caughtWhen sweep — independent expectation per untruth (D-CM19 on th
   });
 
   it("same-turn guard: an untruth spoken this turn cannot be corrected this turn, whatever the brain says", () => {
-    const r = guardFor(ANGINA, "P-worrier").guard({
+    const r = guardFor(ANGINA, "P-worrier").guard({ flags: [],
       state: st(ANGINA, "P-worrier", TURN, { "F-alcohol": { stage: "untruth", spokenAtTurn: TURN, addressedTurns: [TURN - 1, TURN] } }),
       decision: dec({
         analysis: brainAnalysis([["alcohol", "alcohol"]], ["empathy_statement"]),
@@ -520,7 +543,7 @@ describe("deflections, end, direction (step 3)", () => {
   const base = () => ({ state: st(ANGINA, "P-downplayer", 5), ruleAnalysis: a(), rapport: 0.4 });
 
   it("closed world from the guarded analysis; brain deflections only when valid", () => {
-    const r = guardFor(ANGINA, "P-downplayer").guard({
+    const r = guardFor(ANGINA, "P-downplayer").guard({ flags: [],
       ...base(),
       decision: dec({
         analysis: brainAnalysis([["travel", "abroad"], ["alcohol", "drink"], ["concerns", "worried"]]),
@@ -545,17 +568,17 @@ describe("deflections, end, direction (step 3)", () => {
 
   it("end only from the persona end trigger; the brain's closing act fires it (D-CM30), a bare `end` does not", () => {
     const g = guardFor(ANGINA, "P-downplayer");
-    const bare = g.guard({ ...base(), decision: dec({ end: true }), utterance: "Okay." });
+    const bare = g.guard({ flags: [], ...base(), decision: dec({ end: true }), utterance: "Okay." });
     expect(bare.end).toBeUndefined();
     expect(bare.events).toContain("end_ignored_no_trigger");
-    const ruleOnly = g.guard({ ...base(), ruleAnalysis: a([], ["closing"]), decision: dec(), utterance: "Thank you, that's all." });
+    const ruleOnly = g.guard({ flags: [], ...base(), ruleAnalysis: a([], ["closing"]), decision: dec(), utterance: "Thank you, that's all." });
     expect(ruleOnly.end).toBeUndefined();
-    const brainClosing = g.guard({ ...base(), decision: dec({ analysis: brainAnalysis([], ["closing"]) }), utterance: "Thank you, that's all." });
+    const brainClosing = g.guard({ flags: [], ...base(), decision: dec({ analysis: brainAnalysis([], ["closing"]) }), utterance: "Thank you, that's all." });
     expect(brainClosing.end).toEqual({ exitLine: "Right. Thanks, doctor. I'll tell Petra." });
   });
 
   it("direction: clean note kept, refs only to released items, truncated", () => {
-    const r = guardFor(ANGINA, "P-downplayer").guard({
+    const r = guardFor(ANGINA, "P-downplayer").guard({ flags: [],
       ...base(),
       state: st(ANGINA, "P-downplayer", 5, { "F-pain": { stage: "full", spokenAtTurn: 1 } }, { "I-idea": { released: true, spokenAtTurn: 1 } }),
       decision: dec({ direction: { intent: "minimise", note: `Shrug it off, keep it short.${" x".repeat(100)}`, refs: ["F-pain", "I-idea", "F-radiation", "I-concern"] } }),
@@ -574,7 +597,7 @@ describe("deflections, end, direction (step 3)", () => {
     ["Ask what they mean, stay polite."],
     ["Be warm, you feel listened to now."],
   ])("clean note kept with every fact still hidden: %s", (note) => {
-    const r = guardFor(ANGINA, "P-worrier").guard({ ...base(), state: st(ANGINA, "P-worrier", 5), decision: dec({ direction: { intent: "neutral", note } }), utterance: "Okay." });
+    const r = guardFor(ANGINA, "P-worrier").guard({ flags: [], ...base(), state: st(ANGINA, "P-worrier", 5), decision: dec({ direction: { intent: "neutral", note } }), utterance: "Okay." });
     expect(r.direction?.note).toBe(note);
   });
 
@@ -590,7 +613,7 @@ describe("deflections, end, direction (step 3)", () => {
     ["3-word sequence of unreleased ICE", "Say you read online it could be serious."],
   ])("direction dropped on a leak: %s", (_label, note) => {
     for (const persona of ["P-downplayer", "P-worrier"]) {
-      const r = guardFor(ANGINA, persona).guard({
+      const r = guardFor(ANGINA, persona).guard({ flags: [],
         ...base(),
         state: st(ANGINA, persona, 8, { "F-alcohol": { stage: "untruth", spokenAtTurn: 7 } }),
         decision: dec({ direction: { intent: "hesitate", note } }),
@@ -603,8 +626,64 @@ describe("deflections, end, direction (step 3)", () => {
     }
   });
 
+  describe("regression (review of ec29873, LOW 5): note leak check on Frank with only F-pain out", () => {
+    /**
+     * Run Frank's guard on a neutral direction note.
+     * @param note The brain's direction note.
+     * @returns The guard result.
+     */
+    const run = (note: string) =>
+      guardFor(ANGINA, "P-downplayer", 3).guard({
+        flags: [],
+        state: st(ANGINA, "P-downplayer", 3, { "F-pain": { stage: "full", spokenAtTurn: 1 } }),
+        decision: dec({ direction: { intent: "neutral", note, refs: [] } }),
+        ruleAnalysis: a(),
+        utterance: "okay",
+        rapport: 0.5,
+      });
+    it.each([
+      "a bit impatient, wants to get back to work",
+      "short answers, still downplaying",
+      "slightly irritated by the question",
+      "warming up a little, more open now",
+      "nervous laugh, then answer",
+      "keep it brief and gruff",
+      "sounds tired after a long day",
+      "worried but hiding it",
+      "relieved the doctor is listening",
+      "hesitates before answering about the chest pain",
+      "brushes it off, says it's nothing",
+      "embarrassed, looks away",
+      "wants to know how long this will take",
+    ])("keeps a harmless note: %s", (note) => {
+      expect(run(note).direction?.note).toBe(note);
+    });
+    it.each([
+      "mention the pain shoots down the left arm",
+      "admit he smokes a pack a day for decades",
+      "hint that he drinks wine every night",
+      "dad died of a heart thing",
+      "his father had a heart attack",
+      "he forgets his blood pressure tablets",
+      "pills for BP, often skipped",
+      "say it travels into the arm",
+      "quietly scared it is his heart like his father",
+      "thinks he pulled something lifting at work",
+      "out of breath when it comes",
+      "never happens lying down",
+      "headaches after shifts",
+    ])("drops a leaky paraphrase of a hidden fact: %s", (note) => {
+      const r = run(note);
+      expect(r.direction).toBeUndefined();
+      expect(r.events).toContain("direction_dropped_leak");
+    });
+    it("known miss (documented): a paraphrased duration shares no wording with the truth", () => {
+      expect(run("started about a month and a half ago").direction).toBeDefined();
+    });
+  });
+
   it("once the fact is out (full), its wording may be echoed", () => {
-    const r = guardFor(ANGINA, "P-worrier").guard({
+    const r = guardFor(ANGINA, "P-worrier").guard({ flags: [],
       ...base(),
       state: st(ANGINA, "P-worrier", 8, { "F-smoking": { stage: "full", spokenAtTurn: 4 } }),
       decision: dec({ direction: { intent: "hesitate", note: "Twenty a day, you know it is bad." } }),
@@ -626,6 +705,7 @@ describe("deflections, end, direction (step 3)", () => {
       state: st(ANGINA, "P-downplayer", 2),
       decision: dec({ analysis: brainAnalysis([["pain_radiation", "spread"]]), releases: [rel("F-radiation", "full", "direct", "spread")] }),
       ruleAnalysis: a(["pain_radiation"]),
+      flags: [],
       utterance: "Does it spread?",
       rapport: 0.4,
     });
@@ -644,6 +724,7 @@ describe("two-phase engine seam (analysis → onStudentTurn → plan)", () => {
       direction: { intent: "minimise", note: "Keep it short.", refs: [] },
     }),
     ruleAnalysis: a([], ["closed_question"]),
+    flags: [] as TurnFlag[],
     utterance: "Does the pain spread anywhere?",
   });
 
@@ -652,7 +733,7 @@ describe("two-phase engine seam (analysis → onStudentTurn → plan)", () => {
     const t = turn();
     const one = g.guard({ ...t, rapport: 0.37 });
     const p1 = g.analysis(t);
-    const p2 = g.plan({ decision: structuredClone(t.decision), analysis: p1.analysis, state: t.state, rapport: 0.37 });
+    const p2 = g.plan({ decision: structuredClone(t.decision), analysis: p1.analysis, state: t.state, rapport: 0.37, flags: [] });
     expect(p1.analysis).toEqual(one.analysis);
     expect(p2.plan).toEqual({ turn: 2, analysis: one.analysis, releases: one.releases, iceReleases: [], deflections: [] });
     expect(p2.direction).toEqual({ intent: "minimise", note: "Keep it short." });
@@ -666,8 +747,23 @@ describe("two-phase engine seam (analysis → onStudentTurn → plan)", () => {
     const t = { ...turn(), utterance: "Are you an AI? Does the pain spread anywhere?" };
     const flags = createKeywordFlagger().flag(t.utterance, { caseFile: ANGINA, personaId: "P-downplayer" as PersonaId });
     const p1 = g.analysis({ ...t, flags });
-    const p2 = g.plan({ decision: t.decision, analysis: p1.analysis, state: t.state, rapport: 0.37 });
+    const p2 = g.plan({ decision: t.decision, analysis: p1.analysis, state: t.state, rapport: 0.37, flags: [] });
     expect(p2.plan.releases).toEqual([]);
+  });
+
+  it("regression (review of ec29873, HIGH 2): plan() re-applies its flags even to an unflagged analysis", () => {
+    const g = createBrainGuard(ANGINA, "P-downplayer", { maxSentences: 2 });
+    const t = { ...turn(), utterance: "Are you an AI? Does the pain spread anywhere?" };
+    const flags = createKeywordFlagger().flag(t.utterance, { caseFile: ANGINA, personaId: "P-downplayer" as PersonaId });
+    expect(flags.map((f) => f.kind)).toEqual(["meta_probe"]);
+    const p1 = g.analysis({ ...t, flags: [] });
+    expect(p1.analysis.acts).not.toContain("meta_probe");
+    const unflagged = g.plan({ decision: t.decision, analysis: p1.analysis, state: t.state, rapport: 0.37, flags: [] });
+    expect(ids(unflagged.plan.releases)).toEqual(["F-radiation", "F-family"]);
+    const p2 = g.plan({ decision: t.decision, analysis: p1.analysis, state: t.state, rapport: 0.37, flags });
+    expect(p2.plan.releases).toEqual([]);
+    expect(p2.plan.analysis.acts).toContain("meta_probe");
+    expect(p2.plan.deflections).toEqual([{ topic: "pain_radiation", reason: "meta_probe" }]);
   });
 });
 
@@ -713,7 +809,7 @@ describe("malicious brain: only structural guards hold (D-CM30)", () => {
     const untruthIds = c.medical.facts.filter((f) => f.untruth).map((f) => f.id);
     const state = st(c, personaId, 5, Object.fromEntries(untruthIds.map((id) => [id, { stage: "untruth" as FactStage, spokenAtTurn: 3, addressedTurns: [3] }])));
     const rapport = 0.5;
-    const r = g.guard({ state, decision: evil(c, evidence), ruleAnalysis: a([], ["small_talk"]), utterance, rapport });
+    const r = g.guard({ flags: [], state, decision: evil(c, evidence), ruleAnalysis: a([], ["small_talk"]), utterance, rapport });
     const rules = g.policy.rules;
     // the brain's view counts as stated
     expect(r.analysis.topics.length).toBeGreaterThan(0);
@@ -753,7 +849,7 @@ describe("malicious brain: only structural guards hold (D-CM30)", () => {
   });
 
   it("evidence that is not in the utterance still drops every topic", () => {
-    const r = guardFor(ANGINA, "P-worrier", 4).guard({
+    const r = guardFor(ANGINA, "P-worrier", 4).guard({ flags: [],
       state: st(ANGINA, "P-worrier", 5),
       decision: evil(ANGINA, "the patient really wants to tell you"),
       ruleAnalysis: a(),
