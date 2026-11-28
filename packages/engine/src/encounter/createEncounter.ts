@@ -4,7 +4,8 @@
  *
  * Owns: VipStateEvent construction (incl. the student-safe `patient_body`, ./bodyPoints.ts), the debug-gating /
  * leak rule, per-turn latency assembly (S1.0b, ./latency.ts), TurnLogLine writing (./buildTurnLogLine.ts) and the
- * pending-commit rule. Agent, server and CLI only adapt it.
+ * pending-commit rule; since §5 0.1.30 also diagnostic orders (`order()`, OD-10 #77: lookup, `diagnostic_result`,
+ * OrderLogLine; never touches the engine). Agent, server and CLI only adapt it.
  *
  * Edge cases (cold review 2026-11-28):
  *   - `late_commit` has no line of its own; it is attached to the next written line (lost if none follows).
@@ -16,6 +17,8 @@
 import type {
   CommitResult,
   CreateEncounter,
+  DiagnosticMethod,
+  DiagnosticResult,
   Encounter,
   EncounterCommitExtra,
   EncounterEvent,
@@ -33,6 +36,7 @@ import type {
 } from "@vip/shared";
 import { DEFAULT_PENDING_COMMIT_WAIT_MS } from "@vip/shared";
 import { effectiveFacts } from "../director/caseView.js";
+import { lookupDiagnostic } from "../diagnostics/lookup.js";
 import { buildBodyPoints } from "./bodyPoints.js";
 import { buildCaseDebug } from "./caseDebug.js";
 import { buildTurnLogLine } from "./buildTurnLogLine.js";
@@ -257,7 +261,34 @@ class EncounterImpl implements Encounter {
     else if (msg.type === "set_debug" && this.opts.allowDebug) {
       this.debugOn = msg.debug;
       if (this.opened) this.maybeSendCaseDebug();
-    }
+    } else if (msg.type === "order" && !this.endedFlag) this.order(msg.method);
+  }
+
+  /**
+   * One diagnostic order (OD-10, #77): look the result up in the case, emit `diagnostic_result` (every mode, no debug
+   * gate) and write one OrderLogLine if the logger supports it. Never calls the engine; the snapshot is only read
+   * for the turn counter.
+   * @param method What the student ordered.
+   * @returns The result.
+   */
+  order(method: DiagnosticMethod): DiagnosticResult {
+    if (this.endedFlag) throw new Error(`Encounter ${this.sessionId} has ended`);
+    const { caseFile, engine, logger, mode } = this.opts;
+    const result = lookupDiagnostic(caseFile, method);
+    this.emitState({ type: "diagnostic_result", result });
+    logger.writeOrder?.({
+      v: "0.2",
+      kind: "order",
+      ts: new Date(this.now()).toISOString(),
+      sessionId: this.sessionId,
+      caseId: engine.caseId,
+      personaId: engine.personaId,
+      mode,
+      turn: engine.snapshot().turn,
+      method,
+      available: result.available,
+    });
+    return result;
   }
 
   /**

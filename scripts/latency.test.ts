@@ -44,6 +44,15 @@ describe("parseLines", () => {
     expect(skipped).toBe(2);
     expect(lines).toHaveLength(8);
   });
+  it("ignores order lines (kind) as first, middle and last line without counting them as skipped (#77)", () => {
+    const order = JSON.stringify({ v: "0.2", kind: "order", ts: "2026-11-28T10:00:01.000Z", sessionId: "a", caseId: "c", personaId: "P-x", mode: "text", turn: 1, method: "labs", available: true });
+    const rows = FIXTURE.split("\n").filter((l) => l.trim());
+    const mid = Math.floor(rows.length / 2);
+    const text = [order, ...rows.slice(0, mid), order, ...rows.slice(mid), order].join("\n");
+    const parsed = parseLines(text);
+    expect(parsed.skipped).toBe(2);
+    expect(parsed.lines).toEqual(lines);
+  });
 });
 
 describe("hop derivation and unaccounted", () => {

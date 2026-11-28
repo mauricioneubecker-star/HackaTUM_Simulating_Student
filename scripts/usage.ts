@@ -161,7 +161,8 @@ export function sumsFromFile(text: string, file: string): Sums {
   }
   for (const raw of trimmed.split("\n")) {
     if (!raw.trim()) continue;
-    const l = JSON.parse(raw) as { models?: { speaker?: string; analyzer?: string }; tokens?: Record<string, number | undefined> };
+    const l = JSON.parse(raw) as { kind?: unknown; models?: { speaker?: string; analyzer?: string }; tokens?: Record<string, number | undefined> };
+    if (l && typeof l === "object" && "kind" in l) continue; // order line (§3 0.2.13, #77): no tokens
     const t = l.tokens ?? {};
     add(sums, l.models?.speaker, t.speakerIn ?? 0, t.speakerCached ?? 0, t.speakerOut ?? 0);
     add(sums, l.models?.analyzer, t.analyzerIn ?? 0, 0, t.analyzerOut ?? 0);

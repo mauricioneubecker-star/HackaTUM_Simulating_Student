@@ -30,7 +30,8 @@ export interface RunEvalResult {
 }
 
 /**
- * Parse a JSONL turn log. Blank lines are skipped; a line that is not valid JSON throws with its line number.
+ * Parse a JSONL turn log. Blank lines and lines with a `kind` property (e.g. `OrderLogLine`, §3 0.2.13, #77) are
+ * skipped; a line that is not valid JSON throws with its line number.
  * @param text File content.
  * @param source File name for error messages.
  * @returns The lines (not schema-validated beyond `v: "0.2"`).
@@ -45,6 +46,7 @@ export function parseTurnLog(text: string, source = "log"): TurnLogLine[] {
     } catch {
       throw new Error(`${source}:${i + 1}: not valid JSON`);
     }
+    if (obj && typeof obj === "object" && "kind" in obj) return; // order line etc., not a turn (§3 0.2.13)
     if (!obj || typeof obj !== "object" || (obj as { v?: unknown }).v !== "0.2")
       throw new Error(`${source}:${i + 1}: not a TurnLogLine v0.2`);
     if ((obj as { kind?: unknown }).kind !== undefined) return; // order lines (§3 0.2.13) are not turns

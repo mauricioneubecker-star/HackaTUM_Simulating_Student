@@ -1,7 +1,8 @@
 /**
  * JSONL turn-log writer (T-CM2 S1.0b, brief §4.5): one TurnLogLine per line in
  * `${dir}/<YYYY-MM-DD>/<sessionId>.jsonl`, date in UTC (same as `TurnLogLine.ts` and scripts/latency-r1.ts).
- * Each line equals the TurnLogLine object.
+ * Each line equals the TurnLogLine object. Since §3 0.2.13 (#77) `writeOrder` appends `OrderLogLine`s (`kind: "order"`) to
+ * the same stream, so turn and order lines keep their write order; readers skip lines that have a `kind`.
  *
  * Deviation from brief §4.5 (recorded on #1): node:fs `createWriteStream` instead of pino. pino 10 emitted invalid
  * JSON (`{,"v":…}`) with `base: null` / `timestamp: false`, and its SonicBoom destination re-emits I/O errors
@@ -11,7 +12,7 @@
  */
 import { createWriteStream, mkdirSync, type WriteStream } from "node:fs";
 import { dirname, join } from "node:path";
-import type { CreateTurnLogger, TurnLogLine } from "@vip/shared";
+import type { CreateTurnLogger, OrderLogLine, TurnLogLine } from "@vip/shared";
 
 /**
  * Make a session id safe as a file name (ids are UUIDs in practice; this only guards against path separators).
@@ -59,10 +60,21 @@ export const createTurnLogger: CreateTurnLogger = ({ dir, sessionId }) => {
     fail(err);
   }
 
+  /**
+   * Append one JSON line unless closed or failed.
+   * @param line Turn or order line.
+   */
+  const append = (line: TurnLogLine | OrderLogLine): void => {
+    if (closing || failed || !stream) return;
+    stream.write(`${JSON.stringify(line)}\n`);
+  };
+
   return {
     write(line: TurnLogLine): void {
-      if (closing || failed || !stream) return;
-      stream.write(`${JSON.stringify(line)}\n`);
+      append(line);
+    },
+    writeOrder(line: OrderLogLine): void {
+      append(line);
     },
     close(): Promise<void> {
       closing ??= new Promise<void>((resolve) => {

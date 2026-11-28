@@ -123,13 +123,15 @@ export function collectFiles(paths: string[]): string[] {
   return out;
 }
 
-/** Parse JSONL text, skipping blank / broken lines. */
+/** Parse JSONL text, skipping blank / broken lines and lines with a `kind` (order lines, §3 0.2.13, #77: not turns). */
 export function parseLines(text: string): Record<string, any>[] {
   const out: Record<string, any>[] = [];
   for (const l of text.split("\n")) {
     if (!l.trim()) continue;
     try {
-      out.push(JSON.parse(l));
+      const obj = JSON.parse(l);
+      if (obj && typeof obj === "object" && "kind" in obj) continue;
+      out.push(obj);
     } catch {
       /* skip */
     }

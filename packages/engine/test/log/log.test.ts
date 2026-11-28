@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import type { TurnLogLine } from "@vip/shared";
+import type { OrderLogLine, TurnLogLine } from "@vip/shared";
 import { createTurnLogger } from "../../src/index.js";
 
 /**
@@ -108,5 +108,33 @@ describe("createTurnLogger", () => {
     await logger.close();
     const [day] = readdirSync(dir);
     expect(readdirSync(join(dir, day ?? ""))).toEqual([".._.._etc_passwd.jsonl"]);
+  });
+
+  it("writeOrder appends order lines to the same file, in write order with the turn lines (#77)", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "vip-log-"));
+    const logger = createTurnLogger({ dir, sessionId: "s-order" });
+    const order: OrderLogLine = {
+      v: "0.2",
+      kind: "order",
+      ts: "2026-11-28T11:00:01.000Z",
+      sessionId: "s-order",
+      caseId: "angina-stable-001",
+      personaId: "P-downplayer",
+      mode: "cli",
+      turn: 0,
+      method: "ecg",
+      available: true,
+    };
+    logger.writeOrder?.(order);
+    logger.write(line(0));
+    logger.writeOrder?.({ ...order, turn: 0, method: "mri", available: false });
+    await logger.close();
+    logger.writeOrder?.(order); // after close: dropped
+    const [day] = readdirSync(dir);
+    const rows = readFileSync(join(dir, day ?? "", "s-order.jsonl"), "utf8")
+      .trimEnd()
+      .split("\n")
+      .map((row) => JSON.parse(row) as unknown);
+    expect(rows).toEqual([order, line(0), { ...order, method: "mri", available: false }]);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupSessions, sessionStats, stripMarkup, totals } from "./repetition.js";
+import { groupSessions, parseLines, sessionStats, stripMarkup, totals } from "./repetition.js";
 
 const line = (sessionId: string, turn: number, patientHeard: string, extra: Record<string, unknown> = {}) => ({
   sessionId, turn, patientHeard, personaId: "P-x", engine: "e", ...extra,
@@ -41,5 +41,14 @@ describe("repetition", () => {
     expect(g.map((x) => x.sessionId)).toEqual(["a", "b"]);
     expect(g[0]?.replies).toEqual(["First one.", "Second one."]);
     expect(g[1]?.replies).toEqual(["Raw text."]);
+  });
+
+  it("skips order lines (kind) as first, middle and last line (#77)", () => {
+    const order = JSON.stringify({ v: "0.2", kind: "order", ts: "2026-11-28T10:00:01.000Z", sessionId: "a", caseId: "c", personaId: "P-x", mode: "text", turn: 1, method: "labs", available: true });
+    const text = [order, JSON.stringify(line("a", 1, "First one.")), order, JSON.stringify(line("a", 2, "Second one.")), order].join("\n");
+    const parsed = parseLines(text);
+    expect(parsed).toHaveLength(2);
+    const g = groupSessions(parsed);
+    expect(g).toEqual([{ sessionId: "a", persona: "P-x", engine: "e", replies: ["First one.", "Second one."] }]);
   });
 });

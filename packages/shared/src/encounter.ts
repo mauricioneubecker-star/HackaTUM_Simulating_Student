@@ -16,6 +16,7 @@
  *                                  ─▶ state(session_ended {reason:"end_trigger"}) if the reply ended the encounter
  *   turn(text) ─▶ (pending commit rule) ─▶ engine.respond ─▶ state(patient_emotion) ─▶ EncounterReply
  *   control({type:"end_session"}) ─▶ state(session_ended {reason:"user", snapshot only if debug})
+ *   order(method) / control({type:"order"}) ─▶ lookupDiagnostic ─▶ state(diagnostic_result) ─▶ OrderLogLine (never calls the engine)
  *
  * Pending commit rule (typed input vs. interrupted reply): if turn() is called while the previous
  * reply is still uncommitted (voice: `lk.chat` interrupts the patient, and LiveKit's
@@ -27,9 +28,9 @@
  * event "late_commit").
  */
 
-import type { MvpCaseFile, Unit } from "./case.js";
 import type { CommitResult, EmotionLabel, PatientEngine, PatientReply, ReplyResult, SpokenReport } from "./runtime.js";
-import type { TurnLatency, VipControlMessage, VipStateEvent, VoicePipeline } from "./protocol.js";
+import type { DiagnosticMethod, MvpCaseFile, Unit } from "./case.js";
+import type { DiagnosticResult, TurnLatency, VipControlMessage, VipStateEvent, VoicePipeline } from "./protocol.js";
 import type { TurnLogger, TurnLogLine } from "./turnlog.js";
 
 /** Default wait for a missing commit before the next turn (see the pending commit rule above). */
@@ -166,6 +167,17 @@ export interface Encounter {
    * @returns Nothing.
    */
   control(msg: VipControlMessage): void;
+  /**
+   * Since §5 0.1.30 (OD-10, #77): one diagnostic order. Looks the result up in the case (`lookupDiagnostic`), emits
+   * `diagnostic_result` in every mode (no debug gate), and writes one `OrderLogLine` through `TurnLogger.writeOrder`
+   * when the logger has it. Never calls the engine and never changes the snapshot, so a result cannot change what
+   * the patient says. Allowed before `open()`, while a reply is in flight, and repeatedly (same result each time).
+   * `control({type:"order"})` calls it, but is ignored after the end instead of throwing.
+   * @param method What the student ordered.
+   * @returns The result (also sent as `diagnostic_result`).
+   * @throws After the session ended (`Encounter <id> has ended`), like `turn()`.
+   */
+  order(method: DiagnosticMethod): DiagnosticResult;
   /**
    * End the encounter from the transport side (idempotent): emits `session_ended` once.
    * @param reason Why it ended.

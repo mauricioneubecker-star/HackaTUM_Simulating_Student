@@ -23,7 +23,8 @@ function shapeProblem(v: unknown): string | undefined {
 
 /**
  * @param text JSONL content.
- * @returns The parsed turn log lines (blank lines skipped), all from one session and persona.
+ * @returns The parsed turn log lines (blank lines skipped), all from one session and persona. Lines with a `kind`
+ *   property (e.g. `OrderLogLine`, §3 0.2.13, #77) are not turn lines and are skipped.
  * @throws On invalid JSON, a wrong shape, or a line whose sessionId / personaId / caseId differs from the first
  *   line; the message names the line number.
  */
@@ -38,6 +39,7 @@ export function parseTurnLog(text: string): TurnLogLine[] {
     } catch {
       throw new Error(`line ${n + 1}: invalid JSON`);
     }
+    if (typeof parsed === "object" && parsed !== null && "kind" in parsed) return; // order line etc. (§3 0.2.13)
     const problem = shapeProblem(parsed);
     if (problem) throw new Error(`line ${n + 1}: ${problem}`);
     const line = parsed as TurnLogLine;

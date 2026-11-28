@@ -58,6 +58,26 @@ describe("parseTurnLog", () => {
     expect(() => parseTurnLog("{nope", "f")).toThrow("f:1");
     expect(() => parseTurnLog(JSON.stringify({ v: "0.1" }) + "\n", "f")).toThrow("not a TurnLogLine v0.2");
   });
+
+  it("skips order lines (kind) as first, middle and last line; they never count as turns (#77)", () => {
+    const order = JSON.stringify({
+      v: "0.2",
+      kind: "order",
+      ts: "2026-11-28T10:00:01.000Z",
+      sessionId: "s1",
+      caseId: "angina-stable-001",
+      personaId: "P-downplayer",
+      mode: "text",
+      turn: 0,
+      method: "labs",
+      available: true,
+    });
+    const a = JSON.stringify(makeLine({ turn: 0 }));
+    const b = JSON.stringify(makeLine({ turn: 1 }));
+    const lines = parseTurnLog([order, a, order, b, order].join("\n") + "\n", "f");
+    expect(lines.map((l) => l.turn)).toEqual([0, 1]);
+    expect(lines.every((l) => !("kind" in l))).toBe(true);
+  });
 });
 
 describe("missing case file (regression)", () => {

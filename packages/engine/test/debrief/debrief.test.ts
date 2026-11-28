@@ -405,6 +405,24 @@ describe("parseTurnLog", () => {
     expect(() => parseTurnLog(`${a}\n${JSON.stringify({ ...frankLog()[1], turn: "1" })}`)).toThrow(/line 2: .*turn/);
   });
 
+  it("skips order lines (kind) as first, middle and last line (#77; they used to throw)", () => {
+    const [a, b] = frankLog();
+    const order = JSON.stringify({
+      v: "0.2",
+      kind: "order",
+      ts: "2026-11-28T10:00:01.000Z",
+      sessionId: a?.sessionId,
+      caseId: a?.caseId,
+      personaId: a?.personaId,
+      mode: "text",
+      turn: 0,
+      method: "ecg",
+      available: true,
+    });
+    const lines = parseTurnLog([order, JSON.stringify(a), order, JSON.stringify(b), order].join("\n"));
+    expect(lines).toEqual([a, b]);
+  });
+
   it("rejects lines from another session or persona, naming the field", () => {
     const [a, b] = frankLog();
     expect(() => parseTurnLog(`${JSON.stringify(a)}\n${JSON.stringify({ ...b, sessionId: "S-other" })}`)).toThrow(/line 2: sessionId "S-other"/);
