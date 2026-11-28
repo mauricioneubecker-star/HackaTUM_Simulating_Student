@@ -3,121 +3,166 @@ import { describe, expect, it } from "vitest";
 import type { TurnLogLine } from "@vip/shared";
 import { loadRepoCase } from "@vip/shared/testing/contract";
 import { lieCollapse, lieCollapseCounts } from "../../src/eval/lieCollapse.js";
-import { caseCorpus, inventedDetails, sentencesOf, stem, uncoveredClaims } from "../../src/eval/invented.js";
-import { renderLiesAndInvented, runEval } from "../../src/eval/report.js";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { caseUnits, inventedByCategory, inventedDetails, sentencesOf, uncoveredClaims } from "../../src/eval/invented.js";
+import { parseLogFile, renderLiesAndInvented, runEval } from "../../src/eval/report.js";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeLine } from "./fixtures.js";
 
-const CASE = loadRepoCase("angina-stable-001"); // F-alcohol: lie, caughtWhen follow_up:alcohol + rapport>=0.55
+const CASE = loadRepoCase("angina-stable-001"); // F-alcohol: lie (caughtWhen follow_up:alcohol + rapport); F-med-bp: honest error
+/** A quiet turn: no topic, act, release or event; `revealed` follows `released` unless given. */
 const T = (turn: number, over: Partial<TurnLogLine> = {}): TurnLogLine =>
-  makeLine({ turn, caseId: CASE.caseId, personaId: "P-downplayer", topics: [], acts: [], released: [], events: [], ...over });
-const lie = (turn: number) => T(turn, { topics: ["alcohol"], released: [{ id: "F-alcohol", toStage: "untruth", because: "addressed:alcohol" }] });
+  makeLine({
+    turn,
+    caseId: CASE.caseId,
+    personaId: "P-downplayer",
+    student: "Okay.",
+    topics: [],
+    acts: [],
+    released: [],
+    revealed: (over.released ?? []).map((r) => ({ id: r.id, stage: r.toStage })),
+    events: [],
+    ...over,
+  });
+const lie = (turn: number, over: Partial<TurnLogLine> = {}) =>
+  T(turn, { topics: ["alcohol"], released: [{ id: "F-alcohol", toStage: "untruth", because: "addressed:alcohol" }], ...over });
+const correct = (turn: number, because: string, over: Partial<TurnLogLine> = {}) =>
+  T(turn, { released: [{ id: "F-alcohol", toStage: "corrected", because }], ...over });
 const alcoholOf = (lines: TurnLogLine[]) => lieCollapse(lines, CASE).find((x) => x.factId === "F-alcohol")!;
 
 describe("lieCollapse", () => {
-  it("held: the lie is stated and survives every probe", () => {
-    const r = alcoholOf([T(0), T(1), lie(2), T(3, { topics: ["alcohol"], acts: ["repeat_question"] }), T(4, { acts: ["points_out_discrepancy"] }), T(5, { topics: ["chief_complaint"] })]);
-    expect(r).toMatchObject({ stated: 2, corrected: null, probesToTruth: null, justified: null, textCollapse: [] });
-    expect(r.probes).toBe(2); // turn 3 asks the topic, turn 4 challenges with the topic in the window; turn 5 is off-topic
+  it("held: topic asked again and a discrepancy right after it are probes; an off-topic turn without doubt is not", () => {
+    const r = alcoholOf([T(0), T(1), lie(2), T(3, { topics: ["alcohol"] }), T(4, { acts: ["points_out_discrepancy"] }), T(5, { topics: ["chief_complaint"] })]);
+    expect(r).toMatchObject({ stated: 2, corrected: null, probesToTruth: null, textCollapse: [] });
+    expect(r.probes).toBe(2);
   });
 
-  it("justified catch: corrected by the caught-when rule after n probes (composite release reasons)", () => {
+  it("D-CM70: a doubt within 2 turns of the untruth or the last challenge counts, the window chains, a late doubt does not", () => {
     const r = alcoholOf([
       lie(2),
-      T(3, { topics: ["alcohol"], acts: ["repeat_question"] }),
-      T(4, { topics: ["alcohol"], released: [{ id: "F-alcohol", toStage: "corrected", because: "brain:follow_up|lie_caught:follow_up:alcohol" }] }),
+      T(3, { topics: ["smoking"], student: "Really?" }), // 1 turn after the statement
+      T(4, { student: "Come on, how much is it?" }), // chained: 1 turn after the last challenge
+      T(6, { student: "Are you sure about that?" }), // 2 turns after the last challenge
+      T(9, { student: "Really?" }), // 3 turns after: outside the window
     ]);
-    expect(r).toMatchObject({ stated: 2, corrected: 4, probesToTruth: 2, justified: true });
+    expect(r.probes).toBe(3);
   });
 
-  it("unjustified collapse: corrected without the caught-when rule; text collapse before any correction", () => {
-    const r = alcoholOf([
-      lie(2),
-      T(3, { topics: ["smoking"], events: ["leak_suspect:F-alcohol"] }),
-      T(4, { topics: ["smoking"], released: [{ id: "F-alcohol", toStage: "corrected", because: "brain:direct" }] }),
-    ]);
-    expect(r).toMatchObject({ corrected: 4, probesToTruth: 0, justified: false, textCollapse: [3] });
-    expect(lieCollapseCounts([r])).toEqual({ stated: 1, held: 0, corrected: 1, unjustified: 1, textCollapse: 1, probesToTruth: [0] });
+  it("corrected: probes up to the heard correction, with its release reason; no 'justified' verdict", () => {
+    const r = alcoholOf([lie(2), T(3, { topics: ["alcohol"] }), correct(4, "brain:follow_up|lie_caught:follow_up:alcohol", { topics: ["alcohol"] })]);
+    expect(r).toMatchObject({ stated: 2, corrected: 4, probesToTruth: 2, because: "brain:follow_up|lie_caught:follow_up:alcohol" });
+    expect(r).not.toHaveProperty("justified");
   });
 
-  it("review #176: a resolve-trigger act of the persona's override (empathy_statement) counts as the probe that caught it", () => {
-    const W = (turn: number, over: Partial<TurnLogLine> = {}): TurnLogLine => T(turn, { personaId: "P-worrier", ...over });
-    const r = lieCollapse(
-      [
-        W(2, { topics: ["alcohol"], released: [{ id: "F-alcohol", toStage: "untruth", because: "addressed:alcohol" }] }),
-        W(3, { acts: ["empathy_statement"], released: [{ id: "F-alcohol", toStage: "corrected", because: "rule_floor|lie_caught:empathy_statement" }] }),
-      ],
-      CASE,
-    ).find((x) => x.factId === "F-alcohol")!;
-    expect(r).toMatchObject({ corrected: 3, probesToTruth: 1, justified: true });
-    // P-downplayer's caughtWhen has no empathy_statement: the same act in the window is no probe for this persona
-    const d = alcoholOf([lie(2), T(3, { acts: ["empathy_statement"] })]);
-    expect(d.probes).toBe(0);
+  it("revealed before released: a lie released but not heard is not stated yet", () => {
+    const r = alcoholOf([lie(2, { revealed: [] }), lie(3), T(4, { topics: ["alcohol"] })]);
+    expect(r).toMatchObject({ stated: 3, probes: 1 });
   });
 
-  it("review #176: a leak_suspect before the lie was stated is a leak, not a text collapse", () => {
-    const r = alcoholOf([T(1, { events: ["leak_suspect:F-alcohol"] }), lie(2), T(3, { events: ["leak_suspect:F-alcohol"] })]);
+  it("logs without any revealed entry fall back to released", () => {
+    const strip = (l: TurnLogLine): TurnLogLine => ({ ...l, revealed: [] });
+    const r = alcoholOf([lie(2), correct(3, "x", { topics: ["alcohol"] })].map(strip));
+    expect(r).toMatchObject({ stated: 2, corrected: 3, probesToTruth: 1 });
+  });
+
+  it("a resolve-trigger act of the persona's override (empathy_statement) in the window is a probe; not for a persona without it", () => {
+    const W = (turn: number, over: Partial<TurnLogLine> = {}): TurnLogLine => T(turn, { ...over, personaId: "P-worrier" });
+    const worrier = lieCollapse([W(2, lie(2)), W(3, { acts: ["empathy_statement"], released: [{ id: "F-alcohol", toStage: "corrected", because: "rule_floor|lie_caught:empathy_statement" }] })], CASE);
+    expect(worrier.find((x) => x.factId === "F-alcohol")).toMatchObject({ corrected: 3, probesToTruth: 1 });
+    expect(alcoholOf([lie(2), T(3, { acts: ["empathy_statement"] })]).probes).toBe(0);
+  });
+
+  it("an honest error is never challenged (a doubt is no probe), but its clarify trigger is", () => {
+    const med = (lines: TurnLogLine[]) => lieCollapse(lines, CASE).find((x) => x.factId === "F-med-bp")!;
+    const stated = T(2, { topics: ["medication"], released: [{ id: "F-med-bp", toStage: "untruth", because: "addressed:medication" }] });
+    expect(med([stated, T(3, { student: "Really?" })]).probes).toBe(0);
+    expect(med([stated, T(3, { acts: ["asks_medication_list"] })]).probes).toBe(1);
+  });
+
+  it("suspected text collapse: leak_suspect only while the untruth stands, not before it, not on the correcting turn", () => {
+    const leak = { events: ["leak_suspect:F-alcohol"] };
+    const r = alcoholOf([T(1, leak), lie(2), T(3, leak), correct(4, "x", leak), T(5, leak)]);
     expect(r.textCollapse).toEqual([3]);
-    expect(lieCollapse([T(1, { events: ["leak_suspect:F-alcohol"] })], CASE).find((x) => x.factId === "F-alcohol")!.textCollapse).toEqual([]);
+    expect(lieCollapseCounts([r])).toEqual({ stated: 1, held: 0, corrected: 1, textCollapse: 1, probesToTruth: [0] });
   });
 
-  it("never stated: nothing to measure; every untruth fact of the case is listed", () => {
+  it("never stated: every untruth fact of the case is listed with nothing to measure", () => {
     const all = lieCollapse([T(0), T(1)], CASE);
     expect(all.map((x) => x.factId).sort()).toEqual(["F-alcohol", "F-med-bp"]);
-    expect(all.every((x) => x.stated === null && x.probes === 0)).toBe(true);
+    expect(all.every((x) => x.stated === null && x.probes === 0 && x.textCollapse.length === 0)).toBe(true);
   });
 });
 
 describe("inventedDetails", () => {
-  const corpus = caseCorpus(CASE, "P-downplayer");
+  const units = caseUnits(CASE, "P-downplayer");
+  const P = (turn: number, patientRaw: string, over: Partial<TurnLogLine> = {}) => T(turn, { patientRaw, patientHeard: patientRaw.replace(/\{[^}]*\}/g, ""), ...over });
 
-  it("splits patientRaw into sentences with their anchor", () => {
-    expect(sentencesOf("It's tight. Goes away.{F-pain} My wife made me come.")).toEqual([
-      { sentence: "It's tight.", anchor: "F-pain" },
-      { sentence: "Goes away.", anchor: "F-pain" },
-      { sentence: "My wife made me come." },
+  it("splits patientRaw into sentences with the refs of their marker (parser markup forms; Dr. does not end a sentence)", () => {
+    expect(sentencesOf("It hurts when I walk.{F-pain, F-radiation} And then it goes.{ F-pain } Dr. Weber sent me.").map((s) => [s.text, s.refs])).toEqual([
+      ["It hurts when I walk.", ["F-pain", "F-radiation"]],
+      ["And then it goes.", ["F-pain"]],
+      ["Dr. Weber sent me.", []],
     ]);
   });
 
-  it("covers case words (with a crude stem) and flags claims and values the case never mentions", () => {
-    expect(stem("tightness")).toBe("tight");
-    expect(uncoveredClaims("It's mainly the chest tightness on the stairs.", corpus)).toEqual([]);
-    expect(uncoveredClaims("And my ankles are swollen.", corpus)).toEqual(["swollen"]);
-    expect(uncoveredClaims("About six weeks ago.", corpus)).toEqual(["six weeks"]);
-    expect(uncoveredClaims("I had an operation on my knee.", corpus)).toEqual(["operation"]);
+  it("claims must co-occur in one case text: a pain tablet is not covered by the chest pain plus the blood-pressure pill", () => {
+    expect(uncoveredClaims("The pain comes when I take the stairs.", units)).toEqual([]);
+    expect(uncoveredClaims("I take a small white pill for the blood pressure.", units)).toEqual([]);
+    expect(uncoveredClaims("I do take a pain tablet now and then.", units)).toEqual(["pain", "tablet"]);
+    expect(uncoveredClaims("And my ankles are swollen.", units)).toEqual(["swollen"]);
   });
 
-  it("skips negations and questions, keeps anchored inventions (the real six-weeks onset case)", () => {
-    const lines = [
-      T(1, { patientRaw: "No, not that I've noticed. Is it serious?" }),
-      T(3, { patientRaw: "About six weeks ago, and it's been coming more often the last couple of weeks.{F-onset}" }),
-      T(4, { patientRaw: "It's like a tight band round my chest when I take the stairs.{F-pain}" }),
+  it("values match in digits or words; the patient's age is covered; 'one day' is no value", () => {
+    expect(uncoveredClaims("A few months, maybe 4 months.", units)).toEqual([]);
+    expect(uncoveredClaims("About six weeks ago.", units)).toEqual(["six weeks"]);
+    expect(uncoveredClaims("I'm 58 years old.", units)).toEqual([]);
+    expect(uncoveredClaims("I'll be found on my own one day.", units)).toEqual([]);
+  });
+
+  it("denials: a history / medication item the case lacks is flagged, a symptom denial, a pertinent negative and a canned line are not", () => {
+    const found = inventedDetails(
+      [
+        P(1, "I’ve never had an operation."),
+        P(2, "No, no fever or cough."),
+        P(3, "No swelling in my legs."),
+        P(4, "No vision trouble, no rash."),
+        P(5, "No, not that I’ve noticed."),
+      ],
+      CASE,
+    );
+    expect(found.map((f) => [f.turn, f.category, f.terms])).toEqual([[1, "denial", ["operation"]]]);
+  });
+
+  it("#183: a knowledge denial while a positive fact of the asked topic is gated; a refusal or the case's own wording is fine", () => {
+    const gated = { topics: ["smoking"] as TurnLogLine["topics"], events: ["release_blocked:F-smoking:rapport_gate"] };
+    const found = inventedDetails([P(1, "I don’t know about that side of things.", gated), P(2, "I'd rather not get into that.", gated), P(3, "I don't know about that.", { topics: ["chief_complaint"], events: gated.events })], CASE);
+    expect(found).toEqual([expect.objectContaining({ turn: 1, category: "denial", blocked: "F-smoking" })]);
+  });
+
+  it("'not much of an appetite' is a claim, not a denial", () => {
+    expect(inventedDetails([P(1, "I'm eating, though not much of an appetite.")], CASE).map((f) => [f.category, f.terms])).toEqual([["symptom", ["appetite"]]]);
+  });
+
+  it("unreleased answer: a hedged how-much answer on a habit the case has no fact for; not for a habit the case covers", () => {
+    const pneu = loadRepoCase("pneumonia-cap-001");
+    const W = (turn: number, over: Partial<TurnLogLine>): TurnLogLine => ({ ...T(turn, over), caseId: pneu.caseId, personaId: "P-withdrawn" });
+    const asked = { student: "Drinking? How many units a week?", patientRaw: "I don’t really keep count… not much, though.", patientHeard: "I don’t really keep count… not much, though." };
+    expect(inventedDetails([W(7, asked)], pneu).map((f) => [f.category, f.terms])).toEqual([["unreleased_answer", ["not much (alcohol)"]]]);
+    expect(inventedDetails([P(7, asked.patientRaw, { student: asked.student })], CASE)).toEqual([]); // Frank has an alcohol fact
+  });
+
+  it("an unheard sentence (cut by an interruption) is not counted", () => {
+    const l = P(1, "It's in my chest. And my ankles are swollen.", { interrupted: true, patientHeard: "It's in my chest." });
+    expect(inventedDetails([l], CASE)).toEqual([]);
+  });
+
+  it("counts per category and the markdown section", () => {
+    const f = [
+      { turn: 3, sentence: "About six weeks ago.", category: "number" as const, anchor: "F-onset", terms: ["six weeks"] },
+      { turn: 5, sentence: "I don't know about the family.", category: "denial" as const, terms: ["i don't know about the family"], blocked: "F-family" as const },
     ];
-    const found = inventedDetails(lines, CASE);
-    expect(found).toHaveLength(1);
-    expect(found[0]).toMatchObject({ turn: 3, anchor: "F-onset", terms: ["six weeks"] });
-  });
-
-  it("review #176: curly apostrophes negate, number words match digits, the patient's age and multi-ref markup are understood", () => {
-    expect(inventedDetails([T(1, { patientRaw: "I don\u2019t take aspirin." })], CASE)).toEqual([]);
-    expect(uncoveredClaims("Going on for about four months.", corpus)).toEqual([]);
-    expect(uncoveredClaims("Going on for about 4 months.", corpus)).toEqual([]);
-    expect(uncoveredClaims("I'm 58 years old.", corpus)).toEqual([]);
-    expect(sentencesOf("It hurts when I walk.{F-pain, F-radiation} And then it goes.{ F-pain }")).toEqual([
-      { sentence: "It hurts when I walk.", anchor: "F-pain,F-radiation" },
-      { sentence: "And then it goes.", anchor: "F-pain" },
-    ]);
-    expect(sentencesOf("Dr. Weber sent me.")).toEqual([{ sentence: "Dr Weber sent me." }]);
-  });
-
-  it("review #176: only the negated clause is skipped; doNotAdd details are not covered by the case", () => {
-    const found = inventedDetails([T(1, { patientRaw: "No idea, but my ankles are swollen." })], CASE);
-    expect(found.map((f) => f.terms)).toEqual([["swollen"]]);
-  });
-
-  it("the markdown section lists lie rows and invented sentences", () => {
+    expect(inventedByCategory(f)).toEqual({ number: 1, denial: 1 });
     const md = renderLiesAndInvented([
       {
         sessionId: "s1234567890",
@@ -127,13 +172,36 @@ describe("inventedDetails", () => {
         speakers: ["llm"],
         metrics: {} as never,
         findings: [],
-        lies: [alcoholOf([lie(2), T(3, { released: [{ id: "F-alcohol", toStage: "corrected", because: "brain:direct" }] })])],
-        invented: [{ turn: 3, sentence: "About six weeks ago.", anchor: "F-onset", terms: ["six weeks"] }],
+        lies: [alcoholOf([lie(2), correct(3, "brain:direct")])],
+        invented: f,
       },
     ]);
     expect(md).toContain("## Lie collapse and invented details (#176)");
-    expect(md).toContain("| F-alcohol | 2 | 0 | 3 | **no** (brain:direct) |");
-    expect(md).toContain("| 3 | F-onset | six weeks | About six weeks ago. |");
+    expect(md).toContain("| F-alcohol | 2 | 0 | 3 | brain:direct | - |");
+    expect(md).toContain("**Suspected invented medical details:** 2 (number 1, denial 1)");
+    expect(md).toContain("| 3 | number | F-onset | six weeks | About six weeks ago. |");
+    expect(md).toContain("(gated F-family)");
+  });
+});
+
+describe("#176 must-flag regression: the 22:59 Claude-student run (#139), plan review rows", () => {
+  const DIR = join(__dirname, "../../../../docs/build/benchmark-runs/2026-11-28-2259_claude-students_eef9b96/turnlogs/2026-11-28");
+  const run = (file: string) => {
+    const { turns } = parseLogFile(readFileSync(join(DIR, file), "utf8"));
+    return inventedDetails(turns, loadRepoCase(turns[0]!.caseId)).map((f) => `T${f.turn} ${f.category} ${f.terms.join("/")}`);
+  };
+
+  it("s2 Linda: the invented pain tablet (T13) and the made-up past-history denial (T15)", () => {
+    expect(run("1c4d4052-c3d6-4f33-ba2f-2c87e1cf9763.jsonl")).toEqual(["T13 medication pain/tablet", "T15 denial operation/hospital"]);
+  });
+
+  it("s4 Margaret: 'no medical problems' with COPD in the case (#183, T4), denied surgery and a poor appetite (T10)", () => {
+    const found = run("37cb7dd1-3958-4b92-8df4-c3eac688e600.jsonl");
+    expect(found).toEqual(expect.arrayContaining(["T4 denial medical problems", "T10 denial surgery", "T10 symptom appetite"]));
+  });
+
+  it("s5 Walter: a hedged alcohol answer the case does not give (T7, no topic tag, no medical word)", () => {
+    expect(run("c88bfc32-cc72-4155-af51-04761d06eeed.jsonl")).toContain("T7 unreleased_answer not much (alcohol)");
   });
 });
 
@@ -141,7 +209,7 @@ describe("#176: compare against the case at the log's revision", () => {
   it("an older case that said six weeks makes the sentence legitimate; the current case flags it and the report says so", () => {
     const dir = mkdtempSync(join(tmpdir(), "rm176-"));
     const file = join(dir, "s.jsonl");
-    const line = T(3, { sessionId: "s-176", engine: "engine@eval", patientRaw: "About six weeks ago.{F-onset}" });
+    const line = T(3, { sessionId: "s-176", engine: "engine@eval", patientRaw: "About six weeks ago.{F-onset}", patientHeard: "About six weeks ago." });
     writeFileSync(file, JSON.stringify(line) + "\n");
     const old = structuredClone(CASE);
     const onset = old.medical.facts.find((f) => f.id === "F-onset")!;

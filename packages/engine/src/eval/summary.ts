@@ -9,6 +9,7 @@ import type { SessionEndLine, SessionStartLine, TurnLogLine } from "@vip/shared"
 import type { BrainUsage } from "./brainUsage.js";
 import type { SessionReport } from "./types.js";
 import { lieCollapseCounts } from "./lieCollapse.js";
+import { inventedByCategory, type InventedCategory } from "./invented.js";
 
 /** Director source of a turn line (`rules` when the line has no director block). */
 export type DirectorSource = "llm" | "rules" | "fallback";
@@ -58,10 +59,12 @@ export interface SummaryRow {
   objectiveCoverage?: number | null;
   /** #140: objectives that could not be scored (reasoning, plain strings, nothing applied). */
   objectivesNotAssessable?: number;
-  /** #176: untruths stated / held / corrected / corrected without a case reason, truth-wording turns, probes to truth. */
-  lies?: { stated: number; held: number; corrected: number; unjustified: number; textCollapse: number; probesToTruth: number[] };
-  /** #176: suspected invented medical details (sentences). */
+  /** #176: untruths stated / held / corrected, suspected text-collapse turns, probes to truth. */
+  lies?: { stated: number; held: number; corrected: number; textCollapse: number; probesToTruth: number[] };
+  /** #176: suspected invented medical details (findings). */
   invented?: number;
+  /** #176: the same per kind (`medication`, `symptom`, `history`, `number`, `denial`, `unreleased_answer`). */
+  inventedByKind?: Partial<Record<InventedCategory, number>>;
   /** Per `director.source` numbers (grouping key). */
   bySource: Partial<Record<DirectorSource, SourceStats>>;
   /** From the session lines, when the log has them. */
@@ -167,7 +170,7 @@ export function buildSummaryRow(
       ? { objectiveCoverage: report.objectives.coverage, objectivesNotAssessable: report.objectives.notAssessable }
       : {}),
     ...(report.lies ? { lies: lieCollapseCounts(report.lies) } : {}),
-    ...(report.invented ? { invented: report.invented.length } : {}),
+    ...(report.invented ? { invented: report.invented.length, inventedByKind: inventedByCategory(report.invented) } : {}),
     bySource,
     ...(opts.start ? { switches: opts.start.switches } : {}),
     ...(opts.end

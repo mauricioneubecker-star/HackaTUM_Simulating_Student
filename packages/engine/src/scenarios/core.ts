@@ -183,7 +183,7 @@ export interface ScenarioRun {
   events: Record<string, number>;
   /** Cut short or skipped because the cost limit was reached. */
   stoppedByLimit: boolean;
-  /** #176: lie collapse counts (untruths stated / held / corrected / unjustified / text collapse, probes to truth). */
+  /** #176: lie collapse counts (untruths stated / held / corrected / suspected text collapse, probes to truth). */
   lies?: ReturnType<typeof lieCollapseCounts>;
   /** #176: suspected invented medical details (sentences). */
   invented?: number;
@@ -400,7 +400,7 @@ export function formatSummary(r: ScenarioResult): string[] {
     const note = x.stoppedByLimit ? " [stopped: cost limit]" : "";
     const l = x.lies;
     const lies = l && l.stated
-      ? `, lies ${l.stated} (held ${l.held}, corrected ${l.corrected}${l.unjustified ? `, UNJUSTIFIED ${l.unjustified}` : ""}${l.probesToTruth.length ? `, probes to truth ${l.probesToTruth.join("/")}` : ""}${l.textCollapse ? `, text collapse ${l.textCollapse}` : ""})`
+      ? `, lies ${l.stated} (held ${l.held}, corrected ${l.corrected}${l.probesToTruth.length ? `, probes to truth ${l.probesToTruth.join("/")}` : ""}${l.textCollapse ? `, suspected text collapse ${l.textCollapse}` : ""})`
       : "";
     const invented = x.invented ? `, INVENTED? ${x.invented}` : "";
     return `${x.scriptId} / ${x.personaId}: ${x.turns} turns, brain_fallback ${x.events.brain_fallback ?? 0}, release_blocked ${x.events.release_blocked ?? 0}${lies}${invented}${note}`;
