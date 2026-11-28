@@ -5,7 +5,8 @@
  */
 import { EventEmitter } from "node:events";
 import { ReadableStream } from "node:stream/web";
-import { llm, tts as lkTts } from "@livekit/agents";
+import { llm, tts as lkTts, USERDATA_TIMED_TRANSCRIPT, voice } from "@livekit/agents";
+import { AudioFrame } from "@livekit/rtc-node";
 import { createEncounter, createEngineFactory, findRepoRoot, loadEngineConfig } from "@vip/engine";
 import type { Encounter, LlmClient, PatientEngine, PatientReply, TurnLogLine, TurnLogger, VipStateEvent } from "@vip/shared";
 import { fakeEngineFactory } from "@vip/shared/testing";
@@ -832,6 +833,22 @@ describe("PatientAgent: abort follow-ups (#3 review)", () => {
 });
 
 
+/**
+ * A real 100 ms LiveKit audio frame (24 kHz mono, silence) tagged with an id in its userdata.
+ * @param id Test id of the frame (`userdata.id`).
+ * @returns The frame.
+ */
+function frameOf(id: string): AudioFrame {
+  return new AudioFrame(new Int16Array(2400), 24_000, 1, 2400, { id });
+}
+
+/**
+ * Test ids of frames (`userdata.id`, see {@link frameOf}).
+ * @param frames Frames.
+ * @returns Their ids.
+ */
+const idsOf = (frames: AudioFrame[]): unknown[] => frames.map((f) => f.userdata.id);
+
 /** Fake per-sentence request (ChunkedStream stand-in): two frames "<text>#1", "<text>#2" once its gate opens. */
 class FakeSynth {
   error: Error | undefined;
@@ -849,8 +866,8 @@ class FakeSynth {
   async *[Symbol.asyncIterator]() {
     await this.gate;
     if (this.closed) return;
-    yield { frame: `${this.text}#1` };
-    yield { frame: `${this.text}#2` };
+    yield { frame: frameOf(`${this.text}#1`) };
+    yield { frame: frameOf(`${this.text}#2`) };
   }
 }
 
@@ -909,9 +926,9 @@ describe("PatientAgent: per-sentence TTS (#75 step 4)", () => {
     gates.get("B.")?.();
     await new Promise((r) => setTimeout(r, 20));
     gates.get("A.")?.();
-    const got: unknown[] = [];
+    const got: AudioFrame[] = [];
     for (let r = await reader.read(); !r.done; r = await reader.read()) got.push(r.value);
-    expect(got).toEqual(["A.#1", "A.#2", "B.#1", "B.#2", "C.#1", "C.#2"]);
+    expect(idsOf(got)).toEqual(["A.#1", "A.#2", "B.#1", "B.#2", "C.#1", "C.#2"]);
     expect(instructionsSeen).toEqual(["sad", baseInstructions, "calm"]);
     expect(h.fakeTts.streams).toBe(0); // the one-stream-per-reply path was not used
   });
@@ -952,5 +969,124 @@ describe("PatientAgent: per-sentence TTS (#75 step 4)", () => {
     expect(h.logger.lines[1]?.events).toContain("reply_aborted");
     expect(synths.every((s) => s.closed)).toBe(true);
     expect(h.ttsErrors).toEqual([]);
+  });
+});
+
+/**
+ * Model of what LiveKit 1.11 does with a reply's ttsNode audio when the session TTS reports aligned transcripts (it
+ * does: the session TTS is a `tts.StreamAdapter`, `dist/tts/stream_adapter.js:23`). The transcription node is then
+ * fed only from the frames' timed transcripts (`dist/voice/agent_activity.js:3118-3149`,
+ * `dist/voice/generation.js:765-769`), and an assistant item (the commit's heard text) is added only if that text is
+ * non-empty (`agent_activity.js:3313`, `:3348-3350`). On an interruption the heard text is the synchronized prefix;
+ * modelled here at sentence granularity: the timed texts whose audio had started (LiveKit also paces the words inside
+ * the last sentence).
+ * @param audio The ttsNode output.
+ * @param interruptAfterS Played seconds after which the student barges in (audio cancelled); none: plays to the end.
+ * @returns The transcript LiveKit forwarded and the assistant item it would add (undefined: none).
+ */
+async function playLikeLiveKit(
+  audio: ReadableStream<AudioFrame>,
+  interruptAfterS?: number,
+): Promise<{ transcript: string; item: { textContent: string; interrupted: boolean } | undefined }> {
+  const reader = audio.getReader();
+  const timed: voice.TimedString[] = [];
+  let played = 0;
+  let interrupted = false;
+  for (;;) {
+    if (interruptAfterS !== undefined && played >= interruptAfterS) {
+      interrupted = true;
+      await reader.cancel();
+      break;
+    }
+    const r = await reader.read();
+    if (r.done) break;
+    const ts = r.value.userdata[USERDATA_TIMED_TRANSCRIPT];
+    if (Array.isArray(ts)) for (const t of ts) if (voice.isTimedString(t)) timed.push(t);
+    played += r.value.samplesPerChannel / r.value.sampleRate;
+  }
+  const transcript = timed.map((t) => t.text).join("");
+  return { transcript, item: transcript ? { textContent: transcript, interrupted } : undefined };
+}
+
+describe("PatientAgent: per-sentence TTS keeps transcript and commit (#92)", () => {
+  /**
+   * Agent on the real engine (template Speaker, so `reply.segments` is real) whose adapter synthesizes every sentence
+   * as two 100 ms frames at once.
+   * @returns The harness.
+   */
+  function realSetup() {
+    const cfg = loadEngineConfig(
+      { SPEAKER: "template", DIRECTOR: "rules", LLM_MODE: "replay" },
+      { repoRoot: findRepoRoot(import.meta.dirname) },
+    );
+    const real = createEngineFactory().create({
+      caseFile: CASE,
+      personaId: "P-downplayer",
+      llm: {} as LlmClient,
+      config: cfg,
+      sessionId: "harness-92",
+    });
+    const sentences: string[] = [];
+    const segTts = Object.assign(new EventEmitter(), {
+      synthesize(text: string): FakeSynth {
+        sentences.push(text);
+        return new FakeSynth(text, Promise.resolve());
+      },
+    });
+    const h = setup({
+      engine: real,
+      perSentenceTts: true,
+      adapter: (fake) => ({ forReply: () => fake as lkTts.TTS, forSegment: () => segTts as unknown as lkTts.TTS }),
+    });
+    return { h, sentences };
+  }
+
+  /**
+   * Run one reply through llmNode and ttsNode, played as LiveKit would (see {@link playLikeLiveKit}).
+   * @param h Harness.
+   * @param ctx Chat context of the turn.
+   * @param interruptAfterS Barge-in after this many played seconds (none: heard in full).
+   * @returns Generated text and what LiveKit forwarded.
+   */
+  async function playTurn(h: ReturnType<typeof setup>, ctx: llm.ChatContext, interruptAfterS?: number) {
+    const text = await readAll(await h.agent.llmNode(ctx));
+    const audio = (await h.agent.ttsNode(new ReadableStream<string>({ start: (c) => (c.enqueue(text), c.close()) })))!;
+    h.agent.noteAgentSpeaking(h.clock.t + 300);
+    const played = await playLikeLiveKit(audio, interruptAfterS);
+    if (played.item) await h.agent.onAssistantItem(played.item);
+    return { text, ...played };
+  }
+
+  it("#92: a reply synthesized per sentence reaches the transcript and is committed with its heard text, reveals and first audio", async () => {
+    const { h, sentences } = realSetup();
+    const opener = await playTurn(h, chat());
+    expect(sentences.length).toBeGreaterThan(1); // really the per-sentence path
+    expect(h.fakeTts.streams).toBe(0);
+    expect(opener.transcript).toBe(opener.text); // sentences joined with their spaces
+    const line = h.logger.lines[0];
+    expect(line).toMatchObject({ patientHeard: opener.text, interrupted: false });
+    expect(line?.revealed.map((r) => r.id)).toContain("F-headache");
+    expect(line?.latency.firstAudioMs).toBeDefined();
+    expect(line?.events ?? []).not.toContain("commit_missing");
+    // The next turn finds the commit done (no pending-commit wait).
+    await playTurn(h, chat({ role: "user", text: "Do you smoke?", id: "u1" }));
+    expect(h.logger.lines.flatMap((l) => l.events ?? [])).not.toContain("commit_missing");
+    expect(h.logs).toEqual([]);
+  });
+
+  it("#92: a barge-in mid-reply commits only the sentences that were spoken", async () => {
+    const { h } = realSetup();
+    await playTurn(h, chat());
+    // Reply: "It's like a tight band … stairs. Goes away … minutes.{F-pain} About six weeks ago. It's been … weeks.{F-onset}"
+    // Each sentence is 0.2 s of audio: the student cuts in once two sentences have played.
+    const turn = await playTurn(h, chat({ role: "user", text: "When did the chest pain start?", id: "u1" }), 0.4);
+    const spoken = "It's like a tight band round my chest when I take the stairs. Goes away if I stand still for a few minutes.";
+    expect(turn.text.startsWith(spoken)).toBe(true);
+    expect(turn.text.length).toBeGreaterThan(spoken.length);
+    expect(turn.item).toEqual({ textContent: spoken, interrupted: true });
+    const line = h.logger.lines[1];
+    expect(line).toMatchObject({ patientHeard: spoken, interrupted: true });
+    expect(line?.revealed.map((r) => r.id)).toEqual(["F-pain"]);
+    expect(line?.events ?? []).not.toContain("commit_missing");
   });
 });

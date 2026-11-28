@@ -283,7 +283,7 @@ export class PatientAgent extends voice.Agent {
     let source: { frames: AsyncIterable<AudioFrame>; close(): void; failure(): Error | undefined; dropInput(): Promise<void> };
     if (this.opts.perSentenceTts && reply.segments && forSegment) {
       // Each sentence is synthesized with its own instructions; LiveKit's text input is not used for synthesis, so it is
-      // drained (it also feeds the transcript, which LiveKit handles on its own copy).
+      // drained. The transcript comes from the timed transcripts segmentAudio puts on each sentence's first frame (#92).
       const reader = input.getReader();
       void (async () => {
         try {

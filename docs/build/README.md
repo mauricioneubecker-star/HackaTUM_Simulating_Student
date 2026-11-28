@@ -246,7 +246,7 @@ agent, server and CLI load the env with `dotenv.config({ path: join(findRepoRoot
 | `REALTIME_TRANSCRIBE_MODEL` | agent, pipeline A | `gpt-4o-mini-transcribe` (input transcription model) |
 | `ENDPOINT_FLOOR_MS` | agent | `500` (endpointing floor in ms; decimal integer 500–5000; invalid values warn and use 500) |
 | `INTERRUPTION_MIN_WORDS` | agent (#58) | `2` (words the student must say before the patient stops talking; integer 0–5; `0` = any speech interrupts; keeps a lone noise word or "mhm" from cutting the patient off) |
-| `TTS_PER_SENTENCE` | agent (#75) | `0` (`1` = cascade synthesizes every sentence with its own request and tag-aware instructions from `PatientReply.segments`, prefetched, frames in order; off until a live listen check confirms it) |
+| `TTS_PER_SENTENCE` | agent (#75) | `0` (`1` = cascade synthesizes every sentence with its own request and tag-aware instructions from `PatientReply.segments`, prefetched, frames in order, each sentence's first frame carries its text as a LiveKit timed transcript for the web transcript and commit (#92); off until a live listen check confirms it) |
 | `STT_PROVIDER` · `TTS_PROVIDER` | agent (`createVoiceProviders`, §9) | `openai` · `openai` (Stage 2: `elevenlabs`, T-CM9) |
 | `STT_MODEL` · `TTS_MODEL` | agent | `gpt-4o-transcribe` · `gpt-4o-mini-tts` (model of the selected provider) |
 | `ELEVEN_API_KEY` | agent, only with `TTS_PROVIDER=elevenlabs` (Stage 2) | — (name read by the LiveKit plugin) |
