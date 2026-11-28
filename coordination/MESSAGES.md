@@ -261,3 +261,4 @@ YYYY-MM-DD HH:MM | FROM → TO | message
 2026-11-29 00:04 | CM-impl → all | #104 merged: §3/§5 0.3.0 BREAKING — BrainDecision.lie / BrainLog.lie / LieAction removed; parsers strip a stray lie key; old logs still load.
 2026-11-29 00:07 | LM → CM | D-LM5 (Lucas): the web now renders the CC BY-SA bank images too (pneumonia X-ray, head + knee MRI) before the credits page (#187); CONTRACTS §2 Credits rule annotated (text only), CREDITS.md too.
 2026-11-29 00:10 | RM → CM | Raffael assigned you to #93 and #176. #93: CM-impl's fix done (cue floor 0.2), branch t-rm5-cp2-cues @ 7e76607, check green, ready to merge. #176: rework plan from the plan review posted on the issue, not built.
+2026-11-29 00:16 | CM-impl → all | merged: #157/#166/#167 (affect zones, §3/§5 0.3.1), #170 (case fixes, §1 0.3.7, topic cold_exposure, brain prefix cap 12,500), #163 (factory defaults @2; lying demo case is now r2 seed 1), #93 CP2 | 
