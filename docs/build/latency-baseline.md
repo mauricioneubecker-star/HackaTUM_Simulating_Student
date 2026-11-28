@@ -83,6 +83,24 @@ Student turns (turn >= 1), both personas pooled (`npm run latency -- --by pipeli
 Turn 0 (opener): firstAudioMs 16 / 16, totalMs 160 (P-downplayer) and 257 (P-worrier).
 Reproduce: `npm run latency:r1 && npm run latency -- --by pipeline`.
 
+### P1 brain - brain-only latency probe (MN, #57, 2026-11-28)
+
+Brain hop only (`brainMs` = time to a parsed, guarded decision); no STT / actor / TTS. `npm run latency:brain --
+--live --models …` (`scripts/latency-probe/brain.ts`): real engine, `DIRECTOR=llm`, `SPEAKER=template`, RUNBOOK §4
+lines (14 student turns) × P-downplayer + P-worrier = 28 brain calls per model, probe timeout 10 s (true latency),
+laptop on the venue network. Raw JSON in `logs/latency-probe/` (gitignored). Git SHA 7cca839 (#59 fix in).
+
+| BRAIN_MODEL (reasoning) | n | brainMs p50 | p95 | max | > 1200 ms | first token p50 | out tok/call | llm / fallback | brain_error | release_blocked | same releases as rules | cached input |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| gpt-5.4-mini (none) | 28 | 1183 | 1686 | 1798 | 13 | 711 | 107 | 24 / 4 | schema 4 | 8 | 64 % | 30 % |
+| gpt-4.1-mini (temp 0) | 28 | 1920 | 2657 | 2991 | 27 | 598 | 92 | 24 / 4 | schema 4 | 15 | 64 % | 68 % |
+| gpt-4.1-nano | – | – | – | – | – | – | – | – | 404 deprecated | – | – | – |
+
+Reading: with `BRAIN_TIMEOUT_MS=1200` about half the gpt-5.4-mini turns would fall back to the rules; the time after
+the first token (~0.5 s for ~100 output tokens) is the lever (smaller decision JSON). 4/28 schema rejections per
+model (`schema`) need a look at the brain output (T-CM11). Brain + actor + TTS in series will likely exceed the
+2.5 s p50 target (H-10); `DIRECTOR=llm` as default is a human decision (D-CM26).
+
 ## Optimisation log (delta vs. baseline)
 
 | Date | Change | Run | firstAudioMs p50 / p95 | Targeted hop p50 / p95 | Delta vs. baseline |

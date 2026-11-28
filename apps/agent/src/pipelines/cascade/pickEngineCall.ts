@@ -118,15 +118,24 @@ export function normaliseForMatch(s: string): string {
  * e.g. interrupted before any audio) from the queue. Matching runs newest-first (re-review #3), so a stale entry
  * sharing a short prefix with the newest reply ("Well, ...") does not take its commit. Without a prefix match (or
  * with empty heard text) the **newest** waiting reply is taken (review #3): the item that arrives now belongs to the
- * latest reply far more often than to one that was superseded.
+ * latest reply far more often than to one that was superseded. Exception (#3): heard text that matches no waiting
+ * reply but does match a reply already committed as unspoken belongs to that reply (a late item), so the fallback
+ * is skipped instead of committing the newest reply with someone else's text.
  * @param queue Awaiting replies, oldest first (mutated).
  * @param heardText Text of the assistant item (possibly truncated by an interruption).
- * @returns The matching reply with the dropped ones; undefined if the queue is empty.
+ * @param unspokenTexts Generated texts of replies already committed as unspoken (default none).
+ * @returns The matching reply with the dropped ones; undefined if the queue is empty or the item belongs to an
+ *   unspoken reply.
  */
-export function takeAwaitingReply(queue: AwaitingReply[], heardText: string): TakenReply | undefined {
+export function takeAwaitingReply(
+  queue: AwaitingReply[],
+  heardText: string,
+  unspokenTexts: readonly string[] = [],
+): TakenReply | undefined {
   const heard = normaliseForMatch(heardText);
   let at = heard ? queue.findLastIndex((r) => normaliseForMatch(r.text).startsWith(heard)) : -1;
   const fallback = at < 0;
+  if (fallback && heard && unspokenTexts.some((t) => normaliseForMatch(t).startsWith(heard))) return undefined;
   if (fallback) at = queue.length - 1;
   const reply = queue[at];
   if (!reply) return undefined;

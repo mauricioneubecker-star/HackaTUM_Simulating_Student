@@ -2,7 +2,6 @@ import { tts as lkTts } from "@livekit/agents";
 import * as openai from "@livekit/agents-plugin-openai";
 import type { PatientReply, VoiceProfile } from "@vip/shared";
 import { z } from "zod";
-import { isAbortError } from "../abort.js";
 import type { SttFactory, TtsAdapter } from "./types.js";
 
 /** OpenAI TTS voices accepted by the plugin (`TTSVoices`). */
@@ -26,37 +25,12 @@ export function parseOpenAiVoice(voice: string): (typeof OPENAI_VOICES)[number] 
   return parsed.data;
 }
 
-/** Arguments of a TTS `emit` call for one event. */
-type TtsEmitArgs<E extends keyof lkTts.TTSCallbacks> = Parameters<lkTts.TTSCallbacks[E]>;
-
-/**
- * OpenAI TTS whose aborted requests end quietly (#3). When a reply is interrupted, `ttsNode` closes its stream, which
- * aborts the OpenAI request; the SDK rejects with `APIUserAbortError`, the plugin's `ChunkedStream.run` rethrows it
- * (it only swallows `name === "AbortError"`) and LiveKit's `ChunkedStream` (1.11.0 has no aborted-check there yet,
- * AJS-186) emits it as a `tts_error` with `recoverable: false`. For the session TTS LiveKit forwards that to the
- * session's `error` event, which ended the whole encounter on a plain barge-in. Abort errors are dropped here, at the
- * source; every other error is emitted unchanged.
- */
-export class QuietAbortOpenAiTts extends openai.TTS {
-  /**
-   * Emit a TTS event, except an `error` event whose error is an abort (logged at debug level instead).
-   * @param event Event name.
-   * @param args Event payload.
-   * @returns Whether listeners were called (false for a dropped abort).
-   */
-  override emit<E extends keyof lkTts.TTSCallbacks>(event: E, ...args: TtsEmitArgs<E>): boolean {
-    const payload = event === "error" ? (args as TtsEmitArgs<"error">)[0] : undefined;
-    if (payload && isAbortError(payload.error)) {
-      console.debug(`[vip] tts request aborted (interruption), not an error: ${String(payload.error)}`);
-      return false;
-    }
-    return super.emit(event, ...args);
-  }
-}
-
 /**
  * OpenAI TTS adapter: one instance per (voice, instructions, speed) because the plugin only reads
  * `instructions` at construction. Wrapped in a `StreamAdapter` since OpenAI TTS is non-streaming.
+ * An interrupted reply aborts its request; the SDK rejects with `APIUserAbortError` (name "Error"), which the plugin
+ * 1.11.0 does not recognise as an abort, so LiveKit emits it as a non-recoverable `tts_error`. `createVoiceProviders`
+ * filters that for every provider (`quietAborts.ts`, #3).
  * @param env Environment (`OPENAI_API_KEY`).
  * @param model TTS model name.
  * @returns The adapter.
@@ -72,7 +46,7 @@ export function openaiTts(env: Record<string, string | undefined>, model: string
       if (!hit) {
         if (cache.size >= MAX_CACHE) cache.clear();
         hit = new lkTts.StreamAdapter(
-          new QuietAbortOpenAiTts({ model, voice: v, speed, instructions, apiKey: env.OPENAI_API_KEY }),
+          new openai.TTS({ model, voice: v, speed, instructions, apiKey: env.OPENAI_API_KEY }),
         );
         cache.set(key, hit);
       }

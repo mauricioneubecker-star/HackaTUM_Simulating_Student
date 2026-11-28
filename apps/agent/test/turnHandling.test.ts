@@ -16,7 +16,13 @@ afterEach(() => vi.restoreAllMocks());
 describe("timingToTurnHandling", () => {
   it.each(Object.entries(timings))("%s: vad interruption, preemptive off, ms values", (_n, t) => {
     const h = timingToTurnHandling(t, {});
-    expect(h.interruption).toEqual({ mode: "vad", minDuration: t.minInterruptionMs });
+    expect(h.interruption).toEqual({
+      mode: "vad",
+      minDuration: t.minInterruptionMs,
+      minWords: 2,
+      falseInterruptionTimeout: 2000,
+      resumeFalseInterruption: true,
+    });
     expect(h.preemptiveGeneration?.enabled).toBe(false);
     expect(h.endpointing?.minDelay).toBeGreaterThanOrEqual(500);
     expect(h.endpointing?.maxDelay).toBe(t.maxEndpointingMs);
@@ -79,6 +85,27 @@ describe("timingToTurnHandling", () => {
     const a = timingToTurnHandling(timings.impatient!, {}).endpointing?.minDelay ?? 0;
     const b = timingToTurnHandling(timings.withdrawn!, {}).endpointing?.minDelay ?? 0;
     expect(a).toBeLessThan(b);
+  });
+});
+
+describe("interruption words (#58: hall noise, \"mhm\")", () => {
+  it("needs two words by default and resumes after a false interruption", () => {
+    const i = timingToTurnHandling(timings.neutral!, {}).interruption;
+    expect(i?.minWords).toBe(2);
+    expect(i?.resumeFalseInterruption).toBe(true);
+    expect(i?.falseInterruptionTimeout).toBe(2000);
+  });
+
+  it.each([["0", 0], ["1", 1], [" 3 ", 3], ["5", 5]])("honours INTERRUPTION_MIN_WORDS=%j", (value, words) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(timingToTurnHandling(timings.neutral!, { INTERRUPTION_MIN_WORDS: value }).interruption?.minWords).toBe(words);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it.each(["6", "-1", "1.5", "two", "1e1"])("warns and uses 2 for invalid INTERRUPTION_MIN_WORDS=%s", (value) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(timingToTurnHandling(timings.neutral!, { INTERRUPTION_MIN_WORDS: value }).interruption?.minWords).toBe(2);
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/INTERRUPTION_MIN_WORDS/));
   });
 });
 

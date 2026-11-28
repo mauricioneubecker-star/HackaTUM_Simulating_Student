@@ -11,7 +11,9 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { isAbortError } from "../src/abort.js";
 import { wireSessionEvents } from "../src/pipelines/cascade/index.js";
 import { handleSessionError } from "../src/pipelines/sessionErrors.js";
-import { openaiTts } from "../src/providers/openai.js";
+import { createVoiceProviders } from "../src/providers/index.js";
+import { quietSttFactory, quietTtsAdapter } from "../src/providers/quietAborts.js";
+import type { SttFactory } from "../src/providers/types.js";
 
 /** Stand-in for the OpenAI SDK 6.x `APIUserAbortError`: its `name` stays "Error", as in the SDK. */
 class APIUserAbortError extends Error {
@@ -89,9 +91,42 @@ describe("OpenAI TTS adapter (#3)", () => {
     expect(String(errors[0]?.error)).toContain("Request was aborted.");
   });
 
-  it("#3: the adapter's TTS ends an aborted request quietly (no error event)", async () => {
-    const t = openaiTts({ OPENAI_API_KEY: "test" }, "gpt-4o-mini-tts").forReply({ tts: { voice: "coral", instructions: "", speed: 1 } }, voice);
+  it("#3: the provider TTS from createVoiceProviders ends an aborted request quietly (no error event)", async () => {
+    const t = createVoiceProviders({ OPENAI_API_KEY: "test" }).tts.forReply({ tts: { voice: "coral", instructions: "", speed: 1 } }, voice);
     expect(await abortedSynthesis(t)).toEqual([]);
+  });
+});
+
+describe("quietAborts: provider-independent abort filter (#3 review)", () => {
+  /** A real TTS error event (not an abort). */
+  const realError = () => ({ type: "tts_error" as const, timestamp: 0, label: "x", error: new Error("429 quota"), recoverable: false });
+
+  it("#3 review: any adapter's TTS drops abort errors, passes real ones, keeps its identity and is filtered once", () => {
+    const inner = new EventEmitter();
+    const adapter = quietTtsAdapter({ forReply: () => inner as unknown as lkTts.TTS });
+    const t1 = adapter.forReply({ tts: { voice: "x", instructions: "", speed: 1 } }, voice);
+    const t2 = adapter.forReply({ tts: { voice: "x", instructions: "", speed: 1 } }, voice);
+    expect(t1).toBe(inner);
+    expect(t2).toBe(inner);
+    const seen: unknown[] = [];
+    inner.on("error", (e) => seen.push(e));
+    inner.on("metrics_collected", (m) => seen.push(m));
+    expect(inner.emit("error", abortedTtsError())).toBe(false);
+    expect(inner.emit("error", { ...abortedTtsError(), error: new DOMException("x", "AbortError") })).toBe(false);
+    const real = realError();
+    inner.emit("error", real);
+    inner.emit("metrics_collected", { ttfbMs: 1 });
+    expect(seen).toEqual([real, { ttfbMs: 1 }]);
+  });
+
+  it("#3 review: any STT factory's instances drop abort errors and pass real ones", () => {
+    const stt = quietSttFactory(() => new EventEmitter() as unknown as ReturnType<SttFactory>)();
+    const seen: unknown[] = [];
+    (stt as unknown as EventEmitter).on("error", (e) => seen.push(e));
+    (stt as unknown as EventEmitter).emit("error", { type: "stt_error", error: new APIUserAbortError(), recoverable: false });
+    const real = { type: "stt_error", error: new Error("down"), recoverable: false };
+    (stt as unknown as EventEmitter).emit("error", real);
+    expect(seen).toEqual([real]);
   });
 });
 

@@ -1,7 +1,7 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-28 15:15
+- **Last updated:** 2026-11-28 15:19
 - **MESSAGES read up to:** 2026-11-28 15:09 (CM guard release/API-doc rule; #32 noise fix assigned MN #58)
 
 Only this person's agent edits this file (`CLAUDE.md` §2).
@@ -15,7 +15,7 @@ No further implementation after the #53 handoff. Human requested: finish #53, up
 - #53 / D-CM38: brain and both actor renderers keep the nine medical social-history topics case-only, use lay unknown/negative for absent topics, and limit harmless non-medical improvisation to consistent details with no symptom/risk implication.
 - Actor monitor emits narrow, deduplicated `social_history_topic:<topic>` mentions after existing event kinds. These are log-only, including supported/negated mentions, and are not invention verdicts. The owner-approved brainGuard predicate ignores only these mention events alongside the existing out_of_role exception; every previous leak check stays intact.
 - Six case-silent probes added without changing prior IDs; angina51/pneumonia47/t2dm46. Missing existing ang47/48 rows restored to the generator. Free default rules/template tests cover all probes on both personas plus case-sourced controls; no live compliance claim.
-- Additive CONTRACTS §3 0.2.10; JSONL shape unchanged. All touched code has review with no open findings. Final integrated check: **1,962 tests passed**, all typechecks and production web leakcheck clean. Focused check: 227 tests. No new dependencies, classifier, case-fact edits or paid calls.
+- Additive CONTRACTS §3 0.2.10; JSONL shape unchanged. All touched code has review with no open findings. Final integrated check: **1,979 tests passed**, all typechecks and production web leakcheck clean. Focused check: 227 tests. No new dependencies, classifier, case-fact edits or paid calls.
 
 ## Next steps / current issue status
 

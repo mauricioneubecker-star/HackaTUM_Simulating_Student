@@ -1,4 +1,5 @@
 import { openaiPlaceholderLlm, openaiStt, openaiTts } from "./openai.js";
+import { quietSttFactory, quietTtsAdapter } from "./quietAborts.js";
 import type { SttFactory, TtsAdapter } from "./types.js";
 
 export type { SttFactory, TtsAdapter } from "./types.js";
@@ -29,13 +30,15 @@ function pick<T>(kind: string, name: string, table: Record<string, T>): T {
  * Build the voice providers from the environment (`TTS_PROVIDER`/`STT_PROVIDER`, default openai;
  * `TTS_MODEL`/`STT_MODEL`, default gpt-4o-mini-tts / gpt-4o-transcribe).
  * @param env Environment variables.
+ * Every TTS / STT instance they produce drops abort-type `error` events (`quietAborts.ts`, #3).
  * @returns The TTS adapter, STT factory and the model names (for the turn log).
  * @throws Error for an unknown provider name.
  */
 export function createVoiceProviders(env: Env): { tts: TtsAdapter; stt: SttFactory; ttsModel: string; sttModel: string } {
   const ttsModel = env.TTS_MODEL || "gpt-4o-mini-tts";
   const sttModel = env.STT_MODEL || "gpt-4o-transcribe";
-  const tts = pick("TTS", env.TTS_PROVIDER || "openai", TTS_PROVIDERS)(env, ttsModel);
-  const stt = pick("STT", env.STT_PROVIDER || "openai", STT_PROVIDERS)(env, sttModel);
+  // Every provider gets the abort filter: an interrupted request is never a TTS / STT error (#3, quietAborts.ts).
+  const tts = quietTtsAdapter(pick("TTS", env.TTS_PROVIDER || "openai", TTS_PROVIDERS)(env, ttsModel));
+  const stt = quietSttFactory(pick("STT", env.STT_PROVIDER || "openai", STT_PROVIDERS)(env, sttModel));
   return { tts, stt, ttsModel, sttModel };
 }
