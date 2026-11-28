@@ -76,10 +76,7 @@ async function createVoiceSession(
   body: CreateSessionRequest,
   debug: boolean,
 ): Promise<CreateSessionResponse> {
-  // The voice agent reads only the normal cases folder, so it cannot play a Case lab case.
-  if (body.caseId.startsWith("gen-")) {
-    throw new ApiHttpError(400, "voice_unsupported_for_generated_case", { message: "Generated Case lab cases can only be played in text mode; the voice agent does not load them." });
-  }
+  // A gen- case is found by the agent too (it wraps its repository with withGeneratedCases under CASE_FACTORY=1; #168).
   const livekit = deps.config.livekit;
   if (!livekit) throw new ApiHttpError(503, "voice_unavailable");
   const sessionId = randomUUID();

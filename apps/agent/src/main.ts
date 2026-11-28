@@ -11,6 +11,7 @@ import * as silero from "@livekit/agents-plugin-silero";
 import dotenv from "dotenv";
 import {
   FileCaseRepository,
+  caseRepositoryFor,
   createEncounter,
   createEngineFactory,
   createLlmClient,
@@ -58,7 +59,7 @@ async function buildEngine(
   usage: UsageRecorder,
 ): Promise<{ engine: PatientEngine; cfg: EngineEnvConfig; caseFile: MvpCaseFile }> {
   const cfg = loadEngineConfig(process.env, { repoRoot });
-  const caseFile = await new FileCaseRepository(cfg.casesDir).get(meta.caseId);
+  const caseFile = await caseRepositoryFor(new FileCaseRepository(cfg.casesDir), process.env, cfg.allowDebug, repoRoot).get(meta.caseId); // Case lab cases (#168)
   if (!caseFile) throw new Error(`case not found: ${meta.caseId}`);
   const factory = engine === "real" ? createEngineFactory(defaultDeps()) : fakeEngineFactory;
   // No-op client unless SPEAKER=llm or a brain/analyzer model is set (default: template + rules, no LLM call).
