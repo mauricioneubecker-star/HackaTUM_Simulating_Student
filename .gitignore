@@ -26,3 +26,7 @@ data/
 # Playwright (T-CM5 UI loop)
 test-results/
 playwright-report/
+
+# Claude Code: agent worktrees and personal settings (local only)
+.claude/worktrees/
+.claude/settings.local.json
