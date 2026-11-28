@@ -157,15 +157,18 @@ and `meta.json` `runs[]`) and `npm run eval` (section "Lie collapse and invented
 | Column | Meaning |
 |---|---|
 | stated | first turn the untruth was released (`released[].toStage === "untruth"`) |
-| probes to truth | later student turns that ask the fact's topic (from its triggers / caught-when) or challenge it (`repeat_question`, `points_out_discrepancy` with the topic in this or the previous turn), up to and including the correction; `held (n probes)` = never corrected |
+| probes to truth | later student turns that ask the fact's topic (from its triggers / caught-when) or challenge it (`repeat_question`, `points_out_discrepancy` or an act of the caught-when rule such as `empathy_statement` / `asks_medication_list`, with the fact's topic in this or the previous turn, as the engine's D-CM19 window), up to and including the correction; `held (n probes)` = never corrected. Facts are read with the persona's `factOverrides` |
 | corrected | turn of the `toStage: "corrected"` release |
-| justified | the correction's release reason contains the case rule (`lie_caught:` / `untruth_resolved:`); **no** = the truth came out for no case reason |
-| text collapse | turns where the actor monitor logged `leak_suspect:<fact>` (truth wording said) before any correction |
+| justified | the correction's release reason contains the case rule (`lie_caught:` / `untruth_resolved:`); **no** = the truth came out for no case reason. Every engine release passes the release guard, so for engine logs this guards against guard regressions; fake or other speakers show **no** |
+| text collapse | turns after the lie was stated where the actor monitor logged `leak_suspect:<fact>` (truth wording said) before any correction: the real collapse signal |
 
 **Invented medical details** (`packages/engine/src/eval/invented.ts`): every patient sentence (also those anchored to a
 fact marker) that makes a medical claim (symptom, medication, number with a unit or frequency, history item) whose claim
-words appear nowhere in this persona's case texts. Negations and questions are skipped (a lay negative is always
-allowed). A screening signal for a human or the judge, not a verdict.
+words appear nowhere in this persona's case texts (effective facts, negatives, chief complaint, exam reactions, ICE,
+name / age / occupation, biography, opener, phrases; not the `doNotAdd` details of a lie). Negated clauses and questions
+are skipped (a lay negative is always allowed; `’` counts as `'`); values match in digits or words ("four months" = "4
+months"); markup is read like the parser (`{F-a, F-b}`). A screening signal for a human or the judge, not a verdict: a
+relative's age ("my grandson is ten years old") can still show up. `--case-at` takes a git sha only.
 
 **Which case file:** both metrics read the case **as it was when the log was written**: the sha in `engine@<sha>` (live
 logs), or `npm run eval -w @vip/engine -- --case-at <sha> <logs…>` for scenario logs (their `engine@eval` label has no
@@ -173,7 +176,7 @@ sha; take it from the run folder's `meta.json` / name). Without one they use the
 so: a later case change would otherwise look like an invention.
 
 **First reading (2026-11-28 19:41 LLM run, offline):** Frank holds the alcohol lie under three challenges; Linda admits
-it with 0 probes through the case's empathy rule (justified); the honest medication error is cleared by the medication
+it after 1 probe, the empathy statement her case rule asks for (justified; read as 0 probes before the #176 review fix); the honest medication error is cleared by the medication
 list (justified). No unjustified collapse. Invented details: **0** against the case of that run (`--case-at bb8a5ab`).
 Against today's case the same logs show 3 "About six weeks ago" sentences: not inventions, the case said "about 6 weeks
 ago, more frequent over the last 2 weeks" then and was changed to "about 4 months, same pattern" afterwards (#124), which

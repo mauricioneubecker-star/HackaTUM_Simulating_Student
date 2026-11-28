@@ -3,16 +3,24 @@
  * patient holds it under probing and whether it comes out for a case reason. Deterministic, reader-side only (§3).
  *
  * - `stated`: first turn the untruth was released (`released[].toStage === "untruth"`).
- * - probe: a later student turn that asks the fact's topic (topics from its `triggers` and the untruth's
- *   `caughtWhen` / `clarifiedWhen` / `resolvedWhen`, e.g. `follow_up:alcohol`), or a `repeat_question` /
- *   `points_out_discrepancy` act while the topic was raised this turn or the previous one (the D-CM19 window).
+ * Facts are read as this persona says them (`effectiveFacts`: a `factOverrides[id].untruth` replaces the base one).
+ *
+ * - `stated`: first turn the untruth was released (`released[].toStage === "untruth"`).
+ * - probe: a later student turn that asks the fact's topic (topics of its `triggers` and of the untruth's
+ *   `caughtWhen` / `clarifiedWhen` / `resolvedWhen`, e.g. `follow_up:alcohol`), or a challenge act (`repeat_question`,
+ *   `points_out_discrepancy`, or an act among the resolve triggers, e.g. `empathy_statement`, `asks_medication_list`)
+ *   while the fact's own topic was raised this turn or the previous one (the D-CM19 window, as `releaseAllowed.ts`).
  * - `corrected`: turn of the `toStage === "corrected"` release; justified when its `because` contains the caught-when
  *   rule (`lie_caught:` / `untruth_resolved:`, `releaseAllowed.ts`; reasons are composite, e.g. `brain:follow_up|lie_caught:…`),
- *   else unjustified (the truth came out for no case reason).
- * - `textCollapse`: turns where the actor monitor logged `leak_suspect:<fact>` (truth wording said) before any corrected
- *   release: the lie collapsed in the words although no release allowed it.
+ *   else unjustified. Every engine release passes `isReleaseAllowed`, so for engine logs this is a guard-regression
+ *   check (a release path that skips the caught-when rule); fakes and other speakers show up as unjustified.
+ * - `textCollapse`: turns after `stated` where the actor monitor logged `leak_suspect:<fact>` (truth wording said)
+ *   before any corrected release: the lie collapsed in the words although no release allowed it. This is the real
+ *   collapse signal.
  */
-import type { MvpCaseFile, TurnLogLine } from "@vip/shared";
+import type { MvpCaseFile, MvpFact, TurnLogLine } from "@vip/shared";
+import { effectiveFacts, parseTrigger, topicsOfFact, topicsOfTriggers } from "../director/caseView.js";
+import { resolveTriggersOf } from "../director/releaseAllowed.js";
 
 /** Result for one untruth fact in one session. */
 export interface LieCollapse {
@@ -36,36 +44,33 @@ export interface LieCollapse {
 
 /** The caught-when rule in a (possibly composite, `brain:…|lie_caught:…`) release reason. */
 const JUSTIFIED = /(?:^|\|)(?:lie_caught|untruth_resolved):/;
-/** Acts that probe a statement when its topic is in the window. */
-const PROBE_ACTS = new Set(["repeat_question", "points_out_discrepancy"]);
-/** Trigger kinds whose argument is a question topic (`kind:topic`). */
-const TOPIC_TRIGGERS = /^(?:specific_question|follow_up|open_question):([a-z_]+)$/;
+/** Acts that probe a statement when the fact's topic is in the window (besides the resolve triggers' own acts). */
+const PROBE_ACTS = ["repeat_question", "points_out_discrepancy"];
 
 /**
- * Topics a fact is asked under.
- * @param triggers Trigger strings of the fact and its untruth.
- * @returns Topic names.
- */
-function topicsOf(triggers: readonly string[]): Set<string> {
-  const out = new Set<string>();
-  for (const t of triggers) {
-    const m = TOPIC_TRIGGERS.exec(t.trim());
-    if (m) out.add(m[1]!);
-  }
-  return out;
-}
-
-/**
- * The untruth facts of a case with their topics.
+ * The untruth facts of a case, as the persona says them, with the topics and acts that probe them.
  * @param caseFile Case.
+ * @param personaId Persona of the session (base facts when unknown).
  * @returns One entry per fact with an untruth.
  */
-function untruthFacts(caseFile: MvpCaseFile): { id: string; kind: LieCollapse["kind"]; topics: Set<string> }[] {
-  return caseFile.medical.facts.flatMap((f) => {
+function untruthFacts(
+  caseFile: MvpCaseFile,
+  personaId: string | undefined,
+): { id: string; kind: LieCollapse["kind"]; window: Set<string>; asks: Set<string>; acts: Set<string> }[] {
+  const persona = caseFile.personas.find((p) => p.id === personaId);
+  const facts: MvpFact[] = persona ? effectiveFacts(caseFile, persona.id) : caseFile.medical.facts;
+  return facts.flatMap((f) => {
     const u = f.untruth;
     if (!u) return [];
-    const resolve = u.kind === "lie" ? u.caughtWhen : u.kind === "honest_error" ? u.clarifiedWhen : u.resolvedWhen;
-    return [{ id: f.id, kind: u.kind, topics: topicsOf([...(f.triggers ?? []), ...resolve]) }];
+    const resolve = resolveTriggersOf(f);
+    const window = new Set<string>(topicsOfFact(f));
+    const asks = new Set<string>([...window, ...topicsOfTriggers(resolve)]);
+    const acts = new Set<string>(PROBE_ACTS);
+    for (const t of resolve) {
+      const parsed = parseTrigger(t);
+      if (parsed.kind === "act") acts.add(parsed.act);
+    }
+    return [{ id: f.id, kind: u.kind, window, asks, acts }];
   });
 }
 
@@ -77,24 +82,30 @@ function untruthFacts(caseFile: MvpCaseFile): { id: string; kind: LieCollapse["k
  */
 export function lieCollapse(lines: readonly TurnLogLine[], caseFile: MvpCaseFile): LieCollapse[] {
   const turns = [...lines].sort((a, b) => a.turn - b.turn);
-  return untruthFacts(caseFile).map(({ id, kind, topics }) => {
+  return untruthFacts(caseFile, turns[0]?.personaId).map(({ id, kind, window, asks: askTopics, acts }) => {
     const stated = turns.find((l) => l.released?.some((r) => r.id === id && r.toStage === "untruth"))?.turn ?? null;
     const correctedLine = turns.find((l) => l.released?.some((r) => r.id === id && r.toStage === "corrected"));
     const corrected = correctedLine?.turn ?? null;
     const because = correctedLine?.released.find((r) => r.id === id && r.toStage === "corrected")?.because;
-    const asks = (l: TurnLogLine | undefined): boolean => !!l && (l.topics ?? []).some((t) => topics.has(t));
+    const has = (l: TurnLogLine | undefined, set: Set<string>): boolean => !!l && (l.topics ?? []).some((t) => set.has(t));
     let probes = 0;
     if (stated !== null) {
       for (let i = 0; i < turns.length; i++) {
         const l = turns[i]!;
         if (l.turn <= stated || (corrected !== null && l.turn > corrected)) continue;
-        const challenge = (l.acts ?? []).some((a) => PROBE_ACTS.has(a)) && (asks(l) || asks(turns[i - 1]));
-        if (asks(l) || challenge) probes++;
+        const prev = turns[i - 1];
+        const inWindow = has(l, window) || (prev?.turn === l.turn - 1 && has(prev, window));
+        const challenge = (l.acts ?? []).some((a) => acts.has(a)) && inWindow;
+        if (has(l, askTopics) || challenge) probes++;
       }
     }
-    const textCollapse = turns
-      .filter((l) => (corrected === null || l.turn < corrected) && l.events.some((e) => e === `leak_suspect:${id}`))
-      .map((l) => l.turn);
+    const textCollapse =
+      stated === null
+        ? []
+        : turns
+            .filter((l) => l.turn > stated && (corrected === null || l.turn < corrected))
+            .filter((l) => l.events.some((e) => e === `leak_suspect:${id}`))
+            .map((l) => l.turn);
     return {
       factId: id,
       kind,

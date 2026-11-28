@@ -42,6 +42,27 @@ describe("lieCollapse", () => {
     expect(lieCollapseCounts([r])).toEqual({ stated: 1, held: 0, corrected: 1, unjustified: 1, textCollapse: 1, probesToTruth: [0] });
   });
 
+  it("review #176: a resolve-trigger act of the persona's override (empathy_statement) counts as the probe that caught it", () => {
+    const W = (turn: number, over: Partial<TurnLogLine> = {}): TurnLogLine => T(turn, { personaId: "P-worrier", ...over });
+    const r = lieCollapse(
+      [
+        W(2, { topics: ["alcohol"], released: [{ id: "F-alcohol", toStage: "untruth", because: "addressed:alcohol" }] }),
+        W(3, { acts: ["empathy_statement"], released: [{ id: "F-alcohol", toStage: "corrected", because: "rule_floor|lie_caught:empathy_statement" }] }),
+      ],
+      CASE,
+    ).find((x) => x.factId === "F-alcohol")!;
+    expect(r).toMatchObject({ corrected: 3, probesToTruth: 1, justified: true });
+    // P-downplayer's caughtWhen has no empathy_statement: the same act in the window is no probe for this persona
+    const d = alcoholOf([lie(2), T(3, { acts: ["empathy_statement"] })]);
+    expect(d.probes).toBe(0);
+  });
+
+  it("review #176: a leak_suspect before the lie was stated is a leak, not a text collapse", () => {
+    const r = alcoholOf([T(1, { events: ["leak_suspect:F-alcohol"] }), lie(2), T(3, { events: ["leak_suspect:F-alcohol"] })]);
+    expect(r.textCollapse).toEqual([3]);
+    expect(lieCollapse([T(1, { events: ["leak_suspect:F-alcohol"] })], CASE).find((x) => x.factId === "F-alcohol")!.textCollapse).toEqual([]);
+  });
+
   it("never stated: nothing to measure; every untruth fact of the case is listed", () => {
     const all = lieCollapse([T(0), T(1)], CASE);
     expect(all.map((x) => x.factId).sort()).toEqual(["F-alcohol", "F-med-bp"]);
@@ -79,6 +100,23 @@ describe("inventedDetails", () => {
     expect(found[0]).toMatchObject({ turn: 3, anchor: "F-onset", terms: ["six weeks"] });
   });
 
+  it("review #176: curly apostrophes negate, number words match digits, the patient's age and multi-ref markup are understood", () => {
+    expect(inventedDetails([T(1, { patientRaw: "I don\u2019t take aspirin." })], CASE)).toEqual([]);
+    expect(uncoveredClaims("Going on for about four months.", corpus)).toEqual([]);
+    expect(uncoveredClaims("Going on for about 4 months.", corpus)).toEqual([]);
+    expect(uncoveredClaims("I'm 58 years old.", corpus)).toEqual([]);
+    expect(sentencesOf("It hurts when I walk.{F-pain, F-radiation} And then it goes.{ F-pain }")).toEqual([
+      { sentence: "It hurts when I walk.", anchor: "F-pain,F-radiation" },
+      { sentence: "And then it goes.", anchor: "F-pain" },
+    ]);
+    expect(sentencesOf("Dr. Weber sent me.")).toEqual([{ sentence: "Dr Weber sent me." }]);
+  });
+
+  it("review #176: only the negated clause is skipped; doNotAdd details are not covered by the case", () => {
+    const found = inventedDetails([T(1, { patientRaw: "No idea, but my ankles are swollen." })], CASE);
+    expect(found.map((f) => f.terms)).toEqual([["swollen"]]);
+  });
+
   it("the markdown section lists lie rows and invented sentences", () => {
     const md = renderLiesAndInvented([
       {
@@ -112,6 +150,7 @@ describe("#176: compare against the case at the log's revision", () => {
     const atRev = runEval([file], { ...common, caseAt: "bb8a5ab", caseAtRevision: (_id, rev) => (rev === "bb8a5ab" ? old : undefined) });
     expect(atRev.reports[0]!.invented).toEqual([]);
     expect(atRev.reports[0]!.metricsCaseAt).toBe("bb8a5ab");
+    expect(() => runEval([file], { ...common, caseAt: "--output=x" })).toThrow(/git sha/);
     const current = runEval([file], common);
     expect(current.reports[0]!.invented).toHaveLength(1);
     expect(current.markdown).toContain("pass `--case-at <sha>`");

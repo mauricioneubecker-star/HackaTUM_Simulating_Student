@@ -329,6 +329,7 @@ export function runEval(files: string[], opts: RunEvalOptions): RunEvalResult {
       return c;
     });
 
+  if (opts.caseAt !== undefined && !SHA.test(opts.caseAt)) throw new Error(`--case-at needs a git sha (7-40 hex), got "${opts.caseAt}"`);
   // #176: the case as it was when the log was written (old logs against a since-changed case would look like inventions).
   const revCache = new Map<string, MvpCaseFile | undefined>();
   const caseAtRevision =
