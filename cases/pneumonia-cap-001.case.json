@@ -134,7 +134,14 @@
       { "id": "X-pulse", "region": "wrist", "manoeuvre": "pulse", "finding": "104/min, regular", "reaction": "none" }
     ],
     "diagnostics": {
+      "labsPanel": "Laboratory tests",
+      "imaging": [
+        { "modality": "xray", "report": "Consolidation in the right lower zone with air bronchograms. No pleural effusion or cavity. Mild hyperinflation. Heart size normal.", "impression": "Consolidation in the right lower zone, clinical correlation advised. Mild hyperinflation." },
+        { "modality": "mri", "report": "No MRI indication for this presentation; nothing relevant to report.", "impression": "MRI not indicated." }
+      ],
       "labs": [
+        { "name": "haemoglobin", "value": 13.9, "unit": "g/dL", "ref": "12.0-17.5" },
+        { "name": "platelets", "value": 368, "unit": "10^9/L", "ref": "150-400" },
         { "name": "CRP", "value": 180, "unit": "mg/L", "ref": "<5" },
         { "name": "leukocytes", "value": 15.2, "unit": "10^9/L", "ref": "4.0-10.0" },
         { "name": "urea", "value": 6.5, "unit": "mmol/L", "ref": "2.5-7.8" },
