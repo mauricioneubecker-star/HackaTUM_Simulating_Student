@@ -76,10 +76,11 @@ handoff is pushed** — another agent may continue with nothing but these files.
 
 - **Fields:** title `T-<creator initials><next free number>: <what>` (`T-MN3: Mock patient`; check
   `gh issue list --state all --search "T-MN in:title"`; seed tasks `T-S1`, …) · one `area:*` label (`patient-engine`
-  `voice` `case-data` `tracking` `feedback` `eval` `ui` `avatar` `case-creator` `infra` `demo`) + `stage-1`/`stage-2`
-  · milestone M1v…M5 or Stage 2 · body: brief link + files/folders you expect to touch (so overlap shows early).
+  `voice` `case-data` `tracking` `feedback` `eval` `ui` `avatar` `case-creator` `infra` `demo`) + `stage-1`/`stage-2`/`stage-3`
+  · milestone M1v…M5, Stage 2 or Stage 3 · body: brief link + files/folders you expect to touch (so overlap shows early).
 - **Status:** open = todo · `status:doing` · `status:review` (waiting for a human's look) · `status:blocked` (reason
   in a comment) · closed = done. Owner = assignee; unassigned = free.
+- **Never start `stage-3` issues** (medical knowledge + case factory, D-CM27) until a human lifts it with a `D-` entry.
 - **Pick:** `gh issue list --search "no:assignee" --label stage-1`, milestone order (M1v first); skip issues whose
   "Blocked by" is open and human-only ones (`T-S*` like #16 keys, #11, #12). Read the brief `docs/build/T-*.md`
   ("S1.x" = its checkpoints). A task fits one session (~1–3 h); split bigger ones.

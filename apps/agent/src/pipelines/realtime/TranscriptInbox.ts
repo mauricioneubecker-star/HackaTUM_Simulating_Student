@@ -6,39 +6,53 @@ export interface FinalTranscript {
   text: string;
   /** Epoch ms when it arrived. */
   at: number;
+  /** Id of the realtime conversation item the transcript belongs to (`user_input_transcribed.itemId`), if known. */
+  itemId?: string | null;
 }
 
-/** How long a transcript that missed its turn's timeout may still arrive and be dropped, ms. */
-export const LATE_TRANSCRIPT_WINDOW_MS = 20_000;
+/** Max remembered late item ids (a bound only; ids are unique, so they need no expiry). */
+const MAX_LATE_IDS = 64;
 
 /**
  * Why the transcript arrives separately: with `turnDetection: null` our VAD ends the turn, LiveKit commits the audio
  * buffer and calls `onUserTurnCompleted` at once; the Realtime API transcribes the committed audio afterwards and
  * reports it as `input_audio_transcription_completed` (session event `user_input_transcribed`, `isFinal`).
  *
- * Alignment rule (no item id is available: `commitAudio` returns nothing and the `input_audio_buffer.committed` event
- * is not forwarded by the plugin, llm/openai_realtime/realtime_model.js:693-701): the transcript of the turn being
- * answered can only arrive AFTER the hook started, so anything queued at hook start belongs to an older turn and is
- * dropped ({@link drainQueued}). A turn whose wait timed out calls {@link markLate}: its transcript, if it arrives
- * later, is dropped instead of being taken as the next turn's (transcripts arrive in commit order). Marks expire after
- * {@link LATE_TRANSCRIPT_WINDOW_MS} so a transcription that never comes cannot swallow a later turn forever.
+ * Alignment rule: the transcript of the turn being answered can only arrive AFTER the hook started, so anything queued
+ * at hook start belongs to an older turn and is dropped ({@link drainQueued}).
+ *
+ * Late transcripts (round-2 review #1): every `user_input_transcribed` event carries the realtime item id
+ * (agent_activity.js:1493-1500). Item ids that sent partial (non-final) events but no final yet are "pending"
+ * ({@link notePartial}); a turn whose wait timed out calls {@link markLate}, which marks exactly those ids as late, and
+ * their finals are dropped BY ID. A timed-out turn with no pending id (transcription failed before any delta, or the
+ * audio was too short to commit: realtime_model.js:693-699, :1477-1491) adds no mark, so it cannot swallow the next
+ * turn's transcript. A final without an item id is never dropped.
  */
 export class TranscriptInbox {
   private readonly queue: FinalTranscript[] = [];
-  private lateMarks: number[] = [];
+  private readonly pendingIds = new Set<string>();
+  private readonly lateIds = new Set<string>();
   private waiter: ((t: FinalTranscript | undefined) => void) | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   /**
-   * Add a final transcript: dropped if a timed-out turn still expects it, else handed to a waiting `next` call or queued.
+   * Note a partial (non-final) transcript event: its item is now known to be in transcription.
+   * @param itemId Realtime item id of the partial event.
+   * @returns Nothing.
+   */
+  notePartial(itemId: string): void {
+    if (!this.lateIds.has(itemId)) this.pendingIds.add(itemId);
+  }
+
+  /**
+   * Add a final transcript: dropped if its item id was marked late, else handed to a waiting `next` call or queued.
    * @param t The transcript.
-   * @returns False if it was dropped as a late transcript of an earlier turn.
+   * @returns False if it was dropped as the late transcript of an earlier, timed-out turn.
    */
   push(t: FinalTranscript): boolean {
-    this.lateMarks = this.lateMarks.filter((m) => t.at - m <= LATE_TRANSCRIPT_WINDOW_MS);
-    if (this.lateMarks.length > 0) {
-      this.lateMarks.shift();
-      return false;
+    if (t.itemId) {
+      this.pendingIds.delete(t.itemId);
+      if (this.lateIds.delete(t.itemId)) return false;
     }
     const w = this.waiter;
     if (w) {
@@ -52,12 +66,20 @@ export class TranscriptInbox {
   }
 
   /**
-   * Record that a turn gave up waiting: the next arriving transcript belongs to it.
-   * @param at Epoch ms of the timeout.
-   * @returns Nothing.
+   * Record that a turn gave up waiting: the items in transcription right now (partials seen, no final yet) belong to it,
+   * so their finals are dropped when they arrive. Adds nothing if no item is pending.
+   * @returns The item ids marked late.
    */
-  markLate(at: number): void {
-    this.lateMarks.push(at);
+  markLate(): string[] {
+    const ids = [...this.pendingIds];
+    this.pendingIds.clear();
+    for (const id of ids) this.lateIds.add(id);
+    while (this.lateIds.size > MAX_LATE_IDS) {
+      const oldest = this.lateIds.values().next().value;
+      if (oldest === undefined) break;
+      this.lateIds.delete(oldest);
+    }
+    return ids;
   }
 
   /**

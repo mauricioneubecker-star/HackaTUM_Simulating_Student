@@ -1,0 +1,195 @@
+/**
+ * Zod 4 shape schema for `MvpCaseFile` (T-CM2 S1.1a; CONTRACTS §1, normative types in `@vip/shared` case.ts).
+ *
+ * Unknown keys are kept (`looseObject`): CONTRACTS §1 says a Level-2 `CaseFile` is always a valid `MvpCaseFile`
+ * and the runtime "may use Level-2 fields if present", so Level-2 / Level-3 fields (socrates, ocean, meta ...) pass
+ * through untouched. Only `innerMonologue` and `examplePhrases` are validated explicitly (RM #29, CONTRACTS §1 0.2.4).
+ * Semantic rules (uniqueness, references, rule 8 ...) live in `validate.ts`.
+ */
+import { z } from "zod";
+import type { FactCategory, FactCategoryRoot, MvpCaseFile, QuestionTopic, Trigger } from "@vip/shared";
+
+/** Runtime copy of `QuestionTopic` (case.ts has only the type); a compile-time check below keeps both in sync. */
+export const QUESTION_TOPICS = [
+  "chief_complaint", "pain_site", "pain_character", "pain_radiation", "pain_severity",
+  "onset", "timing", "triggers", "relief", "associated_symptoms",
+  "breathing", "cough", "fever", "weight", "appetite", "bowel", "urination", "sleep",
+  "medication", "allergies", "past_history", "surgery", "family_history",
+  "smoking", "alcohol", "drugs", "diet", "exercise",
+  "occupation", "living_situation", "travel", "sexual_history", "stress",
+  "feelings", "ideas", "concerns", "expectations",
+] as const;
+
+const REVEALS = ["spontaneous", "open_question", "specific_question", "vague_then_full", "rapport"] as const;
+const PLAIN_TRIGGERS = [
+  "open_question", "empathy_statement", "summary", "closing", "asks_medication_list", "points_out_discrepancy",
+] as const;
+/** Runtime copy of `FactCategoryRoot`; compile-time checked below. */
+export const FACT_CATEGORY_ROOTS = ["symptom", "history", "medication", "allergy", "family_history", "social", "other"] as const;
+const TOPIC_SET: ReadonlySet<string> = new Set(QUESTION_TOPICS);
+const PLAIN_SET: ReadonlySet<string> = new Set(PLAIN_TRIGGERS);
+
+/**
+ * Parse a trigger string (`specific_question:<topic>`, `follow_up:<topic>`, `rapport>=<0..1>`, `exam:X-...`, or a plain act).
+ * @param s Candidate trigger.
+ * @returns The problem text, or undefined if `s` is a valid trigger.
+ */
+export function triggerProblem(s: string): string | undefined {
+  if (PLAIN_SET.has(s)) return undefined;
+  const topic = /^(specific_question|follow_up):(.+)$/.exec(s);
+  if (topic) return TOPIC_SET.has(topic[2]!) ? undefined : `unknown topic "${topic[2]}"`;
+  const rapport = /^rapport>=(.+)$/.exec(s);
+  if (rapport) {
+    const n = Number(rapport[1]);
+    return rapport[1]!.trim() !== "" && Number.isFinite(n) && n >= 0 && n <= 1 ? undefined : `rapport threshold "${rapport[1]}" must be a number in [0,1]`;
+  }
+  if (/^exam:X-.+/.test(s)) return undefined;
+  return `unknown trigger "${s}"`;
+}
+
+const TriggerSchema = z.string().superRefine((s, ctx) => {
+  const problem = triggerProblem(s);
+  if (problem) ctx.addIssue({ code: "custom", message: problem });
+}) as unknown as z.ZodType<Trigger>;
+
+const Unit = z.number().min(0).max(1);
+const RevealSchema = z.enum(REVEALS);
+const TextList = z.array(z.string());
+/**
+ * Schema for an id with a fixed prefix.
+ * @param prefix e.g. "F-".
+ * @returns Zod string schema typed as the template-literal id.
+ */
+const id = <P extends string>(prefix: P) =>
+  z.string().refine((s) => s.startsWith(prefix) && s.length > prefix.length, { message: `id must start with "${prefix}"` }) as unknown as z.ZodType<`${P}${string}`>;
+
+const UntruthSchema = z.discriminatedUnion("kind", [
+  z.looseObject({ kind: z.literal("lie"), stated: z.string().min(1), caughtWhen: z.array(TriggerSchema), onCaught: z.string().optional() }),
+  z.looseObject({ kind: z.literal("honest_error"), stated: z.string().min(1), clarifiedWhen: z.array(TriggerSchema) }),
+  z.looseObject({
+    kind: z.literal("contradiction"),
+    statements: z.tuple([z.string().min(1), z.string().min(1)], z.string().min(1)),
+    resolvedWhen: z.array(TriggerSchema),
+  }),
+]);
+
+const FactSchema = z.looseObject({
+  id: id("F-"),
+  category: z.string().regex(new RegExp(`^(${FACT_CATEGORY_ROOTS.join("|")})(\\..+)?$`), "unknown fact category") as unknown as z.ZodType<FactCategory>,
+  relevance: z.enum(["key", "risk_factor", "background", "red_herring"]),
+  truth: z.string(),
+  lay: z.string(),
+  vague: z.string().optional(),
+  reveal: RevealSchema.optional(),
+  triggers: z.array(TriggerSchema).optional(),
+  keywords: TextList.optional(),
+  untruth: UntruthSchema.optional(),
+});
+
+const ConditionSchema = z.looseObject({
+  id: id("D-"),
+  label: z.string(),
+  role: z.enum(["presenting", "comorbidity", "red_herring", "symptom_only", "hidden_primary"]),
+});
+
+const ExamSchema = z.looseObject({
+  id: id("X-"),
+  region: z.string(),
+  manoeuvre: z.enum(["inspect", "palpate", "percuss", "auscultate", "blood_pressure", "pulse", "temperature", "oxygen_saturation", "other"]),
+  finding: z.string(),
+  reaction: z.string(),
+});
+
+const MedicalSchema = z.looseObject({
+  scenario: z.looseObject({
+    setting: z.enum(["GP", "ED", "hospital"]),
+    task: z.enum(["history_taking", "breaking_bad_news"]),
+    doorNote: z.string(),
+    chiefComplaint: z.string(),
+    learningObjectives: TextList.optional(),
+  }),
+  constraints: z.looseObject({
+    sex: z.array(z.enum(["male", "female", "intersex"])).optional(),
+    ageRange: z.tuple([z.number(), z.number()]).optional(),
+  }).optional(),
+  conditions: z.array(ConditionSchema),
+  facts: z.array(FactSchema),
+  pertinentNegatives: TextList,
+  exam: z.array(ExamSchema),
+  diagnostics: z.looseObject({
+    labs: z.array(z.looseObject({ name: z.string(), value: z.union([z.number(), z.string()]), unit: z.string(), ref: z.string() })),
+    ecg: z.looseObject({ record: z.string(), report: z.string() }).optional(),
+  }),
+  referencePathRef: z.string(),
+});
+
+const OverrideSchema = z.looseObject({
+  lay: z.string().optional(),
+  vague: z.string().optional(),
+  reveal: RevealSchema.optional(),
+  triggers: z.array(TriggerSchema).optional(),
+  untruth: UntruthSchema.optional(),
+});
+
+const PersonaSchema = z.looseObject({
+  id: id("P-"),
+  person: z.looseObject({ name: z.string(), age: z.number(), sex: z.enum(["male", "female", "intersex"]), biography: z.string() }),
+  personality: z.looseObject({
+    behaviour: z.looseObject({
+      style: z.enum(["neutral", "anxious", "distrustful", "impatient", "stoic_minimiser", "verbose", "withdrawn"]),
+      verbosity: z.enum(["terse", "average", "chatty"]),
+      disclosurePolicy: z.enum(["open", "guarded", "minimising", "concealing"]),
+      rapportStart: Unit,
+    }),
+    // examplePhrases: Level-2 field, preserved and validated since 0.2.4 (RM #29).
+    rules: z.looseObject({ do: TextList, never: TextList, examplePhrases: TextList.optional() }),
+    voice: z.looseObject({ ttsVoiceId: z.string(), allowedTags: TextList }),
+  }),
+  opener: z.string(),
+  mood: z.string(),
+  // innerMonologue: Level-2 field on `Persona`, preserved and validated since 0.2.4 (RM #29).
+  innerMonologue: z.string().optional(),
+  ice: z.array(z.looseObject({
+    id: id("I-"),
+    type: z.enum(["idea", "concern", "expectation"]),
+    text: z.string(),
+    reveal: RevealSchema,
+    unlock: z.array(TriggerSchema).optional(),
+  })),
+  factOverrides: z.record(z.string(), OverrideSchema).optional(),
+  endTriggers: z.array(z.looseObject({ if: TriggerSchema, exitLine: z.string() })),
+  never: TextList.optional(),
+});
+
+/** Shape schema of a case file (`MvpCaseFile` plus any Level-2/3 keys, kept as they are). */
+export const caseSchema = z.looseObject({
+  caseId: z.string().min(1),
+  schemaVersion: z.literal("0.2"),
+  review: z.enum(["unreviewed", "reviewed"]),
+  medical: MedicalSchema,
+  personas: z.tuple([PersonaSchema], PersonaSchema),
+});
+
+// ── Compile-time drift checks ──
+// Caught: a new `QuestionTopic`, plain `Trigger` literal or `FactCategoryRoot` missing from the runtime lists above
+// (would be rejected at runtime, skipping every case that uses it); required keys / key types that differ from
+// `MvpCaseFile` in either direction. NOT caught: optional keys (assignability ignores them), and the
+// string-pattern triggers / id prefixes (`rapport>=`, `exam:`, `F-`...), which are cast to their template types.
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+type Assert<T extends true> = T;
+/** Every `QuestionTopic` is in `QUESTION_TOPICS` and vice versa. */
+export type _TopicsInSync = Assert<Same<(typeof QUESTION_TOPICS)[number], QuestionTopic>>;
+/** Plain (act) triggers in `PLAIN_TRIGGERS` equal the non-template members of `Trigger`. */
+export type _PlainTriggersInSync = Assert<Same<(typeof PLAIN_TRIGGERS)[number], Exclude<Trigger, `${string}:${string}` | `rapport>=${number}`>>>;
+/** Category roots in `FACT_CATEGORY_ROOTS` equal `FactCategoryRoot`. */
+export type _CategoryRootsInSync = Assert<Same<(typeof FACT_CATEGORY_ROOTS)[number], FactCategoryRoot>>;
+/** Drops the open index signatures that `looseObject` adds, so the declared keys can be compared exactly. */
+type Strip<T> = T extends readonly unknown[]
+  ? { [I in keyof T]: Strip<T[I]> }
+  : T extends object
+    ? { [K in keyof T as string extends K ? never : K]: Strip<T[K]> }
+    : T;
+/** The inferred schema type (without Loose index signatures) is assignable to `MvpCaseFile` ... */
+export type _SchemaToType = Assert<Strip<z.infer<typeof caseSchema>> extends MvpCaseFile ? true : false>;
+/** ... and `MvpCaseFile` to it: schema and case.ts cannot drift in either direction. */
+export type _TypeToSchema = Assert<MvpCaseFile extends Strip<z.infer<typeof caseSchema>> ? true : false>;

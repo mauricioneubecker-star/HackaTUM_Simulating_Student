@@ -10,7 +10,8 @@
     "chat": "tsx src/cli/chat.ts",
     "scenario": "tsx src/scenarios/run.ts",
     "debrief": "tsx src/debrief/cli.ts",
-    "eval": "tsx src/eval/cli.ts"
+    "eval": "tsx src/eval/cli.ts",
+    "benchmark": "tsx src/eval/benchmark/cli.ts"
   },
   "exports": {
     ".": "./src/index.ts"

@@ -2,7 +2,8 @@
 
 **Tasks live in GitHub Issues since 2026-11-28 (D-CM12):** https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues
 
-- Labels: `area:*`, `stage-1` / `stage-2`, `status:doing` / `status:blocked` / `status:review`. Milestones: M1v … M5, Stage 2.
+- Labels: `area:*`, `stage-1` / `stage-2` / `stage-3`, `status:doing` / `status:blocked` / `status:review`. Milestones: M1v … M5, Stage 2, Stage 3.
+- **`stage-3` = do NOT start** (medical knowledge + case factory: #23, #24, #25, #37, #38, parts of #26; D-CM27).
 - **Claim:** check nobody is assigned → assign yourself + add `status:doing` (`gh issue edit <n> --add-assignee @me --add-label status:doing`).
 - **New task:** `gh issue create` with title `T-<initials><n>: …`, one `area:*` label, a stage label, a milestone.
 - **Done:** `Closes #<n>` in the merging commit or PR. Rules: `CLAUDE.md` §2.2.
@@ -36,6 +37,17 @@
 | T-CM17 | [#25](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/25) |
 | T-CM18 | [#26](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/26) |
 | T-CM19 | [#27](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/27) |
+| T-CM20 | [#29](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/29) |
+| T-CM21 | [#30](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/30) |
+| T-CM22 | [#31](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/31) |
+| T-CM23 | [#32](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/32) |
+| T-CM24 | [#33](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/33) |
+| T-CM25 | [#34](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/34) |
+| T-CM26 | [#35](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/35) |
+| T-CM27 | [#36](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/36) |
+| T-CM28 | [#37](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/37) |
+| T-CM29 | [#38](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/38) |
+| T-CM30 | [#39](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/39) |
 
 ## Archive (the file-based board before the move; read-only)
 

@@ -9,6 +9,7 @@ export { findRepoRoot, loadEngineConfig } from "./engine/config.js";
 export { createLlmClient } from "./engine/llmClient.js";
 export { FileCaseRepository } from "./cases/repository.js";
 export { toCaseSummary } from "./cases/summary.js";
+export { validateCase, formatIssue } from "./cases/validate.js";
 export { createTurnLogger } from "./log/turnLogger.js";
 
 // ── T-CM6 (#5) ──
@@ -22,6 +23,7 @@ export { createAffectModel, voiceStyler } from "./affect/index.js";
 export { createMarkupParser } from "./speaker/markupParser.js";
 export { createLlmSpeaker } from "./speaker/llmSpeaker.js";
 export { renderSpeakerPrompt } from "./speaker/renderSpeakerPrompt.js";
+export { buildActorMonitorView, checkActorText, ACTOR_EVENT } from "./speaker/actorMonitor.js";
 export { createOpenAiLlmClient, FakeLlmClient, createReplayLlmClient, createLlmClientFor, modelParams } from "./llm/index.js";
 // ── T-CM11 (#15): createBrain ──
 

@@ -1,5 +1,5 @@
 /**
- * VIP case schema v0.2.3 (DRAFT; files keep schemaVersion "0.2"): normative types for CONTRACTS.md §1.
+ * VIP case schema v0.2.4 (DRAFT; files keep schemaVersion "0.2"): normative types for CONTRACTS.md §1.
  *
  * Runtime validation: Zod schemas in packages/engine (task T-CM2) must accept
  * exactly this shape and enforce the validation rules in CONTRACTS.md §1.
@@ -282,6 +282,8 @@ export interface MvpBehaviour {
 export interface MvpBehaviourRules {
   do: string[];
   never: string[];
+  /** Sample lines in the patient's voice (style anchors, never copied verbatim); optional since 0.2.4 (RM #29). */
+  examplePhrases?: string[];
 }
 
 export interface MvpVoice {
@@ -338,6 +340,8 @@ export interface MvpPersona {
   opener: string;
   /** Current physical and emotional state. */
   mood: string;
+  /** First-person mood primer; never spoken directly. Optional on the MVP level since 0.2.4 (RM #29). */
+  innerMonologue?: string;
   ice: MvpIce[];
   /** Only for facts this persona phrases or discloses differently. */
   factOverrides?: Partial<Record<FactId, FactOverride>>;
@@ -435,7 +439,7 @@ export interface Behaviour extends MvpBehaviour {
 }
 
 export interface BehaviourRules extends MvpBehaviourRules {
-  examplePhrases?: string[];
+  examplePhrases?: string[]; // since 0.2.4 also on MvpBehaviourRules
 }
 
 export interface TurnTaking {
@@ -461,8 +465,6 @@ export interface Personality extends MvpPersonality {
 export interface Persona extends MvpPersona {
   person: Person;
   personality: Personality;
-  /** First-person mood primer; never spoken directly. */
-  innerMonologue?: string;
   /** Lines for questions the patient can't answer. */
   deflections?: string[];
 }

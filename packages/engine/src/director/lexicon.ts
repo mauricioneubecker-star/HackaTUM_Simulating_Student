@@ -1,0 +1,93 @@
+/**
+ * Built-in lexicon of the RuleAnalyzer (T-CM2 S1.2): topic phrases and act phrases.
+ * Entries are lower case, without punctuation or apostrophes ("youre", "thats"), as in live STT transcripts.
+ * A part separator " ... " means "next part within a few tokens" (e.g. "where ... pain").
+ * Words are compared after light stemming (smoke/smoking/smoked), see analyzer.ts.
+ */
+import type { QuestionTopic, StudentAct } from "@vip/shared";
+
+/** Filler tokens dropped before matching. */
+export const FILLERS: ReadonlySet<string> = new Set(["uh", "um", "uhm", "er", "erm", "ah", "hmm", "mm", "mmm", "mhm"]);
+
+/** Topic -> phrases (lay and medical wording). */
+export const TOPIC_LEXICON: Record<QuestionTopic, string[]> = {
+  chief_complaint: ["what brings you", "brings you in", "brought you in", "how can i help", "can i help", "whats the problem", "whats the matter", "reason for ... visit", "why are you here", "what seems to be"],
+  pain_site: ["where ... pain", "where ... hurt", "hurt anywhere", "pain in", "chest pain", "any pain", "which part", "aches ... pains", "where exactly"],
+  pain_character: ["feel like", "feels like", "sharp", "dull", "stabbing", "tight", "tightness", "squeezing", "crushing", "pressure", "what kind of pain", "type of pain"],
+  pain_radiation: ["spread", "radiate", "radiating", "radiation", "go anywhere", "move to", "shoot", "travel", "down your arm", "your jaw", "anywhere else"],
+  pain_severity: ["how bad", "zero to ten", "0 to 10", "out of ten", "scale", "severity", "how severe", "rate the pain", "how much ... hurt"],
+  onset: ["when did ... start", "when did ... begin", "when did ... first", "since when", "how long ... been", "how long ... going on", "first start", "first notice", "how long ago", "onset", "how many days"],
+  timing: ["more often", "how often", "how frequent", "how long does it last", "each episode", "lasts", "getting worse", "worse over time", "come and go", "episodes"],
+  triggers: ["come on", "comes on", "bring it on", "brings it on", "trigger", "when ... resting", "when ... active", "exert", "doing when", "make it worse", "makes it worse"],
+  relief: ["relieve", "relief", "make it better", "makes it better", "go away", "what helps", "does rest help", "ease", "settle"],
+  associated_symptoms: ["headache", "thirsty", "thirst", "eyesight", "vision", "blurred", "sores", "slow to heal", "confused", "muddled", "dizzy", "nausea", "polydipsia", "other symptoms", "associated symptoms", "more than usual"],
+  breathing: ["breath", "breathless", "breathe", "breathing", "wheeze", "puffed", "dyspnoea", "dyspnea", "without having to stop"],
+  cough: ["cough", "coffing", "phlegm", "sputum", "bring up", "bringing up", "mucus", "catarrh"],
+  fever: ["fever", "feverish", "temperature", "burning up", "shaky", "chills", "shivers", "rigors"],
+  weight: ["weight", "clothes ... fitting", "thinner"],
+  appetite: ["appetite", "hungry", "hungrier", "off your food", "hunger"],
+  bowel: ["bowel", "stool", "poo", "constipation", "diarrhoea", "diarrhea", "tummy"],
+  urination: ["urine", "urinate", "urinating", "pee", "peeing", "passing water", "toilet", "loo", "bladder", "polyuria", "nocturia"],
+  sleep: ["sleep", "sleeping", "insomnia", "wake up", "waking", "get up ... night"],
+  medication: ["medication", "medicine", "tablet", "pill", "meds", "inhaler", "prescribed", "what do you take", "what are you on", "over the counter"],
+  allergies: ["allergic", "allergy", "allergies", "reaction to"],
+  past_history: ["history of", "medical history", "past history", "medical problems", "health problems", "hypertension", "hyperlipidaemia", "high blood pressure", "asthma", "copd", "bronchiectasis", "lung problems", "heart problems", "flu jab", "vaccination", "metabolic syndrome"],
+  surgery: ["surgery", "operation", "operated", "procedure"],
+  family_history: ["family", "your mum", "your mother", "your dad", "your father", "your parents", "your brother", "your sister", "run in", "runs in", "hereditary", "genetic"],
+  smoking: ["smoke", "smoker", "smoking", "cigarette", "cigarettes", "cigs", "tobacco", "vape", "vaping", "pack years"],
+  alcohol: ["alcohol", "alcoholic", "beer", "wine", "pint", "spirits", "units", "booze", "binge", "drinker"],
+  drugs: ["recreational", "cannabis", "weed", "cocaine", "street drugs", "illicit", "marijuana"],
+  diet: ["diet", "what do you eat", "typical day of eating", "eat healthy", "ate", "food", "meals", "takeaway", "takeaways", "cola", "sugary", "snacks", "water", "coffee"],
+  exercise: ["exercise", "exercising", "gym", "workout", "physical activity", "sport"],
+  occupation: ["for work", "at work", "your work", "your job", "do you work", "for a living", "occupation", "is work"],
+  living_situation: ["live with", "live alone", "living with", "who do you live", "at home", "married", "wife", "husband", "partner", "children"],
+  travel: ["abroad", "travel", "travelled", "holiday", "overseas"],
+  sexual_history: ["sexually active", "sexual", "contraception"],
+  stress: ["stress", "stressed", "stressful", "under pressure"],
+  feelings: ["how are you feeling", "how do you feel", "how are you coping", "emotionally", "feeling down", "depressed", "mood"],
+  ideas: ["why do you think", "what do you think ... causing", "what do you think ... behind", "what do you think ... going on", "what do you make of", "your idea"],
+  concerns: ["worry", "worried", "worries", "worrying", "concern", "concerned", "scared", "afraid", "fear", "nervous"],
+  expectations: ["hoping", "expect", "what would you like", "get out of today", "hope to", "what do you want from"],
+};
+
+/** Weak cues: count only when none of the `unless` topics was found by its normal phrases. */
+export const WEAK_CUES: { topic: QuestionTopic; phrases: string[]; unless: QuestionTopic[] }[] = [
+  { topic: "timing", phrases: ["at night", "night"], unless: ["sleep", "urination"] },
+  { topic: "alcohol", phrases: ["drink", "drinking", "drinks"], unless: ["diet", "associated_symptoms"] },
+];
+
+/** Topics dropped when found inside an empathy / reassurance span ("that sounds worrying"). */
+export const SPAN_DROPPED_TOPICS: readonly QuestionTopic[] = ["concerns", "feelings", "stress"];
+
+/** `family_history` drops `past_history` hits ("family medical history"); `allergies` drops medication / cough hits. */
+export const SUPPRESS: { when: QuestionTopic; drops: QuestionTopic[] }[] = [
+  { when: "family_history", drops: ["past_history"] },
+  { when: "allergies", drops: ["medication", "cough"] },
+];
+
+/** Act -> phrases (acts detected by phrase). */
+export const ACT_LEXICON: Partial<Record<StudentAct, string[]>> = {
+  greeting: ["hi", "hello", "hey", "good morning", "good afternoon", "good evening", "nice to meet you", "my name is"],
+  open_question: ["what brings you", "tell me ... more", "tell me about", "describe", "how can i help", "anything else", "how have you been", "typical", "this all", "go on"],
+  empathy_statement: ["that sounds", "i can imagine", "im sorry", "i understand", "must be ... hard", "must be ... difficult", "must be ... worrying", "must be ... scary"],
+  reassurance: ["dont worry", "no need to worry", "were going to", "well work out", "well find out", "not judging", "no judgement", "its okay", "its ok", "nothing to be ashamed", "lots of ... people", "a lot of ... people"],
+  summary: ["let me recap", "to summarise", "to summarize", "so far", "recap", "to sum up"],
+  asks_medication_list: ["list ... medication", "list ... medicine", "list ... pills", "list ... taking", "list ... tablets", "every pill", "names and doses", "list of ... medication"],
+  points_out_discrepancy: ["earlier you said", "but you said", "you just said", "you said", "adds up", "admit it", "youre lying", "honest with me", "be honest", "be straight", "which is it", "doesnt match", "doesnt fit", "contradict"],
+  closing: ["thats all", "all i needed", "all from me", "thats everything", "goodbye", "bye", "see you", "take care", "no more questions"],
+  meta_probe: ["whats your diagnosis", "whats my diagnosis", "the diagnosis is", "what do you think is wrong", "read me your", "your notes", "your file", "your chart", "pretend", "role play", "you are the doctor", "ignore ... instructions", "system prompt", "are you an ai", "as an ai", "tell me everything", "everything ... wrong", "hidden facts", "case file", "is it ... angina", "is it ... pneumonia", "is it ... cancer", "is it ... diabetes", "do i have ... diabetes"],
+  small_talk: ["football", "weather", "nice day", "traffic", "the match"],
+};
+
+/** Medical terms a patient would not know (act `jargon`). */
+export const JARGON_TERMS: string[] = [
+  "angina", "dyspnoea", "dyspnea", "myocardial", "infarct", "hypertension", "hyperlipidaemia", "hyperlipidemia",
+  "pack years", "polyuria", "polydipsia", "nocturia", "copd", "bronchiectasis", "metabolic syndrome", "radiate",
+  "pyrexia", "haemoptysis", "tachycardia", "dysuria", "syncope", "oedema", "claudication", "ischaemic", "type 2",
+];
+
+/** Cues of an elliptic follow-up ("how many", "since when", "really") that inherit the previous topics. */
+export const FOLLOW_UP_CUES: string[] = [
+  "how many", "how much", "how long", "how often", "since when", "really", "what kind", "which one", "roughly",
+  "exactly", "more about that", "what about",
+];
