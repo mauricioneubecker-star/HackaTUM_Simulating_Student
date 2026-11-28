@@ -17,7 +17,12 @@ import { fakeEngineFactory } from "@vip/shared/testing";
 import { loadRepoCase } from "@vip/shared/testing/contract";
 import { createEncounter, lookupDiagnostic } from "../../src/index.js";
 
-const CASE = loadRepoCase("angina-stable-001");
+/** The angina case without its MRI entry, so "a method the case does not define" stays testable (the real cases define all four, #79). */
+const CASE = ((): ReturnType<typeof loadRepoCase> => {
+  const c = structuredClone(loadRepoCase("angina-stable-001"));
+  c.medical.diagnostics.imaging = (c.medical.diagnostics.imaging ?? []).filter((i) => i.modality !== "mri");
+  return c;
+})();
 
 /** In-memory TurnLogger with writeOrder; `all` keeps both kinds in write order. */
 class MemoryLogger implements TurnLogger {
