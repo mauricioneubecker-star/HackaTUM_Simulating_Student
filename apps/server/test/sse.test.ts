@@ -8,7 +8,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { FileCaseRepository } from "@vip/engine";
-import type { ApiError, CreateSessionResponse, MvpCaseFile, TextTurnEvent, TextTurnRequest } from "@vip/shared";
+import type { ApiError, CreateSessionResponse, MvpCaseFile, PatientEngineFactory, TextTurnEvent, TextTurnRequest, TurnPlan } from "@vip/shared";
+import { fakeEngineFactory } from "@vip/shared/testing";
 import { FIXTURE_TEXT_OPEN_TURN, FIXTURE_TEXT_STUDENT_TURN } from "@vip/shared/testing";
 import { buildServer } from "../src/server.js";
 import { REPO_ROOT, collapse, gatedFactory, parseSse, testDeps, type MemoryLogger } from "./helpers.js";
@@ -281,6 +282,67 @@ describe("diagnostic orders (#77)", () => {
     expect(doneOf(events)).toBeDefined();
     await waitFor(() => (log.lines.get(id)?.length ?? 0) === 1);
     expect(log.orders.get(id)?.map((o) => o.method)).toEqual(["ecg"]);
+  });
+});
+
+describe("diagnostic orders from speech (#135)", () => {
+  /**
+   * Fake engine whose student-turn replies carry `orders` on their plan, as a brain turn would.
+   * @param orders The plan's orders.
+   * @returns The factory.
+   */
+  const orderingFactory = (orders: NonNullable<TurnPlan["orders"]>): PatientEngineFactory => ({
+    create(opts) {
+      const engine = fakeEngineFactory.create(opts);
+      return {
+        sessionId: engine.sessionId,
+        caseId: engine.caseId,
+        personaId: engine.personaId,
+        profile: engine.profile,
+        open: (signal) => engine.open(signal),
+        respond: async (text, o) => {
+          const reply = await engine.respond(text, o);
+          return { ...reply, plan: { ...reply.plan, orders } };
+        },
+        commit: (id, spoken) => engine.commit(id, spoken),
+        snapshot: () => engine.snapshot(),
+      };
+    },
+  });
+  /**
+   * @param events Turn stream events.
+   * @returns The diagnostic results on the stream, in order.
+   */
+  const resultsOf = (events: TextTurnEvent[]) =>
+    events.flatMap((e) => (e.type === "state" && e.event.type === "diagnostic_result" ? [e.event.result] : []));
+
+  it("a text turn whose reply carries an order has diagnostic_result on its stream, before the reply text", async () => {
+    const { app: server, log } = await start({ engineFactory: orderingFactory([{ method: "xray", region: "chest" }, { method: "mri" }]) });
+    const id = await createText(server);
+    expect(resultsOf(await turnEvents(server, id, { kind: "open" }))).toEqual([]);
+    const events = await turnEvents(server, id, { kind: "student", text: "I'm going to order a chest X-ray." });
+    expect(resultsOf(events)).toEqual([expect.objectContaining({ method: "xray", region: "chest", available: true })]);
+    const at = events.findIndex((e) => e.type === "state" && e.event.type === "diagnostic_result");
+    expect(at).toBeLessThan(events.findIndex((e) => e.type === "patient_delta"));
+    expect(doneOf(events)).toBeDefined();
+    await waitFor(() => (log.lines.get(id)?.length ?? 0) === 2);
+    expect(log.orders.get(id)?.map((o) => [o.method, o.region, o.source])).toEqual([["xray", "chest", "speech"]]);
+    expect(log.lines.get(id)?.at(-1)?.events).toEqual(expect.arrayContaining(["order:xray:chest", "order_incomplete:mri"]));
+  });
+
+  it("ORDER_SPEECH=off: the same turn carries no diagnostic_result", async () => {
+    const before = process.env.ORDER_SPEECH;
+    process.env.ORDER_SPEECH = "off";
+    try {
+      const { app: server, log } = await start({ engineFactory: orderingFactory([{ method: "ecg" }]) });
+      const id = await createText(server);
+      await turnEvents(server, id, { kind: "open" });
+      expect(resultsOf(await turnEvents(server, id, { kind: "student", text: "Let's get an ECG." }))).toEqual([]);
+      expect(log.orders.get(id)).toBeUndefined();
+    } finally {
+      if (before === undefined) delete process.env.ORDER_SPEECH;
+      else process.env.ORDER_SPEECH = before;
+    }
   });
 });
 

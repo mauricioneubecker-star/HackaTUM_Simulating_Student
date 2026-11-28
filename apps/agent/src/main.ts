@@ -19,6 +19,7 @@ import {
   createUsageRecorder,
   defaultDeps,
   engineLabel,
+  orderSpeechFromEnv,
   pickSwitches,
   formatSpendLine,
   findRepoRoot,
@@ -113,6 +114,7 @@ export default defineAgent({
         debug: meta.debug,
         allowDebug: cfg.allowDebug,
         pipeline: pipeline.name,
+        orderDetection: orderSpeechFromEnv(process.env), // #135: ORDER_SPEECH=off = no orders from the student's words
         // #103: non-secret switches for the session start line (allowlist in pickSwitches)
         switches: pickSwitches(process.env, {
           VOICE_PIPELINE: pipeline.name,

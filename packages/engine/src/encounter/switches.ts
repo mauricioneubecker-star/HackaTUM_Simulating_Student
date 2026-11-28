@@ -13,6 +13,7 @@ export const SWITCH_ALLOWLIST: readonly string[] = [
   "BRAIN_MODEL",
   "BRAIN_TIMEOUT_MS",
   "BRAIN_EARLY_RESOLVE",
+  "ORDER_SPEECH",
   "ANALYZER_MODEL",
   "ANALYZER_TIMEOUT_MS",
   "REFLECTOR_MODEL",
@@ -53,4 +54,15 @@ export function pickSwitches(
     if (v !== undefined && v !== "") out[key] = v;
   }
   return out;
+}
+
+/**
+ * Reads `ORDER_SPEECH` (#135): the kill switch for diagnostic orders taken from the student's words. Server and agent
+ * pass the result as `EncounterOptions.orderDetection`.
+ * @param env Environment (usually process.env).
+ * @returns False for `0`, `false`, `off`, `no` (any case); true otherwise (default on).
+ */
+export function orderSpeechFromEnv(env: Record<string, string | undefined>): boolean {
+  const raw = env["ORDER_SPEECH"]?.trim().toLowerCase();
+  return !(raw === "0" || raw === "false" || raw === "off" || raw === "no");
 }

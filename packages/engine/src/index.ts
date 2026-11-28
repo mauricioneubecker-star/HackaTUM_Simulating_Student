@@ -24,6 +24,7 @@ export { createEncounter, buildTurnLogLine, buildCaseDebug, pickSwitches, SWITCH
 export { indicationFor, lookupDiagnostic } from "./diagnostics/lookup.js";
 // ── #133 (LM, D-LM4): image bank for X-ray / MRI results ──
 export { IMAGE_BANK, IMAGE_BANK_ID_RE, imageBankEntry, normalStudy, diagnosticImage, type ImageBankEntry } from "./diagnostics/imageBank.js";
+export { orderSpeechFromEnv } from "./encounter/index.js"; // #135: kill switch ORDER_SPEECH for orders from speech
 
 // ── T-CM3 (#2) ──
 export { personaDeps } from "./persona/deps.js";

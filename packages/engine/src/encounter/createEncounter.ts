@@ -5,7 +5,8 @@
  * Owns: VipStateEvent construction (incl. the student-safe `patient_body`, ./bodyPoints.ts), the debug-gating /
  * leak rule, per-turn latency assembly (S1.0b, ./latency.ts), TurnLogLine writing (./buildTurnLogLine.ts) and the
  * pending-commit rule; since §5 0.1.31 also diagnostic orders (`order()`, OD-10 #77: lookup, `diagnostic_result`,
- * OrderLogLine; never touches the engine). Agent, server and CLI only adapt it.
+ * OrderLogLine; never touches the engine). Since §5 0.1.37 (#135) `turn()` also places the orders the brain heard in
+ * the student's words (`reply.plan.orders`). Agent, server and CLI only adapt it.
  *
  * Edge cases (cold review 2026-11-28):
  *   - `late_commit` has no line of its own; it is attached to the next written line (lost if none follows).
@@ -31,6 +32,7 @@ import type {
   Ocean,
   OrderLogLine,
   PatientReply,
+  TurnPlan,
   ReplyResult,
   SessionEndLine,
   SessionSnapshot,
@@ -72,6 +74,8 @@ interface PendingReply {
   t0: number;
   brainStart: number;
   stream: StreamTimes;
+  /** Events of this turn made by the Encounter itself (#135: `order:*`, `order_incomplete:*`); go onto its log line. */
+  events: string[];
   commitStarted: boolean;
   /** Resolves when commit() starts for this reply. */
   started: Promise<void>;
@@ -253,7 +257,9 @@ class EncounterImpl implements Encounter {
       ...(opts.signal ? { signal: opts.signal } : {}),
       ...(opts.studentInterrupted !== undefined ? { studentInterrupted: opts.studentInterrupted } : {}),
     });
-    return this.start(reply, studentText, t0, brainStart, opts.signal);
+    // #135: before start(), so the results reach the transport ahead of the reply's first delta.
+    const orderEvents = this.placeSpokenOrders(reply.plan.orders);
+    return this.start(reply, studentText, t0, brainStart, opts.signal, orderEvents);
   }
 
   /**
@@ -303,8 +309,37 @@ class EncounterImpl implements Encounter {
   }
 
   /**
-   * Place one order, whoever asked for it. `order()` is the menu path; an order taken from the doctor's words (a
-   * later checkpoint of #132) calls this with "speech", so the public `order()` needs no extra parameter.
+   * Place the orders the brain heard in the student's words this turn (#135; `TurnPlan.orders`, already guarded).
+   * Labs / ECG and imaging with a region are placed like a menu order, logged with source "speech". Imaging without a
+   * region places nothing (the patient asks back, a later step). Never throws: a failed order becomes an event.
+   * @param orders The plan's orders, if any.
+   * @returns Events for this turn's log line: `order:<method>[:<region>]`, `order_incomplete:<method>`,
+   *   `order_failed:<method>`; empty when there is no order or `orderDetection` is false.
+   */
+  private placeSpokenOrders(orders: TurnPlan["orders"]): string[] {
+    const events: string[] = [];
+    if (!orders || this.opts.orderDetection === false) return events;
+    for (const o of orders) {
+      const imaging = o.method === "xray" || o.method === "mri";
+      if (imaging && !o.region) {
+        events.push(`order_incomplete:${o.method}`);
+        continue;
+      }
+      try {
+        const result = this.placeOrder(o.method, imaging ? o.region : undefined, "speech");
+        events.push(`order:${o.method}${result.region ? `:${result.region}` : ""}`);
+      } catch (err) {
+        // E.g. the session ended while the engine was answering: the student's turn must still get its reply.
+        console.error(`[encounter ${this.sessionId}] spoken order failed`, err);
+        events.push(`order_failed:${o.method}`);
+      }
+    }
+    return events;
+  }
+
+  /**
+   * Place one order, whoever asked for it. `order()` is the menu path; an order taken from the doctor's words
+   * (#135, {@link placeSpokenOrders}) calls this with "speech", so the public `order()` needs no extra parameter.
    * @param method What was ordered.
    * @param region X-ray / MRI: the region to image; dropped for labs / ecg.
    * @param source How the order was placed (logged only).
@@ -386,6 +421,7 @@ class EncounterImpl implements Encounter {
    * @param t0 Latency t0, epoch ms.
    * @param brainStart When the engine was called, epoch ms.
    * @param signal Turn signal.
+   * @param events Events of this turn made by the Encounter (#135), for its log line.
    * @returns The transport view of the reply.
    */
   private start(
@@ -394,6 +430,7 @@ class EncounterImpl implements Encounter {
     t0: number,
     brainStart: number,
     signal?: AbortSignal,
+    events: string[] = [],
   ): EncounterReply {
     const started = deferred();
     const settled = deferred();
@@ -404,6 +441,7 @@ class EncounterImpl implements Encounter {
       t0,
       brainStart,
       stream,
+      events,
       commitStarted: false,
       started: started.promise,
       markStarted: started.resolve,
@@ -477,6 +515,7 @@ class EncounterImpl implements Encounter {
       const result = await within(p.reply.done, doneWaitMs);
       const events = [
         ...this.carryEvents.splice(0),
+        ...p.events,
         ...(result?.events ?? []),
         ...(commit.events ?? []),
         ...(extra.events ?? []),

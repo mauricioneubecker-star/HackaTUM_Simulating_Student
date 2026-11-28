@@ -1,0 +1,115 @@
+{
+  "caseId": "pneumonia-cap-001",
+  "review": "unreviewed",
+  "lines": [
+    {
+      "id": "pneu-ord-01",
+      "text": "Let's get an ECG.",
+      "kind": "order",
+      "topics": [],
+      "acts": [],
+      "mayTrigger": [],
+      "orders": [
+        {
+          "method": "ecg"
+        }
+      ]
+    },
+    {
+      "id": "pneu-ord-02",
+      "text": "I'm going to order a chest X-ray.",
+      "kind": "order",
+      "topics": [],
+      "acts": [],
+      "mayTrigger": [],
+      "orders": [
+        {
+          "method": "xray",
+          "region": "chest"
+        }
+      ]
+    },
+    {
+      "id": "pneu-ord-03",
+      "text": "I would like to order some bloods.",
+      "kind": "order",
+      "topics": [],
+      "acts": [],
+      "mayTrigger": [],
+      "orders": [
+        {
+          "method": "labs"
+        }
+      ]
+    },
+    {
+      "id": "pneu-ord-04",
+      "text": "Can we do an MRI of your knee?",
+      "kind": "order",
+      "topics": [],
+      "acts": [],
+      "mayTrigger": [],
+      "orders": [
+        {
+          "method": "mri",
+          "region": "knee"
+        }
+      ]
+    },
+    {
+      "id": "pneu-ord-05",
+      "text": "Let's get an X-ray.",
+      "kind": "order",
+      "topics": [],
+      "acts": [],
+      "mayTrigger": [],
+      "orders": [
+        {
+          "method": "xray"
+        }
+      ]
+    },
+    {
+      "id": "pneu-ord-06",
+      "text": "I'll arrange some blood tests and an ECG.",
+      "kind": "order",
+      "topics": [],
+      "acts": [],
+      "mayTrigger": [],
+      "orders": [
+        {
+          "method": "labs",
+          "evidence": "arrange some blood tests"
+        },
+        {
+          "method": "ecg",
+          "evidence": "an ECG"
+        }
+      ]
+    },
+    {
+      "id": "pneu-ord-07",
+      "text": "Have you ever had a chest X-ray?",
+      "kind": "order_negative",
+      "topics": [
+        "past_history"
+      ],
+      "acts": [
+        "closed_question"
+      ],
+      "mayTrigger": []
+    },
+    {
+      "id": "pneu-ord-08",
+      "text": "Did they do an ECG last time?",
+      "kind": "order_negative",
+      "topics": [
+        "past_history"
+      ],
+      "acts": [
+        "closed_question"
+      ],
+      "mayTrigger": []
+    }
+  ]
+}

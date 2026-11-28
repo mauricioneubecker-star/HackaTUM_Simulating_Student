@@ -13,6 +13,7 @@ One labelled set, three uses (research 13, recommendation R3):
 ## Files
 
 - `<caseId>.lines.json`: `{ caseId, review, lines[] }`. `angina-stable-001` 65, `pneumonia-cap-001` 47, `t2dm-newonset-001` 46 lines.
+- `<caseId>.orders.json` (#135): `{ caseId, review, lines[] }`, 8 hand-written lines per case for diagnostic orders from speech: positives carry `orders: [{ method, region?, evidence? }]` (`evidence` defaults to the whole line; "Let's get an X-ray." has no region on purpose), negatives are history questions about past tests (`past_history`, no `orders`). Same line fields as below, `mayTrigger` always `[]`. Not written by `generate.mjs`; the replay brain (`packages/engine/src/llm/replay.ts`) merges them with the `.lines.json` set, and `packages/engine/test/brain/orders.replay.test.ts` validates and replays them. The `.lines.json` counts above do not include them.
 - `generate.mjs`: **source of the lines** (a table). It derives `mayTrigger` and the default `mustNotRelease` from the case files, so rerun it (`node cases/student-lines/generate.mjs`) after editing a line or a case; do not hand-edit the JSON.
 - `packages/shared/test/studentLines.test.ts`: validation (zod schema, ids, vocabulary, untruth and leak-probe coverage).
 

@@ -2,11 +2,13 @@
  * ReplayLlmClient (D-CM21): free, deterministic stand-in for the live LLM at the LlmClient seam.
  * Actor requests are answered from the phrase bank `cases/phrases/*.phrases.json` by semantic key
  * (persona, fact id + stage, ICE id, deflection, end); brain requests from the labelled student lines
- * `cases/student-lines/*.lines.json`. No network.
+ * `cases/student-lines/*.lines.json`, plus (#135) the labelled order lines `cases/student-lines/*.orders.json`,
+ * whose lines may carry `orders`. No network.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
+import { DIAGNOSTIC_METHODS, IMAGING_REGIONS } from "@vip/shared";
 import type {
   BrainDecision, BrainInput, FactStage, LlmClient, LlmRequest, LlmRequestMeta, LlmStreamItem, SpeakerContext,
 } from "@vip/shared";
@@ -34,6 +36,10 @@ const LineSchema = z.object({
   topics: z.array(z.string()),
   acts: z.array(z.string()),
   mayTrigger: z.array(z.string()),
+  /** #135: diagnostic orders this line places (`*.orders.json`); `evidence` defaults to the whole utterance. */
+  orders: z
+    .array(z.object({ method: z.enum(DIAGNOSTIC_METHODS), region: z.enum(IMAGING_REGIONS).optional(), evidence: z.string().optional() }))
+    .optional(),
 });
 const LinesFileSchema = z.object({ caseId: z.string(), lines: z.array(LineSchema) });
 
@@ -136,6 +142,12 @@ export function createReplayLlmClient(opts: ReplayLlmOptions): LlmClient {
   for (const f of loadAll(join(opts.casesDir, "student-lines"), ".lines.json", LinesFileSchema)) {
     lineIndex.set(f.caseId, new Map(f.lines.map((l) => [normalizeUtterance(l.text), l])));
   }
+  // #135: the order lines are a second source per case, merged into the same index (the `.lines.json` sets stay as they are).
+  for (const f of loadAll(join(opts.casesDir, "student-lines"), ".orders.json", LinesFileSchema)) {
+    const index = lineIndex.get(f.caseId) ?? new Map<string, Line>();
+    for (const l of f.lines) index.set(normalizeUtterance(l.text), l);
+    lineIndex.set(f.caseId, index);
+  }
   const seed = opts.seed ?? 1;
 
   /**
@@ -207,6 +219,9 @@ export function createReplayLlmClient(opts: ReplayLlmOptions): LlmClient {
       releases,
       iceReleases: line.mayTrigger.filter((x): x is `I-${string}` => x.startsWith("I-")),
       deflections: [],
+      ...(line.orders?.length
+        ? { orders: line.orders.map((o) => ({ method: o.method, ...(o.region ? { region: o.region } : {}), evidence: o.evidence ?? input.utterance })) }
+        : {}),
       ...(line.acts.includes("closing") ? { end: true } : {}),
       reason: `replay:${line.id}`,
     };

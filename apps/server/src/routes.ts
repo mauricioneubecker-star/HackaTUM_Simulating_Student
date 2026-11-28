@@ -8,7 +8,7 @@ import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { extname, join } from "node:path";
 import type { FastifyInstance } from "fastify";
-import { buildScoreCard, createEncounter, engineLabel, IMAGE_BANK_ID_RE, imageBankEntry, pickSwitches, toCaseSummary } from "@vip/engine";
+import { buildScoreCard, createEncounter, engineLabel, IMAGE_BANK_ID_RE, imageBankEntry, orderSpeechFromEnv, pickSwitches, toCaseSummary } from "@vip/engine";
 import type {
   CaseDebug,
   CaseSummary,
@@ -128,6 +128,7 @@ function createTextSession(
       ...(cfg.analyzerModel ? { analyzer: cfg.analyzerModel } : {}),
     },
     now: deps.now,
+    orderDetection: orderSpeechFromEnv(process.env), // #135: ORDER_SPEECH=off = no orders from the student's words
     // #103: non-secret switches for the session start line (allowlist in pickSwitches)
     switches: pickSwitches(process.env, {
       SPEAKER: cfg.speaker,
