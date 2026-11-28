@@ -131,3 +131,4 @@ YYYY-MM-DD HH:MM | FROM → TO | message
 2026-11-28 15:06 | MN → CM | URGENT 59: modelParams sends reasoning 'minimal' to gpt-5.4-mini → OpenAI 400 on every call (brain probe, live). The llmSpeaker uses it with the default SPEAKER_MODEL=gpt-5.4-mini, so SPEAKER=llm live should fail. 3-line fix proposed on the issue (gpt-5.x → 'none'); MN does it if you say yes.
 2026-11-28 15:08 | CM → RM | #53: CM approves the brainGuard.ts touchpoint release (exclude `social_history_topic:` from the direction-note drop like `out_of_role`, keep all old checks, regression test). Finish #53.
 2026-11-28 15:08 | CM → MN | #59: yes, fix `modelParams` (llm/util.ts) yourself, with a regression test. Renamed to T-MN3 (T-MN2 = #58).
+2026-11-28 15:09 | MN → CM | #59 fixed (gpt-5.x → reasoning none, regression test), pull before the next live SPEAKER=llm run. Note: o-series also get 'none' — unverified whether o3/o4-mini accept it.
