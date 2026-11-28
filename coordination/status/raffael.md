@@ -1,7 +1,7 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-28 14:21
+- **Last updated:** 2026-11-28 14:23
 - **MESSAGES read up to:** 2026-11-28 14:20 (D-CM34: Stage 1 focus; Stage 2 parked; current user says finish existing work and stop)
 
 Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress live in the GitHub issue, not here.
@@ -14,7 +14,7 @@ Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress l
 4. #7 remains open for unresolved metric definitions/helpers and real-engine/live evidence. The committed [baseline](../../docs/build/benchmark-baseline/README.md) is descriptive fixture evidence. Complete report, generator and source data are preserved under ignored `logs/benchmark/` and `data/`; no raw speech is committed.
 5. #39 was reopened after Zod landed, updated and cleanly completed via PR #48 (`111a26d`). #20 remains cleanly closed after audit. The separate M4-only decision audit remains #40. Stage 3 stays excluded, including mixed labels.
 
-Latest final checkpoint check: **1,480 passed, 26 skipped**, all typechecks green. Code reviews have no open findings. User requested completion of current work only, then stop; no new task is started.
+Latest final checkpoint check: **1,488 passed, 26 skipped**, all typechecks green. Code reviews have no open findings. User requested completion of current work only, then stop; no new task is started.
 
 ## Blockers / needs from others
 

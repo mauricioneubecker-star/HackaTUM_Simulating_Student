@@ -72,7 +72,7 @@
         "lay": "Okay... it's more like a bottle most evenings.",
         "reveal": "specific_question",
         "triggers": ["specific_question:alcohol"],
-        "untruth": { "kind": "lie", "stated": "Just a glass at the weekend.", "caughtWhen": ["follow_up:alcohol", "rapport>=0.7"], "onCaught": "embarrassed admission" },
+        "untruth": { "kind": "lie", "stated": "Just a glass at the weekend.", "caughtWhen": ["follow_up:alcohol", "rapport>=0.7"], "onCaught": "embarrassed admission", "maintainStance": "Gets short and changes the subject back to the chest", "doNotAdd": ["what he drinks", "how many glasses", "how often"] },
         "keywords": ["drink", "alcohol", "wine", "beer"]
       },
       {
@@ -195,7 +195,7 @@
         "F-smoking": { "lay": "I smoke, I know, I know. About twenty a day, for thirty years.", "reveal": "specific_question" },
         "F-alcohol": {
           "lay": "Well, if I'm honest, it's most of a bottle of wine most evenings. Since my husband died.",
-          "untruth": { "kind": "lie", "stated": "Oh, hardly anything, a glass now and then.", "caughtWhen": ["follow_up:alcohol", "empathy_statement"], "onCaught": "tearful admission" }
+          "untruth": { "kind": "lie", "stated": "Oh, hardly anything, a glass now and then.", "caughtWhen": ["follow_up:alcohol", "empathy_statement"], "onCaught": "tearful admission", "maintainStance": "Gets flustered and talks about her worries instead", "doNotAdd": ["what she drinks", "how much", "since when"] }
         },
         "F-family": { "lay": "My father had a heart attack at sixty. That's why I'm so scared." },
         "F-work": { "lay": "I'm a secretary at a primary school, mostly at my desk." }

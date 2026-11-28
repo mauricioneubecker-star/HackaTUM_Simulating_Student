@@ -69,7 +69,7 @@
         "lay": "Honestly? A lot of cola. A big bottle a day, maybe more. And whatever's quick at work.",
         "reveal": "specific_question",
         "triggers": ["specific_question:diet"],
-        "untruth": { "kind": "lie", "stated": "I eat pretty healthy, normal food.", "caughtWhen": ["follow_up:diet", "rapport>=0.7"], "onCaught": "defensive, then admits" },
+        "untruth": { "kind": "lie", "stated": "I eat pretty healthy, normal food.", "caughtWhen": ["follow_up:diet", "rapport>=0.7"], "onCaught": "defensive, then admits", "maintainStance": "Impatient: says it is fine and asks what this has to do with anything", "doNotAdd": ["exact foods", "sweets or soft drinks", "portion sizes"] },
         "keywords": ["eat", "food", "diet", "sugar", "cola"]
       },
       {
@@ -198,7 +198,7 @@
       "factOverrides": {
         "F-family": { "lay": "My mother had diabetes. They found it far too late.", "reveal": "rapport", "triggers": ["specific_question:family_history", "rapport>=0.5"] },
         "F-work": { "lay": "I manage a restaurant. Long days." },
-        "F-diet": { "untruth": { "kind": "lie", "stated": "I eat normally. Why does that matter?", "caughtWhen": ["follow_up:diet", "empathy_statement"], "onCaught": "reluctant admission" } }
+        "F-diet": { "untruth": { "kind": "lie", "stated": "I eat normally. Why does that matter?", "caughtWhen": ["follow_up:diet", "empathy_statement"], "onCaught": "reluctant admission", "maintainStance": "Distrustful: asks why that matters and gives nothing more", "doNotAdd": ["exact foods", "sweets or soft drinks", "portion sizes"] } }
       },
       "endTriggers": [{ "if": "closing", "exitLine": "Hm. Okay. At least you listened." }]
     }
