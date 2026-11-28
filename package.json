@@ -23,6 +23,7 @@
     "latency:brain": "tsx scripts/latency-probe/brain.ts",
     "usage": "tsx scripts/usage.ts",
     "repetition": "tsx scripts/repetition.ts",
+    "slowbrain-metrics": "tsx scripts/slowbrain-metrics.ts",
     "test:watch": "vitest",
     "test:live": "VIP_LIVE=1 vitest run",
     "check": "npm run typecheck && npm test && npm run leakcheck -w @vip/web"
