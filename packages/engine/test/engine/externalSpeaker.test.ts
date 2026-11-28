@@ -59,8 +59,16 @@ describe("external speaker", () => {
     const seen: SpeakerContext[] = [];
     const { e } = await opened({ renderSpeakerPrompt: (ctx) => (seen.push(ctx), "PROMPT") });
     const r = await e.respond("Do you smoke?");
-    expect(r.speakerPrompt).toBe("PROMPT");
+    expect(r.speakerPrompt).toMatch(/^PROMPT\n\nHow you sound this turn: /); // + #75 step 6 delivery line
     expect(seen.at(-1)!.factsNow).toEqual([{ id: "F-smoking", say: "Now and then.", stage: "vague" }]);
+  });
+
+  it("#75 step 6: the speakerPrompt carries the VoiceStyler's affect + delivery wording of this turn", async () => {
+    const { e } = await opened({
+      voiceStyler: { instructions: (_v, a) => `DELIVERY-${a.label}`, speed: () => 1 },
+    });
+    const r = await e.respond("Do you smoke?");
+    expect(r.speakerPrompt).toMatch(/How you sound this turn: DELIVERY-\w+$/);
   });
 
   it("the stand-in renderer dumps only context wording", () => {

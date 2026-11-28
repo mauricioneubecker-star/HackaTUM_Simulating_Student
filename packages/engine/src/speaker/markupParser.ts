@@ -14,6 +14,9 @@ export interface MarkupParserWithWarnings extends MarkupParser {
 // "No" is not in the list (review #2): "No. Not that I've noticed." is two sentences.
 const ABBREVIATION = /(?:^|[\s(])(?:Dr|Mr|Mrs|Ms|Prof|St|Mt|Jr|Sr|vs|etc|approx)\.\s*$/;
 
+/** A span that is only a short fragment ending in an ellipsis ("I... ", "Well… "), which continues in the next span. */
+const ELLIPSIS_FRAGMENT = /^\s*(?:\S+\s+){0,2}\S*(?:\.{3}|…)\s*$/;
+
 /** A fact or ICE id anywhere inside a `{...}` markup token. */
 const REF_ID = /[FI]-[A-Za-z0-9_-]+/g;
 
@@ -131,7 +134,7 @@ export function createMarkupParser(allowedTags: EmotionTag[]): MarkupParserWithW
 }
 
 /**
- * Sentence spans of clean text: `Intl.Segmenter` sentences, merged after an abbreviation ("Dr. Smith"). Each span
+ * Sentence spans of clean text: `Intl.Segmenter` sentences, merged after an abbreviation ("Dr. Smith") or a short ellipsis fragment ("Well... Then"). Each span
  * includes its trailing whitespace. Shared by the parser and the canary cut (speaker/canary.ts), so both split alike.
  * @param clean Clean text.
  * @returns Spans in order, covering the whole text.
@@ -142,7 +145,9 @@ export function sentenceSpans(clean: string): { start: number; end: number }[] {
   for (const s of seg.segment(clean)) {
     const end = s.index + s.segment.length;
     const prev = spans[spans.length - 1];
-    if (prev && ABBREVIATION.test(clean.slice(prev.start, prev.end))) prev.end = end;
+    const before = prev ? clean.slice(prev.start, prev.end) : "";
+    // #75: "Well... It started." / "I… I don't know." is one utterance with a pause, not a lone-fragment sentence.
+    if (prev && (ABBREVIATION.test(before) || ELLIPSIS_FRAGMENT.test(before))) prev.end = end;
     else spans.push({ start: s.index, end });
   }
   return spans;
