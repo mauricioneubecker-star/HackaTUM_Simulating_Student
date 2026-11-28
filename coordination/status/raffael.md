@@ -1,23 +1,23 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-28 12:59
-- **MESSAGES read up to:** 2026-11-28 12:59 (including D-CM27 and CM's #29/#32 release)
+- **Last updated:** 2026-11-28 13:12
+- **MESSAGES read up to:** 2026-11-28 13:12 (including CM core handover at13:08)
 
 Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress live in the GitHub issue, not here.
 
 ## Next steps
 
-1. #39: current decision-status reconciliation reviewed; M4-only recheck split into #40 (blocked by M4). D-RM1 records this session's Stage-1/2 delegation; Stage-3 issues remain excluded, including mixed-label #26.
-2. #29: six case anchors, optional context fields, both prompt tails and regression tests reviewed/green. Contract §5 patch will land with the code; MN still owns preserving/mapping anchors in the real builder and future schema. The full issue stays open.
-3. #32: free endpointing-floor checkpoint reviewed/green, merged via PR #41. Actual pause/mhm/STT probes remain pending separate per-run approval, so #32 stays open.
-4. #7: claimed benchmark checkpoint 1, dedicated agent prepares pinned PriMock57 transcript-only download/normalization in its own worktree; metrics will reuse CM's #6 helpers.
+1. #39 completed via PR #43; M4-only audit remains blocked in #40. Stage3 remains excluded, including mixed labels.
+2. #29 data/renderer checkpoint merged via PR #42, CONTRACTS §5 0.1.15. CM's core-handover streams C/D now own optional MVP/schema preservation and context mapping; real-engine replay remains pending.
+3. #32 free endpointing-floor checkpoint merged via PR #41; live pause/mhm/wait/typed/STT probes remain pending a separate bounded per-run approval.
+4. #7 checkpoint1 merged via PR #44: 57 pinned PriMock57 consultations normalize locally. Checkpoints2/3 (shared-helper metrics, strict VIP input, JSON/Markdown report) are active in a separate worktree. Initial VIP inputs are explicitly fake/template: 8 sessions, 108 turns.
 
 ## Blockers / needs from others
 
-- CM released #29 prompt/runtime and #32 mapper/test/env edits on their issues; boundaries observed.
-- MN: #29 context propagation uses `persona.personality.rules.examplePhrases` and top-level `persona.innerMonologue`; confirm who wires it (#1).
-- #32 live pause/backchannel/STT results remain unmeasured; no paid-run authorization in this session.
+- #29: CM now continues #1 after MN's session limit (handover on #1); streams C/D preserve/map the optional anchors. Do not resume core edits without that handover.
+- #32: no paid-run authorization in this session; actual voice results remain unmeasured. CM may supply reusable P1 evidence.
+- #7: requested an occurrence-count jargon helper from CM; existing distinct-hit helper is reused with explicit labels meanwhile. Real-engine, live-model and Fareez comparisons are not yet evidence.
 
 ## Notes for teammates
 
