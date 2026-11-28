@@ -9,11 +9,11 @@
  * Docs: https://docs.livekit.io/agents/models/avatar/plugins/anam/ · https://anam.ai/docs/integrations/livekit/configuration
  */
 import * as anam from "@livekit/agents-plugin-anam";
-import { voice } from "@livekit/agents";
+import { getJobContext, voice } from "@livekit/agents";
 import { RoomEvent, TrackPublishOptions, TrackSource, type RemoteParticipant, type Room } from "@livekit/rtc-node";
 import { RoomServiceClient } from "livekit-server-sdk";
 import { ANAM_AVATARS } from "./anamAvatars.js";
-import { FailoverAudioOutput } from "./failoverAudio.js";
+import { AVATAR_AUDIO_SAMPLE_RATE, FailoverAudioOutput } from "./failoverAudio.js";
 
 /** Avatar model when `ANAM_AVATAR_MODEL` is unset: Cara 4, the model Director Notes need (Anam's recommendation). */
 export const DEFAULT_ANAM_AVATAR_MODEL = "cara-4.1-express";
@@ -149,11 +149,13 @@ const defaultDeps: StartAvatarDeps = {
   createFallbackAudio: async (room) => {
     // What RoomIO publishes without an avatar (DEFAULT_ROOM_OUTPUT_OPTIONS of @livekit/agents 1.11.0).
     const out = new voice.ParticipantAudioOutput(room, {
-      sampleRate: 24_000,
+      sampleRate: AVATAR_AUDIO_SAMPLE_RATE,
       numChannels: 1,
       trackPublishOptions: new TrackPublishOptions({ source: TrackSource.SOURCE_MICROPHONE }),
       queueSizeMs: 200,
     });
+    // RoomIO closes only its own output: release this track's AudioSource at job shutdown.
+    getJobContext(false)?.addShutdownCallback(() => out.close());
     await out.start(new AbortController().signal);
     return out;
   },

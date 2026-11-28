@@ -11,21 +11,32 @@
  * from its first `captureFrame` to `flush()`, and the sink reports one playback-finished per segment. Playback events
  * of the current target are re-emitted. At the switch, segments already flushed to the avatar but not reported
  * finished are settled as interrupted (their RPC partner is gone); a segment still being captured continues on the
- * fallback, which then reports its end (so the rest of the sentence is heard on the room track).
+ * fallback, which then reports its end (so the rest of the sentence is heard on the room track). While the room
+ * track is being published, frames wait instead of going to the departed avatar; the switch has a deadline.
  */
 import { voice } from "@livekit/agents";
 import type { AudioFrame } from "@livekit/rtc-node";
 
 type Output = voice.AudioOutput;
 
+/** Sample rate of both targets. The Anam plugin's DataStream output declares none, so the agent would not resample. */
+export const AVATAR_AUDIO_SAMPLE_RATE = 24_000;
+/** Deadline for publishing the room track (ParticipantAudioOutput.start waits for the web to subscribe) (ms). */
+export const FALLBACK_START_TIMEOUT_MS = 5_000;
+
 /** One audio output that can switch, once, from a primary (avatar) target to a fallback (room track) target. */
 export class FailoverAudioOutput extends voice.AudioOutput {
   #target: Output;
   readonly #primary: Output;
   readonly #makeFallback: () => Promise<Output>;
-  #switching = false;
-  #markSwitched: () => void = () => undefined;
-  readonly #switchedSignal: Promise<void>;
+  readonly #timeoutMs: number;
+  #phase: "primary" | "switching" | "fallback" | "failed" = "primary";
+  #markSwitchStarted: () => void = () => undefined;
+  readonly #switchStarted: Promise<void>;
+  #markSwitchDone: () => void = () => undefined;
+  readonly #switchDone: Promise<void>;
+  /** Bumped by clearBuffer: a frame that waited through the switch is dropped if an interruption came meanwhile. */
+  #clearGen = 0;
   /** A segment is being captured (first frame seen, not flushed yet). */
   #open = false;
   /** playback-started was re-emitted for the segment being captured. */
@@ -38,19 +49,22 @@ export class FailoverAudioOutput extends voice.AudioOutput {
   /**
    * @param primary The avatar's audio output (the Anam plugin's `DataStreamAudioOutput`).
    * @param makeFallback Creates and starts the fallback output (publishes the room audio track).
+   * @param timeoutMs Deadline for `makeFallback` (default `FALLBACK_START_TIMEOUT_MS`).
    */
-  constructor(primary: Output, makeFallback: () => Promise<Output>) {
-    super(primary.sampleRate, undefined, { pause: false });
+  constructor(primary: Output, makeFallback: () => Promise<Output>, timeoutMs = FALLBACK_START_TIMEOUT_MS) {
+    super(primary.sampleRate ?? AVATAR_AUDIO_SAMPLE_RATE, undefined, { pause: false });
     this.#target = primary;
     this.#primary = primary;
     this.#makeFallback = makeFallback;
-    this.#switchedSignal = new Promise((resolve) => (this.#markSwitched = resolve));
+    this.#timeoutMs = timeoutMs;
+    this.#switchStarted = new Promise((resolve) => (this.#markSwitchStarted = resolve));
+    this.#switchDone = new Promise((resolve) => (this.#markSwitchDone = resolve));
     this.#follow(primary);
   }
 
   /** True once `failover()` has switched to the fallback target. */
   get switched(): boolean {
-    return this.#target !== this.#primary;
+    return this.#phase === "fallback";
   }
 
   /**
@@ -82,14 +96,19 @@ export class FailoverAudioOutput extends voice.AudioOutput {
   override async captureFrame(frame: AudioFrame): Promise<void> {
     await super.captureFrame(frame);
     this.#open = true;
-    const t = this.#target;
-    // A write to the departed avatar may never resolve: stop waiting for it once the fallback is live (frame dropped).
-    if (t === this.#primary) {
-      await Promise.race([t.captureFrame(frame), this.#switchedSignal]);
+    if (this.#phase === "primary") {
+      // A write to the departed avatar may never resolve: stop waiting for it once the switch starts (frame lost).
+      await Promise.race([this.#primary.captureFrame(frame), this.#switchStarted]);
       return;
     }
+    if (this.#phase === "switching") {
+      const gen = this.#clearGen;
+      await this.#switchDone; // the frame waits for the room track instead of going to the departed avatar
+      if (gen !== this.#clearGen) return;
+    }
+    if (this.#phase !== "fallback") return; // switch failed: the session is being ended
     if (this.#carry === "pending") this.#carry = "on_fallback";
-    await t.captureFrame(frame);
+    await this.#target.captureFrame(frame);
   }
 
   /**
@@ -103,6 +122,14 @@ export class FailoverAudioOutput extends voice.AudioOutput {
     this.#carry = "none";
   }
 
+  /**
+   * Report `n` pending segments finished as interrupted (no sink will).
+   * @param n How many.
+   */
+  #settle(n: number): void {
+    for (let i = 0; i < n; i++) this.onPlaybackFinished({ playbackPosition: 0, interrupted: true });
+  }
+
   override flush(): void {
     super.flush();
     this.#open = false;
@@ -113,8 +140,20 @@ export class FailoverAudioOutput extends voice.AudioOutput {
   }
 
   override clearBuffer(): void {
+    this.#clearGen++;
     this.#target.clearBuffer();
     this.#settleEmptyCarry();
+  }
+
+  override async waitForPlayout(): Promise<voice.PlaybackFinishedEvent> {
+    if (this.#phase === "failed") this.#settle(this.pendingPlayoutSegments);
+    if (this.#phase === "fallback") {
+      this.#settleEmptyCarry();
+      // Like SyncedAudioOutput: a segment the room track dropped uncounted (clearBuffer before its first frame)
+      // would otherwise never finish.
+      this.#settle(this.pendingPlayoutSegments - this.#target.pendingPlayoutSegments);
+    }
+    return super.waitForPlayout();
   }
 
   override onAttached(): void {
@@ -129,21 +168,54 @@ export class FailoverAudioOutput extends voice.AudioOutput {
    * Switch to the fallback target, once (later calls resolve at once). Segments the avatar never reported finished
    * are settled as interrupted, except the one still being captured, which the fallback finishes.
    * @returns Resolves when the fallback target is live.
-   * @throws If the fallback cannot be created (the caller ends the session then).
+   * @throws If the fallback cannot be created in time (the caller ends the session then).
    */
   async failover(): Promise<void> {
-    if (this.#switching) return;
-    this.#switching = true;
+    if (this.#phase !== "primary") return;
+    this.#phase = "switching";
+    this.#markSwitchStarted();
     const old = this.#target;
-    const fallback = await this.#makeFallback();
+    let fallback: Output;
+    try {
+      fallback = await withDeadline(this.#makeFallback(), this.#timeoutMs);
+    } catch (e) {
+      this.#phase = "failed";
+      this.#markSwitchDone();
+      this.#settle(this.pendingPlayoutSegments);
+      throw e;
+    }
     this.#follow(fallback);
     this.#target = fallback;
-    this.#markSwitched();
     this.#swallowFallbackStart = this.#open && this.#openStarted;
     this.#carry = this.#open ? "pending" : "none";
-    const settle = this.pendingPlayoutSegments - (this.#open ? 1 : 0);
-    for (let i = 0; i < settle; i++) this.onPlaybackFinished({ playbackPosition: 0, interrupted: true });
+    this.#settle(this.pendingPlayoutSegments - (this.#open ? 1 : 0));
+    this.#phase = "fallback";
+    this.#markSwitchDone();
     old.onDetached();
     fallback.onAttached();
   }
+}
+
+/**
+ * Resolve with `p` unless `ms` pass first; a result that arrives late is closed (an unused room track).
+ * @param p The fallback being created.
+ * @param ms Deadline.
+ * @returns The fallback.
+ */
+function withDeadline(p: Promise<Output>, ms: number): Promise<Output> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let late = false;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      late = true;
+      reject(new Error(`room audio track not live within ${ms} ms`));
+    }, ms);
+  });
+  p.then(
+    (out) => {
+      if (late) void (out as { close?: () => Promise<void> }).close?.().catch(() => undefined);
+    },
+    () => undefined,
+  );
+  return Promise.race([p, deadline]).finally(() => clearTimeout(timer));
 }
