@@ -11,7 +11,7 @@ import type { Room } from "livekit-client";
 import type { PersonaId, SessionMode, TextTurnRequest, VipStateEvent, VoicePipeline } from "@vip/shared";
 import { ApiRequestError, type ApiClient } from "../api/client.js";
 import { createLazyTransport } from "../voice/lazyTransport.js";
-import type { VoiceTransport, VoiceTransportEvent, VoiceTransportFactory } from "../voice/transport.js";
+import type { AvatarVideo, VoiceTransport, VoiceTransportEvent, VoiceTransportFactory } from "../voice/transport.js";
 import { loadDebugPref, saveDebugPref } from "./prefs.js";
 import { canSend, createInitialState, effectiveDebug, sessionReducer, type Action, type State } from "./session.js";
 
@@ -42,6 +42,8 @@ export interface SessionController {
   retry(): void;
   /** The LiveKit room of the current voice transport, for audio playback; undefined otherwise. */
   voiceRoom: Room | undefined;
+  /** The live avatar's video of the current voice session (#93); undefined without avatar (SVG face). */
+  avatarVideo: AvatarVideo | undefined;
 }
 
 export interface SessionControllerOptions {
@@ -160,6 +162,7 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
   const [state, dispatch] = useReducer(sessionReducer, undefined, () => createInitialState(loadDebugPref()));
   const [loadRequest, setLoadRequest] = useState(0);
   const [voiceRoom, setVoiceRoom] = useState<Room | undefined>(undefined);
+  const [avatarVideo, setAvatarVideo] = useState<AvatarVideo | undefined>(undefined);
   const stateRef = useRef(state);
   /** Bumped by start / end / newSession: results of an older encounter are dropped. */
   const epochRef = useRef(0);
@@ -202,6 +205,7 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
     run.endWaiter?.();
     run.unsubscribe();
     run.abort.abort();
+    setAvatarVideo(undefined);
     return run.transport
       .disconnect()
       .catch((error: unknown) => console.warn("[vip] leaving the voice room failed", error))
@@ -343,6 +347,10 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
           if (event.type === "error" && !event.recoverable) void releaseVoice();
           return;
         }
+        case "avatar_video":
+          // #93: not session state; PatientView renders it (SVG face when null).
+          setAvatarVideo(e.video ?? undefined);
+          return;
         case "agent_state":
           dispatch({ type: "voice_event", event: e, at });
           // The exit line after an end trigger is done.
@@ -583,5 +591,6 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
     switchToText,
     retry,
     voiceRoom,
+    avatarVideo,
   };
 }

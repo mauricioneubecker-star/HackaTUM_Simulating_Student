@@ -1,5 +1,6 @@
 /** Cascade pipeline (B): STT, engine (via Encounter), per-reply TTS. */
 import { voice } from "@livekit/agents";
+import { planAvatar, startAvatar } from "../../avatar/anam.js";
 import { placeholderLlm } from "../../providers/index.js";
 import { sttJunkFilterEnabled } from "../../sttJunkFilter.js";
 import { makeTurnDetector, timingToTurnHandling } from "../../turnHandling.js";
@@ -92,6 +93,8 @@ export const cascadePipeline: VoicePipelineImpl = {
       turnHandling: { ...timingToTurnHandling(profile.timing, env), turnDetection: makeTurnDetector(env) },
     });
     wireSessionEvents(session, agent, ctx);
+    // #93: optional live avatar (AVATAR=anam); must start before session.start. No-op with the default AVATAR=none.
+    await startAvatar(session, ctx.job.room, planAvatar(env, ctx.meta.personaId));
     await session.start({
       agent,
       room: ctx.job.room,

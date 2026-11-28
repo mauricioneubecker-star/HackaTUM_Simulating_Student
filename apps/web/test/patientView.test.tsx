@@ -1,7 +1,7 @@
 // @vitest-environment jsdom-web
 /** PatientView (src/components/PatientView.tsx): the only component that renders the patient. */
 import { cleanup, render } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { PatientView } from "../src/components/PatientView.js";
 import { NEUTRAL_FACE, faceParams, facePaths } from "../src/face/faceParams.js";
 
@@ -11,6 +11,33 @@ describe("PatientView", () => {
   it("renders the face without an avatar track", () => {
     const { container } = render(<PatientView emotion={null} speaking={false} />);
     expect(container.querySelector("svg")).toBeTruthy();
+  });
+
+  it("#93: shows the avatar video instead of the face, attached once and detached on unmount", () => {
+    const video = { attach: vi.fn(), detach: vi.fn() };
+    const { container, unmount } = render(
+      <PatientView emotion={{ label: "sad", intensity: 0.5 }} speaking avatarVideo={video} />,
+    );
+    const el = container.querySelector("video");
+    expect(container.querySelector("svg")).toBeNull();
+    expect(el?.className).toBe("patient-view__avatar");
+    expect(el?.muted).toBe(true); // audio plays through RoomAudioRenderer
+    expect(el?.style.transform).toBe(""); // never mirrored or rotated inline
+    expect(video.attach).toHaveBeenCalledExactlyOnceWith(el);
+    const root = container.querySelector("[data-avatar]");
+    expect(root?.getAttribute("data-emotion")).toBe("sad");
+    expect(root?.getAttribute("data-speaking")).toBe("true");
+    unmount();
+    expect(video.detach).toHaveBeenCalledExactlyOnceWith(el);
+  });
+
+  it("#93: falls back to the face when the avatar video goes away", () => {
+    const video = { attach: vi.fn(), detach: vi.fn() };
+    const { container, rerender } = render(<PatientView emotion={null} speaking={false} avatarVideo={video} />);
+    rerender(<PatientView emotion={null} speaking={false} />);
+    expect(container.querySelector("video")).toBeNull();
+    expect(container.querySelector("svg")).toBeTruthy();
+    expect(video.detach).toHaveBeenCalledOnce();
   });
 
   it("shows the neutral face when there is no emotion yet", () => {

@@ -1,22 +1,41 @@
 /**
- * The only component that renders the patient (brief §5, README §9 avatar-ready). Stage 1: a
+ * The only component that renders the patient (brief §5, README §9 avatar-ready). Fallback: a
  * stylised SVG face in front of a consultation-room backdrop, filling the 16:9 patient frame.
  * Brows, lids, mouth and cheeks follow the latest `patient_emotion` through `faceParams`
  * (neutral before the first one); styles/face.css animates the change and the talking mouth.
- * A live avatar video (`avatarTrack`) will take this same frame.
+ * #93: when the voice session has a live avatar (`avatarVideo`, Anam), its video takes the same
+ * frame instead: centred, upright, never mirrored or rotated. The avatar's own expression follows
+ * the brain's emotion on the agent side (#93 CP2); its audio plays through `<RoomAudioRenderer>`.
  */
-import { useId, type CSSProperties } from "react";
-import type { TrackReference } from "@livekit/components-react";
+import { useEffect, useId, useRef, type CSSProperties } from "react";
 import type { EmotionLabel } from "@vip/shared";
 import { faceParams, facePaths } from "../face/faceParams.js";
+import type { AvatarVideo } from "../voice/transport.js";
 
 export interface PatientViewProps {
   /** Latest `patient_emotion`, or null before the first one (neutral face). */
   emotion: { label: EmotionLabel; intensity: number } | null;
   /** The patient is talking (mouth animation). */
   speaking: boolean;
-  /** Video of an avatar participant; reserved for the avatar stage, not rendered yet. */
-  avatarTrack?: TrackReference;
+  /** Video of the live avatar participant (#93); the SVG face when absent. */
+  avatarVideo?: AvatarVideo | undefined;
+}
+
+/**
+ * The live avatar's video, filling the frame (object-fit cover, centred; styles/face.css).
+ * Muted: the avatar's audio is its own track, played by `<RoomAudioRenderer>`.
+ * @param props The track to render.
+ * @returns The video element.
+ */
+function AvatarVideoView({ video }: { video: AvatarVideo }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    video.attach(el);
+    return () => video.detach(el);
+  }, [video]);
+  return <video ref={ref} className="patient-view__avatar" autoPlay playsInline muted aria-label="Patient" />;
 }
 
 /**
@@ -30,11 +49,32 @@ function pathStyle(d: string): CSSProperties {
 }
 
 /**
- * Render the patient.
+ * Render the patient: the live avatar's video when there is one, else the SVG face.
  * @param props See PatientViewProps.
  * @returns The patient view.
  */
-export function PatientView({ emotion, speaking }: PatientViewProps) {
+export function PatientView({ emotion, speaking, avatarVideo }: PatientViewProps) {
+  if (avatarVideo) {
+    return (
+      <div
+        className="patient-view patient-view--avatar"
+        data-emotion={emotion?.label ?? "neutral"}
+        data-speaking={speaking ? "true" : "false"}
+        data-avatar="video"
+      >
+        <AvatarVideoView video={avatarVideo} />
+      </div>
+    );
+  }
+  return <SvgFace emotion={emotion} speaking={speaking} />;
+}
+
+/**
+ * The stylised SVG face (fallback without a live avatar).
+ * @param props Emotion and speaking state.
+ * @returns The face in its room.
+ */
+function SvgFace({ emotion, speaking }: Pick<PatientViewProps, "emotion" | "speaking">) {
   // useId output can contain characters that break url(#…) references.
   const uid = useId().replace(/[^A-Za-z0-9_-]/g, "");
   const eyeL = `${uid}-eye-l`;

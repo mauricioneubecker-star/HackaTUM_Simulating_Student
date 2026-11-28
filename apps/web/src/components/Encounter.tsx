@@ -6,6 +6,7 @@
  */
 import { useMemo } from "react";
 import type { Room } from "livekit-client";
+import type { AvatarVideo } from "../voice/transport.js";
 import { canSend, isPatientSpeaking, revealedSoFar, type State } from "../state/session.js";
 import { BodyView, markersFromPoints } from "./BodyView.js";
 import { CallBar } from "./CallBar.js";
@@ -36,6 +37,8 @@ export interface EncounterProps {
   onUseText?: () => void;
   /** Voice: the call's LiveKit room (audio unlock button). */
   room?: Room | undefined;
+  /** Voice: the live avatar's video (#93); the SVG face without it. */
+  avatarVideo?: AvatarVideo | undefined;
 }
 
 /**
@@ -62,7 +65,7 @@ function noop(): void {}
  * @param props See EncounterProps.
  * @returns The screen, or null without a session.
  */
-export function Encounter({ state, onSend, onEnd, onToggleMic, onUseText, room }: EncounterProps) {
+export function Encounter({ state, onSend, onEnd, onToggleMic, onUseText, room, avatarVideo }: EncounterProps) {
   const session = state.session;
   const voice = session?.mode === "voice" ? state.voice : null;
   const tutor = session?.debug === true;
@@ -95,7 +98,7 @@ export function Encounter({ state, onSend, onEnd, onToggleMic, onUseText, room }
         </>
       }
       header={<InterviewHeader status={statusText(state)} onEnd={onEnd} endDisabled={state.phase === "ending"} />}
-      patient={<PatientView emotion={state.emotion} speaking={isPatientSpeaking(state)} />}
+      patient={<PatientView emotion={state.emotion} speaking={isPatientSpeaking(state)} avatarVideo={voice ? avatarVideo : undefined} />}
       {...(voice
         ? {
             call: (

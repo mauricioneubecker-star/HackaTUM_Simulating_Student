@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { FIXTURE_VOICE_TURN } from "@vip/shared/testing";
 import {
   createLiveKitTransport,
+  findAvatarVideoTrack,
   isPatientAgent,
   segmentFromStream,
   type RoomLike,
@@ -36,6 +37,8 @@ const ROOM_EVENTS = [
   "participantConnected",
   "participantDisconnected",
   "participantAttributesChanged",
+  "trackSubscribed",
+  "trackUnsubscribed",
   "reconnecting",
   "reconnected",
   "disconnected",
@@ -89,6 +92,35 @@ describe("isPatientAgent", () => {
     expect(isPatientAgent({ isAgent: true, attributes: {} })).toBe(true);
     expect(isPatientAgent({ isAgent: true, attributes: { "lk.publish_on_behalf": AGENT } })).toBe(false);
     expect(isPatientAgent({ isAgent: false, attributes: {} })).toBe(false);
+  });
+});
+
+/**
+ * A fake video track that records where it is attached.
+ * @returns The track and its attach / detach log.
+ */
+function fakeTrack(): { attach: ReturnType<typeof vi.fn>; detach: ReturnType<typeof vi.fn> } {
+  return { attach: vi.fn((el: HTMLMediaElement) => el), detach: vi.fn((el: HTMLMediaElement) => el) };
+}
+
+describe("findAvatarVideoTrack (#93)", () => {
+  const track = fakeTrack();
+  const avatar = { attributes: { "lk.publish_on_behalf": AGENT }, videoTrackPublications: new Map([["TR_v", { track }]]) };
+
+  it("returns the subscribed video of the avatar speaking for the agent", () => {
+    expect(findAvatarVideoTrack([{ attributes: {} }, avatar], AGENT)).toBe(track);
+  });
+
+  it("ignores avatars of another agent, non-avatars and unsubscribed publications", () => {
+    expect(findAvatarVideoTrack([avatar], "agent-other")).toBeUndefined();
+    expect(findAvatarVideoTrack([{ attributes: {}, videoTrackPublications: avatar.videoTrackPublications }], AGENT)).toBeUndefined();
+    const unsubscribed = { ...avatar, videoTrackPublications: new Map([["TR_v", { track: undefined }]]) };
+    expect(findAvatarVideoTrack([unsubscribed], AGENT)).toBeUndefined();
+    expect(findAvatarVideoTrack([{ attributes: avatar.attributes }], AGENT)).toBeUndefined();
+  });
+
+  it("takes any avatar while the agent is not known", () => {
+    expect(findAvatarVideoTrack([avatar], undefined)).toBe(track);
   });
 });
 
@@ -181,6 +213,30 @@ describe("createLiveKitTransport", () => {
     fake.join(AGENT, {});
     expect(ofType(events, "agent")).toEqual([{ type: "agent", joined: true }]);
     expect(ofType(events, "agent_state")).toEqual([]);
+  });
+
+  it("#93: reports the avatar's video once it is subscribed, and null when the avatar leaves", async () => {
+    const { fake, transport, events } = setup();
+    await transport.connect(CREDS, new AbortController().signal);
+    fake.join(AGENT, {});
+    fake.join("anam-avatar-agent", { "lk.publish_on_behalf": AGENT });
+    expect(ofType(events, "avatar_video")).toEqual([]);
+    const track = fakeTrack();
+    const p = fake.room.remoteParticipants.get("anam-avatar-agent") as unknown as {
+      videoTrackPublications?: Map<string, { track?: unknown }>;
+    };
+    p.videoTrackPublications = new Map([["TR_v", { track }]]);
+    fake.setAttrs("anam-avatar-agent", {}); // any participant change re-checks the avatar
+    fake.setAttrs("anam-avatar-agent", {}); // unchanged track: no second event
+    const shown = ofType(events, "avatar_video");
+    expect(shown).toHaveLength(1);
+    const el = {} as HTMLVideoElement;
+    shown[0]?.video?.attach(el);
+    shown[0]?.video?.detach(el);
+    expect(track.attach).toHaveBeenCalledWith(el);
+    expect(track.detach).toHaveBeenCalledWith(el);
+    fake.leave("anam-avatar-agent");
+    expect(ofType(events, "avatar_video").at(-1)).toEqual({ type: "avatar_video", video: null });
   });
 
   it("reports agent state changes once each, warns on an unknown state, and the agent leaving", async () => {

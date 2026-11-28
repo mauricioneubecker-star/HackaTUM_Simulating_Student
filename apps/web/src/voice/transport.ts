@@ -20,6 +20,17 @@ export interface TranscriptSegment {
   final: boolean;
 }
 
+/**
+ * The live avatar's video (#93): the avatar worker's camera track (livekit-client `RemoteVideoTrack`), narrowed to what
+ * `PatientView` needs. Its audio is a separate track and plays through `<RoomAudioRenderer>` like the agent's.
+ */
+export interface AvatarVideo {
+  /** Render the track into a video element. */
+  attach(element: HTMLVideoElement): void;
+  /** Stop rendering into the element. */
+  detach(element: HTMLVideoElement): void;
+}
+
 /** Everything a transport reports to its listeners. */
 export type VoiceTransportEvent =
   | {
@@ -35,7 +46,9 @@ export type VoiceTransportEvent =
   /** One `vip.state` message, already parsed and validated. */
   | { type: "state"; event: VipStateEvent }
   /** Result of `setMicrophone`; `error` is set when the browser or LiveKit refused. */
-  | { type: "mic"; enabled: boolean; error?: string };
+  | { type: "mic"; enabled: boolean; error?: string }
+  /** The avatar's video appeared, changed or went away (null): CONTRACTS §2 `PARTICIPANT_ROLES.avatarAttribute`. */
+  | { type: "avatar_video"; video: AvatarVideo | null };
 
 /** A voice connection to one encounter room. One transport serves one session. */
 export interface VoiceTransport {

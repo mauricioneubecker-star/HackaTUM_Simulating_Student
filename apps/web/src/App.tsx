@@ -79,6 +79,7 @@ export function App({ api, voice }: AppProps) {
         onToggleMic={toggleMic}
         onUseText={switchToText}
         room={controller.voiceRoom}
+        avatarVideo={controller.avatarVideo}
       />
     );
   } else if (phase === "ended" && session) {

@@ -9,7 +9,7 @@ import { PARTICIPANT_ROLES, TOPICS } from "@vip/shared";
 import type { VipControlMessage } from "@vip/shared";
 import { createWarnOnce, parseStateEvent, type WarnFn } from "../protocol/parse.js";
 import { micCaptureOptions } from "./micCapture.js";
-import type { AgentActivity, TranscriptSegment, VoiceTransport, VoiceTransportEvent } from "./transport.js";
+import type { AgentActivity, AvatarVideo, TranscriptSegment, VoiceTransport, VoiceTransportEvent } from "./transport.js";
 
 /** The part of a livekit-client Room the transport uses; `dev/fakeRoom.ts` implements it for tests and replay. */
 export type RoomLike = Pick<
@@ -42,6 +42,49 @@ const AGENT_ACTIVITIES: readonly string[] = ["initializing", "idle", "listening"
  */
 export function isPatientAgent(p: { isAgent: boolean; attributes: Readonly<Record<string, string>> }): boolean {
   return p.isAgent && p.attributes[PARTICIPANT_ROLES.avatarAttribute] === undefined;
+}
+
+/** A video track as far as the avatar lookup needs it (livekit-client `RemoteVideoTrack`). */
+export interface AttachableTrack {
+  attach(element: HTMLMediaElement): HTMLMediaElement;
+  detach(element: HTMLMediaElement): HTMLMediaElement;
+}
+
+/** A remote participant as far as the avatar lookup needs it (the dev fake room has no track publications). */
+export interface AvatarCandidate {
+  attributes: Readonly<Record<string, string>>;
+  videoTrackPublications?: ReadonlyMap<string, { track?: AttachableTrack | undefined }>;
+}
+
+/**
+ * Find the subscribed video track of the avatar worker that speaks for the patient agent (#93): a participant whose
+ * `lk.publish_on_behalf` names the agent (any avatar while the agent is not known yet).
+ * @param participants The room's remote participants.
+ * @param agentIdentity The patient agent's identity, if known.
+ * @returns The first subscribed video track of that avatar, or undefined.
+ */
+export function findAvatarVideoTrack(
+  participants: Iterable<AvatarCandidate>,
+  agentIdentity: string | undefined,
+): AttachableTrack | undefined {
+  for (const p of participants) {
+    const onBehalfOf = p.attributes[PARTICIPANT_ROLES.avatarAttribute];
+    if (onBehalfOf === undefined || (agentIdentity !== undefined && onBehalfOf !== agentIdentity)) continue;
+    for (const pub of p.videoTrackPublications?.values() ?? []) if (pub.track) return pub.track;
+  }
+  return undefined;
+}
+
+/**
+ * Narrow a track to the view's `AvatarVideo`.
+ * @param track The avatar's video track.
+ * @returns attach / detach for a video element.
+ */
+function toAvatarVideo(track: AttachableTrack): AvatarVideo {
+  return {
+    attach: (el) => void track.attach(el),
+    detach: (el) => void track.detach(el),
+  };
 }
 
 /**
@@ -82,6 +125,8 @@ export function createLiveKitTransport(opts: { createRoom?: () => RoomLike; warn
   let disconnectPromise: Promise<void> | undefined;
   let agentIdentity: string | undefined;
   let lastAgentState: AgentActivity | undefined;
+  /** The avatar video track last reported (#93), so only changes are emitted. */
+  let avatarTrack: AttachableTrack | undefined;
   let stateChain: Promise<void> = Promise.resolve();
   /** Latest stream per segment id: a newer stream for the same segment replaces the text. */
   const segmentStreams = new Map<string, string>();
@@ -153,12 +198,27 @@ export function createLiveKitTransport(opts: { createRoom?: () => RoomLike; warn
       agentIdentity = undefined;
       lastAgentState = undefined;
       emit({ type: "agent", joined: false });
+      refreshAvatar();
       return;
     }
     const before = agentIdentity;
     agentIdentity = agent.identity;
     if (before === undefined) emit({ type: "agent", joined: true });
     reportAgentState(agent.attributes);
+    refreshAvatar();
+  };
+
+  /**
+   * Re-find the avatar's video track (#93) and report it when it changed: joins, leaves, attribute changes and track
+   * (un)subscriptions. Gone with the agent. Skipped while reconnecting, like refreshAgent.
+   */
+  const refreshAvatar = (): void => {
+    if (!room || reconnecting || phase !== "connected") return;
+    const track =
+      agentIdentity === undefined ? undefined : findAvatarVideoTrack(room.remoteParticipants.values(), agentIdentity);
+    if (track === avatarTrack) return;
+    avatarTrack = track;
+    emit({ type: "avatar_video", video: track ? toAvatarVideo(track) : null });
   };
 
   /**
@@ -229,6 +289,8 @@ export function createLiveKitTransport(opts: { createRoom?: () => RoomLike; warn
 
   /** Joins, leaves and attribute changes (agent state, avatar marker) all re-pick the agent. */
   const onParticipantChange = (): void => refreshAgent();
+  /** A track was (un)subscribed: the avatar's video may have come or gone. */
+  const onTrackChange = (): void => refreshAvatar();
   /** The room lost its connection and is trying to get it back. */
   const onReconnecting = (): void => {
     reconnecting = true;
@@ -255,6 +317,8 @@ export function createLiveKitTransport(opts: { createRoom?: () => RoomLike; warn
     room.off(RoomEvent.ParticipantConnected, onParticipantChange);
     room.off(RoomEvent.ParticipantDisconnected, onParticipantChange);
     room.off(RoomEvent.ParticipantAttributesChanged, onParticipantChange);
+    room.off(RoomEvent.TrackSubscribed, onTrackChange);
+    room.off(RoomEvent.TrackUnsubscribed, onTrackChange);
     room.off(RoomEvent.Reconnecting, onReconnecting);
     room.off(RoomEvent.Reconnected, onReconnected);
     room.off(RoomEvent.Disconnected, onDisconnected);
@@ -301,6 +365,8 @@ export function createLiveKitTransport(opts: { createRoom?: () => RoomLike; warn
       r.on(RoomEvent.ParticipantConnected, onParticipantChange);
       r.on(RoomEvent.ParticipantDisconnected, onParticipantChange);
       r.on(RoomEvent.ParticipantAttributesChanged, onParticipantChange);
+      r.on(RoomEvent.TrackSubscribed, onTrackChange);
+      r.on(RoomEvent.TrackUnsubscribed, onTrackChange);
       r.on(RoomEvent.Reconnecting, onReconnecting);
       r.on(RoomEvent.Reconnected, onReconnected);
       r.on(RoomEvent.Disconnected, onDisconnected);

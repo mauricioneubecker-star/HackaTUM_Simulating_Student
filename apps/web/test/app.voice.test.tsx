@@ -393,6 +393,28 @@ describe("App (voice)", () => {
     expect(fakes[0]!.micEnabled).toBe(true);
   });
 
+  it("#93: the avatar's video replaces the SVG face while the avatar is in the room", async () => {
+    const { fakes } = await setup();
+    await joinCall(() => fakes[0]!);
+    expect(document.querySelector(".patient-view svg")).toBeTruthy();
+    const track = { attach: vi.fn((el: HTMLMediaElement) => el), detach: vi.fn((el: HTMLMediaElement) => el) };
+    await room(() => {
+      fakes[0]!.join("anam-avatar-agent", { "lk.publish_on_behalf": AGENT });
+      const p = fakes[0]!.room.remoteParticipants.get("anam-avatar-agent") as unknown as {
+        videoTrackPublications?: Map<string, { track?: unknown }>;
+      };
+      p.videoTrackPublications = new Map([["TR_v", { track }]]);
+      fakes[0]!.setAttrs("anam-avatar-agent", {});
+    });
+    const video = document.querySelector("video.patient-view__avatar");
+    expect(video).toBeTruthy();
+    expect(document.querySelector(".patient-view svg")).toBeNull();
+    expect(track.attach).toHaveBeenCalledWith(video);
+    await room(() => fakes[0]!.leave("anam-avatar-agent"));
+    expect(document.querySelector("video.patient-view__avatar")).toBeNull();
+    expect(document.querySelector(".patient-view svg")).toBeTruthy();
+  });
+
   it("the agent leaving → 'The patient left the call.' after the 1.5 s grace", async () => {
     const { api, fakes } = await setup();
     await joinCall(() => fakes[0]!);
