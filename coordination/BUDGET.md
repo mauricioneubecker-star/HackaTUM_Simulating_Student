@@ -20,7 +20,7 @@ Rules: `CLAUDE.md` §4 "Paid calls" and D-MN1 in `DECISIONS.md`. Everyone append
 3. Run it with a hard stop (max calls / `MAX_USD` in scripts); never loop on paid calls.
 4. Append one line below with the actual cost (from logged tokens × price), then push.
 5. Since 2026-11-28 15:29 (dashboard not visible to us): also append the run's usage to `coordination/usage.jsonl`
-   (`npm run usage -- --from … --append`, see `CLAUDE.md` §4) and copy the `npm run usage` total into "Spent so far".
+   (`npm run usage -- --collect --append` for automatically logged runs, #72; or `--from … --append`, see `CLAUDE.md` §4) and copy the `npm run usage` total into "Spent so far".
 
 Paid = anything that uses the key: `LLM_MODE=live`, `SPEAKER=llm`, `DIRECTOR=llm`, STT/TTS (any voice session with
 the real agent), Realtime, `VIP_LIVE` / `npm run test:live`, the latency probe (D-CM17), eval or benchmark runs.

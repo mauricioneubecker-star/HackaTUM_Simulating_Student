@@ -1,9 +1,10 @@
 /** Voice pipeline seam (D-CM14, README §9): the cascade (B) and, later, OpenAI Realtime (A, T-CM10). */
 import type { JobContext, voice } from "@livekit/agents";
 import type { Room } from "@livekit/rtc-node";
-import type { Encounter, EngineEnvConfig, DispatchMetadata, PersonaProfile, VipStateEvent, VoicePipeline } from "@vip/shared";
+import type { Encounter, UsageRecorder, EngineEnvConfig, DispatchMetadata, PersonaProfile, VipStateEvent, VoicePipeline } from "@vip/shared";
 import type * as silero from "@livekit/agents-plugin-silero";
 import type { createVoiceProviders } from "../providers/index.js";
+import type { VoiceModels } from "../usageMetrics.js";
 
 /** Everything a pipeline needs; built by `main.ts` (dispatch, engine, Encounter, state publishing). */
 export interface PipelineContext {
@@ -22,6 +23,10 @@ export interface PipelineContext {
   providers: ReturnType<typeof createVoiceProviders>;
   /** The job (for shutdown callbacks). */
   job: JobContext;
+  /** Spend log (T-CM41, #72): STT / TTS / realtime metrics are recorded here. Absent in tests. */
+  usage?: UsageRecorder;
+  /** Configured model names, fallback when metrics carry none. */
+  voiceModels?: VoiceModels;
 }
 
 /** One voice pipeline implementation. */

@@ -17,6 +17,7 @@ lockfile for Stage 1.
 | openai | 6.49.0 (same version as the LiveKit plugin) | engine (LlmClient, analyzer) | https://github.com/openai/openai-node |
 | dotenv | 18.0.10 | agent, server | https://github.com/motdotla/dotenv |
 | @livekit/agents | 1.11.0 | agent | https://docs.livekit.io/agents/ · https://github.com/livekit/agents-js (verified in `node_modules/@livekit/agents/dist/voice/`: `turn_config/*.d.ts`, `agent_session.d.ts`, `room_io/room_io.js`) |
+| @livekit/agents metrics (`metrics.AgentMetrics`: `STTMetrics.audioDurationMs`, `TTSMetrics.charactersCount/audioDurationMs/inputTokens/outputTokens`, `RealtimeModelMetrics.*TokenDetails`) | 1.11.0 (T-CM41 #72) | agent (`apps/agent/src/usageMetrics.ts`) | https://docs.livekit.io/agents/ · verified in `node_modules/@livekit/agents/dist/metrics/base.d.ts`, `dist/tts/tts.js` (:428-470), `dist/stt/stt.js` (:263) |
 | @livekit/agents-plugin-openai | 1.11.0 | agent (STT, TTS) | https://github.com/livekit/agents-js |
 | @playwright/test | 1.65.1 (T-CM5 UI loop; Chromium only; after `npm ci` run `npx -w @vip/web playwright install chromium` once) | web (e2e try-out, screenshots) | https://playwright.dev/docs/screenshots · https://playwright.dev/docs/test-webserver |
 | @axe-core/playwright | 4.14.1 (**optional**, T-CM5 UI loop) | web (a11y check) | https://playwright.dev/docs/accessibility-testing |

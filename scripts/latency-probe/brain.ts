@@ -15,7 +15,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { createEngineFactory, createLlmClientFor, FileCaseRepository, findRepoRoot } from "@vip/engine";
+import { createEngineFactory, createLlmClientFor, createUsageRecorder, FileCaseRepository, findRepoRoot, withUsageRecording } from "@vip/engine";
 import type { LlmClient, LlmRequest, LlmStreamItem, MvpCaseFile, PersonaId } from "@vip/shared";
 import { runFolderName, writeRunFolder, type RunMeta } from "./runFolder.js";
 
@@ -328,7 +328,7 @@ async function main(): Promise<void> {
   if (live) {
     process.loadEnvFile(join(root, ".env"));
     if (!process.env.OPENAI_API_KEY) throw new Error("--live needs OPENAI_API_KEY in .env");
-    inner = createLlmClientFor("live", { openai: { apiKey: process.env.OPENAI_API_KEY } });
+    inner = withUsageRecording(createLlmClientFor("live", { openai: { apiKey: process.env.OPENAI_API_KEY } }), createUsageRecorder({ source: "probe" })); // #72
   } else {
     inner = createLlmClientFor("replay", { replay: { casesDir: join(root, "cases") } });
   }

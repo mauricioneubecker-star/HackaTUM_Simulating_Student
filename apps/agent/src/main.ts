@@ -15,18 +15,21 @@ import {
   createEngineFactory,
   createLlmClient,
   createTurnLogger,
+  createUsageRecorder,
   defaultDeps,
   engineLabel,
+  formatSpendLine,
   findRepoRoot,
   loadEngineConfig,
 } from "@vip/engine";
-import { AGENT_NAME, TOPICS, type DispatchMetadata, type EngineEnvConfig, type MvpCaseFile, type PatientEngine, type VipStateEvent } from "@vip/shared";
+import { AGENT_NAME, TOPICS, type DispatchMetadata, type UsageRecorder, type EngineEnvConfig, type MvpCaseFile, type PatientEngine, type VipStateEvent } from "@vip/shared";
 import { fakeEngineFactory } from "@vip/shared/testing";
 import { handleControlText, forwardStateEvents, stopSessionOnEnd } from "./control.js";
 import { readAgentEnv } from "./env.js";
 import { pickPipeline, voiceModelLabels } from "./pipelines/index.js";
 import { parseDispatchMetadata } from "./protocol.js";
 import { createVoiceProviders } from "./providers/index.js";
+import { realtimeModelId } from "./providers/openaiRealtime.js";
 
 // Anchor on this file, not the cwd (`npm run -w` starts in apps/agent). loadEngineConfig does not read .env itself.
 const repoRoot = findRepoRoot(import.meta.dirname);
@@ -37,6 +40,7 @@ dotenv.config({ path: join(repoRoot, ".env"), quiet: true });
  * @param engine `ENGINE` switch (`fake` = fakeEngineFactory, `real` = the engine package's factory).
  * @param meta Dispatch metadata.
  * @param externalSpeaker Whether the chosen pipeline speaks for itself (realtime).
+ * @param usage Spend recorder shared with the voice metrics (#72).
  * @returns The engine, its engine config and its validated case file.
  * @throws If the config is invalid, the case is unknown, or the factory cannot create the engine
  *   (e.g. `ENGINE=real` before the real engine is implemented).
@@ -45,6 +49,7 @@ async function buildEngine(
   engine: "fake" | "real",
   meta: DispatchMetadata,
   externalSpeaker: boolean,
+  usage: UsageRecorder,
 ): Promise<{ engine: PatientEngine; cfg: EngineEnvConfig; caseFile: MvpCaseFile }> {
   const cfg = loadEngineConfig(process.env, { repoRoot });
   const caseFile = await new FileCaseRepository(cfg.casesDir).get(meta.caseId);
@@ -54,7 +59,7 @@ async function buildEngine(
   const eng = factory.create({
     caseFile,
     personaId: meta.personaId,
-    llm: createLlmClient(cfg, { apiKey: process.env.OPENAI_API_KEY }),
+    llm: createLlmClient(cfg, { apiKey: process.env.OPENAI_API_KEY, usage }),
     config: { ...cfg, externalSpeaker },
     sessionId: meta.sessionId,
   });
@@ -94,7 +99,8 @@ export default defineAgent({
     try {
       const env = readAgentEnv(process.env);
       const pipeline = pickPipeline(meta, process.env);
-      const { engine, cfg, caseFile } = await buildEngine(env.engine, meta, pipeline.externalSpeaker);
+      const usage = createUsageRecorder({ source: "agent", sessionId: meta.sessionId });
+      const { engine, cfg, caseFile } = await buildEngine(env.engine, meta, pipeline.externalSpeaker, usage);
       const providers = createVoiceProviders(process.env);
       const encounter = createEncounter({
         engine,
@@ -121,6 +127,8 @@ export default defineAgent({
       ctx.addShutdownCallback(async () => {
         encounter.end("user");
         await encounter.close();
+        await usage.flush();
+        console.log(formatSpendLine(usage.records)); // #72: session spend line
       });
 
       session = await pipeline.start({
@@ -134,6 +142,8 @@ export default defineAgent({
         vad: ctx.proc.userData.vad as silero.VAD,
         providers,
         job: ctx,
+        usage,
+        voiceModels: { stt: providers.sttModel, tts: providers.ttsModel, realtime: realtimeModelId(process.env) },
       });
       // Ended while the session was starting: the listener had no session to stop yet.
       if (encounter.ended) session.shutdown({ drain: false, reason: "vip_ended_during_start" });

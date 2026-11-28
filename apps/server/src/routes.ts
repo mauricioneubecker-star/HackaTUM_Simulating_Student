@@ -93,7 +93,7 @@ function createTextSession(
   const sessionId = randomUUID();
   let engine: PatientEngine;
   try {
-    engine = deps.engineFactory.create({ caseFile, personaId: body.personaId, llm: deps.createLlm(), config: cfg, sessionId });
+    engine = deps.engineFactory.create({ caseFile, personaId: body.personaId, llm: deps.createLlm(sessionId), config: cfg, sessionId });
   } catch (err) {
     throw new ApiHttpError(503, "engine_unavailable", err instanceof Error ? err.message : String(err));
   }

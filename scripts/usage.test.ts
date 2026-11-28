@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CAP_USD, costOf, parseUsage, renderReport, sumsFromFile, totals, USAGE_FILE, type UsageLine } from "./usage.js";
+import { aggregateRecords, CAP_USD, costOf, parseUsage, renderReport, sumsFromFile, totals, USAGE_FILE, type LoggedRecord, type UsageLine } from "./usage.js";
 
 const base = { date: "2026-11-28 15:00", who: "MN", issue: "#57", what: "x" };
 
@@ -65,5 +65,33 @@ describe("sumsFromFile", () => {
     expect(sums.get("gpt-5.4-mini")).toEqual({ inputTokens: 10, cachedTokens: 0, outputTokens: 5 });
     expect(sums.get("gpt-4.1-mini")).toEqual({ inputTokens: 6, cachedTokens: 0, outputTokens: 2 });
     expect(sums.has("template")).toBe(false);
+  });
+});
+
+describe("--collect aggregation (#72)", () => {
+  const rec = (o: Partial<LoggedRecord>): LoggedRecord => ({ ts: "2026-11-28T14:30:00.000Z", source: "agent", kind: "speaker", model: "gpt-5.4-mini", sessionId: "abcdef123456", who: "CM", file: "agent-abcdef123456", ...o });
+  const records = [
+    rec({ inputTokens: 100, outputTokens: 10 }),
+    rec({ inputTokens: 50, cachedTokens: 20, outputTokens: 5, kind: "brain" }),
+    rec({ kind: "stt", model: "gpt-4o-transcribe", audioMinutes: 0.5 }),
+    rec({ kind: "tts", model: "gpt-4o-mini-tts", inputTokens: 25, audioOutputTokens: 100, note: "estimated" }),
+    rec({ model: "template", inputTokens: 5 }),
+  ];
+  it("makes one ledger line per model per session with a key and an auto 'what'", () => {
+    const lines = aggregateRecords(records);
+    expect(lines).toHaveLength(3);
+    expect(lines.find((l) => l.model === "gpt-5.4-mini")).toMatchObject({
+      who: "CM", what: "auto: agent session abcdef12", inputTokens: 150, cachedTokens: 20, outputTokens: 15, key: "abcdef123456|gpt-5.4-mini",
+    });
+    expect(lines.find((l) => l.model === "gpt-4o-mini-tts")).toMatchObject({ audioOutputTokens: 100, note: "estimated" });
+  });
+  it("is idempotent: keys already in the ledger are skipped", () => {
+    const first = aggregateRecords(records);
+    expect(aggregateRecords(records, { existingKeys: new Set(first.map((l) => l.key!)) })).toEqual([]);
+  });
+  it("applies --since and requires a who", () => {
+    expect(aggregateRecords(records, { since: "2026-11-29" })).toEqual([]);
+    expect(() => aggregateRecords([rec({ who: undefined })])).toThrow(/who/);
+    expect(aggregateRecords([rec({ who: undefined, inputTokens: 1 })], { who: "MN" })[0]?.who).toBe("MN");
   });
 });

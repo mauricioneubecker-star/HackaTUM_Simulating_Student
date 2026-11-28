@@ -175,7 +175,8 @@ data. Training tool, not medical advice.
   explicit yes from your human before it starts — no standing approvals**, also not for the latency probe (D-CM17,
   ≤ $3) or `VIP_LIVE` tests. Ask with: what, models, calls / audio minutes, estimated $; run with a hard stop; then
   append the actual cost to the ledger. Log model + tokens of every live call; cache; never loop on paid calls.
-  **Usage tracking (we cannot see the key's dashboard):** after every paid run append its usage to
+  **Usage tracking (we cannot see the key's dashboard):** live runs log usage automatically to `logs/usage/` (set `VIP_WHO`);
+  `npm run usage -- --collect --append` merges it into the ledger (#72). Otherwise append manually after every paid run:
   `coordination/usage.jsonl` (`npm run usage -- --from <probe result JSON | turn logs of the live session> --who XX
   --issue "#n" --what "…" --append`; voice: add `audioMinutes` for STT by hand), then `npm run usage` (team total vs
   $30, warns below $10) and put that total into BUDGET.md "Spent so far". New model → add its list price to

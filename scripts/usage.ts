@@ -9,43 +9,24 @@
  *        # or from turn logs (*.jsonl; speaker + analyzer tokens; pass ONLY logs of live sessions: replay logs
  *        # carry estimated tokens). Without --append the lines are printed; with it they are appended.
  *
+ *   npm run usage -- --collect [--who XX] [--issue "#n"] [--since 2026-11-28] [--append]
+ *        # #72: aggregate the automatic spend logs `logs/usage/<day>/*.jsonl` (written by every live run, voice session
+ *        # and scenario / probe run) to ledger lines, one per model per session, skipping sessions already in the
+ *        # ledger (`key` field, so it is idempotent). Printed, or with --append added to coordination/usage.jsonl.
+ *
  * Usage line: {date, who, issue, what, model, inputTokens, cachedTokens, outputTokens, audioMinutes?,
- * audioOutputTokens?, usd?, note?}. `usd` overrides the computed price (e.g. a voice session whose STT minutes are
+ * audioOutputTokens?, audioInputTokens?, usd?, note?, key?}. `usd` overrides the computed price (e.g. a voice session whose STT minutes are
  * known only roughly). STT is priced per audio minute; TTS per text input token + audio output token.
  */
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
+import { FREE_MODELS, priceUsage, type UsageRecord } from "@vip/shared";
 
 /** Team hard limit (D-MN1). */
 export const CAP_USD = 30;
 /** Ask Avelios for more credits before Sat 18:00 when less than this is left (D-MN1). */
 export const WARN_REMAINING_USD = 10;
 export const USAGE_FILE = join("coordination", "usage.jsonl");
-
-/** USD per 1M tokens (standard tier) or per audio minute. */
-export interface Price {
-  input?: number;
-  cachedInput?: number;
-  output?: number;
-  audioOutput?: number;
-  perMinute?: number;
-}
-
-/**
- * List prices read from https://developers.openai.com/api/docs/pricing on 2026-11-28 (standard tier). Add a model
- * here (with the date you read it) before logging usage for it; unknown models make `npm run usage` fail loudly.
- */
-export const PRICES: Readonly<Record<string, Price>> = {
-  "gpt-5.4-mini": { input: 0.75, cachedInput: 0.075, output: 4.5 },
-  "gpt-4.1-mini": { input: 0.4, cachedInput: 0.1, output: 1.6 },
-  "gpt-4o-transcribe": { perMinute: 0.006 },
-  "gpt-4o-mini-transcribe": { perMinute: 0.003 },
-  "gpt-4o-mini-tts": { input: 0.6, audioOutput: 12 },
-  "gpt-realtime": { input: 4, cachedInput: 0.4, output: 16, audioOutput: 64 },
-};
-
-/** Models that never cost anything (template / replay / fakes). */
-const FREE_MODELS = new Set(["template", "replay", "none", "fake", ""]);
 
 /** One line of usage.jsonl. */
 export interface UsageLine {
@@ -59,31 +40,20 @@ export interface UsageLine {
   outputTokens?: number;
   audioMinutes?: number;
   audioOutputTokens?: number;
+  audioInputTokens?: number;
   usd?: number;
   note?: string;
+  /** `--collect` dedupe key: `<sessionId or run file>|<model>`. */
+  key?: string;
 }
 
 /**
- * Cost of one usage line.
+ * Cost of one usage line (the shared price table, `@vip/shared` pricing.ts).
  * @param line Usage line.
  * @returns USD.
  * @throws If the model has no price and the line gives no `usd`.
  */
-export function costOf(line: UsageLine): number {
-  if (typeof line.usd === "number") return line.usd;
-  const p = PRICES[line.model];
-  if (!p) throw new Error(`no price for model "${line.model}" (add it to PRICES in scripts/usage.ts or give "usd")`);
-  const cached = line.cachedTokens ?? 0;
-  const uncached = Math.max(0, (line.inputTokens ?? 0) - cached);
-  return (
-    (uncached * (p.input ?? 0) +
-      cached * (p.cachedInput ?? p.input ?? 0) +
-      (line.outputTokens ?? 0) * (p.output ?? 0) +
-      (line.audioOutputTokens ?? 0) * (p.audioOutput ?? 0)) /
-      1e6 +
-    (line.audioMinutes ?? 0) * (p.perMinute ?? 0)
-  );
-}
+export const costOf = (line: UsageLine): number => priceUsage(line);
 
 /**
  * Parse usage.jsonl text (blank lines and `#` comments ignored).
@@ -199,6 +169,105 @@ export function sumsFromFile(text: string, file: string): Sums {
   return sums;
 }
 
+/** A spend-log record with the file it came from (the run key of records without a session). */
+export interface LoggedRecord extends UsageRecord {
+  file: string;
+}
+
+/**
+ * Read every `*.jsonl` under a folder (recursive), skipping unparsable lines.
+ * @param dir Folder (missing = no records).
+ * @returns Records with their file's base name.
+ */
+export function readSpendLogs(dir: string): LoggedRecord[] {
+  if (!existsSync(dir)) return [];
+  const out: LoggedRecord[] = [];
+  const walk = (d: string): void => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (e.name.endsWith(".jsonl")) {
+        for (const l of readFileSync(p, "utf8").split("\n")) {
+          if (!l.trim()) continue;
+          try {
+            out.push({ ...(JSON.parse(l) as UsageRecord), file: basename(p, ".jsonl") });
+          } catch {
+            // a half-written line: ignore
+          }
+        }
+      }
+    }
+  };
+  walk(dir);
+  return out;
+}
+
+/** Options of {@link aggregateRecords}. */
+export interface CollectOptions {
+  /** Fills `who` / `issue` of records without one. */
+  who?: string;
+  issue?: string;
+  /** Only records with `ts` on or after this date (`YYYY-MM-DD`). */
+  since?: string;
+  /** Keys already in the ledger. */
+  existingKeys?: ReadonlySet<string>;
+}
+
+/**
+ * Local `YYYY-MM-DD HH:MM` of an ISO timestamp (ledger date format).
+ * @param iso ISO timestamp.
+ * @returns Local date string.
+ */
+function ledgerDate(iso: string): string {
+  const d = new Date(iso);
+  const p = (n: number): string => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/**
+ * Aggregate spend-log records to ledger lines: one per model per session (or per run file when there is no session).
+ * Skips free models, records before `since`, and groups whose key is in `existingKeys`.
+ * @param records Spend-log records.
+ * @param opts Filters and defaults.
+ * @returns New ledger lines, oldest first.
+ * @throws If a group has no `who` (recorded or from the flag).
+ */
+export function aggregateRecords(records: readonly LoggedRecord[], opts: CollectOptions = {}): UsageLine[] {
+  const groups = new Map<string, { first: LoggedRecord; line: UsageLine; notes: Set<string> }>();
+  for (const r of records) {
+    if (FREE_MODELS.has(r.model) || (opts.since && r.ts.slice(0, 10) < opts.since)) continue;
+    const id = r.sessionId ?? r.file;
+    const key = `${id}|${r.model}`;
+    if (opts.existingKeys?.has(key)) continue;
+    let g = groups.get(key);
+    if (!g) {
+      const who = r.who ?? opts.who;
+      if (!who) throw new Error(`records of ${id} have no "who": set VIP_WHO or pass --who <initials>`);
+      g = {
+        first: r,
+        notes: new Set(),
+        line: {
+          date: ledgerDate(r.ts),
+          who,
+          issue: r.issue ?? opts.issue ?? "",
+          what: `auto: ${r.source} ${r.sessionId ? "session" : "run"} ${id.slice(0, 8)}`,
+          model: r.model,
+          key,
+        },
+      };
+      groups.set(key, g);
+    }
+    const l = g.line;
+    for (const f of ["inputTokens", "cachedTokens", "outputTokens", "audioMinutes", "audioOutputTokens", "audioInputTokens"] as const) {
+      if (r[f] !== undefined) l[f] = (l[f] ?? 0) + r[f];
+    }
+    if (r.usd !== undefined) l.usd = (l.usd ?? 0) + r.usd;
+    if (r.note) g.notes.add(r.note);
+  }
+  const sorted = [...groups.values()].sort((a, b) => a.first.ts.localeCompare(b.first.ts));
+  return sorted.map((g) => (g.notes.size ? { ...g.line, note: [...g.notes].join("; ") } : g.line));
+}
+
 /**
  * @param argv CLI args.
  * @param name Flag.
@@ -214,6 +283,24 @@ function main(): void {
   const argv = process.argv.slice(2);
   const root = join(import.meta.dirname, "..");
   const usagePath = join(root, USAGE_FILE);
+  if (argv.includes("--collect")) {
+    const existing = existsSync(usagePath) ? parseUsage(readFileSync(usagePath, "utf8")) : [];
+    const lines = aggregateRecords(readSpendLogs(join(root, "logs", "usage")), {
+      who: flag(argv, "--who"),
+      issue: flag(argv, "--issue"),
+      since: flag(argv, "--since"),
+      existingKeys: new Set(existing.flatMap((l) => (l.key ? [l.key] : []))),
+    });
+    for (const l of lines) console.log(`${JSON.stringify(l)}   # $${costOf(l).toFixed(4)}`);
+    const append = argv.includes("--append");
+    if (append && lines.length) {
+      appendFileSync(usagePath, `${lines.map((l) => JSON.stringify(l)).join("\n")}\n`);
+      console.log(`appended ${lines.length} line(s) to ${USAGE_FILE}`);
+    } else if (!lines.length) console.log("nothing new to collect");
+    const all = append ? [...existing, ...lines] : existing;
+    console.log(renderReport(totals(all), all.length));
+    return;
+  }
   const from = flag(argv, "--from");
   if (from) {
     const rest = argv.slice(argv.indexOf("--from") + 1);

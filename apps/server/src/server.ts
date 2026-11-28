@@ -24,7 +24,7 @@ export interface ServerDeps {
   /** fake: fakeEngineFactory (@vip/shared/testing); real: createEngineFactory(). */
   engineFactory: PatientEngineFactory;
   /** One LLM client per session, like the agent. */
-  createLlm: () => LlmClient;
+  createLlm: (sessionId?: string) => LlmClient;
   /** createTurnLogger from @vip/engine; tests pass an in-memory one. */
   createTurnLogger: CreateTurnLogger;
   /** Clock in epoch ms; shared with the Encounter so turn timings use one clock. */

@@ -7,12 +7,13 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import type { EngineEnvConfig, PersonaId, LlmClient, LlmRequest, LlmStreamItem, PatientEngineFactory, TurnLogLine } from "@vip/shared";
+import { priceUsage, type EngineEnvConfig, type PersonaId, type LlmClient, type LlmRequest, type LlmStreamItem, type PatientEngineFactory, type TurnLogLine } from "@vip/shared";
 import { FileCaseRepository } from "../cases/repository.js";
 import { paidRunReason } from "../cli/chatCore.js";
 import { loadEngineConfig } from "../engine/config.js";
 import { createEngineFactory } from "../engine/factory.js";
 import { createLlmClient } from "../engine/llmClient.js";
+import { createUsageRecorder } from "../usage/index.js";
 import { loadEvalScripts, replay, type EvalScript } from "../eval/replay.js";
 
 /** Default hard stop (USD) when `--live` is given without `--max-usd`. */
@@ -68,22 +69,6 @@ export function parseScenarioArgs(argv: string[]): ScenarioArgs {
   };
 }
 
-/** USD per 1M tokens. */
-interface ModelPrice {
-  input: number;
-  cachedInput: number;
-  output: number;
-}
-
-/**
- * Prices for the hard stop. Keep in sync with `PRICES` in scripts/usage.ts (D-MN1, read 2026-11-28, standard tier).
- * A live run with a model missing here stops with an error: an unpriced run cannot honour `--max-usd`.
- */
-export const MODEL_PRICES: Readonly<Record<string, ModelPrice>> = {
-  "gpt-5.4-mini": { input: 0.75, cachedInput: 0.075, output: 4.5 },
-  "gpt-4.1-mini": { input: 0.4, cachedInput: 0.1, output: 1.6 },
-};
-
 /** Token and cost totals of one model. */
 export interface ModelUsage {
   inputTokens: number;
@@ -99,7 +84,7 @@ export class UsageMeter implements LlmClient {
 
   /**
    * @param inner Client to wrap.
-   * @param priced True for live runs: cost is computed from {@link MODEL_PRICES}; otherwise tokens are only counted.
+   * @param priced True for live runs: cost is computed with `priceUsage` (@vip/shared pricing); otherwise tokens are only counted.
    */
   constructor(
     private readonly inner: LlmClient,
@@ -131,9 +116,7 @@ export class UsageMeter implements LlmClient {
     if (!this.priced) return 0;
     let usd = 0;
     for (const [model, u] of Object.entries(this.byModel)) {
-      const p = MODEL_PRICES[model];
-      if (!p) throw new Error(`no price for model "${model}" (add it to MODEL_PRICES in scenarios/core.ts and scripts/usage.ts)`);
-      usd += ((u.inputTokens - u.cachedTokens) * p.input + u.cachedTokens * p.cachedInput + u.outputTokens * p.output) / 1e6;
+      usd += priceUsage({ model, ...u });
     }
     return usd;
   }
@@ -240,7 +223,7 @@ export async function runScenarios(args: ScenarioArgs, ctx: ScenarioContext): Pr
   const outDir = args.out ? abs(args.out) : join(ctx.repoRoot, "logs", "scenarios", `${stamp(now)}_${args.label}`);
   mkdirSync(outDir, { recursive: true });
 
-  const meter = new UsageMeter(ctx.llm ?? createLlmClient(config), config.llmMode === "live");
+  const meter = new UsageMeter(ctx.llm ?? createLlmClient(config, { usage: createUsageRecorder({ source: "scenario" }) }), config.llmMode === "live");
   const factory = ctx.factory ?? createEngineFactory();
   const repo = new FileCaseRepository(config.casesDir);
   const overLimit = (): boolean => maxUsd !== undefined && meter.costUsd() >= maxUsd;

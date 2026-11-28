@@ -11,6 +11,7 @@ import { voice } from "@livekit/agents";
 import { openaiRealtimeModel, realtimeModelId } from "../../providers/openaiRealtime.js";
 import { makeTurnDetector, timingToTurnHandling } from "../../turnHandling.js";
 import { endReasonOfClose } from "../cascade/index.js";
+import { usageMetricsHandler } from "../../usageMetrics.js";
 import { handleSessionError } from "../sessionErrors.js";
 import type { PipelineContext, VoicePipelineImpl } from "../types.js";
 import { RealtimePatientAgent } from "./RealtimePatientAgent.js";
@@ -30,7 +31,7 @@ const E = voice.AgentSessionEventTypes;
  * @param ctx Pipeline context.
  * @returns Nothing.
  */
-export function wireSessionEvents(session: voice.AgentSession, agent: RealtimePatientAgent, ctx: Pick<PipelineContext, "publish" | "encounter">): void {
+export function wireSessionEvents(session: voice.AgentSession, agent: RealtimePatientAgent, ctx: Pick<PipelineContext, "publish" | "encounter" | "usage" | "voiceModels">): void {
   session.on(E.UserStateChanged, (ev) => {
     agent.noteUserState(ev.newState, session.agentState === "speaking", ev.speechTimestamp ?? ev.createdAt);
   });
@@ -44,6 +45,9 @@ export function wireSessionEvents(session: voice.AgentSession, agent: RealtimePa
     if (ev.newState === "speaking") agent.noteAgentSpeaking(ev.createdAt);
   });
   // No conversation_item_added handler: commits come from each reply's SpeechHandle (see TurnController.ts).
+  session.on(E.MetricsCollected, (ev) => {
+    if (ctx.voiceModels) usageMetricsHandler(ctx.usage, ctx.voiceModels)(ev.metrics); // #72
+  });
   session.on(E.AgentFalseInterruption, () => {
     agent.noteFalseInterruption();
     console.warn("[vip] agent_false_interruption");

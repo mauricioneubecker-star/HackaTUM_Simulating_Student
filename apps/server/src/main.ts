@@ -8,6 +8,7 @@ import {
   FileCaseRepository,
   createEngineFactory,
   createLlmClient,
+  createUsageRecorder,
   createTurnLogger,
   findRepoRoot,
   loadEngineConfig,
@@ -33,7 +34,8 @@ async function main(): Promise<void> {
     engineConfig,
     cases,
     engineFactory: config.engine === "real" ? createEngineFactory() : fakeEngineFactory,
-    createLlm: () => createLlmClient(engineConfig, { apiKey: process.env.OPENAI_API_KEY }),
+    createLlm: (sessionId) =>
+      createLlmClient(engineConfig, { apiKey: process.env.OPENAI_API_KEY, usage: createUsageRecorder({ source: "server", sessionId }) }),
     createTurnLogger,
     now: Date.now,
     logger: true,

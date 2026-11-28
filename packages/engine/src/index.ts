@@ -13,6 +13,9 @@ export { validateCase, formatIssue } from "./cases/validate.js";
 export { createTurnLogger } from "./log/turnLogger.js";
 export { engineLabel, gitShortSha } from "./engine/engineLabel.js"; // #66 (MN): engine@<sha> in turn logs
 
+// ── T-CM41 (#72): usage recording ──
+export { createUsageRecorder, formatSpendLine, usageKindOf, withUsageRecording } from "./usage/index.js";
+
 // ── T-CM6 (#5) ──
 // T-CM6 S1.0: Encounter layer.
 export { createEncounter, buildTurnLogLine } from "./encounter/index.js";

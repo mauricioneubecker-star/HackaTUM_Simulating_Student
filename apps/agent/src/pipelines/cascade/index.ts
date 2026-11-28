@@ -2,6 +2,7 @@
 import { voice } from "@livekit/agents";
 import { placeholderLlm } from "../../providers/index.js";
 import { makeTurnDetector, timingToTurnHandling } from "../../turnHandling.js";
+import { usageMetricsHandler } from "../../usageMetrics.js";
 import { handleSessionError } from "../sessionErrors.js";
 import type { PipelineContext, VoicePipelineImpl } from "../types.js";
 import { PatientAgent } from "./PatientAgent.js";
@@ -32,7 +33,7 @@ export function endReasonOfClose(ev: { reason: string; error: unknown }): "user"
 export function wireSessionEvents(
   session: voice.AgentSession,
   agent: PatientAgent,
-  ctx: Pick<PipelineContext, "publish" | "encounter">,
+  ctx: Pick<PipelineContext, "publish" | "encounter" | "usage" | "voiceModels">,
 ): void {
   session.on(E.UserStateChanged, (ev) => {
     if (ev.newState === "speaking") agent.noteUserTurnStarted(session.agentState === "speaking");
@@ -42,6 +43,7 @@ export function wireSessionEvents(
   });
   session.on(E.MetricsCollected, (ev) => {
     if (ev.metrics.type === "tts_metrics") agent.noteTtsMetrics(ev.metrics.ttfbMs);
+    if (ctx.voiceModels) usageMetricsHandler(ctx.usage, ctx.voiceModels)(ev.metrics);
   });
   session.on(E.ConversationItemAdded, (ev) => {
     const item = ev.item;
