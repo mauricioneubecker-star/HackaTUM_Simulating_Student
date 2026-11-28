@@ -2,7 +2,7 @@
  * AffectModel (T-CM3 S1.2, brief §4.2 + S1.4c appraisal). Explicit, deterministic, no LLM, no randomness.
  * All values stay in [0,1].
  */
-import { APPRAISAL_MAX_DELTA, APPRAISAL_RAPPORT_MAX_DELTA } from "@vip/shared";
+import { APPRAISAL_MAX_DELTA, APPRAISAL_RAPPORT_MAX_DELTA, SLOW_MOOD_STEP } from "@vip/shared";
 import type {
   AffectModel,
   AffectSnapshot,
@@ -76,7 +76,7 @@ export function createAffectModel(profile: PersonaProfile): AffectModel {
   }
 
   return {
-    onStudentTurn(prev: AffectSnapshot, analysis: TurnAnalysis, ctx: { turn: number; studentInterrupted: boolean }) {
+    onStudentTurn(prev: AffectSnapshot, analysis: TurnAnalysis, ctx: Parameters<AffectModel["onStudentTurn"]>[2]) {
       // 1. decay toward baseline
       const dims = {} as Record<keyof AffectDims, number>;
       for (const k of DIMS) {
@@ -122,6 +122,15 @@ export function createAffectModel(profile: PersonaProfile): AffectModel {
         for (const k of [...DIMS, "rapport"] as Key[]) {
           const v = deltas[k];
           if (v !== undefined) delta[k] += bound(v, k === "rapport" ? APPRAISAL_RAPPORT_MAX_DELTA : APPRAISAL_MAX_DELTA);
+        }
+      }
+      // 4. slow brain (#105): drift towards its target by at most SLOW_MOOD_STEP per turn and dimension, never past
+      // it; added to the delta, so the per-turn clamp below still bounds the total move (single writer: this model).
+      const target = ctx.moodTarget;
+      if (target) {
+        for (const k of DIMS) {
+          const t = target[k];
+          if (t !== undefined && Number.isFinite(t)) delta[k] += bound(unit(t) - dims[k], SLOW_MOOD_STEP);
         }
       }
       for (const k of DIMS) dims[k] += bound(delta[k], APPRAISAL_MAX_DELTA);

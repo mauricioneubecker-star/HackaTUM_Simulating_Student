@@ -101,7 +101,10 @@ export function loadEvalScripts(dir: string): EvalScript[] {
  * @returns The turn log lines, opener first (`mode: "eval"`).
  */
 export async function replay(script: EvalScript, factory: PatientEngineFactory, opts: ReplayOptions): Promise<TurnLogLine[]> {
-  const config: EngineConfig = opts.config ?? { speakerModel: "template", speaker: "template", llmMode: "replay" };
+  let config: EngineConfig = opts.config ?? { speakerModel: "template", speaker: "template", llmMode: "replay" };
+  // #105: the text runner is deterministic: a slow-brain call started after turn t is awaited before turn t+2 starts
+  // (1-turn lag) and its latency stays out of the fast brain's. Live voice keeps it fire-and-forget.
+  if (config.slowBrain?.enabled) config = { ...config, slowBrain: { ...config.slowBrain, lockstep: true } };
   const engine = factory.create({
     caseFile: opts.caseFile,
     personaId: opts.personaId,
@@ -134,6 +137,7 @@ export async function replay(script: EvalScript, factory: PatientEngineFactory, 
   await hear(await enc.open());
   for (const student of script.turns) {
     if (enc.ended || opts.shouldStop?.()) break;
+    await engine.settleSlowBrain?.(); // before the Encounter starts its latency clock
     await hear(await enc.turn(student));
   }
   await enc.close();

@@ -51,14 +51,17 @@ export function estimateTokens(text: string): number {
  * `"minimal"`; gpt-4.1 / gpt-4o have no
  * reasoning effort but take a temperature.
  * @param model Model id, e.g. `gpt-6-luna`, `gpt-5-mini`, `o4-mini`, `gpt-4.1-mini`.
+ * @param reasoning Optional effort override (#105: env `BRAIN_REASONING` / `SLOW_BRAIN_REASONING`); only applied to
+ *   models that take a `reasoning` param (gpt-6, o-series, gpt-5.x); others ignore it. `minimal` is rejected by
+ *   gpt-5.x point releases (400), pick `none` or `low` there.
  * @returns `reasoning` and/or `temperature` to spread into an `LlmRequest`.
  */
-export function modelParams(model: string): Pick<LlmRequest, "reasoning" | "temperature"> {
+export function modelParams(model: string, reasoning?: LlmRequest["reasoning"]): Pick<LlmRequest, "reasoning" | "temperature"> {
   const m = model.toLowerCase();
-  if (m.startsWith("gpt-6") || /^o\d/.test(m)) return { reasoning: "none" };
+  if (m.startsWith("gpt-6") || /^o\d/.test(m)) return { reasoning: reasoning ?? "none" };
   // gpt-5.x point releases (gpt-5.4-mini) reject "minimal" with a 400 and accept "none" (#59, live 2026-11-28).
-  if (/^gpt-5\.\d/.test(m)) return { reasoning: "none" };
-  if (m.startsWith("gpt-5")) return { reasoning: "minimal" };
+  if (/^gpt-5\.\d/.test(m)) return { reasoning: reasoning ?? "none" };
+  if (m.startsWith("gpt-5")) return { reasoning: reasoning ?? "minimal" };
   if (m.startsWith("gpt-4.1") || m.startsWith("gpt-4o")) return { temperature: 0.7 };
   // Unknown model (fake, replay, other providers): assume a non-reasoning chat model; no reasoning param, temperature 0.7.
   return { temperature: 0.7 };

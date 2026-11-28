@@ -1,0 +1,133 @@
+/** #105: strict validation of the slow brain's plan, the free replay answer and the runner's outcomes (fake LLM, no network). */
+import { describe, expect, it } from "vitest";
+import { FakeLlmClient } from "../../src/llm/fake.js";
+import { EMPTY_PLAN_JSON, parseSlowPlan, SlowBrainError } from "../../src/slowbrain/schema.js";
+import { SlowBrain } from "../../src/slowbrain/slowBrain.js";
+import type { SlowBrainInput } from "../../src/slowbrain/prompt.js";
+import { buildSlowMessages, SLOW_SYSTEM_PROMPT } from "../../src/slowbrain/prompt.js";
+
+const GOOD = { moodTarget: { anxiety: 0.7, sadness: 0.2 }, note: "Let the worry ease a little.", improvised: [{ key: "dog", value: "Max" }], avoidPhrases: ["could you tell me"] };
+
+/**
+ * @param text Text to parse.
+ * @returns The error code the parser threw.
+ */
+function codeOf(text: string): string {
+  try {
+    parseSlowPlan(text);
+  } catch (e) {
+    return (e as SlowBrainError).code;
+  }
+  return "none";
+}
+
+describe("parseSlowPlan (#105)", () => {
+  it("accepts a valid plan, also inside a code fence", () => {
+    expect(parseSlowPlan(JSON.stringify(GOOD))).toEqual(GOOD);
+    expect(parseSlowPlan("```json\n" + JSON.stringify(GOOD) + "\n```")).toEqual(GOOD);
+  });
+  it("defaults missing parts to empty; the replay answer is a valid empty plan", () => {
+    expect(parseSlowPlan("{}")).toEqual({ moodTarget: {}, note: "", improvised: [], avoidPhrases: [] });
+    expect(parseSlowPlan(EMPTY_PLAN_JSON).note).toBe("");
+  });
+  it.each([
+    ["unknown key", { ...GOOD, lie: "x" }],
+    ["unknown mood key (rapport is not steerable)", { ...GOOD, moodTarget: { rapport: 0.5 } }],
+    ["mood above 1", { ...GOOD, moodTarget: { anxiety: 1.2 } }],
+    ["mood below 0", { ...GOOD, moodTarget: { pain: -0.1 } }],
+    ["note over 200 chars", { ...GOOD, note: "x".repeat(201) }],
+    ["more than 8 avoid phrases", { ...GOOD, avoidPhrases: Array.from({ length: 9 }, (_, i) => `p${i}`) }],
+    ["improvised item without value", { ...GOOD, improvised: [{ key: "dog" }] }],
+  ])("rejects %s", (_name, plan) => {
+    expect(codeOf(JSON.stringify(plan))).toBe("schema");
+  });
+  it("rejects empty and non-JSON text", () => {
+    expect(codeOf("  ")).toBe("empty");
+    expect(codeOf("not json")).toBe("invalid_json");
+  });
+  it("accepts a note of exactly 200 chars", () => {
+    expect(parseSlowPlan(JSON.stringify({ note: "x".repeat(200) })).note).toHaveLength(200);
+  });
+});
+
+const INPUT: SlowBrainInput = {
+  turn: 3,
+  person: { name: "Anna", age: 50, biography: "A teacher.", mood: "worried" },
+  history: [{ role: "student", text: "Hello", turn: 1 }, { role: "patient", text: "Hi doctor", turn: 1 }],
+  saidFacts: ["It started on Monday."],
+  iceSaidIds: ["I-1"],
+  trail: [],
+  improvised: [],
+};
+
+/**
+ * @param script Reply of the fake LLM.
+ * @param now Clock.
+ * @param timeoutMs Budget.
+ * @returns A runner over a fake client, and the client.
+ */
+function runner(script: string, now = () => 0, timeoutMs = 1000): { slow: SlowBrain; llm: FakeLlmClient } {
+  const llm = new FakeLlmClient(() => script);
+  return { slow: new SlowBrain({ llm, model: "gpt-5.4-mini", reasoning: "medium", timeoutMs, now }), llm };
+}
+
+describe("SlowBrain runner (#105)", () => {
+  it("returns a plan with model, usage and latency, and sends medium reasoning with kind slow_brain", async () => {
+    let t = 0;
+    const { slow, llm } = runner(JSON.stringify(GOOD), () => (t += 40));
+    expect(slow.start(INPUT)).toBe(true);
+    expect(slow.start(INPUT)).toBe(false); // one call at a time
+    await slow.settle(3);
+    const r = slow.take();
+    expect(r).toMatchObject({ ok: true, fromTurn: 3, model: "gpt-5.4-mini", latencyMs: 40 });
+    expect(r?.usage?.outputTokens).toBeGreaterThan(0);
+    expect(llm.requests[0]).toMatchObject({ reasoning: "medium", meta: { kind: "slow_brain" } });
+    expect(slow.take()).toBeUndefined();
+    expect(slow.start(INPUT)).toBe(true); // slot freed
+  });
+  it("reports schema and invalid_json errors instead of throwing", async () => {
+    const a = runner("nope");
+    a.slow.start(INPUT);
+    await a.slow.settle(9);
+    expect(a.slow.take()).toMatchObject({ ok: false, error: "invalid_json" });
+    const b = runner('{"note":5}');
+    b.slow.start(INPUT);
+    await b.slow.settle(9);
+    expect(b.slow.take()).toMatchObject({ ok: false, error: "schema" });
+  });
+  it("times out", async () => {
+    const llm = new FakeLlmClient(["{}"], { firstTokenMs: 200 });
+    const slow = new SlowBrain({ llm, model: "m", reasoning: "low", timeoutMs: 20, now: () => 0 });
+    slow.start(INPUT);
+    await slow.settle(9);
+    expect(slow.take()).toMatchObject({ ok: false, error: "timeout" });
+  });
+  it("take() honours the lag: a call started at turn 3 is not usable for turn 4's lag limit", async () => {
+    const { slow } = runner(JSON.stringify(GOOD));
+    slow.start(INPUT);
+    await slow.settle(3);
+    expect(slow.take(2)).toBeUndefined(); // limit = turn - 2 with turn 4
+    expect(slow.take(3)?.ok).toBe(true);
+  });
+  it("settle() skips a call that started after the limit", async () => {
+    const llm = new FakeLlmClient(["{}"], { firstTokenMs: 30 });
+    const slow = new SlowBrain({ llm, model: "m", reasoning: "low", timeoutMs: 1000, now: () => 0 });
+    slow.start(INPUT);
+    await slow.settle(2); // started at 3: not awaited
+    expect(slow.take()).toBeUndefined();
+    await slow.settle(3);
+    expect(slow.take()?.ok).toBe(true);
+  });
+});
+
+describe("slow brain prompt (#105)", () => {
+  it("has a byte-stable system message and shows only released wording and opaque ICE ids", () => {
+    const a = buildSlowMessages(INPUT);
+    const b = buildSlowMessages({ ...INPUT, turn: 6, saidFacts: [] });
+    expect(a[0]!.content).toBe(SLOW_SYSTEM_PROMPT);
+    expect(b[0]!.content).toBe(a[0]!.content);
+    expect(a[1]!.content).toContain("It started on Monday.");
+    expect(a[1]!.content).toContain("I-1");
+    expect(a[1]!.content).not.toMatch(/stage|truth|untruth/i);
+  });
+});

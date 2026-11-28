@@ -245,6 +245,7 @@ export function turnLines(ctx: SpeakerContext, withIds: boolean): string[] {
   const feeling = feelingLine(ctx, withIds);
   if (feeling) out.push(feeling);
   if (ctx.direction) out.push(`Play this turn: ${ctx.direction.intent}${ctx.direction.note ? ` (${ctx.direction.note})` : ""}. This is acting advice only; it adds no medical facts.`);
+  if (ctx.slowNote) out.push(`Longer view (acting advice only; it adds no medical facts): ${ctx.slowNote}`); // #105, after the cached prefix
   if (ctx.lieStance) out.push(lieStanceLine(ctx.lieStance));
   if (ctx.memory?.length) out.push("Details you improvised earlier (stay consistent):", ...ctx.memory.map((m) => `- ${m}`));
   if (ctx.factsSaid.length || ctx.iceSaid.length) {
@@ -274,6 +275,7 @@ export function turnLines(ctx: SpeakerContext, withIds: boolean): string[] {
   if (ctx.end) out.push(`The consultation is ending. Finish with this exit line: "${ctx.end.exitLine}"`);
   const avoid = phrasesToAvoid(ctx.history);
   if (avoid.length) out.push(`Do not reuse from your last replies: ${avoid.map((a) => `"${a}"`).join(", ")}. Say it differently or leave it out.`);
+  if (ctx.avoidPhrases?.length) out.push(`You keep repeating these phrases, avoid them from now on: ${ctx.avoidPhrases.map((a) => `"${a}"`).join(", ")}.`); // #105
   if (ctx.studentUtterance !== undefined) out.push("", `The doctor says: ${spotlightStudent(ctx.studentUtterance)}`);
   return out;
 }

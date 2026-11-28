@@ -39,13 +39,14 @@ export interface ChatArgs {
  * @returns A one-line reason, or undefined.
  */
 export function paidRunReason(
-  config: Pick<EngineConfig, "llmMode" | "speaker" | "brainModel" | "analyzerModel">,
+  config: Pick<EngineConfig, "llmMode" | "speaker" | "brainModel" | "analyzerModel" | "slowBrain">,
 ): string | undefined {
   if (config.llmMode !== "live" || !needsLlm(config)) return undefined;
   const parts = [
     ...(config.speaker === "llm" ? ["SPEAKER=llm"] : []),
     ...(config.brainModel ? [`BRAIN_MODEL=${config.brainModel}`] : []),
     ...(config.analyzerModel ? [`ANALYZER_MODEL=${config.analyzerModel}`] : []),
+    ...(config.slowBrain?.enabled ? [`SLOW_BRAIN=on (${config.slowBrain.model})`] : []),
   ];
   return `LLM_MODE=live with ${parts.join(" and ")} calls the paid OpenAI API`;
 }

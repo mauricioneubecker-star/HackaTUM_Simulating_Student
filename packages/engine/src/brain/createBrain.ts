@@ -59,10 +59,11 @@ function abortedError(signal: AbortSignal): BrainError {
  * @param input Brain input.
  * @param model `config.brainModel`.
  * @param signal Abort signal, passed through to the client.
+ * @param reasoning Optional effort override (`config.brainReasoning`, #105); unset keeps the model default.
  * @returns The request.
  */
-function buildRequest(input: BrainInput, model: string, signal: AbortSignal): LlmRequest {
-  const params = modelParams(model);
+function buildRequest(input: BrainInput, model: string, signal: AbortSignal, reasoning?: LlmRequest["reasoning"]): LlmRequest {
+  const params = modelParams(model, reasoning);
   return {
     model,
     messages: buildBrainMessages(input),
@@ -210,7 +211,7 @@ export function createBrain(
         const follow = (): void => inner?.abort(signal.reason);
         let req: LlmRequest;
         try {
-          req = buildRequest(input, model, inner?.signal ?? signal);
+          req = buildRequest(input, model, inner?.signal ?? signal, config.brainReasoning);
         } catch (err) {
           throw new BrainError("input", `brain request could not be built (${(err as Error)?.name ?? "error"})`, {
             cause: err,

@@ -26,6 +26,9 @@ export interface Price {
  */
 export const PRICES: Readonly<Record<string, Price>> = {
   "gpt-5.4-mini": { input: 0.75, cachedInput: 0.075, output: 4.5 },
+  // #105 arm C2 (stronger slow brain): same family as the fast brain; standard tier, <=272K context, read from
+  // https://developers.openai.com/api/docs/pricing on 2026-11-28 (above 272K input: 5.00 / 0.50 / 22.50).
+  "gpt-5.4": { input: 2.5, cachedInput: 0.25, output: 15 },
   "gpt-4.1-mini": { input: 0.4, cachedInput: 0.1, output: 1.6 },
   "gpt-4o-transcribe": { perMinute: 0.006 },
   "gpt-4o-mini-transcribe": { perMinute: 0.003 },
