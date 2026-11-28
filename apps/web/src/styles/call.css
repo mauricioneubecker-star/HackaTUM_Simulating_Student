@@ -259,3 +259,31 @@
     animation: none;
   }
 }
+
+/* Info drawer (MN, phone screenshot): the body figure had no height outside the classic side panel, so its
+   stage (container-type: size) collapsed and the figure overlapped the door note and the order buttons.
+   Stack the parts with a fixed figure height; order: door note, diagnostics, body, tutor data. */
+.call-look__drawer-body:not(.call-look__drawer-body--chat) {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.call-look__drawer-body > .body-view {
+  flex: none;
+  height: clamp(220px, 42vh, 360px);
+  order: 2;
+}
+.call-look__drawer-body > .orders {
+  order: 1;
+}
+.call-look__drawer-body > .tutor-block {
+  order: 3;
+}
+.call-look__drawer-body .orders__buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.call-look__drawer-body .orders__button {
+  width: 100%;
+  min-height: 44px;
+}

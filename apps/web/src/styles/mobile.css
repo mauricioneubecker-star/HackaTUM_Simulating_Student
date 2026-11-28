@@ -158,6 +158,30 @@
     display: none;
   }
 
+  /* phone: door note, diagnostics, then a fixed-height body figure (never over the other parts) */
+  .encounter__side > .body-view {
+    height: clamp(220px, 42vh, 360px);
+    order: 2;
+  }
+
+  .encounter__side > .orders {
+    order: 1;
+  }
+
+  .encounter__side > .tutor-block {
+    order: 3;
+  }
+
+  .encounter__side .orders__buttons {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .encounter__side .orders__button {
+    width: 100%;
+    min-height: 44px;
+  }
+
   .encounter__interview {
     flex: 1 0 auto;
     display: flex;
