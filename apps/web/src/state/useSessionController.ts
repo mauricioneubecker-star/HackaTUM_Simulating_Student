@@ -5,7 +5,7 @@
  * StrictMode runs effects twice and would open two sessions.
  */
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
-import type { PersonaId, TextTurnRequest } from "@vip/shared";
+import type { PersonaId, SessionMode, TextTurnRequest } from "@vip/shared";
 import { ApiRequestError, type ApiClient } from "../api/client.js";
 import { loadDebugPref, saveDebugPref } from "./prefs.js";
 import { canSend, createInitialState, effectiveDebug, sessionReducer, type Action, type State } from "./session.js";
@@ -22,6 +22,8 @@ export interface SessionController {
   newSession(): void;
   /** Turn the tutor/debug toggle on or off (remembered). */
   setDebug(on: boolean): void;
+  /** Choose the interview mode in the picker (sessions still run in text until the voice transport lands). */
+  setMode(mode: SessionMode): void;
   /** After an error: start the same interview again, or reload the cases if none was running. */
   retry(): void;
 }
@@ -194,11 +196,13 @@ export function useSessionController(api: ApiClient): SessionController {
     dispatch({ type: "debug_toggled", debug: on });
   }, []);
 
+  const setMode = useCallback((mode: SessionMode) => dispatch({ type: "mode_selected", mode }), []);
+
   const retry = useCallback(() => {
     const { phase, session } = stateRef.current;
     if (phase === "error" && session) start(session.caseId, session.personaId);
     else setLoadRequest((n) => n + 1);
   }, [start]);
 
-  return { state, start, send, end, newSession, setDebug, retry };
+  return { state, start, send, end, newSession, setDebug, setMode, retry };
 }

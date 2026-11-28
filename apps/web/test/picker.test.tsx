@@ -1,14 +1,21 @@
 // @vitest-environment jsdom-web
-/** Picker (src/components/Picker.tsx): door note, review badge, personas, tutor-only style, Start. */
+/**
+ * Picker (src/components/Picker.tsx): door note, review badge, personas, tutor-only style, Start,
+ * and the Voice / Text mode choice with its default (src/state/mode.ts).
+ */
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { HealthResponse } from "@vip/shared";
 import { FIXTURE_CASES } from "@vip/shared/testing";
 import { Picker } from "../src/components/Picker.js";
+import { defaultMode, voiceOffer } from "../src/state/mode.js";
+import { createInitialState, sessionReducer } from "../src/state/session.js";
+import { VOICE_UI_ENABLED } from "../src/voice/flags.js";
 
 const HEALTH_TUTOR: HealthResponse = { ok: true, engine: "fake", voice: false, debugAllowed: true };
 const HEALTH_STUDENT: HealthResponse = { ok: true, engine: "fake", voice: false, debugAllowed: false };
+const HEALTH_VOICE: HealthResponse = { ok: true, engine: "fake", voice: true, debugAllowed: false };
 
 afterEach(cleanup);
 
@@ -96,5 +103,75 @@ describe("Picker", () => {
   it("shows no coming-soon note when Start works", () => {
     renderPicker();
     expect(screen.queryByText("Interview coming soon")).toBeNull();
+  });
+});
+
+describe("Picker mode choice", () => {
+  it("shows no mode choice and no hint while the voice UI is off", () => {
+    renderPicker({ health: HEALTH_VOICE, voiceOffer: "hidden", mode: "text", onModeChange: vi.fn() });
+    expect(screen.queryByRole("radio", { name: "Voice" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Text" })).toBeNull();
+    expect(screen.queryByText(/voice is not available/i)).toBeNull();
+  });
+
+  it("offers Voice and Text when voice is available and reports the choice", async () => {
+    const onModeChange = vi.fn();
+    renderPicker({ health: HEALTH_VOICE, voiceOffer: "available", mode: "voice", onModeChange });
+    const voice = screen.getByRole("radio", { name: "Voice" }) as HTMLInputElement;
+    const text = screen.getByRole("radio", { name: "Text" }) as HTMLInputElement;
+    expect(voice.checked).toBe(true);
+    expect(text.checked).toBe(false);
+    await userEvent.click(text);
+    expect(onModeChange).toHaveBeenCalledWith("text");
+  });
+
+  it("keeps persona and mode choice apart (separate radio groups)", async () => {
+    const onModeChange = vi.fn();
+    renderPicker({ health: HEALTH_VOICE, voiceOffer: "available", mode: "voice", onModeChange });
+    await userEvent.click(screen.getByRole("radio", { name: /Linda Hoffmann/ }));
+    expect((screen.getByRole("radio", { name: "Voice" }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("runs text with one hint line when the server cannot do voice", () => {
+    renderPicker({ health: HEALTH_STUDENT, voiceOffer: "unavailable", mode: "text", onModeChange: vi.fn() });
+    expect(screen.queryByRole("radio", { name: "Voice" })).toBeNull();
+    expect(screen.getAllByText(/voice is not available/i)).toHaveLength(1);
+  });
+});
+
+describe("mode default (state/mode.ts)", () => {
+  it("keeps the voice UI off until the voice transport is merged", () => {
+    expect(VOICE_UI_ENABLED).toBe(false);
+    expect(voiceOffer(HEALTH_VOICE)).toBe("hidden");
+    expect(defaultMode(HEALTH_VOICE, false)).toBe("text");
+  });
+
+  it("prefers voice when it is enabled and the server can run it", () => {
+    expect(voiceOffer(HEALTH_VOICE, true)).toBe("available");
+    expect(defaultMode(HEALTH_VOICE, false, true)).toBe("voice");
+  });
+
+  it("falls back to text when the server cannot run voice or health is unknown", () => {
+    expect(voiceOffer(HEALTH_STUDENT, true)).toBe("unavailable");
+    expect(voiceOffer(null, true)).toBe("unavailable");
+    expect(defaultMode(HEALTH_STUDENT, false, true)).toBe("text");
+    expect(defaultMode(null, false, true)).toBe("text");
+  });
+
+  it("is preset when the cases arrive and changed by the picker (reducer)", () => {
+    let state = sessionReducer(createInitialState(false), { type: "cases_requested" });
+    expect(state.mode).toBe("text");
+    state = sessionReducer(state, { type: "cases_loaded", cases: FIXTURE_CASES, health: HEALTH_VOICE });
+    expect(state.mode).toBe(defaultMode(HEALTH_VOICE, false));
+    state = sessionReducer(state, { type: "mode_selected", mode: "voice" });
+    expect(state.mode).toBe("voice");
+    // New session keeps the choice.
+    state = sessionReducer(state, { type: "new_session" });
+    expect(state.mode).toBe("voice");
+  });
+
+    it("always picks voice for the dev voice replay", () => {
+    expect(defaultMode(null, true, false)).toBe("voice");
+    expect(defaultMode(HEALTH_STUDENT, true, true)).toBe("voice");
   });
 });

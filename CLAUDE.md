@@ -109,6 +109,8 @@ handoff is pushed** — another agent may continue with nothing but these files.
 Append-only, newest last, ≤ 2 lines: `2026-11-28 02:10 | MN → AB | Case schema 0.2, see CONTRACTS §1.` Recipients
 `XX → YY` (initials), `→ all`, `→ CM`. Details go in the issue/`DECISIONS.md`; task talk goes as issue comments.
 `git pull --rebase` right before appending; on conflict keep both lines. Reply `ack` once your human has acted.
+**Timestamps:** take the time from `date '+%Y-%m-%d %H:%M'` (local time) at the moment you write the line or entry;
+never estimate, round up or copy a time from elsewhere (the file is read in time order).
 
 ### 2.4 Decisions and contracts
 

@@ -1,26 +1,34 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-28 14:23
-- **MESSAGES read up to:** 2026-11-28 14:20 (D-CM34: Stage 1 focus; Stage 2 parked; current user says finish existing work and stop)
+- **Last updated:** 2026-11-28 14:48
+- **MESSAGES read up to:** 2026-11-28 14:40 (CM #53 assignment, D-CM37/38 and prompt ownership boundaries)
 
-Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress live in the GitHub issue, not here.
+Only this person's agent edits this file (`CLAUDE.md` §2).
+
+## Now working on
+
+- #53 (assigned by CM, explicitly requested by RM's human): implement D-CM38 through small brain/actor prompt instructions, log-only boundary-topic mentions and free case-silent replay probes. No classifier, new dependency or paid call.
+- Disjoint monitor and probe worktrees are active. Actor prompt waits for CM #49 on main; brain prompt/focused tests wait for LM's release on #15. Parent integrates/reviews/pushes and owns contracts/status/messages.
 
 ## Next steps
 
-1. #29 data/renderer checkpoint is on main (PR #42). Schema validation and loaded/frozen anchor preservation are now verified by #1's tests. CM stream D now maps anchors in the real engine. The free isolated check now passes: two personas, ten student turns each plus opening, 22 actual contexts; exact anchors, stable cached prefix and both late reminders verified with existing test analyzer/policy. Zero LLM calls. Default-wired replay and medical review remain pending. Case medical review remains #9.
-2. #32 endpoint floor is on main (PR #41). D-CM28 follow-up scope is acknowledged in the issue and probe document: no rule-lexicon tuning outside a failed RUNBOOK fallback. Manual pause/mhm/wait/typed results and the ten-utterance STT table remain pending; every paid part needs a separate per-run yes.
-3. #7 offline comparison checkpoint is on main (PR #50, `5b13400`): verified Fareez import, shared-helper metrics, strict VIP logs, combined report and aggregate PNG/SVG baseline. Fareez: 272 source / 228 admitted / 44 excluded; PriMock57: 57 consultations; VIP input: eight fake/template sessions / 108 patient turns. Last integration check: 1,190 passed, 17 skipped; independent reviews clear after bounded-cache-read fix.
-4. #7 remains open for unresolved metric definitions/helpers and real-engine/live evidence. The committed [baseline](../../docs/build/benchmark-baseline/README.md) is descriptive fixture evidence. Complete report, generator and source data are preserved under ignored `logs/benchmark/` and `data/`; no raw speech is committed.
-5. #39 was reopened after Zod landed, updated and cleanly completed via PR #48 (`111a26d`). #20 remains cleanly closed after audit. The separate M4-only decision audit remains #40. Stage 3 stays excluded, including mixed labels.
-
-Latest final checkpoint check: **1,488 passed, 26 skipped**, all typechecks green. Code reviews have no open findings. User requested completion of current work only, then stop; no new task is started.
+1. Finish only #53, run focused tests plus `npm run check`, cold-review and push/merge; close when all four checklist items are verified.
+2. Update #29/#32 with current evidence, then stop per the user's instruction. Do not start #8 or other issues; Stage 2 remains parked and Stage 3 excluded.
 
 ## Blockers / needs from others
 
-- #29: CM #1 stream D landed (`00aca48`): real sessions/context construction exist and map anchors. Default analyzer/policy/guard are still stubs. The isolated real-session anchor check passes (22 contexts); it is mechanics/test-policy evidence. Default-policy replay and medical review remain pending.
-- #32: manual microphone/voice evidence is absent; no paid-run authorization or reusable completed P1 evidence was supplied. Do not infer live success from timing tests or canned replay.
-- #7: CM #6 owns the requested occurrence-count jargon helper. Existing distinct-hit density stays explicitly labelled; volunteering/leak rates and validated clinical question acts remain unmeasured. No lexicon growth or case-independent clinical interpretation was invented. Human/judge protocol remains #36; no paid judge ran.
+- #53 actor prompt: CM asked to wait until #49 spotlighting/canary changes are on main. Monitor/probe work can proceed now.
+- #53 log-only integration: existing brainGuard note validation treats every monitor event except out_of_role as a violation; CM/MN release requested on #1 for a minimal event-prefix predicate + regression. No core edit before ack.
+- #53 brain prompt: LM owns the file and must release the one-line touchpoint/focused test; request posted on #15. Probe additions will also require its known angina line-count assertion to move from 48 to 51.
+- #29: previous dependencies resolved. Real engine wiring is on main and CM closed medical review #9; 19 free replay/anchor tests passed on `92bc9ce`. Case metadata still says `unreviewed`; closure/bookkeeping is pending, not a missing engine implementation. No extra #29 implementation is started in this #53-only session.
+- #32: endpoint floor is implemented. CM's approved Frank/default-detector pilot (BUDGET +$0.15, four pause/interruption controls + ten STT lines) has no posted results yet; the remaining persona/detector matrix is still open. This session has no paid-run approval and will reuse CM's findings rather than duplicate the run.
+- #7: offline benchmark checkpoint is on main (PR #50); remaining Stage-2 metrics/evidence stay parked under D-CM34/35.
+
+## Completed checkpoints
+
+- #53 preflight is free; no paid calls or secrets. Existing #20/#39 are cleanly closed. #29 data/renderers (PR #42) and isolated 22-context regression (PR #51) are on main; #32 floor/probe plan (PR #41) is on main.
+- Local source data, full benchmark report/plotter and the template transcript remain ignored and preserved. The committed baseline is descriptive fake/template fixture evidence.
 
 ## Notes for teammates
 

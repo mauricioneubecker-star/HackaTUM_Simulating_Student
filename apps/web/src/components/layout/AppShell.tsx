@@ -28,9 +28,9 @@ export function AppShell({ active, interviewEnabled, onNavigate, children }: App
       <nav className="sidebar" aria-label="Main">
         <div className="brand">
           <span className="brand__mark" aria-hidden="true">
-            VIP
+            LSD
           </span>
-          <span className="brand__name">Virtual Interview Patient</span>
+          <span className="brand__name">Learn Simulate Diagnose</span>
         </div>
         <ul className="nav">
           <li>
