@@ -110,7 +110,7 @@ export function meteredClient(inner: LlmClient, maxUsd: number, now: () => numbe
           yield item;
         }
       } catch (err) {
-        rec.error = err instanceof Error ? err.name : "error";
+        rec.error = (err instanceof Error ? `${err.name}: ${err.message}` : String(err)).slice(0, 300);
         throw err;
       } finally {
         rec.ms = now() - t0;
@@ -323,6 +323,8 @@ async function main(): Promise<void> {
   }
   const table = renderTable(summaries);
   console.log(`\n${table}\n\nTotal upper bound: $${upperBoundUsd(meter.calls).toFixed(3)} (${meter.calls.length} calls)`);
+  const errors = new Set(meter.calls.filter((c) => c.error).map((c) => `${c.model}: ${c.error}`));
+  for (const e of errors) console.log(`call error: ${e}`);
   const dir = join(root, "logs", "latency-probe");
   mkdirSync(dir, { recursive: true });
   const file = join(dir, `brain-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
