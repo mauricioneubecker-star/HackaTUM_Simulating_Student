@@ -5,8 +5,10 @@
  *
  * Cut path: {@link withCanaryCut} wraps the reply's MarkupParser, so the cut happens on the reply stream before any
  * clean text reaches the transport (TTS / transcript / SSE). It holds back the clean text of the sentence in
- * progress until the sentence is complete; voice TTS is fed per sentence anyway, in text mode the first delta comes
- * at the end of the first sentence instead of its first word.
+ * progress until the next sentence starts (the parser's own sentence split, abbreviations included), then forwards
+ * it with its trailing space, so sentence detectors downstream (`hasCompleteSentence`, the TTS tokenizer) see the
+ * boundary at the same moment as without the cut. Voice TTS is fed per sentence anyway; in text mode the first delta
+ * comes when the first sentence is complete instead of at its first word.
  *
  * Prompt-cache impact: the marker line sits at a fixed position, the very end of each system message, so the part
  * before it (persona and rules, the case for the brain) is byte-identical across sessions of the same persona and
@@ -14,6 +16,7 @@
  */
 import { randomUUID } from "node:crypto";
 import type { LlmClient, LlmRequest, MarkupParser, ParsedSentence } from "@vip/shared";
+import { sentenceSpans } from "./markupParser.js";
 
 /** Turn-log event when the actor's output contained the canary (CONTRACTS §3 0.2.9). */
 export const CANARY_LEAK_EVENT = "canary_leak";
@@ -40,12 +43,13 @@ export function canaryLine(canary: string): string {
 }
 
 /**
- * Lower-case letters and digits only, so a marker spelled with spaces, dashes or dots still matches.
+ * NFKC (fullwidth and other compatibility forms become ASCII), then lower-case letters and digits only, so a marker
+ * spelled with spaces, dashes, dots or fullwidth characters still matches.
  * @param s Text.
  * @returns Normalised text.
  */
 function squash(s: string): string {
-  return s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  return s.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 }
 
 /**
@@ -66,54 +70,92 @@ export interface CanaryCutParser extends MarkupParser {
 }
 
 /**
- * Wrap a reply's MarkupParser: clean text is released one complete sentence at a time, and a sentence that
- * contains the canary is dropped (from the clean stream and from `sentences()`, so its refs count as unheard and
- * the release stays releasable).
+ * Sentence the cut dropped: no text (never heard, `heardSentences`), refs kept so its releases count as unheard.
+ * @param s The inner parser's sentence.
+ * @returns The empty sentence with the same refs.
+ */
+function cutSentence(s: ParsedSentence): ParsedSentence {
+  return { text: "", tags: [], refs: [...s.refs] };
+}
+
+/**
+ * Wrap a reply's MarkupParser: clean text is released one complete sentence at a time, split like the parser
+ * ({@link sentenceSpans}, abbreviations included). A sentence is complete once the next one has started, or at end
+ * of stream; it is forwarded with its trailing space, so downstream sentence detectors see the boundary as early as
+ * without the cut. A sentence that contains the canary, alone or joined with the released sentence before it (a
+ * marker split across a boundary), is dropped from the stream. If the segmenter later merges a released sentence with
+ * new text, only the new part is decided.
+ *
+ * `sentences()` lists only the parser's sentences that were fully decided: released ones as they are, ones touching
+ * a cut as an empty sentence with their refs (so their releases count as unheard and stay releasable), never the
+ * held sentence (a commit before the end must not count unforwarded text as heard).
  * @param inner The persona's MarkupParser for this reply.
  * @param canary The session's marker.
  * @returns The cutting parser.
  */
 export function withCanaryCut(inner: MarkupParser, canary: string): CanaryCutParser {
-  const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
-  let held = "";
-  let emitted = false;
+  /** The inner parser's clean text so far (the concatenation of its push / end outputs). */
+  let clean = "";
+  /** Offset in `clean` up to which text was released or cut. */
+  let pos = 0;
+  const cuts: { start: number; end: number }[] = [];
+  let previous = "";
+  let previousCut = false;
   let leaks = 0;
 
   /**
-   * Release the complete sentences of `held`.
+   * Decide every newly complete sentence.
    * @param final True at end of stream: the last sentence is complete too.
    * @returns Clean text to forward now.
    */
   const release = (final: boolean): string => {
-    const parts = [...segmenter.segment(held)].map((s) => s.segment);
-    const keep = final ? 0 : 1; // the last segment may still grow
-    if (parts.length <= keep) return "";
-    held = parts.slice(parts.length - keep).join("");
+    const spans = sentenceSpans(clean);
+    const limit = final ? clean.length : (spans.at(-1)?.start ?? 0);
     let out = "";
-    for (const sentence of parts.slice(0, parts.length - keep)) {
-      const text = sentence.trim();
-      if (!text) continue;
-      if (containsCanary(text, canary)) {
-        leaks++;
-        continue;
+    while (pos < limit) {
+      const span = spans.find((x) => x.end > pos);
+      if (!span) break;
+      const end = Math.min(span.end, limit);
+      const text = clean.slice(pos, end).trim();
+      if (text) {
+        const leak =
+          containsCanary(text, canary) || (!previousCut && previous !== "" && containsCanary(`${previous} ${text}`, canary));
+        if (leak) {
+          leaks++;
+          cuts.push({ start: pos, end });
+        } else {
+          out += final && end === clean.length ? text : `${text} `;
+        }
+        previous = text;
+        previousCut = leak;
       }
-      out += `${emitted ? " " : ""}${text}`;
-      emitted = true;
+      pos = end;
     }
     return out;
   };
 
   return {
     push(rawDelta: string): string {
-      held += inner.push(rawDelta);
+      clean += inner.push(rawDelta);
       return release(false);
     },
     end(): string {
-      held += inner.end();
+      clean += inner.end();
       return release(true);
     },
     sentences(): ParsedSentence[] {
-      return inner.sentences().filter((s) => !containsCanary(s.text, canary));
+      const out: ParsedSentence[] = [];
+      let cursor = 0;
+      for (const s of inner.sentences()) {
+        const start = clean.indexOf(s.text, cursor);
+        if (start < 0) break; // cannot place it: stop (conservative, the rest counts as unheard)
+        const end = start + s.text.length;
+        cursor = end;
+        if (end > pos) break; // still held: never forwarded
+        const touched = cuts.some((c) => c.start < end && c.end > start);
+        out.push(touched ? cutSentence(s) : { text: s.text, tags: [...s.tags], refs: [...s.refs] });
+      }
+      return out;
     },
     leaks: () => leaks,
   };

@@ -384,8 +384,9 @@ export class RealPatientEngine implements PatientEngine {
   }
 
   /**
-   * Commit every uncommitted reply as fully heard (CONTRACTS §5 single-writer rule): what was generated so far counts
-   * as heard; a Speaker still streaming is aborted, and releases it never produced stay releasable.
+   * Commit every uncommitted reply as fully heard (CONTRACTS §5 single-writer rule): what was forwarded so far counts
+   * as heard (the canary cut forwards whole sentences, so a sentence still held back is not, #49); a Speaker still
+   * streaming is aborted, and releases it never produced stay releasable.
    * @returns `["autocommit"]` if something was committed, else `[]`.
    */
   private autocommit(): string[] {

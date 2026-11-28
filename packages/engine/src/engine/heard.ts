@@ -82,7 +82,8 @@ export function wordsOf(s: string): string[] {
  * @returns One flag per sentence.
  */
 export function heardSentences(sentences: readonly ParsedSentence[], spoken: SpokenReport): boolean[] {
-  if (!spoken.interrupted) return sentences.map(() => true);
+  // An empty sentence was never spoken (the canary cut keeps a dropped sentence as text "" with its refs, #49).
+  if (!spoken.interrupted) return sentences.map((s) => s.text.trim() !== "");
   const norms = sentences.map((s) => normaliseChars(s.text));
   const full = norms.join("");
   const heard = normaliseChars(spoken.heardText);

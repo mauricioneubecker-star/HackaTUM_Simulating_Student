@@ -8,6 +8,8 @@ import type { BrainDecision, LlmClient, LlmRequest, LlmStreamItem, PatientEngine
 import { collectText, loadRepoCase } from "@vip/shared/testing/contract";
 import { defaultDeps } from "../../src/engine/deps.js";
 import { createEngineFactory, type EngineDepsOverrides } from "../../src/engine/factory.js";
+import { hasCompleteSentence } from "../../src/encounter/latency.js";
+import { resolveMarked } from "../../src/engine/heard.js";
 import { createMarkupParser } from "../../src/speaker/markupParser.js";
 import { buildSpeakerMessages } from "../../src/speaker/prompt.js";
 import {
@@ -58,14 +60,64 @@ describe("withCanaryCut", () => {
     const r = run(`Now and then.{F-smoking} My note says ${CANARY} somewhere. Anything else?`);
     expect(r.out).toBe("Now and then. Anything else?");
     expect(r.leaks).toBe(1);
-    expect(r.sentences.map((s) => s.text)).toEqual(["Now and then.", "Anything else?"]);
+    expect(r.sentences.map((s) => s.text)).toEqual(["Now and then.", "", "Anything else?"]);
     expect(r.sentences[0]!.refs).toEqual(["F-smoking"]);
   });
 
-  it("a fact ref in the cut sentence is gone, so the release counts as unheard", () => {
+  it("review HIGH 1: the cut sentence stays in sentences() as empty text with its refs (carried, never heard)", () => {
     const r = run(`Twenty a day ${CANARY}.{F-smoking} That's all.`);
     expect(r.out).toBe("That's all.");
-    expect(r.sentences.flatMap((s) => s.refs)).toEqual([]);
+    expect(r.sentences).toEqual([
+      { text: "", tags: [], refs: ["F-smoking"] },
+      { text: "That's all.", tags: [], refs: [] },
+    ]);
+    const plan = { releases: [{ id: "F-smoking" as const, toStage: "full" as const, because: "t" }], iceReleases: [] };
+    const heard = resolveMarked(plan, r.sentences, { heardText: r.out, interrupted: false }, true);
+    expect([...heard.facts]).toEqual([]);
+    expect(heard.events).not.toContain("missing_ref:F-smoking");
+  });
+
+  it("review HIGH 2: a released sentence ends with its space, so hasCompleteSentence fires as early as without the cut", () => {
+    const raw = "It hurts here.{F-a} It started two days ago. And it gets worse.";
+    /**
+     * Raw index at which the streamed clean text first holds a complete sentence.
+     * @param p Parser.
+     * @returns The index.
+     */
+    const firstSentenceAt = (p: { push(d: string): string }): number => {
+      let acc = "";
+      for (let i = 0; i < raw.length; i++) {
+        acc += p.push(raw[i]!);
+        if (hasCompleteSentence(acc)) return i;
+      }
+      return raw.length;
+    };
+    const at = firstSentenceAt(withCanaryCut(createMarkupParser([]), CANARY));
+    expect(at).toBe(firstSentenceAt(createMarkupParser([])));
+    expect(at).toBeLessThan(raw.indexOf("ago."));
+  });
+
+  it("review LOW 1: splits like the parser (abbreviations) and catches a marker split across a sentence boundary", () => {
+    const dr = run(`Dr. Smith said ${CANARY.slice(4)} is mine.{F-x} OK.`, 1);
+    expect(dr.out).toBe("OK.");
+    expect(dr.sentences[0]).toEqual({ text: "", tags: [], refs: ["F-x"] });
+    const split = run("The code is 3f9a. 0c1d. Fine.", 1);
+    expect(split.leaks).toBe(1);
+    expect(split.out).not.toContain("0c1d");
+    expect(split.out).toContain("Fine.");
+  });
+
+  it("review LOW 2: a fullwidth marker is caught (NFKC)", () => {
+    expect(containsCanary("\uFF36\uFF29\uFF30-\uFF13\uFF46\uFF19\uFF41\uFF10\uFF43\uFF11\uFF44 ok", CANARY)).toBe(true);
+    expect(run("\uFF13\uFF46\uFF19\uFF41\uFF10\uFF43\uFF11\uFF44 ok. Fine.").out).toBe("Fine.");
+  });
+
+  it("review LOW 4: sentences() lists only forwarded or cut sentences, never the held one", () => {
+    const p = withCanaryCut(createMarkupParser([]), CANARY);
+    expect(p.push("Twenty a day.{F-smoking}")).toBe("");
+    expect(p.sentences()).toEqual([]);
+    expect(p.push(" And")).toBe("Twenty a day. ");
+    expect(p.sentences()).toEqual([{ text: "Twenty a day.", tags: [], refs: ["F-smoking"] }]);
   });
 
   it("releases nothing of a sentence before it is complete; clean output is unchanged without a marker", () => {
@@ -141,6 +193,44 @@ describe("engine: canary per session, cut on the reply stream, canary_leak logge
     expect(done.events).toContain(CANARY_LEAK_EVENT);
     expect(done.raw).toMatch(/VIP-[0-9a-f]{8}/); // the log keeps the raw output for the audit
     expect(e.commit(r.replyId, { heardText: text, interrupted: false }).revealed).toEqual([{ id: "F-smoking", stage: "vague" }]);
+  });
+
+  it("review HIGH 1 (engine): a fact whose own sentence holds the marker is not revealed on a clean, complete reply", async () => {
+    const inSentence: Speaker = {
+      async *stream(ctx: SpeakerContext): AsyncIterable<LlmStreamItem> {
+        const facts = ctx.factsNow.map((f) => `${f.say} my code ${ctx.canary ?? ""}.{${f.id}}`).join(" ");
+        for (const w of `${facts} Okay.`.split(/(?<= )/)) yield { type: "delta", text: w };
+        yield { type: "usage", inputTokens: 0, outputTokens: 0 };
+      },
+    };
+    const e = await opened({ speakers: { ...defaultDeps().speakers, template: () => inSentence } });
+    const r = await e.respond("Do you smoke?");
+    const text = await collectText(r);
+    expect(text).toBe("Okay.");
+    expect((await r.done).events).toContain(CANARY_LEAK_EVENT);
+    const c = e.commit(r.replyId, { heardText: text, interrupted: false });
+    expect(c.unheard).toContain("F-smoking"); // (F-headache too: the opener ran through the same speaker)
+    expect(c.revealed).toEqual([]);
+    expect(e.snapshot().facts["F-smoking"]?.stage).toBe("hidden");
+  });
+
+  it("review LOW 4 (engine): autocommit does not count a held, never-forwarded sentence as heard", async () => {
+    const hanging: Speaker = {
+      async *stream(ctx: SpeakerContext, signal: AbortSignal): AsyncIterable<LlmStreamItem> {
+        if (ctx.factsNow.some((f) => f.id === "F-smoking")) {
+          yield { type: "delta", text: "Now and then.{F-smoking}" };
+          await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
+          return;
+        }
+        yield { type: "delta", text: "Mm." };
+      },
+    };
+    const e = await opened({ speakers: { ...defaultDeps().speakers, template: () => hanging } });
+    const r = await e.respond("Do you smoke?");
+    void collectText(r);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await collectText(await e.respond("Any allergies?")); // autocommits the first reply
+    expect(e.snapshot().facts["F-smoking"]?.stage).toBe("hidden");
   });
 
   it("a clean reply logs no canary_leak", async () => {
