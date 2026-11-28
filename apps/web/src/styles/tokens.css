@@ -136,6 +136,8 @@
   --frame-max-vh: 42vh;
   /* voice layout: the call bar takes a row, so the frame gives up a little height */
   --frame-max-vh-call: 38vh;
+  /* voice with the conversation folded away (MN): the call is the focus */
+  --frame-max-vh-call-focus: 62vh;
   /* max width share of the body figure: centred (idle) and while callouts sit beside it; length + plain number */
   --body-fig-share-idle: 80%;
   --body-fig-share-idle-n: 0.8;
@@ -148,5 +150,6 @@
 @media (max-height: 800px) {
   :root {
     --frame-max-vh-call: 30vh;
+    --frame-max-vh-call-focus: 52vh;
   }
 }

@@ -270,6 +270,9 @@ describe("App (voice)", () => {
     await room(() => fake.setAttrs(AGENT, { "lk.agent.state": "listening" }));
     expect(document.querySelector(".patient-view")?.getAttribute("data-speaking")).toBe("false");
 
+    // The conversation is folded away in voice mode (call focus); the student opens it.
+    expect(screen.queryByRole("list", { name: "Conversation" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show conversation" }));
     // Subtitles: a student interim is replaced in place by its final.
     await room(() => fake.stream(TRANSCRIPTION, STUDENT, ["Do you"], { "lk.segment_id": "SG_1", "lk.transcription_final": "false" }));
     const conversation = screen.getByRole("list", { name: "Conversation" });

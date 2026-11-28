@@ -1,9 +1,10 @@
 /**
  * Encounter screen zones (inside the AppShell): the body panel (door note, body figure) and the
  * dominant interview panel (header, 16:9 patient frame, in voice mode the call bar, transcript,
- * composer).
+ * composer). In voice mode the conversation is folded away by default so the call gets the room (MN, live demo);
+ * one button shows it again. The composer (typed fallback) stays visible.
  */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 export interface EncounterLayoutProps {
   /** Body panel content: door note card, body figure, tutor facts. */
@@ -26,6 +27,8 @@ export interface EncounterLayoutProps {
  */
 export function EncounterLayout({ side, header, patient, call, transcript, composer }: EncounterLayoutProps) {
   const withCall = call !== undefined && call !== null;
+  const [chatOpen, setChatOpen] = useState(false);
+  const chatShown = !withCall || chatOpen;
   return (
     <div className="encounter">
       <aside className="panel encounter__side" aria-label="Patient information">
@@ -35,11 +38,28 @@ export function EncounterLayout({ side, header, patient, call, transcript, compo
         className="panel encounter__interview"
         aria-label="Patient interview"
         data-call={withCall ? "true" : undefined}
+        data-chat={withCall ? (chatOpen ? "open" : "closed") : undefined}
       >
         <header className="encounter__header">{header}</header>
         <div className="patient-frame">{patient}</div>
-        {withCall && <div className="encounter__call">{call}</div>}
-        <div className="encounter__transcript">{transcript}</div>
+        {withCall && (
+          <div className="encounter__call">
+            {call}
+            <button
+              type="button"
+              className="encounter__chat-toggle"
+              aria-expanded={chatOpen}
+              aria-controls="encounter-transcript"
+              onClick={() => setChatOpen((o) => !o)}
+            >
+              {chatOpen ? "Hide conversation" : "Show conversation"}
+            </button>
+          </div>
+        )}
+        {/* Hidden, not removed: live subtitles keep arriving and are there when the student opens it. */}
+        <div className="encounter__transcript" id="encounter-transcript" hidden={!chatShown}>
+          {transcript}
+        </div>
         <div className="encounter__composer">{composer}</div>
       </section>
     </div>

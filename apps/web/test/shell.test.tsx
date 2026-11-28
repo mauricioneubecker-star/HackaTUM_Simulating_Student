@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Composer } from "../src/components/Composer.js";
 import { AppShell } from "../src/components/layout/AppShell.js";
@@ -56,7 +56,28 @@ describe("encounter layout", () => {
     const section = renderLayout(true);
     expect(section.getAttribute("data-call")).toBe("true");
     const order = [...section.children].map((el) => el.textContent);
-    expect(order).toEqual(["header", "patient", "call", "transcript", "composer"]);
+    expect(order).toEqual(["header", "patient", "callShow conversation", "transcript", "composer"]);
+  });
+
+  it("voice: the conversation is folded away by default and the toggle shows / hides it (composer stays)", () => {
+    const section = renderLayout(true);
+    const transcript = section.querySelector(".encounter__transcript") as HTMLElement;
+    expect(section.getAttribute("data-chat")).toBe("closed");
+    expect(transcript.hidden).toBe(true);
+    expect(section.querySelector(".encounter__composer")?.hasAttribute("hidden")).toBe(false);
+    const toggle = screen.getByRole("button", { name: "Show conversation" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    expect(section.getAttribute("data-chat")).toBe("open");
+    expect(transcript.hidden).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Hide conversation" }));
+    expect(transcript.hidden).toBe(true);
+  });
+
+  it("text mode: the conversation is always shown, no toggle", () => {
+    const section = renderLayout(false);
+    expect((section.querySelector(".encounter__transcript") as HTMLElement).hidden).toBe(false);
+    expect(screen.queryByRole("button", { name: /conversation/ })).toBeNull();
   });
 
   it("renders no call zone in text mode", () => {

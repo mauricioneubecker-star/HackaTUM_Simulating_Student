@@ -174,6 +174,38 @@ body {
   width: min(100%, calc(var(--frame-max-vh-call) * 16 / 9));
 }
 
+/* voice, conversation folded away (default): the call gets the room, the frame grows */
+.encounter__interview[data-call][data-chat="closed"] {
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+}
+
+.encounter__interview[data-call][data-chat="closed"] .patient-frame {
+  width: min(100%, calc(var(--frame-max-vh-call-focus) * 16 / 9));
+  align-self: center;
+}
+
+.encounter__call {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.encounter__chat-toggle {
+  border: 1px solid var(--c-line-strong);
+  background: var(--c-card);
+  color: var(--c-accent-ink);
+  border-radius: 999px;
+  padding: 4px 14px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.encounter__chat-toggle:hover {
+  background: var(--c-accent-soft);
+}
+
 .encounter__header {
   display: flex;
   align-items: center;
@@ -194,6 +226,10 @@ body {
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+.encounter__transcript[hidden] {
+  display: none;
 }
 
 /* end screen */
