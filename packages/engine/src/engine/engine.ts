@@ -38,6 +38,7 @@ import {
   type TurnAnalyzer,
   type TurnPlan,
 } from "@vip/shared";
+import { expressCue } from "../affect/expression.js";
 import { buildCaseLexicon, effectiveFacts, getPersona } from "../director/caseView.js";
 import { flagInfos, type TurnFlagger } from "../director/flags.js";
 import { createDefaultFlagger } from "../director/fuzzyFlags.js";
@@ -243,7 +244,16 @@ export class RealPatientEngine implements PatientEngine {
       const lastPatient = [...this.state.history].reverse().find((t) => t.role === "patient");
       this.state.history.push({ role: "student", text: studentText, turn });
       const result: DirectorResult = await this.runDirectorFor(studentText, lastPatient?.text, opts, t0);
-      const { plan } = result;
+      // #95: a positive / reactive Anam cue when no negative feeling is on (expression.ts); dimensions unchanged.
+      const plan: TurnPlan = {
+        ...result.plan,
+        affect: expressCue(result.plan.affect, {
+          acts: result.plan.analysis.acts,
+          intent: result.direction?.intent,
+          rapport: result.plan.rapport,
+          style: this.profile.style,
+        }),
+      };
       if (result.gateRapport !== undefined) this.state.gateRapport = result.gateRapport; // #31, rule acts only
       this.recordAddressed(plan.analysis, turn);
       this.previousTopics = [...plan.analysis.topics];

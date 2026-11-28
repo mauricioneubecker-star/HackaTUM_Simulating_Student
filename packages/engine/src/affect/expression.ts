@@ -1,0 +1,62 @@
+/**
+ * Positive and reactive emotion cues (#95, D-RM2 / D-CM51). The affect model only has negative dimensions, so on its
+ * own it produces `neutral`, `concerned`, `angry`, `sad` and `distressed`. This step picks one of the positive Anam
+ * cues for a turn from what happened in it: the student's acts, the brain's stage intent, rapport and the persona
+ * style. Deterministic, no LLM call, no new state.
+ *
+ * Rule of precedence: a negative feeling always wins. A cue is chosen only when the derived label is `neutral`
+ * (every negative dimension below LABEL_THRESHOLD), so a patient in pain or worried never shows `happy`.
+ * `supportive` is not produced: comforting someone is the clinician's role, not the patient's.
+ */
+import type { AffectState, EmotionLabel, StageIntent, StudentAct } from "@vip/shared";
+import type { PersonaStyle } from "../persona/presets.js";
+
+/** Intensity of a chosen cue (voiced as "mid" after VOICE_GAIN; a clear but not exaggerated face). */
+export const POSITIVE_CUE_INTENSITY = 0.4;
+/** Rapport from which empathy or reassurance makes the patient visibly warm. */
+export const WARM_RAPPORT_MIN = 0.55;
+
+/** What the cue step looks at for one turn. */
+export interface CueContext {
+  /** The guarded analysis' student acts of this turn. */
+  acts: readonly StudentAct[];
+  /** The brain's guarded stage intent, if a direction was kept. */
+  intent?: StageIntent | undefined;
+  /** Rapport after the turn. */
+  rapport: number;
+  /** Persona style (verbose personas laugh and light up more readily). */
+  style?: PersonaStyle | undefined;
+}
+
+/**
+ * The positive cue of a turn, if any.
+ * @param ctx Acts, intent, rapport, style.
+ * @returns Label or undefined (first matching rule wins):
+ *   brain intent `joke` → `laughter` (verbose) / `playful`;
+ *   student points out a discrepancy → `surprised`;
+ *   empathy or reassurance at rapport ≥ WARM_RAPPORT_MIN → `warm`;
+ *   greeting or small talk with a verbose persona → `happy`;
+ *   student summary → `curious` (listening closely to what the doctor makes of it).
+ */
+export function positiveCue(ctx: CueContext): EmotionLabel | undefined {
+  const acts = new Set(ctx.acts);
+  if (ctx.intent === "joke") return ctx.style === "verbose" ? "laughter" : "playful";
+  if (acts.has("points_out_discrepancy")) return "surprised";
+  if ((acts.has("empathy_statement") || acts.has("reassurance")) && ctx.rapport >= WARM_RAPPORT_MIN) return "warm";
+  if ((acts.has("greeting") || acts.has("small_talk")) && ctx.style === "verbose") return "happy";
+  if (acts.has("summary")) return "curious";
+  return undefined;
+}
+
+/**
+ * Apply the cue step to a turn's affect.
+ * @param affect Affect after the turn (dimensions, derived label and intensity).
+ * @param ctx Acts, intent, rapport, style.
+ * @returns The same object when the label is negative or no rule matches; else a copy with the cue as label and
+ *   POSITIVE_CUE_INTENSITY as intensity (dimensions unchanged, so the next turn derives its label afresh).
+ */
+export function expressCue(affect: AffectState, ctx: CueContext): AffectState {
+  if (affect.label !== "neutral") return affect;
+  const cue = positiveCue(ctx);
+  return cue ? { ...affect, label: cue, intensity: POSITIVE_CUE_INTENSITY } : affect;
+}
