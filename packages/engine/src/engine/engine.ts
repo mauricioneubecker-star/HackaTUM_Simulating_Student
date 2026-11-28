@@ -57,6 +57,7 @@ import { DEFAULT_HISTORY_TURNS } from "./config.js";
 import { buildSpeakerContext, plainSpeakerPrompt, speakerOrders, withoutOrders } from "./context.js";
 import { challengedUntruth } from "./lieStance.js";
 import { runDirector, type DirectorParts, type DirectorResult } from "./director.js";
+import type { ImagingMethod } from "../diagnostics/orderMatcher.js";
 import { resolveMarked, resolveUnmarked, type HeardResolution } from "./heard.js";
 import { emptyReply, startReply, type ReplyBase, type ReplyRun } from "./replyStream.js";
 import { addressedFactIds, createSessionState, toSnapshot, wordingOf } from "./session.js";
@@ -131,6 +132,19 @@ function release(p: Pending): void {
 }
 
 /**
+ * T-LM13: the imaging methods the patient asks back for this turn (orders without a body part), each once.
+ * @param orders The turn's speaker orders.
+ * @returns E.g. `["xray"]`; empty without an ask-back.
+ */
+function askBackMethodsOf(orders: SpeakerContext["orders"]): ImagingMethod[] {
+  const out: ImagingMethod[] = [];
+  for (const o of orders ?? []) {
+    if (o.needsRegion && (o.method === "xray" || o.method === "mri") && !out.includes(o.method)) out.push(o.method);
+  }
+  return out;
+}
+
+/**
  * `resolveMarked` for a reply's run; if the markup parser throws on `sentences()`, the reply counts as heard-nothing
  * (every release unheard and releasable again), so commit() / autocommit never throw out of respond() outside its
  * transaction. The stream's `done` already reports `speaker_error` when the parser failed during the stream.
@@ -162,6 +176,8 @@ export class RealPatientEngine implements PatientEngine {
   private previousTopics: QuestionTopic[] = [];
   /** #135: the last turn whose plan held an X-ray / MRI order without a body part (the patient asked back); 0 = none. */
   private askBackTurn = 0;
+  /** T-LM13: the imaging methods of that ask-back (a bare body part on the next turn completes them). */
+  private askBackMethods: ImagingMethod[] = [];
   /** #157: the last turn that showed an ambient cue (warm / happy / curious); undefined = none (cue cooldown). */
   private ambientCueTurn: number | undefined;
   /** True while open()/respond() runs (until its reply is returned or rolled back); see EngineBusyError. */
@@ -300,7 +316,11 @@ export class RealPatientEngine implements PatientEngine {
         }),
       };
       if (AMBIENT_CUES.has(plan.affect.label)) this.ambientCueTurn = turn;
-      if (speakerOrders(plan)?.some((o) => o.needsRegion)) this.askBackTurn = turn;
+      const askBack = askBackMethodsOf(speakerOrders(plan));
+      if (askBack.length) {
+        this.askBackTurn = turn;
+        this.askBackMethods = askBack;
+      }
       if (result.gateRapport !== undefined) this.state.gateRapport = result.gateRapport; // #31, rule acts only
       this.recordAddressed(plan.analysis, turn);
       this.previousTopics = [...plan.analysis.topics];
@@ -330,6 +350,7 @@ export class RealPatientEngine implements PatientEngine {
     const backup = structuredClone(this.state);
     const topics = [...this.previousTopics];
     const askBackTurn = this.askBackTurn;
+    const askBackMethods = this.askBackMethods;
     const ambientCueTurn = this.ambientCueTurn;
     const pendingBefore = new Set(this.pending.keys());
     try {
@@ -338,6 +359,7 @@ export class RealPatientEngine implements PatientEngine {
       Object.assign(this.state, backup);
       this.previousTopics = topics;
       this.askBackTurn = askBackTurn;
+      this.askBackMethods = askBackMethods;
       this.ambientCueTurn = ambientCueTurn;
       for (const [id, p] of [...this.pending]) {
         if (pendingBefore.has(id)) continue;
@@ -381,7 +403,9 @@ export class RealPatientEngine implements PatientEngine {
       historyTurns: this.historyTurns,
       ...(opts.signal ? { signal: opts.signal } : {}),
       t0,
-      ...(this.askBackTurn > 0 && this.askBackTurn === this.state.turn - 1 ? { askBackPending: true } : {}),
+      ...(this.askBackTurn > 0 && this.askBackTurn === this.state.turn - 1
+        ? { askBackPending: true, askBackMethods: [...this.askBackMethods] }
+        : {}),
       ...(moodTarget ? { moodTarget } : {}),
     });
   }
