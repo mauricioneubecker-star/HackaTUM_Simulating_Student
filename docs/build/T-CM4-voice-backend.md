@@ -182,7 +182,7 @@ const turnHandling: Partial<TurnHandlingOptions> = {
   `mode` unset `AgentActivity.resolveInterruptionDetector` creates the `AdaptiveInterruptionDetector`, which calls
   LiveKit Cloud inference (we have no Cloud, D-CM6).
 - `turnDetection` unset makes `AgentSession` build a default `inference.TurnDetector` (`agent_session.js` l. 354) —
-  also Cloud. Always pass `EnglishModel` (files via `npx livekit-agents download-files`).
+  also Cloud. Always pass `EnglishModel` (files via `npm run agent:models`, again after every `npm ci`, #155).
 - `preemptiveGeneration` would call `llmNode` before the turn is final → would call `engine.respond` twice. Keep it off. **D-CM17 (research 15 L5): LiveKit 1.11's default is *on* (`defaultPreemptiveGenerationOptions.enabled = true`), so pass `preemptiveGeneration: { enabled: false }` explicitly (already in the session options above; the unit assertion in the test plan must stay).**
 - The old top-level `minEndpointingDelay` etc. are deprecated in 1.11.
 
@@ -217,7 +217,7 @@ wraps the engine, so nothing else changes.
    page), track usage on the OpenAI usage page, and stop and ask again when the budget is used up. No live run
    before this line is filled in.
 1. **S1.1 Local LiveKit + token + bare worker** (1 h): `brew install livekit`, `livekit-server --dev`,
-   `npx livekit-agents download-files`, `scripts/token.ts`, `main.ts` with `fakeEngineFactory` (directly, no
+   `npx livekit-agents download-files` *(now `npm run agent:models`, #155)*, `scripts/token.ts`, `main.ts` with `fakeEngineFactory` (directly, no
    Encounter yet), dotenv from the repo root, placeholder LLM, `PatientAgent.llmNode` calling `open`/`respond`,
    default TTS voice. ✔ (within the S1.0 budget) join from the Playground (or `slice.html`), hear the opener; say
    "Do you smoke?" → hear "Now and then."; OpenAI usage shows no chat-completion request.
@@ -309,7 +309,8 @@ Default tests use `fakeEngineFactory` and never open LiveKit or OpenAI connectio
   approximate (± a few words) — acceptable for the prototype; log `interrupted` turns.
 - STT plugin defaults to `useRealtime: true` (streaming with interim results).
 - Turn detector model files: `npx livekit-agents download-files` once (the `download-files` subcommand of
-  `cli.runApp` is deprecated since 1.4.4).
+  `cli.runApp` is deprecated since 1.4.4). *(Superseded by #155, kept: `npm run agent:models` after every `npm ci`;
+  it runs that `cli.runApp` subcommand, which still works in 1.11.)*
 - Make sure the opener also produces a `conversation_item_added` item and gets committed.
 - Explicit dispatch: worker `agentName` must equal `AGENT_NAME` ("vip-patient"); without a dispatch in the token the
   agent never joins.
