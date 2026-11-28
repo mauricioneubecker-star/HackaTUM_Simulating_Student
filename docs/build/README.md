@@ -205,17 +205,17 @@ T-CM9 ElevenLabs TTS (Stage 2) ── after M4: T-CM4's provider module + budget
 
 ## 5. Milestones
 
-Times below are the original targets (set 2026-11-28 ~04:30). Feature freeze **Sun ~07:00**; submission Sun 10:00.
+Submission: **Sun 2026-11-29 10:00**. Milestones in order:
 
-| M | What works | Who | Target |
-|---|---|---|---|
-| M0 | Revised plan read, tasks claimed, T-CM2 skeleton pushed; T-CM6 Encounter on main by ~06:00 | all | Sat ~05:30 |
-| M1v | **Voice slice:** local LiveKit + token script + Playground/minimal page → STT → fake engine → per-reply emotional TTS → audio; `firstAudioMs` logged **with the per-hop numbers the voice side can measure (endpointing, STT, TTS first audio; §9 "Latency tracking") and the first row of `docs/build/latency-baseline.md`** | T-CM4 alone | Sat ~08:00 |
-| M1 | **Text loop** with the fake engine: web → server text mode → SSE → web | T-CM5 alone | Sat ~09:00 |
-| M2 | Real engine in the CLI with `SPEAKER=template`; then LlmSpeaker with a fake LLM | T-CM2 (+ T-CM3) | Sat ~12:00 |
-| M3 | Voice in our web page (T-CM5) with the T-CM4 agent, fake engine | T-CM4 + T-CM5 | Sat ~13:00 |
-| M4 (H-10 targets, D-CM17: p50 `firstAudioMs` <= 2.0 s rules / <= 2.5 s brain) | Voice + real engine (`ENGINE=real`, `SPEAKER=template`, then `llm` after a human yes); firstAudioMs per turn in the logs **and per-hop numbers (`npm run latency`) for real engine `rules` and `llm`, recorded in `docs/build/latency-baseline.md`**; one-laptop `npm run demo` | all, checked by T-CM6 | Sat ~17:00 |
-| M5 | Two personas of one case demoable back to back; runbook rehearsed; backup video recorded (T-S12) | all, checked by T-CM6 | Sun ~06:00 |
+| M | What works | Who |
+|---|---|---|
+| M0 | Revised plan read, tasks claimed, T-CM2 skeleton pushed; T-CM6 Encounter on main | all |
+| M1v | **Voice slice:** local LiveKit + token script + Playground/minimal page → STT → fake engine → per-reply emotional TTS → audio; `firstAudioMs` logged **with the per-hop numbers the voice side can measure (endpointing, STT, TTS first audio; §9 "Latency tracking") and the first row of `docs/build/latency-baseline.md`** | T-CM4 alone |
+| M1 | **Text loop** with the fake engine: web → server text mode → SSE → web | T-CM5 alone |
+| M2 | Real engine in the CLI with `SPEAKER=template`; then LlmSpeaker with a fake LLM | T-CM2 (+ T-CM3) |
+| M3 | Voice in our web page (T-CM5) with the T-CM4 agent, fake engine | T-CM4 + T-CM5 |
+| M4 (H-10 targets, D-CM17: p50 `firstAudioMs` <= 2.0 s rules / <= 2.5 s brain) | Voice + real engine (`ENGINE=real`, `SPEAKER=template`, then `llm` after a human yes); firstAudioMs per turn in the logs **and per-hop numbers (`npm run latency`) for real engine `rules` and `llm`, recorded in `docs/build/latency-baseline.md`**; one-laptop `npm run demo` | all, checked by T-CM6 |
+| M5 | Two personas of one case demoable back to back; runbook rehearsed; backup video recorded (T-S12) | all, checked by T-CM6 |
 
 Stage 2 work starts only after M4 is green.
 
@@ -272,7 +272,7 @@ npm run latency [-- --csv --by pipeline,persona]   # T-CM6: p50/p95/max per hop 
 - **Claim first:** assign yourself on the task's GitHub issue + label `status:doing` ([issues](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues), CLAUDE.md §2.2), then code. Post each checkpoint's plan as an issue comment.
 - **Stage 1 first:** work the Stage-1 checkpoints in order; Stage 2 only after M4 (§5). Each checkpoint is ≤ 1 h and has its own ✔.
 - **Plan each checkpoint before coding:** every checkpoint starts with a fine-grained planning step. Write down
-  (in your status file under "Now working on", or as a plan-mode plan): the files you will create or change, the
+  (as an issue comment, see CLAUDE.md §5): the files you will create or change, the
   functions/classes with signatures, the tests you will write first, the library check (which existing dep or
   npm package covers it, CLAUDE.md §4), and risks / open questions. Get an OK from your human (subagents: from the
   coordinating session) before implementing. Re-plan when the checkpoint turns out bigger than ~1 h.
@@ -298,7 +298,7 @@ npm run latency [-- --csv --by pipeline,persona]   # T-CM6: p50/p95/max per hop 
   - **recovery** — vitest/vite fail with "Cannot find native binding": `git checkout origin/main -- package-lock.json && npm ci`
     (then re-add your own dependency with the command above, if you had one).
 - **Tests:** vitest in each package's `test/`; every bug found gets a regression test. Default `npm test` **never** calls OpenAI or LiveKit (fakes: `@vip/shared/testing`, inline fake `LlmClient`s, `SPEAKER=template`). Live tests: `describe.skipIf(!process.env.VIP_LIVE)`, run only after the human said yes.
-- **No paid calls** without the human's explicit yes (CLAUDE.md §4 budget; keys and voice-dev budget come later). Estimate cost first. Voice dev (STT/TTS
+- **No paid calls** without the human's explicit yes (CLAUDE.md §4 "Paid calls"; keys and voice-dev budget come with #16). Estimate cost first. Voice dev (STT/TTS
   on every spoken turn) needs a voice-dev budget from the human before the first live run (T-CM4 S1.0).
 - **Debug is not a security boundary.** `debug` is requested by the client (`CreateSessionRequest.debug`,
   `vip.control set_debug`), and whatever the server or agent sends reaches the browser. `ALLOW_DEBUG=false` only keeps
@@ -308,7 +308,7 @@ npm run latency [-- --csv --by pipeline,persona]   # T-CM6: p50/p95/max per hop 
   logs) an unknown `type`, with one test each, so new message types can be added without breaking older peers.
 - **Library first:** before writing a module, check existing deps, then npm. Each brief lists libraries as *installed* or *stage 2*; record choices in [`docs/reference-links.md`](../reference-links.md). Use docs for the pinned version.
 - **Docstrings:** JSDoc on every function (description, `@param`, `@returns`).
-- **Done** = acceptance criteria of the brief met, tests green, `npm run check` passes, issue + status file updated, MESSAGES line posted, pushed.
+- **Done:** one definition, CLAUDE.md §4 "Done means" (brief's acceptance criteria, `npm run check` green, issue + status file updated, MESSAGES line if others are affected, pushed).
 
 ## 9. Extension points (stage 2+)
 
