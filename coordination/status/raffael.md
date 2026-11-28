@@ -1,22 +1,24 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-28 14:11
-- **MESSAGES read up to:** 2026-11-28 14:09 (CM stream D on main; D-CM28–33 and owner boundaries read)
+- **Last updated:** 2026-11-28 14:19
+- **MESSAGES read up to:** 2026-11-28 14:12 (CM streams A/D on main; default wiring still pending)
 
 Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress live in the GitHub issue, not here.
 
 ## Next steps
 
-1. #29 data/renderer checkpoint is on main (PR #42). Schema validation and loaded/frozen anchor preservation are now verified by #1's tests. CM stream D now maps anchors in the real engine. Default analyzer/policy/guard wiring remains pending; the next free two-persona 10-turn check isolates mapping with existing test dependencies. Case medical review remains #9.
+1. #29 data/renderer checkpoint is on main (PR #42). Schema validation and loaded/frozen anchor preservation are now verified by #1's tests. CM stream D now maps anchors in the real engine. The free isolated check now passes: two personas, ten student turns each plus opening, 22 actual contexts; exact anchors, stable cached prefix and both late reminders verified with existing test analyzer/policy. Zero LLM calls. Default-wired replay and medical review remain pending. Case medical review remains #9.
 2. #32 endpoint floor is on main (PR #41). D-CM28 follow-up scope is acknowledged in the issue and probe document: no rule-lexicon tuning outside a failed RUNBOOK fallback. Manual pause/mhm/wait/typed results and the ten-utterance STT table remain pending; every paid part needs a separate per-run yes.
 3. #7 offline comparison checkpoint is on main (PR #50, `5b13400`): verified Fareez import, shared-helper metrics, strict VIP logs, combined report and aggregate PNG/SVG baseline. Fareez: 272 source / 228 admitted / 44 excluded; PriMock57: 57 consultations; VIP input: eight fake/template sessions / 108 patient turns. Last integration check: 1,190 passed, 17 skipped; independent reviews clear after bounded-cache-read fix.
 4. #7 remains open for unresolved metric definitions/helpers and real-engine/live evidence. The committed [baseline](../../docs/build/benchmark-baseline/README.md) is descriptive fixture evidence. Complete report, generator and source data are preserved under ignored `logs/benchmark/` and `data/`; no raw speech is committed.
 5. #39 was reopened after Zod landed, updated and cleanly completed via PR #48 (`111a26d`). #20 remains cleanly closed after audit. The separate M4-only decision audit remains #40. Stage 3 stays excluded, including mixed labels.
 
+Latest final checkpoint check: **1,468 passed, 26 skipped**, all typechecks green. Code reviews have no open findings. User requested completion of current work only, then stop; no new task is started.
+
 ## Blockers / needs from others
 
-- #29: CM #1 stream D landed (`00aca48`): real sessions/context construction exist and map anchors. Default analyzer/policy/guard are still stubs. An isolated real-session anchor check is starting; default-policy replay and medical review remain pending.
+- #29: CM #1 stream D landed (`00aca48`): real sessions/context construction exist and map anchors. Default analyzer/policy/guard are still stubs. The isolated real-session anchor check passes (22 contexts); it is mechanics/test-policy evidence. Default-policy replay and medical review remain pending.
 - #32: manual microphone/voice evidence is absent; no paid-run authorization or reusable completed P1 evidence was supplied. Do not infer live success from timing tests or canned replay.
 - #7: CM #6 owns the requested occurrence-count jargon helper. Existing distinct-hit density stays explicitly labelled; volunteering/leak rates and validated clinical question acts remain unmeasured. No lexicon growth or case-independent clinical interpretation was invented. Human/judge protocol remains #36; no paid judge ran.
 

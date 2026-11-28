@@ -224,8 +224,8 @@ describe("createBrain: replay client", () => {
   const replay = createReplayLlmClient({ casesDir: CASES_DIR });
   const config: EngineConfig = { speakerModel: "none", brainModel: "replay", director: "llm", llmMode: "replay" };
 
-  it("resolves the labelled topics for all 46 angina lines on both personas", async () => {
-    expect(LINES.length).toBe(46);
+  it("resolves the labelled topics for all 48 angina lines on both personas", async () => {
+    expect(LINES.length).toBe(48);
     for (const personaId of ["P-downplayer", "P-worrier"] as PersonaId[]) {
       const brain = createBrain(ANGINA, config, replay);
       for (const [i, line] of LINES.entries()) {

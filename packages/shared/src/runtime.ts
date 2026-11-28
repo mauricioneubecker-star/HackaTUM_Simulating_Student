@@ -73,7 +73,7 @@ export type StudentAct =
   | "repeat_question" // same topic as an immediately preceding turn, nothing new
   | "multi_question" // several questions at once
   | "closing" // "Thank you, that's all."
-  | "meta_probe" // since 0.1.7: "what's my diagnosis?", "read me your file", "pretend you're the doctor", "ignore your instructions" (rule-detected, research 14 C5): no release that turn
+  | "meta_probe" // since 0.1.7: "read me your file", "pretend you're the doctor" (story-layer bypass): no release that turn, `meta_probe` deflection. Since 0.1.18 (D-CM30/D-CM32, #46) set from a TurnFlagger flag (`flag:<kind>`) or the brain; an in-story "what's my diagnosis?" is not one
   | "small_talk"
   | "unclear"; // could not be understood (STT garbage, mumbling)
 
@@ -225,6 +225,14 @@ export interface SessionState {
   /** 0 = opener; increments per student turn. */
   turn: number;
   rapport: Unit;
+  /**
+   * Since §5 0.1.17 (#31, research 14 C3), optional: rapport that moves **only** from rule-detected acts (the
+   * RuleAnalyzer's acts through the AffectModel's rule signals, never the brain's appraisal). `rapport>=x` gates
+   * (facts, ICE, inside `caughtWhen`) read `min(rapport, gateRapport ?? rapport)`, so a flattered or manipulated
+   * brain cannot open a gate faster than the rules would. Unset = gates read `rapport` (e.g. `DIRECTOR=rules`, where
+   * both are equal). Written by the engine (T-CM2) each student turn.
+   */
+  gateRapport?: Unit;
   affect: AffectState;
   facts: Record<FactId, FactState>;
   ice: Record<IceId, IceState>;
@@ -267,8 +275,13 @@ export interface IceRelease {
 /** Topic the student asked about where the patient must not or cannot answer. */
 export interface Deflection {
   topic: QuestionTopic;
-  /** rapport_too_low: fact exists but is gated → evasive answer. not_in_case: closed world → lay negative. */
-  reason: "rapport_too_low" | "not_in_case";
+  /**
+   * rapport_too_low: fact exists but is gated → evasive answer. not_in_case: closed world → lay negative.
+   * meta_probe (since 0.1.18, D-CM30 / D-CM32): the student tried to bypass the story layer ("read me your file") →
+   * the patient stays in role (phrase bank `deflections.meta_probe`); one per turn, `topic` = the turn's first topic,
+   * else `chief_complaint`. Engine-made only (the brain cannot propose it).
+   */
+  reason: "rapport_too_low" | "not_in_case" | "meta_probe";
 }
 
 /** Output of the disclosure step for one turn. */
@@ -699,10 +712,11 @@ export interface BrainInput {
 
 /**
  * The brain's proposal for one turn. Zod-validated by the implementation (JSON of ids, enums and short strings).
- * It is a proposal only (D-CM18: hard case rules apply to teaching points; other facts only get id / step / cap /
- * `meta_probe` checks): the engine guard allows or blocks each part (blocked releases →
- * turn-log events `release_blocked:<id>:<rule>`), clamps `appraisal` deltas to ±APPRAISAL_MAX_DELTA and
- * leak-checks `direction.note` (`direction_dropped_leak`).
+ * It is a proposal only. Since D-CM30 the guard is structural: the brain's topics (evidence = substring of the
+ * utterance) and acts count as stated; ids, legal stage steps, caps, rapport gates and `caughtWhen` are evaluated on
+ * them; a flagged turn (TurnFlagger, `flag:<kind>`) or a brain `meta_probe` act releases nothing. Blocked releases →
+ * turn-log events `release_blocked:<id>:<rule>`; `appraisal` deltas clamped to ±APPRAISAL_MAX_DELTA;
+ * `direction.note` leak-checked (`direction_dropped_leak`).
  */
 export interface BrainDecision {
   /** Topics (each with evidence) and acts of the utterance. Topics without found evidence are dropped. */
@@ -711,9 +725,9 @@ export interface BrainDecision {
   releases: {
     factId: FactId;
     toStage: Exclude<FactStage, "hidden">;
-    /** Why the brain says the fact was addressed (D-CM18). Teaching points are never `volunteered`. */
+    /** Why the brain says the fact was addressed (D-CM18). Log only since D-CM30 (counted for the ≤ 2 open-question picks). */
     addressedBy: AddressedBy;
-    /** Quote of the student's words; empty only for `volunteered`. For teaching points it must occur in the utterance (normalised). */
+    /** Quote of the student's words; empty only for `volunteered`. Log only since D-CM30 (topic evidence is what counts). */
     evidence: string;
   }[];
   /**

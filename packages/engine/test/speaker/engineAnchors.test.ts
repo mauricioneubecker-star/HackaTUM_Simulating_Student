@@ -1,0 +1,98 @@
+/**
+ * #29: real engine/context/persona/affect mechanics, using the existing test analyzer/policy and TemplateSpeaker.
+ * This is not live actor quality evidence or validation of the production disclosure policy/default wiring.
+ */
+import { describe, expect, it, vi } from "vitest";
+import type { PatientReply, Speaker, SpeakerContext } from "@vip/shared";
+import { collectText, loadRepoCase } from "@vip/shared/testing/contract";
+import { defaultDeps } from "../../src/engine/deps.js";
+import { createEngineFactory } from "../../src/engine/factory.js";
+import { TemplateSpeaker } from "../../src/engine/stubs.js";
+import { buildSpeakerMessages, personaReminderLines } from "../../src/speaker/prompt.js";
+import { renderSpeakerPrompt } from "../../src/speaker/renderSpeakerPrompt.js";
+import { fakeDirectorDeps, scriptedLlm } from "../engine/fakes.js";
+
+const CASE = loadRepoCase("angina-stable-001");
+const QUESTIONS = [
+  "Do you smoke?",
+  "How many a day?",
+  "Do you drink alcohol?",
+  "Really, how many?",
+  "Does anything run in your family?",
+  "What medication do you take?",
+  "Does the pain spread?",
+  "That sounds hard.",
+  "Have you travelled abroad?",
+  "Thank you, that's all.",
+];
+
+describe("engine-built persona anchors over ten student turns (test director, template speaker)", () => {
+  it.each(CASE.personas)("$id keeps its own anchors through the closing turn", async (persona) => {
+    const seen: SpeakerContext[] = [];
+    const template = new TemplateSpeaker();
+    const recording: Speaker = {
+      stream(ctx, signal) {
+        seen.push(structuredClone(ctx));
+        return template.stream(ctx, signal);
+      },
+    };
+    const llm = scriptedLlm([]);
+    const stream = vi.spyOn(llm, "stream");
+    const engine = createEngineFactory({
+      ...fakeDirectorDeps,
+      speakers: { ...defaultDeps().speakers, template: () => recording },
+    }).create({
+      caseFile: CASE,
+      personaId: persona.id,
+      llm,
+      config: { director: "rules", speaker: "template", speakerModel: "none" },
+      sessionId: `anchors-${persona.id}`,
+    });
+    const replies: string[] = [];
+
+    /** Consume and explicitly commit each real engine reply before the next student turn. */
+    async function hear(reply: PatientReply): Promise<void> {
+      const text = await collectText(reply);
+      expect((await reply.done).usage).toMatchObject({ inputTokens: 0, outputTokens: 0 });
+      engine.commit(reply.replyId, { heardText: text, interrupted: false });
+      replies.push(text);
+    }
+
+    await hear(await engine.open());
+    for (const question of QUESTIONS) await hear(await engine.respond(question));
+
+    expect(QUESTIONS).toHaveLength(10);
+    expect(seen).toHaveLength(11); // opening plus ten student turns
+    expect(engine.snapshot()).toMatchObject({ turn: 10, ended: true });
+    expect(replies[0]).toContain(persona.opener);
+    expect(replies.at(-1)).toContain(persona.endTriggers.find((trigger) => trigger.if === "closing")!.exitLine);
+    expect(seen.at(-1)!.studentUtterance).toBe(QUESTIONS.at(-1));
+    expect(seen.at(-1)!.history.length).toBeGreaterThan(0);
+    expect(stream).not.toHaveBeenCalled();
+
+    const examples = persona.personality.rules.examplePhrases!;
+    const other = CASE.personas.find((candidate) => candidate.id !== persona.id)!;
+    const prefix = buildSpeakerMessages(seen[0]!)[0]!;
+    expect(examples.length).toBeGreaterThan(0);
+    expect(persona.innerMonologue).toBeTruthy();
+    expect(prefix.role).toBe("system");
+    for (const ctx of seen) {
+      expect(ctx.personaId).toBe(persona.id);
+      expect(ctx.person).toEqual(persona.person);
+      expect(ctx.examplePhrases).toEqual(examples);
+      expect(ctx.innerMonologue).toBe(persona.innerMonologue);
+      const messages = buildSpeakerMessages(ctx);
+      expect(messages[0]).toEqual(prefix);
+      const reminder = personaReminderLines(ctx).join("\n");
+      expect(reminder).toContain(`Persona reminder: ${persona.person.name}.`);
+      for (const rendered of [messages.at(-1)!.content, renderSpeakerPrompt(ctx)]) {
+        expect(rendered.endsWith(reminder)).toBe(true);
+        for (const anchor of [...examples, persona.innerMonologue!]) expect(rendered).toContain(anchor);
+        for (const anchor of [...other.personality.rules.examplePhrases!, other.innerMonologue!]) {
+          expect(rendered).not.toContain(anchor);
+        }
+      }
+      for (const anchor of [...examples, persona.innerMonologue!]) expect(prefix.content).not.toContain(anchor);
+    }
+  });
+});
