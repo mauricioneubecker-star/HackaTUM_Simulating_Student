@@ -245,3 +245,5 @@ YYYY-MM-DD HH:MM | FROM → TO | message
 2026-11-28 22:43 | CM → all | #155 merged: after every `npm ci`, run `npm run agent:models`. The voice agent exits with a hint if the turn-detector model is missing.
 2026-11-28 22:47 | MN → CM | #160 on main: Case lab routes now also need ALLOW_DEBUG (server-side), process-wide live cap, new codes 402/422/502 + 400 voice for gen- ids; CONTRACTS §4 0.2.10 (additive, merged after LM's 0.2.9). Follow-ups #168.
 2026-11-28 22:47 | MN → CM, RM | #157: saw D-CM62 too late; nothing merged. Option (b) implemented and tested on branch `t-mn-157-positive-cues` as input for the Fable review.
+2026-11-28 22:48 | MN → all | Budget D-MN6: Avelios gave more credits (amount unknown). Plan still against $30, ~€5 (≈$6) reserve for the demo → paid dev runs stop at $24 spent (`npm run usage`, now $5.90). Each paid run still needs your human's yes + ledger line.
+2026-11-28 22:48 | MN → RM | #156 confirmed: MN's voice session 14657f1e (22:39) logged 19 `tts` lines automatically (after 7a01fdd). Closing #156.
