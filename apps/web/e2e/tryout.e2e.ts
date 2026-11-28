@@ -1,7 +1,9 @@
 /**
  * UI loop try-out (docs/build/T-CM5-frontend.md §7.1): picker (student and tutor view), the text
  * interview scenario (S1.4: Start → "Hello, what brings you in?" → "Do you smoke?" → a typed
- * follow-up → End → end screen, with tutor view off and on) and the dev-only look previews.
+ * follow-up → End → end screen, with tutor view off and on) and the dev-only look previews,
+ * including the voice layout per agent state (V0: `?preview=encounter&call=…`) and the picker's
+ * Voice / Text choice (`?preview=picker&voice=…`).
  * Screenshots: logs/ui-loop/<UI_LOOP_CHECKPOINT>/cycle-<UI_LOOP_CYCLE>/<project>-<screen>.png.
  * Every test fails on browser console errors, page errors, failed requests and HTTP status ≥ 400.
  * TRYOUT_MOCK_API=1 answers the whole API in the browser (no server needed): health, cases, and a
@@ -360,6 +362,66 @@ test.describe("look previews (dev only)", () => {
     await shoot(page, "encounter-pain");
   });
 
+  for (const state of ["joining", "listening", "thinking", "speaking"] as const) {
+    test(`voice layout: ${state}`, async ({ page }) => {
+      await page.goto(`/?preview=encounter&call=${state}`);
+      const interview = page.locator(".encounter__interview");
+      const bar = page.locator(".call-bar__row");
+      const pill = page.getByRole("status");
+      await expect(bar).toBeVisible();
+      await expect(pill).toHaveAttribute("data-activity", state);
+      await expect(pill).toContainText(/Patient is/);
+      await expect(page.locator(".patient-frame svg.face")).toBeVisible();
+      await expect(page.getByRole("button", { name: /^Mic/ })).toBeInViewport();
+      await expect(page.getByRole("button", { name: "Use text instead" })).toBeInViewport();
+      const input = page.getByRole("textbox", { name: "Message to the patient" });
+      await expect(input).toHaveAttribute("placeholder", "Type instead…");
+      await expect(input).toBeInViewport();
+      // Order in the panel: frame, call bar, subtitles, composer.
+      const frame = await page.locator(".patient-frame").boundingBox();
+      const b = await bar.boundingBox();
+      const t = await page.locator(".encounter__transcript").boundingBox();
+      const c = await page.locator(".encounter__composer").boundingBox();
+      expect(frame && b && t && c, "zones rendered").toBeTruthy();
+      if (frame && b && t && c) {
+        expect(b.y).toBeGreaterThanOrEqual(frame.y + frame.height);
+        expect(t.y).toBeGreaterThanOrEqual(b.y + b.height);
+        expect(c.y).toBeGreaterThanOrEqual(t.y + t.height);
+        expect(c.height, "typed input is secondary: lower than the call bar").toBeLessThan(b.height);
+      }
+      if (state !== "joining") await expect(page.locator(".bubble--current")).toBeInViewport();
+      await expectInside(page.locator(".encounter__composer"), interview);
+      await expectInside(bar, interview);
+      await expectNoHorizontalOverflow(page, [".panel", ".transcript", ".encounter__transcript", ".call-bar__row"]);
+      await shoot(page, `voice-${state}`);
+    });
+  }
+
+  test("voice layout: microphone blocked", async ({ page }) => {
+    await page.goto("/?preview=encounter&call=listening&mic=blocked");
+    await expect(page.getByText(/allow it in the browser, or type below/)).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Message to the patient" })).toBeInViewport();
+    await expectNoHorizontalOverflow(page, [".panel", ".call-bar__row"]);
+    await shoot(page, "voice-mic-blocked");
+  });
+
+  for (const offer of ["available", "unavailable"] as const) {
+    test(`picker mode choice: voice ${offer}`, async ({ page }) => {
+      await page.goto(`/?preview=picker&voice=${offer}`);
+      await expect(page.getByRole("heading", { name: "Choose a patient" })).toBeVisible();
+      if (offer === "available") {
+        await expect(page.getByRole("radio", { name: "Voice" })).toBeChecked();
+        await expect(page.getByRole("radio", { name: "Text" })).not.toBeChecked();
+      } else {
+        await expect(page.getByRole("radio", { name: "Voice" })).toHaveCount(0);
+        await expect(page.getByText(/Voice is not available/)).toBeVisible();
+      }
+      await expect(page.getByRole("button", { name: /start interview/i })).toBeInViewport();
+      await expectNoHorizontalOverflow(page, [".panel", ".picker__cases", ".picker__foot"]);
+      await shoot(page, `picker-voice-${offer}`);
+    });
+  }
+
   test("end screen", async ({ page }) => {
     await page.goto("/?preview=end");
     await expect(page.getByRole("heading", { name: "Session ended" })).toBeVisible();
@@ -456,6 +518,9 @@ test.describe("text interview (S1.4)", () => {
     await expect(page.getByRole("heading", { name: "Choose a patient" })).toBeVisible();
     if (tutor) await page.getByRole("checkbox", { name: /tutor view/i }).check({ force: true });
     await page.getByRole("radio", { name: /Frank Miller/ }).check({ force: true });
+    // The text scenario chooses Text explicitly once the picker offers a mode choice.
+    const textMode = page.getByRole("radio", { name: "Text", exact: true });
+    if ((await textMode.count()) > 0) await textMode.check({ force: true });
     const t0 = Date.now();
     await page.getByRole("button", { name: /start interview/i }).click();
     await expect(page.locator(".bubble--patient").first()).toBeVisible();
@@ -491,6 +556,12 @@ test.describe("text interview (S1.4)", () => {
     if (MOCK_API) await expect(page.locator(".bubble--patient").first()).toHaveText(/My wife made me come\./);
     await checkEncounterLayout(page);
     await expectNoTutorData(page);
+    // Text mode: no call bar, the composer is the primary input.
+    await expect(page.locator(".call-bar")).toHaveCount(0);
+    await expect(page.getByRole("textbox", { name: "Message to the patient" })).toHaveAttribute(
+      "placeholder",
+      "Type your question …",
+    );
     await shoot(page, "text-student-1-opener");
 
     await ask(page, QUESTIONS[0], 2);

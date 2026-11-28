@@ -1,11 +1,13 @@
 /**
  * Case and persona picker (brief §5). Cases are labelled "Case n" because the case id names the
- * diagnosis; the case id and the persona style are shown only in tutor view.
+ * diagnosis; the case id and the persona style are shown only in tutor view. When the voice UI is
+ * enabled it also offers the interview mode (Voice / Text, see state/mode.ts).
  */
 import { useState } from "react";
-import type { CaseSummary, HealthResponse, PersonaId } from "@vip/shared";
+import type { CaseSummary, HealthResponse, PersonaId, SessionMode } from "@vip/shared";
+import type { VoiceOffer } from "../state/mode.js";
 import { isDebugAllowed } from "../state/session.js";
-import { Icon } from "./Icon.js";
+import { Icon, type IconName } from "./Icon.js";
 import { ageSexLabel, settingLabel } from "./labels.js";
 
 export interface PickerProps {
@@ -14,8 +16,59 @@ export interface PickerProps {
   /** Effective tutor view (toggle on and allowed by the server). */
   debug: boolean;
   onDebugChange(on: boolean): void;
+  /** Chosen interview mode (used when the mode choice is shown). */
+  mode?: SessionMode;
+  onModeChange?: (mode: SessionMode) => void;
+  /** How voice is offered; default "hidden" (no mode choice, text as before). */
+  voiceOffer?: VoiceOffer;
   /** Start an interview; without it Start stays disabled and a coming-soon note is shown. */
   onStart?: ((caseId: string, personaId: PersonaId) => void) | undefined;
+}
+
+const MODES: { mode: SessionMode; label: string; icon: IconName }[] = [
+  { mode: "voice", label: "Voice", icon: "mic" },
+  { mode: "text", label: "Text", icon: "keyboard" },
+];
+
+/**
+ * The Voice / Text choice, or the hint that only text is available.
+ * @param props.offer How voice is offered.
+ * @param props.mode Chosen mode.
+ * @param props.onChange Reports a new choice.
+ * @returns The control, the hint line, or null when the voice UI is off.
+ */
+function ModeChoice({
+  offer,
+  mode,
+  onChange,
+}: {
+  offer: VoiceOffer;
+  mode: SessionMode;
+  onChange?: ((mode: SessionMode) => void) | undefined;
+}) {
+  if (offer === "hidden") return null;
+  if (offer === "unavailable") {
+    return <p className="picker__note">Voice is not available on this server, so the interview runs in text.</p>;
+  }
+  return (
+    <fieldset className="mode-choice">
+      <legend className="mode-choice__legend">Talk by</legend>
+      {MODES.map((m) => (
+        <label key={m.mode} className="mode-choice__option" data-checked={mode === m.mode || undefined}>
+          <input
+            type="radio"
+            name="mode"
+            className="mode-choice__input"
+            checked={mode === m.mode}
+            onChange={() => onChange?.(m.mode)}
+            aria-label={m.label}
+          />
+          <Icon name={m.icon} />
+          <span aria-hidden="true">{m.label}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
 }
 
 interface Choice {
@@ -28,7 +81,16 @@ interface Choice {
  * @param props See PickerProps.
  * @returns The picker panel.
  */
-export function Picker({ cases, health, debug, onDebugChange, onStart }: PickerProps) {
+export function Picker({
+  cases,
+  health,
+  debug,
+  onDebugChange,
+  mode = "text",
+  onModeChange,
+  voiceOffer = "hidden",
+  onStart,
+}: PickerProps) {
   const first = cases[0]?.personas[0];
   const [choice, setChoice] = useState<Choice | null>(
     first ? { caseId: cases[0]!.caseId, personaId: first.personaId } : null,
@@ -108,6 +170,7 @@ export function Picker({ cases, health, debug, onDebugChange, onStart }: PickerP
           )}
         </p>
         {!onStart && <p className="picker__note">Interview coming soon</p>}
+        <ModeChoice offer={voiceOffer} mode={mode} onChange={onModeChange} />
         <button
           type="button"
           className="btn btn--primary btn--large"

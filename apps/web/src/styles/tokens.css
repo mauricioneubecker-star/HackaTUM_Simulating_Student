@@ -55,6 +55,24 @@
   --c-avatar-bg: #c7d2ea;
   --c-avatar-ink: #24335a;
 
+  /* call bar (voice layout): one colour per agent state; label + icon carry the meaning too */
+  --c-call-bar: #ffffff;
+  --c-state-joining-bg: #eceff5;
+  --c-state-joining-ink: #3d4865;
+  --c-state-joining-border: #9aa5bd;
+  --c-state-listening-bg: #dcf3e8;
+  --c-state-listening-ink: #135c3f;
+  --c-state-thinking-bg: #fff0d1;
+  --c-state-thinking-ink: #6e4300;
+  --c-state-speaking-bg: #e0e7fc;
+  --c-state-speaking-ink: #253f9e;
+  --c-mic-on: #3456d1;
+  --c-mic-on-ink: #ffffff;
+  --c-mic-off: #fde4e4;
+  --c-mic-off-ink: #b3261e;
+  --text-call-state: 17px;
+  --call-mic-size: 44px;
+
   /* body figure */
   --c-body-top: #c2cde0;
   --c-body-bottom: #a9b8d0;
@@ -116,9 +134,18 @@
   --body-share: 3fr;
   --interview-share: 7fr;
   --frame-max-vh: 42vh;
+  /* voice layout: the call bar takes a row, so the frame gives up a little height */
+  --frame-max-vh-call: 38vh;
   /* max width share of the body figure: centred (idle) and while callouts sit beside it; length + plain number */
   --body-fig-share-idle: 80%;
   --body-fig-share-idle-n: 0.8;
   --body-fig-share: 70%;
   --body-fig-share-n: 0.7;
+}
+
+/* short screens (projector 1280×720): the voice layout keeps two subtitle lines visible */
+@media (max-height: 800px) {
+  :root {
+    --frame-max-vh-call: 35vh;
+  }
 }

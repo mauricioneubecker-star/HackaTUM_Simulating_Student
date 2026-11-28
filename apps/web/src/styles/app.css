@@ -332,6 +332,54 @@
   font-size: var(--text-sm);
 }
 
+/* mode choice (Voice / Text) in the picker footer */
+.mode-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: var(--r-pill);
+  background: var(--c-card);
+}
+
+.mode-choice__legend {
+  float: left;
+  padding: 0 8px 0 10px;
+  color: var(--c-ink-3);
+  font-size: var(--text-sm);
+}
+
+.mode-choice__option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: var(--r-pill);
+  color: var(--c-ink-2);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.mode-choice__option[data-checked] {
+  background: var(--c-accent-soft);
+  color: var(--c-accent-ink);
+}
+
+.mode-choice__input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.mode-choice__option:has(.mode-choice__input:focus-visible) {
+  outline: 3px solid var(--c-focus);
+  outline-offset: 2px;
+}
+
 /* error view */
 .error-view__box {
   display: flex;
@@ -914,6 +962,195 @@
 .composer__send:disabled {
   background: var(--c-line-strong);
   cursor: default;
+}
+
+/* compact composer under the call bar (voice layout): typing is the secondary way in */
+.composer--fallback {
+  padding: 4px 4px 4px 14px;
+  box-shadow: none;
+  background: var(--c-panel);
+  border-color: var(--c-line);
+}
+
+.composer--fallback .composer__input {
+  padding: 6px 0;
+  font-size: var(--text-md);
+}
+
+.composer--fallback .composer__send {
+  width: 36px;
+  height: 36px;
+  background: transparent;
+  color: var(--c-accent);
+}
+
+.composer--fallback .composer__send:disabled {
+  background: transparent;
+  color: var(--c-line-strong);
+}
+
+/* ghost button: secondary action without a frame */
+.btn--ghost {
+  background: none;
+  color: var(--c-accent-ink);
+  padding: 8px 12px;
+}
+
+.btn--ghost:hover:not(:disabled) {
+  background: var(--c-accent-soft);
+}
+
+/* call bar (voice layout) */
+.call-bar {
+  display: grid;
+  gap: 6px;
+}
+
+.call-bar__row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 10px 6px 6px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-card);
+  background: var(--c-call-bar);
+  box-shadow: var(--shadow-card);
+}
+
+.call-bar__mic {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--call-mic-size);
+  padding: 0 18px 0 14px;
+  flex: none;
+  border: none;
+  border-radius: var(--r-pill);
+  background: var(--c-mic-on);
+  color: var(--c-mic-on-ink);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.call-bar__mic .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.call-bar__mic[data-mic="off"],
+.call-bar__mic[data-mic="blocked"] {
+  background: var(--c-mic-off);
+  color: var(--c-mic-off-ink);
+}
+
+.call-bar__mic:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+/* blocked is a problem to act on, not an inactive control: keep it at full strength */
+.call-bar__mic[data-mic="blocked"]:disabled {
+  opacity: 1;
+}
+
+.call-bar__text {
+  margin-left: auto;
+  flex: none;
+}
+
+.call-bar__hint {
+  margin: 0;
+  padding: 0 4px;
+  color: var(--c-mic-off-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.call-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 18px 8px 12px;
+  border: 2px solid transparent;
+  border-radius: var(--r-pill);
+  font-size: var(--text-call-state);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.call-state__icon {
+  display: inline-grid;
+  place-items: center;
+}
+
+.call-state__icon .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.call-state[data-activity="joining"] {
+  background: var(--c-state-joining-bg);
+  color: var(--c-state-joining-ink);
+  border-style: dashed;
+  border-color: var(--c-state-joining-border);
+}
+
+.call-state[data-activity="listening"] {
+  background: var(--c-state-listening-bg);
+  color: var(--c-state-listening-ink);
+}
+
+.call-state[data-activity="thinking"] {
+  background: var(--c-state-thinking-bg);
+  color: var(--c-state-thinking-ink);
+}
+
+.call-state[data-activity="thinking"] .icon {
+  stroke-width: 4;
+}
+
+.call-state[data-activity="speaking"] {
+  background: var(--c-state-speaking-bg);
+  color: var(--c-state-speaking-ink);
+}
+
+.call-state[data-activity="joining"] .call-state__icon {
+  animation: call-joining 1.6s ease-in-out infinite;
+}
+
+.call-state[data-activity="thinking"] .call-state__icon {
+  animation: call-thinking 1.2s ease-in-out infinite;
+}
+
+.call-state[data-activity="speaking"] .call-state__icon {
+  animation: call-speaking 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes call-joining {
+  50% {
+    transform: rotate(180deg);
+  }
+}
+
+@keyframes call-thinking {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes call-speaking {
+  to {
+    transform: scaleY(0.7);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .call-state__icon {
+    animation: none !important;
+  }
 }
 
 .end-screen__head {
