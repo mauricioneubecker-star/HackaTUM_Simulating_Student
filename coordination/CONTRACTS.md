@@ -127,7 +127,7 @@ Prompts: the brain prompt gets one English "Life context" line (German values ma
 
 ## §2 LiveKit room protocol
 
-- **Version:** 0.4.3 · **Status:** DRAFT · **Owner:** CM (clemens)
+- **Version:** 0.4.4 · **Status:** DRAFT · **Owner:** CM (clemens)
 - **Types (normative):** [`packages/shared/src/protocol.ts`](../packages/shared/src/protocol.ts) (section "LiveKit room protocol") · Implemented by T-CM4 (agent, sender; events built by the Encounter, §5) and T-CM5 (web, receiver). Golden example events: `FIXTURE_VOICE_TURN` in [`@vip/shared/testing`](../packages/shared/src/testing/fixtures.ts). Supersedes the v0.1 provider table.
 
 - Voice = cascade on LiveKit Agents for Node (D-CM2): browser ⇄ WebRTC ⇄ LiveKit ⇄ agent worker. Text mode does not use LiveKit (§4).
@@ -136,7 +136,7 @@ Prompts: the brain prompt gets one English "Life context" line (German values ma
 
 | Topic | Direction | Payload | Notes |
 |---|---|---|---|
-| `lk.transcription` | agent → web (built in) | student + patient transcripts | patient text is clean (no markup) |
+| `lk.transcription` | agent → web (built in) | student + patient transcripts | patient text is clean (no markup); with the Anam avatar active (0.4.4): JSON lines and a leading `[label]` cue per reply, see below |
 | `lk.chat` | web → agent (built in) | typed student text | handled as a normal user turn: LiveKit's default text-input callback calls `session.interrupt()` + `generateReply({userInput})`, which skips `onUserTurnCompleted` — so the agent calls the engine inside `llmNode` (one path for voice and text, T-CM4) |
 | `vip.state` | agent → web | one JSON `VipStateEvent` per message | `session_started`, `patient_emotion`, `turn_debug`, `case_debug` (0.3.7, tutor-only), `patient_body` (0.3.5), `diagnostic_result` (0.3.10), `session_ended`, `error` |
 | `vip.control` | web → agent | JSON `VipControlMessage` | `end_session`, `set_debug`, `order` (0.3.10) |
@@ -161,6 +161,8 @@ Prompts: the brain prompt gets one English "Life context" line (German values ma
 **0.4.0 (BREAKING, RM, #94, D-RM2 / D-CM51, 2026-11-28):** the `emotion` of `patient_emotion` and `patient_done` uses the new §5 0.2.0 `EmotionLabel`: `neutral · happy · warm · playful · curious · supportive · concerned · sad · surprised · angry · distressed · laughter` (was `calm · anxious · irritated · sad · in_pain · embarrassed · relieved · guarded`). Event shapes unchanged. Web parsers drop an unknown label as before (warn once); the web's runtime list (`apps/web/src/protocol/parse.ts` `EMOTION_LABELS`) is compile-checked against the type.
 
 **0.4.3 (additive, CM, #140 / D-CM56, 2026-11-28):** learning objectives on the score card and in the tutor view. `scorecard.ts`: `ObjectiveStatus` (`met` · `partly` · `missed` · `not_assessable`), `ObjectiveMissReason` (`asked_not_released` · `lie_not_caught` · `not_asked`), `ObjectiveReason {itemId, label, reason, turn?, detail?}`, `ObjectiveResult {id, text, kind, status, itemIds, turns, evidence, reasons?}` and optional `ScoreCard.objectives` (only when the case has a structured objective, §1 0.3.5; absent = the card is unchanged; `medical` and `communication` are numerically unchanged). `protocol.ts`: `CaseDebugObjective {id, text, kind, evidence}` and optional `CaseDebug.objectives` (tutor only, like the rest of `case_debug`). Students see objectives only on the end screen, never in `session_started` / the door note. `GET /api/sessions/:id/score` (§4) sends `objectives` only once the session end line is logged; a card served from a quiet log without it (crashed session, long pause) has no `objectives`.
+
+**0.4.4 (additive, RM, #93 CP2, 2026-11-28):** only while the Anam avatar is active (`AVATAR=anam` and the avatar joined; `AVATAR=none` sends exactly what it did before): `lk.transcription` is sent as JSON lines (`{"text": …, "start_time"?: …, "end_time"?: …}\n`, @livekit/agents `RoomOutputOptions.jsonFormat`), and a patient reply's first chunk starts with the reply's emotion as an Anam Director Notes cue `[label] ` (an §5 `EmotionLabel`, not `neutral`, intensity ≥ 0.3; https://anam.ai/docs/personas/director-notes). The cue is the same public label as `patient_emotion` (no hidden data). Receivers must decode JSON lines when the first chunk starts with `{` and remove `[label]` cue tags before display (`apps/web/src/voice/livekitTransport.ts` `createTranscriptDecoder`, `stripCueTags`). The cue never reaches the TTS input; the agent strips it from the heard text before the commit.
 
 ---
 
