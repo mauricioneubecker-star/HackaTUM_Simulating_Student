@@ -21,6 +21,7 @@ import {
   type MvpCaseFile,
   type MvpFact,
   type MvpPersona,
+  type ParsedSentence,
   type PatientEngine,
   type PatientReply,
   type PersonaId,
@@ -40,7 +41,7 @@ import { buildActorMonitorView, checkActorText, type ActorMonitorView } from "..
 import { DEFAULT_HISTORY_TURNS } from "./config.js";
 import { buildSpeakerContext, plainSpeakerPrompt } from "./context.js";
 import { runDirector, type DirectorParts, type DirectorResult } from "./director.js";
-import { resolveMarked, resolveUnmarked } from "./heard.js";
+import { resolveMarked, resolveUnmarked, type HeardResolution } from "./heard.js";
 import { emptyReply, startReply, type ReplyBase, type ReplyRun } from "./replyStream.js";
 import { addressedFactIds, createSessionState, toSnapshot } from "./session.js";
 import type { AddressAwarePolicy, BrainGuard, EngineInternalDeps } from "./types.js";
@@ -52,6 +53,27 @@ interface Pending {
   external: boolean;
   /** Reply-owned abort (linked to the caller's signal); aborted on commit / autocommit so a late Speaker stops. */
   abort: AbortController;
+  /** Removes the abort listener from the caller's signal (a long-lived signal must not collect one per turn). */
+  unlink: () => void;
+}
+
+/**
+ * Thrown when `open()` / `respond()` is called while another `open()` / `respond()` is still running (before its
+ * reply was returned): overlapping turns would break the transaction's rollback. CONTRACTS §5: calls are sequential.
+ */
+export class EngineBusyError extends Error {
+  readonly code = "engine_busy";
+
+  /**
+   * @param method The method that was called while busy.
+   */
+  constructor(method: "open" | "respond") {
+    super(
+      `PatientEngine.${method}() called while another open()/respond() is still running; ` +
+        "await the previous call first (CONTRACTS §5: calls are sequential)",
+    );
+    this.name = "EngineBusyError";
+  }
 }
 
 /** Everything `create()` resolved for one session. */
@@ -78,6 +100,35 @@ function isAddressAware(policy: DisclosurePolicy): policy is DisclosurePolicy & 
   return typeof (policy as Partial<AddressAwarePolicy>).addressedFacts === "function";
 }
 
+/**
+ * Finish a pending reply's run: abort its Speaker and drop the listener on the caller's signal.
+ * @param p The pending reply (already removed from the map).
+ * @returns Nothing.
+ */
+function release(p: Pending): void {
+  p.abort.abort();
+  p.unlink();
+}
+
+/**
+ * `resolveMarked` for a reply's run; if the markup parser throws on `sentences()`, the reply counts as heard-nothing
+ * (every release unheard and releasable again), so commit() / autocommit never throw out of respond() outside its
+ * transaction. The stream's `done` already reports `speaker_error` when the parser failed during the stream.
+ * @param plan The turn's plan.
+ * @param run The reply's run.
+ * @param spoken Heard text and interruption flag.
+ * @returns Heard facts / ICE and events.
+ */
+function resolveMarkedSafely(plan: TurnPlan, run: ReplyRun, spoken: SpokenReport): HeardResolution {
+  let sentences: ParsedSentence[];
+  try {
+    sentences = run.sentences();
+  } catch {
+    return { facts: new Set(), ice: new Set(), events: [] };
+  }
+  return resolveMarked(plan, sentences, spoken, run.completed());
+}
+
 /** One encounter with one persona. */
 export class RealPatientEngine implements PatientEngine {
   readonly sessionId: string;
@@ -89,6 +140,8 @@ export class RealPatientEngine implements PatientEngine {
   private readonly state: SessionState;
   private readonly pending = new Map<string, Pending>();
   private previousTopics: QuestionTopic[] = [];
+  /** True while open()/respond() runs (until its reply is returned or rolled back); see EngineBusyError. */
+  private busy = false;
   private readonly historyTurns: number;
   private readonly monitor: ActorMonitorView;
 
@@ -130,6 +183,7 @@ export class RealPatientEngine implements PatientEngine {
     const { deps, policy, affect } = this.parts;
     const now = deps.now;
     const t0 = now();
+    if (this.busy) throw new EngineBusyError("open");
     return this.transaction(() => {
       const analysis: TurnAnalysis = { topics: [], acts: [], source: "rules", ms: 0 };
       const planned = policy.plan(this.state, analysis, this.state.rapport);
@@ -164,7 +218,15 @@ export class RealPatientEngine implements PatientEngine {
   ): Promise<PatientReply> {
     const now = this.parts.deps.now;
     const t0 = now();
-    const events = this.autocommit();
+    if (this.busy) throw new EngineBusyError("respond");
+    this.busy = true; // from here: the transaction clears it once the reply is returned or rolled back
+    let events: string[];
+    try {
+      events = this.autocommit();
+    } catch (err) {
+      this.busy = false;
+      throw err;
+    }
     return this.transaction(async () => {
       this.state.turn += 1;
       const turn = this.state.turn;
@@ -186,11 +248,13 @@ export class RealPatientEngine implements PatientEngine {
   /**
    * Run one turn's state changes all-or-nothing: if anything throws before the reply is registered (Director,
    * context, parser, TTS instructions, speaker prompt), state, `previousTopics` and the pending map are restored,
-   * so a retry neither skips a turn nor autocommits a reply the student never got.
+   * so a retry neither skips a turn nor autocommits a reply the student never got. Marks the engine busy until the
+   * reply is returned or rolled back (re-entrant calls throw EngineBusyError).
    * @param body The turn; mutates the state and ends by calling `reply()`.
    * @returns The body's reply.
    */
   private async transaction(body: () => PatientReply | Promise<PatientReply>): Promise<PatientReply> {
+    this.busy = true;
     const backup = structuredClone(this.state);
     const topics = [...this.previousTopics];
     const pendingBefore = new Set(this.pending.keys());
@@ -201,10 +265,12 @@ export class RealPatientEngine implements PatientEngine {
       this.previousTopics = topics;
       for (const [id, p] of [...this.pending]) {
         if (pendingBefore.has(id)) continue;
-        p.abort.abort();
         this.pending.delete(id);
+        release(p);
       }
       throw err;
+    } finally {
+      this.busy = false;
     }
   }
 
@@ -249,7 +315,7 @@ export class RealPatientEngine implements PatientEngine {
     const p = this.pending.get(replyId);
     if (!p) return { revealed: [], iceRevealed: [], unheard: [] };
     this.pending.delete(replyId);
-    p.abort.abort(); // a Speaker still streaming stops here; completed() stays false for it
+    release(p); // a Speaker still streaming stops here; completed() stays false for it
     const { plan } = p;
     const released = new Set<string>(plan.releases.map((r) => r.id));
     const heard = p.external
@@ -260,7 +326,7 @@ export class RealPatientEngine implements PatientEngine {
           this.persona.ice,
           this.facts.filter((f) => this.state.facts[f.id]?.stage === "hidden" && !released.has(f.id)),
         )
-      : resolveMarked(plan, p.run.sentences(), spoken, p.run.completed());
+      : resolveMarkedSafely(plan, p.run, spoken);
     const result: CommitResult = { revealed: [], iceRevealed: [], unheard: [] };
     for (const r of plan.releases) {
       if (!heard.facts.has(r.id)) {
@@ -406,12 +472,15 @@ export class RealPatientEngine implements PatientEngine {
     const speakerPrompt = external ? (deps.renderSpeakerPrompt ?? plainSpeakerPrompt)(ctx) : undefined;
     const parser = external ? undefined : deps.markupParser(profile.voice.allowedTags);
     const abort = new AbortController();
+    /** Forward the caller's abort to the reply. */
+    const onAbort = (): void => abort.abort(signal?.reason);
     if (signal?.aborted) abort.abort(signal.reason);
-    else signal?.addEventListener("abort", () => abort.abort(signal.reason), { once: true });
+    else signal?.addEventListener("abort", onAbort, { once: true });
+    const unlink = (): void => signal?.removeEventListener("abort", onAbort);
     const run = parser
       ? startReply({ speaker: this.parts.speaker, ctx, parser, signal: abort.signal, now: deps.now, t0, base })
       : emptyReply({ now: deps.now, t0, base });
-    this.pending.set(replyId, { plan, run, external, abort });
+    this.pending.set(replyId, { plan, run, external, abort, unlink });
     return {
       replyId,
       turn: plan.turn,

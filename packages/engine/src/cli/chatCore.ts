@@ -8,6 +8,7 @@ import type {
   CommitResult,
   Encounter,
   EncounterReply,
+  EngineConfig,
   LlmMode,
   SessionSnapshot,
   SpeakerMode,
@@ -15,6 +16,7 @@ import type {
   TurnLatency,
   VipStateEvent,
 } from "@vip/shared";
+import { needsLlm } from "../engine/llmClient.js";
 
 /** Parsed command line of `npm run chat -w @vip/engine -- …`. */
 export interface ChatArgs {
@@ -25,23 +27,36 @@ export interface ChatArgs {
   llm?: LlmMode;
   director?: "rules" | "llm";
   debug: boolean;
-  /** Allow paid LLM calls (`LLM_MODE=live` with `SPEAKER=llm` or `DIRECTOR=llm`); needs the human's yes first. */
+  /** Allow paid LLM calls (`LLM_MODE=live` with an LLM speaker, brain or analyzer model); needs the human's yes first. */
   live: boolean;
   help: boolean;
 }
 
 /**
- * Why a resolved config would make paid LLM calls, or undefined if it is free.
+ * Why a resolved config would make paid LLM calls, or undefined if it is free: `LLM_MODE=live` plus the same rule
+ * `createLlmClient` uses to build a real client (`needsLlm`: LLM speaker, brain model or analyzer model).
  * @param config Resolved engine config.
  * @returns A one-line reason, or undefined.
  */
-export function paidRunReason(config: { llmMode?: LlmMode; speaker?: SpeakerMode; director?: string }): string | undefined {
-  if (config.llmMode !== "live") return undefined;
+export function paidRunReason(
+  config: Pick<EngineConfig, "llmMode" | "speaker" | "brainModel" | "analyzerModel">,
+): string | undefined {
+  if (config.llmMode !== "live" || !needsLlm(config)) return undefined;
   const parts = [
     ...(config.speaker === "llm" ? ["SPEAKER=llm"] : []),
-    ...(config.director === "llm" ? ["DIRECTOR=llm"] : []),
+    ...(config.brainModel ? [`BRAIN_MODEL=${config.brainModel}`] : []),
+    ...(config.analyzerModel ? [`ANALYZER_MODEL=${config.analyzerModel}`] : []),
   ];
-  return parts.length ? `LLM_MODE=live with ${parts.join(" and ")} calls the paid OpenAI API` : undefined;
+  return `LLM_MODE=live with ${parts.join(" and ")} calls the paid OpenAI API`;
+}
+
+/**
+ * Message for an engine error that rolled the turn back (RuleAnalyzerError, Director, TTS styler, …).
+ * @param err The error.
+ * @returns One printable line.
+ */
+function engineErrorLine(err: unknown): string {
+  return `[engine error: ${err instanceof Error ? err.message : String(err)}]`;
 }
 
 /** Usage text. */
@@ -49,8 +64,8 @@ export const CHAT_USAGE = `Usage: npm run chat -w @vip/engine -- [--case <caseId
        [--speaker template|llm] [--llm replay|fake|live] [--director rules|llm] [--debug] [--live]
 Commands: /debug (toggle plan view), /state (snapshot), /end (end the session), /quit (exit).
 Defaults: case angina-stable-001, first persona, env SPEAKER / LLM_MODE / DIRECTOR (template, replay, rules).
---live is required whenever the resolved config makes paid calls (live LLM mode with an LLM speaker or brain);
-get your human's yes first (CLAUDE.md §4).`;
+--live is required whenever the resolved config makes paid calls (live LLM mode with SPEAKER=llm, BRAIN_MODEL or
+ANALYZER_MODEL); get your human's yes first (CLAUDE.md §4).`;
 
 /**
  * Check a flag value against its allowed values.
@@ -206,7 +221,12 @@ export async function runChat(
   });
   let turns = 0;
   try {
-    await playReply(enc, await enc.open(), io, name);
+    try {
+      await playReply(enc, await enc.open(), io, name);
+    } catch (err) {
+      // The engine rolled the opener back; the student can still start talking.
+      io.write(`${engineErrorLine(err)} (no opening line; go ahead)\n`);
+    }
     for await (const raw of io.lines) {
       const line = raw.trim();
       if (!line) continue;
@@ -228,8 +248,16 @@ export async function runChat(
         io.write(`${CHAT_USAGE}\n`);
         continue;
       }
+      let reply: EncounterReply;
+      try {
+        reply = await enc.turn(line);
+      } catch (err) {
+        // The engine rolled the turn back (RuleAnalyzerError, Director, TTS styler, …): the line can be sent again.
+        io.write(`${engineErrorLine(err)} (turn not taken; try the line again)\n`);
+        continue;
+      }
       turns++;
-      await playReply(enc, await enc.turn(line), io, name);
+      await playReply(enc, reply, io, name);
       if (enc.ended) break;
     }
   } finally {

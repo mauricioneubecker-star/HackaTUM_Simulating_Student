@@ -6,13 +6,14 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { LlmStreamItem, Speaker, TurnLogLine } from "@vip/shared";
+import type { LlmClient, LlmStreamItem, Speaker, TurnLogLine } from "@vip/shared";
 import { createChatSession } from "../../src/cli/chat.js";
 import { formatSnapshot, paidRunReason, parseChatArgs, runChat } from "../../src/cli/chatCore.js";
 import { defaultDeps } from "../../src/engine/deps.js";
 import type { EngineDepsOverrides } from "../../src/engine/factory.js";
 import { TemplateSpeaker } from "../../src/engine/stubs.js";
 import { findRepoRoot } from "../../src/engine/config.js";
+import { createLlmClient, needsLlm, NOOP_LLM_CLIENT } from "../../src/engine/llmClient.js";
 import { fakeDirectorDeps } from "./fakes.js";
 
 const ROOT = findRepoRoot(import.meta.dirname);
@@ -137,10 +138,111 @@ describe("chat session (fake director)", () => {
       createChatSession(parseChatArgs([]), { env, repoRoot: ROOT, deps: fakeDirectorDeps }),
     ).rejects.toThrow(/LLM_MODE=live with SPEAKER=llm .*--live/);
     await expect(
-      createChatSession(parseChatArgs(["--director", "llm", "--llm", "live"]), { env: {}, repoRoot: ROOT, deps: fakeDirectorDeps }),
-    ).rejects.toThrow(/DIRECTOR=llm/);
-    expect(paidRunReason({ llmMode: "replay", speaker: "llm", director: "llm" })).toBeUndefined();
-    expect(paidRunReason({ llmMode: "live", speaker: "template", director: "rules" })).toBeUndefined();
+      createChatSession(parseChatArgs(["--director", "llm", "--llm", "live"]), {
+        env: { BRAIN_MODEL: "gpt-x" },
+        repoRoot: ROOT,
+        deps: fakeDirectorDeps,
+      }),
+    ).rejects.toThrow(/BRAIN_MODEL=gpt-x/);
+    expect(paidRunReason({ llmMode: "replay", speaker: "llm", brainModel: "b" })).toBeUndefined();
+    expect(paidRunReason({ llmMode: "live", speaker: "template" })).toBeUndefined();
+  });
+
+  it("the --live guard uses createLlmClient's rule: paid iff a real client would be built (review round 2 fix 2, #1)", () => {
+    for (const cfg of [
+      { speaker: "llm" as const },
+      { speaker: "template" as const, brainModel: "b" },
+      { speaker: "template" as const, analyzerModel: "a" },
+      { speaker: "template" as const },
+    ]) {
+      const live = { ...cfg, llmMode: "live" as const, speakerModel: "m" };
+      expect(paidRunReason(live) !== undefined).toBe(needsLlm(live));
+      expect(createLlmClient(live) === NOOP_LLM_CLIENT).toBe(!needsLlm(live));
+    }
+    expect(paidRunReason({ llmMode: "live", speaker: "template", analyzerModel: "a" })).toMatch(/ANALYZER_MODEL=a/);
+  });
+
+  it("--live lets a paid config start without calling the API (review round 2 fix 2, #1)", async () => {
+    // The live client is built (lazily, no request yet); the LLM speaker is swapped for the template one and the
+    // client wrapped, so the test proves the guard lets the session start and that nothing reaches the network.
+    let client: LlmClient | undefined;
+    let calls = 0;
+    const deps: EngineDepsOverrides = {
+      ...fakeDirectorDeps,
+      speakers: {
+        ...defaultDeps().speakers,
+        llm: (llm) => {
+          client = llm;
+          return new TemplateSpeaker();
+        },
+      },
+    };
+    const logDir = mkdtempSync(join(tmpdir(), "vip-chat-"));
+    dirs.push(logDir);
+    const session = await createChatSession(parseChatArgs(["--speaker", "llm", "--llm", "live", "--live"]), {
+      env: { VIP_LOG_DIR: logDir },
+      repoRoot: ROOT,
+      deps,
+    });
+    expect(session.config).toMatchObject({ llmMode: "live", speaker: "llm" });
+    expect(client).toBeDefined();
+    expect(client).not.toBe(NOOP_LLM_CLIENT);
+    const real = client!;
+    real.stream = (...args) => {
+      calls++;
+      return NOOP_LLM_CLIENT.stream(...args);
+    };
+    let out = "";
+    const turns = await runChat(
+      session.encounter,
+      { lines: feed(["Do you smoke?"]), write: (s) => (out += s) },
+      { name: session.name, snapshot: () => session.engine.snapshot() },
+    );
+    expect(turns).toBe(1);
+    expect(out).toContain("Now and then.");
+    expect(calls).toBe(0);
+  });
+
+  it("an engine error on a turn is shown and the student can send the line again (review round 2 fix 4, #1)", async () => {
+    let fail = 1;
+    const deps: EngineDepsOverrides = {
+      ...fakeDirectorDeps,
+      analyzer: (c, cfg, llm) => {
+        const inner = fakeDirectorDeps.analyzer(c, cfg, llm);
+        return {
+          analyze: async (u, ctx) => {
+            if (u === "Do you smoke?" && fail-- > 0) throw new Error("analyzer down");
+            return inner.analyze(u, ctx);
+          },
+        };
+      },
+    };
+    const { out, log, turns } = await chat(["Do you smoke?", "Do you smoke?"], false, deps);
+    expect(out).toContain("[engine error: analyzer down] (turn not taken; try the line again)");
+    expect(out).toContain("Now and then.");
+    expect(turns).toBe(1);
+    expect(log.map((l) => l.turn)).toEqual([0, 1]);
+  });
+
+  it("an engine error on the opener is shown and the chat goes on (review round 2 fix 4, #1)", async () => {
+    let fail = true;
+    const styler = defaultDeps().voiceStyler;
+    const deps: EngineDepsOverrides = {
+      ...fakeDirectorDeps,
+      voiceStyler: {
+        instructions: (...args: Parameters<typeof styler.instructions>) => {
+          if (fail) {
+            fail = false;
+            throw new Error("tts down");
+          }
+          return styler.instructions(...args);
+        },
+      },
+    };
+    const { out, turns } = await chat(["Do you smoke?"], false, deps);
+    expect(out).toContain("[engine error: tts down] (no opening line; go ahead)");
+    expect(out).toContain("Now and then.");
+    expect(turns).toBe(1);
   });
 
   it("unknown case or persona fails with the valid choices", async () => {

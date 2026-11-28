@@ -55,7 +55,8 @@ export function wordsOf(s: string): string[] {
 /**
  * Which sentences were heard. A sentence counts as heard when the heard text covers at least
  * HEARD_SENTENCE_COVERAGE of its normalised characters **and** misses at most HEARD_SENTENCE_MAX_MISSING of them;
- * the coverage is first cut back to the last complete word, so a truncated word ("six" for "sixty") never counts.
+ * the coverage is first cut back to the end of the last complete whitespace-separated token, so a truncated word
+ * ("six" for "sixty", "thirty" for "thirty-five", "2" for "2.5") never counts.
  * @param sentences Parsed sentences of the reply (clean text).
  * @param spoken Heard text and interruption flag.
  * @returns One flag per sentence.
@@ -69,12 +70,13 @@ export function heardSentences(sentences: readonly ParsedSentence[], spoken: Spo
   while (common < heard.length && common < full.length && heard[common] === full[common]) common++;
   // A heard text that is (nearly) a prefix of the reply covers its own length; otherwise only the common prefix.
   const raw = common >= 0.8 * heard.length ? Math.min(heard.length, full.length) : common;
-  // Snap down to the end of the last complete word of the reply.
+  // Snap down to the end of the last complete whitespace-separated token of the reply, so "thirty" never counts
+  // for "thirty-five" nor "2" for "2.5" (splitting on "-" or "." would make those word ends).
   let coverage = 0;
   let offset = 0;
   for (const s of sentences) {
-    for (const w of wordsOf(s.text)) {
-      offset += w.length;
+    for (const token of s.text.split(/\s+/)) {
+      offset += normaliseChars(token).length;
       if (offset <= raw) coverage = offset;
     }
   }

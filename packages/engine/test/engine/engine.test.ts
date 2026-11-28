@@ -2,10 +2,12 @@
  * Real PatientEngine (T-CM2 S1.4a): session state, SpeakerContext, Speaker stream, commit, autocommit, abort.
  * Analyzer and policy are inline fakes (test/engine/fakes.ts); persona parts are T-CM3's real ones.
  */
+import { getEventListeners } from "node:events";
 import { describe, expect, it } from "vitest";
-import type { LlmStreamItem, PatientEngine, PatientReply, SessionState, Speaker, SpeakerContext } from "@vip/shared";
+import type { LlmStreamItem, MarkupParser, PatientEngine, PatientReply, SessionState, Speaker, SpeakerContext } from "@vip/shared";
 import { collectText, loadRepoCase } from "@vip/shared/testing/contract";
 import { defaultDeps } from "../../src/engine/deps.js";
+import { EngineBusyError } from "../../src/engine/engine.js";
 import { createEngineFactory, type EngineDepsOverrides } from "../../src/engine/factory.js";
 import { heardSentences } from "../../src/engine/heard.js";
 import { stubPersonaDeps, TemplateSpeaker } from "../../src/engine/stubs.js";
@@ -160,6 +162,18 @@ describe("PatientEngine (real, fake director)", () => {
     expect(
       heardSentences([{ text: ninety, tags: [], refs: [] }], { heardText: ninety.slice(0, ninety.lastIndexOf(" ")), interrupted: true }),
     ).toEqual([true]);
+  });
+
+  // Sentence lengths are chosen so the cut passes the 90 % / 8-character rule when "thirty", "ninety" or "2" count
+  // as a word end (the old split on "-" and "."), and fails once only whitespace ends a word.
+  it.each([
+    ["My dad had a heart attack when he was maybe thirty-five.", "My dad had a heart attack when he was maybe thirty"],
+    ["My grandmother lived until she was nearly ninety-five.", "My grandmother lived until she was nearly ninety"],
+    ["I take it every 2.5.", "I take it every 2"],
+  ])("heardSentences: a cut inside a hyphenated or decimal token is not heard (review round 2 fix 1, #1): %s", (text, heardText) => {
+    const sentences = [{ text, tags: [], refs: [] }];
+    expect(heardSentences(sentences, { heardText, interrupted: true })).toEqual([false]);
+    expect(heardSentences(sentences, { heardText: text.replace(/[.,]$/, ""), interrupted: true })).toEqual([true]);
   });
 
   it("a release the Speaker never generated is not heard after a Speaker error (review fix 2a, #1)", async () => {
@@ -472,5 +486,169 @@ describe("TemplateSpeaker", () => {
       "I'd rather not say.",
     );
     expect(TemplateSpeaker.compose(base)).toBe("Mm.");
+  });
+});
+
+describe("review round 2 (#1)", () => {
+  /**
+   * A Speaker that answers the family question with one marked sentence, then waits for its abort signal.
+   * @param seen Receives the Speaker's signal.
+   * @returns The speaker factory record.
+   */
+  function hangingSpeakers(seen: { signal?: AbortSignal }): EngineDepsOverrides["speakers"] {
+    const template = new TemplateSpeaker();
+    const speaker: Speaker = {
+      async *stream(ctx, signal): AsyncIterable<LlmStreamItem> {
+        if (!ctx.factsNow.some((f) => f.id === "F-family")) {
+          yield* template.stream(ctx, signal);
+          return;
+        }
+        seen.signal = signal;
+        yield { type: "delta", text: "My dad had a heart attack at sixty. {F-family} " };
+        await new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true }));
+      },
+    };
+    return { ...defaultDeps().speakers, template: () => speaker };
+  }
+
+  /**
+   * Markup parser that wraps the real one and fails on demand.
+   * @param fail Which method throws (checked at call time).
+   * @returns The markupParser dependency.
+   */
+  function failingParser(fail: { end?: boolean; sentences?: boolean }): EngineDepsOverrides["markupParser"] {
+    return (tags) => {
+      const inner: MarkupParser = defaultDeps().markupParser(tags);
+      return {
+        push: (d) => inner.push(d),
+        end: () => {
+          if (fail.end) throw new Error("parser end failed");
+          return inner.end();
+        },
+        sentences: () => {
+          if (fail.sentences) throw new Error("parser sentences failed");
+          return inner.sentences();
+        },
+      };
+    };
+  }
+
+  it("fix 3: aborting the caller's signal mid-stream aborts the Speaker; done reports aborted", async () => {
+    const seen: { signal?: AbortSignal } = {};
+    const e = engineWith({ speakers: hangingSpeakers(seen) });
+    await hear(e, await e.open());
+    const ac = new AbortController();
+    const r = await e.respond("Does anything run in your family?", { signal: ac.signal });
+    await new Promise((resolve) => setTimeout(resolve, 5)); // first sentence streamed, Speaker now waiting
+    expect(seen.signal?.aborted).toBe(false);
+    ac.abort();
+    expect(seen.signal?.aborted).toBe(true);
+    expect((await r.done).aborted).toBe(true);
+    const res = e.commit(r.replyId, { heardText: "My dad had a heart attack at sixty.", interrupted: true });
+    expect(res.revealed.map((x) => x.id)).toEqual(["F-family"]);
+  });
+
+  it("fix 3: the listener on the caller's signal is removed on commit and on autocommit", async () => {
+    const e = engineWith();
+    await hear(e, await e.open());
+    const ac = new AbortController();
+    const r1 = await e.respond("Do you smoke?", { signal: ac.signal });
+    expect(getEventListeners(ac.signal, "abort")).toHaveLength(1);
+    await hear(e, r1);
+    expect(getEventListeners(ac.signal, "abort")).toHaveLength(0);
+    const r2 = await e.respond("Any allergies?", { signal: ac.signal });
+    await collectText(r2);
+    expect(getEventListeners(ac.signal, "abort")).toHaveLength(1);
+    await e.respond("Does anything run in your family?"); // autocommits r2
+    expect(getEventListeners(ac.signal, "abort")).toHaveLength(0);
+  });
+
+  it("fix 5: respond()/open() while another respond() is still running throws EngineBusyError; state stays intact", async () => {
+    let release: (() => void) | undefined;
+    const e = engineWith({
+      analyzer: (c, cfg, llm) => {
+        const inner = fakeDirectorDeps.analyzer(c, cfg, llm);
+        return {
+          analyze: async (u, ctx) => {
+            if (u === "Do you smoke?") await new Promise<void>((resolve) => (release = resolve));
+            return inner.analyze(u, ctx);
+          },
+        };
+      },
+    });
+    await hear(e, await e.open());
+    const first = e.respond("Do you smoke?");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await expect(e.respond("Any allergies?")).rejects.toThrow(EngineBusyError);
+    await expect(e.respond("Any allergies?")).rejects.toThrow(/calls are sequential/);
+    await expect(e.open()).rejects.toThrow(EngineBusyError);
+    release?.();
+    const r1 = await first;
+    expect(r1.turn).toBe(1);
+    expect(r1.plan.releases.map((x) => x.id)).toEqual(["F-smoking"]);
+    await hear(e, r1);
+    const r2 = await e.respond("Any allergies?");
+    expect(r2.turn).toBe(2);
+    expect(e.snapshot().facts["F-smoking"]?.stage).toBe("vague");
+  });
+
+  it("fix 5: the engine is not left busy after a failed respond()", async () => {
+    let fail = true;
+    const e = engineWith({
+      analyzer: (c, cfg, llm) => {
+        const inner = fakeDirectorDeps.analyzer(c, cfg, llm);
+        return {
+          analyze: async (u, ctx) => {
+            if (fail) throw new Error("analyzer down");
+            return inner.analyze(u, ctx);
+          },
+        };
+      },
+    });
+    await hear(e, await e.open());
+    await expect(e.respond("Do you smoke?")).rejects.toThrow(/analyzer down/);
+    fail = false;
+    expect((await e.respond("Do you smoke?")).turn).toBe(1);
+  });
+
+  it("fix 6: done resolves with speaker_error when parser.end() throws", async () => {
+    const fail = { end: false };
+    const e = engineWith({ markupParser: failingParser(fail) });
+    await hear(e, await e.open());
+    fail.end = true;
+    const r = await e.respond("Do you smoke?");
+    const done = await r.done;
+    expect(done.aborted).toBe(true);
+    expect(done.events).toContain("speaker_error");
+  });
+
+  it("fix 6: parser.sentences() throwing: done reports speaker_error, commit counts nothing as heard and never throws", async () => {
+    const fail = { sentences: false };
+    const e = engineWith({ markupParser: failingParser(fail) });
+    await hear(e, await e.open());
+    fail.sentences = true;
+    const r = await e.respond("Do you smoke?");
+    await collectText(r).catch(() => undefined);
+    const done = await r.done;
+    expect(done.aborted).toBe(true);
+    expect(done.events).toContain("speaker_error");
+    const res = e.commit(r.replyId, { heardText: "Now and then.", interrupted: false });
+    expect(res.revealed).toEqual([]);
+    expect(res.unheard).toEqual(["F-smoking"]);
+    expect(e.snapshot().facts["F-smoking"]?.stage).toBe("hidden");
+  });
+
+  it("fix 6: parser.sentences() throwing in autocommit does not escape respond()", async () => {
+    const fail = { sentences: false };
+    const e = engineWith({ markupParser: failingParser(fail) });
+    await hear(e, await e.open());
+    fail.sentences = true;
+    const r1 = await e.respond("Do you smoke?");
+    await r1.done;
+    // r1 is still pending: the next respond() autocommits it and its parser throws again on sentences().
+    const r2 = await e.respond("Any allergies?");
+    expect(r2.turn).toBe(2);
+    expect((await r2.done).events).toContain("autocommit");
+    expect(e.snapshot().facts["F-smoking"]?.stage).toBe("hidden");
   });
 });
