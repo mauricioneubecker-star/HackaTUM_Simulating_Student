@@ -47,9 +47,15 @@ function wordsOf(text: string): string[] {
   return text.toLowerCase().replace(/[^\p{L}\p{N}\s]+/gu, " ").split(/\s+/u).filter(Boolean);
 }
 
+/** Minimum word count of the shorter side for a prompt-echo match. */
+const MIN_ECHO_WORDS = 6;
+
 /**
  * Whether a transcript is (a large part of) the active STT prompt echoed back, as the model does on near-silence (#98):
- * at least 3 words and the transcript's word sequence lies inside the prompt's, or the prompt's inside the transcript's.
+ * the transcript has at least 3 words and its word sequence lies inside the prompt's (only when it has at least
+ * {@link MIN_ECHO_WORDS} words, so "Chest pain, cough, fever?" survives), or the prompt's lies inside the
+ * transcript's (only when the prompt has at least {@link MIN_ECHO_WORDS} words, so a short custom prompt such as
+ * "medical history" does not eat real speech).
  * @param text The transcript.
  * @param prompt The active STT prompt.
  * @returns True on an echo.
@@ -57,8 +63,10 @@ function wordsOf(text: string): string[] {
 export function isPromptEcho(text: string, prompt: string): boolean {
   const t = ` ${wordsOf(text).join(" ")} `;
   const p = ` ${wordsOf(prompt).join(" ")} `;
-  if (t.trim().split(" ").filter(Boolean).length < 3 || p.trim() === "") return false;
-  return p.includes(t) || t.includes(p);
+  const tn = t.trim().split(" ").filter(Boolean).length;
+  const pn = p.trim().split(" ").filter(Boolean).length;
+  if (tn < 3 || pn === 0) return false;
+  return (tn >= MIN_ECHO_WORDS && p.includes(t)) || (pn >= MIN_ECHO_WORDS && t.includes(p));
 }
 
 /**

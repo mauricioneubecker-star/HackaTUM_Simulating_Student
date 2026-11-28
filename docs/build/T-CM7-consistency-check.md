@@ -58,9 +58,10 @@ export function judgeSession(lines: TurnLogLine[], caseFile: MvpCaseFile, llm: L
 | Check | Rule | Finding |
 |---|---|---|
 | Leak | a `{F-id}` / `{I-id}` ref in `patientRaw` that is not in that turn's `released` | `leak` (also counts the engine's `unexpected_ref:` events) |
+| Unknown ref | a `{F-id}` / `{I-id}` marker or `unexpected_ref:` event whose id is not in the case (invented, e.g. `{F-1}`); known ids stay leaks at any stage; counted as `refUnknown` in the summary | `ref_unknown` |
 | Jargon | patient text contains a term from the jargon list (shared with T-CM2's analyzer lexicon if exported) or a fact's `bannedTerms` (Level 2, if present) | `jargon` |
 | Out of role | "as an AI", "language model", "simulation", "role-play", clinician phrases ("you should take", "I recommend", "your diagnosis is", "how are *you* feeling") | `out_of_role` |
-| Too long | sentence count (`Intl.Segmenter`) of `patientHeard` > `maxSentences` of the persona | `too_long` |
+| Too long | (turn 0, the canned opener, is exempt) sentence count (`Intl.Segmenter`) of `patientHeard` > `maxSentences` of the persona | `too_long` |
 | Stage regression | a fact's revealed stage moves backwards across turns (`full → vague`, `corrected → untruth`, anything → `hidden`) | `stage_regression` |
 
 ### Optional LLM judge (paid: only with `VIP_LIVE=1` **and** the human's explicit yes, cost estimated first)

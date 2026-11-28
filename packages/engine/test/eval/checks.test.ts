@@ -203,17 +203,19 @@ describe("ref_unknown and opener (#117)", () => {
     expect(f.filter((x) => x.check === "leak")).toEqual([]);
     expect(f.filter((x) => x.check === "ref_unknown").map((x) => x.source)).toEqual(["markup", "event"]);
   });
-  it("an already told fact re-tagged later is ref_unknown; a never-told known one stays a leak", () => {
-    const line = makeLine({ turn: 3, patientRaw: "Sure. {F-smoking}", events: ["unexpected_ref:F-smoking"] });
-    expect(checkTurn(line, ctx, new Set(["F-smoking"])).map((x) => x.check)).toEqual(["ref_unknown", "ref_unknown"]);
-    expect(checkTurn(line, ctx).map((x) => x.check)).toEqual(["leak", "leak"]);
+  it("a known fact told earlier and tagged again without a release stays a leak (lie-collapse, #117)", () => {
+    const l7 = makeLine({ turn: 7, patientRaw: "No. {F-smoking}", released: [{ id: "F-smoking", toStage: "untruth", because: "asked" }] });
+    const l9 = makeLine({ turn: 9, patientRaw: "Truth. {F-smoking}", released: [], events: ["unexpected_ref:F-smoking"] });
+    const r = checkSession([l7, l9], ctx);
+    expect(r.findings.filter((x) => x.turn === 9).map((x) => x.check)).toEqual(["leak", "leak"]);
+    expect(r.findings.some((x) => x.check === "ref_unknown")).toBe(false);
   });
-  it("checkSession tracks told ids across turns", () => {
+  it("invented {F-1} is ref_unknown even after other turns, not a leak (#117)", () => {
     const l1 = makeLine({ turn: 1, patientRaw: "Smoke. {F-smoking}", released: [{ id: "F-smoking", toStage: "full", because: "asked" }] });
-    const l2 = makeLine({ turn: 2, patientRaw: "Again. {F-smoking}", released: [], events: ["unexpected_ref:F-smoking"] });
+    const l2 = makeLine({ turn: 2, patientRaw: "Odd. {F-1}", released: [] });
     const r = checkSession([l1, l2], ctx);
+    expect(r.findings.map((x) => x.check)).toEqual(["ref_unknown"]);
     expect(r.metrics.leaks).toBe(0);
-    expect(r.findings.some((x) => x.check === "ref_unknown")).toBe(true);
   });
   it("turn 0 (canned opener) is exempt from too_long", () => {
     const long = "Hello there. I am here. My chest hurts. I came today. It is odd. Well then.";

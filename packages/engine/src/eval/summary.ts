@@ -16,6 +16,8 @@ export type DirectorSource = "llm" | "rules" | "fallback";
 export interface SourceStats {
   turns: number;
   leaks: number;
+  /** Stray / invented ref markers (`ref_unknown`, #117). */
+  refUnknown: number;
   jargonTurns: number;
   tooLong: number;
   stageRegressions: number;
@@ -38,6 +40,8 @@ export interface SummaryRow {
   directorSource: Partial<Record<DirectorSource, number>>;
   turns: number;
   leaks: number;
+  /** Stray / invented ref markers (`ref_unknown`, #117). */
+  refUnknown: number;
   /** Turns with a jargon finding. */
   jargon: number;
   tooLong: number;
@@ -117,6 +121,7 @@ export function buildSummaryRow(
     bySource[src] = {
       turns: ls.length,
       leaks: finds.filter((f) => f.check === "leak").length,
+      refUnknown: finds.filter((f) => f.check === "ref_unknown").length,
       jargonTurns: new Set(finds.filter((f) => f.check === "jargon").map((f) => f.turn)).size,
       tooLong: finds.filter((f) => f.check === "too_long").length,
       stageRegressions: finds.filter((f) => f.check === "stage_regression").length,
@@ -140,6 +145,7 @@ export function buildSummaryRow(
     directorSource,
     turns: report.metrics.turns,
     leaks: report.metrics.leaks,
+    refUnknown: report.findings.filter((f) => f.check === "ref_unknown").length,
     jargon: report.metrics.jargonTurns,
     tooLong: report.metrics.tooLong,
     stageRegression: report.metrics.stageRegressions,
@@ -176,14 +182,14 @@ export function appendSummaryRows(file: string, rows: readonly SummaryRow[]): vo
 export function renderBySource(rows: readonly SummaryRow[]): string {
   const sources = (["llm", "fallback", "rules"] as const).filter((s) => rows.some((r) => r.bySource[s]));
   if (sources.length === 0) return "";
-  const out = ["## Summary per director source", "", "| source | turns | leaks | jargon turns | too long | stage regr. | latency p50 / p95 ms |", "|---|---|---|---|---|---|---|"];
+  const out = ["## Summary per director source", "", "| source | turns | leaks | ref unknown | jargon turns | too long | stage regr. | latency p50 / p95 ms |", "|---|---|---|---|---|---|---|---|"];
   for (const s of sources) {
     const st = rows.map((r) => r.bySource[s]).filter((x): x is SourceStats => x !== undefined);
     const sum = (f: (x: SourceStats) => number): number => st.reduce((a, x) => a + f(x), 0);
     const p50 = percentile(st.flatMap((x) => (x.latencyP50 !== undefined ? [x.latencyP50] : [])), 50);
     const p95 = percentile(st.flatMap((x) => (x.latencyP95 !== undefined ? [x.latencyP95] : [])), 95);
     out.push(
-      `| ${s} | ${sum((x) => x.turns)} | ${sum((x) => x.leaks)} | ${sum((x) => x.jargonTurns)} | ${sum((x) => x.tooLong)} | ` +
+      `| ${s} | ${sum((x) => x.turns)} | ${sum((x) => x.leaks)} | ${sum((x) => x.refUnknown)} | ${sum((x) => x.jargonTurns)} | ${sum((x) => x.tooLong)} | ` +
         `${sum((x) => x.stageRegressions)} | ${p50 ?? "-"} / ${p95 ?? "-"} |`,
     );
   }

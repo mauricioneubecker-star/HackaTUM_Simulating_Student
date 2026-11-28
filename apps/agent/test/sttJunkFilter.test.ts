@@ -167,6 +167,14 @@ describe("prompt echo (#98)", () => {
     expect(junkReason(PROMPT)).toBeUndefined();
   });
 
+  it("does not drop real speech that merely overlaps a short custom prompt or a short question (cold review of #98)", () => {
+    expect(junkReason("Any medical history in your family?", "medical history")).toBeUndefined();
+    expect(junkReason("Chest pain, cough, fever?", PROMPT)).toBeUndefined();
+    expect(
+      junkReason("A medical student takes a patient's history in a doctor's office: chest pain, cough, fever, breathing, medication, allergies, smoking, alcohol, family history, work, sleep, diet.", PROMPT),
+    ).toBe("prompt_echo");
+  });
+
   it("filterJunkTranscripts drops the echoed final and logs the reason", async () => {
     const mk = (text: string): stt.SpeechEvent => ev(stt.SpeechEventType.FINAL_TRANSCRIPT, text);
     const source = new ReadableStream<stt.SpeechEvent | string>({

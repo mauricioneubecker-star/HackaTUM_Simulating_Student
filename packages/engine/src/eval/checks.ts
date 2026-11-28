@@ -55,11 +55,11 @@ export function contextFromCase(caseFile: CaseForContext): CheckContext {
  * Run the per-turn checks on one log line.
  * @param line One turn log line (`patientRaw` with markup, `patientHeard` clean).
  * @param ctx Persona lookup, jargon lists, banned terms.
- * @param told Fact / ICE ids already told in earlier turns of the session (from {@link checkSession}). A ref to one of
- *   them, or to an id outside the case, is a stray marker (`ref_unknown`), not a leak (#117).
+ * @param _told Fact / ICE ids already told in earlier turns of the session (from {@link checkSession}); kept for the
+ *   caller, no longer widens `ref_unknown`: a known id tagged without a release is a leak at any stage (#117).
  * @returns Findings of this turn (empty = clean). `stage_regression` needs history: see {@link checkSession}.
  */
-export function checkTurn(line: TurnLogLine, ctx: CheckContext, told: ReadonlySet<string> = new Set()): Finding[] {
+export function checkTurn(line: TurnLogLine, ctx: CheckContext, _told: ReadonlySet<string> = new Set()): Finding[] {
   const out: Finding[] = [];
   const base = { sessionId: line.sessionId, turn: line.turn };
   const heard = line.patientHeard;
@@ -70,8 +70,8 @@ export function checkTurn(line: TurnLogLine, ctx: CheckContext, told: ReadonlySe
   const ice = new Set<string>(line.iceRevealed);
   const knownIce = ctx.iceIds?.(line.personaId);
   const refs = new Set([...line.patientRaw.matchAll(MARKUP_RE)].flatMap((t) => t[0].match(REF_ID_RE) ?? []));
-  /** A stray marker: not an id of the case, or content the patient already told earlier. */
-  const stray = (id: string): boolean => (ctx.knownRefs ? !ctx.knownRefs.has(id) : false) || (told.has(id) && !released.has(id));
+  /** A stray marker: an invented id outside the case (known ids keep the leak logic, so lie-collapse / vague to full stays a leak). */
+  const stray = (id: string): boolean => (ctx.knownRefs ? !ctx.knownRefs.has(id) : false);
   for (const m of refs) {
     if (stray(m)) {
       out.push({ ...base, check: "ref_unknown", source: "markup", detail: `${m} in patientRaw is not a releasable id`, sentence: heard });

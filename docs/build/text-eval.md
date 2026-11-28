@@ -8,7 +8,7 @@ This evaluation sends scripted student lines through the **real engine in text m
 and turn logs as a live session. It then checks the patient's answers in three steps:
 
 1. **Scripted run:** `npm run scenario` writes one turn log per script × persona.
-2. **Deterministic checks:** `npm run eval` checks leak, jargon, out_of_role, too_long and stage_regression.
+2. **Deterministic checks:** `npm run eval` checks leak, ref_unknown (an invented id such as `{F-1}`, counted apart from leaks and shown as `refUnknown` in the summary), jargon, out_of_role, too_long (turn 0, the canned opener, is exempt) and stage_regression.
 3. **LLM-as-judge:** Claude subagents score every turn against the requirements (§4 below).
 
 ## 1. The evaluation set
