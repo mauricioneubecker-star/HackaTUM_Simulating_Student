@@ -4,8 +4,8 @@
   "personas": {
     "P-impatient": {
       "openers": [
-        "Hi. Look, I've got about ten minutes. I'm just tired all the time, that's it.",
-        "Hi. I'm in a hurry, the restaurant's waiting. I'm tired, that's all."
+        "Hi. Look, I've got about ten minutes.",
+        "Hi. I'm in a hurry, the restaurant's waiting."
       ],
       "facts": {
         "F-fatigue": {
@@ -147,8 +147,8 @@
     },
     "P-distrustful": {
       "openers": [
-        "My partner booked this, not me. I'm tired, that's all. Why does everyone make such a fuss.",
-        "My partner made the appointment. I'm tired. That's all it is."
+        "My partner booked this, not me. Why does everyone make such a fuss.",
+        "My partner made the appointment."
       ],
       "facts": {
         "F-fatigue": {

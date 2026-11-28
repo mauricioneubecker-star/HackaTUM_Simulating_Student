@@ -188,7 +188,7 @@ const cases = {
   },
   "t2dm-newonset-001": {
     "P-impatient": persona({
-      opener: ["Hi. Look, I've got about ten minutes. I'm just tired all the time, that's it.", "Hi. I'm in a hurry, the restaurant's waiting. I'm tired, that's all."],
+      opener: ["Hi. Look, I've got about ten minutes.", "Hi. I'm in a hurry, the restaurant's waiting."],
       facts: {
         "F-fatigue": ["Exhausted. All the time. Since the summer.", "I'm wiped out. Since summer, really."],
         "F-thirst": ["Always thirsty. Four, five litres a day.", "I drink loads. Four or five litres."],
@@ -225,7 +225,7 @@ const cases = {
       conn: ["And", "Also,"],
     }),
     "P-distrustful": persona({
-      opener: ["My partner booked this, not me. I'm tired, that's all. Why does everyone make such a fuss.", "My partner made the appointment. I'm tired. That's all it is."],
+      opener: ["My partner booked this, not me. Why does everyone make such a fuss.", "My partner made the appointment."],
       facts: {
         "F-fatigue": ["I'm tired. Since the summer. That's not unusual, is it?", "[sighs] Tired, mostly. For a few months."],
         "F-thirst": ["[hesitates] I do drink a lot. Four or five litres a day. Why do you ask?", "I'm thirsty a lot, yes. Quite a few litres a day."],

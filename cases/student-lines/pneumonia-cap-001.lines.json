@@ -1205,7 +1205,7 @@
         "F-travel",
         "I-concern"
       ],
-      "note": "P-withdrawn: concern gated by empathy + rapport>=0.55; also P-chatty topic fires."
+      "note": "P-withdrawn: concern gated by empathy + rapport>=0.5; also P-chatty topic fires."
     },
     {
       "id": "pneu-45",

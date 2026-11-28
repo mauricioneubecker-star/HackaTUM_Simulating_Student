@@ -2,6 +2,7 @@
  * #124 (proposals 7 and 12) for the t2dm and pneumonia cases: reachable ICE-concern rapport gates, the deliberate
  * hard F-diet lie gate left alone, single-sentence lays and no duplicated opener content.
  */
+import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { MvpCaseFile } from "@vip/shared";
 import { rapportGateOf } from "../../src/director/caseView.js";
@@ -60,4 +61,24 @@ describe("#124 p12 — lays and openers", () => {
     expect(chatty).toContain("mention your cough when it interrupts you");
     expect(persona(PNEU, "P-withdrawn").personality.rules.do.join(" | ")).not.toMatch(/go home/);
   });
+  it("t2dm replay phrase bank openers do not repeat the F-fatigue tiredness (p12)", () => {
+    const bank = JSON.parse(readFileSync(new URL("../../../../cases/phrases/t2dm-newonset-001.phrases.json", import.meta.url), "utf8"));
+    const openers: string[] = JSON.stringify(bank).includes("opener") ? collectOpeners(bank) : [];
+    expect(openers.length).toBeGreaterThan(0);
+    for (const o of openers) expect(o).not.toMatch(/tired/i);
+  });
 });
+
+/**
+ * Collects every string under any "opener" key of a phrase bank, however nested.
+ * @param node parsed JSON node
+ * @returns all opener strings found
+ */
+function collectOpeners(node: unknown): string[] {
+  if (Array.isArray(node)) return node.flatMap(collectOpeners);
+  if (node && typeof node === "object") {
+    return Object.entries(node).flatMap(([k, v]) =>
+      k === "opener" && Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : collectOpeners(v));
+  }
+  return [];
+}
