@@ -47,7 +47,8 @@
         "lay": "It stabs on the right side when I breathe in deep or cough.",
         "reveal": "specific_question",
         "triggers": ["specific_question:pain_site", "specific_question:pain_character", "specific_question:breathing"],
-        "keywords": ["pain", "chest", "side", "stab"]
+        "keywords": ["pain", "chest", "side", "stab"],
+        "body": { "region": "chest", "felt": "It stabs on the right side when I breathe in deep or cough" }
       },
       {
         "id": "F-breath", "category": "symptom", "relevance": "key",

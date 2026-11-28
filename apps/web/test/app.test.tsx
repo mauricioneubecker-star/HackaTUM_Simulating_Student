@@ -180,6 +180,42 @@ describe("App", () => {
     expect(sendButton().disabled).toBe(false);
   });
 
+  it("student mode: the body callout appears after a patient_body event, still without ids", async () => {
+    const felt = "Like a tight band round my chest when I take the stairs";
+    const body: TextTurnEvent = {
+      type: "state",
+      event: { type: "patient_body", turn: 1, points: [{ region: "chest", felt: [felt] }] },
+    };
+    const api = fakeApi({
+      streamTurn: vi.fn(async (_id, req, onEvent, signal) =>
+        replay(req.kind === "open" ? FIXTURE_TEXT_OPEN_TURN : [...FIXTURE_TEXT_STUDENT_TURN, body], onEvent, signal),
+      ),
+    });
+    await renderApp(api);
+    await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
+    await screen.findByText(OPENER);
+    expect(screen.queryAllByRole("note")).toHaveLength(0);
+    expect(screen.getByText("Findings appear here during the interview.")).toBeTruthy();
+
+    await ask("Do you smoke?");
+    const callout = await screen.findByRole("note");
+    expect(callout.textContent).toContain("Chest");
+    expect(callout.textContent).toContain(felt);
+    expect(document.querySelector('[data-point-marker="chest"]')).toBeTruthy();
+    expect(screen.queryByText("Findings appear here during the interview.")).toBeNull();
+    // Student mode: still no tutor data anywhere in the DOM.
+    expect(document.querySelector("pre")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/\bF-[A-Za-z]/);
+    expect(document.body.textContent).not.toContain("because");
+    expect(screen.queryByText("Revealed so far")).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "End Session" }));
+    await userEvent.click(await screen.findByRole("button", { name: /new session/i }));
+    await userEvent.click(await screen.findByRole("button", { name: /start interview/i }));
+    await screen.findByText(OPENER);
+    expect(screen.queryAllByRole("note")).toHaveLength(0);
+  });
+
   it("tutor view: the raw turn JSON and the revealed list are shown", async () => {
     const api = fakeApi({}, HEALTH_TUTOR);
     await renderApp(api);

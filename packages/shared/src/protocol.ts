@@ -1,5 +1,5 @@
 /**
- * VIP client ↔ backend protocol (DRAFT): CONTRACTS.md §2 LiveKit room protocol v0.3.4
+ * VIP client ↔ backend protocol (DRAFT): CONTRACTS.md §2 LiveKit room protocol v0.3.5
  * and §4 HTTP API v0.2.2.
  *
  * The frontend (apps/web, T-CM5) only knows these types. It never sees a
@@ -18,7 +18,7 @@
  * off for a session; real tutor access would need authentication (out of scope).
  */
 
-import type { PersonaId, Setting, Sex } from "./case.js";
+import type { BodyRegion, PersonaId, Setting, Sex } from "./case.js";
 import type {
   AffectState,
   CommitResult,
@@ -242,6 +242,15 @@ export interface TurnLatency {
 }
 
 /**
+ * One region of the student's body figure (since §2 0.3.5, D-LM3): the `felt` wordings (case `MvpFact.body.felt`)
+ * of every fact in this region the student has heard in full, in case-file order. No fact id, stage or truth.
+ */
+export interface BodyPoint {
+  region: BodyRegion;
+  felt: string[];
+}
+
+/**
  * agent/server → web on `vip.state` (voice) or inside TextTurnEvent (text).
  * Emitted by the Encounter (encounter.ts); the web ignores (and logs) unknown `type`s.
  */
@@ -260,6 +269,14 @@ export type VipStateEvent =
    * reply started, so an embodiment can align expression and audio (optional, since §2 0.3).
    */
   | { type: "patient_emotion"; turn: number; emotion: EmotionLabel; intensity: number; at?: number }
+  /**
+   * Where the patient has said it hurts, for the student's body figure (since §2 0.3.5, D-LM3 / D-CM31). Student-safe
+   * by construction, so sent in student and tutor mode alike: only the `felt` wordings of facts whose stage after the
+   * commit is `full` or `corrected` (never hidden, vague or untruth); no fact ids, stages or truth. Always the full
+   * current list (idempotent, one `BodyPoint` per region), sent after a committed turn when it changed; never sent
+   * while it is empty and was never non-empty. `turn` = the committed turn.
+   */
+  | { type: "patient_body"; turn: number; points: BodyPoint[] }
   /** After each committed turn; only when DispatchMetadata.debug. */
   | {
       type: "turn_debug";

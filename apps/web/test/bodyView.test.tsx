@@ -2,11 +2,11 @@
 /** BodyView (src/components/BodyView.tsx): one marker and one callout per point; none without points. */
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { BodyView, type BodyPoint } from "../src/components/BodyView.js";
+import { BodyView, markersFromPoints, type BodyMarker } from "../src/components/BodyView.js";
 
 afterEach(cleanup);
 
-const POINTS: BodyPoint[] = [
+const POINTS: BodyMarker[] = [
   { id: "p1", region: "chest", label: "Chest", items: ["Tightness", "Comes on with exertion"] },
   { id: "p2", region: "left_arm", label: "Left arm", items: ["Heaviness"] },
 ];
@@ -29,5 +29,19 @@ describe("BodyView", () => {
     expect(container.querySelectorAll("[data-point-marker]")).toHaveLength(0);
     expect(screen.queryAllByRole("note")).toHaveLength(0);
     expect(screen.getByText("Findings appear here during the interview.")).toBeTruthy();
+  });
+
+  it("markersFromPoints: one marker per region, titled with the region, the felt texts as items", () => {
+    const markers = markersFromPoints([
+      { region: "chest", felt: ["Like a tight band", "Only when I'm moving"] },
+      { region: "left_arm", felt: ["Down into my left arm"] },
+    ]);
+    expect(markers).toEqual([
+      { id: "chest", region: "chest", label: "Chest", items: ["Like a tight band", "Only when I'm moving"] },
+      { id: "left_arm", region: "left_arm", label: "Left arm", items: ["Down into my left arm"] },
+    ]);
+    const { container } = render(<BodyView points={markers} />);
+    expect(container.querySelector('[data-point-marker="chest"]')).toBeTruthy();
+    expect(screen.getAllByRole("note")[1]!.textContent).toContain("Down into my left arm");
   });
 });

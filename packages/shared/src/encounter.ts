@@ -4,7 +4,7 @@
  * One Encounter wraps one PatientEngine for one session and is the single place for
  *   - the debug-gating / leak rule (turn_debug and snapshots only when debug is on and allowed),
  *   - latency bookkeeping (TurnLatency per turn),
- *   - VipStateEvent emission (session_started, patient_emotion, turn_debug, session_ended),
+ *   - VipStateEvent emission (session_started, patient_emotion, turn_debug, patient_body, session_ended),
  *   - TurnLogLine writing (one line per committed patient turn),
  *   - the "pending commit" rule (below).
  * Transports only adapt it: the agent (T-CM4) maps LiveKit hooks and topics onto it, the server
@@ -12,7 +12,7 @@
  * `createEncounter` in @vip/engine (packages/engine/src/encounter/, T-CM6 S1.0).
  *
  *   open() ─▶ state(session_started) · state(patient_emotion) ─▶ EncounterReply (stream text)
- *   commit(replyId, spoken, extra) ─▶ engine.commit ─▶ state(turn_debug)? ─▶ TurnLogLine ─▶ turn_logged
+ *   commit(replyId, spoken, extra) ─▶ engine.commit ─▶ state(turn_debug)? ─▶ state(patient_body)? ─▶ TurnLogLine ─▶ turn_logged
  *                                  ─▶ state(session_ended {reason:"end_trigger"}) if the reply ended the encounter
  *   turn(text) ─▶ (pending commit rule) ─▶ engine.respond ─▶ state(patient_emotion) ─▶ EncounterReply
  *   control({type:"end_session"}) ─▶ state(session_ended {reason:"user", snapshot only if debug})
@@ -150,8 +150,9 @@ export interface Encounter {
    */
   turn(studentText: string, opts?: EncounterTurnOptions): Promise<EncounterReply>;
   /**
-   * Report what was heard: commits to the engine, emits `turn_debug` (debug only), writes the
-   * TurnLogLine, emits `turn_logged`, and `session_ended {reason:"end_trigger"}` if the reply ended the encounter.
+   * Report what was heard: commits to the engine, emits `turn_debug` (debug only) and `patient_body` (since 0.1.20:
+   * student and tutor mode, only when the list of body points changed), writes the TurnLogLine, emits `turn_logged`,
+   * and `session_ended {reason:"end_trigger"}` if the reply ended the encounter.
    * @param replyId Reply to commit.
    * @param spoken Heard text and interruption flag (text mode: full clean text, or the sent prefix + interrupted).
    * @param extra Transport-side latency and events.

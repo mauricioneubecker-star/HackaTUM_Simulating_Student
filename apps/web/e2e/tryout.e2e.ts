@@ -5,12 +5,14 @@
  * Screenshots: logs/ui-loop/<UI_LOOP_CHECKPOINT>/cycle-<UI_LOOP_CYCLE>/<project>-<screen>.png.
  * Every test fails on browser console errors, page errors, failed requests and HTTP status ≥ 400.
  * TRYOUT_MOCK_API=1 answers the whole API in the browser (no server needed): health, cases, and a
- * scripted text session whose SSE bodies are built from literal events in the fixtures' order.
+ * scripted text session whose SSE bodies are built from literal events in the fixtures' order; its first
+ * student turn also carries a `patient_body` event (CONTRACTS §2 0.3.5), so the pain marker is checked.
  * Without it the spec runs against the real server (ENGINE=fake) and only checks reply shapes.
  */
 import { fileURLToPath } from "node:url";
 import { expect, test as base, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type {
+  BodyPoint,
   CaseSummary,
   CreateSessionRequest,
   HealthResponse,
@@ -68,6 +70,8 @@ interface MockReply {
   intensity: number;
   /** Fact released and heard this turn (tutor data only). */
   fact?: { id: `F-${string}`; stage: "vague" | "full"; topic: QuestionTopic };
+  /** Body-figure list after this turn (a `patient_body` event, both modes); only facts heard in full. */
+  body?: BodyPoint[];
 }
 
 const MOCK_OPENER: MockReply = {
@@ -82,7 +86,8 @@ const MOCK_REPLIES: Record<string, MockReply> = {
     deltas: ["My chest ", "gets a bit tight ", "when I climb the stairs."],
     emotion: "guarded",
     intensity: 0.3,
-    fact: { id: "F-chest-tightness", stage: "vague", topic: "chief_complaint" },
+    fact: { id: "F-chest-tightness", stage: "full", topic: "chief_complaint" },
+    body: [{ region: "chest", felt: ["My chest gets a bit tight when I climb the stairs"] }],
   },
   [QUESTIONS[1]]: {
     deltas: ["Now ", "and then."],
@@ -155,7 +160,7 @@ function sseBody(events: TextTurnEvent[]): string {
 
 /**
  * Events of one mocked turn in the fixtures' order: [session_started,] patient_emotion, deltas,
- * patient_done, [turn_debug only when the session was created with debug].
+ * patient_done, [turn_debug only when the session was created with debug], [patient_body if the reply has one].
  * @param turn Turn number (0 = opener).
  * @param reply The scripted reply.
  * @param session Case, persona and debug flag of the session.
@@ -215,6 +220,7 @@ function mockTurnEvents(turn: number, reply: MockReply, session: CreateSessionRe
       },
     });
   }
+  if (reply.body) events.push({ type: "state", event: { type: "patient_body", turn, points: reply.body } });
   return events;
 }
 
@@ -494,6 +500,13 @@ test.describe("text interview (S1.4)", () => {
     await shoot(page, "text-student-1-opener");
 
     await ask(page, QUESTIONS[0], 2);
+    if (MOCK_API) {
+      await expect(page.locator('[data-point-marker="chest"]')).toBeVisible();
+      await expect(page.getByRole("note")).toContainText("My chest gets a bit tight when I climb the stairs");
+      await expectInside(page.getByRole("note"), page.locator(".body-view"));
+    }
+    await expectNoTutorData(page);
+    await shoot(page, "text-student-1b-body");
     await ask(page, QUESTIONS[1], 3);
     if (MOCK_API) await expect(page.locator(".bubble--patient").last()).toHaveText(/Now and then\./);
     await checkEncounterLayout(page);

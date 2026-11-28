@@ -53,7 +53,8 @@
         "lay": "My eyes go a bit blurry sometimes. I thought I needed new glasses.",
         "reveal": "specific_question",
         "triggers": ["specific_question:associated_symptoms"],
-        "keywords": ["eyes", "vision", "blurry", "see"]
+        "keywords": ["eyes", "vision", "blurry", "see"],
+        "body": { "region": "head", "felt": "My eyes go a bit blurry sometimes" }
       },
       {
         "id": "F-wound", "category": "symptom", "relevance": "key",

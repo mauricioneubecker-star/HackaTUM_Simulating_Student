@@ -3,7 +3,7 @@
  * `?preview=encounter`, `?preview=encounter&pain=1` and `?preview=end`. Sample content only.
  */
 import type { ReactNode } from "react";
-import { BodyView, type BodyPoint } from "../components/BodyView.js";
+import { BodyView, type BodyMarker } from "../components/BodyView.js";
 import { Composer } from "../components/Composer.js";
 import { DoorNote } from "../components/DoorNote.js";
 import { EndScreen } from "../components/EndScreen.js";
@@ -29,7 +29,7 @@ const LINES: TranscriptLine[] = [
   { id: "p-6", role: "patient", text: "A few weeks, maybe six. I thought it was the weather.", final: true, at: T0 + 3 * MIN },
 ];
 
-const PAIN: BodyPoint[] = [
+const PAIN: BodyMarker[] = [
   { id: "sample-chest", region: "chest", label: "Chest", items: ["Tightness", "Since six weeks", "Comes on with exertion"] },
 ];
 

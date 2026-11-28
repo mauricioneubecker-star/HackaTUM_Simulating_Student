@@ -9,6 +9,7 @@ import {
   FIXTURE_VOICE_TURN,
 } from "@vip/shared/testing";
 import {
+  BODY_REGIONS,
   EMOTION_LABELS,
   createWarnOnce,
   parseStateEvent,
@@ -98,6 +99,54 @@ describe("parseStateEvent / toStateEvent", () => {
     const { released: _released, ...debugWithoutReleased } = event.debug;
     expect(toStateEvent({ ...event, debug: debugWithoutReleased }, vi.fn())).toBeUndefined();
     expect(toStateEvent({ ...event, commit: { ...event.commit, iceRevealed: null } }, vi.fn())).toBeUndefined();
+  });
+
+  it("accepts a patient_body event (voice and text) and keeps its points", () => {
+    const event = {
+      type: "patient_body",
+      turn: 2,
+      points: [
+        { region: "chest", felt: ["Like a tight band round my chest", "Only when I'm moving"] },
+        { region: "left_arm", felt: ["Sometimes it goes down into my left arm"] },
+      ],
+    };
+    expect(parseStateEvent(JSON.stringify(event), vi.fn())).toEqual(event);
+    expect(parseTextTurnEvent(JSON.stringify({ type: "state", event }), vi.fn())).toEqual({ type: "state", event });
+    expect(toStateEvent({ type: "patient_body", turn: 3, points: [] }, vi.fn())).toEqual({ type: "patient_body", turn: 3, points: [] });
+  });
+
+  it("rejects a patient_body whose points are not an array, warning once", () => {
+    const sink = vi.fn();
+    const warn = createWarnOnce(sink);
+    expect(toStateEvent({ type: "patient_body", turn: 1 }, warn)).toBeUndefined();
+    expect(toStateEvent({ type: "patient_body", turn: 1, points: { region: "chest" } }, warn)).toBeUndefined();
+    expect(sink).toHaveBeenCalledTimes(1);
+    expect(sink.mock.calls[0]?.[0]).toBe("invalid_state:patient_body");
+  });
+
+  it("drops body points with an unknown region or a malformed felt list, keeps the rest, warns once", () => {
+    const sink = vi.fn();
+    const warn = createWarnOnce(sink);
+    const good = { region: "chest", felt: ["Tight"] };
+    const bad = [
+      { region: "foot", felt: ["Sore"] },
+      { region: "chest", felt: "Tight" },
+      { region: "chest", felt: ["Tight", 3] },
+      { felt: ["Tight"] },
+      "chest",
+      null,
+    ];
+    const event = toStateEvent({ type: "patient_body", turn: 1, points: [...bad, good] }, warn);
+    expect(event).toEqual({ type: "patient_body", turn: 1, points: [good] });
+    expect(toStateEvent({ type: "patient_body", turn: 2, points: bad }, warn)).toEqual({ type: "patient_body", turn: 2, points: [] });
+    expect(sink).toHaveBeenCalledTimes(1);
+    expect(sink.mock.calls[0]?.[0]).toBe("invalid_body_point");
+  });
+
+  it("knows the ten body regions of the shared case schema", () => {
+    expect([...BODY_REGIONS].sort()).toEqual(
+      ["abdomen", "back", "chest", "head", "left_arm", "left_leg", "neck", "pelvis", "right_arm", "right_leg"],
+    );
   });
 
   it("knows all eight emotion labels", () => {

@@ -1,12 +1,12 @@
 /**
- * The running text interview: body panel (door note, body figure; tutor view adds "Revealed so far"
- * and the raw turn data) and the interview panel (header with End Session, the patient, the
+ * The running text interview: body panel (door note, body figure fed by `patient_body`; tutor view adds
+ * "Revealed so far" and the raw turn data) and the interview panel (header with End Session, the patient, the
  * conversation, the composer). The patient is drawn only by PatientView, fed only by
  * `patient_emotion`.
  */
 import { useMemo } from "react";
 import { canSend, revealedSoFar, type State } from "../state/session.js";
-import { BodyView } from "./BodyView.js";
+import { BodyView, markersFromPoints } from "./BodyView.js";
 import { Composer } from "./Composer.js";
 import { DebugPanel } from "./DebugPanel.js";
 import { DoorNote } from "./DoorNote.js";
@@ -44,6 +44,7 @@ export function Encounter({ state, onSend, onEnd }: EncounterProps) {
   const session = state.session;
   const tutor = session?.debug === true;
   const revealed = useMemo(() => (tutor ? revealedSoFar(state.debugEvents) : []), [tutor, state.debugEvents]);
+  const markers = useMemo(() => markersFromPoints(state.bodyPoints), [state.bodyPoints]);
   if (!session) return null;
 
   return (
@@ -52,8 +53,8 @@ export function Encounter({ state, onSend, onEnd }: EncounterProps) {
         <>
           <h2 className="panel__title panel__title--small">Patient information</h2>
           <DoorNote doorNote={session.doorNote} setting={session.setting} />
-          {/* No points yet: a student-safe findings event needs a contract change first. */}
-          <BodyView points={[]} />
+          {/* Points come only from patient_body: felt wordings of facts the student has heard in full. */}
+          <BodyView points={markers} />
           {tutor && (
             <div className="tutor-block">
               <RevealedList items={revealed} />

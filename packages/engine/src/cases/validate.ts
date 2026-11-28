@@ -1,12 +1,12 @@
 /**
  * Case validation (T-CM2 S1.1a): Zod shape check (`schema.ts`) plus the semantic rules of CONTRACTS §1
- * (rules 1-6 and 8, lint warnings W1-W4 and two extra warnings). Pure, never throws.
+ * (rules 1-6 and 8, lint warnings W1-W4 and two extra warnings) and R9 (body felt length). Pure, never throws.
  *
- * Rule ids: `shape` (Zod), `R1`..`R6`, `R8` (+ `R8-reveal`), warnings `W1`..`W6`.
+ * Rule ids: `shape` (Zod), `R1`..`R6`, `R8` (+ `R8-reveal`), `R9`, warnings `W1`..`W6`.
  * Rule 7 (Claude-drafted cases are "unreviewed") is a process rule, not checkable from the file; it is covered
  * by `packages/shared/test/cases.test.ts` (no draft may claim "reviewed" without a reviewer).
  */
-import { EMOTION_TAGS } from "@vip/shared";
+import { BODY_FELT_MAX_CHARS, EMOTION_TAGS } from "@vip/shared";
 import type { MvpCaseFile, MvpFact, MvpPersona, Trigger, Untruth } from "@vip/shared";
 import { caseSchema } from "./schema.js";
 
@@ -250,6 +250,15 @@ function semanticIssues(c: MvpCaseFile): { errors: CaseIssue[]; warnings: CaseIs
       if (reveal === "open_question" && !hasTopic) warn("W2", where, `${f.id}: open_question fact without topic triggers is reachable only through open questions${who}`);
       else if (reveal !== "spontaneous" && reveal !== "open_question" && !hasTopic) warn("W4", where, `${f.id}: non-teaching fact needing a question has no topic trigger, reachable only via the brain${who}`);
     });
+  });
+
+  // R9: body.felt (the student-visible wording on the body figure) is at most BODY_FELT_MAX_CHARS characters
+  // (CONTRACTS §1 0.2.7); the region enum is part of the shape check.
+  m.facts.forEach((f, i) => {
+    const felt = f.body?.felt;
+    if (felt !== undefined && [...felt].length > BODY_FELT_MAX_CHARS) {
+      err("R9", `medical.facts[${i}].body.felt`, `${f.id}: felt has ${[...felt].length} characters, at most ${BODY_FELT_MAX_CHARS} allowed`);
+    }
   });
 
   // W1: persona text mentions a keyword of a non-spontaneous fact (leak risk).

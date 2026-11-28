@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { MvpCaseFile } from "../src/case.js";
+import { BODY_FELT_MAX_CHARS, BODY_REGIONS, type MvpCaseFile } from "../src/case.js";
 
 const CASES_DIR = join(import.meta.dirname, "../../../cases");
 const files = readdirSync(CASES_DIR).filter((f) => f.endsWith(".case.json"));
@@ -102,6 +102,26 @@ describe("test cases in cases/", () => {
         }
       });
     }
+
+    it("body (T-LM1): region in BODY_REGIONS, felt non-blank, at most 80 characters, on facts only", () => {
+      for (const f of m.facts) {
+        if (!f.body) continue;
+        expect(BODY_REGIONS, f.id).toContain(f.body.region);
+        expect(f.body.felt.trim().length, f.id).toBeGreaterThan(0);
+        expect([...f.body.felt].length, f.id).toBeLessThanOrEqual(BODY_FELT_MAX_CHARS);
+      }
+    });
+
+    // `body` cannot be overridden per persona, so a persona rewording `lay` would put base wording on the figure
+    // that this persona never said.
+    it("body (T-LM1): no persona overrides `lay` of a fact that has a body point", () => {
+      for (const p of c.personas) {
+        for (const f of m.facts) {
+          if (!f.body) continue;
+          expect(p.factOverrides?.[f.id]?.lay, `${p.id} ${f.id}`).toBeUndefined();
+        }
+      }
+    });
 
     it("D-CM19: persona.never is deprecated; cases keep case-specific items in rules.never", () => {
       for (const p of c.personas) expect(p.never ?? [], p.id).toEqual([]);
