@@ -51,6 +51,7 @@ describe("createVoiceProviders", () => {
   it("rejects an invalid voice with a clear error", () => {
     const { tts } = createVoiceProviders(env);
     expect(() => tts.forReply(reply("x", "bogus"), voice)).toThrow(/Invalid OpenAI ttsVoiceId "bogus"/);
+    for (const v of ["verse", "marin", "cedar"]) expect(tts.forReply(reply("x", v), voice)).toBeDefined(); // #75
   });
 
   it("builds an STT without network", () => {

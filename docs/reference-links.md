@@ -57,7 +57,7 @@ lockfile for Stage 1.
 | Intl.Segmenter | built in (Node 22, browsers) | engine (sentences) | https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Segmenter |
 | node:util parseArgs | built in (Node 22) | engine CLI | https://nodejs.org/api/util.html#utilparseargsconfig |
 | node:readline | built in (Node 22) | engine CLI | https://nodejs.org/api/readline.html |
-| OpenAI API (TTS `instructions`, STT models) | API | agent | https://platform.openai.com/docs/guides/text-to-speech · https://platform.openai.com/docs/guides/speech-to-text |
+| OpenAI API (TTS `instructions` ≤ 4096 chars; voices incl. verse / marin / cedar, marin / cedar recommended, #75, read 2026-11-28; STT models) | API | agent | https://developers.openai.com/api/docs/guides/text-to-speech · https://developers.openai.com/api/reference/resources/audio/subresources/speech/methods/create · https://platform.openai.com/docs/guides/text-to-speech · https://platform.openai.com/docs/guides/speech-to-text |
 | OpenAI deprecations / latency / caching / fast mode (research 15, D-CM17) | API docs, read 2026-11-28 | brain, actor, probe | https://developers.openai.com/api/docs/deprecations (gpt-5-nano/-mini 2026-12-11; gpt-4.1* 2027-01-14; gpt-4o-mini-tts 2027-01-06; gpt-4o-transcribe 2027-02-26) · https://developers.openai.com/api/docs/guides/latency-optimization · https://developers.openai.com/api/docs/guides/prompt-caching · https://developers.openai.com/api/docs/guides/fast-mode · https://developers.openai.com/api/docs/models/gpt-6-luna (default `reasoning_effort` medium; `none` accepted) |
 ## PriMock57 transcript ingestion (T-CM8, #7)
 
