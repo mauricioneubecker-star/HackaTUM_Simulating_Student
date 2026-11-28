@@ -182,6 +182,18 @@ describe("Case lab page", () => {
     expect(api.createSession).toHaveBeenCalledWith({ caseId: "gen-angina-stable-r0-s7", personaId: "P-generated", mode: "text", debug: true });
   });
 
+  it("Play as student starts the generated case with debug off and keeps the picker mode (#168)", async () => {
+    const lab = fakeLab();
+    const api = fakeApi(lab);
+    await renderApp(api);
+    await userEvent.click(screen.getByRole("button", { name: /case lab/i }));
+    await userEvent.click(await screen.findByRole("button", { name: "Generate (replay, free)" }));
+    const card = await screen.findByRole("article", { name: "Case card" });
+    await userEvent.click(within(card).getByRole("button", { name: "Play as student" }));
+    expect(await screen.findByRole("heading", { name: "Patient Interview" })).toBeTruthy();
+    expect(api.createSession).toHaveBeenCalledWith({ caseId: "gen-angina-stable-r0-s7", personaId: "P-generated", mode: "text", debug: false });
+  });
+
   it("shows a readable message for a replay cache miss", async () => {
     const lab = fakeLab({
       generate: vi.fn(async () => {

@@ -144,6 +144,8 @@ export type Action =
       mode?: SessionMode;
       /** A case that is not in the picker list (a Case lab case, #142): its summary comes with the action. */
       summary?: CaseSummary;
+      /** Tutor flag of this session; default: the tutor toggle. `false` plays in student mode (Case lab, #168). */
+      debug?: boolean;
     }
   | { type: "session_created"; sessionId: string }
   | { type: "student_sent"; text: string; at?: number }
@@ -565,7 +567,7 @@ export function sessionReducer(state: State, action: Action): State {
       const summary = action.summary ?? state.cases.find((c) => c.caseId === action.caseId);
       const persona = summary?.personas.find((p) => p.personaId === action.personaId);
       if (!summary || !persona) return state;
-      const debug = effectiveDebug(state);
+      const debug = action.debug === undefined ? effectiveDebug(state) : action.debug && isDebugAllowed(state.health);
       const session: SessionInfo = {
         sessionId: null,
         caseId: summary.caseId,
@@ -581,7 +583,8 @@ export function sessionReducer(state: State, action: Action): State {
         ...state,
         ...NO_ENCOUNTER,
         phase: "connecting",
-        mode,
+        // The picker's choice stays (#168): a Case lab Play is text without flipping the picker; the session has its own mode.
+        mode: toText ? mode : state.mode,
         activity: mode === "voice" ? "joining" : "thinking",
         voice: mode === "voice" ? { connection: "connecting", agentJoined: false, mic: "pending" } : null,
         session,

@@ -29,8 +29,9 @@ export interface SessionController {
   /**
    * Start an interview with the chosen case and persona (call from a click handler).
    * `mode` defaults to the picker's mode. `summary` is for a case outside the picker list (Case lab, text only).
+   * `debug` overrides the tutor toggle for this session (`false` = student mode; #168).
    */
-  start(caseId: string, personaId: PersonaId, mode?: SessionMode, summary?: CaseSummary): void;
+  start(caseId: string, personaId: PersonaId, mode?: SessionMode, summary?: CaseSummary, debug?: boolean): void;
   /** Send the student's message; returns false (nothing sent) while a turn is open or no session runs. */
   send(text: string): boolean;
   /**
@@ -387,14 +388,15 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
    * @param caseId Case.
    * @param personaId Persona.
    * @param epoch Encounter generation.
+   * @param debugOverride Tutor flag for this session instead of the toggle (`false` = student mode).
    * @returns Nothing.
    */
   const startVoice = useCallback(
-    (caseId: string, personaId: PersonaId, epoch: number): void => {
+    (caseId: string, personaId: PersonaId, epoch: number, debugOverride?: boolean): void => {
       const before = stateRef.current;
-      const debug = effectiveDebug(before);
+      const debug = debugOverride === undefined ? effectiveDebug(before) : debugOverride && effectiveDebug(before);
       const pipeline = debug ? before.pipelinePref : null;
-      dispatch({ type: "start_requested", caseId, personaId, mode: "voice" });
+      dispatch({ type: "start_requested", caseId, personaId, mode: "voice", debug });
       let transport: VoiceTransport;
       try {
         transport = createVoiceTransport();
@@ -441,7 +443,7 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
   );
 
   const start = useCallback(
-    (caseId: string, personaId: PersonaId, mode: SessionMode = stateRef.current.mode, summary?: CaseSummary) => {
+    (caseId: string, personaId: PersonaId, mode: SessionMode = stateRef.current.mode, summary?: CaseSummary, debugOverride?: boolean) => {
       const epoch = ++epochRef.current;
       // Retry / switch-to-text restart the same case: keep the summary of a case that is not in the picker list.
       const extra = summary ?? (extraCaseRef.current?.caseId === caseId ? extraCaseRef.current : undefined);
@@ -450,11 +452,11 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
       releaseSession();
       void releaseVoice();
       if (mode === "voice") {
-        startVoice(caseId, personaId, epoch);
+        startVoice(caseId, personaId, epoch, debugOverride);
         return;
       }
-      const debug = effectiveDebug(stateRef.current);
-      dispatch({ type: "start_requested", caseId, personaId, mode: "text", ...(extra ? { summary: extra } : {}) });
+      const debug = debugOverride === undefined ? effectiveDebug(stateRef.current) : debugOverride && effectiveDebug(stateRef.current);
+      dispatch({ type: "start_requested", caseId, personaId, mode: "text", debug, ...(extra ? { summary: extra } : {}) });
       api
         .createSession({ caseId, personaId, mode: "text", debug })
         .then(({ sessionId }) => {
@@ -673,12 +675,13 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
     const { phase, session } = stateRef.current;
     // Only from a running call or its error: while ending, the end flow owns the session.
     if (!session || !(phase === "connecting" || phase === "active" || phase === "error")) return;
-    start(session.caseId, session.personaId, "text");
+    start(session.caseId, session.personaId, "text", undefined, session.debug);
   }, [start]);
 
   const retry = useCallback(() => {
     const { phase, session } = stateRef.current;
-    if (phase === "error" && session) start(session.caseId, session.personaId, session.mode);
+    // Same tutor flag as the failed session (a Case lab student-mode play stays student mode; #168).
+    if (phase === "error" && session) start(session.caseId, session.personaId, session.mode, undefined, session.debug);
     else setLoadRequest((n) => n + 1);
   }, [start]);
 
