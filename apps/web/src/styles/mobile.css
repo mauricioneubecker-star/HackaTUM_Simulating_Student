@@ -396,7 +396,7 @@
 @media (max-width: 700px) {
   .lab__cols { grid-template-columns: 1fr; }
   .lab__form { grid-template-columns: 1fr; }
-  .lab__check { flex-direction: column; gap: 2px; }
+  .lab__check-sum { white-space: normal; }
   .lab__steps-bar { gap: 4px; }
   .lab__stepi { padding-right: 8px; font-size: 12px; }
 }

@@ -1469,9 +1469,10 @@
 .score__key { font-size: 0.75rem; font-weight: 600; color: var(--c-end-ink); background: var(--c-end-bg); border-radius: 4px; padding: 0 6px; margin-left: 4px; }
 
 /* Case lab (#142, D-MN5): tutor-only page; constraint lines reuse the score card's traffic-light tokens */
-.lab { display: flex; flex-direction: column; gap: 14px; max-width: 1100px; }
+.lab { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; min-height: 0; } /* full panel width, scrolls inside the panel */
 .lab__form { display: grid; grid-template-columns: 1fr 1.4fr 90px; gap: 10px; }
-.lab__cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.lab__cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.lab__right { position: sticky; top: 0; }
 .lab__left, .lab__right { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .lab__steps-bar { margin: 0; padding: 0; list-style: none; display: flex; gap: 6px; flex-wrap: wrap; }
 .lab__stepi { display: flex; align-items: center; gap: 6px; padding: 4px 12px 4px 4px; border-radius: 999px; border: 1px solid var(--c-line); color: var(--c-ink-3); font-size: var(--text-sm); }
@@ -1485,10 +1486,15 @@
 .lab__chip[aria-pressed="true"] { background: var(--c-ok-soft); border-color: var(--c-ok); }
 .lab__hint { align-self: center; color: var(--c-ink-2); font-size: var(--text-sm); }
 .lab__empty { margin: 0; padding: 32px 16px; text-align: center; color: var(--c-ink-3); border: 1px dashed var(--c-line-strong); border-radius: var(--r-card); }
-.lab__check-body { flex: 1; min-width: 0; }
-.lab__check-line { display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
-.lab__check-sum { color: var(--c-ink-2); overflow-wrap: anywhere; }
-.lab__check-details summary { cursor: pointer; font-size: 12px; color: var(--c-ink-3); }
+
+.lab__check-line { display: flex; gap: 10px; align-items: baseline; cursor: pointer; list-style: none; }
+.lab__check-line::-webkit-details-marker { display: none; }
+.lab__check-details { flex: 1; min-width: 0; }
+.lab__passed > summary, .lab__allpass { cursor: pointer; color: var(--c-ok); font-weight: var(--weight-semibold); font-size: var(--text-sm); margin: 0; }
+.lab__passed[open] > summary { margin-bottom: 6px; }
+.lab__check-sum { color: var(--c-ink-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lab__check-details[open] .lab__check-sum { white-space: normal; }
+
 .lab__check-details p { margin: 4px 0 0; }
 .lab__opener { margin: 0; font-style: italic; font-size: 1.05rem; }
 .lab__ice { margin: 0; }
@@ -1501,7 +1507,7 @@
 .lab__h { margin: 0; font-size: var(--text-md, 1rem); }
 .lab__checks, .lab__list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .lab__list { padding-left: 4px; }
-.lab__check { display: flex; gap: 10px; align-items: flex-start; background: var(--lvl-soft, var(--c-panel)); border: 1px solid var(--c-line); border-left: 4px solid var(--lvl, var(--c-line)); border-radius: 8px; padding: 4px 10px; font-size: var(--text-sm); }
+.lab__check { display: flex; gap: 10px; align-items: center; background: var(--lvl-soft, var(--c-panel)); border: 1px solid var(--c-line); border-left: 4px solid var(--lvl, var(--c-line)); border-radius: 8px; padding: 4px 10px; font-size: var(--text-sm); }
 .lab__badge { flex: none; min-width: 52px; text-align: center; font-weight: var(--weight-bold); color: var(--lvl); text-transform: uppercase; font-size: 11px; letter-spacing: 0.04em; }
 .lab__check-text { overflow-wrap: anywhere; }
 .lab__note { margin: 0; color: var(--c-ink-3); font-size: var(--text-sm); }

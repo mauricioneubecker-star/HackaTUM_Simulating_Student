@@ -96,20 +96,17 @@ function messageOf(error: unknown): string {
 function CheckRow({ c }: { c: CaseFactoryConstraint }) {
   return (
     <li className={`lab__check ${STATUS_CLASS[c.status]}`}>
-      <span className="lab__badge">{STATUS_WORD[c.status]}</span>
-      <div className="lab__check-body">
-        <div className="lab__check-line">
+      <details className="lab__check-details">
+        <summary className="lab__check-line">
+          <span className="lab__badge">{STATUS_WORD[c.status]}</span>
           <strong className="lab__check-title">{checkTitle(c.id)}</strong>
           <span className="lab__check-sum">{checkSummary(c.message)}</span>
-        </div>
-        <details className="lab__check-details">
-          <summary>details</summary>
-          <p className="lab__check-text">
-            <code>{c.id}</code> {c.message}
-            {c.suggestion ? <em> Fix: {c.suggestion}</em> : null}
-          </p>
-        </details>
-      </div>
+        </summary>
+        <p className="lab__check-text">
+          <code>{c.id}</code> {c.message}
+          {c.suggestion ? <em> Fix: {c.suggestion}</em> : null}
+        </p>
+      </details>
     </li>
   );
 }
@@ -126,11 +123,30 @@ function ExplainPanel({ result }: { result: CaseFactoryExplainResponse }) {
       <h3 className="lab__h">
         {result.constraints.length} checks: {count("pass")} pass · {count("warn")} warn · {count("reject")} reject → {result.accepted ? "possible" : "rejected"}
       </h3>
-      <ul className="lab__checks">
-        {result.constraints.map((c) => (
-          <CheckRow key={c.id} c={c} />
-        ))}
-      </ul>
+      {/* Only what needs attention is open: warnings and rejections; the passed checks fold away. */}
+      {result.constraints.some((c) => c.status !== "pass") ? (
+        <ul className="lab__checks">
+          {result.constraints
+            .filter((c) => c.status !== "pass")
+            .map((c) => (
+              <CheckRow key={c.id} c={c} />
+            ))}
+        </ul>
+      ) : (
+        <p className="lab__allpass">All checks passed.</p>
+      )}
+      {count("pass") > 0 ? (
+        <details className="lab__passed">
+          <summary>Show the {count("pass")} passed checks</summary>
+          <ul className="lab__checks">
+            {result.constraints
+              .filter((c) => c.status === "pass")
+              .map((c) => (
+                <CheckRow key={c.id} c={c} />
+              ))}
+          </ul>
+        </details>
+      ) : null}
       {!result.enriched && <p className="lab__note">Checks that need the persona enrichment (job tenure, children, household) are not cached for this combination.</p>}
     </section>
   );

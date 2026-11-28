@@ -140,7 +140,9 @@ describe("Case lab page", () => {
     expect(within(checks).getByText("Pack-years")).toBeTruthy();
     expect(within(checks).getByText(/2 checks: 1 pass · 1 warn · 0 reject → possible/)).toBeTruthy();
     expect(within(checks).getByText("30 pack-years is plausible")).toBeTruthy();
-    expect(within(checks).getAllByText("details")).toHaveLength(2);
+    // warnings stay open, the passed checks fold away behind one toggle
+    expect(within(checks).getByText("Show the 1 passed checks")).toBeTruthy();
+    expect(checks.querySelectorAll("details.lab__check-details")).toHaveLength(2);
     expect(checks.querySelector(".score--good")).toBeTruthy();
     expect(checks.querySelector(".score--mid")).toBeTruthy();
     expect(lab.explain).toHaveBeenLastCalledWith({ disease: "angina-stable", row: 0, seed: 7 });
