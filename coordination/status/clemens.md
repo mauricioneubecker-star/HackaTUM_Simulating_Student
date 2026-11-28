@@ -1,26 +1,23 @@
 # Status — clemens
 
 - **Initials:** CM
-- **Last updated:** 2026-11-28 14:35
-- **MESSAGES read up to:** 2026-11-28 15:45 (MN; note: MN's 15:20/15:45 lines are stamped ahead of the clock)
+- **Last updated:** 2026-11-28 15:13
+- **MESSAGES read up to:** 2026-11-28 15:13 (incl. MN 15:09, RM 15:02, redistribution 15:05)
 
 Only this person's Claude edits this file (`CLAUDE.md` §2).
 
 ## Now working on
 
 Stage 1 only (D-CM34); stop and assess when Stage 1 is done (D-CM35).
-- **#3 / #32 live voice runs (paid, human yes, BUDGET.md):** P1 (fake engine) + RM's small probe set, then one real-engine session with Frank. The agent and test page are running from worktree `cm-integrate`; CM is at the test page.
-- **#49 T-CM31 (subagent):** `TurnDebug.flags/blocked` (§2 0.3.6 after #52), CLI `--debug`, canary `canary_leak`, actor-prompt spotlighting, template-speaker meta-probe line, replay dedupe. The pitch deck task was dropped (D-S11: no deck).
-- **Reviews:** LM's PR #52 (#47 body figure, review running); later LM's #15 S1.4 PR (brain in deps.ts).
-- **#1:** done on CM's side; MN reviews the merged engine and settles ownership.
+- **Live voice test (#3, #32, #5 latency baseline):** postponed by CM until the brain (#15 / #57 probe, D-CM26) and the web voice UI (#4 S1.7b/S1.8) are in. Watching main. The ~$0.03 P1 actuals are in BUDGET.
+- **Done today:** #1 engine wired (fe16ee1); #49 engine side (0f6de2d, nits 27cbfa4); #3 abort crash fixed (d5ca234, follow-ups 667f269); #31 and #16 closed; #46 Stage-1 part done.
+- **Reviews:** LM's PR #52 (changes requested, waiting for LM's update).
 
 ## Next steps
 
-1. Finish the live runs; post #32 results; BUDGET actuals.
-2. Review and push #49; hand `TurnDebug` shapes to LM for the tutor Guards strip.
-3. Review PR #52 and #15 S1.4.
-4. `DIRECTOR=llm` as the demo default (D-CM26): needs the brain latency probe (MN/LM, paid) and a human yes.
-5. When Stage 1 is done: "Stage 1 done" in MESSAGES, stop (D-CM35).
+1. When brain and UI are in: tell CM, then the live run (P1 re-run, RM's small probe set, real-engine Frank session incl. 12b), then the latency baseline rows (#5 S1.4b) and #32 results.
+2. Re-review PR #52 after LM's update.
+3. "Stage 1 done" in MESSAGES when #3, #5 and #49 are finished; then stop (D-CM35).
 
 ## Blockers / needs from others
 
