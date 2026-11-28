@@ -26,7 +26,10 @@ export interface ImageBankEntry {
   view: string;
   /** True = a normal study, usable as the fallback for (modality, region); at most one per pair. */
   normal: boolean;
-  /** Findings, written from the image. */
+  /**
+   * Findings, written from the image. A normal study's report names no side (left / right): it is the fallback for
+   * every case without an own entry, whichever side the patient complains about; the film's lead marker shows it.
+   */
   report: string;
   /** Short conclusion of the report. */
   impression: string;
@@ -35,7 +38,12 @@ export interface ImageBankEntry {
   /** Licence short name as the source states it, e.g. "CC0", "CC BY-SA 4.0". */
   licence: string;
   author: string;
-  /** Author + licence only (`<author>, <licence>`), the one credit line the student sees. */
+  /**
+   * Author + licence only (`<author>, <licence>`), the one credit line the student sees next to the image. It is not
+   * the full credit a CC BY / CC BY-SA licence asks for (title, source, licence link, changes): a client that shows
+   * an image must also offer one general "Image credits" page with the content of `cases/images/CREDITS.md`, not
+   * tied to a single result (CONTRACTS §2, Images).
+   */
   attribution: string;
   /** Anything a reviewer must know, e.g. that normality is not confirmed by the source. */
   note?: string;
@@ -62,7 +70,8 @@ export const IMAGE_BANK: readonly ImageBankEntry[] = [
     licence: "CC0",
     author: "Mikael Häggström",
     attribution: "Mikael Häggström, CC0",
-    note: "Normal by the uploader's description (21-year-old woman). Burned-in side markers Dx / Sin (right / left).",
+    note:
+      "Normal by the uploader's description (21-year-old woman). Burned-in side markers Dx / Sin (right / left). Faint breast shadows: the film is also shown for male personas (angina, t2dm), open point for the medical check.",
     checked: null,
   },
   {
@@ -73,7 +82,7 @@ export const IMAGE_BANK: readonly ImageBankEntry[] = [
     view: "dorsopalmar (PA), left hand with wrist",
     normal: true,
     report:
-      "Left hand with wrist, dorsopalmar view. Bones of normal shape and density, cortex intact. Joint spaces preserved, joints congruent. No fracture, dislocation or erosion. Soft tissues unremarkable.",
+      "Hand with wrist, dorsopalmar view. Bones of normal shape and density, cortex intact. Joint spaces preserved, joints congruent. No fracture, dislocation or erosion. Soft tissues unremarkable.",
     impression: "No abnormality of the hand.",
     sourceUrl: "https://commons.wikimedia.org/wiki/File:X-ray_of_normal_hand_by_dorsoplantar_projection.jpg",
     licence: "CC0",
@@ -91,7 +100,7 @@ export const IMAGE_BANK: readonly ImageBankEntry[] = [
     view: "AP, right knee",
     normal: true,
     report:
-      "Right knee, AP view. Joint space preserved in both compartments, joint surfaces smooth. No fracture, no osteophytes. Bone density normal. Soft tissues unremarkable.",
+      "Knee, AP view. Joint space preserved in both compartments, joint surfaces smooth. No fracture, no osteophytes. Bone density normal. Soft tissues unremarkable.",
     impression: "No abnormality of the knee.",
     sourceUrl: "https://commons.wikimedia.org/wiki/File:X-ray_of_a_normal_knee_by_anteroposterior_projection.jpg",
     licence: "CC0",

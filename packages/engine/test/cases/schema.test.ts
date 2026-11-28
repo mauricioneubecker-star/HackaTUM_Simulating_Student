@@ -253,7 +253,7 @@ describe("validateCase: diagnostics for orders (OD-10 #77, CONTRACTS §1 0.3.0)"
 describe("validateCase: imageBankId (#133, R12)", () => {
   const chestNormal = normalStudy("xray", "chest");
   if (!chestNormal) throw new Error("the image bank has no normal chest X-ray");
-  const chest = { modality: "xray", region: "chest", report: "Test chest film.", imageBankId: chestNormal.id };
+  const chest = { modality: "xray", region: "chest", report: chestNormal.report, impression: chestNormal.impression, imageBankId: chestNormal.id };
   const path = "medical.diagnostics.imaging[0].imageBankId";
 
   it("accepts an id of the bank whose modality and region match the entry", () => {
@@ -277,6 +277,14 @@ describe("validateCase: imageBankId (#133, R12)", () => {
   it("R12 an entry without a region cannot carry an image", () => {
     const errors = expectRules(broken((c) => (c.medical.diagnostics.imaging = [{ modality: "xray", report: "Test film.", imageBankId: chestNormal.id }])), ["R12"]);
     expect(errors[0]?.message).toContain("without a region");
+  });
+  it("R12 the entry's report or impression is not the one written from the image (a normal film next to an abnormal report)", () => {
+    const report = expectRules(broken((c) => (c.medical.diagnostics.imaging = [{ ...chest, report: "Consolidation in the left lower zone." }])), ["R12"]);
+    expect(report).toHaveLength(1);
+    expect(report[0]?.path).toBe(path);
+    expect(report[0]?.message).toContain("report");
+    expectRules(broken((c) => (c.medical.diagnostics.imaging = [{ ...chest, impression: "Consolidation, left lower zone." }])), ["R12"]);
+    expectRules(broken((c) => (c.medical.diagnostics.imaging = [{ modality: "xray", region: "chest", report: chestNormal.report, imageBankId: chestNormal.id }])), ["R12"]);
   });
 });
 

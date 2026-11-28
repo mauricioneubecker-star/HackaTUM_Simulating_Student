@@ -12,6 +12,13 @@ the files carries a name, date of birth or ID, and EXIF data was removed.
 Changes made to every file: resized so the longest side is at most 1024 px (smaller originals keep their size),
 saved as JPEG (quality 85) without EXIF or other metadata, with Pillow. Further changes are listed per file.
 
+**Credits shown to a student:** next to an image the app shows author + licence only (a file title can name the
+diagnosis). That line alone does not meet CC BY / CC BY-SA 4.0 section 3(a)(1) (title, source link, licence link,
+indication of changes). So a client that shows these images must also offer one general "Image credits" page with
+the content of this file (title, author, source, licence link, changes for all images), not tied to a single result
+and reachable outside a running encounter (after it, or on an about page). Until that page exists, the CC BY-SA
+images (ib-e58b, ib-63a7, ib-b90c) are not to be shown (CONTRACTS §2, Images; open for the web part of #133).
+
 ## ib-7c2e.jpg
 
 - **Shows:** chest X-ray, PA view, normal (by the uploader's description: 21-year-old woman, normal chest). Burned-in
@@ -21,10 +28,13 @@ saved as JPEG (quality 85) without EXIF or other metadata, with Pillow. Further 
 - **Author:** Mikael Häggström
 - **Licence:** CC0 (Creative Commons Zero, Public Domain Dedication)
 - **Changes:** resized from the 1280 x 1464 px Commons rendering (original 1929 x 2207 px) to 895 x 1024 px.
+- **Open point for the medical check:** the film is of a woman (faint breast shadows) and is also the chest X-ray of
+  the male personas of angina and t2dm, and the fallback for every other case.
 - **Checked:** no
 
 ## ib-a41f.jpg
 
+- **Report wording:** the bank report names no side (the image is the fallback for any case; the marker shows it).
 - **Shows:** X-ray of the left hand with wrist, dorsopalmar view, normal (by the uploader's description: 31-year-old
   man, normal anatomy and no injuries). Mirrored lead marker "Sin" (left) in the top left corner.
 - **Commons title:** File:X-ray of normal hand by dorsoplantar projection.jpg ("dorsoplantar" is the uploader's
@@ -37,6 +47,7 @@ saved as JPEG (quality 85) without EXIF or other metadata, with Pillow. Further 
 
 ## ib-0d93.jpg
 
+- **Report wording:** the bank report names no side (the image is the fallback for any case; the marker shows it).
 - **Shows:** X-ray of the right knee, AP view, normal (by the uploader's description: 31-year-old man, normal anatomy
   and no injuries). Small lead marker "Dx" (right) at the left edge.
 - **Commons title:** File:X-ray of a normal knee by anteroposterior projection.jpg
@@ -90,5 +101,8 @@ saved as JPEG (quality 85) without EXIF or other metadata, with Pillow. Further 
   not used. No resize.
 - **Open points for the medical check:** on the PA view the opacity lies in the mid zone, while the case's exam
   findings are at the right base; the film shows a female chest, the case also has a male persona; the case's mild
-  COPD (hyperinflation) is not visible on this film.
+  COPD (hyperinflation) is not visible on this film. **A human with medical background decides before the web shows this image:** accept
+  it and adapt the exam wording (mid zone / apical lower-lobe segment), or drop `imageBankId` from the pneumonia
+  entry (report only) until a fitting film is found. With the male persona (Walter Klein) the film contradicts the
+  case visibly (breast shadows; opacity in the mid zone, exam findings at the right base).
 - **Checked:** no

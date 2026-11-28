@@ -4,7 +4,8 @@
  * fact with a body), R10 (at most one imaging entry per (modality, region), where no region is one slot; #132) and
  * R11 (order indications: a region only on xray / mri and required there, no duplicate (method, region), every
  * `must` imaging indication has a case entry for its region, every `must` labs / ecg indication has a result; #132)
- * and R12 (an imaging entry's `imageBankId` exists in the image bank and has the entry's modality and region; #133).
+ * and R12 (an imaging entry's `imageBankId` exists in the image bank, has the entry's modality and region, and the
+ * entry's report / impression are the ones written from that image; #133).
  * Pure, never throws.
  *
  * Rule ids: `shape` (Zod), `R1`..`R6`, `R8` (+ `R8-reveal`), `R9`, `R10`, `R11`, `R12`, warnings `W1`..`W6`.
@@ -310,7 +311,8 @@ function semanticIssues(c: MvpCaseFile): { errors: CaseIssue[]; warnings: CaseIs
 
   // R12: an imaging entry's `imageBankId` (CONTRACTS §1 0.3.4, #133) must name an image of the bank with the same
   // modality and region as the entry, so no result can show an image of another body part or method. An entry
-  // without a region cannot carry an image: it answers every region.
+  // without a region cannot carry an image: it answers every region. The entry's report / impression must be the bank
+  // entry's (written from the image), so no case can show a normal film next to a report of a finding or the reverse.
   (m.diagnostics.imaging ?? []).forEach((img, i) => {
     if (img.imageBankId === undefined) return;
     const path = `medical.diagnostics.imaging[${i}].imageBankId`;
@@ -319,6 +321,8 @@ function semanticIssues(c: MvpCaseFile): { errors: CaseIssue[]; warnings: CaseIs
       err("R12", path, `imageBankId ${img.imageBankId} is not in the image bank`);
     } else if (bank.modality !== img.modality || bank.region !== img.region) {
       err("R12", path, `image ${bank.id} is ${bank.modality} of region ${bank.region}, the entry is ${img.modality} ${img.region ? `of region ${img.region}` : "without a region"}`);
+    } else if (img.report !== bank.report || img.impression !== bank.impression) {
+      err("R12", path, `report / impression differ from the report written from image ${bank.id} (copy both from the image bank entry, or drop imageBankId)`);
     }
   });
 

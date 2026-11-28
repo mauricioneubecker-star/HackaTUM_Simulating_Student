@@ -62,6 +62,11 @@ describe("IMAGE_BANK (#133)", () => {
     expect(new Set(slots).size).toBe(slots.length);
   });
 
+  it("a normal study's report names no side: it answers every case without an own entry, whichever side hurts", () => {
+    for (const e of IMAGE_BANK.filter((b) => b.normal && (b.region === "hand" || b.region === "knee")))
+      expect(`${e.report} ${e.impression}`, e.id).not.toMatch(/\b(left|right)\b/i);
+  });
+
   it("the attribution is author + licence only: no file title, no word about the content", () => {
     for (const e of IMAGE_BANK) {
       expect(e.attribution, e.id).toBe(`${e.author}, ${e.licence}`);
