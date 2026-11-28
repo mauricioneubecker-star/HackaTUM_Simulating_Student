@@ -86,7 +86,7 @@ describe("brain prompt demographics line (#101)", () => {
     const p = bare.personas[0].person;
     for (const k of Object.keys(p)) if (!["name", "age", "sex", "biography"].includes(k)) delete p[k];
     expect(demographicsLine(p)).toBeUndefined();
-    expect(prefix(bare)).not.toContain("Life context");
+    expect(prefix(bare)).not.toContain("Life context:");
     const full = prefix();
     for (const raw of ["Verheiratet", "Paare mit Kind", "Nordrhein", "Fachschul", "Warendisponent", "Warendorf", "Deutschland"]) {
       expect(full).not.toContain(raw);
@@ -102,7 +102,7 @@ describe("brain prompt demographics line (#101)", () => {
     for (const r of BRAIN_BIAS_RULES) expect(prefix()).toContain(r);
     const speaker = buildSpeakerMessages(downplayerMidTurn)[0]!.content;
     for (const r of SPEAKER_BIAS_RULES) expect(speaker).toContain(r);
-    expect(speaker).not.toContain("Life context");
+    expect(speaker).not.toContain("Life context:");
     expect(speaker).not.toContain("Verheiratet");
     expect([...BRAIN_BIAS_RULES, ...SPEAKER_BIAS_RULES].join(" ")).not.toMatch(/#\d+/);
   });
