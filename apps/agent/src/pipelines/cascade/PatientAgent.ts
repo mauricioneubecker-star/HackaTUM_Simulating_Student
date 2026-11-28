@@ -457,7 +457,9 @@ export class PatientAgent extends voice.Agent {
   ): Promise<ReadableStream<string | voice.TimedString> | null> {
     const out = await voice.Agent.default.transcriptionNode(this, text, modelSettings);
     if (!this.avatarCues || !out) return out;
-    return withCueTag(out, cueTagFor(this.current?.emotion));
+    const reply = this.current;
+    const tag = cueTagFor(reply?.emotion);
+    return withCueTag(out, tag, () => this.log(`avatar cue ${tag.trim()} for turn ${reply?.turn ?? "?"}`));
   }
 
   /**

@@ -8,7 +8,7 @@
  * stays on its baseline (e.g. Frank's resting `concerned` 0.17).
  */
 import { EMOTION_LABELS, type EmotionLabel } from "@vip/shared";
-import type { voice } from "@livekit/agents";
+import { voice } from "@livekit/agents";
 import { ReadableStream } from "node:stream/web";
 
 /** Below this intensity no cue is sent (the avatar keeps its neutral baseline). */
@@ -40,25 +40,47 @@ export function stripCueTags(text: string): string {
 type Chunk = string | voice.TimedString;
 
 /**
- * Put a cue tag in front of a transcript stream.
+ * Put a cue tag in front of a transcript stream. The tag goes into the first chunk itself, keeping that chunk's timing
+ * (a TimedString keeps its `startTime` / `endTime`), because Anam reads TTS-aligned, timed transcripts; an untimed
+ * extra chunk was not visibly applied in the first live run.
  * @param input The transcription node's output.
  * @param tag From `cueTagFor`; `""` passes the stream through unchanged.
- * @returns The stream with the tag as its first chunk (a plain string, no timing: Anam applies it from the start).
+ * @param onSent Called once when the tag went out (logging).
+ * @returns The stream with the tag in front of its first chunk (a lone tag if the stream is empty).
  */
-export function withCueTag(input: ReadableStream<Chunk>, tag: string): ReadableStream<Chunk> {
+export function withCueTag(input: ReadableStream<Chunk>, tag: string, onSent?: () => void): ReadableStream<Chunk> {
   if (!tag) return input;
   let sent = false;
   const reader = input.getReader();
   return new ReadableStream<Chunk>({
     async pull(controller) {
-      if (!sent) {
-        sent = true;
-        controller.enqueue(tag);
+      const { done, value } = await reader.read();
+      if (done) {
+        if (!sent) {
+          sent = true;
+          controller.enqueue(tag);
+          onSent?.();
+        }
+        controller.close();
         return;
       }
-      const { done, value } = await reader.read();
-      if (done) controller.close();
-      else controller.enqueue(value);
+      if (sent) {
+        controller.enqueue(value);
+        return;
+      }
+      sent = true;
+      controller.enqueue(
+        typeof value === "string"
+          ? tag + value
+          : voice.createTimedString({
+              text: tag + value.text,
+              ...(value.startTime !== undefined ? { startTime: value.startTime } : {}),
+              ...(value.endTime !== undefined ? { endTime: value.endTime } : {}),
+              ...(value.confidence !== undefined ? { confidence: value.confidence } : {}),
+              ...(value.startTimeOffset !== undefined ? { startTimeOffset: value.startTimeOffset } : {}),
+            }),
+      );
+      onSent?.();
     },
     cancel(reason) {
       return reader.cancel(reason);

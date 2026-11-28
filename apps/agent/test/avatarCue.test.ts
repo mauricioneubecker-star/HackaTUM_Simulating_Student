@@ -1,6 +1,7 @@
 /** #93 CP2: cue tag helpers (src/avatar/cue.ts). */
 import { ReadableStream } from "node:stream/web";
 import { describe, expect, it } from "vitest";
+import { voice } from "@livekit/agents";
 import { EMOTION_LABELS } from "@vip/shared";
 import { CUE_MIN_INTENSITY, cueTagFor, stripCueTags, withCueTag } from "../src/avatar/cue.js";
 
@@ -24,12 +25,29 @@ describe("stripCueTags / withCueTag", () => {
     expect(stripCueTags("Well [laughter] maybe.")).toBe("Well maybe.");
     expect(stripCueTags("[sighs] I see.")).toBe("[sighs] I see.");
   });
-  it("puts the tag first and passes every chunk through; an empty tag returns the same stream", async () => {
+  it("puts the tag into the first chunk and passes every chunk through; an empty tag returns the same stream", async () => {
     const src = () => ReadableStream.from(["Now ", "and then."]);
-    let out = "";
-    for await (const c of withCueTag(src(), "[sad] ")) out += c as string;
-    expect(out).toBe("[sad] Now and then.");
+    const chunks: unknown[] = [];
+    let sent = 0;
+    for await (const c of withCueTag(src(), "[sad] ", () => sent++)) chunks.push(c);
+    expect(chunks).toEqual(["[sad] Now ", "and then."]);
+    expect(sent).toBe(1);
     const same = src();
     expect(withCueTag(same, "")).toBe(same);
+  });
+  it("keeps the timing of a TimedString first chunk (Anam reads timed, aligned transcripts)", async () => {
+    const first = voice.createTimedString({ text: "Thank ", startTime: 0.1, endTime: 0.4 });
+    const out: voice.TimedString[] = [];
+    for await (const c of withCueTag(ReadableStream.from([first, voice.createTimedString({ text: "you.", startTime: 0.4 })]), "[warm] ")) {
+      out.push(c as voice.TimedString);
+    }
+    expect(voice.isTimedString(out[0])).toBe(true);
+    expect(out[0]).toMatchObject({ text: "[warm] Thank ", startTime: 0.1, endTime: 0.4 });
+    expect(out[1]?.text).toBe("you.");
+  });
+  it("an empty transcript still carries a lone tag", async () => {
+    const out: unknown[] = [];
+    for await (const c of withCueTag(ReadableStream.from([] as string[]), "[sad] ")) out.push(c);
+    expect(out).toEqual(["[sad] "]);
   });
 });
