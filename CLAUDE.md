@@ -221,6 +221,10 @@ duplicated work, conflicting assumptions or stale claims at once. Keep summaries
 4. **Subagents** (Claude Code: Agent tool; Codex: parallel tasks; e.g. docs research, tests, implementation, cold
    review with only the diff): disjoint files or own worktree, full brief each; the owning session reviews, merges and
    answers for the commit. Not for few-line changes.
+   **Hard parts** (architecture, cross-cutting design, subtle multi-component bugs, critical plan reviews; D-CM66):
+   consult a Fable subagent (Claude Code: `model: fable`). It is a read-only consultant: it critiques plans, answers
+   design questions and checks a finished branch's design. It never implements, edits or commits. The owning session
+   relays implementers' design questions to it.
 
 ## 6. Milestones
 
