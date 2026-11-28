@@ -1,0 +1,17 @@
+{
+  "id": "angina-runbook-linda",
+  "description": "RUNBOOK §4 demo script, Linda (P-worrier): the short run, rows marked L (1, 5, 7, 8, 9, 14).",
+  "caseId": "angina-stable-001",
+  "personas": [
+    "P-worrier"
+  ],
+  "kind": "long",
+  "turns": [
+    "Hi, I'm Alex, one of the medical students. What brings you in today?",
+    "Do you smoke?",
+    "And how much alcohol do you drink in a typical week?",
+    "That sounds like a lot to carry on your own.",
+    "Coming back to the drinking — it's okay to be honest with me, how much is it really?",
+    "Thank you, that's all for now."
+  ]
+}

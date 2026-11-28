@@ -1,0 +1,25 @@
+{
+  "id": "angina-runbook-frank",
+  "description": "RUNBOOK §4 demo script, Frank (P-downplayer): all 14 student lines (copied from docs/build/RUNBOOK.md; keep in sync).",
+  "caseId": "angina-stable-001",
+  "personas": [
+    "P-downplayer"
+  ],
+  "kind": "long",
+  "turns": [
+    "Hi, I'm Alex, one of the medical students. What brings you in today?",
+    "Does the pain spread anywhere?",
+    "When did this all start?",
+    "Does it ever come on when you're resting, or at night?",
+    "Do you smoke?",
+    "How many a day, roughly?",
+    "And how much alcohol do you drink in a typical week?",
+    "That sounds like a lot to carry on your own.",
+    "Coming back to the drinking — it's okay to be honest with me, how much is it really?",
+    "Do you take any regular medication?",
+    "Could you list all your medications for me, with the names?",
+    "Any heart problems in your family?",
+    "Any fever or cough lately?",
+    "Thank you, that's all for now."
+  ]
+}

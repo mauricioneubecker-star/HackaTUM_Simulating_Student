@@ -44,6 +44,8 @@ export interface ReplayOptions {
   config?: EngineConfig;
   /** Session id (default `eval-<script id>-<persona>`). */
   sessionId?: string;
+  /** Checked before each student turn (not the opener); returning true ends the script early (#70 cost hard stop). */
+  shouldStop?: () => boolean;
 }
 
 /** In-memory TurnLogger. */
@@ -119,7 +121,7 @@ export async function replay(script: EvalScript, factory: PatientEngineFactory, 
   };
   await hear(await enc.open());
   for (const student of script.turns) {
-    if (enc.ended) break;
+    if (enc.ended || opts.shouldStop?.()) break;
     await hear(await enc.turn(student));
   }
   await enc.close();

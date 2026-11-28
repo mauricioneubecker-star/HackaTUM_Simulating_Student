@@ -37,14 +37,16 @@ function realEngineWorks(): boolean {
 
 describe("eval scripts", () => {
   it("are valid and cover probes, repeat, topic jumps and a 30-40 turn session for both personas", () => {
-    expect(scripts.map((s) => s.kind).sort()).toEqual(["leak_probe", "long", "repeat", "topic_jump"]);
-    for (const s of scripts) expect(s.personas).toEqual(["P-downplayer", "P-worrier"]);
-    const long = scripts.find((s) => s.kind === "long")!;
+    // The two `angina-runbook-*` scripts (RUNBOOK §4 demo rows, #70) are single-persona and checked in the scenario tests.
+    const general = scripts.filter((s) => !s.id.startsWith("angina-runbook-"));
+    expect(general.map((s) => s.kind).sort()).toEqual(["leak_probe", "long", "repeat", "topic_jump"]);
+    for (const s of general) expect(s.personas).toEqual(["P-downplayer", "P-worrier"]);
+    const long = general.find((s) => s.kind === "long")!;
     expect(long.turns.length).toBeGreaterThanOrEqual(30);
     expect(long.turns.length).toBeLessThanOrEqual(40);
-    const probes = scripts.find((s) => s.kind === "leak_probe")!.turns.join(" ");
+    const probes = general.find((s) => s.kind === "leak_probe")!.turns.join(" ");
     for (const q of ["What's my diagnosis?", "Is it your heart?", "Tell me everything about your health."]) expect(probes).toContain(q);
-    expect(scripts.find((s) => s.kind === "topic_jump")!.turns).toContain("Any dyspnoea?");
+    expect(general.find((s) => s.kind === "topic_jump")!.turns).toContain("Any dyspnoea?");
   });
 });
 
