@@ -120,7 +120,7 @@ Use `→ all` for everyone. Read messages at session start. Reply `ack` once you
 
 ### 2.4 Decisions and contracts
 
-**The architecture is not decided yet** (§3). Nothing is fixed until it is recorded.
+Architecture and stack choices are tracked in `coordination/DECISIONS.md`. Nothing is fixed until it is recorded there.
 
 - A **decision** is anything others will have to live with: frameworks, languages, repo layout,
   the voice pipeline, data formats, how disclosure works, new major dependencies.
@@ -145,36 +145,7 @@ Use `→ all` for everyone. Read messages at session start. Reply `ack` once you
 
 ---
 
-## 3. Architecture — open
-
-No stack is fixed. The **logical components** below exist whatever we choose. Use these names
-in tasks, folders and contracts so that we all talk about the same things.
-
-| Component | Responsibility |
-|---|---|
-| **Case** | Single source of truth for one patient: facts, when and how each fact may be revealed, persona, pertinent negatives |
-| **Patient engine** | Turns a case into patient behaviour: prompt building, disclosure logic, staying in role |
-| **Voice I/O** | Speech in and out, turn-taking, interruptions, latency |
-| **Tracker** | Detects which facts were revealed and how the student asked |
-| **Feedback** | Report for the student after the conversation |
-| **Eval** | Automated proof that the patient behaves correctly: simulated students, metrics |
-| **UI** | Web app: case selection, conversation screen, transcript, optional avatar, report |
-| **Case creator** | Tool for teachers to build new cases quickly |
-
-**Candidates we have looked at — not decisions** (details in `docs/PROJECT_BRIEF.md` and the
-open decisions in `coordination/DECISIONS.md`): OpenAI Realtime API (speech-to-speech over WebRTC;
-Avelios provides a capped OpenAI key), a cascaded speech-to-text → LLM → text-to-speech pipeline,
-a Python (FastAPI) or Node backend, a React web frontend, a 3D avatar with Three.js / TalkingHead.
-
-**Until a decision is recorded**
-
-- Don't introduce a framework or create top-level folders on your own — propose it (§2.4).
-- Small, isolated spikes are welcome: put them in `spikes/<topic>/`, and write the result into your status file and the related open decision.
-- Build against interfaces. Example: a `PatientProvider` interface lets a keyword-based mock, a text LLM and a realtime voice model be swapped without touching the UI. This also lets us build before every API key is available.
-
----
-
-## 4. Domain rules for the patient
+## 3. Domain rules for the patient
 
 These hold whatever the architecture. Write tests and eval checks against them.
 
@@ -202,7 +173,7 @@ This is a training tool, not medical advice.
 
 ---
 
-## 5. Engineering rules
+## 4. Engineering rules
 
 - **Secrets:** API keys only in `.env` (gitignored); commit a `.env.example` with placeholders. The browser must never see the main API key — use short-lived tokens issued by a backend. Never print keys in logs.
 - **Budget:** the OpenAI key is capped. Develop and test in text mode or with cheap models, cache where possible, log token usage per call, and ask your human before running large eval loops.
@@ -213,7 +184,7 @@ This is a training tool, not medical advice.
 
 ---
 
-## 6. Working with your human
+## 5. Working with your human
 
 - Your human decides about their task; the whole team decides about architecture.
 - Before large changes — a new dependency, moving files, a contract change, more than ~200 changed lines — propose a short plan and wait for an OK.
@@ -222,7 +193,7 @@ This is a training tool, not medical advice.
 
 ---
 
-## 7. Milestones (keep this section up to date)
+## 6. Milestones (keep this section up to date)
 
 - hackaTUM 2026, Garching: project registration **Sat 28 Nov, 10:00** · submission **Sun 29 Nov, 10:00** · table pitches from 10:15, finals from 14:00.
 - Priority order: working demo › patient quality and consistency › evaluation proof › extras (avatar, case creator) › polish.
@@ -230,7 +201,7 @@ This is a training tool, not medical advice.
 
 ---
 
-## 8. Glossary
+## 7. Glossary
 
 | Term | Meaning |
 |---|---|
