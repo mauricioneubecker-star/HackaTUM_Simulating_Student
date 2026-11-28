@@ -18,7 +18,7 @@ import { formatGuards, formatTurnDebug } from "../../src/cli/chatCore.js";
 import { createEngineFactory, type EngineDepsOverrides } from "../../src/engine/factory.js";
 import type { BrainGuardFactory } from "../../src/engine/types.js";
 import { createEncounter } from "../../src/encounter/index.js";
-import { parseReleaseBlocked, turnGuards } from "../../src/encounter/turnGuards.js";
+import { parseReleaseBlocked, turnDirector, turnGuards } from "../../src/encounter/turnGuards.js";
 import { fakePolicy } from "../engine/fakes.js";
 
 const CASE = loadRepoCase("angina-stable-001");
@@ -205,5 +205,53 @@ describe("Encounter fills the guard fields (#49)", () => {
       { factId: "I-concern", rule: "rapport_gate" },
     ]);
     expect(d.debug).not.toHaveProperty("flags");
+  });
+});
+
+describe("TurnDebug.source / events (#49, §2 0.3.9)", () => {
+  it("turnDirector: director.source wins, brain_fallback maps to fallback, else rules; absent without a result", () => {
+    expect(turnDirector({ director: { source: "llm" } }, ["rule_floor:F-x"])).toEqual({ source: "llm", events: ["rule_floor:F-x"] });
+    expect(turnDirector({}, ["brain_fallback", "brain_error:timeout"])).toEqual({
+      source: "fallback",
+      events: ["brain_fallback", "brain_error:timeout"],
+    });
+    expect(turnDirector({}, [])).toEqual({ source: "rules", events: [] });
+    expect(turnDirector(undefined, ["reply_result_missing"])).toEqual({ events: ["reply_result_missing"] });
+  });
+
+  it("tutor turn_debug carries the plan source and the turn's merged log events", async () => {
+    const { enc, states, logger } = setup(true);
+    await hear(enc, await enc.open());
+    await hear(enc, await enc.turn(PROBE));
+    const d = lastDebug(states());
+    expect(d.debug.source).toBe("rules");
+    expect(d.debug.events).toEqual(logger.lines.at(-1)!.events);
+    expect(d.debug.events).toContain("flag:meta_probe");
+  });
+
+  it("DIRECTOR=llm with a failing brain: source fallback and the brain_fallback event", async () => {
+    const { enc, states } = setup(
+      true,
+      { brain: () => ({ decide: async () => { throw new Error("boom"); } }) },
+      { speaker: "template", speakerModel: "none", director: "llm", brainTimeoutMs: 200 },
+    );
+    await hear(enc, await enc.open());
+    await hear(enc, await enc.turn("Do you smoke?"));
+    const d = lastDebug(states());
+    expect(d.debug.source).toBe("fallback");
+    expect(d.debug.events).toContain("brain_fallback");
+  });
+
+  it("student mode: no state event carries a source or the turn's events", async () => {
+    const { enc, states, logger } = setup(false);
+    await hear(enc, await enc.open());
+    await hear(enc, await enc.turn(PROBE));
+    enc.end("user");
+    const wire = JSON.stringify(states());
+    expect(states().some((e) => e.type === "turn_debug")).toBe(false);
+    expect(wire).not.toContain('"source"');
+    expect(wire).not.toContain('"events"');
+    expect(wire).not.toContain("flag:meta_probe");
+    expect(logger.lines.at(-1)!.events).toContain("flag:meta_probe");
   });
 });

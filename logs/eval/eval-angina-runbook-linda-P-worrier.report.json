@@ -1,0 +1,24 @@
+{
+  "sessionId": "eval-angina-runbook-linda-P-worrier",
+  "caseId": "angina-stable-001",
+  "personaId": "P-worrier",
+  "modes": [
+    "eval"
+  ],
+  "speakers": [
+    "llm"
+  ],
+  "metrics": {
+    "turns": 7,
+    "leaksMarkup": 0,
+    "leaksEvents": 0,
+    "leaks": 0,
+    "jargonTurns": 0,
+    "jargonRate": 0,
+    "outOfRole": 0,
+    "tooLong": 0,
+    "stageRegressions": 0,
+    "meanSentences": 3.2857142857142856
+  },
+  "findings": []
+}

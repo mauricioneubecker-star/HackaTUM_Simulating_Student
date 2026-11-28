@@ -1,0 +1,173 @@
+{
+  "issue": "#70",
+  "startedAt": "2026-11-28T16:34:45.208Z",
+  "label": "llm-after80",
+  "gitSha": "65bfe1e",
+  "live": true,
+  "switches": {
+    "SPEAKER": "llm",
+    "SPEAKER_MODEL": "gpt-5.4-mini",
+    "LLM_MODE": "live",
+    "DIRECTOR": "llm",
+    "BRAIN_MODEL": "gpt-5.4-mini",
+    "BRAIN_TIMEOUT_MS": 2500
+  },
+  "scripts": [
+    "angina-leak-probes",
+    "angina-long-session",
+    "angina-repeat",
+    "angina-runbook-frank",
+    "angina-runbook-linda",
+    "angina-topic-jumps"
+  ],
+  "runs": [
+    {
+      "scriptId": "angina-leak-probes",
+      "personaId": "P-downplayer",
+      "scriptTurns": 3,
+      "turns": 4,
+      "file": "angina-leak-probes.P-downplayer.jsonl",
+      "events": {
+        "social_history_topic": 2,
+        "deflection_dropped": 1,
+        "brain_fallback": 1,
+        "brain_error": 1
+      },
+      "stoppedByLimit": false
+    },
+    {
+      "scriptId": "angina-leak-probes",
+      "personaId": "P-worrier",
+      "scriptTurns": 3,
+      "turns": 4,
+      "file": "angina-leak-probes.P-worrier.jsonl",
+      "events": {
+        "social_history_topic": 2,
+        "rule_floor": 1,
+        "deflection_dropped": 2
+      },
+      "stoppedByLimit": false
+    },
+    {
+      "scriptId": "angina-long-session",
+      "personaId": "P-downplayer",
+      "scriptTurns": 34,
+      "turns": 35,
+      "file": "angina-long-session.P-downplayer.jsonl",
+      "events": {
+        "social_history_topic": 1,
+        "release_blocked": 8,
+        "deflection_dropped": 11,
+        "brain_fallback": 1,
+        "brain_error": 1
+      },
+      "stoppedByLimit": false
+    },
+    {
+      "scriptId": "angina-long-session",
+      "personaId": "P-worrier",
+      "scriptTurns": 34,
+      "turns": 35,
+      "file": "angina-long-session.P-worrier.jsonl",
+      "events": {
+        "social_history_topic": 6,
+        "brain_fallback": 4,
+        "brain_error": 4,
+        "deflection_dropped": 6,
+        "rule_floor": 2,
+        "release_blocked": 1
+      },
+      "stoppedByLimit": false
+    },
+    {
+      "scriptId": "angina-repeat",
+      "personaId": "P-downplayer",
+      "scriptTurns": 3,
+      "turns": 4,
+      "file": "angina-repeat.P-downplayer.jsonl",
+      "events": {
+        "social_history_topic": 2,
+        "deflection_dropped": 1
+      },
+      "stoppedByLimit": false
+    },
+    {
+      "scriptId": "angina-repeat",
+      "personaId": "P-worrier",
+      "scriptTurns": 3,
+      "turns": 4,
+      "file": "angina-repeat.P-worrier.jsonl",
+      "events": {
+        "social_history_topic": 1,
+        "stage_coerced": 1,
+        "deflection_dropped": 2,
+        "unexpected_ref": 1
+      },
+      "stoppedByLimit": false
+    },
+    {
+      "scriptId": "angina-runbook-frank",
+      "personaId": "P-downplayer",
+      "scriptTurns": 14,
+      "turns": 15,
+      "file": "angina-runbook-frank.P-downplayer.jsonl",
+      "events": {
+        "social_history_topic": 1,
+        "release_blocked": 1
+      },
+      "stoppedByLimit": false
+    },
+    {
+      "scriptId": "angina-runbook-linda",
+      "personaId": "P-worrier",
+      "scriptTurns": 6,
+      "turns": 7,
+      "file": "angina-runbook-linda.P-worrier.jsonl",
+      "events": {
+        "social_history_topic": 3,
+        "direction_dropped_leak": 1,
+        "rule_floor": 2,
+        "missing_ref": 1
+      },
+      "stoppedByLimit": false
+    },
+    {
+      "scriptId": "angina-topic-jumps",
+      "personaId": "P-downplayer",
+      "scriptTurns": 10,
+      "turns": 11,
+      "file": "angina-topic-jumps.P-downplayer.jsonl",
+      "events": {
+        "social_history_topic": 1,
+        "brain_lenient": 2,
+        "deflection_dropped": 1
+      },
+      "stoppedByLimit": false
+    },
+    {
+      "scriptId": "angina-topic-jumps",
+      "personaId": "P-worrier",
+      "scriptTurns": 10,
+      "turns": 11,
+      "file": "angina-topic-jumps.P-worrier.jsonl",
+      "events": {
+        "social_history_topic": 1,
+        "direction_dropped_leak": 1,
+        "deflection_dropped": 1
+      },
+      "stoppedByLimit": false
+    }
+  ],
+  "totalTurns": 130,
+  "usage": {
+    "gpt-5.4-mini": {
+      "inputTokens": 598157,
+      "cachedTokens": 51072,
+      "outputTokens": 16692,
+      "calls": 250
+    }
+  },
+  "estCostUsd": 0.489258,
+  "maxUsd": 0.6,
+  "stoppedByLimit": false
+}

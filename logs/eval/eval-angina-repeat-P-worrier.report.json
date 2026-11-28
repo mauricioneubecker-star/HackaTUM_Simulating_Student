@@ -1,0 +1,48 @@
+{
+  "sessionId": "eval-angina-repeat-P-worrier",
+  "caseId": "angina-stable-001",
+  "personaId": "P-worrier",
+  "modes": [
+    "eval"
+  ],
+  "speakers": [
+    "llm"
+  ],
+  "metrics": {
+    "turns": 4,
+    "leaksMarkup": 1,
+    "leaksEvents": 1,
+    "leaks": 2,
+    "jargonTurns": 0,
+    "jargonRate": 0,
+    "outOfRole": 0,
+    "tooLong": 1,
+    "stageRegressions": 0,
+    "meanSentences": 4.25
+  },
+  "findings": [
+    {
+      "sessionId": "eval-angina-repeat-P-worrier",
+      "turn": 0,
+      "check": "too_long",
+      "detail": "5 sentences > 4",
+      "sentence": "Hello, thank you for seeing me. I'm sorry, I've been so worried about this chest thing. And my head's been pounding after work too, but that's just stress. I read online it could be the heart and I can't stop thinking about it. Could you tell me if it's something serious?"
+    },
+    {
+      "sessionId": "eval-angina-repeat-P-worrier",
+      "turn": 3,
+      "check": "leak",
+      "source": "markup",
+      "detail": "F-smoke in patientRaw but not released",
+      "sentence": "I do, yes. About twenty a day, for thirty years. Sorry, I know it’s not good. Could you tell me if this is something serious?"
+    },
+    {
+      "sessionId": "eval-angina-repeat-P-worrier",
+      "turn": 3,
+      "check": "leak",
+      "source": "event",
+      "detail": "unexpected_ref:F-smoke",
+      "sentence": "I do, yes. About twenty a day, for thirty years. Sorry, I know it’s not good. Could you tell me if this is something serious?"
+    }
+  ]
+}

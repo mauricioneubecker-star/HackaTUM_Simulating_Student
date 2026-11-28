@@ -76,7 +76,7 @@ describe("T-CM38 (#67): case file panel", () => {
     expect(hits("dist/assets/index-abc123.js")).toEqual(["word truth"]);
   });
 
-  it("a student-mode injection of case_debug is dropped", () => {
+  it("a student-mode injection of case_debug and of turn_debug with the #49 source / events / guard fields is dropped", () => {
     expect(checkStudentInjection()).toBe(false);
   });
 });
