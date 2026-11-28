@@ -21,6 +21,7 @@
     "latency:r1": "tsx scripts/latency-r1.ts",
     "latency:brain": "tsx scripts/latency-probe/brain.ts",
     "usage": "tsx scripts/usage.ts",
+    "repetition": "tsx scripts/repetition.ts",
     "test:watch": "vitest",
     "test:live": "VIP_LIVE=1 vitest run",
     "check": "npm run typecheck && npm test && npm run leakcheck -w @vip/web"
