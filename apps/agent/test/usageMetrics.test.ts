@@ -38,6 +38,19 @@ describe("metricsToUsage (#72)", () => {
     expect(metricsToUsage(m({ type: "stt_metrics", audioDurationMs: 0 }), models)).toBeUndefined();
     expect(metricsToUsage(m({ type: "tts_metrics", charactersCount: 5, audioDurationMs: 5 }), { ...models, tts: "eleven_x" })).toBeUndefined();
   });
+  it("#75: ElevenLabs TTS is recorded by characters with a list-price usd estimate", () => {
+    const e = metricsToUsage(
+      m({ type: "tts_metrics", charactersCount: 250, audioDurationMs: 9000, metadata: { modelProvider: "ElevenLabs", modelName: "eleven_flash_v2_5" } }),
+      models,
+    );
+    expect(e).toEqual({ kind: "tts", model: "eleven_flash_v2_5", usd: 0.01, note: "elevenlabs: 250 characters x $0.04/1k (list-price estimate)" });
+    // Configured model as fallback when the metrics carry no model name.
+    expect(metricsToUsage(m({ type: "tts_metrics", charactersCount: 1000, audioDurationMs: 1 }), { ...models, tts: "eleven_multilingual_v2" })).toMatchObject({
+      model: "eleven_multilingual_v2",
+      usd: 0.08,
+    });
+    expect(metricsToUsage(m({ type: "tts_metrics", charactersCount: 0, audioDurationMs: 5, metadata: { modelName: "eleven_flash_v2_5" } }), models)).toBeUndefined();
+  });
   it("the handler records through the recorder", () => {
     const seen: unknown[] = [];
     usageMetricsHandler({ record: (e) => void seen.push(e), flush: async () => {} }, models)(m({ type: "stt_metrics", audioDurationMs: 60000 }));

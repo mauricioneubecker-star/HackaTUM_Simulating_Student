@@ -37,6 +37,7 @@
 | `LLM_MODE` | `replay` (free phrase bank; tests pin it), `fake` | `live` (default, D-CM46; paid, needs `OPENAI_API_KEY`) |
 | `DIRECTOR` | `rules` (free; tests pin it) | `llm` (default, D-CM46; `BRAIN_MODEL` defaults to `gpt-5.4-mini`) |
 | Voice session (STT/TTS) | none | any session with real audio |
+| `TTS_PROVIDER` | — | `openai` (default) · `elevenlabs` (#75; needs `ELEVEN_API_KEY`, billed by ElevenLabs outside the OpenAI budget; optional `ELEVEN_MODEL`, `ELEVEN_VOICE_ID`) |
 
   Real engine: `ENGINE=real SPEAKER=llm npm run demo` (`real` is the default; make sure `.env` does not set `ENGINE=fake`).
   Free text-only variant: `ENGINE=real SPEAKER=llm LLM_MODE=replay DIRECTOR=rules` (replay phrase bank, no key).

@@ -288,6 +288,7 @@ function setup(o: { ignoreAbort?: boolean; pendingCommitWaitMs?: number; engine?
   const adapter: TtsAdapter = o.adapter?.(fakeTts) ?? { forReply: () => fakeTts as unknown as lkTts.TTS };
   const logs: string[] = [];
   const ttsErrors: TtsErrorEvent[] = [];
+  const ttsMetrics: unknown[] = [];
   const agent = new PatientAgent({
     encounter: enc,
     profile: wrapped.engine.profile,
@@ -295,11 +296,12 @@ function setup(o: { ignoreAbort?: boolean; pendingCommitWaitMs?: number; engine?
     perSentenceTts: o.perSentenceTts ?? false,
     log: (l) => logs.push(l),
     onTtsError: (e) => ttsErrors.push(e),
+    onTtsMetrics: (m) => ttsMetrics.push(m),
     publish: (e) => published.push(e),
     now: () => clock.t,
   });
   Object.defineProperty(agent, "session", { value: { connOptions: { ttsConnOptions: {} }, tts: sessionTts } });
-  return { agent, enc, logger, clock, logs, ttsErrors, fakeTts, sessionTts, states, published, ...wrapped };
+  return { agent, enc, logger, clock, logs, ttsErrors, ttsMetrics, fakeTts, sessionTts, states, published, ...wrapped };
 }
 
 /** One chat message for a context. */
@@ -725,6 +727,40 @@ describe("PatientAgent: aborts are not errors (#3, live voice test)", () => {
     const real = { type: "tts_error", timestamp: 0, label: "fake", error: new Error("429 quota"), recoverable: false };
     h.fakeTts.emit("error", real);
     expect(h.ttsErrors).toEqual([real]);
+  });
+
+  it("#72/#75: a per-reply TTS's metrics reach onTtsMetrics (usage log) once per instance; the session TTS's do not", async () => {
+    const h = setup();
+    const text = await readAll(await h.agent.llmNode(chat()));
+    for (let i = 0; i < 2; i++) {
+      const audio = await h.agent.ttsNode(textStream(text));
+      for await (const _ of audio!) {
+        /* drain */
+      }
+    }
+    const m = { type: "tts_metrics", charactersCount: 42, audioDurationMs: 900, metadata: { modelName: "eleven_flash_v2_5" } };
+    h.fakeTts.emit("metrics_collected", m);
+    h.sessionTts.emit("metrics_collected", m);
+    expect(h.ttsMetrics).toEqual([m]);
+  });
+
+  it("#75: the adapter gets the reply's tts settings and emotion (provider-neutral input for ElevenLabs)", async () => {
+    const seen: unknown[] = [];
+    const h = setup({
+      adapter: (fake) => ({
+        forReply: (reply) => {
+          seen.push(reply);
+          return fake as lkTts.TTS;
+        },
+      }),
+    });
+    const text = await readAll(await h.agent.llmNode(chat()));
+    const audio = await h.agent.ttsNode(textStream(text));
+    for await (const _ of audio!) {
+      /* drain */
+    }
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({ tts: { voice: expect.any(String), speed: expect.any(Number) }, emotion: { label: expect.any(String), intensity: expect.any(Number) } });
   });
 
   it("#3: preemptive generation on the real engine: overlapping, aborted and interrupted replies never hit EngineBusyError", async () => {

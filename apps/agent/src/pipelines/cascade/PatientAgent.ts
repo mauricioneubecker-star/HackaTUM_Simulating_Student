@@ -27,7 +27,7 @@
  * `metrics.stoppedSpeakingAt` (spoken) or the `llmNode` call time (typed); `ttsFirstAudio` is measured in `ttsNode`.
  */
 import { tts as lkTts, toStream, voice } from "@livekit/agents";
-import type { llm } from "@livekit/agents";
+import type { llm, metrics } from "@livekit/agents";
 import { ReadableStream } from "node:stream/web";
 import type { AudioFrame } from "@livekit/rtc-node";
 import type { Encounter, EncounterReply, PersonaProfile, VipStateEvent } from "@vip/shared";
@@ -54,6 +54,12 @@ export interface PatientAgentOptions {
    * session TTS's events to the session). Default: log only.
    */
   onTtsError?: (error: TtsErrorEvent) => void;
+  /**
+   * Called for `metrics_collected` events of per-reply TTS instances that are not the session TTS (#72, #75): LiveKit
+   * forwards only the session TTS's metrics to the session, so without this the replies' TTS characters never reach
+   * the usage log. Default: none.
+   */
+  onTtsMetrics?: (m: metrics.TTSMetrics) => void;
   /** Sends one `vip.state` event (used for a recoverable `error` when an engine call fails). Default: none. */
   publish?: (e: VipStateEvent) => void;
   /** Wall clock in epoch ms (default Date.now; injectable for tests). */
@@ -295,13 +301,13 @@ export class PatientAgent extends voice.Agent {
         }
       })();
       const audio = segmentAudio(reply.segments, (seg, signal) => {
-        const t = forSegment.call(this.opts.tts, { tts: reply.tts }, seg.instructions ?? reply.tts.instructions, voiceProfile);
+        const t = forSegment.call(this.opts.tts, { tts: reply.tts, emotion: reply.emotion }, seg.instructions ?? reply.tts.instructions, voiceProfile);
         this.watchTts(t);
         return t.synthesize(seg.text, connOptions, signal);
       });
       source = { frames: audio.frames, close: () => audio.close(), failure: () => undefined, dropInput: () => reader.cancel("tts node cleanup").catch(() => {}) };
     } else {
-      const adapter = this.opts.tts.forReply({ tts: reply.tts }, voiceProfile);
+      const adapter = this.opts.tts.forReply({ tts: reply.tts, emotion: reply.emotion }, voiceProfile);
       this.watchTts(adapter);
       const stream = adapter.stream({ connOptions });
       stream.updateInputStream(input);
@@ -421,8 +427,8 @@ export class PatientAgent extends voice.Agent {
   }
 
   /**
-   * Subscribe once to a per-reply TTS instance's `error` events. The session TTS is skipped: LiveKit already
-   * forwards its events to the session (`error`, `metrics_collected`).
+   * Subscribe once to a per-reply TTS instance's `error` and `metrics_collected` events. The session TTS is skipped:
+   * LiveKit already forwards its events to the session (`error`, `metrics_collected`).
    * @param t TTS instance from the adapter.
    * @returns Nothing.
    */
@@ -434,6 +440,7 @@ export class PatientAgent extends voice.Agent {
       this.log(`tts error (recoverable=${e.recoverable}): ${e.error?.message ?? String(e.error)}`);
       this.opts.onTtsError?.(e);
     });
+    t.on("metrics_collected", (m) => this.opts.onTtsMetrics?.(m));
   }
 
   /**

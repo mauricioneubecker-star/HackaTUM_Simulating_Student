@@ -5,9 +5,11 @@
  *
  * Approximations (marked in `note`): the OpenAI plugin 1.11.0 reports no TTS tokens, only `charactersCount` and
  * `audioDurationMs`; text tokens are then ~4 chars/token and audio output tokens ~1250/min (`@vip/shared` pricing.ts).
+ * ElevenLabs TTS (#75) bills per character: its lines carry `usd` from `TTS_CHAR_PRICES` (list-price estimate) and
+ * the character count in `note`.
  */
 import type { metrics } from "@livekit/agents";
-import { minutesFromMs, PRICES, tokensFromChars, ttsAudioTokensFromMs, type UsageEntry, type UsageRecorder } from "@vip/shared";
+import { minutesFromMs, PRICES, tokensFromChars, TTS_CHAR_PRICES, ttsAudioTokensFromMs, type UsageEntry, type UsageRecorder } from "@vip/shared";
 
 /** Configured model names, used when the metrics carry no `metadata.modelName`. */
 export interface VoiceModels {
@@ -21,7 +23,7 @@ export interface VoiceModels {
  * @param m LiveKit metrics payload.
  * @param models Fallback model names.
  * @returns The entry, or undefined for non-billable metrics (VAD, EOU, placeholder LLM...), empty ones, and models
- *   without a price in `PRICES` (e.g. another TTS provider).
+ *   without a price in `PRICES` or `TTS_CHAR_PRICES`.
  */
 export function metricsToUsage(m: metrics.AgentMetrics, models: VoiceModels): UsageEntry | undefined {
   const pick = (name: string | undefined, fallback: string): string => (name && PRICES[name] ? name : fallback);
@@ -32,6 +34,17 @@ export function metricsToUsage(m: metrics.AgentMetrics, models: VoiceModels): Us
       return { kind: "stt", model, audioMinutes: minutesFromMs(m.audioDurationMs) };
     }
     case "tts_metrics": {
+      const charModel = [m.metadata?.modelName, models.tts].find((n): n is string => !!n && Object.hasOwn(TTS_CHAR_PRICES, n));
+      if (charModel) {
+        if (m.charactersCount <= 0) return undefined;
+        const perK = TTS_CHAR_PRICES[charModel] ?? 0;
+        return {
+          kind: "tts",
+          model: charModel,
+          usd: (m.charactersCount / 1000) * perK,
+          note: `elevenlabs: ${m.charactersCount} characters x $${perK}/1k (list-price estimate)`,
+        };
+      }
       const model = pick(m.metadata?.modelName, models.tts);
       if (!PRICES[model]) return undefined;
       const reported = (m.inputTokens ?? 0) > 0 || (m.outputTokens ?? 0) > 0;

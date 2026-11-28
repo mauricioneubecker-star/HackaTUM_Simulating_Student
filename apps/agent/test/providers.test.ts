@@ -68,11 +68,11 @@ describe("createVoiceProviders", () => {
     expect(createVoiceProviders(env).stt()).toBeDefined();
   });
 
-  it("keeps openai.TTS / openai.STT inside src/providers/", () => {
+  it("keeps openai.TTS / openai.STT and the ElevenLabs plugin inside src/providers/ (D-CM13)", () => {
     const src = fileURLToPath(new URL("../src", import.meta.url));
     const offenders = walk(src)
       .filter((f) => !f.includes(`${join(src, "providers")}/`))
-      .filter((f) => /agents-plugin-openai|openai\.(TTS|STT)\b/.test(readFileSync(f, "utf8")));
+      .filter((f) => /agents-plugin-(openai|elevenlabs)|openai\.(TTS|STT)\b/.test(readFileSync(f, "utf8")));
     expect(offenders).toEqual([]);
   });
 });

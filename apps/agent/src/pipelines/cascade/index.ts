@@ -76,6 +76,10 @@ export const cascadePipeline: VoicePipelineImpl = {
       tts: providers.tts,
       perSentenceTts: env.TTS_PER_SENTENCE?.trim() === "1", // #75 step 4, off until the listen check
       publish: ctx.publish,
+      // Per-reply TTS spend (#72): their metrics do not reach the session's MetricsCollected.
+      onTtsMetrics: (m) => {
+        if (ctx.voiceModels) usageMetricsHandler(ctx.usage, ctx.voiceModels)(m);
+      },
       onTtsError: (e) => ctx.publish({ type: "error", message: "The patient's voice had a problem.", recoverable: e.recoverable }),
     });
     const v = profile.voice;

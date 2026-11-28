@@ -247,9 +247,10 @@ agent, server and CLI load the env with `dotenv.config({ path: join(findRepoRoot
 | `ENDPOINT_FLOOR_MS` | agent | `500` (endpointing floor in ms; decimal integer 500–5000; invalid values warn and use 500) |
 | `INTERRUPTION_MIN_WORDS` | agent (#58) | `2` (words the student must say before the patient stops talking; integer 0–5; `0` = any speech interrupts; keeps a lone noise word or "mhm" from cutting the patient off) |
 | `TTS_PER_SENTENCE` | agent (#75) | `0` (`1` = cascade synthesizes every sentence with its own request and tag-aware instructions from `PatientReply.segments`, prefetched, frames in order; off until a live listen check confirms it) |
-| `STT_PROVIDER` · `TTS_PROVIDER` | agent (`createVoiceProviders`, §9) | `openai` · `openai` (Stage 2: `elevenlabs`, T-CM9) |
-| `STT_MODEL` · `TTS_MODEL` | agent | `gpt-4o-transcribe` · `gpt-4o-mini-tts` (model of the selected provider) |
-| `ELEVEN_API_KEY` | agent, only with `TTS_PROVIDER=elevenlabs` (Stage 2) | — (name read by the LiveKit plugin) |
+| `STT_PROVIDER` · `TTS_PROVIDER` | agent (`createVoiceProviders`, §9) | `openai` · `openai` (`elevenlabs` since #75 / D-CM43; OpenAI stays default and fallback) |
+| `STT_MODEL` · `TTS_MODEL` | agent | `gpt-4o-transcribe` · `gpt-4o-mini-tts` (OpenAI models; ElevenLabs reads `ELEVEN_MODEL`) |
+| `ELEVEN_API_KEY` | agent, only with `TTS_PROVIDER=elevenlabs` | — (required then: missing → clear error when the session's providers are built) |
+| `ELEVEN_MODEL` · `ELEVEN_VOICE_ID` | agent, only with `TTS_PROVIDER=elevenlabs` | `eleven_flash_v2_5` · unset (= per-persona map `ELEVEN_VOICES` in `providers/elevenlabs.ts`; set = one voice id for every persona) |
 | `CASES_DIR` · `VIP_LOG_DIR` | engine, server, agent | `cases` · `logs` (relative = to the repo root) |
 | `PORT` · `WEB_ORIGIN` | server | `8787` · `http://localhost:5173` |
 | `ALLOW_DEBUG` | server, agent (via `loadEngineConfig` → `createEncounter({allowDebug})`) | `false` (unset); `true` for development / the tutor moment. When false: server forces `debug=false` (text sessions + `DispatchMetadata`), agent ignores `set_debug`. Not a security boundary (§8) |
@@ -378,6 +379,13 @@ engine side neutral):
   incl. `eleven_flash_v2_5`, `eleven_turbo_v2_5`, `eleven_v4_turbo`, word alignment (`syncAlignment`), key from
   `ELEVEN_API_KEY`. Not installed in Stage 1. Open risks for T-CM9: inline-tag passthrough (research 11) and
   v3/v4 models going through the text-to-dialogue API (latency).
+- **Built (#75, D-CM43), deviations from the plan above (kept):** `providers/elevenlabs.ts`, plugin 1.11.0 installed.
+  It reads `EncounterReply.emotion` (label + intensity; the transport never gets `plan`), passed by `ttsNode` as
+  `TtsReplyInput.emotion` → `stability` / `style` (`voiceSettingsFor`); `reply.tts.speed` → `speed` (clamped 0.7–1.2).
+  Voices: `ELEVEN_VOICE_ID` > map keyed by the case's OpenAI voice name (`ELEVEN_VOICES`, no case-schema change) > a raw
+  ElevenLabs id. One cached instance per (voice, settings) instead of `updateOptions` (which drops the warm WebSocket).
+  Per-reply TTS metrics now reach the usage log via `PatientAgentOptions.onTtsMetrics` (ElevenLabs: characters,
+  list-price `usd`, `TTS_CHAR_PRICES`). Inline tags: not yet.
 - STT: the same pattern (`SttFactory`); ElevenLabs Scribe or Deepgram later, behind the LiveKit STT plugin.
 - **Latency is not paid for the split:** content (engine) and voice (TTS) run in the **same agent process**; the seam
   is a function call plus a stream, no network hop or queue. Every stage streams into the next: Speaker tokens →

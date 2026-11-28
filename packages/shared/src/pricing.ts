@@ -33,6 +33,21 @@ export const PRICES: Readonly<Record<string, Price>> = {
   "gpt-realtime": { input: 4, cachedInput: 0.4, audioInput: 32, output: 16, audioOutput: 64 },
 };
 
+/**
+ * Character-billed TTS (ElevenLabs, #75 / D-CM43): USD per 1,000 characters. Estimate from the list prices at
+ * https://elevenlabs.io/pricing/api read 2026-11-28 (Flash / Turbo $0.04, Multilingual v2 / v3 $0.08 per 1K characters,
+ * "the same on every plan"); a subscription's included credits make the real cost lower. Usage lines for these models
+ * carry `usd` (and the character count in `note`), so `priceUsage` never needs a `PRICES` entry for them.
+ */
+export const TTS_CHAR_PRICES: Readonly<Record<string, number>> = {
+  eleven_flash_v2_5: 0.04,
+  eleven_flash_v2: 0.04,
+  eleven_turbo_v2_5: 0.04,
+  eleven_turbo_v2: 0.04,
+  eleven_multilingual_v2: 0.08,
+  eleven_v3: 0.08,
+};
+
 /** Models that never cost anything (template / replay / fakes). */
 export const FREE_MODELS: ReadonlySet<string> = new Set(["template", "replay", "none", "fake", ""]);
 

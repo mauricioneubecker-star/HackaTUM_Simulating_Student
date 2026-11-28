@@ -1,5 +1,15 @@
 import type { stt, tts } from "@livekit/agents";
-import type { PatientReply, VoiceProfile } from "@vip/shared";
+import type { EmotionLabel, PatientReply, Unit, VoiceProfile } from "@vip/shared";
+
+/**
+ * What an adapter gets of a reply: `tts` (OpenAI's view, `voice` is the persona's `ttsVoiceId`) and, optionally, the
+ * provider-neutral emotion of the reply (`EncounterReply.emotion`, D-CM13; ElevenLabs maps it to voice settings).
+ * `emotion` is absent for the session-start TTS.
+ */
+export interface TtsReplyInput {
+  tts: PatientReply["tts"];
+  emotion?: { label: EmotionLabel; intensity: Unit };
+}
 
 /**
  * Per-reply TTS factory (D-CM13). The agent's `ttsNode` asks for one TTS per reply so that
@@ -14,11 +24,11 @@ import type { PatientReply, VoiceProfile } from "@vip/shared";
 export interface TtsAdapter {
   /**
    * Return the TTS instance for one reply. Instances are cached by voice, instructions and speed.
-   * @param reply The reply whose `tts` settings are applied.
+   * @param reply The reply whose `tts` settings (and, for providers that use it, `emotion`) are applied.
    * @param voice The persona's voice profile.
    * @returns A LiveKit TTS ready for `session.tts` / `ttsNode`.
    */
-  forReply(reply: { tts: PatientReply["tts"] }, voice: VoiceProfile): tts.TTS;
+  forReply(reply: TtsReplyInput, voice: VoiceProfile): tts.TTS;
 
   /**
    * Optional (#75 step 4): per-sentence synthesis. Return a TTS instance for ONE sentence with its own `instructions`
@@ -31,7 +41,7 @@ export interface TtsAdapter {
    * @param voice The persona's voice profile.
    * @returns A LiveKit TTS whose `synthesize(text)` is called per sentence.
    */
-  forSegment?(reply: { tts: PatientReply["tts"] }, instructions: string, voice: VoiceProfile): tts.TTS;
+  forSegment?(reply: TtsReplyInput, instructions: string, voice: VoiceProfile): tts.TTS;
 }
 
 /** Builds a fresh LiveKit STT instance (one per session). */
