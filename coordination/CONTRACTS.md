@@ -21,7 +21,7 @@ Build plan using these contracts: [`docs/build/README.md`](../docs/build/README.
 
 ## §1 Case schema
 
-- **Version:** 0.2.3 · **Status:** DRAFT · **Owner:** CM (clemens)
+- **Version:** 0.2.4 · **Status:** DRAFT · **Owner:** CM (clemens)
 - **Types (normative):** [`packages/shared/src/case.ts`](../packages/shared/src/case.ts) · **Test cases:** [`cases/*.case.json`](../cases/) (3 cases × 2 personas, unreviewed) · **Example:** [`docs/vip-design/examples/angina-001.case.json`](../docs/vip-design/examples/angina-001.case.json)
 - Format: JSON files, camelCase keys. Runtime validation: Zod schema in `packages/engine/src/cases/` (T-CM2; OD-7 still to confirm).
 - Background and rationale: [`docs/vip-design/requirements.md`](../docs/vip-design/requirements.md), [`ideas-backlog.md`](../docs/vip-design/ideas-backlog.md), [research summary](../docs/vip-design/research/README.md).
@@ -73,7 +73,7 @@ CaseFile
 
 **Release rules note (D-CM18):** teaching points are hard case rules (`reveal` kind vs the brain's `addressedBy`, gates, `caughtWhen`, steps, caps, never `volunteered`); `reveal` / `triggers` of all other facts are hints for the brain and the rules-only fallback (defaults by persona `disclosurePolicy`).
 
-**Lint warnings (reported, not fatal):** W1 persona `rules` / `opener` / `mood` mention a keyword of a non-spontaneous fact (leak risk) · W2 an `open_question` fact without topic triggers (reachable only through open questions; a direct question gets a `not_in_case` deflection) · W3 `allowedTags` outside `EMOTION_TAGS` · W4 a non-teaching fact needing a question without topic trigger (D-CM18; reachable only via the brain).
+**Lint warnings (reported, not fatal):** W1 persona `rules` / `opener` / `mood` mention a keyword of a non-spontaneous fact (leak risk) · W2 an `open_question` fact without topic triggers (reachable only through open questions; a direct question gets a `not_in_case` deflection) · W3 `allowedTags` outside `EMOTION_TAGS` · W4 a non-teaching fact needing a question without topic trigger (D-CM18; reachable only via the brain) · W5 an untruth without any resolving trigger (can never be corrected) · W6 an untruth resolved only by `rapport>=x` triggers (they only gate, D-CM19). Stage 1 implements rules 1–6 and 8 and W1–W6 (`validateCase`, tested); W1 also scans `innerMonologue`.
 
 **Release rules (normative; implemented by `DisclosurePolicy`, T-CM2).** Per student turn *t*, after applying persona `factOverrides` (each override field replaces the base field):
 
@@ -93,7 +93,7 @@ CaseFile
 
 **Breaking changes from 0.1:** snake_case → camelCase · `id` → `caseId` · `door_note` → `medical.scenario.doorNote` · `patient` + `persona` → `personas[]` (`person`, `personality`) · `opening_line` → `persona.opener` · `facts[].importance` → `relevance` · `facts[].trigger` (free text) → `triggers` (typed) · `unknown_policy` → Speaker prompt template · `learning_objectives` → `medical.scenario.learningObjectives`. Kept: `review`, `truth`, `lay`, `vague`, `reveal` values, `keywords`, `pertinentNegatives`.
 
-**Changelog:** 0.1 — first draft. 0.2 — medical/persona split, levels, typed triggers, scripted untruths, ICE, exam, diagnostics, SpeakerContext, validation rules (CM, T-S3). 0.2.1 (non-breaking) — types moved to `packages/shared/src/case.ts`; release rules; validation rule 8 + lint warnings; `SpeakerContext` moved to `runtime.ts` v0.3; fixed links (CM, T-CM1). 0.2.2 (additive) — `Trigger` gains `"closing"`; all 6 personas' `endTriggers` changed from `summary` to `closing` (case data, CM, plan revision 2026-11-28). 0.2.3 (additive, D-CM19) — `MvpFact.reveal` optional for non-teaching facts; release clarifications (spontaneous teaching points volunteerable on turns 0–1, ICE teaching points, `rapport>=x` always a gate incl. in `caughtWhen`, non-topic acts need a recent topic, `key` = must-elicit); ICE ids unique per persona; `persona.never` deprecated; case data fixes (leaks in `biography` / `mood`, relevance, duplicate pertinent negatives) (CM, 2026-11-28).
+**Changelog:** 0.1 — first draft. 0.2 — medical/persona split, levels, typed triggers, scripted untruths, ICE, exam, diagnostics, SpeakerContext, validation rules (CM, T-S3). 0.2.1 (non-breaking) — types moved to `packages/shared/src/case.ts`; release rules; validation rule 8 + lint warnings; `SpeakerContext` moved to `runtime.ts` v0.3; fixed links (CM, T-CM1). 0.2.2 (additive) — `Trigger` gains `"closing"`; all 6 personas' `endTriggers` changed from `summary` to `closing` (case data, CM, plan revision 2026-11-28). 0.2.3 (additive, D-CM19) — `MvpFact.reveal` optional for non-teaching facts; release clarifications (spontaneous teaching points volunteerable on turns 0–1, ICE teaching points, `rapport>=x` always a gate incl. in `caughtWhen`, non-topic acts need a recent topic, `key` = must-elicit); ICE ids unique per persona; `persona.never` deprecated; case data fixes (leaks in `biography` / `mood`, relevance, duplicate pertinent negatives) (CM, 2026-11-28). 0.2.4 (additive) — `MvpPersona.innerMonologue?` and `MvpBehaviourRules.examplePhrases?` added to the MVP level (were Level-2 only; already in the case data, needed by `SpeakerContext` anchors, RM #29); Zod schema `packages/engine/src/cases/schema.ts` + `validateCase` (rules 1–6, 8, warnings W1–W6; unknown keys are kept) validate on load (CM, T-CM2 S1.1a).
 
 ---
 

@@ -1,0 +1,225 @@
+/** S1.1: health, cases, CORS, error bodies, env config and body schemas (fastify.inject, no network). */
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import type { FastifyInstance } from "fastify";
+import { FileCaseRepository } from "@vip/engine";
+import type { ApiError, CaseSummary, HealthResponse } from "@vip/shared";
+import { loadServerConfig } from "../src/config.js";
+import { ApiHttpError, toApiError } from "../src/errors.js";
+import { parseCreateSession, parseTextTurn } from "../src/schemas.js";
+import { buildServer } from "../src/server.js";
+import { REPO_ROOT, testDeps } from "./helpers.js";
+
+const HIDDEN_KEY = /^(facts|truth|rules|conditions|medical|biography)$/;
+const LIVEKIT = { url: "ws://localhost:7880", apiKey: "devkey", apiSecret: "secret" };
+
+let app: FastifyInstance | undefined;
+
+afterEach(async () => {
+  await app?.close();
+  app = undefined;
+});
+
+/**
+ * Build a server from test deps and keep it for afterEach.
+ * @param over Same overrides as testDeps.
+ * @returns The Fastify instance.
+ */
+async function start(over: Parameters<typeof testDeps>[0] = {}): Promise<FastifyInstance> {
+  app = await buildServer(testDeps(over).deps);
+  return app;
+}
+
+/**
+ * Collect every object key in a JSON value, recursively.
+ * @param value Parsed JSON.
+ * @returns All keys found at any depth.
+ */
+function allKeys(value: unknown): string[] {
+  if (Array.isArray(value)) return value.flatMap(allKeys);
+  if (typeof value === "object" && value !== null) {
+    return Object.entries(value).flatMap(([k, v]) => [k, ...allKeys(v)]);
+  }
+  return [];
+}
+
+describe("GET /api/health", () => {
+  it("reports engine, voice false and debugAllowed false by default", async () => {
+    const res = await (await start()).inject({ method: "GET", url: "/api/health" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json<HealthResponse>()).toEqual({ ok: true, engine: "fake", voice: false, debugAllowed: false });
+  });
+
+  it("reports voice true with LiveKit env and debugAllowed true with ALLOW_DEBUG", async () => {
+    const server = await start({ env: { ALLOW_DEBUG: "true" }, config: { livekit: LIVEKIT, engine: "real" } });
+    const res = await server.inject({ method: "GET", url: "/api/health" });
+    expect(res.json<HealthResponse>()).toEqual({ ok: true, engine: "real", voice: true, debugAllowed: true });
+  });
+});
+
+describe("GET /api/cases", () => {
+  it("lists every valid repo case with two personas and no hidden case data", async () => {
+    const expected = (await new FileCaseRepository(join(REPO_ROOT, "cases")).list()).cases;
+    const res = await (await start()).inject({ method: "GET", url: "/api/cases" });
+    expect(res.statusCode).toBe(200);
+    const body = res.json<CaseSummary[]>();
+    expect(body).toHaveLength(expected.length);
+    expect(body.map((c) => c.caseId)).toEqual(expected.map((c) => c.caseId));
+    for (const c of body) expect(c.personas).toHaveLength(2);
+    expect(allKeys(body).filter((k) => HIDDEN_KEY.test(k))).toEqual([]);
+    expect(res.body).not.toContain('"F-');
+  });
+
+  it("matches the case files for door note and persona names", async () => {
+    const expected = (await new FileCaseRepository(join(REPO_ROOT, "cases")).list()).cases;
+    const body = (await (await start()).inject({ method: "GET", url: "/api/cases" })).json<CaseSummary[]>();
+    expected.forEach((c, i) => {
+      expect(body[i]?.doorNote).toBe(c.medical.scenario.doorNote);
+      expect(body[i]?.personas.map((p) => p.name)).toEqual(c.personas.map((p) => p.person.name));
+    });
+  });
+});
+
+describe("errors", () => {
+  it("answers an unknown route with 404 ApiError", async () => {
+    const res = await (await start()).inject({ method: "GET", url: "/api/nope" });
+    expect(res.statusCode).toBe(404);
+    expect(res.json<ApiError>()).toEqual({ error: "not_found" });
+  });
+
+  it("maps a malformed JSON body on a JSON route to 400 invalid_body", async () => {
+    const server = await start();
+    server.post("/test/echo", async (req) => req.body);
+    const res = await server.inject({ method: "POST", url: "/test/echo", headers: { "content-type": "application/json" }, payload: "{oops" });
+    expect(res.statusCode).toBe(400);
+    expect(res.json<ApiError>()).toEqual({ error: "invalid_body" });
+  });
+
+  it("maps a thrown error to 500 internal without details", async () => {
+    const server = await start();
+    server.get("/test/boom", async () => {
+      throw new Error("secret stack detail");
+    });
+    const res = await server.inject({ method: "GET", url: "/test/boom" });
+    expect(res.statusCode).toBe(500);
+    expect(res.json<ApiError>()).toEqual({ error: "internal" });
+  });
+
+  describe("toApiError", () => {
+    it("keeps status, code and details of an ApiHttpError", () => {
+      expect(toApiError(new ApiHttpError(409, "turn_in_flight", { a: 1 }))).toEqual({
+        status: 409,
+        body: { error: "turn_in_flight", details: { a: 1 } },
+      });
+      expect(toApiError(new ApiHttpError(404, "session_not_found"))).toEqual({ status: 404, body: { error: "session_not_found" } });
+    });
+
+    it("maps Fastify body errors to invalid_body and 415 to unsupported_media_type", () => {
+      const fst = (code: string, statusCode: number): Error => Object.assign(new Error(code), { code, statusCode });
+      expect(toApiError(fst("FST_ERR_CTP_INVALID_JSON_BODY", 400))).toEqual({ status: 400, body: { error: "invalid_body" } });
+      expect(toApiError(fst("FST_ERR_CTP_EMPTY_JSON_BODY", 400))).toEqual({ status: 400, body: { error: "invalid_body" } });
+      expect(toApiError(fst("FST_ERR_CTP_INVALID_MEDIA_TYPE", 415))).toEqual({ status: 415, body: { error: "unsupported_media_type" } });
+    });
+
+    it("maps anything else to 500 internal", () => {
+      expect(toApiError(new Error("x"))).toEqual({ status: 500, body: { error: "internal" } });
+      expect(toApiError("string thrown")).toEqual({ status: 500, body: { error: "internal" } });
+    });
+  });
+});
+
+describe("CORS", () => {
+  it("echoes the allowed origin", async () => {
+    const res = await (await start()).inject({ method: "GET", url: "/api/health", headers: { origin: "http://localhost:5173" } });
+    expect(res.headers["access-control-allow-origin"]).toBe("http://localhost:5173");
+  });
+
+  it("sends no allow-origin header to another origin", async () => {
+    const res = await (await start()).inject({ method: "GET", url: "/api/health", headers: { origin: "http://evil.example" } });
+    expect(res.headers["access-control-allow-origin"]).toBeUndefined();
+  });
+});
+
+describe("loadServerConfig", () => {
+  it("treats blank values as unset and fills defaults", () => {
+    expect(loadServerConfig({ ENGINE: "", PORT: " " })).toEqual({
+      engine: "fake",
+      port: 8787,
+      webOrigin: "http://localhost:5173",
+      livekit: undefined,
+    });
+  });
+
+  it("reads every value and LiveKit only when all three vars are set", () => {
+    const env = { ENGINE: "real", PORT: "9000", WEB_ORIGIN: "http://x:1", LIVEKIT_URL: LIVEKIT.url, LIVEKIT_API_KEY: "devkey", LIVEKIT_API_SECRET: "secret" };
+    expect(loadServerConfig(env)).toEqual({ engine: "real", port: 9000, webOrigin: "http://x:1", livekit: LIVEKIT });
+    expect(loadServerConfig({ ...env, LIVEKIT_API_SECRET: " " }).livekit).toBeUndefined();
+  });
+
+  it("throws on an invalid PORT or ENGINE", () => {
+    expect(() => loadServerConfig({ PORT: "x" })).toThrow(/PORT/);
+    expect(() => loadServerConfig({ PORT: "70000" })).toThrow(/PORT/);
+    expect(() => loadServerConfig({ ENGINE: "gpt" })).toThrow(/ENGINE/);
+  });
+});
+
+describe("schemas", () => {
+  /**
+   * Run a parser and return the ApiHttpError it throws.
+   * @param fn Parser call.
+   * @returns The thrown error.
+   */
+  function thrown(fn: () => unknown): ApiHttpError {
+    try {
+      fn();
+    } catch (e) {
+      if (e instanceof ApiHttpError) return e;
+      throw e;
+    }
+    throw new Error("expected ApiHttpError");
+  }
+
+  it("parses a valid create-session body and strips unknown keys", () => {
+    expect(parseCreateSession({ caseId: "c1", personaId: "P-a", mode: "text", extra: 1 })).toEqual({ caseId: "c1", personaId: "P-a", mode: "text" });
+    expect(parseCreateSession({ caseId: "c1", personaId: "P-a", mode: "voice", debug: true, pipeline: "realtime" })).toEqual({
+      caseId: "c1",
+      personaId: "P-a",
+      mode: "voice",
+      debug: true,
+      pipeline: "realtime",
+    });
+  });
+
+  it.each([
+    ["null", null],
+    ["missing caseId", { personaId: "P-a", mode: "text" }],
+    ["empty caseId", { caseId: "", personaId: "P-a", mode: "text" }],
+    ["bad personaId", { caseId: "c1", personaId: "a", mode: "text" }],
+    ["bare P-", { caseId: "c1", personaId: "P-", mode: "text" }],
+    ["bad mode", { caseId: "c1", personaId: "P-a", mode: "video" }],
+    ["bad pipeline", { caseId: "c1", personaId: "P-a", mode: "voice", pipeline: "x" }],
+    ["debug not boolean", { caseId: "c1", personaId: "P-a", mode: "text", debug: "yes" }],
+  ])("rejects a create-session body with %s as 400 invalid_body", (_name, body) => {
+    const e = thrown(() => parseCreateSession(body));
+    expect(e.status).toBe(400);
+    expect(e.code).toBe("invalid_body");
+    expect(e.details).toBeDefined();
+  });
+
+  it("parses open and student turns, trimming the text", () => {
+    expect(parseTextTurn({ kind: "open" })).toEqual({ kind: "open" });
+    expect(parseTextTurn({ kind: "student", text: "  Do you smoke?  ", extra: 1 })).toEqual({ kind: "student", text: "Do you smoke?" });
+  });
+
+  it.each([
+    ["undefined", undefined],
+    ["unknown kind", { kind: "exam" }],
+    ["student without text", { kind: "student" }],
+    ["blank text", { kind: "student", text: "   " }],
+    ["text over 2000 chars", { kind: "student", text: "a".repeat(2001) }],
+  ])("rejects a turn body with %s as 400 invalid_body", (_name, body) => {
+    const e = thrown(() => parseTextTurn(body));
+    expect(e.status).toBe(400);
+    expect(e.code).toBe("invalid_body");
+  });
+});

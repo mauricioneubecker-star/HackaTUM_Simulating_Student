@@ -112,7 +112,7 @@ for a `not_in_case` deflection, "I'd rather not say." for `rapport_too_low`, `en
 
 ### 4.2 Turn analysis (`src/director/`)
 
-`RuleAnalyzer` (default, hot path, **≤ 30 ms**):
+`RuleAnalyzer` (default, hot path, **≤ 30 ms** as a logged measure, not a gate; D-CM28: build only as far as the fallback and the RUNBOOK §4 demo script need, no tuning rounds; fuse.js stays because the guard's leak matcher reuses it):
 
 1. **Normalise:** lowercase, strip fillers ("um", "uh", "like"), expand contractions. Stage 1: simple suffix stripping / lexicon variants ("smoke", "smokes", "smoking", "smoked"); **stage 2:** lemmatise with compromise.
 2. **Topics:** built-in lexicon `QuestionTopic → phrases` (`src/director/lexicon.ts`, e.g. `smoking: ["smoke","cigarette","tobacco","vape"]`, `pain_radiation: ["spread","radiate","go anywhere","move to"]`) merged with `AnalyzerContext.caseLexicon` (each fact's `keywords` mapped to that fact's topics). Exact phrase match first, then fuzzy token match (fuse.js, threshold ~0.3, tokens ≥ 4 chars) to survive STT errors ("cigarets").
@@ -270,10 +270,10 @@ Adding a stage-2 library: README §8 lockfile workflow (`npx npm@12.2.3 … --pa
 0. **S1.0 Skeleton** (≤ 0.75 h): `src/index.ts` + `src/engine/deps.ts` as in §3, throwing bodies; `findRepoRoot`, `loadEngineConfig`, `createLlmClient` (no-op) real. ✔ `npm run check` green; MESSAGES `→ all`: "@vip/engine skeleton on main".
 1. **S1.1a Zod schema + rules** (1 h): `MvpCaseFile` schema (Level-2 fields optional), rules 1–4 and 8, assignability test. ✔ all 3 cases parse; one hand-broken copy per rule fails with the right message.
 2. **S1.1b Repository** (0.5 h): `FileCaseRepository`, `toCaseSummary`. ✔ `list()` returns 3 cases, 0 errors; summary JSON has no `truth`/`facts`/`rules`/`conditions`.
-3. **S1.2 RuleAnalyzer** (1 h): lexicon, case keywords, acts (incl. `closing`), follow-up cue, fuse.js; table tests (≥ 30 utterances, **including every question of T-CM6's demo script**, see §7). ✔ table green, p95 < 30 ms.
+3. **S1.2 RuleAnalyzer** (1 h): lexicon, case keywords, acts (incl. `closing`), follow-up cue, fuse.js; table tests (≥ 30 utterances, **including every question of T-CM6's demo script**, see §7). ✔ table green; stop when the RUNBOOK §4 questions pass, labelled student lines measured once, no tuning; p95 logged, not a gate (D-CM28).
 3b. ~~**S1.2b LlmAnalyzer + HybridAnalyzer**~~ **→ moved to Stage 2 by D-CM16 (text kept; see Stage 2 list below)** (1 h, D-CM15; after S1.2, the rules stay as fallback and for tests): zod schema, prompt from the case vocabulary, `HybridAnalyzer` with timeout and `source`, `appraisal` / `challenge` parsing + drops. ✔ tests with `FakeLlmClient` (T-CM3, or an inline fake): in time → `llm`; too slow / invalid JSON / abort → rules + `llm_timeout`; unknown topic / fact id dropped; `challenge` on a fact without `untruth` dropped; `closing` kept; no network.
-4. **S1.3a Policy core** (1 h): spontaneous, open_question (cap 2), specific_question, vague_then_full, not_in_case, turn caps, purity. ✔ one test per row.
-5. **S1.3b Policy gates + untruths + end** (1 h): rapport gate + `rapport_too_low` deflection, `lie` and `honest_error` (same path), end trigger `closing`, ICE basics. ✔ one test per row; `summary` does not end.
+4. **S1.3a Non-teaching fallback policy** (D-CM28: minimal, the brain decides these facts in `DIRECTOR=llm`; 1 h): spontaneous, open_question (cap 2), specific_question, vague_then_full, not_in_case, turn caps, purity. ✔ one test per RUNBOOK §4 row, no more.
+5. **S1.3b Teaching-point rules (strict, D-CM18/D-CM28): gates + untruths + end** (1 h): rapport gate + `rapport_too_low` deflection, `lie` and `honest_error` (same path), end trigger `closing`, ICE basics. ✔ one test per row; `summary` does not end.
 5b. ~~**S1.3c `challenge` / `admit` in the policy**~~ **→ moved to Stage 2 by D-CM16, except what the Stage-1 guard needs (`corrected` only when `caughtWhen` is satisfied; the shared predicate)** (0.5 h, D-CM15): `analysis.challenge` and `lieStance` input as in §4.2. ✔ `confront` catches the lie; `admit` alone releases nothing; `challenge` on a non-untruth fact is a no-op; policy still pure.
 6. **S1.4a Engine respond/commit** (1 h): state, `SpeakerContext` builder (no hidden data — serialise + grep test), commit with refs, autocommit, `TemplateSpeaker`, stubs. ✔ engine unit tests green.
 7. **S1.4b Contract suite** (0.5 h): `runEngineContract("real engine (template)", createEngineFactory(), { config: { speaker: "template", speakerModel: "none" } })` from `@vip/shared/testing/contract` (includes end trigger and `not_in_case`, §5 0.1.2). ✔ suite green.
@@ -291,7 +291,8 @@ Adding a stage-2 library: README §8 lockfile workflow (`npx npm@12.2.3 … --pa
 - **Moved to Stage 2 by D-CM16 (text kept above):** S1.2b `LlmAnalyzer` + `HybridAnalyzer` (`DIRECTOR=hybrid`, `challenge` / `appraisal` on `TurnAnalysis`); S1.3c `challenge` / `admit` handling in the policy beyond what the Stage-1 guard needs; the Reflection-guard parts of S1.4c (`applyReflection`, Reflector start after `commit`, `direction` / `memory` / `moodTarget` / `lieStance` from a Reflection).
 - ~~`LlmAnalyzer` with timeout (`analyzer_timeout` event)~~ → was moved to Stage 1 (S1.2b, D-CM15), now back in Stage 2 (D-CM16). Stage 2 for the Director: start the LLM analyzer **speculatively on interim STT transcripts** (cancel / reuse when the final transcript matches); compromise lemmatisation.
 - **Research 14 / 15 (D-CM17) — Stage 2 / measure first, one line each:** C1 two-key rule + evidence grounding (span >= 2 content tokens, topic-lexicon or embedding compatibility, rapport-gated / ICE / lie-correction releases need the rule analyzer to find the topic too; log `topic_dropped:span_mismatch`, `analyzer_disagreement`) (14 C1) · C3 rules-only `gateRapport` accumulator; a positive LLM rapport delta needs an evidence span; `caughtVia: rules|brain` (14 C3) · C4 `note` <= 60 chars + enum intent, checked against all unreleased facts and `medical.*`, negation patterns dropped (14 C4) · C6 online lexical check on actor text, event `leak_suspect` (14 C6) · M1 semantic (embedding) leak flag, calibrate first (14 M1) · speculative actor on the rule plan: measure plan-agreement rate offline first, build only if >= 70% (15 T6 / M5) · late brain result applied next turn for tone only (15 L6).
-- Lint warnings W1–W3; rules 5–7 in Zod.
+- Lint warnings W1–W3 (as implemented, no tuning) and rules 5–7 in Zod; the case validation itself stays strict.
+- **Later (D-CM28), not before the demo script is green and only if `DIRECTOR=rules` needs it:** compromise lemmatisation; W1–W3 lint tuning; research 14/15 keyword items (C6 actor-text lexical check, frozen log-only; further lexicon growth); the leak tests (serialise-and-grep, topic-evidence, `direction.note`) stay strict and are not part of this list.
 - `FileCaseRepository.reload()` / no-cache option (case factory as a `CaseRepository` source).
 - `contradiction` untruth kind (full table above); OCEAN / Level-2 fields.
 - Property tests (fast-check) for policy purity / commit; git SHA in turn logs.
@@ -314,7 +315,7 @@ Test files live in `packages/engine/test/{cases,director,engine,log}/`.
 - `npm run check` green; engine tests run in < 10 s, no network.
 - All cases load through `FileCaseRepository` with zero errors.
 - `runEngineContract` passes against the real engine with `TemplateSpeaker`.
-- `analyze + plan` p95 ≤ 30 ms on the analyzer table (logged by a test).
+- `analyze + plan` p95 on the analyzer table is logged by a test (30 ms is a target, not a gate; D-CM28).
 - CLI chat works offline (`--speaker template`) and writes valid turn logs.
 - Exports in §3 exist with JSDoc and match the `@vip/shared` signature types; T-CM4/T-CM5 switch `ENGINE=real` without code changes beyond imports.
 - `loadEngineConfig` returns absolute `casesDir`/`logDir` when run from inside `apps/*`.
@@ -322,7 +323,7 @@ Test files live in `packages/engine/test/{cases,director,engine,log}/`.
 
 ## 9. Risks and gotchas
 
-- **Topic coverage is the quality bottleneck.** Missing lexicon entries turn into `not_in_case` → "Not that I've noticed" for a real symptom (worst failure). Prefer recall over precision; log `topics: []` turns and grow the lexicon from CLI sessions. A missed topic must lead to "no deflection", not to a false negative: emit `not_in_case` only for topics the analyzer actually detected.
+- **Topic coverage is the quality bottleneck.** Missing lexicon entries turn into `not_in_case` → "Not that I've noticed" for a real symptom (worst failure). Prefer recall over precision; log `topics: []` turns; lexicon growth is later (D-CM28), only if `DIRECTOR=rules` fails the RUNBOOK §4 script. A missed topic must lead to "no deflection", not to a false negative: emit `not_in_case` only for topics the analyzer actually detected.
 - Persona overrides replace whole fields; `reveal` override without `vague` on a `vague_then_full` base is fine (base `vague` ignored).
 - `follow_up` must compare against `spokenAtTurn` (heard), not the release turn; otherwise an interrupted vague answer jumps to full.
 - (stage 2) Contradiction vs `follow_up:x` in `resolvedWhen`: statements first, then resolution (pneumonia `F-onset`).

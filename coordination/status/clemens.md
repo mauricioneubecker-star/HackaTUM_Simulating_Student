@@ -1,7 +1,7 @@
 # Status — clemens
 
 - **Initials:** CM
-- **Last updated:** 2026-11-28 12:40
+- **Last updated:** 2026-11-28 13:11
 - **MESSAGES read up to:** 2026-11-28 12:45 (incl. MN 12:20, RM status 12:28)
 
 Only this person's Claude edits this file (`CLAUDE.md` §2).
@@ -28,6 +28,11 @@ Only this person's Claude edits this file (`CLAUDE.md` §2).
 - Design docs and research: `docs/vip-design/` (start with requirements.md)
 
 ## Session log (newest first, keep the last ~5)
+
+### 2026-11-28 13:11 (planning session, no code)
+- **Did:** mapped issues to the architecture; Stage-2/3 issues for the uncovered components (#21–#27); research gap check (architecture, backlog, requirements, research 00–16) → new issues #29–#33 (Stage 1), #34–#36 + #39 (Stage 2), #37–#38 (Stage 3) and comments on #3 #5 #6 #7 #8 #15 #17 #18 #21 #22 #24 #25 #26; design-doc pointers; D-CM27
+- **Decided / learned:** D-CM27 three stages, `stage-3` (medical knowledge + case factory) is not to be started; this session sets up fixes through issues only, no implementation
+- **Left open:** human answers asked on #30 (Linda's lie stance, angina contradiction), #31 (MN's OK for `gateRapport`), #32 (yes for the paid STT smoke test), #39 (doc fixes before M4?)
 
 ### 2026-11-28 11:14
 - **Did:** T-CM6 S1.0/S1.0b: `createEncounter`, `buildTurnLogLine`, `assembleTurnLatency` + 30 tests (local, uncommitted); §5 0.1.10 `EncounterOptions.pipeline` (local); cold review → fixes; #19 T-CM12 (engine → turn-log channel gap); comments on #1, #5

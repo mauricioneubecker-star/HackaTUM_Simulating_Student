@@ -1,0 +1,202 @@
+/* Layout of the chosen look: shell, sidebar, panels, encounter zones. Values come from tokens.css. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  color: var(--c-ink);
+  background: radial-gradient(120% 90% at 85% 0%, var(--c-ground-3) 0%, transparent 60%),
+    linear-gradient(160deg, var(--c-ground-1) 0%, var(--c-ground-2) 100%);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* shell */
+.app-shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  gap: var(--gap);
+  height: 100vh;
+  padding: var(--gap) var(--gap) var(--gap) 0;
+  overflow: hidden;
+}
+
+.app-shell__main {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-shell__main > * {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* sidebar */
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding: 10px 12px 10px 16px;
+  color: var(--c-sidebar-ink);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 4px;
+}
+
+.brand__mark {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: var(--r-control);
+  background: linear-gradient(145deg, var(--c-brand-1), var(--c-accent));
+  color: var(--c-on-accent);
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: 0.04em;
+}
+
+.brand__name {
+  color: var(--c-sidebar-ink-strong);
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-sm);
+  line-height: 1.25;
+}
+
+.nav {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.nav__item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-md);
+  text-align: left;
+  cursor: pointer;
+}
+
+.nav__item:hover:not(:disabled) {
+  background: var(--c-nav-hover-bg);
+}
+
+.nav__item[aria-current="page"] {
+  background: var(--c-nav-active-bg);
+  border-color: var(--c-nav-active-border);
+  color: var(--c-sidebar-ink-strong);
+  font-weight: var(--weight-semibold);
+}
+
+.nav__item:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* panels */
+.panel {
+  min-width: 0;
+  min-height: 0;
+  background: var(--c-panel);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-panel);
+  padding: var(--pad-panel);
+}
+
+.panel--center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gap);
+}
+
+/* encounter zones */
+.encounter {
+  display: grid;
+  grid-template-columns: minmax(270px, var(--body-share)) minmax(0, var(--interview-share));
+  gap: var(--gap);
+  min-height: 0;
+}
+
+.encounter__side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: hidden;
+}
+
+.encounter__interview {
+  display: grid;
+  grid-template-rows: auto auto minmax(120px, 1fr) auto;
+  gap: 12px;
+  overflow: hidden;
+}
+
+.encounter__header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.patient-frame {
+  position: relative;
+  width: min(100%, calc(var(--frame-max-vh) * 16 / 9));
+  aspect-ratio: 16 / 9;
+  justify-self: center;
+  border-radius: var(--r-card);
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+
+.encounter__transcript {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* end screen */
+.end-screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.end-screen__transcript {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--c-card);
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-card);
+  padding: 8px 4px 8px 16px;
+}
