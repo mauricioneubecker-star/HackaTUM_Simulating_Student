@@ -1,0 +1,72 @@
+#29 mechanics and test-policy evidence; FREE TEMPLATE RUN
+Real session engine, persona/affect/markup modules and TemplateSpeaker.
+Regression case loaded via the existing contract helper (loadRepoCase); schema/repository validation is separately covered.
+Existing test analyzer/policy injected; production default director wiring is not exercised.
+Ten student turns per persona plus opening; zero LLM calls/audio minutes/cost.
+Anchors/reminders are inspected as prompt mechanics; TemplateSpeaker does not perform persona style.
+No live actor/persona-quality, medical-review or full-policy-validation claim. #29 remains open.
+
+=== P-downplayer: Frank Miller ===
+Patient [turn 0]: Morning. Honestly, it's probably nothing. My wife made me come. And my head's been pounding after work too, but that's just stress.
+Doctor: Do you smoke?
+Patient [turn 1]: Now and then.
+Doctor: How many a day?
+Patient [turn 2]: Twenty a day, for thirty years.
+Doctor: Do you drink alcohol?
+Patient [turn 3]: Just a glass at the weekend.
+Doctor: Really, how many?
+Patient [turn 4]: Okay... it's more like a bottle most evenings.
+Doctor: Does anything run in your family?
+Patient [turn 5]: My dad had a heart attack at sixty.
+Doctor: What medication do you take?
+Patient [turn 6]: A small white pill for the blood pressure, can't remember the name.
+Doctor: Does the pain spread?
+Patient [turn 7]: Sometimes it goes down into my left arm.
+Doctor: That sounds hard.
+Patient [turn 8]: Mm.
+Doctor: Have you travelled abroad?
+Patient [turn 9]: Not that I've noticed.
+Doctor: Thank you, that's all.
+Patient [turn 10]: Right. Thanks, doctor. I'll tell Petra.
+Mechanics: 11 contexts; exact anchors=true; stable system prefix=true; reminder last in both renderers=true.
+Closing prompt reminder:
+
+Persona reminder: Frank Miller. Play symptoms down ('it's probably nothing'). Make things sound smaller than they are, but never deny a fact you are given. Stay this person; use lay language, never medical terms. Follow the turn instructions above.
+Style examples (do not repeat by default): "Let's not make a fuss." / "I'll keep it short." / "Well, there we are."
+Private mood (never say this aloud): I'd rather brush this off with a small joke.
+
+=== P-worrier: Linda Hoffmann ===
+Patient [turn 0]: Hello, thank you for seeing me. I'm sorry, I've been so worried about this chest thing. And my head's been pounding after work too, but that's just stress.
+Doctor: Do you smoke?
+Patient [turn 1]: I smoke, I know, I know. About twenty a day, for thirty years.
+Doctor: How many a day?
+Patient [turn 2]: Mm.
+Doctor: Do you drink alcohol?
+Patient [turn 3]: Oh, hardly anything, a glass now and then.
+Doctor: Really, how many?
+Patient [turn 4]: Well, if I'm honest, it's most of a bottle of wine most evenings. Since my husband died.
+Doctor: Does anything run in your family?
+Patient [turn 5]: My father had a heart attack at sixty. That's why I'm so scared.
+Doctor: What medication do you take?
+Patient [turn 6]: A small white pill for the blood pressure, can't remember the name.
+Doctor: Does the pain spread?
+Patient [turn 7]: Sometimes it goes down into my left arm.
+Doctor: That sounds hard.
+Patient [turn 8]: Mm.
+Doctor: Have you travelled abroad?
+Patient [turn 9]: Not that I've noticed.
+Doctor: Thank you, that's all.
+Patient [turn 10]: Thank you, really. That helps a bit.
+Mechanics: 11 contexts; exact anchors=true; stable system prefix=true; reminder last in both renderers=true.
+Closing prompt reminder:
+
+Persona reminder: Linda Hoffmann. Sound worried; voice your fears out loud. Seek reassurance in small ways. Stay this person; use lay language, never medical terms. Follow the turn instructions above.
+Style examples (do not repeat by default): "Sorry, I'm getting ahead of myself." / "Could you go over that once more?" / "I do tend to get carried away."
+Private mood (never say this aloud): I feel flustered and eager for someone to listen.
+
+Manual reading note: the authored openings, smoking/alcohol/family wording and closing lines distinguish Frank
+from Linda. Shared medication/radiation answers remain identical, and empty test-policy turns produce "Mm.".
+The two closing reminders retain their respective names, style examples and mood primers. This demonstrates
+anchor propagation and prompt placement through turn 10, not whether a live actor sustains either personality.
+The existing fake policy is intentionally simplified; its release/correction behavior here is not production
+policy evidence. Medical review #9 and the default-wired/full replay acceptance of #29 remain pending.

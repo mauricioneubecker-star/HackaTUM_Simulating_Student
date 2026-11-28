@@ -1,6 +1,6 @@
 # Raffael account-switch handoff
 
-Snapshot: **2026-11-28 16:38 Europe/Berlin**, main **`ade55ee`**. Prepared for Raffael's next Codex/chat account under [#73](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/73). GitHub and coordination files change quickly: refresh them before acting. This document preserves context; [CLAUDE.md](CLAUDE.md), current issues and human decisions remain authoritative.
+Snapshot: **2026-11-28 16:41 Europe/Berlin**, main **`bff249a`**. Prepared for Raffael's next Codex/chat account under [#73](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/73). GitHub and coordination files change quickly: refresh them before acting. This document preserves context; [CLAUDE.md](CLAUDE.md), current issues and human decisions remain authoritative.
 
 ## Read this first
 
@@ -52,20 +52,20 @@ Exact published JS **1.11.0** artifacts were inspected: Anam/Tavus/LemonSlice us
 
 - PriMock57: pinned commit `cd2ac707ad03cb4d2531f4ec6b90c659bf4357c5`, 57 sessions, 2,666 patient / 2,681 clinician turns, CC BY 4.0.
 - Fareez: Figshare article 16550013 v1 / file 30598530, CC0; archive 1,034,153,474 bytes. 272 text members → 228 admitted / 44 excluded for ambiguous roles → 10,961 patient / 11,087 clinician turns. Edited transcripts minimise fillers; do not treat disfluency counts as raw naturalness.
-- Existing VIP baseline is **eight fake/template sessions, 108 patient turns**, not live acting-quality evidence. Aggregate artifacts are in [docs/build/benchmark-baseline/](docs/build/benchmark-baseline/); runtime reports/data stay ignored. Distinct jargon hits are not occurrence counts; leak/volunteering are unmeasured.
+- Existing VIP baseline is **eight fake/template sessions, 108 patient turns**, not live acting-quality evidence. Aggregate artifacts are in [docs/build/benchmark-baseline/](docs/build/benchmark-baseline/); replay logs/reports are now preserved under D-CM42, while downloaded corpora in `data/` stay ignored. Distinct jargon hits are not occurrence counts; leak/volunteering are unmeasured.
 - Resume only after a human releases the Stage-2 park. Remaining acceptance: CM/shared jargon-occurrence helper (#6; frozen lexicons stay frozen), human-validated question-act/topic/volunteering definitions and a comparable real-engine analysis. Optional raters/judges belong with #36.
 - New team #70 paid text scenarios and judge artifacts now exist under [docs/build/benchmark-runs/](docs/build/benchmark-runs/README.md). Inspect/reuse them if appropriate **after permission to resume**; do not automatically repeat paid runs or assume they complete the PriMock57/Fareez benchmark.
 - CLI/source: `packages/engine/src/eval/benchmark/`; workspace command `npm run benchmark -w @vip/engine -- ...`. Existing subcommands include `download`, `normalize`, `compare`; consult source/brief before invoking. No paid call is needed to read existing artifacts.
 
 ## Team changes after our last completed task
 
-These are **other owners' work**, observed on main `ade55ee`, not RM's claims or new assignments:
+These are **other owners' work**, observed on main `bff249a`, not RM's claims or new assignments:
 
 - **CM `cm343`:** engine/voice/demo, contracts. #64 reduced repeated persona phrases (follow-up tics remain); #70 text scenario runner, rules/LLM runs and judge results are committed. **#71 is currently open/CM-owned and demo-blocking:** illegal proposed release stages, blocked teaching points, speaker denying true facts. Human chose to keep LLM Director and fix fast. CM also took #72 automatic paid-path spend logging (16:36 correction). Do not overlap guard/speaker/brain files.
-- **MN `mauricioneubecker-star`:** #65 analyzer misreads and speaker symptom-echo/deflection fixes are on main (`9a1a44b`, `c41e92b`); #66 logs `engine@<sha>` (`099f144`); #69 doc fixes done. #58 awaits live evidence. At 16:38 MN announced new patient-realism work and requested CM's voice logs; recheck the new issues/claims before touching spoken-text or voice files.
+- **MN `mauricioneubecker-star`:** #65 analyzer misreads and speaker symptom-echo/deflection fixes are on main (`9a1a44b`, `c41e92b`); #66 logs `engine@<sha>` (`099f144`); #69 doc fixes done. #58 awaits live evidence. New realism tracks **#74** natural speech and **#75** expressive voice belong to MN; they overlap speaker/context/voice files and need coordination with CM's #71/#3.
 - **LM `LuckyLucas111`:** server/web #4 S1.8 and live check remain open; #67 tutor-only case-file UI follows. #15's default-switch step was completed by CM, even though the issue/status file may still say open. Body figure #47 / PR #52 is already merged; do not act on stale “waiting for approval” notes.
 - **Current `.env.example`:** `DIRECTOR=llm`, `BRAIN_MODEL=gpt-5.4-mini`, `BRAIN_TIMEOUT_MS=2000`. This does not authorise a paid run and does not rewrite your local `.env`. For free manual work explicitly choose `DIRECTOR=rules SPEAKER=template LLM_MODE=replay`. Never print `.env` or copy secrets into the handoff.
-- D-CM40 requires committed run folders with metadata/raw results/summary; `logs/` alone is no longer a sufficient benchmark handoff. D-CM36: no backup video required for now; text fallback stays required.
+- **D-CM42 just changed logging:** the whole `logs/` tree is now tracked; commit session logs with unique run/session names and no keys. D-CM40 curated run folders remain required summaries. [Text-eval guide](docs/build/text-eval.md) covers scenario/eval commands and judges. Do not follow older “logs are ignored” comments. D-CM36: no backup video required for now; text fallback stays required.
 - General 15:35 voice-demo logs are now committed in `docs/build/benchmark-runs/2026-11-28-1535_voice-demo_5c93065/` (`6f6458e`). These are useful evidence, not a posted completion of #32's full planned matrix.
 
 ## Costs and evidence
@@ -76,18 +76,22 @@ Every paid run needs a fresh explicit yes from **this session's human** with pur
 
 Historical validation: #53 ended with 1,979 tests plus leakcheck; #63 ended with **2,077 tests**, typechecks, production web leakcheck and PR CI green. Two #63 review findings (cached-vs-live latency and LemonSlice retention) were fixed and rereviewed clean. Those counts are historical; the handoff task's current-main check is recorded on #73. Offline tests are not clinical, voice or live model quality evidence.
 
-## Local-only material and git state
+## Preserved artifacts and git state
 
-Before this handoff, root main was clean and all RM task branches/worktrees were removed. The temporary branch for this document is `t-rm73-account-handoff`; the writer should publish/close #73 and remove it before ending. No RM implementation is waiting in a worktree; old subagents are finished and their IDs are not useful in a new account.
+Before this handoff, root main was clean and all RM task branches/worktrees were removed. The temporary branch for this document is `t-rm73-account-handoff`; the writer should publish/close #73 and remove it before ending. D-CM42 arrived during this handoff, so the existing RM replay/evaluation logs are included in the publication after format/secret checks. No new run was performed. No RM implementation is waiting in a worktree; old subagents are finished and their IDs are not useful in a new account.
 
-Present on this machine, **not guaranteed on another checkout/account/machine**:
+Portable logs preserved with this handoff:
 
 - `logs/rm29-default-wired/`: `.txt`/`.jsonl` ten-turn conversations for P-downplayer/P-worrier, zero LLM calls.
+- `logs/rm29-engine-anchors-template-transcript.txt`: earlier free anchor transcript.
+- `logs/benchmark/report.{json,md}`, `logs/benchmark/fake-replays/`, optional figure script `logs/benchmark/figures/plot_baseline.py`, and `logs/eval/`. Public aggregate chart/data are also committed; raw imported corpora are not.
+
+Local-only material, **not guaranteed on another checkout/account/machine**:
+
 - `data/primock57/`, `data/fareez/`, `data/fareez/Data.zip`; preserved archive `/tmp/vip-fareez-source/Data.zip`.
-- `logs/benchmark/report.{json,md}`, `logs/benchmark/fake-replays/`, optional figure script `logs/benchmark/figures/plot_baseline.py`. Public aggregate chart/data are committed; raw imported data are not.
 - `/tmp/vip63-hosted-notes.md`, `/tmp/vip63-livekit-notes.md`: research working notes; report 18 is the portable deliverable.
 
-Keep secrets/ignored raw data out of git. Avoid a fresh 1-GB download if the validated archive already exists. Existing descriptors/reports contain source hashes and provenance; preserve them.
+Keep secrets and downloaded raw corpora out of git; review session logs before publishing under D-CM42. Avoid a fresh 1-GB download if the validated archive already exists. Existing descriptors/reports contain source hashes and provenance; preserve them.
 
 ## Safe pickup sequence and operational lessons
 

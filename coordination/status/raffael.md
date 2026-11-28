@@ -1,18 +1,18 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-28 16:40
-- **MESSAGES read up to:** 2026-11-28 16:39 (ade55ee plus account-switch handoff)
+- **Last updated:** 2026-11-28 16:42
+- **MESSAGES read up to:** 2026-11-28 16:42 (bff249a, D-CM42 and account-switch handoff)
 
 Only this person's agent edits this file (`CLAUDE.md` §2).
 
 ## Now working on
 
-Raffael is switching Codex/chat accounts and requested `raffael_handoff.md` (#73). Portable context is drafted at the repo root; publish this documentation handoff, then stop. No product implementation resumes; Stage 2 stays parked and Stage 3 excluded.
+Raffael is switching Codex/chat accounts and requested `raffael_handoff.md` (#73). Portable context is drafted at the repo root; publish this documentation handoff, then stop. D-CM42 arrived during the handoff: existing RM replay/evaluation logs are being preserved after JSON/secret checks; no new runs. No product implementation resumes; Stage 2 stays parked and Stage 3 excluded.
 
 ## Completed current task
 
-- #73 account-switch handoff: root `raffael_handoff.md` summarises completed work, both RM blockers, owners, current team changes, identity, safety/cost constraints, local-only artifacts and pickup commands. Snapshot main ade55ee (16:38); current-main check **2,107 tests**, all typechecks and production web leakcheck pass. Cold review approved with no material findings; no paid run or runtime change.
+- #73 account-switch handoff: root `raffael_handoff.md` summarises completed work, both RM blockers, owners, current team changes, identity, safety/cost constraints, preserved/local artifacts and pickup commands. Snapshot main bff249a (16:41); current-main check **2,107 tests**, all typechecks and production web leakcheck pass. Cold review approved with no material findings; no paid run or runtime change.
 
 - #63 / D-CM41: research 18 compares hosted and self-hosted live avatars against E1/P9/F8/P11, exact published JS 1.11.0 artifacts, emotion, fictional appearance, privacy/terms and demo/class cost. Research 06 is annotated, index/source links updated, #10 gets the pointer. No runtime/dependency/contract changes, signup, trial or paid call.
 - Conditional first candidate: Anam for a short free compatibility spike after applicable terms/testing permission is resolved. No option proves every requirement; full encounters, emotion fidelity and live F8/P11 remain unverified. Cached media tests cannot establish live complete-path latency.

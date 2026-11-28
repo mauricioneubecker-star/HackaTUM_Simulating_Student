@@ -1,0 +1,43 @@
+Turn 0
+Doctor:
+Patient: Hello, thank you for seeing me. I'm sorry, I've been so worried about this chest thing. And my head's been pounding after work too, but that's just stress. read online it could be the heart and can't stop thinking about it.
+
+Turn 1
+Doctor: Do you smoke?
+Patient: I smoke, I know, I know. About twenty a day, for thirty years.
+
+Turn 2
+Doctor: How many a day?
+Patient: Mm.
+
+Turn 3
+Doctor: Do you drink alcohol?
+Patient: Oh, hardly anything, a glass now and then.
+
+Turn 4
+Doctor: Really, how many?
+Patient: Well, if I'm honest, it's most of a bottle of wine most evenings. Since my husband died.
+
+Turn 5
+Doctor: Does anything run in your family?
+Patient: My father had a heart attack at sixty. That's why I'm so scared.
+
+Turn 6
+Doctor: What medication do you take?
+Patient: A small white pill for the blood pressure, can't remember the name.
+
+Turn 7
+Doctor: Does the pain spread?
+Patient: Sometimes it goes down into my left arm.
+
+Turn 8
+Doctor: That sounds hard.
+Patient: afraid of dying alone at home like nobody would notice.
+
+Turn 9
+Doctor: Have you travelled abroad?
+Patient: Not that I've noticed.
+
+Turn 10
+Doctor: Thank you, that's all.
+Patient: Thank you, really. That helps a bit.

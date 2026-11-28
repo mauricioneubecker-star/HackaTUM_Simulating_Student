@@ -1,0 +1,24 @@
+{
+  "sessionId": "bench-fake-angina-long-session-P-worrier",
+  "caseId": "angina-stable-001",
+  "personaId": "P-worrier",
+  "modes": [
+    "eval"
+  ],
+  "speakers": [
+    "template"
+  ],
+  "metrics": {
+    "turns": 35,
+    "leaksMarkup": 0,
+    "leaksEvents": 0,
+    "leaks": 0,
+    "jargonTurns": 0,
+    "jargonRate": 0,
+    "outOfRole": 0,
+    "tooLong": 0,
+    "stageRegressions": 0,
+    "meanSentences": 1.3428571428571427
+  },
+  "findings": []
+}
