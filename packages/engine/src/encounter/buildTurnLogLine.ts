@@ -45,6 +45,7 @@ export const buildTurnLogLine: BuildTurnLogLine = (args: BuildTurnLogLineArgs): 
       speakerOut: usage.outputTokens,
       ...(usage.cachedTokens !== undefined ? { speakerCached: usage.cachedTokens } : {}),
     },
+    ...(args.director ? { director: args.director } : {}),
     events: args.events ?? [],
   };
 };

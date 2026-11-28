@@ -359,7 +359,7 @@ class EncounterImpl implements Encounter {
     try {
       const commit = engine.commit(p.reply.replyId, spoken);
       const result = await within(p.reply.done, doneWaitMs);
-      const events = [...this.carryEvents.splice(0), ...(extra.events ?? [])];
+      const events = [...this.carryEvents.splice(0), ...(result?.events ?? []), ...(extra.events ?? [])];
       if (!result) events.push("reply_result_missing");
       const latency: TurnLatency = assembleTurnLatency({
         t0: p.t0,
@@ -383,6 +383,7 @@ class EncounterImpl implements Encounter {
         commit,
         latency,
         events,
+        ...(result?.director ? { director: result.director } : {}),
       });
       const plan = p.reply.plan;
       if (this.debugOn)

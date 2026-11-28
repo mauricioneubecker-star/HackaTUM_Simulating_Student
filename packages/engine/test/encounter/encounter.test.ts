@@ -10,6 +10,9 @@ import type {
   EncounterReply,
   LatencyMarkName,
   LlmClient,
+  PatientEngine,
+  PatientReply,
+  ReplyResult,
   TurnLogLine,
   TurnLogger,
   VipStateEvent,
@@ -125,7 +128,7 @@ const TurnLogLineSchema = z.strictObject({
   topics: z.array(z.string()),
   acts: z.array(z.string()),
   analyzer: z.enum(["rules", "llm", "rules+llm", "llm_timeout"]),
-  director: z.record(z.string(), z.unknown()).optional(),
+  director: z.looseObject({ source: z.enum(["llm", "rules", "fallback"]).optional() }).optional(),
   released: z.array(z.strictObject({ id: z.string(), toStage: Stage, because: z.string() })),
   revealed: z.array(z.strictObject({ id: z.string(), stage: Stage })),
   iceRevealed: z.array(z.string()),
@@ -343,6 +346,52 @@ describe("Encounter: turn log", () => {
     expect(again).toEqual({ revealed: [], iceRevealed: [], unheard: [] });
     expect(unknown).toEqual(again);
     expect(logger.lines).toHaveLength(1);
+  });
+});
+
+describe("Encounter: engine log channel (T-CM12, #19)", () => {
+  /**
+   * Wrap the fake engine so every reply's `done` result carries extra fields.
+   * @param engine Fake engine.
+   * @param extra Fields merged into each ReplyResult.
+   * @returns The wrapped engine.
+   */
+  function withResult(engine: PatientEngine, extra: Partial<ReplyResult>): PatientEngine {
+    const wrap = async (p: Promise<PatientReply>): Promise<PatientReply> => {
+      const r = await p;
+      return { ...r, done: r.done.then((x) => ({ ...x, ...extra })) };
+    };
+    return new Proxy(engine, {
+      get(target, prop, recv) {
+        if (prop === "open") return (s?: AbortSignal) => wrap(target.open(s));
+        if (prop === "respond") return (...a: Parameters<PatientEngine["respond"]>) => wrap(target.respond(...a));
+        const v = Reflect.get(target, prop, recv);
+        return typeof v === "function" ? v.bind(target) : v;
+      },
+    });
+  }
+
+  it("copies result.events and result.director; engine events come before transport events", async () => {
+    const base = setup();
+    const { enc, logger } = setup({
+      engine: withResult(base.engine, { events: ["brain_fallback"], director: { source: "fallback" } }),
+    });
+    const r = await enc.open();
+    await read(r);
+    await enc.commit(r.replyId, { heardText: "x", interrupted: false }, { events: ["stt_empty"] });
+    const line = logger.lines[0]!;
+    expect(line.director).toEqual({ source: "fallback" });
+    expect(line.events).toEqual(["brain_fallback", "stt_empty"]);
+    expect(() => TurnLogLineSchema.parse(line)).not.toThrow();
+  });
+
+  it("without events / director: no director key, events unchanged", async () => {
+    const { enc, logger } = setup();
+    await hear(enc, await enc.open());
+    const line = logger.lines[0]!;
+    expect(line).not.toHaveProperty("director");
+    expect(line.events).toEqual([]);
+    expect(() => TurnLogLineSchema.parse(line)).not.toThrow();
   });
 });
 
