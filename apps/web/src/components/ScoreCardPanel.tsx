@@ -144,7 +144,18 @@ export function ScoreCardPanel({ api, sessionId, pollMs = POLL_MS, maxTries = MA
     };
   }, [api, sessionId, pollMs, maxTries]);
 
-  if (load.state === "loading") return <p className="score score--status">Loading score…</p>;
+  if (load.state === "loading") {
+    // MN: after the call a visible spinner, so the student sees that the evaluation is running.
+    return (
+      <div className="score score--loading" role="status" aria-live="polite">
+        <span className="score__spinner" aria-hidden="true" />
+        <div>
+          <p className="score__loading-title">Evaluating your interview…</p>
+          <p className="score__loading-sub">Checking the history items and how you talked with the patient.</p>
+        </div>
+      </div>
+    );
+  }
   if (load.state === "unavailable") return <p className="score score--status">Score not available</p>;
   const { card } = load;
   const med = card.medical;

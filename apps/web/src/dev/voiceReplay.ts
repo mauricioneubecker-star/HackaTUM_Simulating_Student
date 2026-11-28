@@ -160,7 +160,10 @@ export function createVoiceReplay(params: URLSearchParams): { api: ApiClient; vo
     endSession: async () => {},
     setSessionDebug: async (_id, debug) => ({ debug }),
     // A canned example card so the end screen's score card can be seen in replay (UI audit); not real case data.
-    getScore: async () => ({ card: REPLAY_SCORE_CARD }),
+    getScore: async () => {
+      await sleep(2500); // like the real server, which waits for the session's last log line
+      return { card: REPLAY_SCORE_CARD };
+    },
     order: async () => {
       throw new Error("Replay supports voice sessions only.");
     },

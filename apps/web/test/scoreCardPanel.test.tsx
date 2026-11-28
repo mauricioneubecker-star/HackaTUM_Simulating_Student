@@ -59,6 +59,13 @@ describe("ScoreCardPanel", () => {
     expect(api.getScore).toHaveBeenCalledTimes(3);
   });
 
+  it("shows a spinner with a status line while the score is computed", async () => {
+    render(<ScoreCardPanel api={client({ pending: true })} sessionId="s" pollMs={10_000} />);
+    const status = await screen.findByRole("status");
+    expect(status.textContent).toContain("Evaluating your interview");
+    expect(status.querySelector(".score__spinner")).toBeTruthy();
+  });
+
   it("gives up after maxTries", async () => {
     const api = client({ pending: true });
     render(<ScoreCardPanel api={api} sessionId="s" pollMs={5} maxTries={3} />);
