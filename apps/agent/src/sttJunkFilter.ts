@@ -15,7 +15,22 @@ import { stt } from "@livekit/agents";
 import { ReadableStream } from "node:stream/web";
 
 /** Why a transcript was dropped (logged as `stt_dropped:<reason>`). */
-export type JunkReason = "no_words" | "non_latin" | "code_like" | "noise_only" | "hallucination" | "prompt_echo";
+export type JunkReason = "no_words" | "non_latin" | "non_english" | "code_like" | "noise_only" | "hallucination" | "prompt_echo";
+
+/**
+ * German function words (MN, 2026-11-28 listen check: the headset mic picked up German talk at the next table and the
+ * STT's silence hallucination "Ende der Stimmeingabe", which reached the chat as student turns; the demo is English).
+ * None of them is an English word, so English questions never match ("die" and "also" are left out on purpose).
+ */
+const GERMAN_WORDS = new Set([
+  "und", "der", "das", "ist", "nicht", "ich", "wenn", "mal", "ein", "eine", "einen", "sozusagen", "jedes", "jeder",
+  "ende", "bis", "auch", "aber", "wir", "sie", "es", "zu", "mit", "auf", "für", "von", "dem", "den", "des", "sich",
+  "noch", "schon", "doch", "oder", "wie", "was", "weil", "dass", "hier", "jetzt", "ja", "nein", "genau", "halt",
+  "eigentlich", "kannst", "können", "haben", "habe", "hast", "sind", "bin", "wird", "werden", "machen", "gibt",
+  "stimmeingabe", "untertitel", "danke", "bitte", "okay", "gut",
+]);
+/** Words that are also English (or a frequent English answer) and never count as German evidence on their own. */
+const ALSO_ENGLISH = new Set(["es", "was", "bin", "okay", "gut", "ja", "den", "hier", "die"]);
 
 /**
  * Sounds that are never a student turn on their own. Backchannels that answer something ("mhm", "uh-huh",
@@ -70,9 +85,23 @@ export function isPromptEcho(text: string, prompt: string): boolean {
 }
 
 /**
+ * Whether a transcript is German rather than English: an umlaut or ß, or at least two German-only function words
+ * making up at least a third of the words ("Und jedes Mal, wenn ein Frame sozusagen." → German; "Is it bad?" → not).
+ * @param text The transcript.
+ * @returns True if it reads as German.
+ */
+export function isGerman(text: string): boolean {
+  if (/[äöüß]/i.test(text)) return true;
+  const words = wordsOf(text);
+  const german = words.filter((w) => GERMAN_WORDS.has(w) && !ALSO_ENGLISH.has(w)).length;
+  return german >= 2 && german / words.length >= 1 / 3;
+}
+
+/**
  * Classify one final transcript.
  * Rules, in order: no letter or digit at all (`");`, "...", "```") → `no_words`; letters but no Latin letter or
- * digit ("Ты весновок.", the demo is English and the STT language is "en") → `non_latin`; at least two code or markup
+ * digit ("Ты весновок.", the demo is English and the STT language is "en") → `non_latin`; German (room talk, the
+ * "Ende der Stimmeingabe" hallucination; see {@link isGerman}) → `non_english`; at least two code or markup
  * characters making up 30 % or more of letters + those characters (`</s>`, `console.log("");`) → `code_like`; every
  * word a noise sound ("Uh", ". Phew.", "Um, hmm") → `noise_only`; a known subtitle outro ("Thanks for watching!") →
  * `hallucination`. Everything else passes, including one-word answers ("Yes.", "No", "Okay", "Mhm", "Twenty?", "20").
@@ -87,6 +116,7 @@ export function junkReason(text: string, prompt?: string): JunkReason | undefine
   if (prompt && isPromptEcho(t, prompt)) return "prompt_echo";
   if (!/[\p{L}\p{N}]/u.test(t)) return "no_words";
   if (!/[\p{Script=Latin}\p{N}]/u.test(t)) return "non_latin";
+  if (isGerman(t)) return "non_english";
   const code = t.match(CODE_CHARS)?.length ?? 0;
   const letters = t.match(/\p{L}/gu)?.length ?? 0;
   if (code >= 2 && code / (code + letters) >= 0.3) return "code_like";

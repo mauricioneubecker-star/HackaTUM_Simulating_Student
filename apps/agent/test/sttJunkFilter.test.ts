@@ -26,6 +26,11 @@ describe("junkReason (#98)", () => {
     ["Thank you for watching.", "hallucination"],
     ["Please subscribe.", "hallucination"],
     ["Subtitles by the Amara.org community", "hallucination"],
+    // MN listen check 2026-11-28 19:5x: German room talk and the STT's German silence hallucination.
+    ["Ende der Stimmeingabe. Bis Ende der", "non_english"],
+    ["Und jedes Mal, wenn ein Frame sozusagen.", "non_english"],
+    ["Kannst du mal pullen?", "non_english"],
+    ["Das ist schön.", "non_english"],
   ])("drops %j as %s", (text, reason) => {
     expect(junkReason(text)).toBe(reason);
   });
@@ -189,5 +194,20 @@ describe("prompt echo (#98)", () => {
     for await (const ev of filterJunkTranscripts(source, (r) => drops.push(r), PROMPT)) out.push(ev);
     expect(drops).toEqual(["prompt_echo"]);
     expect(out).toHaveLength(1);
+  });
+});
+
+describe("German detection keeps English (MN, listen check)", () => {
+  it.each([
+    "Is it bad?",
+    "Was it worse on the stairs?",
+    "Do you smoke, and how much do you drink?",
+    "Okay, and when did it start?",
+    "Die? No, I don't think so.",
+    "about a freezing.",
+    "Is there anything else?",
+    "Does it go to your arm or your jaw?",
+  ])("keeps %j", (text) => {
+    expect(junkReason(text)).toBeUndefined();
   });
 });
