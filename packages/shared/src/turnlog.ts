@@ -107,6 +107,8 @@ export interface TurnLogLine {
    * failing issue, e.g. "releases.0.toStage", "root"); "brain_lenient:<path>" (the brain parser stripped an unknown
    * key or dropped an invalid optional part instead of rejecting the decision: `lie`, `appraisal` or one delta,
    * `direction` or its `refs`, `end`, `reason`, one analysis topic / act, one deflection).
+   * Since §3 0.2.13 (#83): "brain_early" (the brain decision was resolved from the streamed JSON prefix as soon as
+   * the top-level `reason` key started; the decision equals the full parse except `reason`, which is then "").
    */
   events: string[];
 }

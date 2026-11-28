@@ -43,8 +43,12 @@ import {
 /** Upper bound for the system prefix of any shipped case (tested); keeps the per-turn input small. */
 export const BRAIN_PREFIX_MAX_CHARS = 10_000;
 
-/** Keys of a BrainDecision in the order the model writes them (matches BrainDecisionSchema). */
-const OUTPUT_KEYS = [
+/**
+ * Keys of a BrainDecision in the order the model writes them (matches BrainDecisionSchema). `appraisal` and `reason`
+ * come last: the early resolve (#83, `early.ts`) returns the decision as soon as `reason` starts, so the turn skips
+ * the wait for `reason` only; `appraisal` is still needed this turn (it moves rapport before the release gates).
+ */
+export const OUTPUT_KEYS = [
   "analysis",
   "releases",
   "iceReleases",
