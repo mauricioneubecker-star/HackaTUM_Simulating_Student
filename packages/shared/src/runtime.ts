@@ -424,6 +424,14 @@ export interface VoiceStyler {
    * @returns Instruction text, e.g. "Speak like a tired man in his late fifties … sound slightly worried, short pauses."
    */
   instructions(voice: VoiceProfile, affect: AffectState, tags?: EmotionTag[]): string;
+  /**
+   * Since 0.1.25 (#75, optional): TTS speed for this reply from the affect (persona base speed shifted by emotion).
+   * Absent → the engine uses `voice.speed` unchanged.
+   * @param voice Persona voice profile.
+   * @param affect Current affect.
+   * @returns Speed (OpenAI TTS range; the default styler keeps 0.85–1.2).
+   */
+  speed?(voice: VoiceProfile, affect: AffectState): number;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

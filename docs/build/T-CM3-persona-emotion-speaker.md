@@ -130,7 +130,7 @@ tight, quick breaths"; irritated: "a bit curt" → "clipped and annoyed"; sad: "
 in_pain: "strained, short pauses between phrases"; embarrassed: "hesitant, quieter, awkward";
 guarded: "flat, reserved, careful"; relieved: "warmer, more relaxed"; calm: "even and relaxed".
 Optional `tags` (per-sentence styling, **stage 2**): `sighs` → "start with an audible sigh", `voice_shaky` → "voice slightly shaky".
-≤ 400 characters, no medical content, no accent. Deterministic for equal input.
+≤ 400 characters *(900 since #75, §5 0.1.25)*, no medical content, no accent. Deterministic for equal input.
 
 ### 4.4 Speaker prompt (`buildSpeakerMessages`) — stable prefix first, turn data last
 

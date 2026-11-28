@@ -168,7 +168,7 @@ Errors: non-2xx with `ApiError {error, details?}`. Secrets stay server-side; COR
 
 ## §5 Patient runtime contract
 
-- **Version:** 0.1.24 · **Status:** DRAFT · **Owner:** CM (clemens) (persona/affect/speaker parts with T-CM3; Encounter with T-CM6)
+- **Version:** 0.1.25 · **Status:** DRAFT · **Owner:** CM (clemens) (persona/affect/speaker parts with T-CM3; Encounter with T-CM6)
 - **Types (normative):** [`packages/shared/src/runtime.ts`](../packages/shared/src/runtime.ts) · [`packages/shared/src/encounter.ts`](../packages/shared/src/encounter.ts) · Fake implementation for callers: [`fakeEngine.ts`](../packages/shared/src/testing/fakeEngine.ts) (`@vip/shared/testing`) · **Contract suite** both engines must pass: `runEngineContract(name, factory, opts?)` in [`contract.ts`](../packages/shared/src/testing/contract.ts) (`@vip/shared/testing/contract`, test files only). Framework-free (no LiveKit, no OpenAI types).
 
 Per student turn (`PatientEngine.respond`):
@@ -219,3 +219,5 @@ playback    → PatientEngine.commit(replyId, SpokenReport {heardText, interrupt
 
 **0.1.23 (additive, doc only, CM's T-CM40 session, #71, 2026-11-28):** `Deflection.reason` `rapport_too_low` is also engine-made for an asked topic whose case fact is still hidden and not released this turn (blocked or unproposed brain release, no trigger, cap), in both Director modes: the actor gives a vague non-answer and never denies it (a later reveal would contradict a "No"). No type change. Actor prompts phrase deflections as instructions without quotable reason labels; the brain guard coerces a valid out-of-order stage to the legal next stage (`stage_coerced`, §3 0.2.11); the brain tail lists each fact's next stage.
 **0.1.24 (additive, CM's T-CM41 session, #72, 2026-11-28):** `packages/shared/src/usage.ts`: `UsageRecorder {record(entry); flush()}`, `UsageEntry`, `UsageRecord` (adds `ts`, `sessionId?`, `source`, `who?`, `issue?`), `UsageKind`, `UsageSource`; optional `CreateLlmClient` option `usage?: UsageRecorder` (in `live` mode `createLlmClient` wraps the client so every call's tokens are recorded; default recorder = file, `source: "cli"`). Default implementation `createUsageRecorder` in `@vip/engine` appends to `logs/usage/<day>/<source>-<sessionId or runId>.jsonl`, never to `coordination/usage.jsonl`; `npm run usage -- --collect` merges. One price table: `packages/shared/src/pricing.ts` (`PRICES`, `priceUsage`; no contract).
+
+**0.1.25 (additive, MN, #75, 2026-11-28):** `VoiceStyler.speed?(voice, affect): number`: optional affect-driven TTS speed (default styler: persona base speed shifted by label × intensity, clamped 0.85–1.2); the engine uses it for `PatientReply.tts.speed`, else `voice.speed`. Default styler instructions now up to 900 chars (was 400; API limit 4096) with a natural-delivery line, richer tone / pace lines and a secondary-affect undertone.
