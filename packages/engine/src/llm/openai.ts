@@ -39,6 +39,8 @@ export function buildOpenAiParams(req: LlmRequest): OpenAI.Chat.ChatCompletionCr
     ...(req.temperature !== undefined ? { temperature: req.temperature } : {}),
     ...(req.reasoning !== undefined ? { reasoning_effort: req.reasoning } : {}),
     // "fast" = OpenAI fast mode = service_tier "priority" (decision on issue #2, D-CM17).
+    // #120: routes requests with the same prefix to the same cache shard (openai-node 6.49 `prompt_cache_key`).
+    ...(req.cacheKey ? { prompt_cache_key: req.cacheKey } : {}),
     ...(req.serviceTier === "fast" ? { service_tier: "priority" as const } : {}),
   };
 }

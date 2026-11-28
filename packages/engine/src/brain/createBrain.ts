@@ -27,6 +27,19 @@ import {
 import { buildBrainMessages } from "./prompt.js";
 import { BrainError, parseBrainDecision } from "./schema.js";
 
+/** Max characters of `BrainDecision.raw` (#120). */
+export const BRAIN_RAW_MAX_CHARS = 1500;
+
+/**
+ * Attaches the raw answer text to a decision (#120).
+ * @param decision Parsed decision.
+ * @param text Answer text seen so far.
+ * @returns The decision with `raw` set (cut to {@link BRAIN_RAW_MAX_CHARS}).
+ */
+function withRaw(decision: BrainDecision, text: string): BrainDecision {
+  return { ...decision, raw: text.slice(0, BRAIN_RAW_MAX_CHARS) };
+}
+
 /** Output token limit of a brain call (a decision is ~80 tokens; the cap stops a runaway answer). */
 export const BRAIN_MAX_TOKENS = 300;
 /** Temperature of a brain call on models that take one (reasoning models get `reasoning` instead). */
@@ -55,6 +68,7 @@ function buildRequest(input: BrainInput, model: string, signal: AbortSignal): Ll
     messages: buildBrainMessages(input),
     maxTokens: BRAIN_MAX_TOKENS,
     ...params,
+    cacheKey: `vip:${input.caseFile.caseId}:${input.personaId}:brain`, // #120
     ...(params.temperature !== undefined ? { temperature: BRAIN_TEMPERATURE } : {}),
     signal,
     meta: { kind: "brain", personaId: input.personaId, brain: input },
@@ -126,7 +140,8 @@ function streamDecision(
           }
           settled = true;
           earlyDecision = decision;
-          resolve({ text, early: { ...decision, events: [...(decision.events ?? []), BRAIN_EARLY_EVENT] } });
+          resolve({ text, early: withRaw({ ...decision, events: [...(decision.events ?? []), BRAIN_EARLY_EVENT] }, text),
+          });
         }
       } catch (err) {
         if (settled) return;
@@ -211,7 +226,7 @@ export function createBrain(
         if ("early" in outcome) return outcome.early;
         const { text } = outcome;
         if (text.trim() === "") throw new BrainError("empty", "brain returned no text");
-        const decision = parseBrainDecision(text);
+        const decision = withRaw(parseBrainDecision(text), text);
         if (decision.reason === "replay_miss" && (config.llmMode ?? DEFAULT_LLM_MODE) === "replay") {
           throw new BrainError("replay_miss", "replay has no labelled line for this utterance");
         }

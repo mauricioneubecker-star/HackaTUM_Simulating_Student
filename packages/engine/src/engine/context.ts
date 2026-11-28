@@ -79,16 +79,22 @@ function anchorsOf(persona: MvpPersona, heardNorm: string): Pick<SpeakerContext,
 }
 
 /**
- * Last heard dialogue turns, without the current student utterance (it travels in `studentUtterance`).
+ * Last heard dialogue turns, without the current student utterance (it travels in `studentUtterance`). #120: the
+ * window start moves in blocks of `floor(max/2)` turns (start is a multiple of the step), so the prompt prefix stays
+ * byte-stable for several exchanges and the provider can cache it; the window holds between `max - step + 1` and
+ * `max` turns once the history exceeds `max`.
  * @param history Session history (may end with this turn's student line).
  * @param turn Current turn.
- * @param max Max number of turns.
- * @returns Copies of the last `max` heard turns.
+ * @param max Max number of turns (at most).
+ * @returns Copies of the heard turns of the block window (never more than `max`).
  */
 export function recentHistory(history: readonly DialogueTurn[], turn: number, max: number): DialogueTurn[] {
   const last = history[history.length - 1];
   const past = last && last.role === "student" && last.turn === turn ? history.slice(0, -1) : history;
-  return max > 0 ? past.slice(-max).map((t) => ({ ...t })) : [];
+  if (max <= 0) return [];
+  const step = Math.max(1, Math.floor(max / 2));
+  const start = past.length <= max ? 0 : Math.ceil((past.length - max) / step) * step;
+  return past.slice(start).map((t) => ({ ...t }));
 }
 
 /**

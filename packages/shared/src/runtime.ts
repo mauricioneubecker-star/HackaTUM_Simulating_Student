@@ -594,6 +594,12 @@ export interface LlmRequest {
   /** Since 0.1.7 (research 15 T2): "fast" = OpenAI fast mode (`service_tier`); only if the latency probe shows a gain. */
   serviceTier?: "default" | "fast";
   signal?: AbortSignal;
+  /**
+   * Since 0.1.34 (#120): prompt-cache routing key. The OpenAI client sends it as `prompt_cache_key` so requests with
+   * the same stable prefix land on the same cache shard. Brain `vip:<caseId>:<personaId>:brain`, actor
+   * `vip:<personaId>:actor`. Not a secret; other clients ignore it.
+   */
+  cacheKey?: string;
   /** Since 0.1.11 (T-CM3, issue #2): optional side channel for non-network clients; see `LlmRequestMeta`. */
   meta?: LlmRequestMeta;
 }
@@ -795,6 +801,12 @@ export interface BrainDecision {
    * one dropped release / ICE release item. The engine appends them to the turn's events.
    */
   events?: string[];
+  /**
+   * Since 0.1.34 (#120), optional, set by `createBrain`, never by the model: the raw answer text the parser saw (cut to
+   * 1500 chars; with an early resolve the text received up to that point). Copied to `director.brain.raw` of the turn
+   * log in `mode: "eval"` only; never in the SpeakerContext, never in student-facing paths.
+   */
+  raw?: string;
 }
 
 /**
@@ -873,7 +885,9 @@ export interface EngineConfig {
   /** Hard budget for the LLM analyzer before falling back to rules, ms (default 350 since 0.1.4; only used by `director: "hybrid"`, Stage 2 since D-CM16). */
   analyzerTimeoutMs?: number;
   /**
-   * Dialogue turns passed to the Speaker (default 40, since §5 0.1.2: a whole 15-minute interview,
+   * At most this many dialogue turns are passed to the Speaker and the brain (default 40, since §5 0.1.2: a whole
+   * 15-minute interview; since 0.1.34 (#120) the window start moves in blocks of floor(max/2) so the prompt prefix
+   * stays byte-stable for 10 exchanges at a time and the provider can cache it, so the window holds max/2 … max turns),
    * so improvised non-medical details stay in context; explicit improvisation memory = stage 2, OD-18).
    */
   historyTurns?: number;

@@ -42,6 +42,7 @@ export function createLlmSpeaker(llm: LlmClient, config: EngineConfig): Speaker 
         messages: buildSpeakerMessages(ctx),
         maxTokens: TOKENS_PER_SENTENCE * effectiveMaxSentences(ctx) + TOKEN_HEADROOM,
         ...modelParams(config.speakerModel),
+        ...(ctx.personaId ? { cacheKey: `vip:${ctx.personaId}:actor` } : {}), // #120 (no case id in the context)
         signal,
         meta: {
           kind: "actor",

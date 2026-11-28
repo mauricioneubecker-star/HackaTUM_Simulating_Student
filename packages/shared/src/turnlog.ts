@@ -50,6 +50,11 @@ export interface BrainLog {
   end?: { proposed: boolean; honoured: boolean };
   /** The brain's reason cut to 160 characters. Log / tutor only, never sent to the actor. */
   reason?: string;
+  /**
+   * Since §3 0.2.19 (#120): the raw brain answer text (cut to 1500 chars), only in `mode: "eval"` lines, to diagnose
+   * `brain_lenient:*` drops. Log only: never in the SpeakerContext or any student-facing path.
+   */
+  raw?: string;
 }
 
 export interface TurnLogLine {

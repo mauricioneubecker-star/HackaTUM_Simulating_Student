@@ -6,6 +6,19 @@
 import type { BuildTurnLogLine, BuildTurnLogLineArgs, TurnLogLine } from "@vip/shared";
 
 /**
+ * Drops `director.brain.raw` outside `mode: "eval"` (#120: raw brain text is eval / scenario diagnostics only).
+ * @param director The turn's director block.
+ * @param mode Log line mode.
+ * @returns The block unchanged, or a copy without `brain.raw`.
+ */
+function forMode(director: NonNullable<TurnLogLine["director"]>, mode: TurnLogLine["mode"]): NonNullable<TurnLogLine["director"]> {
+  if (mode === "eval" || !director.brain || director.brain.raw === undefined) return director;
+  const { raw, ...brain } = director.brain;
+  void raw;
+  return { ...director, brain };
+}
+
+/**
  * Build one turn-log line.
  * @param args Mode, labels, snapshot, student text, reply + result, what was heard, commit result, latency, events.
  * @returns The JSON-serialisable log line (schema v0.2).
@@ -45,7 +58,7 @@ export const buildTurnLogLine: BuildTurnLogLine = (args: BuildTurnLogLineArgs): 
       speakerOut: usage.outputTokens,
       ...(usage.cachedTokens !== undefined ? { speakerCached: usage.cachedTokens } : {}),
     },
-    ...(args.director ? { director: args.director } : {}),
+    ...(args.director ? { director: forMode(args.director, args.mode) } : {}),
     ...(args.withheld?.length ? { withheld: args.withheld } : {}),
     events: args.events ?? [],
   };

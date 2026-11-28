@@ -62,13 +62,13 @@ describe("createBrain: valid output", () => {
   it("parses valid JSON streamed in many small chunks", async () => {
     const llm = new FakeLlmClient(chunks(validDecisionJson(), 7));
     const decision = await createBrain(ANGINA, CONFIG, llm).decide(input(), new AbortController().signal);
-    expect(decision).toEqual(fullDecision());
+    expect(decision).toEqual({ ...fullDecision(), raw: expect.any(String) });
     expect(llm.requests).toHaveLength(1);
   });
 
   it("accepts a fenced answer", async () => {
     const llm = new FakeLlmClient(["```json\n", validDecisionJson(), "\n```"]);
-    expect(await createBrain(ANGINA, CONFIG, llm).decide(input(), new AbortController().signal)).toEqual(fullDecision());
+    expect(await createBrain(ANGINA, CONFIG, llm).decide(input(), new AbortController().signal)).toEqual({ ...fullDecision(), raw: expect.any(String) });
   });
 });
 
@@ -222,6 +222,7 @@ describe("createBrain: request", () => {
       model,
       messages: buildBrainMessages(brainIn),
       maxTokens: BRAIN_MAX_TOKENS,
+      cacheKey: `vip:${ANGINA.caseId}:P-downplayer:brain`, // #120
       ...params,
       signal: expect.any(AbortSignal), // #83: the brain's own signal, following `signal` (see "abort")
       meta: { kind: "brain", personaId: "P-downplayer", brain: brainIn },
@@ -245,7 +246,7 @@ describe("createBrain: request", () => {
     const plain = await createBrain(ANGINA, CONFIG, new FakeLlmClient([validDecisionJson()])).decide(input(), signal);
     const wrapped = await createBrain(ANGINA, CONFIG, wrapper).decide(input(), signal);
     expect(wrapped).toEqual(plain);
-    expect(wrapped).toEqual(fullDecision());
+    expect(wrapped).toEqual({ ...fullDecision(), raw: expect.any(String) });
     const [system, user] = inner.requests[0]!.messages;
     const [ownSystem, ownUser] = buildBrainMessages(input());
     expect(system!.content).toBe(`${ownSystem!.content}\n${canary}`);

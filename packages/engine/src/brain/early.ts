@@ -168,5 +168,6 @@ export function earlyMismatch(early: object, full: object): string[] {
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
   keys.delete(EARLY_RESOLVE_KEY);
   keys.delete("events");
+  keys.delete("raw"); // #120: log-only text, set by createBrain on the early decision only
   return [...keys].filter((k) => canonical(a[k]) !== canonical(b[k])).sort();
 }

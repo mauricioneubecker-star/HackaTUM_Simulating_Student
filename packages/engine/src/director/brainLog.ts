@@ -55,5 +55,6 @@ export function buildBrainLog(decision: BrainDecision, outcome: BrainOutcome): B
       ? { end: { proposed: decision.end === true, honoured: decision.end === true && outcome.endHonoured } }
       : {}),
     ...(reason ? { reason } : {}),
+    ...(typeof decision.raw === "string" ? { raw: decision.raw } : {}), // stripped outside mode "eval" (buildTurnLogLine)
   };
 }

@@ -147,7 +147,7 @@ describe("createBrain early resolve", () => {
     const { llm, release, ended } = gatedClient(ORDERED);
     const d = await createBrain(ANGINA, CONFIG, llm).decide(input(), new AbortController().signal);
     expect(ended()).toBe(false);
-    expect(d).toEqual({ ...WITHOUT_REASON, events: [BRAIN_EARLY_EVENT] });
+    expect(d).toEqual({ ...WITHOUT_REASON, events: [BRAIN_EARLY_EVENT], raw: expect.any(String) });
     release();
   });
 
@@ -208,7 +208,7 @@ describe("createBrain early resolve", () => {
     const { llm, release } = gatedClient(ORDERED);
     const pending = createBrain(ANGINA, CONFIG, llm, { earlyResolve: false }).decide(input(), new AbortController().signal);
     setTimeout(release, 10);
-    expect(await pending).toEqual(fullDecision());
+    expect(await pending).toEqual({ ...fullDecision(), raw: expect.any(String) });
   });
 
   it("off in replay mode (the replay_miss marker sits in reason)", async () => {
