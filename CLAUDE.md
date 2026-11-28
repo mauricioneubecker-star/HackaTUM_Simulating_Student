@@ -3,6 +3,11 @@
 > **Read this first, every session.** It explains what we are building, how our team of
 > humans (each with their own Claude instance) coordinates through this repo, and the rules that
 > keep us from duplicating or breaking each other's work.
+>
+> **All AI coding agents follow this file** — Claude Code reads `CLAUDE.md`, Codex and other agents read `AGENTS.md`,
+> which is a symlink to this file (same content, never edit it separately). Wherever it says "Claude", read "your AI
+> agent". A Codex session follows exactly the same protocol: §0 setup, §2.1 session start, self-assign issues,
+> keep issues current, commit policy, paid-call rules.
 
 ---
 
@@ -177,7 +182,7 @@ Architecture and stack choices are tracked in `coordination/DECISIONS.md`. Nothi
 - `main` must always run. Experiments go behind a flag, on a branch, or in `spikes/`.
 - One branch per task, e.g. `t-mn3-mock-patient`. Merge into `main` as soon as it works — small, frequent merges beat big ones.
 - `git pull --rebase` before editing any coordination file. On a conflict there, **keep both sides' lines** — never drop someone else's entry.
-- **Commit/push policy (decided by clemens):** sessions may commit and push at checkpoints without asking **if** the change was code-reviewed (`/code-review` or a review subagent; findings fixed or listed) **and** you report it in the session: what was committed, review result, issues touched. Never force-push, never commit secrets.
+- **Commit/push policy (decided by clemens):** sessions may commit and push at checkpoints without asking **if** the change was code-reviewed (Claude Code: `/code-review` or a review subagent; Codex: `/review`; findings fixed or listed) **and** you report it in the session: what was committed, review result, issues touched. Never force-push, never commit secrets.
 - Lockfile conflicts: `docs/build/README.md` §8 (take main's lockfile, never hand-merge).
 - Don't reformat, rename or move files outside your current task.
 - Commit messages in English, Conventional Commits: `feat(patient): …`, `fix(voice): …`, `docs(decisions): record D-MN1`.
