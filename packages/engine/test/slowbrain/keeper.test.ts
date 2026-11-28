@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import type { PersonaId } from "@vip/shared";
 import { loadRepoCase } from "@vip/shared/testing/contract";
 import { SLOW_PLAN_MAX_LAG, SlowPlanKeeper } from "../../src/slowbrain/keeper.js";
-import { caseStems, caseWording, groundedInPatientLines, overlapsCaseWording, socialHistoryTopic } from "../../src/slowbrain/memoryChecks.js";
+import { caseStems, caseWording, groundedInPatientLines, keyGrounded, overlapsCaseWording, sameDetail, socialHistoryTopic } from "../../src/slowbrain/memoryChecks.js";
 import type { SlowResult } from "../../src/slowbrain/slowBrain.js";
 import type { SlowPlan } from "../../src/slowbrain/schema.js";
 
@@ -47,7 +47,13 @@ describe("memory: case wording (#159)", () => {
   });
 
   it("keeps everyday details the case does not have", () => {
-    for (const t of ["dog Max", "weekend washed the car", "grandson Tim plays the trumpet"]) expect(overlapsCaseWording(t, FRANK), t).toBe(false);
+    for (const t of ["dog Max", "weekend washed the car", "grandson Tim plays the trumpet", "fishing"]) expect(overlapsCaseWording(t, FRANK), t).toBe(false);
+  });
+
+  it("cold review: the overlap is checked on the value only, so a generic key does not drop a novel detail", () => {
+    const k = new SlowPlanKeeper(2, { leaks: () => [], patientLines: () => ["I go fishing most Sundays."], caseStems: caseStems(["His hobbies are many."]) });
+    k.ingest(ok([{ key: "hobby", value: "fishing" }]), 4);
+    expect(k.memory()).toEqual(["hobby: fishing"]);
   });
 
   it("the keeper drops the wedding entry with slow_brain_dropped:case_wording even when the patient said it", () => {
@@ -64,10 +70,14 @@ describe("memory: social history deny (#159)", () => {
     expect(socialHistoryTopic("weekend: went to the pub")).toBe("alcohol");
     expect(socialHistoryTopic("quit smoking last year")).toBe("smoking");
     expect(socialHistoryTopic("holiday in Spain")).toBe("travel");
-    expect(socialHistoryTopic("sleeps badly")).toBeUndefined(); // only listed word forms
+    expect(socialHistoryTopic("sleeps badly")).toBe("sleep"); // cold review: other word forms too
     expect(socialHistoryTopic("can't sleep")).toBe("sleep");
+    expect(socialHistoryTopic("works with chemical cleaners")).toBe("job_exposures");
+    expect(socialHistoryTopic("drinker")).toBe("alcohol");
+    expect(socialHistoryTopic("cigs after dinner")).toBe("smoking");
+    expect(socialHistoryTopic("takes her pills at breakfast")).toBe("medication");
     expect(socialHistoryTopic("dog: Max")).toBeUndefined();
-    expect(socialHistoryTopic("drinker")).toBeUndefined(); // whole words only
+    expect(socialHistoryTopic("singing in the choir")).toBeUndefined(); // "sing" is no "sex" / "sleep" prefix
   });
 
   it("the keeper drops a social-history detail with slow_brain_dropped:social_history", () => {
@@ -89,6 +99,16 @@ describe("memory: grounding (#159)", () => {
     expect(groundedInPatientLines("went fishing at the lake", lines)).toBe(false);
     expect(groundedInPatientLines("the", lines)).toBe(false); // nothing to check
     expect(groundedInPatientLines("Max", [])).toBe(false);
+    expect(groundedInPatientLines("Grandson Tim", ["My grandson Tim visits on Sundays."])).toBe(true); // first word no anchor
+    expect(groundedInPatientLines("Grandson Tom", ["My grandson Tim visits on Sundays."])).toBe(false);
+  });
+
+  it("cold review: a key of two or more words must be heard too; a one-word label passes", () => {
+    expect(keyGrounded("dog", [])).toBe(true);
+    expect(keyGrounded("brother Tom", ["He works at the bakery."])).toBe(false);
+    expect(keyGrounded("brother Tom", ["My brother Tom works at the bakery."])).toBe(true);
+    const k = keeper(["He works at the bakery."]);
+    expect(k.ingest(ok([{ key: "brother Tom", value: "works at the bakery" }]), 4).events).toContain("slow_brain_dropped:ungrounded");
   });
 
   it("the keeper drops an ungrounded detail and keeps a grounded one", () => {
@@ -116,6 +136,19 @@ describe("memory: first-write-wins (#159)", () => {
     expect(third.events.filter((e) => e.startsWith("slow_brain_dropped"))).toEqual([]);
     expect(k.memory()).toEqual(["dog: Max", "weekend: washed the car on Saturday"]);
     expect(k.improvisedPairs()).toEqual([{ key: "dog", value: "Max" }, { key: "weekend", value: "washed the car on Saturday" }]);
+  });
+
+  it("cold review: a value that contains or is contained in the stored one is the same detail, not an overwrite", () => {
+    expect(sameDetail("Rex", "a dog named Rex")).toBe(true);
+    expect(sameDetail("Rex", "a cat named Tibbles")).toBe(false);
+    expect(sameDetail("dog Rex", "a dog named Rex")).toBe(true);
+    expect(sameDetail("Max", "max.")).toBe(true);
+    expect(sameDetail("Max", "Maxine")).toBe(false);
+    const k = keeper(["Our dog Rex is old.", "A dog named Rex, yes."]);
+    k.ingest(ok([{ key: "pet", value: "dog Rex" }]), 2);
+    const again = k.ingest(ok([{ key: "pet", value: "a dog named Rex" }], 4), 6);
+    expect(again.events.filter((e) => e.startsWith("slow_brain_dropped"))).toEqual([]);
+    expect(k.memory()).toEqual(["pet: dog Rex"]);
   });
 
   it("once full, new keys are dropped (slow_brain_dropped:full) and the first ones stay", () => {

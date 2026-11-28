@@ -352,6 +352,28 @@ describe("slow input and memory in the engine (#159)", () => {
   });
 });
 
+describe("staleness in the engine (#159 cold review)", () => {
+  it("live mode: a call that finishes long after it started is dropped as stale and never reaches the speaker", async () => {
+    const seen: SpeakerContext[] = [];
+    const llm = new FakeLlmClient(() => JSON.stringify({ note: "late note" }), { firstTokenMs: 1000 }); // long, so a loaded run cannot take it before turn 6
+    const e = engine(llm, { slowBrain: { ...SLOW_CFG } }, seen); // no lockstep: plans are taken whenever they arrive
+    const open = await e.open();
+    e.commit(open.replyId, { heardText: await collectText(open), interrupted: false });
+    const turn = async (line: string): Promise<string[]> => {
+      const r = await e.respond(line);
+      const text = await collectText(r);
+      const res = await r.done;
+      e.commit(r.replyId, { heardText: text, interrupted: false });
+      return res.events ?? [];
+    };
+    for (const line of LINES.slice(0, 6)) await turn(line); // call starts after turn 2, still in flight through turn 6
+    await new Promise((r) => setTimeout(r, 1200));
+    const events = await turn(LINES[6]!); // turn 7 takes it: 7 - 2 > 3
+    expect(events).toContain("slow_brain_dropped:stale");
+    expect(seen.at(-1)!.slowNote).toBeUndefined();
+  });
+});
+
 describe("config and params (#105)", () => {
   const root = { repoRoot: findRepoRoot() };
   it("defaults leave the config unchanged (no new keys)", () => {

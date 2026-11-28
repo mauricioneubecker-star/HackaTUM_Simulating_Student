@@ -198,9 +198,10 @@ the free parts below are on `t-cm159-slowbrain`. The enum arc, arm E (determinis
   brain no longer sees mood numbers: do not run a paid C arm on this state.
 - **Memory** (`slowbrain/keeper.ts`, `memoryChecks.ts`): first-write-wins per key (a later plan cannot overwrite a
   detail; `slow_brain_dropped:overwrite`), at most 12 (`full`). A detail is stored only if its value is grounded in a heard
-  patient line (names and numbers verbatim, two thirds of the other words; `ungrounded`), it shares no wording with any fact,
-  ICE item, biography, opener or inner monologue of the persona (released or not; `case_wording`), and it touches no
-  D-CM38 social-history topic (`social_history`). The pilot's "daughter's wedding" entry is now dropped.
+  patient line (names after the first word and numbers verbatim, two thirds of the words; a key of two or more words must
+  be heard too; `ungrounded`), its value shares no wording with any fact, ICE item, biography, opener or inner monologue
+  of the persona (released or not; `case_wording`), and it touches no D-CM38 social-history topic or medication
+  (`social_history`). A same-key value that contains or is contained in the stored one counts as the same detail. The pilot's "daughter's wedding" entry is now dropped.
 - **Staleness:** a plan taken more than 3 turns after its call started is dropped (`slow_brain_dropped:stale`, block
   `error: "stale"`); the previous plan stays in force. Lockstep text runs take plans at t+2, so this only bites in live voice.
 - **Usage collector** (`scripts/slowbrain-run.ts`): records are selected by their own `ts` ≥ step start; the mtime only

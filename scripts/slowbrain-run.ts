@@ -244,12 +244,15 @@ export function commandFor(step: PlanStep, maxUsd: number, dry: boolean): { cmd:
   };
 }
 
+/** #159 cold review: the mtime pre-filter stays loose (coarse filesystem mtimes); `recordSince` does the exact cut. */
+export const MTIME_SLACK_MS = 2000;
+
 /**
  * Collect the usage records written during a step (`logs/usage/<date>/scenario-*.jsonl`) into
  * `<outDir>/usage-calls.ndjson`, which `slowbrain-metrics` reads for the brain / speaker cached-token share.
  * #159 / #151 item 3: a record counts when its own `ts` is at or after the step start. Selecting whole files by mtime
  * double-counted, because the next step appends to (or touches) a file the previous step wrote. The mtime only skips
- * files untouched since the step started; lines without a parseable `ts` are skipped.
+ * files untouched since well before the step started ({@link MTIME_SLACK_MS}); lines without a parseable `ts` are skipped.
  * @param root Repo root.
  * @param outDir Run folder (relative to root).
  * @param sinceMs Step start (epoch ms).
@@ -264,7 +267,7 @@ export function collectUsageCalls(root: string, outDir: string, sinceMs: number)
     if (!statSync(d).isDirectory()) continue;
     for (const f of readdirSync(d).sort()) {
       if (!f.startsWith("scenario-") || !f.endsWith(".jsonl")) continue;
-      if (statSync(join(d, f)).mtimeMs < sinceMs) continue; // nothing written since the step started
+      if (statSync(join(d, f)).mtimeMs < sinceMs - MTIME_SLACK_MS) continue; // nothing written since the step started
       for (const line of readFileSync(join(d, f), "utf8").split("\n")) if (line.trim() && recordSince(line, sinceMs)) lines.push(line);
     }
   }

@@ -15,7 +15,9 @@
  * The "fidelity" column (largest dimension difference between the plans-on replay and the log) checks the replay
  * itself: with the code the logs were made with it is ~0.
  *
- * Usage: `npx tsx scripts/slowbrain-replay.ts <run dir or .jsonl> ... [--every 4] [--json]`
+ * Usage: `npx tsx scripts/slowbrain-replay.ts <run dir or .jsonl> ... [--every 4] [--json]`. `--every` must match the
+ * run's `SLOW_BRAIN_EVERY` (it sets the plan lifetime); the default 4 is the #105 pilot's C arms, not the engine
+ * default 3.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";

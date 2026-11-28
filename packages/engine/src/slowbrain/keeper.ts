@@ -11,7 +11,7 @@
  * (`memoryChecks.ts`).
  */
 import type { TurnLogLine } from "@vip/shared";
-import { groundedInPatientLines, overlapsCaseWording, socialHistoryTopic, type CaseStems } from "./memoryChecks.js";
+import { groundedInPatientLines, keyGrounded, overlapsCaseWording, sameDetail, socialHistoryTopic, type CaseStems } from "./memoryChecks.js";
 import type { SlowResult } from "./slowBrain.js";
 import type { SlowPlan } from "./schema.js";
 
@@ -132,11 +132,12 @@ export class SlowPlanKeeper {
     const text = `${key} ${value}`;
     if (inventsFamilyMedicalHistory(text) || this.leaks(text).length) return "improvised";
     if (socialHistoryTopic(text)) return "social_history";
-    if (overlapsCaseWording(text, this.caseStems)) return "case_wording";
-    if (!groundedInPatientLines(value, this.patientLines())) return "ungrounded";
+    if (overlapsCaseWording(value, this.caseStems)) return "case_wording";
+    const lines = this.patientLines();
+    if (!groundedInPatientLines(value, lines) || !keyGrounded(key, lines)) return "ungrounded";
     const k = normKey(key);
     const had = this.improvised.get(k);
-    if (had !== undefined) return normValue(had.value) === normValue(value) ? undefined : "overwrite";
+    if (had !== undefined) return sameDetail(had.value, value) ? undefined : "overwrite";
     if (this.improvised.size >= IMPROVISED_KEEP_MAX) return "full";
     this.improvised.set(k, { key: key.trim(), value: value.trim() });
     return undefined;
@@ -224,13 +225,4 @@ function blockOf(r: Extract<SlowResult, { ok: true }>, clean: SlowPlan): NonNull
  */
 function normKey(key: string): string {
   return key.trim().toLowerCase().replace(/\s+/g, " ");
-}
-
-/**
- * #159: value compared when the same key comes again (case, spacing, curly apostrophes and final punctuation ignored).
- * @param value Detail.
- * @returns Normalised value.
- */
-function normValue(value: string): string {
-  return value.trim().toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, " ").replace(/[.!]+$/, "");
 }

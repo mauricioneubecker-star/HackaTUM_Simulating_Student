@@ -147,11 +147,22 @@ describe("collectUsageCalls by record ts (#159, #151 item 3)", () => {
     writeFileSync(join(day, "scenario-b.jsonl"), rec("2026-11-28T20:30:00.000Z", "slow_brain") + "\n" + "not json\n" + JSON.stringify({ kind: "no ts" }) + "\n");
     // a new record in a file untouched since before the start is skipped by the mtime pre-filter
     writeFileSync(join(day, "scenario-c.jsonl"), rec("2026-11-28T21:05:00.000Z", "brain") + "\n");
-    utimesSync(join(day, "scenario-c.jsonl"), new Date(start - 60_000), new Date(start - 60_000));
+    utimesSync(join(day, "scenario-c.jsonl"), new Date(start - 60_000), new Date(start - 60_000)); // well before (> MTIME_SLACK_MS)
     writeFileSync(join(day, "other.jsonl"), rec("2026-11-28T21:01:00.000Z", "brain") + "\n");
     expect(collectUsageCalls(root, "out", start)).toBe(1);
     const out = readFileSync(join(root, "out", "usage-calls.ndjson"), "utf8").trim().split("\n");
     expect(out.map((l) => (JSON.parse(l) as { kind: string }).kind)).toEqual(["speaker"]);
+  });
+
+  it("cold review: a file whose coarse mtime falls just before the step start is still read", () => {
+    const root = mkdtempSync(join(tmp, "usage-mt-"));
+    const day = join(root, "logs", "usage", "2026-11-28");
+    mkdirSync(day, { recursive: true });
+    mkdirSync(join(root, "out"));
+    const start = Date.parse("2026-11-28T21:00:00.400Z");
+    writeFileSync(join(day, "scenario-a.jsonl"), JSON.stringify({ ts: "2026-11-28T21:00:00.700Z", kind: "brain" }) + "\n");
+    utimesSync(join(day, "scenario-a.jsonl"), new Date(start - 400), new Date(start - 400)); // truncated to the second
+    expect(collectUsageCalls(root, "out", start)).toBe(1);
   });
 
   it("writes nothing and returns 0 without matching records", () => {
