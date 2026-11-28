@@ -4,7 +4,7 @@
  */
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { createEncounter, toCaseSummary } from "@vip/engine";
+import { createEncounter, engineLabel, toCaseSummary } from "@vip/engine";
 import type {
   CaseSummary,
   CreateSessionRequest,
@@ -109,7 +109,7 @@ function createTextSession(
       ...(cfg.analyzerModel ? { analyzer: cfg.analyzerModel } : {}),
     },
     now: deps.now,
-    ...(deps.config.engine === "fake" ? { engineLabel: "fake@dev" } : {}),
+    engineLabel: engineLabel(deps.config.engine === "fake" ? "fake" : "engine"), // #66: engine@<sha>, CONTRACTS §3
   });
   const session: TextSession = { mode: "text", id: sessionId, encounter, opened: false, busy: false, lastActive: deps.now() };
   encounter.on((e) => {

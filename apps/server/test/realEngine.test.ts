@@ -200,7 +200,7 @@ describe("real engine: tutor mode", () => {
       expect(debug.turn).toBe(i);
       expect(idStages(line.released)).toEqual(idStages(debug.released));
       expect(idStages(line.revealed)).toEqual(idStages(commit.revealed));
-      expect(line).toMatchObject({ mode: "text", interrupted: false, engine: "engine@dev", models: { speaker: "template" } });
+      expect(line).toMatchObject({ mode: "text", interrupted: false, engine: expect.stringMatching(/^engine@([0-9a-f]{7}|dev)$/), models: { speaker: "template" } }); // #66
     });
 
     const fact = (factId: string) => caseFile.medical.facts.find((f) => f.id === factId)!;
