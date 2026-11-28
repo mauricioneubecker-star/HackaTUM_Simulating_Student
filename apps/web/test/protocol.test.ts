@@ -147,9 +147,9 @@ describe("parseStateEvent / toStateEvent", () => {
     );
   });
 
-  it("knows all eight emotion labels", () => {
+  it("knows all twelve emotion labels (#94: neutral + Anam's 11 cues)", () => {
     expect([...EMOTION_LABELS].sort()).toEqual(
-      ["anxious", "calm", "embarrassed", "guarded", "in_pain", "irritated", "relieved", "sad"],
+      ["angry", "concerned", "curious", "distressed", "happy", "laughter", "neutral", "playful", "sad", "supportive", "surprised", "warm"],
     );
   });
 });

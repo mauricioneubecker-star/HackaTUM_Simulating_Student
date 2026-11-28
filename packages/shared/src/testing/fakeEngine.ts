@@ -43,7 +43,7 @@ const CALM: AffectState = {
   sadness: 0.1,
   pain: 0.2,
   embarrassment: 0,
-  label: "calm",
+  label: "neutral",
   intensity: 0.2,
 };
 

@@ -11,7 +11,7 @@ import type { TurnDebugEvent } from "../src/state/session.js";
 
 afterEach(cleanup);
 
-const AFFECT = { anxiety: 0.4, irritation: 0.1, sadness: 0, pain: 0.2, embarrassment: 0.6, label: "embarrassed", intensity: 0.6 };
+const AFFECT = { anxiety: 0.4, irritation: 0.1, sadness: 0, pain: 0.2, embarrassment: 0.6, label: "concerned", intensity: 0.6 };
 
 /**
  * A `turn_debug` event with defaults.
@@ -106,11 +106,11 @@ describe("RapportStrip (#49 views 2 + 5)", () => {
 
 describe("AffectStrip (#49 view 4)", () => {
   it("one bar cluster per turn, newest first, with the label", () => {
-    const { container } = render(<AffectStrip events={[ev(1), ev(2, {}, { affect: { ...AFFECT, label: "calm", intensity: 0.1 } })]} />);
+    const { container } = render(<AffectStrip events={[ev(1), ev(2, {}, { affect: { ...AFFECT, label: "neutral", intensity: 0.1 } })]} />);
     const turns = screen.getAllByTestId("affect-turn");
     expect(turns[0]!.textContent).toContain("T2");
-    expect(turns[0]!.textContent).toContain("calm 0.10");
-    expect(turns[1]!.textContent).toContain("embarrassed 0.60");
+    expect(turns[0]!.textContent).toContain("neutral 0.10");
+    expect(turns[1]!.textContent).toContain("concerned 0.60");
     expect(container.querySelectorAll(".affect__bar")).toHaveLength(10);
   });
 });

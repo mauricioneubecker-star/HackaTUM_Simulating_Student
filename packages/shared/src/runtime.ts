@@ -192,16 +192,29 @@ export interface IceState {
   spokenAtTurn?: number;
 }
 
-/** Coarse emotion label for UI, TTS and logs. */
-export type EmotionLabel =
-  | "calm"
-  | "anxious"
-  | "irritated"
-  | "sad"
-  | "in_pain"
-  | "embarrassed"
-  | "relieved"
-  | "guarded";
+/**
+ * Coarse emotion label for the avatar, UI, TTS and logs (§5 0.2.0, D-RM2 / D-CM51, #94): `neutral` plus the 11
+ * Director Notes cues of the Anam avatar (https://anam.ai/docs/personas/director-notes), so the brain's emotion
+ * drives the avatar 1:1. `neutral` = no cue (baseline face). Replaces `calm, anxious, irritated, sad, in_pain,
+ * embarrassed, relieved, guarded` (0.1.x). Finer nuance (worried vs embarrassed, pain) lives in the
+ * {@link AffectDimension} values, not in the label.
+ */
+export const EMOTION_LABELS = [
+  "neutral",
+  "happy",
+  "warm",
+  "playful",
+  "curious",
+  "supportive",
+  "concerned",
+  "sad",
+  "surprised",
+  "angry",
+  "distressed",
+  "laughter",
+] as const;
+/** One of {@link EMOTION_LABELS}. */
+export type EmotionLabel = (typeof EMOTION_LABELS)[number];
 
 /**
  * Explicit affect model (T-CM3). Dimensions 0–1; `label` and `intensity`

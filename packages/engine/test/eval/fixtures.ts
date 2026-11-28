@@ -29,7 +29,7 @@ export function makeLine(over: Partial<TurnLogLine> = {}): TurnLogLine {
     iceRevealed: [],
     deflections: [],
     rapport: 0.4,
-    affect: { anxiety: 0.2, irritation: 0.1, sadness: 0.1, pain: 0.2, embarrassment: 0, label: "calm", intensity: 0.2 },
+    affect: { anxiety: 0.2, irritation: 0.1, sadness: 0.1, pain: 0.2, embarrassment: 0, label: "neutral", intensity: 0.2 },
     latency: { endpointingMs: 0 } as TurnLogLine["latency"],
     tokens: { speakerIn: 0, speakerOut: 0 },
     events: [],

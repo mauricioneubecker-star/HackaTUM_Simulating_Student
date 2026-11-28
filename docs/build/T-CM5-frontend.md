@@ -279,7 +279,7 @@ human before going on.
   `FIXTURE_VOICE_TURN`: deltas concatenate, `patient_done` finalises, `turn_debug` dropped when debug is off,
   `session_ended` → `ended`, error → `error` with text-mode offer.
 - `web/test/patientView.test.tsx` (jsdom): renders the face without `avatarTrack`; neutral face when `emotion` is null.
-- `web/test/face.test.ts`: `faceParams` for every `EmotionLabel` × intensity 0 / 0.5 / 1 stays in range; `calm` at 0 = neutral.
+- `web/test/face.test.ts`: `faceParams` for every `EmotionLabel` × intensity 0 / 0.5 / 1 stays in range; `calm` at 0 = neutral. *(#94/#97: `calm` is now `neutral`; 12 labels with a target face each, kept.)*
 - `web/test/protocol.test.ts`: `parseStateEvent` rejects malformed JSON without throwing and **ignores an unknown
   `type`** (returns `undefined`, logs once); `parseTextTurnEvent` likewise ignores an unknown SSE event `type`.
 - Optional jsdom component test: debug toggle off → no `<pre>` in the DOM.

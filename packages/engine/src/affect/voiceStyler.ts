@@ -6,8 +6,13 @@
  * fixed "talk like a real person" line (pitch and rhythm variation, natural pauses, breath), richer tone / pace lines
  * per label × band, an undertone from strong secondary affect dimensions, and tag hints; `speed()` shifts the
  * persona's base speed with the emotion (anxious / irritated faster, sad / in pain slower).
+ *
+ * #94 (D-RM2 / D-CM51): the label is now the avatar's cue (`concerned` = worry or embarrassment, `angry`, `distressed`
+ * = pain, plus positive cues). The voice keys on the finer `fineMood` (mood.ts), so the #75 tone / pace / speed values
+ * stay under their old mood names (calm → neutral); #96 adds lines for the positive cues.
  */
-import type { AffectState, EmotionLabel, EmotionTag, VoiceProfile, VoiceStyler } from "@vip/shared";
+import type { AffectState, EmotionTag, VoiceProfile, VoiceStyler } from "@vip/shared";
+import { fineMood, type FineMood } from "./mood.js";
 
 /** Hard length cap of the instruction text (#75: was 400; the API allows 4096). */
 export const MAX_INSTRUCTION_CHARS = 1400; // #75: 900 cut the persona character at strong moods (API limit 4096)
@@ -47,9 +52,9 @@ export const NATURAL_DELIVERY =
   "between phrases, take small natural pauses at commas and dashes, and a light breath before a longer answer. " +
   "Never monotone.";
 
-/** Tone line per label and band. */
-export const TONE: Readonly<Record<EmotionLabel, Record<Band, string>>> = {
-  calm: {
+/** Tone line per fine mood and band. */
+export const TONE: Readonly<Record<FineMood, Record<Band, string>>> = {
+  neutral: {
     low: "Sound relaxed and even, with a friendly, easy warmth.",
     mid: "Sound calm and steady, unhurried, matter-of-fact.",
     high: "Sound very calm and composed, low and even.",
@@ -79,24 +84,50 @@ export const TONE: Readonly<Record<EmotionLabel, Record<Band, string>>> = {
     mid: "Sound embarrassed: quieter, hesitant, looking for words.",
     high: "Sound deeply ashamed: mumbling, very quiet, words trailing away.",
   },
-  relieved: {
-    low: "Sound a touch lighter, the tension easing.",
-    mid: "Sound relieved: softer, a warm exhale in the voice.",
-    high: "Sound very relieved: a long exhale, warm and almost laughing.",
+  // #96: positive cues (#95 produces them only while no negative dimension is on).
+  happy: {
+    low: "Sound pleased, a light smile in the voice.",
+    mid: "Sound happy and bright: a lifted pitch and a smile you can hear.",
+    high: "Sound delighted: bright and lively, close to laughing.",
   },
-  guarded: {
-    low: "Sound a little reserved and polite.",
-    mid: "Sound guarded and wary: cool, careful, giving little away.",
-    high: "Sound closed off and distrustful: cold, flat and short.",
+  warm: {
+    low: "Sound a touch lighter and friendlier, the tension easing.",
+    mid: "Sound warm and open: softer, a kind, grateful tone, a warm exhale in the voice.",
+    high: "Sound very warm and grateful: soft, heartfelt, almost moved.",
+  },
+  playful: {
+    low: "Sound lightly amused, with a dry, joking edge.",
+    mid: "Sound playful: a teasing lilt, as if sharing a small joke.",
+    high: "Sound openly joking: lively and teasing, grinning through the words.",
+  },
+  curious: {
+    low: "Sound mildly interested.",
+    mid: "Sound curious and attentive, the pitch lifting a little on the important words.",
+    high: "Sound very curious, eager to understand: alert and leaning in.",
+  },
+  supportive: {
+    low: "Sound kind and agreeable.",
+    mid: "Sound supportive: warm, gentle and agreeable.",
+    high: "Sound very supportive: gentle, warm and encouraging.",
+  },
+  surprised: {
+    low: "Sound slightly taken aback.",
+    mid: "Sound surprised: a quick rise in pitch and a short catch of breath.",
+    high: "Sound astonished: a sharp intake of breath, the voice jumping up.",
+  },
+  laughter: {
+    low: "Sound amused, a small chuckle in the voice.",
+    mid: "Laugh lightly while talking: a warm chuckle at the start of the sentence.",
+    high: "Laugh out loud at first, then talk through the laughter.",
   },
 };
 
-/** Mood line when the label is calm (#75): keep the persona's resting manner from the base instructions. */
+/** Mood line when the mood is neutral (#75: was "calm"): keep the persona's resting manner from the base instructions. */
 export const CALM_LINE = "Right now no strong mood: sound exactly like your usual self as described above.";
 
-/** Pacing line per label and band (pauses, tempo changes). */
-const PACE: Readonly<Record<EmotionLabel, Record<Band, string>>> = {
-  calm: { low: "Natural, easy pace.", mid: "Even pace, relaxed pauses.", high: "Slow, even pace." },
+/** Pacing line per fine mood and band (pauses, tempo changes). */
+const PACE: Readonly<Record<FineMood, Record<Band, string>>> = {
+  neutral: { low: "Natural, easy pace.", mid: "Even pace, relaxed pauses.", high: "Slow, even pace." },
   anxious: {
     low: "Slightly quicker than normal.",
     mid: "Quick, words tumbling out, then small pauses to think.",
@@ -106,8 +137,13 @@ const PACE: Readonly<Record<EmotionLabel, Record<Band, string>>> = {
   sad: { low: "A little slower than normal.", mid: "Slow and soft, pausing before hard words.", high: "Very slow, long pauses, sentences trailing off." },
   in_pain: { low: "Occasional small pauses.", mid: "Short pauses to breathe through the discomfort.", high: "Frequent pauses to breathe, words pushed out." },
   embarrassed: { low: "Small hesitations.", mid: "Hesitant, restarting a phrase, trailing off.", high: "Halting, long hesitations, trailing off." },
-  relieved: { low: "Natural pace.", mid: "Slightly slower and softer.", high: "Slow, soft, unhurried." },
-  guarded: { low: "Measured.", mid: "Measured and minimal, a short pause before answering.", high: "Terse, minimal, clipped answers." },
+  happy: { low: "Natural pace, a little lighter.", mid: "Lively pace.", high: "Quick and lively." },
+  warm: { low: "Natural pace.", mid: "Slightly slower and softer.", high: "Slow, soft, unhurried." },
+  playful: { low: "Easy pace.", mid: "A light, bouncy rhythm.", high: "Quick and bouncy, with playful pauses." },
+  curious: { low: "Natural pace.", mid: "Natural pace, a small pause to listen.", high: "A little quicker, eager." },
+  supportive: { low: "Natural pace.", mid: "Calm and unhurried.", high: "Slow and gentle." },
+  surprised: { low: "A small pause first.", mid: "A short pause, then a little quicker.", high: "A sharp pause, then fast." },
+  laughter: { low: "Natural pace.", mid: "Light, broken by a chuckle.", high: "Broken up by laughter." },
 };
 
 /** Undertone per secondary dimension (#75), used when it is strong but not the label. */
@@ -118,8 +154,8 @@ const UNDERTONE: Readonly<Record<"anxiety" | "irritation" | "sadness" | "pain" |
   pain: "physical discomfort",
   embarrassment: "embarrassment",
 };
-/** Label each undertone dimension belongs to (no undertone of the label's own dimension). */
-const DIMENSION_LABEL: Readonly<Record<keyof typeof UNDERTONE, EmotionLabel>> = {
+/** Fine mood each undertone dimension belongs to (no undertone of the voiced mood's own dimension). */
+const DIMENSION_MOOD: Readonly<Record<keyof typeof UNDERTONE, FineMood>> = {
   anxiety: "anxious",
   irritation: "irritated",
   sadness: "sad",
@@ -143,16 +179,22 @@ const TAG_HINT: Readonly<Record<EmotionTag, string>> = {
   pause: "a noticeable pause",
 };
 
-/** Speed shift per label at intensity 1 (scaled by intensity; #75; widened after the 19:20 listen check). */
-export const SPEED_SHIFT: Readonly<Record<EmotionLabel, number>> = {
-  calm: 0,
+/** Speed shift per fine mood at intensity 1 (scaled by intensity; #75; widened after the 19:20 listen check). */
+export const SPEED_SHIFT: Readonly<Record<FineMood, number>> = {
+  neutral: 0,
   anxious: 0.15,
   irritated: 0.12,
   sad: -0.15,
   in_pain: -0.12,
   embarrassed: -0.08,
-  relieved: -0.06,
-  guarded: -0.04,
+  // #96: positive cues
+  happy: 0.06,
+  warm: -0.04,
+  playful: 0.05,
+  curious: 0.03,
+  supportive: -0.03,
+  surprised: 0.08,
+  laughter: 0.04,
 };
 
 /**
@@ -169,23 +211,24 @@ function fit(s: string, max: number): string {
 }
 
 /**
- * The label actually voiced: never sound pained without any pain (review #2, finding 2).
+ * The mood actually voiced: never sound pained without any pain (review #2, finding 2).
  * @param affect Current affect.
- * @returns Label.
+ * @returns Fine mood (mood.ts).
  */
-function voicedLabel(affect: AffectState): EmotionLabel {
-  return affect.label === "in_pain" && !(affect.pain > 0) ? "calm" : affect.label;
+function voicedMood(affect: AffectState): FineMood {
+  const mood = fineMood(affect);
+  return mood === "in_pain" && !(affect.pain > 0) ? "neutral" : mood;
 }
 
 /**
  * Undertone sentence from strong secondary dimensions, strongest first (at most two).
  * @param affect Current affect.
- * @param label Voiced label.
+ * @param mood Voiced fine mood.
  * @returns e.g. "Underneath, a hint of worry and physical discomfort." or "".
  */
-function undertone(affect: AffectState, label: EmotionLabel): string {
+function undertone(affect: AffectState, mood: FineMood): string {
   const dims = (Object.keys(UNDERTONE) as (keyof typeof UNDERTONE)[])
-    .filter((d) => DIMENSION_LABEL[d] !== label && affect[d] >= UNDERTONE_MIN)
+    .filter((d) => DIMENSION_MOOD[d] !== mood && affect[d] >= UNDERTONE_MIN)
     .sort((a, b) => affect[b] - affect[a] || a.localeCompare(b))
     .slice(0, 2);
   return dims.length ? `Underneath, a hint of ${dims.map((d) => UNDERTONE[d]).join(" and ")}.` : "";
@@ -201,11 +244,11 @@ export const voiceStyler: VoiceStyler = {
    */
   instructions(voice: VoiceProfile, affect: AffectState, tags: EmotionTag[] = []): string {
     const band = bandOf(voicedIntensity(affect.intensity));
-    const label = voicedLabel(affect);
-    // #75: when calm, the persona's own resting manner (in baseInstructions) carries the voice; the generic calm line
+    const mood = voicedMood(affect);
+    // #75: when neutral, the persona's own resting manner (in baseInstructions) carries the voice; the generic calm line
     // ("relaxed and even, friendly warmth") made every calm persona sound alike.
-    const mood = label === "calm" ? [CALM_LINE] : [TONE[label][band], PACE[label][band]];
-    const parts = [NATURAL_DELIVERY, ...mood, undertone(affect, label)].filter(Boolean);
+    const lines = mood === "neutral" ? [CALM_LINE] : [TONE[mood][band], PACE[mood][band]];
+    const parts = [NATURAL_DELIVERY, ...lines, undertone(affect, mood)].filter(Boolean);
     const hints = [...new Set(tags)].map((t) => TAG_HINT[t]).filter(Boolean);
     if (hints.length) parts.push(`Include ${hints.join(" and ")}.`);
     const tail = parts.join(" ");
@@ -214,14 +257,14 @@ export const voiceStyler: VoiceStyler = {
   },
 
   /**
-   * Affect-driven speed (#75): persona base speed shifted by the voiced label × intensity, clamped to
+   * Affect-driven speed (#75): persona base speed shifted by the voiced mood × intensity, clamped to
    * [MIN_SPEED, MAX_SPEED], two decimals (stable cache keys in the TTS adapter).
    * @param voice Persona voice profile (`speed` = base).
    * @param affect Current affect.
    * @returns Speed for this reply.
    */
   speed(voice: VoiceProfile, affect: AffectState): number {
-    const shifted = voice.speed + SPEED_SHIFT[voicedLabel(affect)] * voicedIntensity(affect.intensity);
+    const shifted = voice.speed + SPEED_SHIFT[voicedMood(affect)] * voicedIntensity(affect.intensity);
     return Math.round(Math.min(MAX_SPEED, Math.max(MIN_SPEED, shifted)) * 100) / 100;
   },
 };

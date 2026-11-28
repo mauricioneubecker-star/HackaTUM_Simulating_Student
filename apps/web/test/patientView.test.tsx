@@ -46,9 +46,9 @@ describe("PatientView", () => {
   });
 
   it("reflects the emotion label and speaking state", () => {
-    const { container } = render(<PatientView emotion={{ label: "anxious", intensity: 0.4 }} speaking />);
+    const { container } = render(<PatientView emotion={{ label: "concerned", intensity: 0.4 }} speaking />);
     const root = container.querySelector("[data-emotion]");
-    expect(root?.getAttribute("data-emotion")).toBe("anxious");
+    expect(root?.getAttribute("data-emotion")).toBe("concerned");
     expect(root?.getAttribute("data-speaking")).toBe("true");
   });
 
@@ -91,7 +91,7 @@ describe("PatientView", () => {
     const a = render(<PatientView emotion={null} speaking={false} />);
     const neutral = drawn(a.container);
     cleanup();
-    const b = render(<PatientView emotion={{ label: "calm", intensity: 0 }} speaking={false} />);
+    const b = render(<PatientView emotion={{ label: "neutral", intensity: 0 }} speaking={false} />);
     expect(drawn(b.container)).toEqual(neutral);
   });
 
@@ -108,25 +108,28 @@ describe("PatientView", () => {
   it("updates the expression when the emotion changes", () => {
     const { container, rerender } = render(<PatientView emotion={null} speaking={false} />);
     const before = drawn(container);
-    rerender(<PatientView emotion={{ label: "in_pain", intensity: 0.8 }} speaking={false} />);
+    rerender(<PatientView emotion={{ label: "distressed", intensity: 0.8 }} speaking={false} />);
     const after = drawn(container);
-    expect(after.mouth).toBe(facePaths(faceParams("in_pain", 0.8)).mouth);
+    expect(after.mouth).toBe(facePaths(faceParams("distressed", 0.8)).mouth);
     expect(after.browL).not.toBe(before.browL);
     expect(after.lids).not.toEqual(before.lids);
   });
 
-  it("flushes the cheeks only when embarrassed", () => {
+  it("flushes the cheeks only for the happy cues (#97)", () => {
     const opacity = (c: HTMLElement) =>
       [...c.querySelectorAll<SVGCircleElement>(".face__cheek")].map((e) => Number(e.style.opacity));
-    const calm = render(<PatientView emotion={{ label: "calm", intensity: 1 }} speaking={false} />);
+    const calm = render(<PatientView emotion={{ label: "neutral", intensity: 1 }} speaking={false} />);
     expect(opacity(calm.container)).toEqual([0, 0]);
     cleanup();
-    const shy = render(<PatientView emotion={{ label: "embarrassed", intensity: 1 }} speaking={false} />);
-    for (const o of opacity(shy.container)) expect(o).toBeGreaterThan(0);
+    const worried = render(<PatientView emotion={{ label: "concerned", intensity: 1 }} speaking={false} />);
+    expect(opacity(worried.container)).toEqual([0, 0]);
+    cleanup();
+    const laughing = render(<PatientView emotion={{ label: "laughter", intensity: 1 }} speaking={false} />);
+    for (const o of opacity(laughing.container)) expect(o).toBeGreaterThan(0);
   });
 
   it("covers the lid seam with a skin-coloured rim on top of each eye (UI loop S1.6 cycle 1)", () => {
-    const { container } = render(<PatientView emotion={{ label: "in_pain", intensity: 1 }} speaking={false} />);
+    const { container } = render(<PatientView emotion={{ label: "distressed", intensity: 1 }} speaking={false} />);
     const rims = container.querySelectorAll(".face__eye-rim");
     expect(rims).toHaveLength(2);
     for (const rim of rims) {
@@ -158,7 +161,7 @@ describe("PatientView", () => {
   });
 
   it("shows no case data, only the label and the drawing", () => {
-    const { container } = render(<PatientView emotion={{ label: "guarded", intensity: 0.7 }} speaking={false} />);
+    const { container } = render(<PatientView emotion={{ label: "neutral", intensity: 0.7 }} speaking={false} />);
     expect(container.textContent).toBe("");
     expect(container.innerHTML).not.toMatch(/F-[a-z]/);
   });

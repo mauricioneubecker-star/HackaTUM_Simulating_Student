@@ -314,7 +314,7 @@ describe("App (voice)", () => {
     for (const event of FIXTURE_VOICE_TURN.slice(0, 2)) {
       await room(() => fake.stream(STATE, AGENT, [JSON.stringify(event)]));
     }
-    expect(document.querySelector("[data-emotion]")?.getAttribute("data-emotion")).toBe("anxious");
+    expect(document.querySelector("[data-emotion]")?.getAttribute("data-emotion")).toBe("concerned");
     expectNoTutorData();
     expect(document.body.textContent).not.toContain("Voice pipeline");
 

@@ -75,7 +75,7 @@ const QUESTIONS = ["Hello, what brings you in?", "Do you smoke?", "How many ciga
 /** One scripted patient reply of the mocked session: wording, emotion and what the tutor sees. */
 interface MockReply {
   deltas: string[];
-  emotion: "calm" | "anxious" | "guarded";
+  emotion: "neutral" | "concerned";
   intensity: number;
   /** Fact released and heard this turn (tutor data only). */
   fact?: { id: `F-${string}`; stage: "vague" | "full"; topic: QuestionTopic };
@@ -85,7 +85,7 @@ interface MockReply {
 
 const MOCK_OPENER: MockReply = {
   deltas: ["Morning. ", "Honestly, it's probably nothing. ", "My wife made me come."],
-  emotion: "calm",
+  emotion: "neutral",
   intensity: 0.2,
 };
 
@@ -93,25 +93,25 @@ const MOCK_OPENER: MockReply = {
 const MOCK_REPLIES: Record<string, MockReply> = {
   [QUESTIONS[0]]: {
     deltas: ["My chest ", "gets a bit tight ", "when I climb the stairs."],
-    emotion: "guarded",
+    emotion: "neutral",
     intensity: 0.3,
     fact: { id: "F-chest-tightness", stage: "full", topic: "chief_complaint" },
     body: [{ region: "chest", felt: ["My chest gets a bit tight when I climb the stairs"] }],
   },
   [QUESTIONS[1]]: {
     deltas: ["Now ", "and then."],
-    emotion: "anxious",
+    emotion: "concerned",
     intensity: 0.35,
     fact: { id: "F-smoking", stage: "vague", topic: "smoking" },
   },
   [QUESTIONS[2]]: {
     deltas: ["Twenty a day, ", "for thirty years."],
-    emotion: "guarded",
+    emotion: "neutral",
     intensity: 0.4,
     fact: { id: "F-smoking", stage: "full", topic: "smoking" },
   },
 };
-const MOCK_NEGATIVE: MockReply = { deltas: ["Not that I've noticed."], emotion: "calm", intensity: 0.2 };
+const MOCK_NEGATIVE: MockReply = { deltas: ["Not that I've noticed."], emotion: "neutral", intensity: 0.2 };
 
 /**
  * Collect everything that must fail a try-out run.
@@ -533,8 +533,8 @@ test.describe("look previews (dev only)", () => {
       path: `${OUT_DIR}${test.info().project.name}-face-speaking.png`,
     });
     for (const [label, intensity] of [
-      ["anxious", "1"],
-      ["in_pain", "0.6"],
+      ["concerned", "1"],
+      ["distressed", "0.6"],
     ] as const) {
       await page.goto(`/?preview=encounter&emotion=${label}&intensity=${intensity}&speaking=1`);
       await checkEncounter(page);

@@ -129,7 +129,7 @@ describe("CLI guards line (#49)", () => {
     const base = {
       commit: { revealed: [], iceRevealed: [], unheard: [] },
       rapport: 0.4,
-      affect: { label: "calm", intensity: 0.2 },
+      affect: { label: "neutral", intensity: 0.2 },
       latency: { analyzeMs: 1, planMs: 1, speakerFirstTokenMs: 0, speakerTotalMs: 0, firstAudioMs: 0 },
     };
     const debug = { turn: 3, topics: [], acts: [], released: [], iceReleased: [], deflections: [] };

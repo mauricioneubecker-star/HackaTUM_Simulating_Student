@@ -14,7 +14,7 @@ const AFFECT: AffectState = {
   sadness: 0.1,
   pain: 0.2,
   embarrassment: 0,
-  label: "anxious",
+  label: "concerned",
   intensity: 0.35,
 };
 
@@ -62,7 +62,7 @@ export const FIXTURE_TEXT_OPEN_TURN: TextTurnEvent[] = [
       doorNote: "Patient with chest discomfort. Take a focused history. 8 minutes.",
     },
   },
-  { type: "state", event: { type: "patient_emotion", turn: 0, emotion: "calm", intensity: 0.2, at: 1764300000000 } },
+  { type: "state", event: { type: "patient_emotion", turn: 0, emotion: "neutral", intensity: 0.2, at: 1764300000000 } },
   { type: "patient_delta", text: "Morning. " },
   { type: "patient_delta", text: "Probably nothing, " },
   { type: "patient_delta", text: "but my wife made me come." },
@@ -70,16 +70,16 @@ export const FIXTURE_TEXT_OPEN_TURN: TextTurnEvent[] = [
     type: "patient_done",
     turn: 0,
     text: "Morning. Probably nothing, but my wife made me come.",
-    emotion: "calm",
+    emotion: "neutral",
   },
 ];
 
 /** SSE events of one student text turn ("Do you smoke?"), tutor mode (debug true → turn_debug). */
 export const FIXTURE_TEXT_STUDENT_TURN: TextTurnEvent[] = [
-  { type: "state", event: { type: "patient_emotion", turn: 1, emotion: "anxious", intensity: 0.35, at: 1764300012000 } },
+  { type: "state", event: { type: "patient_emotion", turn: 1, emotion: "concerned", intensity: 0.35, at: 1764300012000 } },
   { type: "patient_delta", text: "Now " },
   { type: "patient_delta", text: "and then." },
-  { type: "patient_done", turn: 1, text: "Now and then.", emotion: "anxious" },
+  { type: "patient_done", turn: 1, text: "Now and then.", emotion: "concerned" },
   {
     type: "state",
     event: {
@@ -116,7 +116,7 @@ export const FIXTURE_PATIENT_BODY: Extract<VipStateEvent, { type: "patient_body"
 
 /** `vip.state` messages of one voice turn (tutor mode), then the session end in student mode. */
 export const FIXTURE_VOICE_TURN: VipStateEvent[] = [
-  { type: "patient_emotion", turn: 1, emotion: "anxious", intensity: 0.35, at: 1764300012000 },
+  { type: "patient_emotion", turn: 1, emotion: "concerned", intensity: 0.35, at: 1764300012000 },
   {
     type: "turn_debug",
     debug: {

@@ -104,7 +104,7 @@ describe("runTextTurn", () => {
     expect(events[1]).toMatchObject({ type: "state", event: { type: "patient_emotion", turn: 0 } });
     const deltas = events.filter((e) => e.type === "patient_delta").map((e) => e.text);
     expect(deltas.length).toBeGreaterThan(1);
-    expect(events.at(-1)).toEqual({ type: "patient_done", turn: 0, text: opener, emotion: "calm" });
+    expect(events.at(-1)).toEqual({ type: "patient_done", turn: 0, text: opener, emotion: "neutral" });
     expect(deltas.join("")).toBe(opener);
     expect(opened).toBe(true);
     const lines = log.lines.get(sessionId) ?? [];

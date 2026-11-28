@@ -49,7 +49,7 @@ describe("personaFactory", () => {
     const d = personaFactory.build(c, "P-downplayer" as PersonaId);
     const w = personaFactory.build(c, "P-worrier" as PersonaId);
     expect(d.baselineAffect.anxiety).not.toBe(w.baselineAffect.anxiety);
-    expect(w.baselineAffect.label).toBe("anxious");
+    expect(w.baselineAffect.label).toBe("concerned");
     expect(d.maxSentences).toBeLessThan(w.maxSentences);
     expect(d.voice.ttsVoice).not.toBe(w.voice.ttsVoice);
     expect(d.voice.speed).not.toBe(w.voice.speed);

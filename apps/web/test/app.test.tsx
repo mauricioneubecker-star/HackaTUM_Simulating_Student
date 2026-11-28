@@ -150,7 +150,7 @@ describe("App", () => {
     expect(await screen.findByText("Now and then.")).toBeTruthy();
     expect(vi.mocked(api.streamTurn).mock.calls[1]?.[1]).toEqual({ kind: "student", text: "Do you smoke?" });
     // The face follows patient_emotion only.
-    expect(document.querySelector("[data-emotion]")?.getAttribute("data-emotion")).toBe("anxious");
+    expect(document.querySelector("[data-emotion]")?.getAttribute("data-emotion")).toBe("concerned");
 
     // Student mode: no tutor data anywhere in the DOM.
     expect(document.querySelector("pre")).toBeNull();

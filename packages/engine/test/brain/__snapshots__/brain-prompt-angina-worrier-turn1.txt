@@ -76,7 +76,7 @@ Ideas, concerns, expectations (release with iceReleases):
 Heard so far (S = student, P = patient):
 P: "Hello, thank you for seeing me. I've been so worried about this chest thing."
 
-State before turn 1: rapport 0.55; affect anxious 0.66.
+State before turn 1: rapport 0.55; affect concerned 0.66.
 Next stage if asked: F-pain full; F-relief full; F-duration full; F-severity full; F-radiation full; F-onset full; F-rest full; F-breath full; F-neg-infection full; F-smoking full; F-alcohol untruth; F-med-bp untruth; F-bp-history full; F-family full; F-allergy full; F-headache full; F-work full.
 Already told: none.
 Gates (gate rapport before this turn): I-concern: rapport 0.55 < 0.6, not yet.

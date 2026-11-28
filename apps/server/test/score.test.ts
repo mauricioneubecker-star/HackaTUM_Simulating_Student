@@ -29,7 +29,7 @@ function turn(n: number, caseId = "angina-stable-001"): TurnLogLine {
     engine: "engine@test", models: { speaker: "fake" }, turn: n, student: `question ${n}`, patientRaw: "Hm.", patientHeard: "Hm.",
     interrupted: false, topics: [], acts: ["closed_question"], analyzer: "rules", released: [], revealed: [], iceRevealed: [],
     deflections: [], rapport: 0.5,
-    affect: { anxiety: 0, irritation: 0, sadness: 0, pain: 0, embarrassment: 0, label: "calm", intensity: 0 },
+    affect: { anxiety: 0, irritation: 0, sadness: 0, pain: 0, embarrassment: 0, label: "neutral", intensity: 0 },
     latency: { analyzeMs: 1, planMs: 1 }, tokens: { speakerIn: 0, speakerOut: 0 }, events: [],
   };
 }

@@ -71,7 +71,7 @@ export function st(
     personaId: personaId as PersonaId,
     turn,
     rapport: 0.5,
-    affect: { anxiety: 0, irritation: 0, sadness: 0, pain: 0, embarrassment: 0, label: "calm", intensity: 0 },
+    affect: { anxiety: 0, irritation: 0, sadness: 0, pain: 0, embarrassment: 0, label: "neutral", intensity: 0 },
     facts: Object.fromEntries(
       Object.entries(facts).map(([id, f]) => [id, { stage: "hidden", addressedTurns: [], ...f } as FactState]),
     ),

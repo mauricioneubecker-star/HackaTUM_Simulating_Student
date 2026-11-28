@@ -156,7 +156,7 @@ describe("open turn", () => {
       },
     });
     const fixtureDone = doneOf(FIXTURE_TEXT_OPEN_TURN)!;
-    expect(doneOf(events)).toEqual({ type: "patient_done", turn: 0, text: deltaText(events), emotion: "calm" });
+    expect(doneOf(events)).toEqual({ type: "patient_done", turn: 0, text: deltaText(events), emotion: "neutral" });
     expect(deltaText(events)).toBe(fixtureDone.text);
     expect(events.filter((e) => e.type === "patient_delta").length).toBeGreaterThan(1);
   });

@@ -156,7 +156,7 @@ describe("sessionReducer (text encounter)", () => {
     const [started, emotion, d1, d2, d3, done] = FIXTURE_TEXT_OPEN_TURN;
     state = run(state, events([started!, emotion!]));
     expect(state.phase).toBe("active");
-    expect(state.emotion).toEqual({ label: "calm", intensity: 0.2 });
+    expect(state.emotion).toEqual({ label: "neutral", intensity: 0.2 });
     state = run(state, events([d1!, d2!]));
     expect(state.activity).toBe("streaming");
     expect(state.transcript).toEqual([
@@ -245,7 +245,7 @@ describe("sessionReducer (text encounter)", () => {
     ]);
     expect(state.session?.debug).toBe(true);
     expect(state.debugEvents).toHaveLength(1);
-    expect(state.emotion).toEqual({ label: "anxious", intensity: 0.35 });
+    expect(state.emotion).toEqual({ label: "concerned", intensity: 0.35 });
   });
 
   it("patient_body sets bodyPoints in student and tutor mode; a later event replaces the list", () => {
@@ -297,7 +297,7 @@ describe("sessionReducer (text encounter)", () => {
   it("patient_done without deltas creates a final line", () => {
     const state = run(opened(), [
       { type: "student_sent", text: "Do you smoke?" },
-      { type: "turn_event", event: { type: "patient_done", turn: 1, text: "Now and then.", emotion: "calm" } },
+      { type: "turn_event", event: { type: "patient_done", turn: 1, text: "Now and then.", emotion: "neutral" } },
     ]);
     expect(state.transcript.at(-1)).toEqual({ id: "p-2", role: "patient", text: "Now and then.", final: true });
   });
@@ -536,7 +536,7 @@ describe("sessionReducer (voice encounter)", () => {
       { type: "turn_event", event: { type: "state", event: FIXTURE_VOICE_TURN[0]! } },
     ]);
     expect(state.phase).toBe("connecting");
-    expect(state.emotion).toEqual({ label: "anxious", intensity: 0.35 });
+    expect(state.emotion).toEqual({ label: "concerned", intensity: 0.35 });
   });
 
   it("student_sent in voice appends the line and leaves turn and activity to the agent", () => {

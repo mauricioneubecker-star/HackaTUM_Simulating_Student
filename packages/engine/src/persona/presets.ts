@@ -26,7 +26,7 @@ export interface StylePreset {
   voiceCharacter: string;
   /**
    * Resting manner (#75, MN, after the listen check: only Linda sounded alive): how this person sounds when no strong
-   * mood is on (affect label `calm`). The VoiceStyler then uses this instead of its generic calm line, which made
+   * mood is on (affect label `neutral`, was `calm` before #94). The VoiceStyler then uses this instead of its generic calm line, which made
    * every calm persona sound the same polite way.
    */
   restingTone: string;

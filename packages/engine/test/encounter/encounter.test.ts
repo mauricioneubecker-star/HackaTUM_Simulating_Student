@@ -163,9 +163,9 @@ describe("Encounter: events", () => {
     const fixtureStart = FIXTURE_TEXT_OPEN_TURN[0]!;
     if (fixtureStart.type !== "state") throw new Error("fixture changed");
     expect(states()[0]).toEqual({ ...fixtureStart.event, doorNote: CASE.medical.scenario.doorNote });
-    expect(states()[1]).toMatchObject({ type: "patient_emotion", turn: 0, emotion: "calm", intensity: 0.2 });
+    expect(states()[1]).toMatchObject({ type: "patient_emotion", turn: 0, emotion: "neutral", intensity: 0.2 });
     expect(typeof (states()[1] as { at?: number }).at).toBe("number");
-    expect(r).toMatchObject({ turn: 0, ending: false, emotion: { label: "calm" } });
+    expect(r).toMatchObject({ turn: 0, ending: false, emotion: { label: "neutral" } });
     expect(r).not.toHaveProperty("plan");
     expect(await read(r)).toBe(CASE.personas[0].opener);
     expect(enc.pendingReplyId).toBe(r.replyId);

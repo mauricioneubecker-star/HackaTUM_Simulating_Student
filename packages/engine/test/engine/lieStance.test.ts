@@ -209,12 +209,12 @@ describe("lieStanceFor", () => {
   const facts = effectiveFactMap(ANGINA, "P-downplayer");
   const base = (turn: number, facts: SessionState["facts"]): SessionState => ({
     sessionId: "s", caseId: ANGINA.caseId, personaId: "P-downplayer", turn, rapport: 0.4,
-    affect: { anxiety: 0, irritation: 0, sadness: 0, pain: 0, embarrassment: 0, label: "calm", intensity: 0 },
+    affect: { anxiety: 0, irritation: 0, sadness: 0, pain: 0, embarrassment: 0, label: "neutral", intensity: 0 },
     facts, ice: {}, history: [], ended: false,
   });
   const plan = (turn: number, topics: TurnPlan["analysis"]["topics"], acts: TurnPlan["analysis"]["acts"] = []): TurnPlan => ({
     turn, analysis: { topics, acts, source: "rules", ms: 0 }, releases: [], iceReleases: [], deflections: [], rapport: 0.4,
-    affect: { anxiety: 0, irritation: 0, sadness: 0, pain: 0, embarrassment: 0, label: "calm", intensity: 0 },
+    affect: { anxiety: 0, irritation: 0, sadness: 0, pain: 0, embarrassment: 0, label: "neutral", intensity: 0 },
   });
 
   it("points_out_discrepancy right after the topic counts; much later it does not", () => {

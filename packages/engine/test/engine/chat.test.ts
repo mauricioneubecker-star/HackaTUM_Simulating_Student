@@ -260,7 +260,7 @@ describe("chat session (fake director)", () => {
         personaId: "P-a",
         turn: 2,
         rapport: 0.5,
-        affect: { anxiety: 0, irritation: 0, sadness: 0, pain: 0, embarrassment: 0, label: "calm", intensity: 0 },
+        affect: { anxiety: 0, irritation: 0, sadness: 0, pain: 0, embarrassment: 0, label: "neutral", intensity: 0 },
         ended: false,
         facts: { "F-a": { stage: "vague", spokenAtTurn: 1 }, "F-b": { stage: "hidden" } },
         ice: { "I-a": { released: true, spokenAtTurn: 1 } },

@@ -1,4 +1,5 @@
 import type { LlmRequest, SpeakerContext } from "@vip/shared";
+import { fineMood, type FineMood } from "../affect/mood.js";
 import { canaryLine } from "./canary.js";
 import { nonAnswerInstruction } from "./nonAnswer.js";
 import { spotlightStudent, STUDENT_SAID_RULE } from "./spotlight.js";
@@ -8,36 +9,42 @@ function intensityWord(i: number): string {
   return i < 0.4 ? "a little" : i < 0.7 ? "quite" : "very";
 }
 
-/** Labels whose speech halts and trails off (pauses are natural). */
-const HESITANT_LABELS = new Set(["anxious", "sad", "in_pain", "embarrassed"]);
-/** Labels whose speech is clipped (few or no pauses). */
-const CLIPPED_LABELS = new Set(["irritated", "guarded"]);
+/** Moods whose speech halts and trails off (pauses are natural). #94: keyed by `fineMood`, not the avatar label. */
+const HESITANT_MOODS = new Set<FineMood>(["anxious", "sad", "in_pain", "embarrassed"]);
+/** Moods whose speech is clipped (few or no pauses). */
+const CLIPPED_MOODS = new Set<FineMood>(["irritated"]);
 
 /**
  * Per-turn pause guidance by affect (#75 step 5): kept out of the cached system prefix.
  * @param ctx Speaker context.
- * @returns One line: more pauses for anxious / sad / in pain / embarrassed, none for irritated / guarded, few otherwise.
+ * @returns One line: more pauses for anxious / sad / in pain / embarrassed, none for irritated, few otherwise.
  */
 export function pauseLine(ctx: SpeakerContext): string {
-  const { label } = ctx.affect;
-  if (HESITANT_LABELS.has(label)) {
+  const mood = fineMood(ctx.affect);
+  if (HESITANT_MOODS.has(mood)) {
     return "Pauses this turn: you may hesitate, with an ellipsis, a dash or a trailing-off fragment once or twice if it fits. Words only, no stage directions.";
   }
-  if (CLIPPED_LABELS.has(label)) {
+  if (CLIPPED_MOODS.has(mood)) {
     return "Pauses this turn: keep it clipped and direct; no ellipses, at most one dash.";
   }
   return "Pauses this turn: speak evenly; at most one small ellipsis or dash, and only if it feels natural.";
 }
 
-/** Mood words for the per-turn feeling line (#75, MN: "more focus on emotions"). */
-const MOOD_WORDS: Readonly<Record<string, string>> = {
+/** Mood words for the per-turn feeling line (#75, MN: "more focus on emotions"); #94: keyed by `fineMood`. */
+const MOOD_WORDS: Readonly<Partial<Record<FineMood, string>>> = {
   anxious: "worried and on edge",
   irritated: "annoyed",
   sad: "low and sad",
   in_pain: "physically uncomfortable", // "pain" is named only with a pain fact (review #2)
   embarrassed: "embarrassed",
-  relieved: "relieved",
-  guarded: "wary and closed",
+  // #95 positive cues
+  happy: "in a good mood",
+  warm: "warm and grateful",
+  playful: "in a joking mood",
+  curious: "curious",
+  supportive: "agreeable and supportive",
+  surprised: "taken aback",
+  laughter: "amused, close to laughing",
 };
 
 /**
@@ -49,9 +56,10 @@ const MOOD_WORDS: Readonly<Record<string, string>> = {
  * @returns One line, or "" when calm / faint.
  */
 export function feelingLine(ctx: SpeakerContext, withTags = true): string {
-  const { label, intensity } = ctx.affect;
-  const mood = MOOD_WORDS[label];
-  if (!mood || intensity < 0.3 || (label === "in_pain" && !((ctx.affect.pain ?? 0) > 0))) return "";
+  const { intensity } = ctx.affect;
+  const fine = fineMood(ctx.affect);
+  const mood = MOOD_WORDS[fine];
+  if (!mood || intensity < 0.3 || (fine === "in_pain" && !((ctx.affect.pain ?? 0) > 0))) return "";
   const tags = withTags && ctx.allowedTags.length
     ? ` Start the sentence where it shows with one fitting tag (${ctx.allowedTags.map((t) => `[${t}]`).join(" ")}); at most two tags in this reply.`
     : "";
@@ -72,15 +80,16 @@ export function effectiveMaxSentences(ctx: SpeakerContext): number {
 }
 
 /**
- * Renders the affect words. `in_pain` is only named when a pain fact was said or is said now (review #2, finding 2);
- * otherwise the affect is described without the pain word.
+ * Renders the affect words from the fine mood (#94). `in_pain` is only named when a pain fact was said or is said now
+ * (review #2, finding 2); otherwise the affect is described without the pain word.
  * @param ctx Speaker context.
  * @returns E.g. "quite anxious" or "a little under the weather".
  */
 function affectWords(ctx: SpeakerContext): string {
-  const { label, intensity } = ctx.affect;
+  const { intensity } = ctx.affect;
+  const mood = fineMood(ctx.affect);
   const painFact = [...ctx.factsSaid, ...ctx.factsNow].some((f) => PAIN_FACT.test(`${f.id} ${f.say}`));
-  const word = label === "in_pain" && !painFact ? "under the weather" : label.replace("_", " ");
+  const word = mood === "in_pain" && !painFact ? "under the weather" : mood === "neutral" ? "calm" : mood.replace("_", " ");
   return `${intensityWord(intensity)} ${word}`;
 }
 

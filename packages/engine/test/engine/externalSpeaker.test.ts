@@ -79,7 +79,7 @@ describe("external speaker", () => {
       maxSentences: 2,
       allowedTags: [],
       mood: "tired",
-      affect: { label: "calm", intensity: 0.2 },
+      affect: { label: "neutral", intensity: 0.2 },
       rapport: 0.4,
       isOpening: false,
       studentUtterance: "Do you smoke?",

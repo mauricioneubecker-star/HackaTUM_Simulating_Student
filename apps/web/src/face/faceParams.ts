@@ -37,14 +37,20 @@ export const NEUTRAL_FACE: Readonly<FaceParams> = Object.freeze({
  * compile error, so a new label in @vip/shared cannot be forgotten here.
  */
 const TARGETS = {
-  calm: { browTilt: 0, browRaise: 0.1, eyeOpen: 0.8, mouthCurve: 0.38, mouthOpen: 0, blush: 0 },
-  anxious: { browTilt: 0.85, browRaise: 0.85, eyeOpen: 1, mouthCurve: -0.3, mouthOpen: 0.22, blush: 0 },
-  irritated: { browTilt: -0.95, browRaise: -0.65, eyeOpen: 0.38, mouthCurve: -0.42, mouthOpen: 0, blush: 0 },
+  // #94/#97: neutral + Anam's 11 cues. The five that replace old labels keep their old faces (calm, anxious,
+  // irritated, in pain); embarrassment now shows as `concerned` (D-RM2).
+  neutral: { browTilt: 0, browRaise: 0.1, eyeOpen: 0.8, mouthCurve: 0.38, mouthOpen: 0, blush: 0 },
+  concerned: { browTilt: 0.85, browRaise: 0.85, eyeOpen: 1, mouthCurve: -0.3, mouthOpen: 0.22, blush: 0 },
+  angry: { browTilt: -0.95, browRaise: -0.65, eyeOpen: 0.38, mouthCurve: -0.42, mouthOpen: 0, blush: 0 },
   sad: { browTilt: 1, browRaise: -0.1, eyeOpen: 0.42, mouthCurve: -0.8, mouthOpen: 0, blush: 0 },
-  in_pain: { browTilt: -0.9, browRaise: -0.8, eyeOpen: 0.18, mouthCurve: -0.3, mouthOpen: 0.5, blush: 0 },
-  embarrassed: { browTilt: 0.6, browRaise: 0.25, eyeOpen: 0.5, mouthCurve: 0.18, mouthOpen: 0, blush: 1 },
-  relieved: { browTilt: 0.3, browRaise: 0.3, eyeOpen: 0.6, mouthCurve: 0.6, mouthOpen: 0.08, blush: 0 },
-  guarded: { browTilt: -0.25, browRaise: -0.25, eyeOpen: 0.55, mouthCurve: -0.15, mouthOpen: 0, blush: 0 },
+  distressed: { browTilt: -0.9, browRaise: -0.8, eyeOpen: 0.18, mouthCurve: -0.3, mouthOpen: 0.5, blush: 0 },
+  happy: { browTilt: 0.1, browRaise: 0.3, eyeOpen: 0.7, mouthCurve: 0.9, mouthOpen: 0.15, blush: 0.2 },
+  warm: { browTilt: 0.3, browRaise: 0.2, eyeOpen: 0.65, mouthCurve: 0.6, mouthOpen: 0.05, blush: 0.15 },
+  playful: { browTilt: -0.2, browRaise: 0.45, eyeOpen: 0.6, mouthCurve: 0.7, mouthOpen: 0.1, blush: 0 },
+  curious: { browTilt: 0.2, browRaise: 0.7, eyeOpen: 0.95, mouthCurve: 0.15, mouthOpen: 0.05, blush: 0 },
+  supportive: { browTilt: 0.55, browRaise: 0.45, eyeOpen: 0.8, mouthCurve: 0.35, mouthOpen: 0, blush: 0 },
+  surprised: { browTilt: 0.2, browRaise: 1, eyeOpen: 1, mouthCurve: 0, mouthOpen: 0.7, blush: 0 },
+  laughter: { browTilt: 0.2, browRaise: 0.35, eyeOpen: 0.35, mouthCurve: 1, mouthOpen: 0.75, blush: 0.3 },
 } as const satisfies Record<EmotionLabel, FaceParams>;
 
 const KEYS = Object.keys(NEUTRAL_FACE) as (keyof FaceParams)[];

@@ -13,7 +13,8 @@ import type {
   TurnAnalysis,
 } from "@vip/shared";
 import { loadRepoCase } from "@vip/shared/testing/contract";
-import { createAffectModel, deriveLabel, voiceStyler } from "../../src/affect/index.js";
+import { EMOTION_LABELS } from "@vip/shared";
+import { createAffectModel, deriveLabel, fineMood, voiceStyler } from "../../src/affect/index.js";
 import { personaFactory } from "../../src/persona/index.js";
 
 /**
@@ -48,11 +49,31 @@ function start(p: PersonaProfile): AffectSnapshot {
 const CTX = { turn: 1, studentInterrupted: false };
 const DIM_KEYS = ["anxiety", "irritation", "sadness", "pain", "embarrassment"] as const;
 
+describe("#94: labels are neutral + Anam's 11 cues; fine mood from the dimensions", () => {
+  const z = { anxiety: 0, irritation: 0, sadness: 0, pain: 0, embarrassment: 0 };
+  it("maps each dimension to its Anam cue (embarrassment → concerned, Raffael's call)", () => {
+    expect(deriveLabel({ ...z, anxiety: 0.5 }).label).toBe("concerned");
+    expect(deriveLabel({ ...z, irritation: 0.5 }).label).toBe("angry");
+    expect(deriveLabel({ ...z, sadness: 0.5 }).label).toBe("sad");
+    expect(deriveLabel({ ...z, pain: 0.5 }).label).toBe("distressed");
+    expect(deriveLabel({ ...z, embarrassment: 0.5 }).label).toBe("concerned");
+    for (const k of Object.keys(z)) expect(EMOTION_LABELS).toContain(deriveLabel({ ...z, [k]: 0.9 }).label);
+  });
+  it("fineMood tells worry from embarrassment and keeps pain and anger apart", () => {
+    expect(fineMood({ ...z, label: "concerned", anxiety: 0.6, embarrassment: 0.2 })).toBe("anxious");
+    expect(fineMood({ ...z, label: "concerned", anxiety: 0.2, embarrassment: 0.6 })).toBe("embarrassed");
+    expect(fineMood({ label: "angry" })).toBe("irritated");
+    expect(fineMood({ label: "distressed" })).toBe("in_pain");
+    expect(fineMood({ label: "laughter" })).toBe("laughter");
+    expect(fineMood({ label: "neutral" })).toBe("neutral");
+  });
+});
+
 describe("deriveLabel", () => {
-  it("is calm below 0.3 and picks the dominant dimension otherwise", () => {
+  it("is neutral below 0.3 and picks the dominant dimension otherwise", () => {
     const z = { anxiety: 0.2, irritation: 0.1, sadness: 0.1, pain: 0.2, embarrassment: 0 };
-    expect(deriveLabel(z).label).toBe("calm");
-    expect(deriveLabel({ ...z, irritation: 0.6 })).toEqual({ label: "irritated", intensity: 0.6 });
+    expect(deriveLabel(z).label).toBe("neutral");
+    expect(deriveLabel({ ...z, irritation: 0.6 })).toEqual({ label: "angry", intensity: 0.6 });
     expect(deriveLabel({ ...z, pain: 0.9 }, 0.5).intensity).toBeCloseTo(0.45);
     expect(deriveLabel({ ...z, embarrassment: 1 }, 2).intensity).toBe(1);
   });
@@ -82,7 +103,7 @@ describe("createAffectModel", () => {
     const m = createAffectModel(p);
     let s = start(p);
     for (let i = 0; i < 3; i++) s = m.onStudentTurn(s, turn(["jargon"]), CTX);
-    expect(s.affect.label).toBe("irritated");
+    expect(s.affect.label).toBe("angry");
     expect(s.affect.irritation).toBeGreaterThan(p.baselineAffect.irritation + 0.15);
   });
 
@@ -111,7 +132,8 @@ describe("createAffectModel", () => {
     const rel: FactRelease = { id: "F-x" as FactRelease["id"], toStage: "corrected", say: "ok", cue: "embarrassed admission", because: "caughtWhen" };
     let s = m.onReleases(start(p), [rel]);
     expect(s.affect.embarrassment).toBeCloseTo(0.5);
-    expect(s.affect.label).toBe("embarrassed");
+    expect(s.affect.label).toBe("concerned"); // #94: embarrassment shows as concerned
+    expect(fineMood(s.affect)).toBe("embarrassed");
     for (let i = 0; i < 3; i++) s = m.onStudentTurn(s, turn([]), CTX);
     expect(s.affect.embarrassment).toBeLessThan(0.1);
   });
@@ -193,7 +215,7 @@ describe("createAffectModel", () => {
 });
 
 describe("voiceStyler", () => {
-  const LABELS: EmotionLabel[] = ["calm", "anxious", "irritated", "sad", "in_pain", "embarrassed", "relieved", "guarded"];
+  const LABELS: EmotionLabel[] = [...EMOTION_LABELS];
   const p = profile("angina-stable-001", "P-worrier");
 
   it("covers every label x band within MAX_INSTRUCTION_CHARS (1400, #75) and is deterministic", () => {
@@ -211,9 +233,16 @@ describe("voiceStyler", () => {
     expect(seen.size).toBe(LABELS.length * 3);
   });
 
+  it("#94/#96: embarrassment still sounds embarrassed; positive cues get their own tone and pace", () => {
+    const shy = voiceStyler.instructions(p.voice, { ...p.baselineAffect, label: "concerned", intensity: 0.5, anxiety: 0.1, embarrassment: 0.6, pain: 0 });
+    expect(shy).toMatch(/ashamed|embarrassed|hesitat/i);
+    expect(voiceStyler.instructions(p.voice, { ...p.baselineAffect, label: "laughter", intensity: 0.5, pain: 0 })).toMatch(/laugh/i);
+    expect(voiceStyler.instructions(p.voice, { ...p.baselineAffect, label: "surprised", intensity: 0.5, pain: 0 })).toMatch(/surprised|astonished/i);
+  });
+
   it("review #2: never says 'pained' when the pain dimension is 0", () => {
     for (const intensity of [0.1, 0.5, 0.9]) {
-      const text = voiceStyler.instructions(p.voice, { ...p.baselineAffect, pain: 0, label: "in_pain", intensity });
+      const text = voiceStyler.instructions(p.voice, { ...p.baselineAffect, pain: 0, label: "distressed", intensity });
       expect(text).not.toMatch(/pain|uncomfortable/i);
     }
   });
@@ -224,10 +253,10 @@ describe("voiceStyler", () => {
   });
 
   it("#75: always asks for natural, non-monotone delivery and adds a strong secondary dimension as undertone", () => {
-    const calm = voiceStyler.instructions(p.voice, { ...p.baselineAffect, label: "calm", intensity: 0.5, anxiety: 0.1, pain: 0 });
+    const calm = voiceStyler.instructions(p.voice, { ...p.baselineAffect, label: "neutral", intensity: 0.5, anxiety: 0.1, pain: 0 });
     expect(calm).toContain("Never monotone");
     expect(calm).not.toContain("Underneath");
-    const worriedInPain = voiceStyler.instructions(p.voice, { ...p.baselineAffect, label: "anxious", intensity: 0.5, anxiety: 0.8, pain: 0.6, sadness: 0.5 });
+    const worriedInPain = voiceStyler.instructions(p.voice, { ...p.baselineAffect, label: "concerned", intensity: 0.5, anxiety: 0.8, pain: 0.6, sadness: 0.5 });
     expect(worriedInPain).toContain("Underneath, a hint of physical discomfort and sadness.");
     expect(worriedInPain).not.toMatch(/hint of worry/);
   });
@@ -235,14 +264,16 @@ describe("voiceStyler", () => {
   it("#75: speed follows the affect within MIN_SPEED-MAX_SPEED (0.8-1.25) and stays at the base speed when calm", () => {
     const at = (label: EmotionLabel, intensity: number, speed = 1.0) =>
       voiceStyler.speed!({ ...p.voice, speed }, { ...p.baselineAffect, label, intensity, pain: 0.5 });
-    expect(at("calm", 0.9)).toBe(1);
-    expect(at("anxious", 0.9)).toBeGreaterThan(1);
-    expect(at("irritated", 0.5)).toBeGreaterThan(1);
+    expect(at("neutral", 0.9)).toBe(1);
+    expect(at("concerned", 0.9)).toBeGreaterThan(1);
+    expect(at("angry", 0.5)).toBeGreaterThan(1);
     expect(at("sad", 0.9)).toBeLessThan(1);
-    expect(at("in_pain", 0.9)).toBeLessThan(1);
-    expect(at("anxious", 1, 1.18)).toBe(1.25);
+    expect(at("distressed", 0.9)).toBeLessThan(1);
+    expect(at("surprised", 0.9)).toBeGreaterThan(1); // #96
+    expect(at("warm", 0.9)).toBeLessThan(1); // #96
+    expect(at("concerned", 1, 1.18)).toBe(1.25);
     expect(at("sad", 1, 0.86)).toBe(0.8);
-    expect(voiceStyler.speed!(p.voice, { ...p.baselineAffect, label: "in_pain", intensity: 1, pain: 0 })).toBe(
+    expect(voiceStyler.speed!(p.voice, { ...p.baselineAffect, label: "distressed", intensity: 1, pain: 0 })).toBe(
       Math.round(Math.min(1.25, Math.max(0.8, p.voice.speed)) * 100) / 100,
     );
   });
@@ -255,14 +286,14 @@ describe("#75: voice character per style", () => {
     const lines = Object.values(STYLE_PRESETS).map((x) => x.voiceCharacter);
     expect(new Set(lines).size).toBe(lines.length);
     for (const l of lines) expect(l).not.toMatch(/accent|british|american|german/i);
-    const busy = { ...p.baselineAffect, label: "anxious" as const, intensity: 1, pain: 0.8, sadness: 0.7 };
+    const busy = { ...p.baselineAffect, label: "concerned" as const, intensity: 1, pain: 0.8, sadness: 0.7 };
     const text = voiceStyler.instructions(p.voice, busy, ["sighs", "voice_shaky"]);
     expect(text.length).toBeLessThanOrEqual(1400);
     expect(p.voice.baseInstructions).toContain(STYLE_PRESETS[p.style as keyof typeof STYLE_PRESETS].voiceCharacter);
     // The whole base (incl. character and resting tone) survives even at a strong mood with tags (#75).
     expect(text.startsWith(p.voice.baseInstructions)).toBe(true);
     // Calm uses the persona's own resting tone, not one generic line for everyone.
-    const calm = voiceStyler.instructions(p.voice, { ...p.baselineAffect, label: "calm", intensity: 0.3 });
+    const calm = voiceStyler.instructions(p.voice, { ...p.baselineAffect, label: "neutral", intensity: 0.3 });
     expect(calm).toContain(STYLE_PRESETS[p.style as keyof typeof STYLE_PRESETS].restingTone);
     expect(calm).not.toContain("friendly, easy warmth");
   });
@@ -279,14 +310,14 @@ describe("#75: more audible emotion (voice gain, feeling line)", () => {
   it("the speaker gets a per-turn feeling line with tags only when the mood is clearly on", async () => {
     const { feelingLine } = await import("../../src/speaker/prompt.js");
     const p = profile("angina-stable-001", "P-worrier");
-    const base = { affect: { ...p.baselineAffect, label: "anxious", intensity: 0.7, pain: 0 }, allowedTags: ["sighs", "voice_shaky"] } as never;
+    const base = { affect: { ...p.baselineAffect, label: "concerned", intensity: 0.7, pain: 0 }, allowedTags: ["sighs", "voice_shaky"] } as never;
     const line = feelingLine(base);
     expect(line).toContain("worried");
     expect(line).toContain("strongly");
     expect(line).toContain("[sighs]");
     expect(feelingLine(base, false)).not.toMatch(/\[/);
-    expect(feelingLine({ affect: { ...p.baselineAffect, label: "calm", intensity: 0.8 }, allowedTags: [] } as never)).toBe("");
-    expect(feelingLine({ affect: { ...p.baselineAffect, label: "anxious", intensity: 0.1 }, allowedTags: [] } as never)).toBe("");
-    expect(feelingLine({ affect: { ...p.baselineAffect, label: "in_pain", intensity: 0.8, pain: 0 }, allowedTags: [] } as never)).toBe("");
+    expect(feelingLine({ affect: { ...p.baselineAffect, label: "neutral", intensity: 0.8 }, allowedTags: [] } as never)).toBe("");
+    expect(feelingLine({ affect: { ...p.baselineAffect, label: "concerned", intensity: 0.1 }, allowedTags: [] } as never)).toBe("");
+    expect(feelingLine({ affect: { ...p.baselineAffect, label: "distressed", intensity: 0.8, pain: 0 }, allowedTags: [] } as never)).toBe("");
   });
 });

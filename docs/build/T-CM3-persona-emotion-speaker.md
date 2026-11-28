@@ -119,6 +119,13 @@ fell ≥ .2 below its baseline after reassurance). Else label of the dominant di
 anxiety → `anxious`, irritation → `irritated`, sadness → `sad`, pain → `in_pain`,
 embarrassment → `embarrassed`. `intensity = clamp(max dimension × expressiveness)`.
 
+> **Superseded by #94 / D-RM2 / D-CM51 (2026-11-28), text above kept:** labels are now `neutral` + Anam's 11 cues.
+> Below 0.3 → `neutral`; anxiety → `concerned`, irritation → `angry`, sadness → `sad`, pain → `distressed`,
+> embarrassment → `concerned`. The finer mood (anxious vs embarrassed, pain) comes from the dimensions via the engine's
+> `fineMood` (`packages/engine/src/affect/mood.ts`). The stage-2 `guarded` / `relieved` ideas became #95's positive
+> cues (`expressCue`, `packages/engine/src/affect/expression.ts`): `warm`, `happy`, `playful`, `laughter`, `curious`,
+> `surprised` (never over a negative feeling). CONTRACTS §5 0.2.0.
+
 Same disease, different feel = different baselines, sensitivities, styleRules, maxSentences, voice,
 speed and timing. Downplayer and worrier must differ in the affect trace of the same scenario (test).
 
@@ -129,6 +136,8 @@ anxious: "sound a little worried" / "worried, slightly faster, a bit breathless"
 tight, quick breaths"; irritated: "a bit curt" → "clipped and annoyed"; sad: "quiet, lower energy";
 in_pain: "strained, short pauses between phrases"; embarrassed: "hesitant, quieter, awkward";
 guarded: "flat, reserved, careful"; relieved: "warmer, more relaxed"; calm: "even and relaxed".
+> #94/#96 (kept above): the styler keys on `fineMood` (the old label names, calm → neutral) and adds tone / pace / speed
+> lines for the positive cues (happy, warm, playful, curious, supportive, surprised, laughter).
 Optional `tags` (per-sentence styling, **stage 2**): `sighs` → "start with an audible sigh", `voice_shaky` → "voice slightly shaky".
 ≤ 400 characters *(900 since #75, §5 0.1.25; 1400 since the 19:5x listen check, persona resting tone + voice character)*, no medical content, no accent. Deterministic for equal input.
 

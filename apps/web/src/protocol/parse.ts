@@ -18,16 +18,23 @@ import type {
 /** Sink for parser warnings; `key` identifies the kind of problem (used to log each kind once). */
 export type WarnFn = (key: string, detail?: unknown) => void;
 
-/** Every EmotionLabel of @vip/shared (runtime.ts), as a runtime list. */
+/**
+ * Every EmotionLabel of @vip/shared (runtime.ts `EMOTION_LABELS`, §5 0.2.0, #94: neutral + Anam's 11 cues), as a
+ * local runtime list: the web app imports only types from @vip/shared.
+ */
 export const EMOTION_LABELS = [
-  "calm",
-  "anxious",
-  "irritated",
+  "neutral",
+  "happy",
+  "warm",
+  "playful",
+  "curious",
+  "supportive",
+  "concerned",
   "sad",
-  "in_pain",
-  "embarrassed",
-  "relieved",
-  "guarded",
+  "surprised",
+  "angry",
+  "distressed",
+  "laughter",
 ] as const satisfies readonly EmotionLabel[];
 
 // Compile-time check: EmotionLabel has no member missing from EMOTION_LABELS.

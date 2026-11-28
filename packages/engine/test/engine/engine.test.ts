@@ -507,7 +507,7 @@ describe("TemplateSpeaker", () => {
     maxSentences: 2,
     allowedTags: [],
     mood: "",
-    affect: { label: "calm", intensity: 0.2 },
+    affect: { label: "neutral", intensity: 0.2 },
     rapport: 0.5,
     isOpening: false,
     history: [],

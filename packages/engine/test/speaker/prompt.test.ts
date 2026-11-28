@@ -143,7 +143,7 @@ describe("buildSpeakerMessages", () => {
   });
 
   it("review #2: in_pain is only named with a pain fact", () => {
-    const noPain = { ...downplayerMidTurn, affect: { label: "in_pain" as const, intensity: 0.5 } };
+    const noPain = { ...downplayerMidTurn, affect: { label: "distressed" as const, intensity: 0.5 } };
     expect(buildSpeakerMessages(noPain).at(-1)!.content).not.toMatch(/in pain/);
     const withPain = { ...noPain, factsSaid: [{ id: "F-pain" as const, say: "It's like a tight band round my chest." }] };
     expect(buildSpeakerMessages(withPain).at(-1)!.content).toContain("quite in pain");
@@ -303,8 +303,8 @@ describe("#75 natural pauses", () => {
   });
 
   it("the per-turn pause line depends on affect and stays out of the system prefix", () => {
-    const anxious = { ...worrierMidTurn, affect: { ...worrierMidTurn.affect, label: "anxious" as const } };
-    const irritated = { ...worrierMidTurn, affect: { ...worrierMidTurn.affect, label: "irritated" as const } };
+    const anxious = { ...worrierMidTurn, affect: { ...worrierMidTurn.affect, label: "concerned" as const } };
+    const irritated = { ...worrierMidTurn, affect: { ...worrierMidTurn.affect, label: "angry" as const } };
     const a = turnLines(anxious, true).join("\n");
     const i = turnLines(irritated, true).join("\n");
     expect(a).toMatch(/Pauses this turn: you may hesitate/);

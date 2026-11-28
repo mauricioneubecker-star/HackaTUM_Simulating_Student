@@ -13,7 +13,7 @@ import {
 } from "../src/debug/trail.js";
 import type { TurnDebugEvent } from "../src/state/session.js";
 
-const AFFECT = { anxiety: 0.4, irritation: 0.1, sadness: 0, pain: 1.5, embarrassment: 0.2, label: "anxious", intensity: 0.4 };
+const AFFECT = { anxiety: 0.4, irritation: 0.1, sadness: 0, pain: 1.5, embarrassment: 0.2, label: "concerned", intensity: 0.4 };
 
 /**
  * A `turn_debug` event with defaults.

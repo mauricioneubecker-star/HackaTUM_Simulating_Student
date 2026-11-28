@@ -104,7 +104,7 @@ describe("stopSessionOnEnd", () => {
   it("review #3: shuts the voice session down on session_ended (drains only for an end trigger)", () => {
     const shutdown = vi.fn();
     const listener = stopSessionOnEnd(() => ({ shutdown }));
-    listener({ kind: "state", event: { type: "patient_emotion", turn: 1, emotion: "calm", intensity: 0.2 } });
+    listener({ kind: "state", event: { type: "patient_emotion", turn: 1, emotion: "neutral", intensity: 0.2 } });
     expect(shutdown).not.toHaveBeenCalled();
     listener({ kind: "state", event: { type: "session_ended", reason: "end_trigger" } });
     expect(shutdown).toHaveBeenLastCalledWith({ drain: true, reason: "vip_end_trigger" });

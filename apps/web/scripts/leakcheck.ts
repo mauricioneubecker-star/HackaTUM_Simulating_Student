@@ -193,9 +193,9 @@ export function checkStudentInjection(): boolean {
     },
     commit: { revealed: [], iceRevealed: [], unheard: [] },
     rapport: 0,
-    affect: { anxiety: 0, irritation: 0, sadness: 0, pain: 0, embarrassment: 0, label: "calm", intensity: 0 },
+    affect: { anxiety: 0, irritation: 0, sadness: 0, pain: 0, embarrassment: 0, label: "neutral", intensity: 0 },
     latency: { analyzeMs: 0, planMs: 0 },
-    snapshot: { sessionId: "s", caseId: "c", personaId: "P-x", turn: 1, rapport: 0, affect: { anxiety: 0, irritation: 0, sadness: 0, pain: 0, embarrassment: 0, label: "calm", intensity: 0 }, ended: false, facts: {}, ice: {} },
+    snapshot: { sessionId: "s", caseId: "c", personaId: "P-x", turn: 1, rapport: 0, affect: { anxiety: 0, irritation: 0, sadness: 0, pain: 0, embarrassment: 0, label: "neutral", intensity: 0 }, ended: false, facts: {}, ice: {} },
   };
   const afterTurn = sessionReducer(student, { type: "turn_event", event: { type: "state", event: turnDebug } });
   return afterCase.caseDebug !== null || afterTurn.debugEvents.length > 0 || JSON.stringify(afterTurn).includes("inject-");

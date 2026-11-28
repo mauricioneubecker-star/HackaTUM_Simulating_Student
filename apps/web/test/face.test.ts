@@ -15,18 +15,25 @@ type Direction = Partial<Record<keyof FaceParams, -1 | 1>>;
  * Unlisted parameters are free. mouthOpen and blush are checked separately (only some labels).
  */
 const DIRECTION: Record<EmotionLabel, Direction> = {
-  calm: { mouthCurve: 1 },
-  anxious: { mouthCurve: -1, browTilt: 1, eyeOpen: 1 },
-  irritated: { mouthCurve: -1, browTilt: -1, eyeOpen: -1 },
+  // #94/#97: neutral + Anam's 11 cues
+  neutral: { mouthCurve: 1 },
+  concerned: { mouthCurve: -1, browTilt: 1, eyeOpen: 1 },
+  angry: { mouthCurve: -1, browTilt: -1, eyeOpen: -1 },
   sad: { mouthCurve: -1, browTilt: 1, eyeOpen: -1 },
-  in_pain: { mouthCurve: -1, browTilt: -1, eyeOpen: -1 },
-  embarrassed: { browTilt: 1 },
-  relieved: { mouthCurve: 1 },
-  guarded: { mouthCurve: -1, browTilt: -1 },
+  distressed: { mouthCurve: -1, browTilt: -1, eyeOpen: -1 },
+  happy: { mouthCurve: 1, browRaise: 1 },
+  warm: { mouthCurve: 1, browTilt: 1 },
+  playful: { mouthCurve: 1, browTilt: -1, browRaise: 1 },
+  curious: { browRaise: 1, eyeOpen: 1 },
+  supportive: { mouthCurve: 1, browTilt: 1 },
+  surprised: { browRaise: 1, eyeOpen: 1, mouthCurve: -1 },
+  laughter: { mouthCurve: 1, eyeOpen: -1 },
 };
 
 /** Labels whose lips part at intensity 1. */
-const OPEN_MOUTH: readonly EmotionLabel[] = ["anxious", "in_pain", "relieved"];
+const OPEN_MOUTH: readonly EmotionLabel[] = ["concerned", "distressed", "happy", "warm", "playful", "curious", "surprised", "laughter"];
+/** Labels whose cheeks flush at intensity 1 (embarrassment shows as `concerned` since #94, without a blush). */
+const BLUSH: readonly EmotionLabel[] = ["happy", "warm", "laughter"];
 
 /** Allowed range per parameter. */
 const RANGE: Record<keyof FaceParams, [number, number]> = {
@@ -75,8 +82,8 @@ describe("faceParams", () => {
     },
   );
 
-  it("is neutral for calm at 0 and for no emotion", () => {
-    expect(faceParams("calm", 0)).toEqual(NEUTRAL_FACE);
+  it("is neutral for neutral at 0 and for no emotion", () => {
+    expect(faceParams("neutral", 0)).toEqual(NEUTRAL_FACE);
     expect(faceParams(null, 0)).toEqual(NEUTRAL_FACE);
     expect(faceParams(null, 1)).toEqual(NEUTRAL_FACE);
   });
@@ -96,12 +103,12 @@ describe("faceParams", () => {
   });
 
   it("clamps the intensity to 0..1 and treats a non-number as 0", () => {
-    expect(faceParams("anxious", 7)).toEqual(faceParams("anxious", 1));
-    expect(faceParams("anxious", -3)).toEqual(NEUTRAL_FACE);
-    expect(faceParams("anxious", Number.NaN)).toEqual(NEUTRAL_FACE);
+    expect(faceParams("concerned", 7)).toEqual(faceParams("concerned", 1));
+    expect(faceParams("concerned", -3)).toEqual(NEUTRAL_FACE);
+    expect(faceParams("concerned", Number.NaN)).toEqual(NEUTRAL_FACE);
   });
 
-  it("gives the eight labels pairwise clearly different faces at intensity 1", () => {
+  it("gives the twelve labels pairwise clearly different faces at intensity 1", () => {
     for (let i = 0; i < ALL.length; i++) {
       for (let j = i + 1; j < ALL.length; j++) {
         const d = distance(faceParams(ALL[i]!, 1), faceParams(ALL[j]!, 1));
@@ -122,11 +129,11 @@ describe("faceParams", () => {
     }
   });
 
-  it.each(ALL)("opens the mouth of %s only if the label calls for it, and blushes only when embarrassed", (label) => {
+  it.each(ALL)("opens the mouth of %s only if the label calls for it, and blushes only for the happy cues", (label) => {
     const p = faceParams(label, 1);
     if (OPEN_MOUTH.includes(label)) expect(p.mouthOpen).toBeGreaterThan(0);
     else expect(p.mouthOpen).toBe(0);
-    if (label === "embarrassed") expect(p.blush).toBeGreaterThan(0);
+    if (BLUSH.includes(label)) expect(p.blush).toBeGreaterThan(0);
     else expect(p.blush).toBe(0);
   });
 
@@ -204,14 +211,14 @@ describe("facePaths", () => {
       const [corner, ctrl] = points(facePaths(p).mouth);
       return corner![1] - ctrl![1];
     };
-    const pain = faceParams("in_pain", 1);
+    const pain = faceParams("distressed", 1);
     const closedFrown = { ...pain, mouthOpen: 0 };
     expect(width(pain)).toBeGreaterThan(width(closedFrown) + 4);
     expect(upperLipDrop(pain)).toBeLessThan(upperLipDrop(closedFrown) * 0.9);
   });
 
-  it("keeps the eyes of in_pain a squint, not closed (UI loop S1.6 cycle 1)", () => {
-    expect(faceParams("in_pain", 1).eyeOpen).toBeGreaterThanOrEqual(0.15);
+  it("keeps the eyes of distressed (pain) a squint, not closed (UI loop S1.6 cycle 1)", () => {
+    expect(faceParams("distressed", 1).eyeOpen).toBeGreaterThanOrEqual(0.15);
   });
 
   it("shows teeth only in an open mouth, inside the mouth (UI loop S1.6 cycle 2)", () => {

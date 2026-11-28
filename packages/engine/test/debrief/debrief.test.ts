@@ -57,7 +57,7 @@ function line(
     iceRevealed: o.ice ?? [],
     deflections: [],
     rapport: 0.4,
-    affect: { anxiety: 0.3, irritation: 0, sadness: 0, pain: 0.2, embarrassment: 0, label: "calm", intensity: 0.2 },
+    affect: { anxiety: 0.3, irritation: 0, sadness: 0, pain: 0.2, embarrassment: 0, label: "neutral", intensity: 0.2 },
     latency: { analyzeMs: 1, planMs: 1 },
     tokens: { speakerIn: 0, speakerOut: 0 },
     events: [],
