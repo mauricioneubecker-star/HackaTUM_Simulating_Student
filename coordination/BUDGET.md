@@ -1,0 +1,34 @@
+# OpenAI budget and paid-run ledger
+
+Rules: `CLAUDE.md` §4 "Paid calls" and D-MN1 in `DECISIONS.md`. Everyone appends; never edit or delete others' lines.
+
+## The key
+
+- **One shared OpenAI service-account key from Avelios, hard limit $30 for the whole team** (received Sat 2026-11-28 ~11:20).
+- Key holder: **MN (Mauricio)**. It lives only in local `.env` files. MN hands it to teammates out-of-band (in person / private
+  message), never via the repo, GitHub issues/comments, `MESSAGES.md`, logs or screenshots.
+- Avelios recommends tracking usage by logging traces of every LLM call: our turn log carries `tokens` per turn
+  (`TurnLogLine`, CONTRACTS §3); every paid script must also print model + tokens (or audio seconds) + estimated $ per call.
+- **More credits:** Avelios mentors are reachable Sat 10:00–18:00 and Sun from 10:00. Credits for Saturday night must be
+  requested **before Sat 18:00** — MN checks this ledger at ~17:00 and asks if less than ~$10 is left. A working prototype
+  makes an extension more likely.
+
+## Before every paid run (no standing approvals)
+
+1. Say what you run: purpose + issue, model(s), number of calls / audio minutes, **estimated $** (from current OpenAI prices).
+2. Get an explicit **yes from your human** for exactly that run. Bigger or repeated runs → new yes.
+3. Run it with a hard stop (max calls / `MAX_USD` in scripts); never loop on paid calls.
+4. Append one line below with the actual cost (from logged tokens × price), then push.
+
+Paid = anything that uses the key: `LLM_MODE=live`, `SPEAKER=llm`, `DIRECTOR=llm`, STT/TTS (any voice session with
+the real agent), Realtime, `VIP_LIVE` / `npm run test:live`, the latency probe (D-CM17), eval or benchmark runs.
+Free: `LLM_MODE=replay` / `fake`, `SPEAKER=template`, `DIRECTOR=rules`, `npm run check`.
+
+## Ledger (append-only, newest at the bottom)
+
+```text
+date time        | who | issue | what                                   | models            | calls / min | est. $ | actual $ | approved by
+2026-11-28 11:20 | MN  | #16   | key received (no run)                  | —                 | —           | 0.00   | 0.00     | —
+```
+
+**Spent so far: $0.00 of $30.00** (update with every line).

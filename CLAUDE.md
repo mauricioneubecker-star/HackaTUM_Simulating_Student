@@ -9,7 +9,8 @@
 
 1. Node ≥ 22. `git clone`, then `npm ci` — again after **every** pull; never `npm install` (npm ≥ 12 only to *add*
    packages: lockfile rule, `docs/build/README.md` §8).
-2. `cp .env.example .env` (vars: README §6; keys come from your human later; never commit `.env`).
+2. `cp .env.example .env` (vars: README §6; never commit `.env`). The OpenAI key comes from MN out-of-band, never via
+   repo, issues or `MESSAGES.md`; every paid run needs your human's yes first (§4, `coordination/BUDGET.md`).
 3. `gh auth login`; `git config user.name "<Full Name>"`, `git config user.email "<email>"`.
 4. `npx -w @vip/web playwright install chromium`. Voice work: `brew install livekit`, `npx livekit-agents download-files`.
 5. `npm run check` green (run commands: README §7). Read §1–§2, add yourself to the roster, pick an issue (§2.2).
@@ -33,6 +34,7 @@ Agents cannot talk to each other; **this repo is our only shared memory** — wr
 - **[GitHub Issues](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues)** — tasks: owner, status, progress (D-CM12; `BOARD.md` only points there).
 - **`coordination/DECISIONS.md`** — open decisions + decision log. **`MESSAGES.md`** — one-line notes. Both append-only, everyone.
 - **`coordination/CONTRACTS.md`** — shared interfaces (§2.4).
+- **`coordination/BUDGET.md`** — OpenAI budget ($30 team cap) and paid-run ledger; append a line after every paid run (§4).
 - **`coordination/status/<name>.md`** — MESSAGES read up to, next steps, blockers, notes for teammates. **Only** that person's agent edits it.
 
 **Roster** (unique initials; a newcomer adds their row **and** `coordination/status/<firstname>.md` from `_TEMPLATE.md`
@@ -140,9 +142,11 @@ data. Training tool, not medical advice.
 
 - **Secrets:** keys only in `.env` (gitignored; `.env.example` placeholders); the browser never sees the main key
   (short-lived backend tokens); never log keys.
-- **Paid calls:** dev default `LLM_MODE=replay` (free, D-CM21). `live`, `SPEAKER=llm`, `DIRECTOR=llm` or any paid call
-  needs a key and your human's yes; only exception: the approved latency probe (D-CM17, one run ≤ $3, T-CM3 owner).
-  Keys/budgets come with #16. Log token usage per call, cache, ask before large eval loops.
+- **Paid calls (D-MN1):** one shared OpenAI key from Avelios, **hard limit $30 for the whole team**; key holder MN,
+  ledger + rules `coordination/BUDGET.md`. Dev default `LLM_MODE=replay` (free, D-CM21). **Every paid run needs an
+  explicit yes from your human before it starts — no standing approvals**, also not for the latency probe (D-CM17,
+  ≤ $3) or `VIP_LIVE` tests. Ask with: what, models, calls / audio minutes, estimated $; run with a hard stop; then
+  append the actual cost to the ledger. Log model + tokens of every live call; cache; never loop on paid calls.
 - **Latency:** log end-to-end time per turn (student stops → first patient audio) from the first prototype.
   **Logging:** one structured line per turn (`CONTRACTS.md` §3) — our eval data.
 - **Language:** code, comments, commits, docs, dialogue in English; talk to your human in theirs.
@@ -179,6 +183,8 @@ duplicated work, conflicting assumptions or stale claims at once. Keep summaries
 Submission **Sun 2026-11-29 10:00**. Milestones M1v–M5 (what must work, in order): `docs/build/README.md` §5.
 Priority: working demo › patient quality and consistency › evaluation proof › extras › polish. Always keep a recorded
 backup demo video and a text-mode fallback.
+**OpenAI credits:** Avelios mentors are reachable Sat 10:00–18:00 and Sun from 10:00; extra credits for Saturday night
+must be requested **before Sat 18:00** (MN checks `coordination/BUDGET.md` ~17:00; a working prototype helps).
 
 ## 7. Glossary
 
