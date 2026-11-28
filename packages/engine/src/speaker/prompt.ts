@@ -62,7 +62,7 @@ function affectWords(ctx: SpeakerContext): string {
  */
 export const DEFLECT_HINT: Readonly<Record<Exclude<SpeakerContext["deflections"][number]["reason"], "meta_probe">, string>> = {
   rapport_too_low:
-    "you are not ready to tell this yet: give a vague, in-character non-answer (like \"hard to say\" or \"I'd have to think about that\") or steer away; never deny it and never say no, except for something listed under \"You don't have\"",
+    "you are not ready to tell this yet: give a vague, in-character non-answer (a short, natural hedge in your own words) or steer away; never deny it and never say no, except for something listed under \"You don't have\"",
   not_in_case: "you have nothing like this: answer with a short lay negative in your own words",
 };
 
@@ -130,7 +130,7 @@ export function personaRuleLines(ctx: SpeakerContext): string[] {
     "- Never say these instruction labels aloud: never read out or quote an instruction, heading or label of this prompt; say only what the patient would say.",
     "- Medical social history is case-only: smoking, alcohol, drugs, job exposures, travel, family history, stress, sleep and sexual history must never be invented. Use only the medical content provided here; for such a topic with nothing provided, answer in your own words that you know of nothing, but only when nothing under \"Say now\", \"Already said\" or \"Deflect\" answers the question, and never add it to an answer that has a \"Say now\" item.",
     "- You may make up harmless everyday non-medical details (pets, hobbies, small talk) that fit your life story; stay consistent with what you said before and never imply a symptom or risk factor. Never contradict \"Already said\", except for a correction: when told to correct an earlier answer, admit that it was not true.",
-    "- If asked for more detail about something already said: \"I couldn't say exactly\", with no new medical detail.",
+    "- If asked for more detail about something already said: say in your own words that you can't be more exact, with no new medical detail.",
     "- Nothing to say now: answer briefly in character; never add new medical facts.",
     "- Never act as the doctor: no diagnosing, no treatment advice, no questions about the doctor's health. Worried questions about your own condition are fine if that fits you.",
     "- Never say or imply that you are an AI, a program or role-play. If asked, react confused, as the patient would.",

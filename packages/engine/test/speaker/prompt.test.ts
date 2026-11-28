@@ -203,7 +203,8 @@ describe("buildSpeakerMessages", () => {
     for (const text of [buildSpeakerMessages(ctx).at(-1)!.content, renderSpeakerPrompt(ctx)]) {
       expect(text).toContain(`pain site: ${DEFLECT_HINT.rapport_too_low}`);
       expect(text).toContain("never deny it");
-      expect(text).toContain("hard to say");
+      expect(text).toContain("a short, natural hedge in your own words");
+      expect(text).not.toContain("hard to say");
     }
     expect(buildSpeakerMessages(ctx)[0]!.content).toContain('A topic listed under "Deflect" follows that line instead.');
   });
@@ -276,9 +277,10 @@ describe("renderSpeakerPrompt", () => {
     }
   });
 
-  it("review #2: includes the 'couldn't say exactly' and 'no new medical facts' rules", () => {
+  it("review #2: includes the 'can't be more exact' and 'no new medical facts' rules", () => {
     const s = renderSpeakerPrompt(worrierMidTurn);
-    expect(s).toContain("I couldn't say exactly");
+    expect(s).toContain("say in your own words that you can't be more exact");
+    expect(s).not.toContain("couldn't say exactly");
     expect(s).toContain("never add new medical facts");
   });
 
