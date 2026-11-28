@@ -1,0 +1,54 @@
+{
+  "schema": "vip-case-lock/0.1",
+  "disease": "angina-stable",
+  "row": 0,
+  "seed": 7,
+  "model": "gpt-5.4-mini",
+  "promptVersions": {
+    "persona-enrich": "persona-enrich@1",
+    "binding": "binding-draft@1",
+    "audit": "case-audit@3"
+  },
+  "models": {
+    "persona-enrich": "gpt-5.4-mini",
+    "binding": "gpt-5.4-mini",
+    "audit": "gpt-5.4-mini",
+    "default": "gpt-5.4-mini"
+  },
+  "findings": [],
+  "auditRounds": [
+    {
+      "round": 0,
+      "model": "gpt-5.4-mini",
+      "reasoning": "medium",
+      "findings": [],
+      "previous": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "registry/diseases/angina-stable.module.json",
+      "sha256": "ed27fd286a3241716a2d5b10d9795186829c94c2ee7f16cde7aeb3af9f089e50"
+    },
+    {
+      "id": "registry/diseases/angina-stable.assembly.json",
+      "sha256": "ea7b0db514ec9b6cf5c0747593b901897b4e3284d26280f8c95ad01a88d7bd86"
+    },
+    {
+      "id": "guidelines/degam-brustschmerz.excerpts.md",
+      "sha256": "95d5356807281efe276c059d0786e21933a94fb94ae22ac06b18e732e417dbfe"
+    },
+    {
+      "id": "dataset-row:0",
+      "sha256": "20e1dcbc7e1f747a1e600dfe6ddbcc18cfbee532a7cbcd42ece5a489b0df443c"
+    }
+  ],
+  "cacheKeys": [
+    "749d1cfc058d78df0a8ec72ae55267fffc76b0ab16ad42ee949b114736f0400a",
+    "8a60a2eabf2c7b53c589b882762c7f0094c42d8fd250850457e15ce83081af8f",
+    "a55da184e49166fec68c524cc884f632d33d96c3ece486e562626ab7f97c7cd3",
+    "8effae46a60ce823bf47eb2a66113738773859c7f20fd9ba5e5d997731669587"
+  ],
+  "caseId": "gen-angina-stable-r0-s7",
+  "output": "481dd731f17771d0796458126fbcc802c7c0cca70fad79c2b9d474f8f5a506bb"
+}

@@ -1,0 +1,4 @@
+{"ts":"2026-11-28T20:25:08.089Z","source":"cli","who":"CM","issue":"128","kind":"analyzer","model":"gpt-5.4-mini","inputTokens":360,"cachedTokens":0,"outputTokens":236}
+{"ts":"2026-11-28T20:25:11.713Z","source":"cli","who":"CM","issue":"128","kind":"analyzer","model":"gpt-5.4-mini","inputTokens":1744,"cachedTokens":0,"outputTokens":558}
+{"ts":"2026-11-28T20:25:14.932Z","source":"cli","who":"CM","issue":"128","kind":"analyzer","model":"gpt-5.4-mini","inputTokens":2319,"cachedTokens":1536,"outputTokens":534}
+{"ts":"2026-11-28T20:25:17.179Z","source":"cli","who":"CM","issue":"128","kind":"analyzer","model":"gpt-5.4-mini","inputTokens":4934,"cachedTokens":0,"outputTokens":277}

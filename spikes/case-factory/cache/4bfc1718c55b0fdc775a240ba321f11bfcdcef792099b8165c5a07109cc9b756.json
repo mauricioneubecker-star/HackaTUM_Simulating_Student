@@ -1,0 +1,31 @@
+{
+  "key": "4bfc1718c55b0fdc775a240ba321f11bfcdcef792099b8165c5a07109cc9b756",
+  "stage": "persona-enrich",
+  "promptVersion": "persona-enrich@1",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 360,
+    "cachedTokens": 0,
+    "outputTokens": 236
+  },
+  "output": {
+    "firstName": "Klara",
+    "biography": "Klara is a 71-year-old retired woman living with her husband in their owned home in Warendorf, North Rhine-Westphalia. She has a university degree and spent many years building a structured, independent life before retirement. Since stepping back from work, she has enjoyed a calmer daily rhythm, with time for household routines, reading, planning trips, and staying involved in local life. She and her husband like keeping their home welcoming and tidy, and they appreciate a comfortable routine with enough space for their own interests. Their life together is centered on shared meals, practical projects around the house, and unhurried time for conversation and outings.",
+    "yearsInCurrentJob": 0,
+    "children": [],
+    "partnerLivesWithPerson": true,
+    "family": "Married, living with her husband in an owner-occupied home; no children in the household.",
+    "hobbies": [
+      "reading",
+      "gardening",
+      "walking",
+      "cooking",
+      "puzzles"
+    ],
+    "speechStyle": "Thoughtful, well-organized, and warm; she speaks clearly and deliberately, with a friendly but reserved tone and a preference for precise wording."
+  }
+}
