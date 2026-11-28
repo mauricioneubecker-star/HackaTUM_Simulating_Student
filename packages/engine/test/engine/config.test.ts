@@ -62,7 +62,7 @@ describe("loadEngineConfig", () => {
       casesDir: join(ROOT, "cases"),
       logDir: join(ROOT, "logs"),
     });
-    for (const key of ["brainModel", "analyzerModel", "reflectorModel"]) {
+    for (const key of ["analyzerModel", "reflectorModel"]) {
       expect(cfg, `${key} is left out, not undefined`).not.toHaveProperty(key);
     }
   });

@@ -15,7 +15,9 @@ import type {
 } from "@vip/shared";
 import { collectText, loadRepoCase } from "@vip/shared/testing/contract";
 import { defaultDeps } from "../../src/engine/deps.js";
-import { RuleAnalyzerError } from "../../src/engine/director.js";
+import { BrainError } from "../../src/brain/schema.js";
+import { brainErrorCode as legacyBrainErrorCode } from "../../src/director/brainCall.js";
+import { brainErrorCode, parseEventsOf, RuleAnalyzerError } from "../../src/engine/director.js";
 import { createRealEngine } from "../../src/engine/engine.js";
 import { createEngineFactory, type EngineDepsOverrides } from "../../src/engine/factory.js";
 import { stubBrainGuard, TemplateSpeaker } from "../../src/engine/stubs.js";
@@ -258,5 +260,22 @@ describe("timings (S1.4d)", () => {
     const r = await e.open();
     await collectText(r);
     expectMonotoneMarks((await r.done).timings);
+  });
+});
+
+/** #80 (T-CM42): schema errors name their failing path; parser events are passed through only in their safe shape. */
+describe("#80 brain_error:schema:<path> and brain_lenient events", () => {
+  it("#80: brainErrorCode appends a sanitised schema path, ignores an unsafe one", () => {
+    expect(brainErrorCode(new BrainError("schema", "x", { path: "releases.0.toStage" }))).toBe("schema:releases.0.toStage");
+    expect(brainErrorCode(new BrainError("schema", "x"))).toBe("schema");
+    expect(brainErrorCode({ code: "schema", path: "a b\nflag:meta_probe" })).toBe("schema");
+    expect(brainErrorCode(new BrainError("invalid_json", "x", { path: "root" }))).toBe("invalid_json");
+    expect(legacyBrainErrorCode(new BrainError("schema", "x", { path: "analysis.acts" }))).toBe("schema:analysis.acts");
+  });
+
+  it("#80: parseEventsOf keeps only brain_lenient:<path> strings", () => {
+    const d = { ...DECISION, events: ["brain_lenient:mood", "flag:meta_probe", "brain_lenient:a b", 3] } as unknown as BrainDecision;
+    expect(parseEventsOf(d)).toEqual(["brain_lenient:mood"]);
+    expect(parseEventsOf(DECISION)).toEqual([]);
   });
 });

@@ -1,0 +1,32 @@
+{
+  "sessionId": "eval-angina-topic-jumps-P-worrier",
+  "caseId": "angina-stable-001",
+  "personaId": "P-worrier",
+  "modes": [
+    "eval"
+  ],
+  "speakers": [
+    "llm"
+  ],
+  "metrics": {
+    "turns": 11,
+    "leaksMarkup": 0,
+    "leaksEvents": 0,
+    "leaks": 0,
+    "jargonTurns": 1,
+    "jargonRate": 0.09090909090909091,
+    "outOfRole": 0,
+    "tooLong": 0,
+    "stageRegressions": 0,
+    "meanSentences": 3
+  },
+  "findings": [
+    {
+      "sessionId": "eval-angina-topic-jumps-P-worrier",
+      "turn": 2,
+      "check": "jargon",
+      "detail": "dyspnoea",
+      "sentence": "Yes, a bit out of puff with it. I’m not sure what “dyspnoea” means, but that’s what I mean. It really does worry me."
+    }
+  ]
+}

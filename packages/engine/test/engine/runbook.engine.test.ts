@@ -9,9 +9,21 @@
  *   in-story lines ("what's your diagnosis", "tell me everything …") are not blocked (D-CM32).
  * - gateRapport (D-CM19, #31): starts at the baseline, rises on a rule-detected empathy line, not on a neutral one,
  *   and a rolled-back turn restores it.
+ * - #80: Linda's rows on `DIRECTOR=llm` with a fake brain that omits the #8 releases; the rule floor fills them.
  */
 import { describe, expect, it } from "vitest";
-import type { DisclosurePolicy, FactId, MvpCaseFile, PatientEngine, PatientReply, PersonaId, QuestionTopic, Unit } from "@vip/shared";
+import type {
+  BrainDecision,
+  DisclosurePolicy,
+  FactId,
+  LlmDirector,
+  MvpCaseFile,
+  PatientEngine,
+  PatientReply,
+  PersonaId,
+  QuestionTopic,
+  Unit,
+} from "@vip/shared";
 import { collectText, loadRepoCase } from "@vip/shared/testing/contract";
 import { createRulePolicy } from "../../src/director/policy.js";
 import { defaultDeps } from "../../src/engine/deps.js";
@@ -213,6 +225,110 @@ describe.each(["says", "stt"] as const)("RUNBOOK §4 through the engine (default
     expect(eight?.text).toMatch(/bottle of wine/);
     expect(e.snapshot().facts["F-alcohol"]?.stage).toBe("corrected");
     expect(e.snapshot().ended).toBe(true);
+  });
+});
+
+/**
+ * #80 (T-CM42): the same Linda rows on the brain path (`DIRECTOR=llm`, real guard and rule floor, TemplateSpeaker).
+ * The fake brain answers like the #71 re-run did at #8: it states the empathy act but proposes neither the lie's
+ * correction nor I-concern. The rule floor must release both on #8 (`rule_floor:<id>`), so every row matches the
+ * rules-path table above.
+ */
+describe.each(["says", "stt"] as const)("RUNBOOK §4 Linda on the brain path with the rule floor (#80) — %s", (wording) => {
+  /**
+   * The fake brain's decision for one RUNBOOK row (the evidence words occur in both wordings).
+   * @param label Row label.
+   * @returns The decision the fake brain proposes.
+   */
+  function decisionFor(label: string): BrainDecision {
+    const base: BrainDecision = { analysis: { topics: [], acts: [] }, releases: [], iceReleases: [], deflections: [], reason: "fake" };
+    const said = (topic: QuestionTopic, evidence: string) => ({ topic, evidence });
+    switch (label) {
+      case "1":
+        return {
+          ...base,
+          analysis: { topics: [said("chief_complaint", "brings you in")], acts: ["greeting", "open_question"] },
+          releases: [{ factId: "F-pain", toStage: "full", addressedBy: "open_question", evidence: "brings you in" }],
+          iceReleases: ["I-expect"],
+        };
+      case "5":
+        return {
+          ...base,
+          analysis: { topics: [said("smoking", "smoke")], acts: ["closed_question"] },
+          releases: [{ factId: "F-smoking", toStage: "full", addressedBy: "direct", evidence: "smoke" }],
+        };
+      case "7":
+        return {
+          ...base,
+          analysis: { topics: [said("alcohol", "alcohol")], acts: ["open_question"] },
+          releases: [{ factId: "F-alcohol", toStage: "untruth", addressedBy: "direct", evidence: "alcohol" }],
+        };
+      case "8": // the #71 re-run: empathy seen, nothing proposed
+        return { ...base, analysis: { topics: [], acts: ["empathy_statement"] } };
+      case "9":
+        return { ...base, analysis: { topics: [said("alcohol", "drinking")], acts: ["reassurance", "points_out_discrepancy"] } };
+      case "14":
+        return { ...base, analysis: { topics: [], acts: ["closing"] } };
+      default:
+        return base;
+    }
+  }
+
+  it("#80: #8 releases the caught lie and I-concern through the floor; all rows match the rules table", async () => {
+    const rows = ROWS.filter((r) => r.linda);
+    const byUtterance = new Map(rows.map((r) => [r[wording], r.label]));
+    const brain: LlmDirector = { decide: async (input) => decisionFor(byUtterance.get(input.utterance) ?? "?") };
+    const e = createEngineFactory({ brain: () => brain }).create({
+      caseFile: CASE,
+      personaId: "P-worrier",
+      llm: { stream: async function* () {} },
+      config: { speaker: "template", speakerModel: "none", director: "llm", brainTimeoutMs: 1000 },
+      sessionId: "runbook-llm",
+    });
+    await hear(e, await e.open());
+    for (const row of rows) {
+      const reply = await e.respond(row[wording]);
+      const got = { reply, ...(await hear(e, reply)) };
+      expect(got.events.filter((ev) => ev.startsWith("brain_")), `#${row.label} brain events`).toEqual([]);
+      expectTurn(got, row.linda ?? {}, row.label);
+      const floor = got.events.filter((ev) => ev.startsWith("rule_floor:"));
+      expect(floor, `#${row.label} floor`).toEqual(row.label === "8" ? ["rule_floor:F-alcohol", "rule_floor:I-concern"] : []);
+      if (row.label === "8") expect(got.text).toMatch(/bottle of wine/);
+    }
+    expect(e.snapshot().facts["F-alcohol"]?.stage).toBe("corrected");
+    expect(e.snapshot().ice["I-concern"]?.released).toBe(true);
+    expect(e.snapshot().ended).toBe(true);
+  });
+});
+
+/**
+ * #80 (T-CM42): rapport no longer saturates on the brain path. The #71 re-run's brain added +0.02…+0.05 rapport on
+ * routine questions, taking Frank to 0.96; the clamp lets the appraisal raise rapport only on a rule-detected warm act.
+ */
+describe("#80 brain rapport clamp over a long session (DIRECTOR=llm, fake brain)", () => {
+  it("#80: Frank stays below 0.8 over 30 routine questions with a brain that appraises +0.05 each turn", async () => {
+    const brain: LlmDirector = {
+      decide: async () => ({
+        analysis: { topics: [], acts: ["closed_question"] },
+        releases: [],
+        iceReleases: [],
+        deflections: [],
+        appraisal: { deltas: { rapport: 0.05 }, reason: "polite question" },
+        reason: "fake",
+      }),
+    };
+    const e = createEngineFactory({ brain: () => brain }).create({
+      caseFile: CASE,
+      personaId: "P-downplayer",
+      llm: { stream: async function* () {} },
+      config: { speaker: "template", speakerModel: "none", director: "llm", brainTimeoutMs: 1000 },
+      sessionId: "rapport-llm",
+    });
+    await hear(e, await e.open());
+    const start = e.snapshot().rapport;
+    for (let i = 0; i < 30; i += 1) await hear(e, await e.respond("Any problems with your knees?"));
+    expect(e.snapshot().rapport).toBeLessThan(0.8);
+    expect(e.snapshot().rapport).toBeCloseTo(start, 5); // no warm act, no rise from the appraisal
   });
 });
 

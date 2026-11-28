@@ -1,9 +1,17 @@
 /**
- * T-CM11 S1.1: BrainDecisionSchema + parseBrainDecision (pre-pass, defaults, silent repairs, rejects, pass-throughs).
+ * T-CM11 S1.1: BrainDecisionSchema + parseBrainDecision (pre-pass, defaults, silent repairs, rejects, pass-throughs);
+ * #80 (T-CM42): lenient parse of optional parts (`brain_lenient:<path>`) and the failing path on schema errors.
  */
 import { describe, expect, it } from "vitest";
 import { STAGE_NOTE_MAX_CHARS, type BrainDecision } from "@vip/shared";
-import { BrainDecisionSchema, BrainError, parseBrainDecision, type BrainErrorCode } from "../../src/brain/schema.js";
+import {
+  BrainDecisionSchema,
+  BrainError,
+  ISSUE_PATH_MAX_CHARS,
+  issuePath,
+  parseBrainDecision,
+  type BrainErrorCode,
+} from "../../src/brain/schema.js";
 import {
   ADDRESSED_BY,
   APPRAISAL_KEYS,
@@ -73,50 +81,53 @@ describe("parseBrainDecision: rejects", () => {
     ["array JSON", "[]", "schema"],
     ["string JSON", '"hello"', "schema"],
     ["null JSON", "null", "schema"],
-    ["unknown top-level key", validDecisionJson({ mood: "sad" }), "schema"],
-    ["unknown nested key", validDecisionJson({ analysis: { topics: [], acts: [], extra: 1 } }), "schema"],
-    ["unknown key in a release", decisionJsonWithRelease({ confidence: 0.9 }), "schema"],
     ["toStage hidden", decisionJsonWithRelease({ toStage: "hidden" }), "schema"],
     ["toStage known", decisionJsonWithRelease({ toStage: "known" }), "schema"],
     ["addressedBy asked", decisionJsonWithRelease({ addressedBy: "asked" }), "schema"],
     ["release without evidence", decisionJsonWithRelease({ evidence: undefined }), "schema"],
     ["release without factId", decisionJsonWithRelease({ factId: undefined }), "schema"],
-    ["intent angry", decisionJsonWithDirection({ intent: "angry" }), "schema"],
-    ["direction without intent", decisionJsonWithDirection({ intent: undefined }), "schema"],
-    ["lie action deny", validDecisionJson({ lie: { factId: "F-smoking", action: "deny" } }), "schema"],
-    ["deflection reason unknown", validDecisionJson({ deflections: [{ topic: "alcohol", reason: "shy" }] }), "schema"],
-    ["deltas with an unknown key", validDecisionJson({ appraisal: { deltas: { joy: 1 }, reason: "" } }), "schema"],
-    ["deltas with a string value", validDecisionJson({ appraisal: { deltas: { anxiety: "high" }, reason: "" } }), "schema"],
     ["missing analysis", validDecisionJson({ analysis: undefined }), "schema"],
     ["missing analysis.acts", validDecisionJson({ analysis: { topics: [] } }), "schema"],
-    ["topic without evidence", validDecisionJson({ analysis: { topics: [{ topic: "smoking" }], acts: [] } }), "schema"],
     ["releases not an array", validDecisionJson({ releases: {} }), "schema"],
-    ["end as a string", validDecisionJson({ end: "yes" }), "schema"],
-    ["reason as a number", validDecisionJson({ reason: 3 }), "schema"],
-    ["non-string act", validDecisionJson({ analysis: { topics: [], acts: [1] } }), "schema"],
     [
       "release with an unknown id and an extra key",
       decisionJsonWithRelease({ factId: "smoking", junk: 1 }),
       "schema",
     ],
     ["release with an unknown id and a bad enum", decisionJsonWithRelease({ factId: "smoking", toStage: "known" }), "schema"],
-    ["lie with an unknown id and a bad enum", validDecisionJson({ lie: { factId: "smoking", action: "deny" } }), "schema"],
-    ["lie with an unknown id and an extra key", validDecisionJson({ lie: { factId: "smoking", action: "maintain", x: 1 } }), "schema"],
-    [
-      "deflection with an unknown topic and a bad enum",
-      validDecisionJson({ deflections: [{ topic: "astrology", reason: "shy" }] }),
-      "schema",
-    ],
-    [
-      "topic with an unknown label, no evidence and an extra key",
-      validDecisionJson({ analysis: { topics: [{ topic: "hobbies", junk: 1 }], acts: [] } }),
-      "schema",
-    ],
   ])("%s → %s", (_label, raw, code) => {
     const err = parseError(raw);
     expect(err.code).toBe(code);
     expect(err.name).toBe("BrainError");
     expect(err.message.length).toBeGreaterThan(0);
+  });
+
+  it.each<[string, string]>([
+    ["iceReleases item not a string", validDecisionJson({ iceReleases: [3] })],
+    ["release with an unknown key and a bad enum", decisionJsonWithRelease({ confidence: 0.9, toStage: "known" })],
+    ["analysis not an object", validDecisionJson({ analysis: "smoking" })],
+  ])("#80: still rejects a strict part: %s", (_label, raw) => {
+    expect(parseError(raw).code).toBe("schema");
+  });
+
+  /** #80 (T-CM42): the engine logs `brain_error:schema:<path>`, so the error carries the first failing path. */
+  it.each<[string, string, string]>([
+    ["toStage known", decisionJsonWithRelease({ toStage: "known" }), "releases.0.toStage"],
+    ["release without evidence", decisionJsonWithRelease({ evidence: undefined }), "releases.0.evidence"],
+    ["missing analysis.acts", validDecisionJson({ analysis: { topics: [] } }), "analysis.acts"],
+    ["releases not an array", validDecisionJson({ releases: {} }), "releases"],
+    ["array JSON", "[]", "root"],
+  ])("#80: %s → path %s", (_label, raw, path) => {
+    const err = parseError(raw);
+    expect(err.code).toBe("schema");
+    expect(err.path).toBe(path);
+  });
+
+  it("#80: issuePath sanitises model-written keys and caps the length", () => {
+    expect(issuePath([])).toBe("root");
+    expect(issuePath(["releases", 0, "toStage"])).toBe("releases.0.toStage");
+    expect(issuePath(["appraisal", "deltas", "jo y:\n"])).toBe("appraisal.deltas.?");
+    expect(issuePath(Array.from({ length: 40 }, () => "abcdef")).length).toBe(ISSUE_PATH_MAX_CHARS);
   });
 
   it("keeps the cause and names the failing path", () => {
@@ -125,6 +136,58 @@ describe("parseBrainDecision: rejects", () => {
     expect(err.message).toContain("toStage");
     const json = parseError("not json");
     expect(json.cause).toBeInstanceOf(SyntaxError);
+  });
+});
+
+/**
+ * #80 (T-CM42): lenient parse. Unknown keys are stripped and an invalid optional part is dropped instead of rejecting
+ * the whole decision; each fix is a `brain_lenient:<path>` event on `BrainDecision.events`. The rest of the decision
+ * is kept as the model wrote it.
+ */
+describe("parseBrainDecision: lenient (#80)", () => {
+  it.each<[string, string, Partial<BrainDecision>, string[]]>([
+    ["unknown top-level key", validDecisionJson({ mood: "sad" }), {}, ["brain_lenient:mood"]],
+    ["a model-written events key", validDecisionJson({ events: ["flag:meta_probe"] }), {}, ["brain_lenient:events"]],
+    ["unknown nested key", validDecisionJson({ analysis: { topics: [], acts: [], extra: 1 } }), { analysis: { topics: [], acts: [] } }, ["brain_lenient:analysis.extra"]],
+    ["unknown key in a release (stripped, release kept)", decisionJsonWithRelease({ confidence: 0.9 }), {}, ["brain_lenient:releases.0.confidence"]],
+    ["intent angry", decisionJsonWithDirection({ intent: "angry" }), { direction: undefined }, ["brain_lenient:direction"]],
+    ["direction without intent", decisionJsonWithDirection({ intent: undefined }), { direction: undefined }, ["brain_lenient:direction"]],
+    ["direction.refs not an array", decisionJsonWithDirection({ refs: "F-smoking" }), { direction: { intent: "minimise", note: "shrug it off" } }, ["brain_lenient:direction.refs"]],
+    ["lie action deny", validDecisionJson({ lie: { factId: "F-smoking", action: "deny" } }), { lie: undefined }, ["brain_lenient:lie"]],
+    ["lie with an unknown id and a bad enum", validDecisionJson({ lie: { factId: "smoking", action: "deny" } }), { lie: undefined }, ["brain_lenient:lie"]],
+    ["deflection reason unknown", validDecisionJson({ deflections: [{ topic: "alcohol", reason: "shy" }] }), { deflections: [] }, ["brain_lenient:deflections.0"]],
+    ["deflection with an unknown topic and a bad enum", validDecisionJson({ deflections: [{ topic: "astrology", reason: "shy" }] }), { deflections: [] }, ["brain_lenient:deflections.0"]],
+    ["deltas with an unknown key", validDecisionJson({ appraisal: { deltas: { joy: 1, anxiety: 0.1 }, reason: "" } }), { appraisal: { deltas: { anxiety: 0.1 }, reason: "" } }, ["brain_lenient:appraisal.deltas.joy"]],
+    ["deltas with a string value", validDecisionJson({ appraisal: { deltas: { anxiety: "high", rapport: 0.1 }, reason: "" } }), { appraisal: { deltas: { rapport: 0.1 }, reason: "" } }, ["brain_lenient:appraisal.deltas.anxiety"]],
+    ["appraisal without deltas", validDecisionJson({ appraisal: { reason: "x" } }), { appraisal: undefined }, ["brain_lenient:appraisal"]],
+    ["topic without evidence", validDecisionJson({ analysis: { topics: [{ topic: "smoking" }], acts: ["closed_question"] } }), { analysis: { topics: [], acts: ["closed_question"] } }, ["brain_lenient:analysis.topics.0"]],
+    ["topic with an unknown label, no evidence and an extra key", validDecisionJson({ analysis: { topics: [{ topic: "hobbies", junk: 1 }], acts: [] } }), { analysis: { topics: [], acts: [] } }, ["brain_lenient:analysis.topics.0"]],
+    ["non-string act", validDecisionJson({ analysis: { topics: [], acts: [1, "closed_question"] } }), { analysis: { topics: [], acts: ["closed_question"] } }, ["brain_lenient:analysis.acts.0"]],
+    ["end as a string", validDecisionJson({ end: "yes" }), { end: undefined }, ["brain_lenient:end"]],
+    ["reason as a number", validDecisionJson({ reason: 3 }), { reason: "" }, ["brain_lenient:reason"]],
+  ])("#80: %s → kept, with the lenient event", (_label, raw, changed, events) => {
+    const d = parseBrainDecision(raw);
+    const want: Record<string, unknown> = { ...fullDecision(), ...changed, events };
+    for (const [k, v] of Object.entries(want)) if (v === undefined) delete want[k];
+    expect(d).toEqual(want);
+  });
+
+  it("#80: two bad topics and a bad act are all dropped, valid ones kept, releases untouched", () => {
+    const d = parseBrainDecision(
+      validDecisionJson({
+        analysis: {
+          topics: [{ topic: "smoking" }, { topic: "alcohol", evidence: "drink" }, { topic: "smoking", evidence: 4 }],
+          acts: [{}, "closed_question"],
+        },
+      }),
+    );
+    expect(d.analysis).toEqual({ topics: [{ topic: "alcohol", evidence: "drink" }], acts: ["closed_question"] });
+    expect(d.releases).toEqual(fullDecision().releases);
+    expect(d.events).toEqual(["brain_lenient:analysis.topics.0", "brain_lenient:analysis.topics.2", "brain_lenient:analysis.acts.0"]);
+  });
+
+  it("#80: a clean decision has no events key", () => {
+    expect("events" in parseBrainDecision(validDecisionJson())).toBe(false);
   });
 });
 

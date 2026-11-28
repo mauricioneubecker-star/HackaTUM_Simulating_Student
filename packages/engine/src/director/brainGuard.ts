@@ -10,8 +10,9 @@
  * Steps:
  *  1. Analysis = the brain's analysis as stated: topics whose `evidence` is a substring of the utterance
  *     (normalised, whole words; else `topic_dropped_no_evidence:<topic>`), valid acts, `appraisal` clamped
- *     (±APPRAISAL_MAX_DELTA, rapport ±APPRAISAL_RAPPORT_MAX_DELTA, reason ≤ APPRAISAL_REASON_MAX_CHARS). Flags
- *     applied ({@link withFlags}). The RuleAnalyzer result is not merged in.
+ *     (±APPRAISAL_MAX_DELTA; rapport -BRAIN_RAPPORT_MAX_DOWN … +BRAIN_RAPPORT_MAX_UP, up to +BRAIN_RAPPORT_MAX_UP_WARM
+ *     on a turn the RuleAnalyzer found warm, #80; reason ≤ APPRAISAL_REASON_MAX_CHARS). Flags applied
+ *     ({@link withFlags}). The RuleAnalyzer result is not merged in.
  *  2. Releases: ids exist (sanitised before they go into events), a valid but out-of-order stage is coerced to the
  *     fact's one legal next stage (`stage_coerced:<id>:<proposed>><next>`, #71; done facts stay `illegal_step`), and the shared predicate
  *     `isReleaseAllowed` evaluated on the guarded analysis: teaching points (key / untruth / rapport gate) need
@@ -19,6 +20,8 @@
  *     gateRapport)`, `caughtWhen` with D-CM19); other facts: the brain decides addressing. Caps: min(3,
  *     maxSentences) facts, ≤ MAX_OPEN_QUESTION_PICKS open-question picks, ≤ 1 ICE. Blocked →
  *     `release_blocked:<id>:<rule>`.
+ *  2b. Rule floor (#80): teaching-point facts / ICE items the rule policy releases this turn on the same guarded
+ *     analysis and the brain omitted are added within the caps (`rule_floor:<id>`, {@link BrainGuard.applyRuleFloor}).
  *  3. Deflections (closed world + valid brain deflections), end only from the persona `endTriggers` (the brain's
  *     `closing` act may fire a `closing` trigger), `direction` refs only to released items and `note` leak-checked
  *     (`direction_dropped_leak`).
@@ -65,13 +68,28 @@ import type { TurnFlag } from "./flags.js";
 import { withFlags } from "./flags.js";
 import { iceReleaseOf, MAX_OPEN_QUESTION_PICKS, releaseOf, RuleDisclosurePolicy } from "./policy.js";
 import type { BlockRule } from "./releaseAllowed.js";
-import { factStateOf, gateRapportOf } from "./releaseAllowed.js";
+import { factStateOf, gateRapportOf, isRuleWarm } from "./releaseAllowed.js";
 
 /** Max ICE items the brain may release per turn (CONTRACTS §1: ≤ 1 ICE item per open question). */
 export const MAX_BRAIN_ICE_PER_TURN = 1;
 
 /** Max length of the appraisal reason kept in the analysis / turn log. */
 export const APPRAISAL_REASON_MAX_CHARS = 200;
+
+/** #80 (T-CM42): max rapport fall per turn from the brain's appraisal (tighter than APPRAISAL_RAPPORT_MAX_DELTA). */
+export const BRAIN_RAPPORT_MAX_DOWN = 0.05;
+/**
+ * #80 (T-CM42): max rapport rise per turn from the brain's appraisal when the RuleAnalyzer saw no warm act. 0: the
+ * #71 re-run showed the brain adding +0.02 on most routine questions, which took Frank to 0.96 over the long
+ * session (rules: 0.52–0.58). Rapport still rises from the turn's acts (AffectModel) and, on a warm turn, from the
+ * appraisal up to {@link BRAIN_RAPPORT_MAX_UP_WARM}.
+ */
+export const BRAIN_RAPPORT_MAX_UP = 0;
+/** #80 (T-CM42): max rapport rise per turn from the brain's appraisal on a turn the RuleAnalyzer found warm (`isRuleWarm`). */
+export const BRAIN_RAPPORT_MAX_UP_WARM = APPRAISAL_RAPPORT_MAX_DELTA;
+
+/** Prefix of the rule-floor event (#80): `rule_floor:<id>`, a teaching point the brain omitted, released by the rules. */
+export const RULE_FLOOR_EVENT = "rule_floor:";
 
 /** Fact / ICE id shape accepted into events and checks; anything else is shown as `?` (→ `unknown_id`). */
 export const SAFE_ID = /^[FI]-[\w-]{1,40}$/u;
@@ -169,22 +187,39 @@ function clamp(v: unknown, max: number): number | undefined {
 }
 
 /**
- * Clamp the brain's appraisal: mood dimensions ±APPRAISAL_MAX_DELTA, rapport ±APPRAISAL_RAPPORT_MAX_DELTA, unknown
- * keys and non-numbers dropped, reason cut to APPRAISAL_REASON_MAX_CHARS.
+ * Clamp the brain's appraisal: mood dimensions ±APPRAISAL_MAX_DELTA; rapport (#80) to [-BRAIN_RAPPORT_MAX_DOWN,
+ * +BRAIN_RAPPORT_MAX_UP], or up to +BRAIN_RAPPORT_MAX_UP_WARM when the RuleAnalyzer detected empathy or reassurance
+ * this turn; unknown keys and non-numbers dropped, reason cut to APPRAISAL_REASON_MAX_CHARS.
  * @param appraisal Brain appraisal (untrusted).
+ * @param ruleWarm The RuleAnalyzer found a warm act this turn (`isRuleWarm`); default false.
  * @returns Clamped appraisal, or undefined if none is usable.
  */
-export function clampAppraisal(appraisal: unknown): Appraisal | undefined {
+export function clampAppraisal(appraisal: unknown, ruleWarm = false): Appraisal | undefined {
   if (!appraisal || typeof appraisal !== "object") return undefined;
   const raw = (appraisal as { deltas?: unknown }).deltas;
   if (!raw || typeof raw !== "object") return undefined;
   const deltas: Appraisal["deltas"] = {};
-  for (const key of ["anxiety", "irritation", "sadness", "pain", "embarrassment", "rapport"] as const) {
-    const v = clamp((raw as Record<string, unknown>)[key], key === "rapport" ? APPRAISAL_RAPPORT_MAX_DELTA : APPRAISAL_MAX_DELTA);
+  for (const key of ["anxiety", "irritation", "sadness", "pain", "embarrassment"] as const) {
+    const v = clamp((raw as Record<string, unknown>)[key], APPRAISAL_MAX_DELTA);
     if (v !== undefined) deltas[key] = v;
   }
+  const rapport = clampRapportDelta((raw as Record<string, unknown>).rapport, ruleWarm);
+  if (rapport !== undefined) deltas.rapport = rapport;
   const reason = (appraisal as { reason?: unknown }).reason;
   return { deltas, reason: typeof reason === "string" ? reason.slice(0, APPRAISAL_REASON_MAX_CHARS) : "" };
+}
+
+/**
+ * The brain's per-turn rapport delta after the #80 clamp: [-BRAIN_RAPPORT_MAX_DOWN, +BRAIN_RAPPORT_MAX_UP], or up to
+ * +BRAIN_RAPPORT_MAX_UP_WARM on a rule-warm turn. `-0` is normalised to 0.
+ * @param v Untrusted delta.
+ * @param ruleWarm The RuleAnalyzer found empathy or reassurance this turn.
+ * @returns The clamped delta, or undefined for a non-number.
+ */
+export function clampRapportDelta(v: unknown, ruleWarm: boolean): number | undefined {
+  if (typeof v !== "number" || !Number.isFinite(v)) return undefined;
+  const up = ruleWarm ? BRAIN_RAPPORT_MAX_UP_WARM : BRAIN_RAPPORT_MAX_UP;
+  return Math.min(up, Math.max(-BRAIN_RAPPORT_MAX_DOWN, v)) + 0;
 }
 
 /**
@@ -212,16 +247,17 @@ export function isBrainDecisionShape(x: unknown): x is BrainDecision {
  * Guard step 1 on its own: the guarded analysis (the engine feeds it to AffectModel.onStudentTurn before the
  * release checks, which need the rapport). D-CM30: the brain's topics and acts count as stated.
  * @param decision Brain decision (shape-checked with {@link isBrainDecisionShape}).
- * @param _ruleAnalysis RuleAnalyzer result for the same utterance. Not merged since D-CM30 (kept for the engine
- *   seam and the fallback).
+ * @param ruleAnalysis RuleAnalyzer result for the same utterance. Not merged since D-CM30; since #80 it only decides
+ *   whether the brain's appraisal may raise rapport beyond BRAIN_RAPPORT_MAX_UP (a rule-detected warm act).
  * @param utterance The student's utterance.
  * @param ms Brain latency to report as `analysis.ms` (default 0).
  * @param flags The turn's TurnFlagger flags; a blocking flag adds `meta_probe` ({@link withFlags}).
- * @returns `{analysis, events}`: `source: "llm"`, evidenced brain topics, valid brain acts, `appraisal` clamped.
+ * @returns `{analysis, events}`: `source: "llm"`, evidenced brain topics, valid brain acts, `appraisal` clamped
+ *   ({@link clampAppraisal}).
  */
 export function guardBrainAnalysis(
   decision: BrainDecision,
-  _ruleAnalysis: TurnAnalysis,
+  ruleAnalysis: TurnAnalysis,
   utterance: string,
   ms = 0,
   flags?: readonly TurnFlag[],
@@ -243,7 +279,7 @@ export function guardBrainAnalysis(
   }
   const acts: StudentAct[] = [];
   for (const act of decision.analysis.acts) if (STUDENT_ACTS.has(act) && !acts.includes(act)) acts.push(act);
-  const appraisal = clampAppraisal(decision.appraisal);
+  const appraisal = clampAppraisal(decision.appraisal, isRuleWarm(ruleAnalysis));
   const analysis: TurnAnalysis = { topics, acts, source: "llm", ms, ...(appraisal ? { appraisal } : {}) };
   return { analysis: withFlags(analysis, flags), events };
 }
@@ -297,6 +333,16 @@ interface LeakSource {
   stems: ReadonlySet<string>;
 }
 
+/** Options of {@link BrainGuard}. */
+export interface BrainGuardOptions {
+  /**
+   * Add the rule floor (#80, {@link BrainGuard.applyRuleFloor}): teaching points the rule policy releases this turn
+   * and the brain omitted. Default true (the engine's `createBrainGuard`); false checks the brain's proposals only
+   * (tests of the predicate, a brain-only eval).
+   */
+  ruleFloor?: boolean;
+}
+
 /**
  * The brain guard for one persona of one case (build once per session, like the policy). Shares the release
  * predicate, wording, deflection and end-trigger code with {@link RuleDisclosurePolicy}.
@@ -310,15 +356,23 @@ export class BrainGuard {
   private readonly iceLeaks: readonly LeakSource[];
   private readonly factKeywords: ReadonlyMap<FactId, readonly string[]>;
   private readonly gatedTopics: ReadonlySet<QuestionTopic>;
+  private readonly ruleFloor: boolean;
 
   /**
    * Build the guard.
    * @param caseFile Validated case.
    * @param personaId Persona to play.
    * @param profile Persona profile (maxSentences caps releases).
+   * @param opts `ruleFloor` (default true, #80).
    */
-  constructor(caseFile: MvpCaseFile, personaId: PersonaId, profile: Pick<PersonaProfile, "maxSentences">) {
+  constructor(
+    caseFile: MvpCaseFile,
+    personaId: PersonaId,
+    profile: Pick<PersonaProfile, "maxSentences">,
+    opts: BrainGuardOptions = {},
+  ) {
     this.policy = new RuleDisclosurePolicy(caseFile, personaId, profile);
+    this.ruleFloor = opts.ruleFloor ?? true;
     this.monitor = buildActorMonitorView(caseFile, personaId);
     const { facts, ice } = this.policy.rules;
     this.iceStems = new Map(ice.map((i) => [i.id, contentWords(i.text)]));
@@ -488,6 +542,9 @@ export class BrainGuard {
       iceReleases.push(iceReleaseOf(item, `brain|${verdict.because}`));
     }
 
+    // #80 (T-CM42): rule floor, before the deflections so a floor release counts as "released this turn".
+    if (this.ruleFloor) this.applyRuleFloor(state, decision, analysis, rapport, { releases, iceReleases, openPicks }, events);
+
     // Step 3: deflections, end, direction.
     const deflections = this.policy.deflections(analysis, releases, withheldGatedTopics, state);
     const metaProbe = analysis.acts.includes("meta_probe"); // one in-role meta_probe deflection only
@@ -521,6 +578,57 @@ export class BrainGuard {
       ...(analysis.appraisal ? { appraisal: analysis.appraisal } : {}),
       events,
     };
+  }
+
+  /**
+   * Rule floor (#80, T-CM42): the teaching-point facts (`isTeachingPoint`) and ICE items (`isTeachingIce`) that the
+   * rule policy itself releases this turn, planned by `RuleDisclosurePolicy.plan` on the same guarded analysis (the
+   * brain's topics and acts as stated, D-CM30), state and rapport, so every item has passed `isReleaseAllowed` /
+   * `isIceReleaseAllowed` exactly as on the rules path. Each one the brain did not propose and the guard has not
+   * released yet is appended with `because` `rule_floor|<rule reason>` and event `rule_floor:<id>`, within the
+   * turn's caps: min(3, maxSentences) facts in total, ≤ MAX_OPEN_QUESTION_PICKS open-question picks, ≤
+   * MAX_BRAIN_ICE_PER_TURN ICE items. Non-teaching items stay the brain's call. A meta_probe turn (TurnFlagger or a
+   * brain `meta_probe` act) adds nothing (the predicate blocks it too). Mutates `out.releases` / `out.iceReleases`.
+   * @param state Session state.
+   * @param decision Brain decision (its proposals are skipped).
+   * @param analysis Guarded analysis (flags applied).
+   * @param rapport Engine rapport after onStudentTurn.
+   * @param out This turn's guarded releases and ICE releases (appended to) and the brain's open-question pick count.
+   * @param events Event sink.
+   */
+  private applyRuleFloor(
+    state: Readonly<SessionState>,
+    decision: BrainDecision,
+    analysis: TurnAnalysis,
+    rapport: Unit,
+    out: { releases: FactRelease[]; iceReleases: IceRelease[]; readonly openPicks: number },
+    events: string[],
+  ): void {
+    if (analysis.acts.includes("meta_probe")) return;
+    const rules = this.policy.rules;
+    const proposed = new Set<string>([
+      ...decision.releases.map((p) => safeId(p?.factId)),
+      ...decision.iceReleases.map((id) => safeId(id)),
+    ]);
+    const floor = this.policy.plan(state, analysis, rapport);
+    let openPicks = out.openPicks;
+    for (const r of floor.releases) {
+      if (out.releases.length >= this.policy.maxReleases) break;
+      const fact = rules.fact(r.id);
+      if (!fact || !isTeachingPoint(fact) || proposed.has(r.id) || out.releases.some((x) => x.id === r.id)) continue;
+      const openPick = analysis.acts.includes("open_question") && !topicsOfFact(fact).some((t) => analysis.topics.includes(t));
+      if (openPick && openPicks >= MAX_OPEN_QUESTION_PICKS) continue;
+      if (openPick) openPicks += 1;
+      out.releases.push({ ...r, because: `rule_floor|${r.because}` });
+      events.push(`${RULE_FLOOR_EVENT}${r.id}`);
+    }
+    for (const r of floor.iceReleases) {
+      if (out.iceReleases.length >= MAX_BRAIN_ICE_PER_TURN) break;
+      const item = rules.iceItem(r.id);
+      if (!item || !isTeachingIce(item) || proposed.has(r.id) || out.iceReleases.some((x) => x.id === r.id)) continue;
+      out.iceReleases.push({ ...r, because: `rule_floor|${r.because}` });
+      events.push(`${RULE_FLOOR_EVENT}${r.id}`);
+    }
   }
 
   /**

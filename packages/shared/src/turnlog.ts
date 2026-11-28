@@ -101,6 +101,12 @@ export interface TurnLogLine {
    * Since §3 0.2.11 (#71), "stage_coerced:<factId>:<proposed>><next>": the brain guard replaced a valid but
    * out-of-order proposed stage with the fact's one legal next stage before the release checks (done facts stay
    * "release_blocked:<factId>:illegal_step").
+   * Since §3 0.2.12 (#80, T-CM42): "rule_floor:<id>" (a teaching-point fact or ICE item the brain did not propose
+   * but the rule policy releases this turn on the same guarded analysis; the guard added it within the caps, never
+   * on a flagged turn); "brain_error:schema:<path>" (a schema rejection now names the sanitised path of its first
+   * failing issue, e.g. "releases.0.toStage", "root"); "brain_lenient:<path>" (the brain parser stripped an unknown
+   * key or dropped an invalid optional part instead of rejecting the decision: `lie`, `appraisal` or one delta,
+   * `direction` or its `refs`, `end`, `reason`, one analysis topic / act, one deflection).
    */
   events: string[];
 }

@@ -285,8 +285,13 @@ describe("brain path through the guard (director llm, defaultDeps, FakeLlmClient
 describe("brain failures fall back to the rule Director for that turn (c, d)", () => {
   const cases: [string, string, string][] = [
     ["invalid JSON", "{ not json", "invalid_json"],
-    ["a schema violation (unknown key)", JSON.stringify({ ...decision(), mood: "calm" }), "schema"],
-    ["a schema violation (missing acts)", JSON.stringify({ analysis: { topics: [] } }), "schema"],
+    // #80: a schema rejection names its first failing path; unknown keys are stripped now (see the lenient test)
+    [
+      "a schema violation (bad release stage)",
+      JSON.stringify(decision({ releases: [{ ...rel("F-smoking", "vague", "Do you smoke"), toStage: "known" }] })),
+      "schema:releases.0.toStage",
+    ],
+    ["a schema violation (missing acts)", JSON.stringify({ analysis: { topics: [] } }), "schema:analysis.acts"],
     ["an empty reply", "", "empty"],
     ["a whitespace-only reply", "   ", "empty"],
   ];
@@ -302,6 +307,17 @@ describe("brain failures fall back to the rule Director for that turn (c, d)", (
     expect(result.aborted).toBe(false);
     expect(brainRequests(client)).toHaveLength(1);
     expect(e.snapshot().facts["F-smoking"]?.stage).toBe("vague");
+  });
+
+  /** #80 (T-CM42): an unknown key and a bad optional part no longer cost the turn; the fixes are logged. */
+  it("#80: an unknown key and a bad direction are dropped leniently: llm path, brain_lenient events", async () => {
+    const raw = JSON.stringify({ ...SCRIPT["do you smoke"], mood: "calm", direction: { intent: "angry", note: "" } });
+    const e = await session(brainClient(() => raw));
+    const { reply, result } = await turn(e, "Do you smoke?");
+    expect(result.director?.source).toBe("llm");
+    expect(result.events).toEqual(expect.arrayContaining(["brain_lenient:mood", "brain_lenient:direction"]));
+    expect(result.events?.some((ev) => ev.startsWith("brain_fallback"))).toBe(false);
+    expect(reply.plan.releases.map((r) => [r.id, r.toStage])).toEqual([["F-smoking", "vague"]]);
   });
 
   it("a client that throws → brain_error:llm_error, rule plan", async () => {
