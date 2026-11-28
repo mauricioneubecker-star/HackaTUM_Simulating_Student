@@ -101,6 +101,8 @@ Add a library only with the lockfile workflow (README §8) and record it in `doc
 
 ## 9. Risks
 
+- **D-CM21:** scripted replays and the consistency check default to `LLM_MODE=replay` (`ReplayLlmClient`, free); `live` only behind `VIP_LIVE=1` and the human's yes. Label numbers by mode.
+
 - Needs a stable `TurnLogLine` (§3) and the marker convention (§5); changes there break the checks — watch MESSAGES.
 - `TemplateSpeaker` replays prove the policy, not the LLM Speaker; label numbers by speaker mode.
 - Jargon lists produce false positives ("blood pressure" is lay); keep an allow-list.

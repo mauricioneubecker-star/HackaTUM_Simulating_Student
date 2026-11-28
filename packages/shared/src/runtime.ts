@@ -1,5 +1,5 @@
 /**
- * VIP patient runtime contract v0.1.6 (DRAFT): CONTRACTS.md §5.
+ * VIP patient runtime contract v0.1.9 (DRAFT): CONTRACTS.md §5.
  * Session orchestration on top of PatientEngine (Encounter): ./encounter.ts.
  *
  * Interfaces between the parts of the conversational engine
@@ -733,6 +733,11 @@ export const DEFAULT_SPEAKER_MODE: SpeakerMode = "template";
  * (fast brain) + Reflector (slow brain), policy stays rule-based.
  * `createEngineFactory` reads `EngineConfig.director`; `loadEngineConfig` maps env `DIRECTOR`.
  */
+/** LLM source (since 0.1.9, D-CM21): see `EngineConfig.llmMode`. */
+export type LlmMode = "live" | "replay" | "fake";
+/** Used when `EngineConfig.llmMode` is unset: free and offline until API keys exist (D-CM21). */
+export const DEFAULT_LLM_MODE: LlmMode = "replay";
+
 export type DirectorMode = "rules" | "llm" | "hybrid";
 /**
  * Used when EngineConfig.director is unset: no LLM calls by accident. The demo default (`llm`?) is decided after
@@ -752,6 +757,12 @@ export interface EngineConfig {
    * (event `brain_fallback`), ms. Default DEFAULT_BRAIN_TIMEOUT_MS (1200 since 0.1.7, was 1500; set from the latency probe). Env `BRAIN_TIMEOUT_MS`.
    */
   brainTimeoutMs?: number;
+  /**
+   * Since §5 0.1.9 (D-CM21): where LLM answers come from. `live` = real provider (needs a key and the human's yes),
+   * `replay` = `ReplayLlmClient` (pregenerated phrase bank + labelled student lines, free, deterministic with `seed`),
+   * `fake` = scripted `FakeLlmClient` (unit tests). Unset = DEFAULT_LLM_MODE. Env `LLM_MODE`. Picked by `createLlmClient`.
+   */
+  llmMode?: LlmMode;
   /** Speaker selection (since §5 0.1.1); unset = DEFAULT_SPEAKER_MODE. */
   speaker?: SpeakerMode;
   /** LLM model for SPEAKER=llm (ignored by the TemplateSpeaker). */

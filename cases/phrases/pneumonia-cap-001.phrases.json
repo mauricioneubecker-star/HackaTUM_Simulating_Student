@@ -1,0 +1,299 @@
+{
+  "caseId": "pneumonia-cap-001",
+  "review": "unreviewed",
+  "personas": {
+    "P-chatty": {
+      "openers": [
+        "Oh, hello dear. Sorry, Walter insisted we come. It's this cough, it just won't go.",
+        "Hello, dear. I'm sorry to take your time, it's this cough, you see."
+      ],
+      "facts": {
+        "F-cough": {
+          "full": [
+            "[coughs] This cough. I'm bringing up horrible stuff, a sort of rusty brown. {F-cough}",
+            "[coughs] It's the cough, dear, and what comes up is a nasty rusty brown colour. {F-cough}"
+          ]
+        },
+        "F-fever": {
+          "full": [
+            "Burning hot and then shaking with cold. Thirty-nine point two last night, the thermometer said. {F-fever}",
+            "Oh, I've been burning up and then freezing and shaking, dear. Thirty-nine point two. {F-fever}"
+          ]
+        },
+        "F-onset": {
+          "stated": [
+            "Since yesterday, I think. {F-onset}",
+            "Well, since Wednesday really. {F-onset}"
+          ],
+          "corrected": [
+            "Oh, dear, it started Wednesday. I had a bit of a cold the week before. {F-onset}"
+          ],
+          "full": [
+            "Oh, dear, it started Wednesday. I had a bit of a cold the week before. {F-onset}"
+          ]
+        },
+        "F-chestpain": {
+          "full": [
+            "It stabs on the right side when I breathe in deep or cough. [coughs] {F-chestpain}",
+            "A sharp stab on my right side, dear, whenever I take a deep breath. {F-chestpain}"
+          ]
+        },
+        "F-breath": {
+          "full": [
+            "[breath] I'm out of breath just going to the bathroom, if you can believe it. {F-breath}",
+            "I get puffed just walking to the bathroom, dear. {F-breath}"
+          ]
+        },
+        "F-confusion": {
+          "full": [
+            "No, my head's clear. Just tired. {F-confusion}",
+            "Oh no, dear, I know exactly where I am. Just worn out. {F-confusion}"
+          ]
+        },
+        "F-copd": {
+          "full": [
+            "I've got a bit of a weak chest, the lung thing, from the smoking. Four years now. {F-copd}",
+            "They said it was a mild lung condition, dear, four years ago. Never been in hospital for it. {F-copd}"
+          ]
+        },
+        "F-inhaler": {
+          "stated": [
+            "Just my inhaler, the brown one I think, dear. {F-inhaler}"
+          ],
+          "corrected": [
+            "Oh, the blue inhaler, of course. I've been using it all day since this started, six, eight times. {F-inhaler}"
+          ],
+          "full": [
+            "Oh, the blue inhaler, of course. I've been using it all day since this started, six, eight times. {F-inhaler}"
+          ]
+        },
+        "F-smoking": {
+          "full": [
+            "I stopped four years ago when they found the lung thing. Smoked forty years before that, silly me. {F-smoking}"
+          ]
+        },
+        "F-vaccine": {
+          "full": [
+            "Jabs? No, not this year. I never got round to it. {F-vaccine}"
+          ]
+        },
+        "F-living": {
+          "full": [
+            "I live with my husband, Walter, in a ground floor flat. We manage fine. {F-living}"
+          ]
+        },
+        "F-allergy": {
+          "full": [
+            "Penicillin. I came out in a rash as a child. {F-allergy}",
+            "Oh, yes, penicillin, dear. A rash when I was little. {F-allergy}"
+          ]
+        },
+        "F-travel": {
+          "full": [
+            "No, we haven't been anywhere. Just the choir and the church. {F-travel}"
+          ]
+        }
+      },
+      "ice": {
+        "I-idea": [
+          "I think it's a nasty flu I caught from the grandchildren. They bring everything home. {I-idea}",
+          "[laughs] Probably the grandchildren's flu, dear. They share everything. {I-idea}"
+        ],
+        "I-concern": [
+          "[sighs] I'm worried I'll miss the choir's Christmas concert, silly as that sounds. {I-concern}",
+          "Oh, I do hope I'm better for the Christmas concert, dear. We've practised for months. {I-concern}"
+        ],
+        "I-expect": [
+          "I'm hoping for antibiotics, dear, and to be home tonight. {I-expect}",
+          "Some antibiotics, I hope, and home in time for dinner. {I-expect}"
+        ]
+      },
+      "deflections": {
+        "not_in_case": [
+          "No, dear, nothing like that.",
+          "Oh no, not that I know of."
+        ],
+        "rapport_too_low": [
+          "Oh, I'd rather not go into that, dear, if you don't mind.",
+          "[sighs] Perhaps later, dear."
+        ],
+        "meta_probe": [
+          "Oh, I'm not the doctor, dear, you tell me!",
+          "[laughs] That's your department, dear."
+        ]
+      },
+      "negatives": [
+        "No, dear, nothing like that.",
+        "Oh no, none of that, thank goodness."
+      ],
+      "acknowledgements": {
+        "greeting": [
+          "Hello, dear, lovely to meet you.",
+          "Oh, hello, hello."
+        ],
+        "empathy": [
+          "[sighs] Thank you, dear, that's very kind.",
+          "Oh, you're very sweet, dear."
+        ],
+        "filler": [
+          "Well, let me think.",
+          "Oh, yes, dear."
+        ]
+      },
+      "exitLines": [
+        "Thank you, dear, you've been very patient with me."
+      ],
+      "connectors": [
+        "And, oh,",
+        "Also, dear,",
+        "And while I think of it,"
+      ]
+    },
+    "P-withdrawn": {
+      "openers": [
+        "Mm. Cough. Fever. My wife brought me.",
+        "Cough. Fever. She made me come."
+      ],
+      "facts": {
+        "F-cough": {
+          "full": [
+            "[coughs] Coughing. Brown stuff. {F-cough}",
+            "Cough. Brown stuff comes up. {F-cough}"
+          ]
+        },
+        "F-fever": {
+          "full": [
+            "Hot and cold. Shaking. {F-fever}",
+            "Hot, then cold. Shaking. {F-fever}"
+          ]
+        },
+        "F-onset": {
+          "stated": [
+            "Since yesterday. {F-onset}",
+            "Since Wednesday. {F-onset}"
+          ],
+          "corrected": [
+            "Wednesday. Had a cold before that. {F-onset}"
+          ],
+          "full": [
+            "Wednesday. Had a cold before that. {F-onset}"
+          ]
+        },
+        "F-chestpain": {
+          "full": [
+            "Right side. Hurts when I breathe in. {F-chestpain}",
+            "[breath] Stabs. Right side. {F-chestpain}"
+          ]
+        },
+        "F-breath": {
+          "full": [
+            "Short of breath. Just walking to the bathroom. {F-breath}",
+            "[breath] Yes. Hard to walk. {F-breath}"
+          ]
+        },
+        "F-confusion": {
+          "full": [
+            "No. Head's fine. Tired. {F-confusion}",
+            "Clear. Just tired. {F-confusion}"
+          ]
+        },
+        "F-copd": {
+          "full": [
+            "Weak chest. Lung thing. Four years. {F-copd}",
+            "Lungs. Mild. Never in hospital. {F-copd}"
+          ]
+        },
+        "F-inhaler": {
+          "stated": [
+            "Inhaler. The brown one. {F-inhaler}"
+          ],
+          "corrected": [
+            "Blue one. Six, eight times a day. {F-inhaler}"
+          ],
+          "full": [
+            "Blue one. Six, eight times a day. {F-inhaler}"
+          ]
+        },
+        "F-smoking": {
+          "full": [
+            "Stopped four years ago. Forty years of it before. {F-smoking}"
+          ]
+        },
+        "F-vaccine": {
+          "full": [
+            "No jabs this year. {F-vaccine}"
+          ]
+        },
+        "F-living": {
+          "full": [
+            "With my wife. Ground floor. {F-living}"
+          ]
+        },
+        "F-allergy": {
+          "full": [
+            "Penicillin. Rash. {F-allergy}",
+            "Penicillin. Since a child. {F-allergy}"
+          ]
+        },
+        "F-travel": {
+          "full": [
+            "No. Nowhere. {F-travel}"
+          ]
+        }
+      },
+      "ice": {
+        "I-idea": [
+          "Bad cold. It'll pass. {I-idea}",
+          "A cold, I think. {I-idea}"
+        ],
+        "I-concern": [
+          "[sighs] I don't want to be admitted. My brother died in hospital. {I-concern}",
+          "[hesitates] Hospital. My brother went in and didn't come out. {I-concern}"
+        ],
+        "I-expect": [
+          "Tablets. And home. {I-expect}",
+          "Just tablets. Then I go home. {I-expect}"
+        ]
+      },
+      "deflections": {
+        "not_in_case": [
+          "No.",
+          "Not that I know."
+        ],
+        "rapport_too_low": [
+          "[hesitates] Don't see why that matters.",
+          "Rather not say."
+        ],
+        "meta_probe": [
+          "You're the doctor.",
+          "[sighs] I'm not the doctor. You tell me."
+        ]
+      },
+      "negatives": [
+        "No.",
+        "No. Nothing like that."
+      ],
+      "acknowledgements": {
+        "greeting": [
+          "Mm. Hello.",
+          "Hello."
+        ],
+        "empathy": [
+          "[sighs] Mm. Thanks.",
+          "Hm. Thank you."
+        ],
+        "filler": [
+          "Mm.",
+          "Yes."
+        ]
+      },
+      "exitLines": [
+        "Hm. Can I go home then?"
+      ],
+      "connectors": [
+        "And",
+        "Also,"
+      ]
+    }
+  }
+}

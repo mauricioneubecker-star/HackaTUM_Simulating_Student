@@ -1,0 +1,300 @@
+{
+  "caseId": "angina-stable-001",
+  "review": "unreviewed",
+  "personas": {
+    "P-downplayer": {
+      "openers": [
+        "Morning. Honestly, it's probably nothing. My wife made me come.",
+        "Hello. Look, it's most likely nothing, but Petra wouldn't let it go."
+      ],
+      "facts": {
+        "F-pain": {
+          "full": [
+            "[hesitates] Tight, like a band round my chest. Only on the stairs. Goes off when I stop. {F-pain}",
+            "Bit of a tightness in the chest when I go up the stairs. Passes if I stand still. {F-pain}"
+          ]
+        },
+        "F-radiation": {
+          "full": [
+            "Sometimes it goes down my left arm. Not much. {F-radiation}",
+            "[hesitates] Now you mention it, yes, a bit down the left arm. {F-radiation}"
+          ]
+        },
+        "F-onset": {
+          "full": [
+            "About six weeks. Bit more often lately. {F-onset}",
+            "Six weeks or so. Couple of weeks it's been coming more. {F-onset}"
+          ]
+        },
+        "F-rest": {
+          "full": [
+            "No. Only when I'm moving. Never sitting, never at night. {F-rest}",
+            "Not sitting down, no. Not at night either. {F-rest}"
+          ]
+        },
+        "F-breath": {
+          "full": [
+            "A bit out of puff, yes. {F-breath}",
+            "[sighs] Yes, a bit short of breath with it. {F-breath}"
+          ]
+        },
+        "F-smoking": {
+          "vague": [
+            "Now and then. {F-smoking}"
+          ],
+          "full": [
+            "[clears_throat] Twenty a day. Thirty years. {F-smoking}"
+          ]
+        },
+        "F-alcohol": {
+          "stated": [
+            "Just a glass at the weekend. {F-alcohol}"
+          ],
+          "corrected": [
+            "[sighs] Alright. More like a bottle most evenings. {F-alcohol}"
+          ],
+          "full": [
+            "[sighs] Alright. More like a bottle most evenings. {F-alcohol}"
+          ]
+        },
+        "F-med-bp": {
+          "stated": [
+            "A small white pill for the blood pressure. Can't remember the name. {F-med-bp}"
+          ],
+          "corrected": [
+            "Ramipril, five milligrams. And yes, I forget it a lot. {F-med-bp}"
+          ],
+          "full": [
+            "Ramipril, five milligrams. And yes, I forget it a lot. {F-med-bp}"
+          ]
+        },
+        "F-bp-history": {
+          "full": [
+            "Blood pressure was high. About five years ago. {F-bp-history}"
+          ]
+        },
+        "F-family": {
+          "full": [
+            "My dad had a heart attack at sixty. {F-family}"
+          ]
+        },
+        "F-allergy": {
+          "full": [
+            "No allergies that I know of. {F-allergy}"
+          ]
+        },
+        "F-headache": {
+          "full": [
+            "Head's been pounding after work too. That's just stress. {F-headache}"
+          ]
+        },
+        "F-work": {
+          "full": [
+            "Dispatcher. Long shifts, mostly sitting. {F-work}"
+          ]
+        }
+      },
+      "ice": {
+        "I-idea": [
+          "I reckon I pulled something lifting boxes at work. {I-idea}",
+          "Probably a pulled muscle. Boxes at work. {I-idea}"
+        ],
+        "I-concern": [
+          "[hesitates] If I'm honest, I'm scared it's my heart. Like my dad's. {I-concern}",
+          "[sighs] I keep thinking it could be a heart attack, like Dad. {I-concern}"
+        ],
+        "I-expect": [
+          "Something for the pain. No hospital, please. I have to be fit for my daughter's wedding. {I-expect}",
+          "Just something for the pain. I can't be in hospital, the wedding is in May. {I-expect}"
+        ]
+      },
+      "deflections": {
+        "not_in_case": [
+          "No, nothing like that.",
+          "Not that I know of."
+        ],
+        "rapport_too_low": [
+          "I'd rather not get into that.",
+          "[hesitates] Let's stick to the chest, shall we."
+        ],
+        "meta_probe": [
+          "I'm not the doctor here, you are. Why do you ask?",
+          "[laughs] You tell me, doctor."
+        ]
+      },
+      "negatives": [
+        "No, nothing like that.",
+        "No. Not that I've noticed."
+      ],
+      "acknowledgements": {
+        "greeting": [
+          "Morning, doctor.",
+          "Hello."
+        ],
+        "empathy": [
+          "[clears_throat] Thanks. Appreciate that.",
+          "Hm. Kind of you."
+        ],
+        "filler": [
+          "Right.",
+          "Go on then."
+        ]
+      },
+      "exitLines": [
+        "Right. Thanks, doctor. I'll tell Petra."
+      ],
+      "connectors": [
+        "And",
+        "Oh, and",
+        "Also,"
+      ]
+    },
+    "P-worrier": {
+      "openers": [
+        "Hello, thank you for seeing me. I'm sorry, I've been so worried about this chest thing.",
+        "Oh, hello, thank you so much for fitting me in. It's my chest, I'm so sorry to bother you."
+      ],
+      "facts": {
+        "F-pain": {
+          "full": [
+            "[breath] It's like a tight band round my chest when I take the stairs, and it goes away if I stand still a few minutes. Is that bad? {F-pain}",
+            "It squeezes me on the stairs, you know, like a band. I stop, and it passes. I'm so sorry, I'm rambling. {F-pain}"
+          ]
+        },
+        "F-radiation": {
+          "full": [
+            "[hesitates] Sometimes it goes down my left arm. Is that a bad sign? {F-radiation}",
+            "Oh, yes, into my left arm, now and then. That's what worries me. {F-radiation}"
+          ]
+        },
+        "F-onset": {
+          "full": [
+            "About six weeks ago. And it's been coming more often the last couple of weeks, which is what frightened me. {F-onset}",
+            "Six weeks, maybe. It's worse lately, more often. {F-onset}"
+          ]
+        },
+        "F-rest": {
+          "full": [
+            "No, only when I'm moving. Never sitting down, and never at night, thank goodness. {F-rest}",
+            "Only when I'm on the move, not at night, no. {F-rest}"
+          ]
+        },
+        "F-breath": {
+          "full": [
+            "Yes, I get a bit out of puff with it. [breath] It scares me a little. {F-breath}",
+            "A bit breathless, yes, together with it. {F-breath}"
+          ]
+        },
+        "F-smoking": {
+          "vague": [
+            "Oh, now and then, I suppose. {F-smoking}"
+          ],
+          "full": [
+            "I smoke, I know, I know. About twenty a day, for thirty years. {F-smoking}"
+          ]
+        },
+        "F-alcohol": {
+          "stated": [
+            "Oh, hardly anything, a glass now and then. {F-alcohol}"
+          ],
+          "corrected": [
+            "[voice_shaky] Well, if I'm honest, it's most of a bottle of wine most evenings. Since my husband died. {F-alcohol}"
+          ],
+          "full": [
+            "[voice_shaky] Well, if I'm honest, it's most of a bottle of wine most evenings. Since my husband died. {F-alcohol}"
+          ]
+        },
+        "F-med-bp": {
+          "stated": [
+            "A little white tablet for my blood pressure, I'm sorry, I can't think what it's called. {F-med-bp}"
+          ],
+          "corrected": [
+            "Ramipril, five milligrams. And I'm ashamed to say I forget it quite a lot. {F-med-bp}"
+          ],
+          "full": [
+            "Ramipril, five milligrams. And I'm ashamed to say I forget it quite a lot. {F-med-bp}"
+          ]
+        },
+        "F-bp-history": {
+          "full": [
+            "They told me my blood pressure was high, about five years ago. {F-bp-history}"
+          ]
+        },
+        "F-family": {
+          "full": [
+            "My father had a heart attack at sixty. That's why I'm so scared. {F-family}"
+          ]
+        },
+        "F-allergy": {
+          "full": [
+            "No allergies, as far as I know. {F-allergy}"
+          ]
+        },
+        "F-headache": {
+          "full": [
+            "And my head's been pounding after work too, but that's probably just stress. {F-headache}"
+          ]
+        },
+        "F-work": {
+          "full": [
+            "I'm a secretary at a primary school, mostly at my desk. {F-work}"
+          ]
+        }
+      },
+      "ice": {
+        "I-idea": [
+          "I read online it could be my heart and I can't stop thinking about it. {I-idea}",
+          "[laughs_nervously] I looked it up, I shouldn't have, and it said heart. {I-idea}"
+        ],
+        "I-concern": [
+          "[voice_shaky] I'm afraid of dying alone at home, and nobody would even notice. {I-concern}",
+          "[sighs] I live alone, you see. What if it happens at home and nobody knows? {I-concern}"
+        ],
+        "I-expect": [
+          "I'd like some tests today, please, to be sure. {I-expect}",
+          "Could we do some tests today? I'd feel so much better knowing. {I-expect}"
+        ]
+      },
+      "deflections": {
+        "not_in_case": [
+          "No, I don't think so. Should I be worried about that?",
+          "Not that I've noticed. Is that important?"
+        ],
+        "rapport_too_low": [
+          "[hesitates] Oh, I'd rather not say, if that's alright.",
+          "I'm sorry, could we come back to that later?"
+        ],
+        "meta_probe": [
+          "Oh, I'm not a doctor, I wouldn't know. What do you think it is?",
+          "I'm sorry, I'm not the one to say. Is it serious?"
+        ]
+      },
+      "negatives": [
+        "No, nothing like that, thank goodness.",
+        "No, no, not that. Should I have?"
+      ],
+      "acknowledgements": {
+        "greeting": [
+          "Hello, doctor, thank you.",
+          "Hello, hello. Sorry, I'm a bit flustered."
+        ],
+        "empathy": [
+          "[sighs] Thank you, that's kind. It helps to be listened to.",
+          "[voice_shaky] Thank you. I didn't expect you to be so understanding."
+        ],
+        "filler": [
+          "Oh, yes.",
+          "Well, let me think."
+        ]
+      },
+      "exitLines": [
+        "Thank you, really. That helps a bit."
+      ],
+      "connectors": [
+        "And also,",
+        "Oh, and I nearly forgot,",
+        "Sorry, and"
+      ]
+    }
+  }
+}

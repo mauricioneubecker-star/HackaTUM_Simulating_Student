@@ -70,6 +70,7 @@ an OpenAI client; they call `createLlmClient(cfg)` and pass the result to `facto
 client (yields nothing) when `config.speaker` is `template` and no `analyzerModel` is set. Until T-CM3 delivers
 `createOpenAiLlmClient`, the stub returns the no-op client in every mode (`speakers.llm` throws anyway); T-CM3 wires
 `createOpenAiLlmClient` in during its S1.6 (touchpoint, like `deps.ts`).
+**D-CM21:** `createLlmClient` picks by `EngineConfig.llmMode` (env `LLM_MODE`, default `replay`): `replay` → T-CM3's `ReplayLlmClient`, `fake` → `FakeLlmClient`, `live` → OpenAI (key required). The contract suite and CLI accept `--llm replay|fake|live`; default `replay`.
 
 `EngineDeps` (type from `@vip/shared`; `src/engine/deps.ts` holds only the default bundle):
 

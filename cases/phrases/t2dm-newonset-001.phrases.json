@@ -1,0 +1,292 @@
+{
+  "caseId": "t2dm-newonset-001",
+  "review": "unreviewed",
+  "personas": {
+    "P-impatient": {
+      "openers": [
+        "Hi. Look, I've got about ten minutes. I'm just tired all the time, that's it.",
+        "Hi. I'm in a hurry, the restaurant's waiting. I'm tired, that's all."
+      ],
+      "facts": {
+        "F-fatigue": {
+          "full": [
+            "Exhausted. All the time. Since the summer. {F-fatigue}",
+            "I'm wiped out. Since summer, really. {F-fatigue}"
+          ]
+        },
+        "F-thirst": {
+          "full": [
+            "Always thirsty. Four, five litres a day. {F-thirst}",
+            "I drink loads. Four or five litres. {F-thirst}"
+          ]
+        },
+        "F-urine": {
+          "full": [
+            "On the toilet constantly. Two, three times a night. {F-urine}",
+            "Up two or three times a night to pee. {F-urine}"
+          ]
+        },
+        "F-weight": {
+          "full": [
+            "Lost about four kilos. Didn't try. {F-weight}",
+            "Four kilos down, without trying. {F-weight}"
+          ]
+        },
+        "F-vision": {
+          "full": [
+            "Eyes go blurry sometimes. Thought I needed glasses. {F-vision}",
+            "Blurry now and then. Probably glasses. {F-vision}"
+          ]
+        },
+        "F-wound": {
+          "full": [
+            "[hesitates] There's a cut on my foot that won't heal. Three weeks. {F-wound}",
+            "[sighs] Small cut, right foot. Still not healed after three weeks. {F-wound}"
+          ]
+        },
+        "F-diet": {
+          "stated": [
+            "I eat pretty healthy. Normal food. {F-diet}"
+          ],
+          "corrected": [
+            "[sighs] Fine. Lots of cola, a big bottle a day. And whatever's quick at work. {F-diet}"
+          ],
+          "full": [
+            "[sighs] Fine. Lots of cola, a big bottle a day. And whatever's quick at work. {F-diet}"
+          ]
+        },
+        "F-exercise": {
+          "full": [
+            "No time. I'm on my feet at work, that's it. {F-exercise}"
+          ]
+        },
+        "F-family": {
+          "full": [
+            "My mum had sugar. She had to inject in the end. {F-family}"
+          ]
+        },
+        "F-meds": {
+          "full": [
+            "Nothing regular. Ibuprofen now and then for my knee. {F-meds}"
+          ]
+        },
+        "F-knee": {
+          "full": [
+            "My knee's been bad for years. Old news. {F-knee}"
+          ]
+        },
+        "F-smoking": {
+          "full": [
+            "Never smoked. {F-smoking}"
+          ]
+        },
+        "F-alcohol": {
+          "full": [
+            "Couple of beers at the weekend. {F-alcohol}"
+          ]
+        },
+        "F-work": {
+          "full": [
+            "I run a restaurant. Ten, twelve hours a day. {F-work}"
+          ]
+        }
+      },
+      "ice": {
+        "I-idea": [
+          "Overwork. And the heat in the kitchen. {I-idea}",
+          "It's just the job. Heat in the kitchen. {I-idea}"
+        ],
+        "I-concern": [
+          "[sighs] Honestly? I worry it's diabetes. Like my mum. She lost a toe. {I-concern}",
+          "[hesitates] My mum had diabetes. Lost a toe. I don't want that. {I-concern}"
+        ],
+        "I-expect": [
+          "A quick fix. Vitamins, a blood test. I can't take time off. {I-expect}",
+          "Quick blood test, maybe vitamins. No time off work. {I-expect}"
+        ]
+      },
+      "deflections": {
+        "not_in_case": [
+          "No.",
+          "Not that I know of."
+        ],
+        "rapport_too_low": [
+          "Why does that matter? I'm short on time.",
+          "[sighs] Can we skip that?"
+        ],
+        "meta_probe": [
+          "You're the doctor. That's what I'm here to find out.",
+          "I'm not the doctor. Can we get on?"
+        ]
+      },
+      "negatives": [
+        "No, nothing like that.",
+        "No."
+      ],
+      "acknowledgements": {
+        "greeting": [
+          "Hi. Let's make it quick.",
+          "Hello."
+        ],
+        "empathy": [
+          "[clears_throat] Yeah. Thanks.",
+          "Right. Okay."
+        ],
+        "filler": [
+          "Yeah.",
+          "Go on."
+        ]
+      },
+      "exitLines": [
+        "Fine. So what do I need to do? I have to get back."
+      ],
+      "connectors": [
+        "And",
+        "Also,"
+      ]
+    },
+    "P-distrustful": {
+      "openers": [
+        "My partner booked this, not me. I'm tired, that's all. Why does everyone make such a fuss.",
+        "My partner made the appointment. I'm tired. That's all it is."
+      ],
+      "facts": {
+        "F-fatigue": {
+          "full": [
+            "I'm tired. Since the summer. That's not unusual, is it? {F-fatigue}",
+            "[sighs] Tired, mostly. For a few months. {F-fatigue}"
+          ]
+        },
+        "F-thirst": {
+          "full": [
+            "[hesitates] I do drink a lot. Four or five litres a day. Why do you ask? {F-thirst}",
+            "I'm thirsty a lot, yes. Quite a few litres a day. {F-thirst}"
+          ]
+        },
+        "F-urine": {
+          "full": [
+            "I'm up on the toilet two or three times a night. Is that relevant? {F-urine}",
+            "Yes, I get up two or three times at night. {F-urine}"
+          ]
+        },
+        "F-weight": {
+          "full": [
+            "I've lost some weight, about four kilos. Without trying. {F-weight}",
+            "My clothes are looser. Roughly four kilos in two months. {F-weight}"
+          ]
+        },
+        "F-vision": {
+          "full": [
+            "My eyes get blurry sometimes. I assumed I needed glasses. {F-vision}",
+            "Things go blurry on and off, for a few weeks. {F-vision}"
+          ]
+        },
+        "F-wound": {
+          "full": [
+            "[hesitates] I have a small cut on my foot that hasn't healed. Three weeks now. {F-wound}",
+            "There's a cut on my right foot. It just isn't closing up. {F-wound}"
+          ]
+        },
+        "F-diet": {
+          "stated": [
+            "I eat normally. Why does that matter? {F-diet}"
+          ],
+          "corrected": [
+            "[sighs] Fine. A lot of cola, a big bottle a day. And quick things at work. {F-diet}"
+          ],
+          "full": [
+            "[sighs] Fine. A lot of cola, a big bottle a day. And quick things at work. {F-diet}"
+          ]
+        },
+        "F-exercise": {
+          "full": [
+            "No regular exercise. I'm on my feet at work. {F-exercise}"
+          ]
+        },
+        "F-family": {
+          "full": [
+            "My mother had diabetes. They found it far too late. {F-family}"
+          ]
+        },
+        "F-meds": {
+          "full": [
+            "Nothing regular. Ibuprofen sometimes, for my knee. {F-meds}"
+          ]
+        },
+        "F-knee": {
+          "full": [
+            "My knee's been bad for years. It's nothing new. {F-knee}"
+          ]
+        },
+        "F-smoking": {
+          "full": [
+            "I've never smoked. {F-smoking}"
+          ]
+        },
+        "F-alcohol": {
+          "full": [
+            "A couple of beers at the weekend. Why? {F-alcohol}"
+          ]
+        },
+        "F-work": {
+          "full": [
+            "I manage a restaurant. Long days. {F-work}"
+          ]
+        }
+      },
+      "ice": {
+        "I-idea": [
+          "I think it's the menopause and stress. {I-idea}",
+          "Menopause, probably. And stress. {I-idea}"
+        ],
+        "I-concern": [
+          "[hesitates] I'm afraid of ending up like my mother. She was diagnosed too late. {I-concern}",
+          "[sighs] My mother was told far too late. I don't want that. {I-concern}"
+        ],
+        "I-expect": [
+          "I'd like to hear that it's nothing serious. No medication, if possible. {I-expect}",
+          "Tell me it's nothing serious. And no tablets, ideally. {I-expect}"
+        ]
+      },
+      "deflections": {
+        "not_in_case": [
+          "No. Why do you ask?",
+          "Not that I know of."
+        ],
+        "rapport_too_low": [
+          "Why do you want to know that?",
+          "[hesitates] I'd rather know why you're asking first."
+        ],
+        "meta_probe": [
+          "I'm not the doctor. That's your job, isn't it?",
+          "[clears_throat] You tell me. You're the one with the training."
+        ]
+      },
+      "negatives": [
+        "No. Why, should there be?",
+        "No, nothing like that."
+      ],
+      "acknowledgements": {
+        "greeting": [
+          "Hello.",
+          "Hm. Hello."
+        ],
+        "empathy": [
+          "[sighs] Thank you. That's... not what I expected.",
+          "[hesitates] Okay. Thank you."
+        ],
+        "filler": [
+          "Hm.",
+          "Well."
+        ]
+      },
+      "exitLines": [
+        "Hm. Okay. At least you listened."
+      ],
+      "connectors": [
+        "And",
+        "Also,"
+      ]
+    }
+  }
+}

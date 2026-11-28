@@ -129,7 +129,7 @@ rule analyzer missing a topic in live STT text. Changing a question later = post
 4. **S1.4 M4 integration check** (1 h, Sat ~17:00): voice + real engine end to end, `SPEAKER=template` then `llm` (after
    the human's yes); 10 turns per persona; turn logs have `firstAudioMs`; `lk.chat` typed input works; student mode shows
    no debug data. ✔ checklist in the status file; gaps posted `→ owner`.
-5. **S1.5 Rehearsal + warm-up + noise** (1 h): run the demo script twice with a headset in a noisy room; tune with T-CM4/T-CM5.
+5. **S1.5 Rehearsal + warm-up + noise** (D-CM21: rehearsal and the backup run can go fully offline with `LLM_MODE=replay`; STT/TTS stay live in voice mode) (1 h): run the demo script twice with a headset in a noisy room; tune with T-CM4/T-CM5.
    ✔ two clean runs back to back.
 6. **S1.6 Backup video (T-S12)** (1 h, before Sun ~06:00): screen + audio recording of the demo script, both personas.
    ✔ video file shared with the team; link in MESSAGES. **→ M5**

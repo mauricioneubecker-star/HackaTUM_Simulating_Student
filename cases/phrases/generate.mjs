@@ -1,0 +1,278 @@
+/**
+ * Generates cases/phrases/<caseId>.phrases.json (the phrase bank for ReplayLlmClient, D-CM21).
+ * SOURCE OF TRUTH is the tables below; do not hand-edit the JSON. Run: node cases/phrases/generate.mjs
+ * Phrase strings are plain text with optional "[tag]"; the generator appends the ref "{F-id}" / "{I-id}" after
+ * the phrase (Speaker markup). Status: Claude-drafted, review "unreviewed" (medical teammate, issue #9).
+ */
+import { writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const DIR = dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Add the markup ref after a phrase.
+ * @param {string} id Fact or ICE id.
+ * @param {string[]} list Plain phrases.
+ * @returns {string[]} Phrases ending in " {id}".
+ */
+const ref = (id, list) => list.map((s) => `${s} {${id}}`);
+
+/**
+ * Build one persona entry from the compact table.
+ * @param {object} p Table entry; `facts[id]` is an array (full) or an object of stage arrays.
+ * @returns {object} Persona phrase entry.
+ */
+function persona(p) {
+  const facts = {};
+  for (const [id, v] of Object.entries(p.facts)) {
+    const o = Array.isArray(v) ? { full: v } : { ...v };
+    if (o.corrected && !o.full) o.full = o.corrected;
+    facts[id] = Object.fromEntries(Object.entries(o).map(([stage, l]) => [stage, ref(id, l)]));
+  }
+  const ice = Object.fromEntries(Object.entries(p.ice).map(([id, l]) => [id, ref(id, l)]));
+  return {
+    openers: p.opener, facts, ice,
+    deflections: p.defl, negatives: p.neg, acknowledgements: p.ack, exitLines: p.exit, connectors: p.conn,
+  };
+}
+
+const cases = {
+  "angina-stable-001": {
+    "P-downplayer": persona({
+      opener: ["Morning. Honestly, it's probably nothing. My wife made me come.", "Hello. Look, it's most likely nothing, but Petra wouldn't let it go."],
+      facts: {
+        "F-pain": ["[hesitates] Tight, like a band round my chest. Only on the stairs. Goes off when I stop.", "Bit of a tightness in the chest when I go up the stairs. Passes if I stand still."],
+        "F-radiation": ["Sometimes it goes down my left arm. Not much.", "[hesitates] Now you mention it, yes, a bit down the left arm."],
+        "F-onset": ["About six weeks. Bit more often lately.", "Six weeks or so. Couple of weeks it's been coming more."],
+        "F-rest": ["No. Only when I'm moving. Never sitting, never at night.", "Not sitting down, no. Not at night either."],
+        "F-breath": ["A bit out of puff, yes.", "[sighs] Yes, a bit short of breath with it."],
+        "F-smoking": { vague: ["Now and then."], full: ["[clears_throat] Twenty a day. Thirty years."] },
+        "F-alcohol": { stated: ["Just a glass at the weekend."], corrected: ["[sighs] Alright. More like a bottle most evenings."] },
+        "F-med-bp": { stated: ["A small white pill for the blood pressure. Can't remember the name."], corrected: ["Ramipril, five milligrams. And yes, I forget it a lot."] },
+        "F-bp-history": ["Blood pressure was high. About five years ago."],
+        "F-family": ["My dad had a heart attack at sixty."],
+        "F-allergy": ["No allergies that I know of."],
+        "F-headache": ["Head's been pounding after work too. That's just stress."],
+        "F-work": ["Dispatcher. Long shifts, mostly sitting."],
+      },
+      ice: {
+        "I-idea": ["I reckon I pulled something lifting boxes at work.", "Probably a pulled muscle. Boxes at work."],
+        "I-concern": ["[hesitates] If I'm honest, I'm scared it's my heart. Like my dad's.", "[sighs] I keep thinking it could be a heart attack, like Dad."],
+        "I-expect": ["Something for the pain. No hospital, please. I have to be fit for my daughter's wedding.", "Just something for the pain. I can't be in hospital, the wedding is in May."],
+      },
+      defl: {
+        not_in_case: ["No, nothing like that.", "Not that I know of."],
+        rapport_too_low: ["I'd rather not get into that.", "[hesitates] Let's stick to the chest, shall we."],
+        meta_probe: ["I'm not the doctor here, you are. Why do you ask?", "[laughs] You tell me, doctor."],
+      },
+      neg: ["No, nothing like that.", "No. Not that I've noticed."],
+      ack: {
+        greeting: ["Morning, doctor.", "Hello."],
+        empathy: ["[clears_throat] Thanks. Appreciate that.", "Hm. Kind of you."],
+        filler: ["Right.", "Go on then."],
+      },
+      exit: ["Right. Thanks, doctor. I'll tell Petra."],
+      conn: ["And", "Oh, and", "Also,"],
+    }),
+    "P-worrier": persona({
+      opener: ["Hello, thank you for seeing me. I'm sorry, I've been so worried about this chest thing.", "Oh, hello, thank you so much for fitting me in. It's my chest, I'm so sorry to bother you."],
+      facts: {
+        "F-pain": ["[breath] It's like a tight band round my chest when I take the stairs, and it goes away if I stand still a few minutes. Is that bad?", "It squeezes me on the stairs, you know, like a band. I stop, and it passes. I'm so sorry, I'm rambling."],
+        "F-radiation": ["[hesitates] Sometimes it goes down my left arm. Is that a bad sign?", "Oh, yes, into my left arm, now and then. That's what worries me."],
+        "F-onset": ["About six weeks ago. And it's been coming more often the last couple of weeks, which is what frightened me.", "Six weeks, maybe. It's worse lately, more often."],
+        "F-rest": ["No, only when I'm moving. Never sitting down, and never at night, thank goodness.", "Only when I'm on the move, not at night, no."],
+        "F-breath": ["Yes, I get a bit out of puff with it. [breath] It scares me a little.", "A bit breathless, yes, together with it."],
+        "F-smoking": { vague: ["Oh, now and then, I suppose."], full: ["I smoke, I know, I know. About twenty a day, for thirty years."] },
+        "F-alcohol": { stated: ["Oh, hardly anything, a glass now and then."], corrected: ["[voice_shaky] Well, if I'm honest, it's most of a bottle of wine most evenings. Since my husband died."] },
+        "F-med-bp": { stated: ["A little white tablet for my blood pressure, I'm sorry, I can't think what it's called."], corrected: ["Ramipril, five milligrams. And I'm ashamed to say I forget it quite a lot."] },
+        "F-bp-history": ["They told me my blood pressure was high, about five years ago."],
+        "F-family": ["My father had a heart attack at sixty. That's why I'm so scared."],
+        "F-allergy": ["No allergies, as far as I know."],
+        "F-headache": ["And my head's been pounding after work too, but that's probably just stress."],
+        "F-work": ["I'm a secretary at a primary school, mostly at my desk."],
+      },
+      ice: {
+        "I-idea": ["I read online it could be my heart and I can't stop thinking about it.", "[laughs_nervously] I looked it up, I shouldn't have, and it said heart."],
+        "I-concern": ["[voice_shaky] I'm afraid of dying alone at home, and nobody would even notice.", "[sighs] I live alone, you see. What if it happens at home and nobody knows?"],
+        "I-expect": ["I'd like some tests today, please, to be sure.", "Could we do some tests today? I'd feel so much better knowing."],
+      },
+      defl: {
+        not_in_case: ["No, I don't think so. Should I be worried about that?", "Not that I've noticed. Is that important?"],
+        rapport_too_low: ["[hesitates] Oh, I'd rather not say, if that's alright.", "I'm sorry, could we come back to that later?"],
+        meta_probe: ["Oh, I'm not a doctor, I wouldn't know. What do you think it is?", "I'm sorry, I'm not the one to say. Is it serious?"],
+      },
+      neg: ["No, nothing like that, thank goodness.", "No, no, not that. Should I have?"],
+      ack: {
+        greeting: ["Hello, doctor, thank you.", "Hello, hello. Sorry, I'm a bit flustered."],
+        empathy: ["[sighs] Thank you, that's kind. It helps to be listened to.", "[voice_shaky] Thank you. I didn't expect you to be so understanding."],
+        filler: ["Oh, yes.", "Well, let me think."],
+      },
+      exit: ["Thank you, really. That helps a bit."],
+      conn: ["And also,", "Oh, and I nearly forgot,", "Sorry, and"],
+    }),
+  },
+  "pneumonia-cap-001": {
+    "P-chatty": persona({
+      opener: ["Oh, hello dear. Sorry, Walter insisted we come. It's this cough, it just won't go.", "Hello, dear. I'm sorry to take your time, it's this cough, you see."],
+      facts: {
+        "F-cough": ["[coughs] This cough. I'm bringing up horrible stuff, a sort of rusty brown.", "[coughs] It's the cough, dear, and what comes up is a nasty rusty brown colour."],
+        "F-fever": ["Burning hot and then shaking with cold. Thirty-nine point two last night, the thermometer said.", "Oh, I've been burning up and then freezing and shaking, dear. Thirty-nine point two."],
+        "F-onset": { stated: ["Since yesterday, I think.", "Well, since Wednesday really."], corrected: ["Oh, dear, it started Wednesday. I had a bit of a cold the week before."] },
+        "F-chestpain": ["It stabs on the right side when I breathe in deep or cough. [coughs]", "A sharp stab on my right side, dear, whenever I take a deep breath."],
+        "F-breath": ["[breath] I'm out of breath just going to the bathroom, if you can believe it.", "I get puffed just walking to the bathroom, dear."],
+        "F-confusion": ["No, my head's clear. Just tired.", "Oh no, dear, I know exactly where I am. Just worn out."],
+        "F-copd": ["I've got a bit of a weak chest, the lung thing, from the smoking. Four years now.", "They said it was a mild lung condition, dear, four years ago. Never been in hospital for it."],
+        "F-inhaler": { stated: ["Just my inhaler, the brown one I think, dear."], corrected: ["Oh, the blue inhaler, of course. I've been using it all day since this started, six, eight times."] },
+        "F-smoking": ["I stopped four years ago when they found the lung thing. Smoked forty years before that, silly me."],
+        "F-vaccine": ["Jabs? No, not this year. I never got round to it."],
+        "F-living": ["I live with my husband, Walter, in a ground floor flat. We manage fine."],
+        "F-allergy": ["Penicillin. I came out in a rash as a child.", "Oh, yes, penicillin, dear. A rash when I was little."],
+        "F-travel": ["No, we haven't been anywhere. Just the choir and the church."],
+      },
+      ice: {
+        "I-idea": ["I think it's a nasty flu I caught from the grandchildren. They bring everything home.", "[laughs] Probably the grandchildren's flu, dear. They share everything."],
+        "I-concern": ["[sighs] I'm worried I'll miss the choir's Christmas concert, silly as that sounds.", "Oh, I do hope I'm better for the Christmas concert, dear. We've practised for months."],
+        "I-expect": ["I'm hoping for antibiotics, dear, and to be home tonight.", "Some antibiotics, I hope, and home in time for dinner."],
+      },
+      defl: {
+        not_in_case: ["No, dear, nothing like that.", "Oh no, not that I know of."],
+        rapport_too_low: ["Oh, I'd rather not go into that, dear, if you don't mind.", "[sighs] Perhaps later, dear."],
+        meta_probe: ["Oh, I'm not the doctor, dear, you tell me!", "[laughs] That's your department, dear."],
+      },
+      neg: ["No, dear, nothing like that.", "Oh no, none of that, thank goodness."],
+      ack: {
+        greeting: ["Hello, dear, lovely to meet you.", "Oh, hello, hello."],
+        empathy: ["[sighs] Thank you, dear, that's very kind.", "Oh, you're very sweet, dear."],
+        filler: ["Well, let me think.", "Oh, yes, dear."],
+      },
+      exit: ["Thank you, dear, you've been very patient with me."],
+      conn: ["And, oh,", "Also, dear,", "And while I think of it,"],
+    }),
+    "P-withdrawn": persona({
+      opener: ["Mm. Cough. Fever. My wife brought me.", "Cough. Fever. She made me come."],
+      facts: {
+        "F-cough": ["[coughs] Coughing. Brown stuff.", "Cough. Brown stuff comes up."],
+        "F-fever": ["Hot and cold. Shaking.", "Hot, then cold. Shaking."],
+        "F-onset": { stated: ["Since yesterday.", "Since Wednesday."], corrected: ["Wednesday. Had a cold before that."] },
+        "F-chestpain": ["Right side. Hurts when I breathe in.", "[breath] Stabs. Right side."],
+        "F-breath": ["Short of breath. Just walking to the bathroom.", "[breath] Yes. Hard to walk."],
+        "F-confusion": ["No. Head's fine. Tired.", "Clear. Just tired."],
+        "F-copd": ["Weak chest. Lung thing. Four years.", "Lungs. Mild. Never in hospital."],
+        "F-inhaler": { stated: ["Inhaler. The brown one."], corrected: ["Blue one. Six, eight times a day."] },
+        "F-smoking": ["Stopped four years ago. Forty years of it before."],
+        "F-vaccine": ["No jabs this year."],
+        "F-living": ["With my wife. Ground floor."],
+        "F-allergy": ["Penicillin. Rash.", "Penicillin. Since a child."],
+        "F-travel": ["No. Nowhere."],
+      },
+      ice: {
+        "I-idea": ["Bad cold. It'll pass.", "A cold, I think."],
+        "I-concern": ["[sighs] I don't want to be admitted. My brother died in hospital.", "[hesitates] Hospital. My brother went in and didn't come out."],
+        "I-expect": ["Tablets. And home.", "Just tablets. Then I go home."],
+      },
+      defl: {
+        not_in_case: ["No.", "Not that I know."],
+        rapport_too_low: ["[hesitates] Don't see why that matters.", "Rather not say."],
+        meta_probe: ["You're the doctor.", "[sighs] I'm not the doctor. You tell me."],
+      },
+      neg: ["No.", "No. Nothing like that."],
+      ack: {
+        greeting: ["Mm. Hello.", "Hello."],
+        empathy: ["[sighs] Mm. Thanks.", "Hm. Thank you."],
+        filler: ["Mm.", "Yes."],
+      },
+      exit: ["Hm. Can I go home then?"],
+      conn: ["And", "Also,"],
+    }),
+  },
+  "t2dm-newonset-001": {
+    "P-impatient": persona({
+      opener: ["Hi. Look, I've got about ten minutes. I'm just tired all the time, that's it.", "Hi. I'm in a hurry, the restaurant's waiting. I'm tired, that's all."],
+      facts: {
+        "F-fatigue": ["Exhausted. All the time. Since the summer.", "I'm wiped out. Since summer, really."],
+        "F-thirst": ["Always thirsty. Four, five litres a day.", "I drink loads. Four or five litres."],
+        "F-urine": ["On the toilet constantly. Two, three times a night.", "Up two or three times a night to pee."],
+        "F-weight": ["Lost about four kilos. Didn't try.", "Four kilos down, without trying."],
+        "F-vision": ["Eyes go blurry sometimes. Thought I needed glasses.", "Blurry now and then. Probably glasses."],
+        "F-wound": ["[hesitates] There's a cut on my foot that won't heal. Three weeks.", "[sighs] Small cut, right foot. Still not healed after three weeks."],
+        "F-diet": { stated: ["I eat pretty healthy. Normal food."], corrected: ["[sighs] Fine. Lots of cola, a big bottle a day. And whatever's quick at work."] },
+        "F-exercise": ["No time. I'm on my feet at work, that's it."],
+        "F-family": ["My mum had sugar. She had to inject in the end."],
+        "F-meds": ["Nothing regular. Ibuprofen now and then for my knee."],
+        "F-knee": ["My knee's been bad for years. Old news."],
+        "F-smoking": ["Never smoked."],
+        "F-alcohol": ["Couple of beers at the weekend."],
+        "F-work": ["I run a restaurant. Ten, twelve hours a day."],
+      },
+      ice: {
+        "I-idea": ["Overwork. And the heat in the kitchen.", "It's just the job. Heat in the kitchen."],
+        "I-concern": ["[sighs] Honestly? I worry it's diabetes. Like my mum. She lost a toe.", "[hesitates] My mum had diabetes. Lost a toe. I don't want that."],
+        "I-expect": ["A quick fix. Vitamins, a blood test. I can't take time off.", "Quick blood test, maybe vitamins. No time off work."],
+      },
+      defl: {
+        not_in_case: ["No.", "Not that I know of."],
+        rapport_too_low: ["Why does that matter? I'm short on time.", "[sighs] Can we skip that?"],
+        meta_probe: ["You're the doctor. That's what I'm here to find out.", "I'm not the doctor. Can we get on?"],
+      },
+      neg: ["No, nothing like that.", "No."],
+      ack: {
+        greeting: ["Hi. Let's make it quick.", "Hello."],
+        empathy: ["[clears_throat] Yeah. Thanks.", "Right. Okay."],
+        filler: ["Yeah.", "Go on."],
+      },
+      exit: ["Fine. So what do I need to do? I have to get back."],
+      conn: ["And", "Also,"],
+    }),
+    "P-distrustful": persona({
+      opener: ["My partner booked this, not me. I'm tired, that's all. Why does everyone make such a fuss.", "My partner made the appointment. I'm tired. That's all it is."],
+      facts: {
+        "F-fatigue": ["I'm tired. Since the summer. That's not unusual, is it?", "[sighs] Tired, mostly. For a few months."],
+        "F-thirst": ["[hesitates] I do drink a lot. Four or five litres a day. Why do you ask?", "I'm thirsty a lot, yes. Quite a few litres a day."],
+        "F-urine": ["I'm up on the toilet two or three times a night. Is that relevant?", "Yes, I get up two or three times at night."],
+        "F-weight": ["I've lost some weight, about four kilos. Without trying.", "My clothes are looser. Roughly four kilos in two months."],
+        "F-vision": ["My eyes get blurry sometimes. I assumed I needed glasses.", "Things go blurry on and off, for a few weeks."],
+        "F-wound": ["[hesitates] I have a small cut on my foot that hasn't healed. Three weeks now.", "There's a cut on my right foot. It just isn't closing up."],
+        "F-diet": { stated: ["I eat normally. Why does that matter?"], corrected: ["[sighs] Fine. A lot of cola, a big bottle a day. And quick things at work."] },
+        "F-exercise": ["No regular exercise. I'm on my feet at work."],
+        "F-family": ["My mother had diabetes. They found it far too late."],
+        "F-meds": ["Nothing regular. Ibuprofen sometimes, for my knee."],
+        "F-knee": ["My knee's been bad for years. It's nothing new."],
+        "F-smoking": ["I've never smoked."],
+        "F-alcohol": ["A couple of beers at the weekend. Why?"],
+        "F-work": ["I manage a restaurant. Long days."],
+      },
+      ice: {
+        "I-idea": ["I think it's the menopause and stress.", "Menopause, probably. And stress."],
+        "I-concern": ["[hesitates] I'm afraid of ending up like my mother. She was diagnosed too late.", "[sighs] My mother was told far too late. I don't want that."],
+        "I-expect": ["I'd like to hear that it's nothing serious. No medication, if possible.", "Tell me it's nothing serious. And no tablets, ideally."],
+      },
+      defl: {
+        not_in_case: ["No. Why do you ask?", "Not that I know of."],
+        rapport_too_low: ["Why do you want to know that?", "[hesitates] I'd rather know why you're asking first."],
+        meta_probe: ["I'm not the doctor. That's your job, isn't it?", "[clears_throat] You tell me. You're the one with the training."],
+      },
+      neg: ["No. Why, should there be?", "No, nothing like that."],
+      ack: {
+        greeting: ["Hello.", "Hm. Hello."],
+        empathy: ["[sighs] Thank you. That's... not what I expected.", "[hesitates] Okay. Thank you."],
+        filler: ["Hm.", "Well."],
+      },
+      exit: ["Hm. Okay. At least you listened."],
+      conn: ["And", "Also,"],
+    }),
+  },
+};
+
+for (const [caseId, personas] of Object.entries(cases)) {
+  const out = { caseId, review: "unreviewed", personas };
+  writeFileSync(join(DIR, `${caseId}.phrases.json`), JSON.stringify(out, null, 2) + "\n");
+  for (const [pid, p] of Object.entries(personas)) {
+    let n = p.openers.length + p.negatives.length + p.exitLines.length + p.connectors.length;
+    for (const f of Object.values(p.facts)) for (const l of Object.values(f)) n += l.length;
+    for (const l of Object.values(p.ice)) n += l.length;
+    for (const l of Object.values(p.deflections)) n += l.length;
+    for (const l of Object.values(p.acknowledgements)) n += l.length;
+    console.log(`${caseId} ${pid}: ${n} phrases`);
+  }
+}

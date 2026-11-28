@@ -112,6 +112,8 @@ through T-CM3's `LlmClient` / `createLlmClient`. Check `docs/reference-links.md`
    latency (`npm run latency`: `brainMs` p50/p95/max, `brain_fallback` count; paste the run into `docs/build/latency-baseline.md`, R5). ✔ findings posted on the issue; propose `BRAIN_MODEL`, `BRAIN_TIMEOUT_MS` and whether `DIRECTOR=llm` becomes
    the demo default (README §10).
 
+**D-CM21 (replay):** under `LLM_MODE=replay` the brain call is answered by `ReplayLlmClient` (T-CM3): a `BrainDecision` derived from the labelled `cases/student-lines/*.lines.json` (text match → topics, acts, `mayTrigger`; unknown line → rule analyzer, event `replay_miss`). Prompt building, parsing and the guard still run for real, so keep `createBrain` free of any direct provider call.
+
 ### S1.7 Test plan (no network; `FakeLlmClient` from T-CM3, or an inline fake until it lands)
 
 Files in `packages/engine/test/brain/`:

@@ -115,6 +115,8 @@ Add libraries only with the lockfile workflow (README §8) and record them in `d
 
 ## 9. Dependencies and risks
 
+- **D-CM21:** the VIP side runs with `LLM_MODE=replay` by default (free, deterministic); `live` only behind `VIP_LIVE=1` and the human's yes. Replay numbers measure the pipeline and policy, not the live model's wording.
+
 - Needs a stable `TurnLogLine` (§3) and T-CM7's shared helpers (jargon list, sentence counting) — agree with T-CM7 who
   owns which helper before checkpoint 2.
 - Human SP transcripts differ in setting (UK GP, respiratory OSCE) from our cases — compare distributions, not single
