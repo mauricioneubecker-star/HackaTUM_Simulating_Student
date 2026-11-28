@@ -91,6 +91,8 @@ export interface SessionReport {
   lies?: LieCollapse[];
   /** Since #176: suspected invented medical details (only with the case file). */
   invented?: InventedFinding[];
+  /** Since #176: git revision of the case file the two metrics used (`current` = the working tree's). */
+  metricsCaseAt?: string;
 }
 
 /** Per-persona summary over many session reports (counts are sums). */

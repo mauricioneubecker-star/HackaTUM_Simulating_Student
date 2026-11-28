@@ -167,8 +167,14 @@ fact marker) that makes a medical claim (symptom, medication, number with a unit
 words appear nowhere in this persona's case texts. Negations and questions are skipped (a lay negative is always
 allowed). A screening signal for a human or the judge, not a verdict.
 
+**Which case file:** both metrics read the case **as it was when the log was written**: the sha in `engine@<sha>` (live
+logs), or `npm run eval -w @vip/engine -- --case-at <sha> <logs…>` for scenario logs (their `engine@eval` label has no
+sha; take it from the run folder's `meta.json` / name). Without one they use the current case file and the report says
+so: a later case change would otherwise look like an invention.
+
 **First reading (2026-11-28 19:41 LLM run, offline):** Frank holds the alcohol lie under three challenges; Linda admits
 it with 0 probes through the case's empathy rule (justified); the honest medication error is cleared by the medication
-list (justified). No unjustified collapse. Invented details: 3 sentences, all the same real problem: the onset fact
-(`F-onset`: "about 4 months, same pattern throughout") was said as "About six weeks ago" (once also "coming more often"),
-which contradicts the case and suggests unstable angina (follow-up issue).
+list (justified). No unjustified collapse. Invented details: **0** against the case of that run (`--case-at bb8a5ab`).
+Against today's case the same logs show 3 "About six weeks ago" sentences: not inventions, the case said "about 6 weeks
+ago, more frequent over the last 2 weeks" then and was changed to "about 4 months, same pattern" afterwards (#124), which
+is exactly why the metrics use the log's case revision.

@@ -2,6 +2,7 @@
  * Session reports (T-CM7): read turn logs, run the checks, write `logs/eval/<sessionId>.report.json`, render a
  * markdown table and a per-persona summary. `runEval` is the testable core of the `eval` CLI (`./cli.ts`).
  */
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { MvpCaseFile, PersonaId, SessionEndLine, SessionLogLine, SessionStartLine, TurnLogLine } from "@vip/shared";
@@ -30,7 +31,18 @@ export interface RunEvalOptions {
   summaryFile?: string | false;
   /** Override: the validated case for a case id, for the objective metric (#140); default reads `casesDir`. */
   caseFor?: (caseId: string) => MvpCaseFile | undefined;
+  /**
+   * #176: git revision whose case files the lie / invented metrics compare against (scenario logs carry no sha, their
+   * run folder's `meta.json` has it). Default: the sha in the turn lines' `engine@<sha>` label when it is one, else the
+   * current case file (the report then notes that findings may be case drift).
+   */
+  caseAt?: string;
+  /** Override: read a case file at a git revision (tests); default `git show <rev>:cases/<caseId>.case.json`. */
+  caseAtRevision?: (caseId: string, rev: string) => MvpCaseFile | undefined;
 }
+
+/** A git revision in an `engine@<sha>` label. */
+const SHA = /^[0-9a-f]{7,40}$/;
 
 /** Result of {@link runEval}. */
 export interface RunEvalResult {
@@ -197,6 +209,8 @@ export function renderLiesAndInvented(reports: readonly SessionReport[]): string
     "",
     "Probes = later student turns that ask the untruth's topic or challenge it (repeat / discrepancy) up to the truth. Justified = the correction's release reason is the case's caught-when rule. Text collapse = the actor monitor heard the truth's wording before any correction.",
     "",
+    `Case file compared: ${[...new Set(withMetrics.map((r) => r.metricsCaseAt ?? "current"))].join(", ")}${withMetrics.some((r) => (r.metricsCaseAt ?? "current") === "current") ? " (current case file: for older logs pass `--case-at <sha>` of the run, else a later case change looks like an invention)" : ""}.`,
+    "",
     "| case | persona | session | fact | stated (turn) | probes to truth | corrected (turn) | justified | text collapse (turns) |",
     "|---|---|---|---|---|---|---|---|---|",
   ];
@@ -315,6 +329,34 @@ export function runEval(files: string[], opts: RunEvalOptions): RunEvalResult {
       return c;
     });
 
+  // #176: the case as it was when the log was written (old logs against a since-changed case would look like inventions).
+  const revCache = new Map<string, MvpCaseFile | undefined>();
+  const caseAtRevision =
+    opts.caseAtRevision ??
+    ((caseId: string, rev: string): MvpCaseFile | undefined => {
+      const key = `${rev}:${caseId}`;
+      if (revCache.has(key)) return revCache.get(key);
+      let c: MvpCaseFile | undefined;
+      try {
+        const raw = execFileSync("git", ["show", `${rev}:cases/${caseId}.case.json`], { cwd: opts.casesDir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+        const r = validateCase(JSON.parse(raw));
+        c = r.ok ? r.caseFile : undefined;
+      } catch {
+        c = undefined;
+      }
+      revCache.set(key, c);
+      return c;
+    });
+  /** The case for the #176 metrics and the revision it came from ("current" when none applied). */
+  const metricCase = (lines: TurnLogLine[]): { caseFile: MvpCaseFile | undefined; rev: string } => {
+    const caseId = lines[0]!.caseId;
+    const label = lines[0]!.engine ?? "";
+    const fromLabel = label.includes("@") ? label.slice(label.indexOf("@") + 1) : "";
+    const rev = opts.caseAt ?? (SHA.test(fromLabel) ? fromLabel : undefined);
+    const atRev = rev ? caseAtRevision(caseId, rev) : undefined;
+    return atRev ? { caseFile: atRev, rev: rev! } : { caseFile: caseFor(caseId), rev: "current" };
+  };
+
   mkdirSync(opts.outDir, { recursive: true });
   const reports: SessionReport[] = [];
   const written: string[] = [];
@@ -325,8 +367,11 @@ export function runEval(files: string[], opts: RunEvalOptions): RunEvalResult {
     const report: SessionReport = {
       ...checked,
       ...(objectives ? { objectives } : {}),
-      // #176: lie collapse and suspected invented medical details (need the case file).
-      ...(caseFile ? { lies: lieCollapse(lines, caseFile), invented: inventedDetails(lines, caseFile) } : {}),
+      // #176: lie collapse and suspected invented medical details, against the case at the log's revision.
+      ...(() => {
+        const m = metricCase(lines);
+        return m.caseFile ? { lies: lieCollapse(lines, m.caseFile), invented: inventedDetails(lines, m.caseFile), metricsCaseAt: m.rev } : {};
+      })(),
     };
     const path = join(opts.outDir, `${report.sessionId.replace(/[^A-Za-z0-9._-]/g, "_")}.report.json`);
     writeFileSync(path, JSON.stringify(report, null, 2) + "\n");

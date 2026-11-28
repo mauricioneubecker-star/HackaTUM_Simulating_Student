@@ -4,7 +4,10 @@ import type { TurnLogLine } from "@vip/shared";
 import { loadRepoCase } from "@vip/shared/testing/contract";
 import { lieCollapse, lieCollapseCounts } from "../../src/eval/lieCollapse.js";
 import { caseCorpus, inventedDetails, sentencesOf, stem, uncoveredClaims } from "../../src/eval/invented.js";
-import { renderLiesAndInvented } from "../../src/eval/report.js";
+import { renderLiesAndInvented, runEval } from "../../src/eval/report.js";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { makeLine } from "./fixtures.js";
 
 const CASE = loadRepoCase("angina-stable-001"); // F-alcohol: lie, caughtWhen follow_up:alcohol + rapport>=0.55
@@ -93,5 +96,24 @@ describe("inventedDetails", () => {
     expect(md).toContain("## Lie collapse and invented details (#176)");
     expect(md).toContain("| F-alcohol | 2 | 0 | 3 | **no** (brain:direct) |");
     expect(md).toContain("| 3 | F-onset | six weeks | About six weeks ago. |");
+  });
+});
+
+describe("#176: compare against the case at the log's revision", () => {
+  it("an older case that said six weeks makes the sentence legitimate; the current case flags it and the report says so", () => {
+    const dir = mkdtempSync(join(tmpdir(), "rm176-"));
+    const file = join(dir, "s.jsonl");
+    const line = T(3, { sessionId: "s-176", engine: "engine@eval", patientRaw: "About six weeks ago.{F-onset}" });
+    writeFileSync(file, JSON.stringify(line) + "\n");
+    const old = structuredClone(CASE);
+    const onset = old.medical.facts.find((f) => f.id === "F-onset")!;
+    onset.lay = "About six weeks ago. It's been coming more often the last couple of weeks.";
+    const common = { outDir: dir, casesDir: join(dir, "nocases"), summaryFile: false as const, caseFor: () => CASE, contextFor: () => ({ maxSentences: () => undefined }) };
+    const atRev = runEval([file], { ...common, caseAt: "bb8a5ab", caseAtRevision: (_id, rev) => (rev === "bb8a5ab" ? old : undefined) });
+    expect(atRev.reports[0]!.invented).toEqual([]);
+    expect(atRev.reports[0]!.metricsCaseAt).toBe("bb8a5ab");
+    const current = runEval([file], common);
+    expect(current.reports[0]!.invented).toHaveLength(1);
+    expect(current.markdown).toContain("pass `--case-at <sha>`");
   });
 });
