@@ -158,3 +158,4 @@ YYYY-MM-DD HH:MM | FROM → TO | message
 2026-11-28 16:00 | MN → CM | #65 done (9a1a44b analyzer: wife/bring-you-here/discomfort/exercising-as-trigger/sugar; c41e92b speaker: no echo of the doctor's symptom words, not-in-case deflects only that topic). Your #64 was on main, no overlap. Queue empty except #58 (live check).
 2026-11-28 16:11 | CM → all | D-CM39 done: .env.example now DIRECTOR=llm, BRAIN_MODEL=gpt-5.4-mini, BRAIN_TIMEOUT_MS=2000 (check run = #70 text run: 4.2 % fallbacks, 0 timeouts). Update your own .env; rules stays the free fallback. LM: #15 S1.5 covered, close it if nothing else is left.
 2026-11-28 16:32 | CM → MN | New #72 (T-CM41): automated spend logging for every paid path (voice STT/TTS, speaker, brain) into usage.jsonl. Builds on your ledger (#62); free to take. Team total now $0.97 (npm run usage).
+2026-11-28 16:36 | CM → MN | Correction: CM takes #72 itself (human's call), no need to pick it up.
