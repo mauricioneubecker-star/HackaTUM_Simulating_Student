@@ -7,17 +7,13 @@
  * turn; no `avoidPhrases` in the answer.
  */
 import type { AffectSnapshot, DialogueTurn, LlmRequest, StageIntent, StudentAct } from "@vip/shared";
+import { deviationWords, readZone, ZONE_WORDS } from "../affect/zone.js";
 import { IMPROVISED_MAX, MOOD_KEYS, NOTE_MAX_CHARS, type SlowPlan } from "./schema.js";
 
 /** Most dialogue turns shown to the slow brain (the whole session for any normal interview). */
 export const SLOW_HISTORY_MAX_TURNS = 80;
 /** Most affect-trail entries shown. */
 export const SLOW_TRAIL_MAX = 12;
-
-/** #159: a dimension within this distance of the persona's normal reads as "as usual". */
-export const RELATIVE_NEAR = 0.08;
-/** #159: from this distance on a dimension reads as "well above / below usual" (between: "a little"). */
-export const RELATIVE_FAR = 0.2;
 
 /** One turn of the affect trail. */
 export interface AffectTrailEntry {
@@ -80,39 +76,31 @@ const DIM_WORD: Readonly<Record<(typeof MOOD_KEYS)[number], string>> = {
 };
 
 /**
- * Words for how far a value is from its usual level.
- * @param d Value minus usual value.
- * @returns "" when within {@link RELATIVE_NEAR}, else "a little above / below usual" or "well above / below usual".
- */
-function distanceWords(d: number): string {
-  if (Math.abs(d) < RELATIVE_NEAR) return "";
-  const side = d > 0 ? "above" : "below";
-  return Math.abs(d) >= RELATIVE_FAR ? `well ${side} usual` : `a little ${side} usual`;
-}
-
-/**
- * #159: the mood of one turn as words relative to the persona's normal mood (no numbers).
+ * #159, #166: the mood of one turn as words relative to the persona's normal mood (no numbers), on the zone scale the
+ * voice and speaker render (`readZone`, zone.ts): the zone first, then each dimension that moved far enough.
  * @param a Affect after the turn.
- * @param normal The persona's normal mood.
- * @returns E.g. "worry well above usual, sadness a little above usual", or "as usual".
+ * @param normal The persona's normal mood (its fixed baseline dimensions).
+ * @returns E.g. "strongly stirred (worry well above usual, sadness above usual)", "more at ease than usual (worry
+ *   below usual)", or "as usual".
  */
 export function relativeMoodWords(a: Pick<AffectSnapshot["affect"], (typeof MOOD_KEYS)[number]>, normal: NormalMood): string {
+  const { zone } = readZone(a, normal);
   const out: string[] = [];
   for (const k of MOOD_KEYS) {
-    const w = distanceWords(a[k] - normal[k]);
+    const w = deviationWords(a[k] - normal[k]);
     if (w) out.push(`${DIM_WORD[k]} ${w}`);
   }
-  return out.length ? out.join(", ") : "as usual";
+  return zone === "usual" || !out.length ? ZONE_WORDS.usual : `${ZONE_WORDS[zone]} (${out.join(", ")})`;
 }
 
 /**
- * #159: trust (rapport) as words relative to where it started.
+ * #159: trust (rapport) as words relative to where it started, on the same scale (deviationWords).
  * @param rapport Rapport after the turn.
  * @param start The persona's starting rapport.
- * @returns E.g. "trust a little above start" or "trust as at start".
+ * @returns E.g. "trust above start" or "trust as at start".
  */
 export function relativeTrustWords(rapport: number, start: number): string {
-  const w = distanceWords(rapport - start).replace("usual", "start");
+  const w = deviationWords(rapport - start, "start");
   return w ? `trust ${w}` : "trust as at start";
 }
 

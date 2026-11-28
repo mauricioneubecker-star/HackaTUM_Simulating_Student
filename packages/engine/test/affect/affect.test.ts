@@ -2,7 +2,7 @@
  * Affect model, label and voice styler tests (T-CM3 S1.2).
  */
 import { describe, expect, it } from "vitest";
-import { APPRAISAL_MAX_DELTA, APPRAISAL_RAPPORT_MAX_DELTA, EMOTION_LABELS } from "@vip/shared";
+import { APPRAISAL_MAX_DELTA, APPRAISAL_RAPPORT_MAX_DELTA, EMOTION_LABELS, SLOW_MOOD_STEP } from "@vip/shared";
 import type {
   AffectSnapshot,
   EmotionLabel,
@@ -263,6 +263,17 @@ describe("#166 (D-CM63): per-style gain and decay", () => {
     expect(back("withdrawn")).toBeCloseTo(STYLE_PRESETS.withdrawn.dynamics.decay);
     expect(back("impatient")).toBeCloseTo(STYLE_PRESETS.impatient.dynamics.decay);
     expect(back("neutral")).toBeCloseTo(0.25);
+  });
+
+  it("the slow brain's drift (#105) is added after the gain: a stoic and a verbose persona drift the same step", () => {
+    const step = (style: keyof typeof STYLE_PRESETS): number => {
+      const p = as(style);
+      const target = { anxiety: 1 };
+      const s = createAffectModel(p).onStudentTurn(start(p), turn([]), { ...CTX, moodTarget: target });
+      return s.affect.anxiety - p.baselineAffect.anxiety;
+    };
+    expect(step("stoic_minimiser")).toBeCloseTo(SLOW_MOOD_STEP);
+    expect(step("verbose")).toBeCloseTo(SLOW_MOOD_STEP);
   });
 
   it("release reactions are not scaled by gain: a stoic's caught lie still gives embarrassment 0.5", () => {

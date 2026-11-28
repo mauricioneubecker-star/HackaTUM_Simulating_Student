@@ -175,7 +175,9 @@ function engineCtx(): SpeakerContext {
     factsNow: [], factsSaid: [], iceNow: [], iceSaid: [], negatives: [], deflections: [],
   } as SpeakerContext;
 }
-const PINNED_PROMPT_HASH = "31b6feaf78b2107fbcb4ad75ad421c22145a0e51f39d1485b59c2208676eb9e3";
+// #166 (D-CM63): re-pinned. One band scale for voice and speaker: intensity 0.5 without a baseline now reads "very
+// worried … strongly" (voiced 0.675 = high), was "quite" on the speaker's own scale. Slow brain off still changes nothing.
+const PINNED_PROMPT_HASH = "5d7b212ee9f17409f44d92d53e23023844158f8d8c1656dc776820a781f23c16";
 
 describe("mood drift (#105)", () => {
   const profile = personaFactory.build(ANGINA, "P-worrier" as PersonaId);

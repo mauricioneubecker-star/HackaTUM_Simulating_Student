@@ -45,6 +45,31 @@ export const ZONE_STRONG = 0.25;
  */
 export const ZONE_RELIEVED = 0.1;
 
+/** Float tolerance at a threshold: noise of the decay arithmetic must not flip a zone or a word. */
+const EPS = 1e-9;
+
+/** Zones in words, for prompts that read the patient's state (the slow brain's trail, #159). */
+export const ZONE_WORDS: Readonly<Record<Zone, string>> = {
+  relieved: "more at ease than usual",
+  usual: "as usual",
+  stirred: "stirred",
+  strongly_stirred: "strongly stirred",
+};
+
+/**
+ * Words for how far one value is from its usual level, on the zone scale (#166, one scale with voice and speaker).
+ * @param d Value minus its usual value (baseline dimension, or starting rapport).
+ * @param ref What "usual" is called ("usual", "start").
+ * @returns "" below ZONE_STIRRED (rise) / ZONE_RELIEVED (drop); "above <ref>" / "below <ref>"; from ZONE_STRONG on
+ *   "well above <ref>" / "well below <ref>".
+ */
+export function deviationWords(d: number, ref = "usual"): string {
+  const far = Math.abs(d) >= ZONE_STRONG - EPS;
+  if (d > 0 && (far || d >= ZONE_STIRRED - EPS)) return `${far ? "well " : ""}above ${ref}`;
+  if (d < 0 && (far || -d >= ZONE_RELIEVED - EPS)) return `${far ? "well " : ""}below ${ref}`;
+  return "";
+}
+
 /** A zone with the dimension that decided it. */
 export interface ZoneReading {
   zone: Zone;
@@ -71,10 +96,9 @@ export function readZone(affect: AffectDimsOf, baseline: AffectDimsOf): ZoneRead
     if (dev > upDev) [up, upDev] = [d, dev];
     if (dev < downDev) [down, downDev] = [d, dev];
   }
-  // 1e-9: float noise of decay arithmetic must not flip a zone.
-  if (up && upDev >= ZONE_STRONG - 1e-9) return { zone: "strongly_stirred", driver: up, deviation: upDev };
-  if (up && upDev >= ZONE_STIRRED - 1e-9) return { zone: "stirred", driver: up, deviation: upDev };
-  if (down && -downDev >= ZONE_RELIEVED - 1e-9) return { zone: "relieved", driver: down, deviation: downDev };
+  if (up && upDev >= ZONE_STRONG - EPS) return { zone: "strongly_stirred", driver: up, deviation: upDev };
+  if (up && upDev >= ZONE_STIRRED - EPS) return { zone: "stirred", driver: up, deviation: upDev };
+  if (down && -downDev >= ZONE_RELIEVED - EPS) return { zone: "relieved", driver: down, deviation: downDev };
   return { zone: "usual", deviation: 0 };
 }
 

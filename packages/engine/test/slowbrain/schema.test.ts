@@ -8,7 +8,8 @@ import { FakeLlmClient } from "../../src/llm/fake.js";
 import { EMPTY_PLAN_JSON, parseSlowPlan, SlowBrainError } from "../../src/slowbrain/schema.js";
 import { SlowBrain } from "../../src/slowbrain/slowBrain.js";
 import type { SlowBrainInput } from "../../src/slowbrain/prompt.js";
-import { buildSlowMessages, RELATIVE_FAR, RELATIVE_NEAR, relativeMoodWords, relativeTrustWords, SLOW_SYSTEM_PROMPT } from "../../src/slowbrain/prompt.js";
+import { zone, ZONE_RELIEVED, ZONE_STIRRED, ZONE_STRONG, ZONE_WORDS } from "../../src/affect/zone.js";
+import { buildSlowMessages, relativeMoodWords, relativeTrustWords, SLOW_SYSTEM_PROMPT } from "../../src/slowbrain/prompt.js";
 
 const GOOD = { moodTarget: { anxiety: 0.7, sadness: 0.2 }, note: "Let the worry ease a little.", improvised: [{ key: "dog", value: "Max" }] };
 
@@ -151,17 +152,27 @@ describe("slow brain prompt (#105, #159)", () => {
         { turn: 3, rapport: 0.5, affect: { ...affect, anxiety: 0.62, sadness: 0.2 }, acts: [] },
       ],
     })[1]!.content;
-    expect(user).toContain("2: worry well above usual, sadness a little above usual; trust a little above start; student: open_question, empathy_statement; played: worry");
+    expect(user).toContain("2: strongly stirred (worry well above usual, sadness above usual); trust above start; student: open_question, empathy_statement; played: worry");
     expect(user).toContain("3: as usual; trust as at start; student: none");
     const trail = user.slice(user.indexOf("How the patient felt"), user.indexOf("Answer with"));
     expect(trail.split("\n").slice(1).join("\n")).not.toMatch(/\d\.\d/);
   });
 
-  it("#159: relative words: near, a little, well; below usual too", () => {
+  it("#159 / #166: relative words on the zone scale the voice renders (readZone): usual, stirred, strongly, relieved", () => {
     const n = INPUT.normal;
-    expect(relativeMoodWords({ ...n, anxiety: 0.6 + RELATIVE_NEAR - 0.001 }, n)).toBe("as usual");
-    expect(relativeMoodWords({ ...n, anxiety: 0.6 + RELATIVE_NEAR + 0.001 }, n)).toBe("worry a little above usual");
-    expect(relativeMoodWords({ ...n, anxiety: 0.6 - RELATIVE_FAR - 0.001 }, n)).toBe("worry well below usual");
-    expect(relativeTrustWords(0.3, 0.5)).toBe("trust well below start");
+    expect(relativeMoodWords({ ...n, anxiety: 0.6 + ZONE_STIRRED - 0.001 }, n)).toBe("as usual");
+    expect(relativeMoodWords({ ...n, anxiety: 0.6 + ZONE_STIRRED + 0.001 }, n)).toBe("stirred (worry above usual)");
+    expect(relativeMoodWords({ ...n, irritation: 0.1 + ZONE_STRONG }, n)).toBe("strongly stirred (irritation well above usual)");
+    expect(relativeMoodWords({ ...n, anxiety: 0.6 - ZONE_RELIEVED - 0.001 }, n)).toBe("more at ease than usual (worry below usual)");
+    expect(relativeMoodWords({ ...n, anxiety: 0.6 - ZONE_STRONG - 0.001 }, n)).toBe("more at ease than usual (worry well below usual)");
+    // A drop next to a rise: the rise decides the zone, both are named.
+    expect(relativeMoodWords({ ...n, anxiety: 0.45, sadness: 0.35 }, n)).toBe("stirred (worry below usual, sadness above usual)");
+    // The leading words are the zone the voice renders for the same affect.
+    for (const a of [{ ...n, anxiety: 0.9 }, { ...n, anxiety: 0.75 }, { ...n, anxiety: 0.3 }]) {
+      expect(relativeMoodWords(a, n).startsWith(ZONE_WORDS[zone(a, n)])).toBe(true);
+    }
+    expect(relativeTrustWords(0.2, 0.5)).toBe("trust well below start");
+    expect(relativeTrustWords(0.62, 0.5)).toBe("trust above start");
+    expect(relativeTrustWords(0.55, 0.5)).toBe("trust as at start");
   });
 });
