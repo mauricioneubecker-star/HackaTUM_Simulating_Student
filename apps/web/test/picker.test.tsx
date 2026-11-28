@@ -52,7 +52,8 @@ describe("Picker", () => {
 
   it("labels cases by number and never shows the case id or the persona style in student mode", () => {
     renderPicker();
-    expect(screen.getByText("Case 1")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Case 1" })).toBeTruthy();
+    expect(screen.getAllByText("Case 1")).toHaveLength(2); // hidden legend + visible title
     expect(document.body.textContent).not.toContain("angina-stable-001");
     expect(document.body.textContent).not.toContain("stoic_minimiser");
   });
