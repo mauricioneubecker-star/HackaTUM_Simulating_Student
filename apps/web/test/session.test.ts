@@ -1,10 +1,70 @@
-/** Session reducer, picker part (src/state/session.ts): idle → loadingCases → picking | error, debug toggle. */
+/** Session reducer (src/state/session.ts): picker part and text-mode encounter. Pure, no DOM, no network. */
 import { describe, expect, it } from "vitest";
-import { FIXTURE_CASES } from "@vip/shared/testing";
-import type { HealthResponse } from "@vip/shared";
-import { createInitialState, effectiveDebug, isDebugAllowed, sessionReducer } from "../src/state/session.js";
+import {
+  FIXTURE_CASES,
+  FIXTURE_TEXT_OPEN_TURN,
+  FIXTURE_TEXT_STUDENT_TURN,
+  FIXTURE_VOICE_TURN,
+} from "@vip/shared/testing";
+import type { HealthResponse, TextTurnEvent } from "@vip/shared";
+import {
+  canSend,
+  createInitialState,
+  effectiveDebug,
+  isDebugAllowed,
+  revealedSoFar,
+  sessionReducer,
+  type Action,
+  type State,
+  type TurnDebugEvent,
+} from "../src/state/session.js";
 
 const HEALTH: HealthResponse = { ok: true, engine: "fake", voice: false, debugAllowed: true };
+
+/**
+ * Apply actions in order.
+ * @param state Start state.
+ * @param actions Actions to apply.
+ * @returns The final state.
+ */
+function run(state: State, actions: Action[]): State {
+  return actions.reduce(sessionReducer, state);
+}
+
+/**
+ * Wrap turn events as actions.
+ * @param events Text-turn events.
+ * @returns turn_event actions.
+ */
+function events(events: TextTurnEvent[]): Action[] {
+  return events.map((event) => ({ type: "turn_event", event }));
+}
+
+/**
+ * State in phase picking with the fixture case loaded.
+ * @param debugPref Tutor toggle.
+ * @returns The state.
+ */
+function picking(debugPref = false): State {
+  return run(createInitialState(debugPref), [
+    { type: "cases_requested" },
+    { type: "cases_loaded", cases: FIXTURE_CASES, health: HEALTH },
+  ]);
+}
+
+/**
+ * State after Start, session creation and the full open turn (turn closed).
+ * @param debugPref Tutor toggle.
+ * @returns The state.
+ */
+function opened(debugPref = false): State {
+  return run(picking(debugPref), [
+    { type: "start_requested", caseId: "angina-stable-001", personaId: "P-downplayer" },
+    { type: "session_created", sessionId: "fixture-session" },
+    ...events(FIXTURE_TEXT_OPEN_TURN),
+    { type: "turn_closed" },
+  ]);
+}
 
 describe("sessionReducer (cases)", () => {
   it("starts idle with the remembered debug preference", () => {
@@ -49,5 +109,320 @@ describe("sessionReducer (cases)", () => {
     expect(isDebugAllowed({ ok: true, engine: "fake", voice: false })).toBe(false);
     expect(isDebugAllowed({ ...HEALTH, debugAllowed: false })).toBe(false);
     expect(isDebugAllowed(HEALTH)).toBe(true);
+  });
+});
+
+describe("sessionReducer (text encounter)", () => {
+  it("Start → connecting with the chosen persona; the request opens the first turn", () => {
+    let state = sessionReducer(picking(), {
+      type: "start_requested",
+      caseId: "angina-stable-001",
+      personaId: "P-downplayer",
+    });
+    expect(state.phase).toBe("connecting");
+    expect(state.session).toMatchObject({
+      sessionId: null,
+      caseId: "angina-stable-001",
+      personaId: "P-downplayer",
+      personaName: "Frank Miller",
+      doorNote: FIXTURE_CASES[0]!.doorNote,
+      setting: "GP",
+      debug: false,
+    });
+    expect(canSend(state)).toBe(false);
+    state = sessionReducer(state, { type: "session_created", sessionId: "fixture-session" });
+    expect(state.session?.sessionId).toBe("fixture-session");
+    expect(state.turnOpen).toBe(true);
+  });
+
+  it("start_requested for an unknown case or persona is ignored", () => {
+    const state = picking();
+    expect(sessionReducer(state, { type: "start_requested", caseId: "nope", personaId: "P-downplayer" })).toBe(state);
+    expect(sessionReducer(state, { type: "start_requested", caseId: "angina-stable-001", personaId: "P-x" })).toBe(
+      state,
+    );
+  });
+
+  it("open turn: deltas concatenate, patient_done finalises with its text", () => {
+    let state = run(picking(), [
+      { type: "start_requested", caseId: "angina-stable-001", personaId: "P-downplayer" },
+      { type: "session_created", sessionId: "fixture-session" },
+    ]);
+    const [started, emotion, d1, d2, d3, done] = FIXTURE_TEXT_OPEN_TURN;
+    state = run(state, events([started!, emotion!]));
+    expect(state.phase).toBe("active");
+    expect(state.emotion).toEqual({ label: "calm", intensity: 0.2 });
+    state = run(state, events([d1!, d2!]));
+    expect(state.activity).toBe("streaming");
+    expect(state.transcript).toEqual([
+      { id: "p-0", role: "patient", text: "Morning. Honestly, it's probably nothing. ", final: false },
+    ]);
+    state = run(state, events([d3!, done!]));
+    expect(state.transcript).toEqual([
+      { id: "p-0", role: "patient", text: "Morning. Honestly, it's probably nothing. My wife made me come.", final: true },
+    ]);
+    expect(state.activity).toBe("listening");
+  });
+
+  it("canSend is false after patient_done and true only after turn_closed", () => {
+    let state = run(picking(), [
+      { type: "start_requested", caseId: "angina-stable-001", personaId: "P-downplayer" },
+      { type: "session_created", sessionId: "fixture-session" },
+      ...events(FIXTURE_TEXT_OPEN_TURN),
+    ]);
+    expect(state.transcript.at(-1)?.final).toBe(true);
+    expect(canSend(state)).toBe(false);
+    state = sessionReducer(state, { type: "turn_closed" });
+    expect(canSend(state)).toBe(true);
+  });
+
+  it("student_sent adds the line, waits for the patient and blocks sending", () => {
+    const state = sessionReducer(opened(), { type: "student_sent", text: "Do you smoke?", at: 1234 });
+    expect(state.transcript.at(-1)).toEqual({ id: "s-1", role: "student", text: "Do you smoke?", final: true, at: 1234 });
+    expect(state).toMatchObject({ activity: "thinking", turnOpen: true });
+    expect(canSend(state)).toBe(false);
+  });
+
+  it("student_sent is ignored while a turn is open", () => {
+    const state = sessionReducer(opened(), { type: "student_sent", text: "Do you smoke?" });
+    expect(sessionReducer(state, { type: "student_sent", text: "Again?" })).toBe(state);
+  });
+
+  it("drops turn_debug in student mode", () => {
+    const state = run(opened(false), [
+      { type: "student_sent", text: "Do you smoke?" },
+      ...events(FIXTURE_TEXT_STUDENT_TURN),
+      { type: "turn_closed" },
+    ]);
+    expect(state.debugEvents).toEqual([]);
+    expect(JSON.stringify(state)).not.toContain("F-smoking");
+    expect(state.transcript.at(-1)).toMatchObject({ role: "patient", text: "Now and then.", final: true });
+  });
+
+  it("keeps turn_debug in tutor mode", () => {
+    const state = run(opened(true), [
+      { type: "student_sent", text: "Do you smoke?" },
+      ...events(FIXTURE_TEXT_STUDENT_TURN),
+      { type: "turn_closed" },
+    ]);
+    expect(state.session?.debug).toBe(true);
+    expect(state.debugEvents).toHaveLength(1);
+    expect(state.emotion).toEqual({ label: "anxious", intensity: 0.35 });
+  });
+
+  it("tutor debug is fixed at Start: toggling later changes nothing for the running session", () => {
+    let state = sessionReducer(opened(false), { type: "debug_toggled", debug: true });
+    state = run(state, [{ type: "student_sent", text: "Do you smoke?" }, ...events(FIXTURE_TEXT_STUDENT_TURN)]);
+    expect(state.debugEvents).toEqual([]);
+  });
+
+  it("patient_done without deltas creates a final line", () => {
+    const state = run(opened(), [
+      { type: "student_sent", text: "Do you smoke?" },
+      { type: "turn_event", event: { type: "patient_done", turn: 1, text: "Now and then.", emotion: "calm" } },
+    ]);
+    expect(state.transcript.at(-1)).toEqual({ id: "p-2", role: "patient", text: "Now and then.", final: true });
+  });
+
+  it("turn_closed with an open partial line finalises it and listens", () => {
+    const state = run(opened(), [
+      { type: "student_sent", text: "Do you smoke?" },
+      { type: "turn_event", event: { type: "patient_delta", text: "Now " } },
+      { type: "turn_closed" },
+    ]);
+    expect(state.transcript.at(-1)).toMatchObject({ text: "Now ", final: true });
+    expect(state).toMatchObject({ activity: "listening", turnOpen: false });
+  });
+
+  it("an error event finalises the partial line and shows a notice", () => {
+    const state = run(opened(), [
+      { type: "student_sent", text: "Do you smoke?" },
+      { type: "turn_event", event: { type: "patient_delta", text: "Now " } },
+      { type: "turn_event", event: { type: "error", message: "engine hiccup" } },
+    ]);
+    expect(state.transcript.at(-1)).toMatchObject({ text: "Now ", final: true });
+    expect(state.activity).toBe("listening");
+    expect(state.notice).toBeTruthy();
+    expect(state.phase).toBe("active");
+  });
+
+  it("a recoverable state(error) is a notice, a non-recoverable one an error", () => {
+    const base = sessionReducer(opened(), { type: "student_sent", text: "Hi" });
+    const soft = sessionReducer(base, {
+      type: "turn_event",
+      event: { type: "state", event: { type: "error", message: "slow", recoverable: true } },
+    });
+    expect(soft.phase).toBe("active");
+    expect(soft.notice).toBeTruthy();
+    const hard = sessionReducer(base, {
+      type: "turn_event",
+      event: { type: "state", event: { type: "error", message: "engine down", recoverable: false } },
+    });
+    expect(hard.phase).toBe("error");
+    expect(hard.error).toEqual({ message: "engine down", offerTextMode: false });
+  });
+
+  it("the next student_sent clears the notice", () => {
+    let state = run(opened(), [
+      { type: "student_sent", text: "Hi" },
+      { type: "turn_event", event: { type: "error", message: "x" } },
+      { type: "turn_closed" },
+    ]);
+    expect(state.notice).toBeTruthy();
+    state = sessionReducer(state, { type: "student_sent", text: "Hello?" });
+    expect(state.notice).toBeNull();
+  });
+
+  it("line ids are unique and identical across two reducer runs (StrictMode)", () => {
+    const actions: Action[] = [
+      { type: "student_sent", text: "Do you smoke?" },
+      ...events(FIXTURE_TEXT_STUDENT_TURN),
+      { type: "turn_closed" },
+      { type: "student_sent", text: "How many?" },
+      ...events(FIXTURE_TEXT_STUDENT_TURN),
+      { type: "turn_closed" },
+    ];
+    const a = run(opened(), actions);
+    const b = run(opened(), actions);
+    const ids = a.transcript.map((l) => l.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(b.transcript.map((l) => l.id)).toEqual(ids);
+  });
+
+  it("state(session_ended) ends the session from any live phase and keeps no snapshot", () => {
+    const ended = FIXTURE_VOICE_TURN.at(-1)!;
+    const withSnapshot = { ...ended, snapshot: { secret: "F-smoking" } } as unknown as typeof ended;
+    const state = run(opened(), [
+      { type: "student_sent", text: "Bye" },
+      { type: "turn_event", event: { type: "patient_delta", text: "Bye" } },
+      { type: "turn_event", event: { type: "state", event: withSnapshot } },
+    ]);
+    expect(state).toMatchObject({ phase: "ended", endReason: "user", turnOpen: false });
+    expect(state.transcript.at(-1)).toMatchObject({ text: "Bye", final: true });
+    expect(JSON.stringify(state)).not.toContain("F-smoking");
+  });
+
+  it("failed with code session_ended → ended (end screen, not the error view)", () => {
+    const state = run(opened(), [
+      { type: "student_sent", text: "Hi" },
+      { type: "failed", message: "session_ended", code: "session_ended" },
+    ]);
+    expect(state.phase).toBe("ended");
+    expect(state.error).toBeNull();
+  });
+
+  it("failed with code turn_in_flight → notice, listening, the unheard student line removed", () => {
+    const state = run(opened(), [
+      { type: "student_sent", text: "Hi" },
+      { type: "failed", message: "turn_in_flight", code: "turn_in_flight" },
+    ]);
+    expect(state.phase).toBe("active");
+    expect(state.notice).toMatch(/wait/i);
+    expect(state.transcript.map((l) => l.role)).toEqual(["patient"]);
+    expect(canSend(state)).toBe(true);
+  });
+
+  it("other failures in text mode → error without the text-mode offer", () => {
+    const state = run(picking(), [
+      { type: "start_requested", caseId: "angina-stable-001", personaId: "P-downplayer" },
+      { type: "failed", message: "Server not reachable (502)" },
+    ]);
+    expect(state.phase).toBe("error");
+    expect(state.error).toEqual({ message: "Server not reachable (502)", offerTextMode: false });
+    expect(state.session?.caseId).toBe("angina-stable-001");
+  });
+
+  it("Retry from a session error starts the same case again", () => {
+    const failed = run(picking(), [
+      { type: "start_requested", caseId: "angina-stable-001", personaId: "P-worrier" },
+      { type: "failed", message: "boom" },
+    ]);
+    const state = sessionReducer(failed, { type: "start_requested", caseId: "angina-stable-001", personaId: "P-worrier" });
+    expect(state).toMatchObject({ phase: "connecting", error: null, transcript: [] });
+    expect(state.session?.personaName).toBe("Linda Hoffmann");
+  });
+
+  it("End: ending → ended; events after that are ignored", () => {
+    let state = sessionReducer(opened(), { type: "end_requested" });
+    expect(state.phase).toBe("ending");
+    expect(canSend(state)).toBe(false);
+    state = sessionReducer(state, { type: "end_done" });
+    expect(state).toMatchObject({ phase: "ended", endReason: "user" });
+    const after = run(state, [...events(FIXTURE_TEXT_STUDENT_TURN), { type: "turn_closed" }, { type: "failed", message: "x" }]);
+    expect(after).toBe(state);
+  });
+
+  it("End during a streaming turn finalises the partial line", () => {
+    const state = run(opened(), [
+      { type: "student_sent", text: "Do you smoke?" },
+      { type: "turn_event", event: { type: "patient_delta", text: "Now " } },
+      { type: "end_requested" },
+    ]);
+    expect(state.transcript.at(-1)).toMatchObject({ text: "Now ", final: true });
+    expect(state.turnOpen).toBe(false);
+  });
+
+  it("New session → picker with the cases kept and the encounter cleared", () => {
+    const ended = run(opened(true), [{ type: "end_requested" }, { type: "end_done" }]);
+    const state = sessionReducer(ended, { type: "new_session" });
+    expect(state).toMatchObject({
+      phase: "picking",
+      cases: FIXTURE_CASES,
+      session: null,
+      transcript: [],
+      emotion: null,
+      debugEvents: [],
+      endReason: null,
+      turnOpen: false,
+      debugPref: true,
+    });
+  });
+});
+
+describe("revealedSoFar", () => {
+  const debugEvent = FIXTURE_TEXT_STUDENT_TURN.flatMap((e) =>
+    e.type === "state" && e.event.type === "turn_debug" ? [e.event] : [],
+  )[0]!;
+
+  it("lists each heard fact with its stage and wording", () => {
+    expect(revealedSoFar([debugEvent])).toEqual([
+      { id: "F-smoking", kind: "fact", stage: "vague", wording: "Now and then.", turn: 1 },
+    ]);
+  });
+
+  it("keeps one entry per fact, updated to the latest stage, in order of first reveal", () => {
+    const later: TurnDebugEvent = {
+      ...debugEvent,
+      debug: {
+        ...debugEvent.debug,
+        turn: 2,
+        released: [
+          { id: "F-pain", toStage: "full", say: "It squeezes.", because: "x" },
+          { id: "F-smoking", toStage: "full", say: "Twenty a day.", because: "x" },
+        ],
+        iceReleased: [{ id: "I-worry", type: "concern", text: "My dad had a heart attack.", because: "x" }],
+      },
+      commit: {
+        revealed: [
+          { id: "F-pain", stage: "full" },
+          { id: "F-smoking", stage: "full" },
+        ],
+        iceRevealed: ["I-worry"],
+        unheard: [],
+      },
+    };
+    expect(revealedSoFar([debugEvent, later])).toEqual([
+      { id: "F-smoking", kind: "fact", stage: "full", wording: "Twenty a day.", turn: 2 },
+      { id: "F-pain", kind: "fact", stage: "full", wording: "It squeezes.", turn: 2 },
+      { id: "I-worry", kind: "ice", stage: "concern", wording: "My dad had a heart attack.", turn: 2 },
+    ]);
+  });
+
+  it("ignores releases that were not heard", () => {
+    const unheard: TurnDebugEvent = {
+      ...debugEvent,
+      commit: { revealed: [], iceRevealed: [], unheard: ["F-smoking"] },
+    };
+    expect(revealedSoFar([unheard])).toEqual([]);
   });
 });

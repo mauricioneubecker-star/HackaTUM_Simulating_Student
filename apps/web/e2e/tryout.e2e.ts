@@ -1,13 +1,23 @@
 /**
- * UI loop try-out (docs/build/T-CM5-frontend.md §7.1), checkpoint S1.3: picker (student and tutor
- * view) and the dev-only look previews (encounter, encounter with a pain point, end screen).
+ * UI loop try-out (docs/build/T-CM5-frontend.md §7.1): picker (student and tutor view), the text
+ * interview scenario (S1.4: Start → "Hello, what brings you in?" → "Do you smoke?" → a typed
+ * follow-up → End → end screen, with tutor view off and on) and the dev-only look previews.
  * Screenshots: logs/ui-loop/<UI_LOOP_CHECKPOINT>/cycle-<UI_LOOP_CYCLE>/<project>-<screen>.png.
  * Every test fails on browser console errors, page errors, failed requests and HTTP status ≥ 400.
- * TRYOUT_MOCK_API=1 answers /api/health and /api/cases in the browser (no server needed).
+ * TRYOUT_MOCK_API=1 answers the whole API in the browser (no server needed): health, cases, and a
+ * scripted text session whose SSE bodies are built from literal events in the fixtures' order.
+ * Without it the spec runs against the real server (ENGINE=fake) and only checks reply shapes.
  */
 import { fileURLToPath } from "node:url";
-import { expect, test as base, type Locator, type Page } from "@playwright/test";
-import type { CaseSummary, HealthResponse } from "@vip/shared";
+import { expect, test as base, type APIRequestContext, type Locator, type Page } from "@playwright/test";
+import type {
+  CaseSummary,
+  CreateSessionRequest,
+  HealthResponse,
+  QuestionTopic,
+  TextTurnEvent,
+  TextTurnRequest,
+} from "@vip/shared";
 
 const CHECKPOINT = process.env.UI_LOOP_CHECKPOINT ?? "S1.3";
 const CYCLE = process.env.UI_LOOP_CYCLE ?? "1";
@@ -47,6 +57,47 @@ const CASES: CaseSummary[] = [
     ],
   },
 ];
+
+/** The student's lines of the text scenario (brief §7.1). */
+const QUESTIONS = ["Hello, what brings you in?", "Do you smoke?", "How many cigarettes a day?"] as const;
+
+/** One scripted patient reply of the mocked session: wording, emotion and what the tutor sees. */
+interface MockReply {
+  deltas: string[];
+  emotion: "calm" | "anxious" | "guarded";
+  intensity: number;
+  /** Fact released and heard this turn (tutor data only). */
+  fact?: { id: `F-${string}`; stage: "vague" | "full"; topic: QuestionTopic };
+}
+
+const MOCK_OPENER: MockReply = {
+  deltas: ["Morning. ", "Honestly, it's probably nothing. ", "My wife made me come."],
+  emotion: "calm",
+  intensity: 0.2,
+};
+
+/** Mocked replies keyed by the student's text; anything else gets the closed-world negative. */
+const MOCK_REPLIES: Record<string, MockReply> = {
+  [QUESTIONS[0]]: {
+    deltas: ["My chest ", "gets a bit tight ", "when I climb the stairs."],
+    emotion: "guarded",
+    intensity: 0.3,
+    fact: { id: "F-chest-tightness", stage: "vague", topic: "chief_complaint" },
+  },
+  [QUESTIONS[1]]: {
+    deltas: ["Now ", "and then."],
+    emotion: "anxious",
+    intensity: 0.35,
+    fact: { id: "F-smoking", stage: "vague", topic: "smoking" },
+  },
+  [QUESTIONS[2]]: {
+    deltas: ["Twenty a day, ", "for thirty years."],
+    emotion: "guarded",
+    intensity: 0.4,
+    fact: { id: "F-smoking", stage: "full", topic: "smoking" },
+  },
+};
+const MOCK_NEGATIVE: MockReply = { deltas: ["Not that I've noticed."], emotion: "calm", intensity: 0.2 };
 
 /**
  * Collect everything that must fail a try-out run.
@@ -91,6 +142,103 @@ const test = base.extend<{ problems: string[] }>({
 async function mockApi(page: Page, health: HealthResponse): Promise<void> {
   await page.route("**/api/health", (route) => route.fulfill({ json: health }));
   await page.route("**/api/cases", (route) => route.fulfill({ json: CASES }));
+}
+
+/**
+ * Encode events as a text/event-stream body, one `data:` line per event.
+ * @param events The events.
+ * @returns The body text.
+ */
+function sseBody(events: TextTurnEvent[]): string {
+  return events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join("");
+}
+
+/**
+ * Events of one mocked turn in the fixtures' order: [session_started,] patient_emotion, deltas,
+ * patient_done, [turn_debug only when the session was created with debug].
+ * @param turn Turn number (0 = opener).
+ * @param reply The scripted reply.
+ * @param session Case, persona and debug flag of the session.
+ * @returns The events.
+ */
+function mockTurnEvents(turn: number, reply: MockReply, session: CreateSessionRequest): TextTurnEvent[] {
+  const persona = CASES.find((c) => c.caseId === session.caseId)?.personas.find((p) => p.personaId === session.personaId);
+  const doorNote = CASES.find((c) => c.caseId === session.caseId)?.doorNote ?? "";
+  const text = reply.deltas.join("");
+  const events: TextTurnEvent[] = [];
+  if (turn === 0) {
+    events.push({
+      type: "state",
+      event: {
+        type: "session_started",
+        sessionId: "mock-session",
+        caseId: session.caseId,
+        personaId: session.personaId,
+        personaName: persona?.name ?? "Patient",
+        doorNote,
+      },
+    });
+  }
+  events.push({ type: "state", event: { type: "patient_emotion", turn, emotion: reply.emotion, intensity: reply.intensity, at: Date.now() } });
+  for (const delta of reply.deltas) events.push({ type: "patient_delta", text: delta });
+  events.push({ type: "patient_done", turn, text, emotion: reply.emotion });
+  if (session.debug && turn > 0) {
+    const fact = reply.fact;
+    const affect = { anxiety: 0.3, irritation: 0.1, sadness: 0.1, pain: 0.2, embarrassment: 0, label: reply.emotion, intensity: reply.intensity };
+    events.push({
+      type: "state",
+      event: {
+        type: "turn_debug",
+        debug: {
+          turn,
+          topics: fact ? [fact.topic] : [],
+          acts: ["closed_question"],
+          released: fact ? [{ id: fact.id, toStage: fact.stage, say: text, because: `addressed:${fact.topic}` }] : [],
+          iceReleased: [],
+          deflections: [],
+        },
+        commit: { revealed: fact ? [{ id: fact.id, stage: fact.stage }] : [], iceRevealed: [], unheard: [] },
+        rapport: 0.4,
+        affect,
+        latency: { analyzeMs: 2, planMs: 1, firstAudioMs: 40 },
+        snapshot: {
+          sessionId: "mock-session",
+          caseId: session.caseId,
+          personaId: session.personaId,
+          turn,
+          rapport: 0.4,
+          affect,
+          ended: false,
+          facts: fact ? { [fact.id]: { stage: fact.stage, spokenAtTurn: turn } } : {},
+          ice: {},
+        },
+      },
+    });
+  }
+  return events;
+}
+
+/**
+ * Answer the text-session calls in the browser: POST /api/sessions, …/turns (SSE) and …/end.
+ * @param page The page.
+ * @returns Promise resolved once the routes are installed.
+ */
+async function mockSession(page: Page): Promise<void> {
+  let session: CreateSessionRequest | null = null;
+  let turn = 0;
+  await page.route("**/api/sessions", (route) => {
+    session = route.request().postDataJSON() as CreateSessionRequest;
+    turn = 0;
+    return route.fulfill({ status: 201, json: { mode: "text", sessionId: "mock-session" } });
+  });
+  await page.route("**/api/sessions/*/turns", (route) => {
+    const req = route.request().postDataJSON() as TextTurnRequest;
+    if (!session) return route.fulfill({ status: 404, json: { error: "session_not_found" } });
+    const reply = req.kind === "open" ? MOCK_OPENER : (MOCK_REPLIES[req.text] ?? MOCK_NEGATIVE);
+    const body = sseBody(mockTurnEvents(req.kind === "open" ? 0 : ++turn, reply, session));
+    return route.fulfill({ status: 200, headers: { "content-type": "text/event-stream" }, body });
+  });
+  await page.route("**/api/sessions/*/end", (route) => route.fulfill({ json: {} }));
 }
 
 /**
@@ -220,3 +368,179 @@ test.describe("look previews (dev only)", () => {
     await shoot(page, "end");
   });
 });
+
+test.describe("text interview (S1.4)", () => {
+  /**
+   * Prepare the page: mocked API or a check that the real server runs the fake engine.
+   * @param page The page.
+   * @param request API request context (real server only).
+   * @param tutor Whether the tutor view is wanted.
+   * @returns Promise resolved once ready (the test is skipped if tutor view is unavailable).
+   */
+  async function prepare(
+    page: Page,
+    request: APIRequestContext,
+    tutor: boolean,
+  ): Promise<void> {
+    if (MOCK_API) {
+      await mockApi(page, { ok: true, engine: "fake", voice: false, debugAllowed: tutor });
+      await mockSession(page);
+      return;
+    }
+    const health = (await (await request.get("/api/health")).json()) as HealthResponse;
+    expect(health.engine, "the try-out runs against the fake engine only").toBe("fake");
+    if (tutor) test.skip(health.debugAllowed !== true, "server has ALLOW_DEBUG off");
+  }
+
+  /**
+   * Type a question, send it and wait until the patient's answer is final and the turn closed.
+   * @param page The page.
+   * @param text The question.
+   * @param patientLines Number of final patient lines expected afterwards.
+   * @returns Promise resolved once the turn is done.
+   */
+  async function ask(page: Page, text: string, patientLines: number): Promise<void> {
+    const input = page.getByRole("textbox", { name: "Message to the patient" });
+    const send = page.getByRole("button", { name: "Send" });
+    await input.fill(text);
+    await expect(send).toBeEnabled();
+    await send.click();
+    await expect(page.locator(".bubble--student").last()).toHaveText(new RegExp(escapeRegExp(text)));
+    await expect(page.locator('.bubble--patient[data-final="true"]')).toHaveCount(patientLines);
+    // The turn is closed once a typed message could be sent again.
+    await input.fill("…");
+    await expect(send).toBeEnabled();
+    await input.fill("");
+  }
+
+  /**
+   * Checks of every encounter screenshot: layout and no horizontal overflow.
+   * @param page The page.
+   * @returns Promise resolved after the checks.
+   */
+  async function checkEncounterLayout(page: Page): Promise<void> {
+    await expect(page.locator(".patient-frame svg.face")).toBeVisible();
+    await expect(page.getByRole("button", { name: "End Session" })).toBeInViewport();
+    await expect(page.getByRole("textbox", { name: "Message to the patient" })).toBeInViewport();
+    await expect(page.locator(".bubble--current")).toBeInViewport();
+    await expect(page.locator(".door-note")).toBeVisible();
+    await expectInside(page.locator(".encounter__composer"), page.locator(".encounter__interview"));
+    await expectNoHorizontalOverflow(page, [".panel", ".transcript", ".encounter__transcript", ".tutor-block"]);
+  }
+
+  /**
+   * Student mode must not show tutor data anywhere on the page.
+   * @param page The page.
+   * @returns Promise resolved after the checks.
+   */
+  async function expectNoTutorData(page: Page): Promise<void> {
+    await expect(page.locator("pre")).toHaveCount(0);
+    await expect(page.getByText("Revealed so far")).toHaveCount(0);
+    const text = (await page.locator("body").textContent()) ?? "";
+    expect(text, "no fact ids").not.toMatch(/\bF-[A-Za-z]/);
+    expect(text, "no release reasons").not.toContain("because");
+    for (const c of CASES) {
+      expect(text, "case id names the diagnosis").not.toContain(c.caseId);
+      for (const p of c.personas) expect(text, "persona style is tutor-only").not.toContain(p.style);
+    }
+  }
+
+  /**
+   * Picker → Start; logs the time until the first patient text appears.
+   * @param page The page.
+   * @param tutor Switch the tutor view on first.
+   * @returns Promise resolved once the opener is final.
+   */
+  async function startInterview(page: Page, tutor: boolean): Promise<void> {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Choose a patient" })).toBeVisible();
+    if (tutor) await page.getByRole("checkbox", { name: /tutor view/i }).check({ force: true });
+    await page.getByRole("radio", { name: /Frank Miller/ }).check({ force: true });
+    const t0 = Date.now();
+    await page.getByRole("button", { name: /start interview/i }).click();
+    await expect(page.locator(".bubble--patient").first()).toBeVisible();
+    const ms = Date.now() - t0;
+    const label = `${test.info().project.name} ${tutor ? "tutor" : "student"}`;
+    console.log(`[tryout] ${label}: Start → first patient text ${ms} ms`);
+    test.info().annotations.push({ type: "start-to-first-patient-text-ms", description: String(ms) });
+    await expect(page.locator('.bubble--patient[data-final="true"]')).toHaveCount(1);
+    await expect(page.getByRole("heading", { name: "Patient Interview" })).toBeVisible();
+  }
+
+  /**
+   * End the interview, check the end screen and go back to the picker.
+   * @param page The page.
+   * @param prefix Screenshot name prefix.
+   * @returns Promise resolved on the picker.
+   */
+  async function endInterview(page: Page, prefix: string): Promise<void> {
+    await page.getByRole("button", { name: "End Session" }).click();
+    await expect(page.getByRole("heading", { name: "Session ended" })).toBeVisible();
+    const transcript = page.getByRole("list", { name: "Conversation" });
+    for (const q of QUESTIONS) await expect(transcript).toContainText(q);
+    await expect(page.getByRole("button", { name: /new session/i })).toBeInViewport();
+    await expectNoHorizontalOverflow(page, [".panel", ".transcript"]);
+    await shoot(page, `${prefix}-4-end`);
+    await page.getByRole("button", { name: /new session/i }).click();
+    await expect(page.getByRole("heading", { name: "Choose a patient" })).toBeVisible();
+  }
+
+  test("student view", async ({ page, request }) => {
+    await prepare(page, request, false);
+    await startInterview(page, false);
+    if (MOCK_API) await expect(page.locator(".bubble--patient").first()).toHaveText(/My wife made me come\./);
+    await checkEncounterLayout(page);
+    await expectNoTutorData(page);
+    await shoot(page, "text-student-1-opener");
+
+    await ask(page, QUESTIONS[0], 2);
+    await ask(page, QUESTIONS[1], 3);
+    if (MOCK_API) await expect(page.locator(".bubble--patient").last()).toHaveText(/Now and then\./);
+    await checkEncounterLayout(page);
+    await expectNoTutorData(page);
+    await shoot(page, "text-student-2-smoke");
+
+    await ask(page, QUESTIONS[2], 4);
+    await checkEncounterLayout(page);
+    await expectNoTutorData(page);
+    await shoot(page, "text-student-3-followup");
+
+    await endInterview(page, "text-student");
+  });
+
+  test("tutor view", async ({ page, request }) => {
+    await prepare(page, request, true);
+    await startInterview(page, true);
+    await expect(page.getByRole("region", { name: /revealed so far/i })).toBeVisible();
+    await ask(page, QUESTIONS[0], 2);
+    await ask(page, QUESTIONS[1], 3);
+    await ask(page, QUESTIONS[2], 4);
+    const revealed = page.getByRole("region", { name: /revealed so far/i });
+    await expect(revealed.locator(".revealed__item").first()).toBeVisible();
+    if (MOCK_API) {
+      await expect(revealed.locator(".revealed__item")).toHaveCount(2);
+      await expect(revealed).toContainText("Twenty a day, for thirty years.");
+    }
+    await checkEncounterLayout(page);
+    await shoot(page, "text-tutor-3-revealed");
+
+    await page.getByText(/raw turn data/i).click();
+    const pre = page.locator("pre").first();
+    await expect(pre).toBeVisible();
+    await expect(pre).toContainText('"turn_debug"');
+    await expect(page.locator(".tutor-block")).toContainText(/F-[a-z]/);
+    await expectNoHorizontalOverflow(page, [".panel", ".tutor-block", ".debug-panel__json"]);
+    await shoot(page, "text-tutor-3b-raw-json");
+
+    await endInterview(page, "text-tutor");
+  });
+});
+
+/**
+ * Escape text for use in a RegExp.
+ * @param text Literal text.
+ * @returns The escaped pattern.
+ */
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}

@@ -1,14 +1,31 @@
 /**
- * Session state machine (brief §5), one pure reducer. Picker part: idle → loadingCases → picking,
- * a failed load → error (Retry → loadingCases), and the tutor/debug toggle. The encounter phases
- * (connecting, active, ending, ended) are added with text mode.
+ * Session state machine (brief §5), one pure reducer:
+ * idle → loadingCases → picking → connecting → active{listening|thinking|streaming} → ending → ended,
+ * with error (Retry / Back) from loading and from the encounter.
+ * Student mode never holds tutor data: `turn_debug` events are dropped unless the session runs with
+ * debug, and `session_ended.snapshot` / the end response are never stored.
  */
-import type { CaseSummary, HealthResponse } from "@vip/shared";
+import type {
+  CaseSummary,
+  EmotionLabel,
+  HealthResponse,
+  PersonaId,
+  Setting,
+  TextTurnEvent,
+  VipStateEvent,
+} from "@vip/shared";
 
-export type Phase = "idle" | "loadingCases" | "picking" | "error";
+export type Phase = "idle" | "loadingCases" | "picking" | "connecting" | "active" | "ending" | "ended" | "error";
+
+/** What the patient side is doing in an active encounter (voice adds "speaking" later). */
+export type Activity = "listening" | "thinking" | "streaming";
+
+export type TurnDebugEvent = Extract<VipStateEvent, { type: "turn_debug" }>;
+export type EndReason = Extract<VipStateEvent, { type: "session_ended" }>["reason"];
 
 /** One line of the conversation as shown in the transcript. */
 export interface TranscriptLine {
+  /** `s-<index>` / `p-<index>`: derived from the transcript length, so a reducer run twice gives the same id. */
   id: string;
   role: "student" | "patient";
   text: string;
@@ -18,20 +35,83 @@ export interface TranscriptLine {
   at?: number;
 }
 
+/** The running encounter. `caseId` names the diagnosis: kept for the API, never rendered in student mode. */
+export interface SessionInfo {
+  /** Null until POST /api/sessions answered. */
+  sessionId: string | null;
+  caseId: string;
+  personaId: PersonaId;
+  personaName: string;
+  doorNote: string;
+  setting?: Setting;
+  /** Tutor view for this session, fixed at Start (toggle on and allowed by the server). */
+  debug: boolean;
+}
+
 export interface State {
   phase: Phase;
+  activity: Activity;
+  /** A turn request (open or student) is in flight until turn_closed, failed, End or session end. */
+  turnOpen: boolean;
   cases: CaseSummary[];
   health: HealthResponse | null;
   /** The remembered toggle; effective only if the server allows debug (see effectiveDebug). */
   debugPref: boolean;
-  error: { message: string } | null;
+  session: SessionInfo | null;
+  transcript: TranscriptLine[];
+  /** Latest `patient_emotion`: the only input of PatientView. */
+  emotion: { label: EmotionLabel; intensity: number } | null;
+  /** Raw `turn_debug` events; filled only when `session.debug`. */
+  debugEvents: TurnDebugEvent[];
+  endReason: EndReason | null;
+  /** Short hint that does not stop the encounter (e.g. "Please wait for the patient."). */
+  notice: string | null;
+  /** `offerTextMode` is false in text mode; voice mode sets it (S1.7). */
+  error: { message: string; offerTextMode: boolean } | null;
 }
 
 export type Action =
   | { type: "cases_requested" }
   | { type: "cases_loaded"; cases: CaseSummary[]; health: HealthResponse | null }
   | { type: "cases_failed"; message: string }
-  | { type: "debug_toggled"; debug: boolean };
+  | { type: "debug_toggled"; debug: boolean }
+  | { type: "start_requested"; caseId: string; personaId: PersonaId }
+  | { type: "session_created"; sessionId: string }
+  | { type: "student_sent"; text: string; at?: number }
+  | { type: "turn_event"; event: TextTurnEvent; at?: number }
+  | { type: "turn_closed" }
+  | { type: "failed"; message: string; code?: string }
+  | { type: "end_requested" }
+  | { type: "end_done" }
+  | { type: "new_session" };
+
+/** One revealed item of the tutor list "Revealed so far". */
+export interface RevealedItem {
+  id: string;
+  kind: "fact" | "ice";
+  /** Fact stage ("vague", "full", …) or ICE type ("idea", "concern", "expectation"). */
+  stage: string;
+  /** The wording the patient was given for it. */
+  wording: string;
+  /** Turn in which the current stage was heard. */
+  turn: number;
+}
+
+const NOTICE_WAIT = "Please wait for the patient, then ask again.";
+const NOTICE_TURN_ERROR = "The patient could not answer that. Please try again.";
+
+/** Fields of an encounter, cleared at Start and on New session. */
+const NO_ENCOUNTER = {
+  activity: "listening",
+  turnOpen: false,
+  session: null,
+  transcript: [],
+  emotion: null,
+  debugEvents: [],
+  endReason: null,
+  notice: null,
+  error: null,
+} as const satisfies Partial<State>;
 
 /**
  * Initial state.
@@ -39,7 +119,7 @@ export type Action =
  * @returns State in phase idle.
  */
 export function createInitialState(debugPref: boolean): State {
-  return { phase: "idle", cases: [], health: null, debugPref, error: null };
+  return { ...NO_ENCOUNTER, phase: "idle", cases: [], health: null, debugPref, transcript: [], debugEvents: [] };
 }
 
 /**
@@ -61,6 +141,131 @@ export function effectiveDebug(state: State): boolean {
 }
 
 /**
+ * Whether the student may send a message now (text mode).
+ * @param state Current state.
+ * @returns True when the encounter is active and no turn is in flight.
+ */
+export function canSend(state: State): boolean {
+  return state.phase === "active" && !state.turnOpen;
+}
+
+/**
+ * Mark a still-streaming last patient line as final (its partial text stays).
+ * @param transcript The transcript.
+ * @returns The same array if nothing was open, else a copy with the line finalised.
+ */
+function finaliseOpenLine(transcript: TranscriptLine[]): TranscriptLine[] {
+  const last = transcript.at(-1);
+  if (!last || last.role !== "patient" || last.final) return transcript;
+  return [...transcript.slice(0, -1), { ...last, final: true }];
+}
+
+/**
+ * Append a line with an id derived from the transcript length.
+ * @param transcript The transcript.
+ * @param role Speaker.
+ * @param text Text.
+ * @param final Whether the line is complete.
+ * @param at Start time (epoch ms), if known.
+ * @returns The new transcript.
+ */
+function appendLine(
+  transcript: TranscriptLine[],
+  role: TranscriptLine["role"],
+  text: string,
+  final: boolean,
+  at: number | undefined,
+): TranscriptLine[] {
+  const line: TranscriptLine = { id: `${role === "student" ? "s" : "p"}-${transcript.length}`, role, text, final };
+  if (at !== undefined) line.at = at;
+  return [...transcript, line];
+}
+
+/**
+ * Apply one `state` event of a text turn.
+ * @param state Current state (phase active).
+ * @param event The state event.
+ * @returns The next state.
+ */
+function applyStateEvent(state: State, event: VipStateEvent): State {
+  switch (event.type) {
+    case "session_started":
+      return state.session
+        ? { ...state, session: { ...state.session, personaName: event.personaName, doorNote: event.doorNote } }
+        : state;
+    case "patient_emotion":
+      return { ...state, emotion: { label: event.emotion, intensity: event.intensity } };
+    case "turn_debug":
+      return state.session?.debug ? { ...state, debugEvents: [...state.debugEvents, event] } : state;
+    case "session_ended":
+      return {
+        ...state,
+        phase: "ended",
+        endReason: event.reason,
+        turnOpen: false,
+        activity: "listening",
+        transcript: finaliseOpenLine(state.transcript),
+      };
+    case "error":
+      if (!event.recoverable) {
+        return {
+          ...state,
+          phase: "error",
+          turnOpen: false,
+          transcript: finaliseOpenLine(state.transcript),
+          error: { message: event.message, offerTextMode: false },
+        };
+      }
+      return { ...state, activity: "listening", notice: NOTICE_TURN_ERROR, transcript: finaliseOpenLine(state.transcript) };
+    default:
+      return state;
+  }
+}
+
+/**
+ * Apply one event of a text turn.
+ * @param state Current state (phase active).
+ * @param event The event.
+ * @param at Arrival time (epoch ms), if known.
+ * @returns The next state.
+ */
+function applyTurnEvent(state: State, event: TextTurnEvent, at: number | undefined): State {
+  switch (event.type) {
+    case "patient_delta": {
+      const last = state.transcript.at(-1);
+      const transcript =
+        last && last.role === "patient" && !last.final
+          ? [...state.transcript.slice(0, -1), { ...last, text: last.text + event.text }]
+          : appendLine(state.transcript, "patient", event.text, false, at);
+      return { ...state, activity: "streaming", transcript };
+    }
+    case "patient_done": {
+      const last = state.transcript.at(-1);
+      const transcript =
+        last && last.role === "patient" && !last.final
+          ? [...state.transcript.slice(0, -1), { ...last, text: event.text, final: true }]
+          : appendLine(state.transcript, "patient", event.text, true, at);
+      return { ...state, activity: "listening", transcript };
+    }
+    case "state":
+      return applyStateEvent(state, event.event);
+    case "error":
+      return { ...state, activity: "listening", notice: NOTICE_TURN_ERROR, transcript: finaliseOpenLine(state.transcript) };
+    default:
+      return state;
+  }
+}
+
+/**
+ * Whether the phase belongs to a running encounter that still receives turn results.
+ * @param phase Current phase.
+ * @returns True for connecting and active.
+ */
+function isLive(phase: Phase): boolean {
+  return phase === "connecting" || phase === "active";
+}
+
+/**
  * Apply one action. Pure; actions that do not fit the current phase return the same state.
  * @param state Current state.
  * @param action The action.
@@ -69,16 +274,123 @@ export function effectiveDebug(state: State): boolean {
 export function sessionReducer(state: State, action: Action): State {
   switch (action.type) {
     case "cases_requested":
-      return { ...state, phase: "loadingCases", error: null };
+      return { ...state, ...NO_ENCOUNTER, phase: "loadingCases" };
     case "cases_loaded":
       if (state.phase !== "loadingCases") return state;
       return { ...state, phase: "picking", cases: action.cases, health: action.health, error: null };
     case "cases_failed":
       if (state.phase !== "loadingCases") return state;
-      return { ...state, phase: "error", error: { message: action.message } };
+      return { ...state, phase: "error", error: { message: action.message, offerTextMode: false } };
     case "debug_toggled":
       return { ...state, debugPref: action.debug };
+    case "start_requested": {
+      if (state.phase !== "picking" && state.phase !== "error") return state;
+      const summary = state.cases.find((c) => c.caseId === action.caseId);
+      const persona = summary?.personas.find((p) => p.personaId === action.personaId);
+      if (!summary || !persona) return state;
+      return {
+        ...state,
+        ...NO_ENCOUNTER,
+        phase: "connecting",
+        activity: "thinking",
+        session: {
+          sessionId: null,
+          caseId: summary.caseId,
+          personaId: persona.personaId,
+          personaName: persona.name,
+          doorNote: summary.doorNote,
+          setting: summary.setting,
+          debug: effectiveDebug(state),
+        },
+      };
+    }
+    case "session_created":
+      if (state.phase !== "connecting" || !state.session || state.session.sessionId !== null) return state;
+      return { ...state, turnOpen: true, session: { ...state.session, sessionId: action.sessionId } };
+    case "student_sent":
+      if (!canSend(state)) return state;
+      return {
+        ...state,
+        activity: "thinking",
+        turnOpen: true,
+        notice: null,
+        transcript: appendLine(state.transcript, "student", action.text, true, action.at),
+      };
+    case "turn_event":
+      if (!isLive(state.phase)) return state;
+      return applyTurnEvent({ ...state, phase: "active" }, action.event, action.at);
+    case "turn_closed":
+      if (!isLive(state.phase)) return state;
+      return {
+        ...state,
+        phase: "active",
+        activity: "listening",
+        turnOpen: false,
+        transcript: finaliseOpenLine(state.transcript),
+      };
+    case "failed": {
+      if (!isLive(state.phase)) return state;
+      const transcript = finaliseOpenLine(state.transcript);
+      if (action.code === "session_ended") {
+        return { ...state, phase: "ended", turnOpen: false, activity: "listening", transcript };
+      }
+      if (action.code === "turn_in_flight" && state.phase === "active") {
+        // The server never heard the last student line: drop it so the transcript stays what was said.
+        const last = transcript.at(-1);
+        return {
+          ...state,
+          turnOpen: false,
+          activity: "listening",
+          notice: NOTICE_WAIT,
+          transcript: last?.role === "student" ? transcript.slice(0, -1) : transcript,
+        };
+      }
+      return {
+        ...state,
+        phase: "error",
+        turnOpen: false,
+        transcript,
+        error: { message: action.message, offerTextMode: false },
+      };
+    }
+    case "end_requested":
+      if (!isLive(state.phase)) return state;
+      return {
+        ...state,
+        phase: "ending",
+        turnOpen: false,
+        activity: "listening",
+        transcript: finaliseOpenLine(state.transcript),
+      };
+    case "end_done":
+      if (state.phase !== "ending") return state;
+      return { ...state, phase: "ended", endReason: state.endReason ?? "user" };
+    case "new_session":
+      return { ...state, ...NO_ENCOUNTER, phase: state.cases.length > 0 ? "picking" : "idle" };
     default:
       return state;
   }
+}
+
+/**
+ * The tutor list "Revealed so far": every fact / ICE item the student has heard (commit), with the
+ * wording the patient was given (the turn's release). One entry per item, in order of first reveal,
+ * updated to its latest stage.
+ * @param events Raw `turn_debug` events of the session (empty in student mode).
+ * @returns The revealed items.
+ */
+export function revealedSoFar(events: TurnDebugEvent[]): RevealedItem[] {
+  const items = new Map<string, RevealedItem>();
+  for (const event of events) {
+    const turn = event.debug.turn;
+    for (const heard of event.commit.revealed) {
+      const release = event.debug.released.find((r) => r.id === heard.id);
+      items.set(heard.id, { id: heard.id, kind: "fact", stage: heard.stage, wording: release?.say ?? "", turn });
+    }
+    for (const id of event.commit.iceRevealed) {
+      const release = event.debug.iceReleased.find((r) => r.id === id);
+      items.set(id, { id, kind: "ice", stage: release?.type ?? "ice", wording: release?.text ?? "", turn });
+    }
+  }
+  return [...items.values()];
 }

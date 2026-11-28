@@ -1,0 +1,80 @@
+/**
+ * The running text interview: body panel (door note, body figure; tutor view adds "Revealed so far"
+ * and the raw turn data) and the interview panel (header with End Session, the patient, the
+ * conversation, the composer). The patient is drawn only by PatientView, fed only by
+ * `patient_emotion`.
+ */
+import { useMemo } from "react";
+import { canSend, revealedSoFar, type State } from "../state/session.js";
+import { BodyView } from "./BodyView.js";
+import { Composer } from "./Composer.js";
+import { DebugPanel } from "./DebugPanel.js";
+import { DoorNote } from "./DoorNote.js";
+import { InterviewHeader } from "./InterviewHeader.js";
+import { PatientView } from "./PatientView.js";
+import { RevealedList } from "./RevealedList.js";
+import { Transcript } from "./Transcript.js";
+import { EncounterLayout } from "./layout/EncounterLayout.js";
+
+export interface EncounterProps {
+  /** Session state in phase connecting, active or ending (`state.session` set). */
+  state: State;
+  /** Send the student's message; false if it was not accepted. */
+  onSend(text: string): boolean;
+  onEnd(): void;
+}
+
+/**
+ * Status line of the interview header.
+ * @param state Session state.
+ * @returns Short status text.
+ */
+function statusText(state: State): string {
+  if (state.phase === "connecting") return "Connecting …";
+  if (state.phase === "ending") return "Ending …";
+  return "In progress · History-taking";
+}
+
+/**
+ * Render the encounter screen.
+ * @param props See EncounterProps.
+ * @returns The screen, or null without a session.
+ */
+export function Encounter({ state, onSend, onEnd }: EncounterProps) {
+  const session = state.session;
+  const tutor = session?.debug === true;
+  const revealed = useMemo(() => (tutor ? revealedSoFar(state.debugEvents) : []), [tutor, state.debugEvents]);
+  if (!session) return null;
+
+  return (
+    <EncounterLayout
+      side={
+        <>
+          <h2 className="panel__title panel__title--small">Patient information</h2>
+          <DoorNote doorNote={session.doorNote} setting={session.setting} />
+          {/* No points yet: a student-safe findings event needs a contract change first. */}
+          <BodyView points={[]} />
+          {tutor && (
+            <div className="tutor-block">
+              <RevealedList items={revealed} />
+              <DebugPanel events={state.debugEvents} />
+            </div>
+          )}
+        </>
+      }
+      header={<InterviewHeader status={statusText(state)} onEnd={onEnd} endDisabled={state.phase === "ending"} />}
+      patient={<PatientView emotion={state.emotion} speaking={state.activity === "streaming"} />}
+      transcript={<Transcript lines={state.transcript} patientName={session.personaName} />}
+      composer={
+        <>
+          {state.notice && (
+            <p className="notice" role="status">
+              {state.notice}
+            </p>
+          )}
+          <Composer disabled={!canSend(state)} onSend={onSend} />
+        </>
+      }
+    />
+  );
+}

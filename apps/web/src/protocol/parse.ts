@@ -83,6 +83,24 @@ function hasFields(value: Json, fields: Record<string, "string" | "number" | "bo
 }
 
 /**
+ * Check the fields of a `turn_debug` event that the tutor view reads (revealedSoFar, DebugPanel).
+ * @param value The event object.
+ * @returns True if `debug.turn` is a number and the release / commit lists are arrays.
+ */
+function isTurnDebug(value: Json): boolean {
+  const { debug, commit } = value;
+  return (
+    isObject(debug) &&
+    isObject(commit) &&
+    typeof debug.turn === "number" &&
+    Array.isArray(debug.released) &&
+    Array.isArray(debug.iceReleased) &&
+    Array.isArray(commit.revealed) &&
+    Array.isArray(commit.iceRevealed)
+  );
+}
+
+/**
  * Validate a parsed `VipStateEvent` (voice: one `vip.state` message; text: the `event` of a `state` SSE event).
  * A `patient_emotion` with an unknown label is dropped (the face keeps its last state); its intensity is clamped to 0..1.
  * @param value Parsed JSON value.
@@ -113,7 +131,7 @@ export function toStateEvent(value: unknown, warn: WarnFn = defaultWarn): VipSta
       return { ...value, intensity } as VipStateEvent;
     }
     case "turn_debug":
-      return hasFields(value, { debug: "object" }) ? (value as VipStateEvent) : invalid();
+      return isTurnDebug(value) ? (value as VipStateEvent) : invalid();
     case "session_ended":
       return hasFields(value, { reason: "string" }) ? (value as VipStateEvent) : invalid();
     case "error":

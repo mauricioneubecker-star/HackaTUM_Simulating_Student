@@ -1,11 +1,12 @@
-/** Text input with a send button; clears after sending. */
+/** Text input with a send button; clears after a message was accepted. */
 import { useState, type FormEvent } from "react";
 import { Icon } from "./Icon.js";
 
 export interface ComposerProps {
   /** True while the patient answers (a turn is in flight). */
   disabled: boolean;
-  onSend(text: string): void;
+  /** Send the text; returns false if it was not accepted (the input then keeps it). */
+  onSend(text: string): boolean;
 }
 
 /**
@@ -25,8 +26,7 @@ export function Composer({ disabled, onSend }: ComposerProps) {
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     if (disabled || !trimmed) return;
-    onSend(trimmed);
-    setText("");
+    if (onSend(trimmed)) setText("");
   }
 
   return (
