@@ -1,0 +1,154 @@
+/**
+ * AffectModel (T-CM3 S1.2, brief §4.2 + S1.4c appraisal). Explicit, deterministic, no LLM, no randomness.
+ * All values stay in [0,1].
+ */
+import { APPRAISAL_MAX_DELTA } from "@vip/shared";
+import type {
+  AffectModel,
+  AffectSnapshot,
+  AffectState,
+  FactRelease,
+  IceRelease,
+  PersonaProfile,
+  TurnAnalysis,
+} from "@vip/shared";
+import { STYLE_PRESETS, inferStyle } from "../persona/presets.js";
+import type { PersonaStyle } from "../persona/presets.js";
+import { deriveLabel } from "./label.js";
+import type { AffectDims } from "./label.js";
+
+/** Dimension keys plus rapport. */
+type Key = keyof AffectDims | "rapport";
+const DIMS: ReadonlyArray<keyof AffectDims> = ["anxiety", "irritation", "sadness", "pain", "embarrassment"];
+
+/** Decay rate toward baseline per turn (embarrassment decays faster). */
+const DECAY = 0.25;
+const DECAY_EMBARRASSMENT = 0.5;
+
+/**
+ * Clamps to [0,1].
+ * @param x Value.
+ * @returns Clamped value (NaN becomes 0).
+ */
+function unit(x: number): number {
+  return Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0;
+}
+
+/**
+ * Clamps a delta to ±max.
+ * @param x Delta.
+ * @param max Bound.
+ * @returns Clamped delta (non-finite becomes 0).
+ */
+function bound(x: number, max: number): number {
+  return Number.isFinite(x) ? Math.min(max, Math.max(-max, x)) : 0;
+}
+
+/**
+ * Creates the affect model for one persona.
+ * @param profile Persona profile (baseline affect and rapport, style inferred from baseline and timing).
+ * @returns The AffectModel; pure functions of (prev, input).
+ */
+export function createAffectModel(profile: PersonaProfile): AffectModel {
+  const base = profile.baselineAffect;
+  const style: PersonaStyle = inferStyle(base, profile.timing.minEndpointingMs);
+  const expressiveness = STYLE_PRESETS[style].expressiveness;
+  const impatient = style === "impatient";
+  const anxious = style === "anxious";
+  const distrustful = style === "distrustful";
+
+  /**
+   * Assembles a snapshot with derived label and intensity.
+   * @param dims Dimensions.
+   * @param rapport Rapport.
+   * @returns Snapshot, all values clamped.
+   */
+  function finish(dims: AffectDims, rapport: number): AffectSnapshot {
+    const d: AffectDims = {
+      anxiety: unit(dims.anxiety),
+      irritation: unit(dims.irritation),
+      sadness: unit(dims.sadness),
+      pain: unit(dims.pain),
+      embarrassment: unit(dims.embarrassment),
+    };
+    const affect: AffectState = { ...d, ...deriveLabel(d, expressiveness) };
+    return { rapport: unit(rapport), affect };
+  }
+
+  return {
+    onStudentTurn(prev: AffectSnapshot, analysis: TurnAnalysis, ctx: { turn: number; studentInterrupted: boolean }) {
+      // 1. decay toward baseline
+      const dims = {} as Record<keyof AffectDims, number>;
+      for (const k of DIMS) {
+        const rate = k === "embarrassment" ? DECAY_EMBARRASSMENT : DECAY;
+        dims[k] = prev.affect[k] + rate * (base[k] - prev.affect[k]);
+      }
+      // 2. rule signals as deltas
+      const delta: Record<Key, number> = {
+        anxiety: 0, irritation: 0, sadness: 0, pain: 0, embarrassment: 0, rapport: 0,
+      };
+      const acts = new Set(analysis.acts);
+      if (acts.has("empathy_statement")) {
+        delta.rapport += 0.08 * (distrustful ? 0.6 : anxious ? 1.3 : 1);
+        delta.anxiety -= 0.08;
+      }
+      if (acts.has("reassurance")) {
+        delta.anxiety -= anxious ? 0.12 : 0.04;
+        delta.rapport += 0.03;
+      }
+      if (acts.has("open_question") || acts.has("greeting")) delta.rapport += 0.02;
+      if (acts.has("small_talk")) {
+        if (style === "verbose" || style === "withdrawn") delta.rapport += 0.03;
+        if (impatient) delta.irritation += 0.05;
+      }
+      if (acts.has("jargon")) {
+        delta.irritation += impatient ? 0.12 : 0.08;
+        delta.rapport -= 0.03;
+        if (anxious) delta.anxiety += 0.05;
+      }
+      if (acts.has("repeat_question")) delta.irritation += impatient ? 0.15 : 0.1;
+      if (acts.has("multi_question")) delta.irritation += impatient ? 0.075 : 0.05;
+      if (acts.has("unclear")) delta.irritation += 0.03;
+      if (ctx.studentInterrupted) {
+        delta.irritation += 0.1;
+        delta.rapport -= 0.04;
+      }
+      if (acts.has("summary") || acts.has("closing")) delta.anxiety -= 0.05;
+      // 3. appraisal (clamped per dimension), then total per-turn move clamped
+      const deltas = analysis.appraisal?.deltas;
+      if (deltas) {
+        for (const k of [...DIMS, "rapport"] as Key[]) {
+          const v = deltas[k];
+          if (v !== undefined) delta[k] += bound(v, APPRAISAL_MAX_DELTA);
+        }
+      }
+      for (const k of DIMS) dims[k] += bound(delta[k], APPRAISAL_MAX_DELTA);
+      return finish(dims, prev.rapport + bound(delta.rapport, APPRAISAL_MAX_DELTA));
+    },
+
+    onReleases(prev: AffectSnapshot, releases: FactRelease[], iceReleases: IceRelease[] = []) {
+      const dims: AffectDims = {
+        anxiety: prev.affect.anxiety,
+        irritation: prev.affect.irritation,
+        sadness: prev.affect.sadness,
+        pain: prev.affect.pain,
+        embarrassment: prev.affect.embarrassment,
+      };
+      for (const r of releases) {
+        if (r.toStage === "corrected") {
+          dims.embarrassment += 0.5;
+          if (distrustful) dims.irritation += 0.1;
+        } else if (/rapport/.test(r.because)) {
+          dims.anxiety += 0.1;
+        }
+      }
+      for (const ice of iceReleases) {
+        if (ice.type === "concern") {
+          dims.sadness += 0.1;
+          dims.anxiety += 0.05;
+        }
+      }
+      return finish(dims, prev.rapport);
+    },
+  };
+}

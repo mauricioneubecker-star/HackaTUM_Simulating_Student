@@ -1,0 +1,195 @@
+/**
+ * Affect model, label and voice styler tests (T-CM3 S1.2).
+ */
+import { describe, expect, it } from "vitest";
+import { APPRAISAL_MAX_DELTA } from "@vip/shared";
+import type {
+  AffectSnapshot,
+  EmotionLabel,
+  FactRelease,
+  PersonaId,
+  PersonaProfile,
+  StudentAct,
+  TurnAnalysis,
+} from "@vip/shared";
+import { loadRepoCase } from "@vip/shared/testing/contract";
+import { createAffectModel, deriveLabel, voiceStyler } from "../../src/affect/index.js";
+import { personaFactory } from "../../src/persona/index.js";
+
+/**
+ * Builds a profile from the repo cases.
+ * @param caseId Case id.
+ * @param id Persona id.
+ * @returns Profile.
+ */
+function profile(caseId: string, id: string): PersonaProfile {
+  return personaFactory.build(loadRepoCase(caseId), id as PersonaId);
+}
+
+/**
+ * Builds a minimal analysis.
+ * @param acts Acts.
+ * @param extra Extra fields.
+ * @returns TurnAnalysis.
+ */
+function turn(acts: StudentAct[], extra: Partial<TurnAnalysis> = {}): TurnAnalysis {
+  return { topics: [], acts, source: "rules", ms: 0, ...extra };
+}
+
+/**
+ * Starting snapshot at baseline.
+ * @param p Profile.
+ * @returns Snapshot.
+ */
+function start(p: PersonaProfile): AffectSnapshot {
+  return { rapport: p.baselineRapport, affect: { ...p.baselineAffect } };
+}
+
+const CTX = { turn: 1, studentInterrupted: false };
+const DIM_KEYS = ["anxiety", "irritation", "sadness", "pain", "embarrassment"] as const;
+
+describe("deriveLabel", () => {
+  it("is calm below 0.3 and picks the dominant dimension otherwise", () => {
+    const z = { anxiety: 0.2, irritation: 0.1, sadness: 0.1, pain: 0.2, embarrassment: 0 };
+    expect(deriveLabel(z).label).toBe("calm");
+    expect(deriveLabel({ ...z, irritation: 0.6 })).toEqual({ label: "irritated", intensity: 0.6 });
+    expect(deriveLabel({ ...z, pain: 0.9 }, 0.5).intensity).toBeCloseTo(0.45);
+    expect(deriveLabel({ ...z, embarrassment: 1 }, 2).intensity).toBe(1);
+  });
+});
+
+describe("createAffectModel", () => {
+  it("empathy raises rapport and lowers anxiety; distrustful gains less", () => {
+    const w = profile("angina-stable-001", "P-worrier");
+    const m = createAffectModel(w);
+    let s = start(w);
+    const trace = [s.rapport];
+    for (let i = 0; i < 3; i++) {
+      s = m.onStudentTurn(s, turn(["empathy_statement"]), CTX);
+      trace.push(s.rapport);
+    }
+    expect(trace[1]).toBeGreaterThan(trace[0]!);
+    expect(trace[3]).toBeGreaterThan(trace[2]!);
+    expect(s.affect.anxiety).toBeLessThan(w.baselineAffect.anxiety);
+
+    const dp = profile("t2dm-newonset-001", "P-distrustful");
+    const d = createAffectModel(dp).onStudentTurn(start(dp), turn(["empathy_statement"]), CTX);
+    expect(d.rapport - dp.baselineRapport).toBeLessThan(trace[1]! - trace[0]!);
+  });
+
+  it("three jargon turns make the impatient persona irritated", () => {
+    const p = profile("t2dm-newonset-001", "P-impatient");
+    const m = createAffectModel(p);
+    let s = start(p);
+    for (let i = 0; i < 3; i++) s = m.onStudentTurn(s, turn(["jargon"]), CTX);
+    expect(s.affect.label).toBe("irritated");
+    expect(s.affect.irritation).toBeGreaterThan(p.baselineAffect.irritation + 0.15);
+  });
+
+  it("repeat_question and interruption raise irritation", () => {
+    const p = profile("angina-stable-001", "P-downplayer");
+    const m = createAffectModel(p);
+    const r = m.onStudentTurn(start(p), turn(["repeat_question"]), CTX);
+    expect(r.affect.irritation).toBeGreaterThan(p.baselineAffect.irritation);
+    const i = m.onStudentTurn(start(p), turn([]), { turn: 1, studentInterrupted: true });
+    expect(i.affect.irritation).toBeGreaterThan(p.baselineAffect.irritation);
+    expect(i.rapport).toBeLessThan(p.baselineRapport);
+  });
+
+  it("decays to baseline within about 8 turns", () => {
+    const p = profile("t2dm-newonset-001", "P-impatient");
+    const m = createAffectModel(p);
+    let s = start(p);
+    for (let i = 0; i < 3; i++) s = m.onStudentTurn(s, turn(["jargon", "repeat_question"]), CTX);
+    for (let i = 0; i < 8; i++) s = m.onStudentTurn(s, turn([]), CTX);
+    for (const k of DIM_KEYS) expect(Math.abs(s.affect[k] - p.baselineAffect[k])).toBeLessThan(0.08);
+  });
+
+  it("a caught lie raises embarrassment, which decays in about 3 turns", () => {
+    const p = profile("angina-stable-001", "P-downplayer");
+    const m = createAffectModel(p);
+    const rel: FactRelease = { id: "F-x" as FactRelease["id"], toStage: "corrected", say: "ok", cue: "embarrassed admission", because: "caughtWhen" };
+    let s = m.onReleases(start(p), [rel]);
+    expect(s.affect.embarrassment).toBeCloseTo(0.5);
+    expect(s.affect.label).toBe("embarrassed");
+    for (let i = 0; i < 3; i++) s = m.onStudentTurn(s, turn([]), CTX);
+    expect(s.affect.embarrassment).toBeLessThan(0.1);
+  });
+
+  it("ICE concern raises sadness and anxiety", () => {
+    const p = profile("angina-stable-001", "P-worrier");
+    const s = createAffectModel(p).onReleases(start(p), [], [{ id: "I-1" as never, type: "concern", text: "t", because: "b" }]);
+    expect(s.affect.sadness).toBeCloseTo(p.baselineAffect.sadness + 0.1);
+  });
+
+  it("clamps appraisal to +-APPRAISAL_MAX_DELTA and keeps values in [0,1]", () => {
+    const p = profile("angina-stable-001", "P-worrier");
+    const m = createAffectModel(p);
+    const s0 = start(p);
+    const big = turn([], { appraisal: { deltas: { anxiety: 5, irritation: -5, rapport: 5, sadness: Number.NaN }, reason: "x" } });
+    const s = m.onStudentTurn(s0, big, CTX);
+    expect(s.affect.anxiety - s0.affect.anxiety).toBeLessThanOrEqual(APPRAISAL_MAX_DELTA + 1e-9);
+    expect(s.affect.anxiety - s0.affect.anxiety).toBeCloseTo(APPRAISAL_MAX_DELTA - 0.25 * (s0.affect.anxiety - p.baselineAffect.anxiety));
+    expect(s.rapport - s0.rapport).toBeCloseTo(APPRAISAL_MAX_DELTA);
+    expect(s.affect.sadness).toBeCloseTo(p.baselineAffect.sadness);
+    let t = s0;
+    for (let i = 0; i < 20; i++) t = m.onStudentTurn(t, big, CTX);
+    for (const k of DIM_KEYS) {
+      expect(t.affect[k]).toBeGreaterThanOrEqual(0);
+      expect(t.affect[k]).toBeLessThanOrEqual(1);
+    }
+    expect(t.rapport).toBeLessThanOrEqual(1);
+  });
+
+  it("absent appraisal leaves the trace unchanged", () => {
+    const p = profile("angina-stable-001", "P-worrier");
+    const m = createAffectModel(p);
+    const a = m.onStudentTurn(start(p), turn(["empathy_statement"]), CTX);
+    const b = m.onStudentTurn(start(p), turn(["empathy_statement"], { appraisal: { deltas: {}, reason: "" } }), CTX);
+    expect(b).toEqual(a);
+  });
+
+  it("gives different traces and instructions for downplayer and worrier on the same scripted turns", () => {
+    const script: StudentAct[][] = [["greeting"], ["jargon"], ["empathy_statement"], ["repeat_question"], ["reassurance"]];
+    const run = (id: string) => {
+      const p = profile("angina-stable-001", id);
+      const m = createAffectModel(p);
+      let s = start(p);
+      const trace: number[] = [];
+      for (const acts of script) {
+        s = m.onStudentTurn(s, turn(acts), CTX);
+        trace.push(s.affect.anxiety, s.affect.irritation, s.rapport);
+      }
+      return { trace, text: voiceStyler.instructions(p.voice, s.affect) };
+    };
+    const d = run("P-downplayer");
+    const w = run("P-worrier");
+    expect(d.trace).not.toEqual(w.trace);
+    expect(d.text).not.toBe(w.text);
+  });
+});
+
+describe("voiceStyler", () => {
+  const LABELS: EmotionLabel[] = ["calm", "anxious", "irritated", "sad", "in_pain", "embarrassed", "relieved", "guarded"];
+  const p = profile("angina-stable-001", "P-worrier");
+
+  it("covers every label x band within 400 chars and is deterministic", () => {
+    const seen = new Set<string>();
+    for (const label of LABELS) {
+      for (const intensity of [0.1, 0.5, 0.9]) {
+        const aff = { ...p.baselineAffect, label, intensity };
+        const text = voiceStyler.instructions(p.voice, aff, ["sighs", "voice_shaky"]);
+        expect(text.length).toBeLessThanOrEqual(400);
+        expect(text).toBe(voiceStyler.instructions(p.voice, aff, ["sighs", "voice_shaky"]));
+        expect(text).not.toMatch(/origin|accent:/i);
+        seen.add(text);
+      }
+    }
+    expect(seen.size).toBe(LABELS.length * 3);
+  });
+
+  it("truncates an overlong base line to 400 chars", () => {
+    const long = { ...p.voice, baseInstructions: "Speak slowly. ".repeat(100) };
+    expect(voiceStyler.instructions(long, p.baselineAffect).length).toBeLessThanOrEqual(400);
+  });
+});

@@ -1,0 +1,4 @@
+/** Persona module (T-CM3 S1.1). */
+export { personaFactory } from "./personaFactory.js";
+export { STYLE_PRESETS, POLICY_RULES, MAX_SENTENCES, inferStyle } from "./presets.js";
+export type { PersonaStyle, StylePreset } from "./presets.js";
