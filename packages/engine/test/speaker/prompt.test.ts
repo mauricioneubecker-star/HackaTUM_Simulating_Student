@@ -266,3 +266,25 @@ describe("renderSpeakerPrompt", () => {
     expect(s).toContain("minimise");
   });
 });
+
+describe("#75 natural pauses", () => {
+  it("the system prompt allows ellipses, dashes and fragments and forbids written stage directions", () => {
+    const sys = buildSpeakerMessages(worrierMidTurn)[0]!.content;
+    expect(sys).toContain("Natural pauses");
+    expect(sys).toContain("ellipsis");
+    expect(sys).toContain("dash");
+    expect(sys).toMatch(/never describe one in words/);
+  });
+
+  it("the per-turn pause line depends on affect and stays out of the system prefix", () => {
+    const anxious = { ...worrierMidTurn, affect: { ...worrierMidTurn.affect, label: "anxious" as const } };
+    const irritated = { ...worrierMidTurn, affect: { ...worrierMidTurn.affect, label: "irritated" as const } };
+    const a = turnLines(anxious, true).join("\n");
+    const i = turnLines(irritated, true).join("\n");
+    expect(a).toMatch(/Pauses this turn: you may hesitate/);
+    expect(i).toMatch(/Pauses this turn: keep it clipped and direct; no ellipses/);
+    expect(a).not.toBe(i);
+    expect(buildSpeakerMessages(anxious)[0]!.content).toBe(buildSpeakerMessages(irritated)[0]!.content);
+    expect(renderSpeakerPrompt(anxious)).toContain("Pauses this turn");
+  });
+});
