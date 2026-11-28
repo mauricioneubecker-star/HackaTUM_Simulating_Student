@@ -73,6 +73,7 @@ describe("engine-built persona anchors over ten student turns (test director, te
     const examples = persona.personality.rules.examplePhrases!;
     const other = CASE.personas.find((candidate) => candidate.id !== persona.id)!;
     const prefix = buildSpeakerMessages(seen[0]!)[0]!;
+    expect(prefix.content).toContain("at most once per conversation"); // #64: examples live in the system prompt
     expect(examples.length).toBeGreaterThan(0);
     expect(persona.innerMonologue).toBeTruthy();
     expect(prefix.role).toBe("system");
@@ -82,17 +83,21 @@ describe("engine-built persona anchors over ten student turns (test director, te
       expect(ctx.examplePhrases).toEqual(examples);
       expect(ctx.innerMonologue).toBe(persona.innerMonologue);
       const messages = buildSpeakerMessages(ctx);
-      expect(messages[0]).toEqual(prefix);
+      // #64: only "mention ..." do-lines drop after the first reply; the rest of the prefix is stable
+      const mention = (l: string): boolean => /^\s*mention\b/i.test(l);
+      const strip = (t: string): string => t.split("\n").filter((l) => !mention(l.replace(/^- /, ""))).join("\n");
+      expect(strip(messages[0]!.content)).toBe(strip(prefix.content));
       const reminder = personaReminderLines(ctx).join("\n");
       expect(reminder).toContain(`Persona reminder: ${persona.person.name}.`);
       for (const rendered of [messages.at(-1)!.content, renderSpeakerPrompt(ctx)]) {
         expect(rendered.endsWith(reminder)).toBe(true);
-        for (const anchor of [...examples, persona.innerMonologue!]) expect(rendered).toContain(anchor);
+        expect(rendered).toContain(persona.innerMonologue!);
         for (const anchor of [...other.personality.rules.examplePhrases!, other.innerMonologue!]) {
           expect(rendered).not.toContain(anchor);
         }
       }
-      for (const anchor of [...examples, persona.innerMonologue!]) expect(prefix.content).not.toContain(anchor);
+      for (const anchor of examples) expect(prefix.content).toContain(anchor);
+      expect(prefix.content).not.toContain(persona.innerMonologue!);
     }
   });
 });

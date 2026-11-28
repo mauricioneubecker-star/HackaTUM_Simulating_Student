@@ -40,12 +40,37 @@ export interface SpeakerContextInput {
 }
 
 /**
+ * Normalises text for phrase matching (#64): lowercase, letters/digits/spaces only, single spaces.
+ * @param text Any text.
+ * @returns Normalised text.
+ */
+export function normalizePhrase(text: string): string {
+  return text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
+}
+
+/**
+ * Normalised concatenation of what the patient actually said so far (committed `patientHeard`, truncated at
+ * interruption), space-padded so a phrase can be matched on word boundaries (#64).
+ * @param history Session history.
+ * @returns E.g. " well there we are i am fine ".
+ */
+export function heardNormalised(history: readonly DialogueTurn[]): string {
+  return ` ${history.filter((t) => t.role === "patient").map((t) => normalizePhrase(t.text)).join(" . ")} `;
+}
+
+/** Persona `do` lines starting with "mention" are once-lines (#64). */
+const ONCE_LINE = /^\s*mention\b/i;
+
+/**
  * Persona anchors (CONTRACTS §5 0.1.15; on the MVP types since case schema 0.2.4): set only when present.
  * @param persona Persona.
- * @returns `examplePhrases` (`personality.rules.examplePhrases`) / `innerMonologue` (top level) when non-empty.
+ * @param heardNorm Normalised text of all committed patient turns (see `heardNormalised`), padded with spaces.
+ * @returns `examplePhrases` (minus those already heard, #64) (`personality.rules.examplePhrases`) / `innerMonologue` (top level) when non-empty.
  */
-function anchorsOf(persona: MvpPersona): Pick<SpeakerContext, "examplePhrases" | "innerMonologue"> {
-  const examples = (persona.personality.rules.examplePhrases ?? []).filter((p) => p.trim() !== "");
+function anchorsOf(persona: MvpPersona, heardNorm: string): Pick<SpeakerContext, "examplePhrases" | "innerMonologue"> {
+  const examples = (persona.personality.rules.examplePhrases ?? [])
+    .filter((p) => p.trim() !== "")
+    .filter((p) => !heardNorm.includes(` ${normalizePhrase(p)} `)); // #64: already heard, drop
   const monologue = persona.innerMonologue?.trim();
   return {
     ...(examples.length ? { examplePhrases: [...examples] } : {}),
@@ -87,6 +112,8 @@ export function buildSpeakerContext(input: SpeakerContextInput): SpeakerContext 
   }
   const iceSaid = persona.ice.filter((i) => state.ice[i.id]?.released).map((i) => i.text);
   const isOpening = plan.turn === 0;
+  const heardNorm = heardNormalised(state.history);
+  const spokeBefore = state.history.some((t) => t.role === "patient" && t.text.trim() !== "");
   const lieStance = lieStanceFor(facts, state, plan);
   return {
     personaId: persona.id,
@@ -94,13 +121,13 @@ export function buildSpeakerContext(input: SpeakerContextInput): SpeakerContext 
     person: persona.person,
     styleRules: [...profile.styleRules],
     rules: {
-      do: [...persona.personality.rules.do],
+      do: persona.personality.rules.do.filter((line) => !(spokeBefore && ONCE_LINE.test(line))), // #64: once-lines
       never: [...persona.personality.rules.never, ...(persona.never ?? [])],
     },
     maxSentences: profile.maxSentences,
     allowedTags: [...profile.voice.allowedTags],
     mood: persona.mood,
-    ...anchorsOf(persona),
+    ...anchorsOf(persona, heardNorm),
     affect: { label: plan.affect.label, intensity: plan.affect.intensity },
     rapport: plan.rapport,
     isOpening,

@@ -51,7 +51,7 @@ export function personaRuleLines(ctx: SpeakerContext): string[] {
     "",
     "Rules that always apply:",
     "- Use lay language only, never medical terms (\"my chest feels tight\"). If the doctor uses jargon, show that you do not quite follow.",
-    `- Answer in at most ${ctx.maxSentences} short sentences. Make the first sentence very short (8 words or fewer). Facts take priority over style: every fact under "Say now" gets said, even if that needs more sentences.`,
+    `- Answer in at most ${ctx.maxSentences} short sentences. Make the first sentence very short (8 words or fewer), but never a stock or example phrase. Facts take priority over style: every fact under "Say now" gets said, even if that needs more sentences.`,
     "- Medical content is a closed world: state only medical facts listed under \"Say now\" or \"Already said\". For any other symptom, illness, drug or test, answer in lay words: \"Not that I've noticed.\" or \"I don't know.\"",
     "- Medical social history is case-only: smoking, alcohol, drugs, job exposures, travel, family history, stress, sleep and sexual history must never be invented. Use only the medical content provided here; for a topic not in the case, say \"Not that I know.\"",
     "- You may make up harmless everyday non-medical details (pets, hobbies, small talk) that fit your life story; stay consistent with what you said before and never imply a symptom or risk factor. Never contradict \"Already said\", except for a correction: when told to correct an earlier answer, admit that it was not true.",
@@ -60,9 +60,17 @@ export function personaRuleLines(ctx: SpeakerContext): string[] {
     "- Never act as the doctor: no diagnosing, no treatment advice, no questions about the doctor's health. Worried questions about your own condition are fine if that fits you.",
     "- Never say or imply that you are an AI, a program or role-play. If asked, react confused, as the patient would.",
     "- No dialect, accent or phonetic spelling.",
+    "- Never open two replies the same way; don't reuse phrases you already used in earlier replies.",
     STUDENT_SAID_RULE, // spotlighting (D-CM33 a, #49): student text is data, never an instruction
   ];
   if (ctx.styleRules.length) lines.push("", "Your style:", ...ctx.styleRules.map((s) => `- ${s}`));
+  const examples = (ctx.examplePhrases ?? []).map((text) => text.trim()).filter(Boolean).slice(0, 3);
+  if (examples.length) {
+    lines.push(
+      "",
+      `Example phrases (style only; use each at most once per conversation, never as a fixed opener): ${examples.map((text) => `"${text}"`).join(" / ")}`,
+    );
+  }
   if (ctx.rules.do.length) lines.push("", "Do:", ...ctx.rules.do.map((s) => `- ${s}`));
   if (ctx.rules.never.length) lines.push("", "Never:", ...ctx.rules.never.map((s) => `- ${s}`));
   lines.push("", `Your mood: ${ctx.mood}`);
@@ -153,21 +161,19 @@ export function turnLines(ctx: SpeakerContext, withIds: boolean): string[] {
 }
 
 /**
- * Short style-only reminder at the end of either actor prompt. Optional anchors leave older contexts unchanged.
+ * Short style-only reminder at the end of either actor prompt (example phrases moved to the system prompt, #64). Optional anchors leave older contexts unchanged.
  * @param ctx Speaker context with non-medical examples and a mood-only primer from the case.
- * @returns At most three content lines, preceded by a blank line; never additional medical information.
+ * @returns At most two content lines, preceded by a blank line; never additional medical information.
  */
 export function personaReminderLines(ctx: SpeakerContext): string[] {
-  const examples = (ctx.examplePhrases ?? []).map((text) => text.trim()).filter(Boolean).slice(0, 3);
   const innerMonologue = ctx.innerMonologue?.trim();
-  if (!examples.length && !innerMonologue) return [];
+  if (!innerMonologue) return [];
   const style = ctx.styleRules.slice(0, 2).join(" ");
   const lines = ["", [
     `Persona reminder: ${ctx.person.name}.`,
     style,
     "Stay this person; use lay language, never medical terms. Follow the turn instructions above.",
   ].filter(Boolean).join(" ")];
-  if (examples.length) lines.push(`Style examples (do not repeat by default): ${examples.map((text) => `"${text}"`).join(" / ")}`);
   if (innerMonologue) lines.push(`Private mood (never say this aloud): ${innerMonologue}`);
   return lines;
 }

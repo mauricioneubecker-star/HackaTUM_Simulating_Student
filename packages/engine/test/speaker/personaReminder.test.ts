@@ -20,19 +20,19 @@ describe("actor persona reminder", () => {
     const realtime = renderSpeakerPrompt(ctx);
     for (const rendered of [chat, realtime]) {
       expect(rendered.endsWith(reminder)).toBe(true);
-      expect(rendered).toContain("Style examples (do not repeat by default)");
+      expect(rendered).not.toContain("Style examples"); // #64: examples moved to the system prompt
       expect(rendered).toContain("Private mood (never say this aloud)");
       expect(rendered.lastIndexOf("Persona reminder:")).toBeGreaterThan(rendered.indexOf(turnLines(ctx, false)[0]!));
       if (ctx.studentUtterance) expect(rendered.lastIndexOf("Persona reminder:")).toBeGreaterThan(rendered.lastIndexOf("The doctor says:"));
     }
   });
 
-  it("keeps the cached system prefix identical with or without anchors across turns", () => {
-    const prefix = buildSpeakerMessages(downplayerOpening)[0];
-    expect(buildSpeakerMessages({ ...downplayerOpening, ...anchors })[0]).toEqual(prefix);
+  it("keeps the cached system prefix identical across turns with the same anchors, examples only in the system prompt (#64)", () => {
+    const prefix = buildSpeakerMessages({ ...downplayerOpening, ...anchors })[0]!;
     expect(buildSpeakerMessages({ ...downplayerMidTurn, ...anchors })[0]).toEqual(prefix);
-    expect(prefix!.content).not.toContain(anchors.innerMonologue);
-    expect(prefix!.content).not.toContain(anchors.examplePhrases[0]);
+    expect(prefix.content).not.toContain(anchors.innerMonologue);
+    for (const e of anchors.examplePhrases) expect(prefix.content).toContain(e);
+    expect(buildSpeakerMessages(downplayerOpening)[0]!.content).not.toContain("Example phrases");
   });
 
   it("leaves older contexts without anchors unchanged", () => {
@@ -43,14 +43,14 @@ describe("actor persona reminder", () => {
     expect(personaReminderLines({ ...downplayerMidTurn, examplePhrases: ["", "  "], innerMonologue: " " })).toEqual([]);
   });
 
-  it("keeps the reminder brief and limits examples to three", () => {
+  it("keeps the reminder brief and limits examples to three (system prompt, #64)", () => {
     const ctx = { ...downplayerMidTurn, ...anchors, examplePhrases: [...anchors.examplePhrases, "This fourth example is omitted."] };
     const lines = personaReminderLines(ctx);
-    expect(lines.filter(Boolean)).toHaveLength(3);
-    expect(lines.join("\n")).not.toContain("fourth example");
+    expect(lines.filter(Boolean)).toHaveLength(2);
+    expect(buildSpeakerMessages(ctx)[0]!.content).not.toContain("fourth example");
     expect(lines.join("\n")).not.toMatch(/\{[FI]-|\[[a-z_ ]+\]/);
     expect(lines.join("\n")).toContain("never medical terms");
-    expect(personaReminderLines({ ...downplayerMidTurn, examplePhrases: anchors.examplePhrases }).filter(Boolean)).toHaveLength(2);
+    expect(personaReminderLines({ ...downplayerMidTurn, examplePhrases: anchors.examplePhrases })).toEqual([]);
     expect(personaReminderLines({ ...downplayerMidTurn, innerMonologue: anchors.innerMonologue }).filter(Boolean)).toHaveLength(2);
   });
 });
