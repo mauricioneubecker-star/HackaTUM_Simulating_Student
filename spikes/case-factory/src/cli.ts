@@ -1,7 +1,7 @@
 /**
  * Case-factory CLI (#128): `npm run case -- generate|explain ...`.
  *
- *   generate --disease <id> --row <n> --seed <s> [--live] [--max-usd 1.5] [--model gpt-5.4-mini]
+ *   generate --disease <id> --row <n> --seed <s> [--live] [--max-usd 1.5] [--model gpt-5.4-mini] [--audit-model <m>]
  *   explain  --disease <id> --row <n> [--seed <s>] [--live]
  *
  * Default is replay (free, cache only). `--live` is paid: it needs CM's yes and a BUDGET line first.
@@ -13,7 +13,8 @@ import { createUsageRecorder } from "../../../packages/engine/src/usage/recorder
 import { findRepoRoot } from "../../../packages/engine/src/engine/config.js";
 import { createCachedLlm, DEFAULT_MODEL } from "./llm.js";
 import { defaultOutDir, explain, generate } from "./pipeline.js";
-import { stubStages } from "./stages.js";
+import { createRealStages } from "./stages-real.js";
+import { defaultLints } from "./lints.js";
 import type { Stages } from "./types.js";
 
 /** Parsed command line. */
@@ -25,6 +26,8 @@ export interface CliArgs {
   live: boolean;
   maxUsd: number;
   model: string;
+  /** Model of the separate consistency auditor (default: same as `model`). */
+  auditModel?: string;
 }
 
 /**
@@ -45,6 +48,7 @@ export function parseCliArgs(argv: string[]): CliArgs {
       live: { type: "boolean", default: false },
       "max-usd": { type: "string", default: "1.5" },
       model: { type: "string", default: DEFAULT_MODEL },
+      "audit-model": { type: "string" },
     },
   });
   const command = positionals[0];
@@ -63,6 +67,7 @@ export function parseCliArgs(argv: string[]): CliArgs {
     live: values.live ?? false,
     maxUsd: num("max-usd", values["max-usd"]),
     model: values.model ?? DEFAULT_MODEL,
+    ...(values["audit-model"] ? { auditModel: values["audit-model"] } : {}),
   };
 }
 
@@ -72,7 +77,7 @@ export function parseCliArgs(argv: string[]): CliArgs {
  * @param stages Stage implementations (default: stubs).
  * @returns Process exit code.
  */
-export async function main(argv: string[], stages: Stages = stubStages): Promise<number> {
+export async function main(argv: string[], stages: Stages = createRealStages()): Promise<number> {
   const a = parseCliArgs(argv);
   const root = findRepoRoot();
   if (a.live) {
@@ -83,10 +88,10 @@ export async function main(argv: string[], stages: Stages = stubStages): Promise
   const llm = createCachedLlm({ mode: a.live ? "live" : "replay", model: a.model, maxUsd: a.maxUsd, ...(recorder ? { recorder } : {}) });
   try {
     if (a.command === "explain") {
-      const { text } = await explain({ disease: a.disease, row: a.row, seed: a.seed, llm, stages });
+      const { text } = await explain({ disease: a.disease, row: a.row, seed: a.seed, llm, stages, ...(a.auditModel ? { auditModel: a.auditModel } : {}) });
       console.log(text);
     } else {
-      const r = await generate({ disease: a.disease, row: a.row, seed: a.seed, llm, stages, outDir: defaultOutDir(root) });
+      const r = await generate({ disease: a.disease, row: a.row, seed: a.seed, llm, stages, outDir: defaultOutDir(root), lints: defaultLints, ...(a.auditModel ? { auditModel: a.auditModel } : {}) });
       console.log(`wrote ${r.casePath}\nwrote ${r.lockPath}`);
       for (const w of r.warnings) console.log(`warning: ${w}`);
     }

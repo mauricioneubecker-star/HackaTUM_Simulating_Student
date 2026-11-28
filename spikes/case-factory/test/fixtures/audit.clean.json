@@ -1,0 +1,1 @@
+{ "findings": [{ "area": "world", "severity": "info", "path": "family", "problem": "Daughter lives in Münster, not the home district; fine.", "fix": "none needed" }] }

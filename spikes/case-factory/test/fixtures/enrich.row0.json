@@ -1,0 +1,10 @@
+{
+  "firstName": "Frank",
+  "biography": "Frank works as a dispatcher at a haulage depot near Warendorf and plans the daily deliveries. He is married to Petra, supports his local football club and keeps an allotment garden.",
+  "yearsInCurrentJob": 20,
+  "children": [{ "firstName": "Lena", "age": 27, "livesWithPerson": false }],
+  "partnerLivesWithPerson": true,
+  "family": "Married to Petra; daughter Lena has her own flat in Münster and visits on Sundays.",
+  "hobbies": ["football", "allotment garden"],
+  "speechStyle": "Short, dry sentences; deflects with a small joke when a topic gets close."
+}

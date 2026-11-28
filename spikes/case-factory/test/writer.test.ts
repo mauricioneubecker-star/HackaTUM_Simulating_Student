@@ -12,7 +12,7 @@ import { main, parseCliArgs } from "../src/cli.js";
 
 const root = join(import.meta.dirname, "..", "..", "..");
 const angina = JSON.parse(readFileSync(join(root, "cases", "angina-stable-001.case.json"), "utf8")) as Record<string, unknown>;
-const lockBase = { schema: "vip-case-lock/0.1" as const, disease: "d", row: 0, seed: 7, model: "m", mode: "replay" as const, promptVersions: {}, inputs: [], cacheKeys: [] };
+const lockBase = { schema: "vip-case-lock/0.1" as const, disease: "d", row: 0, seed: 7, model: "m", mode: "replay" as const, promptVersions: {}, models: {}, findings: [], inputs: [], cacheKeys: [] };
 const tmp = (): string => mkdtempSync(join(tmpdir(), "cf-out-"));
 
 describe("writeCase", () => {

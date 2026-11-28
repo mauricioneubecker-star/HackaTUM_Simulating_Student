@@ -1,0 +1,128 @@
+/**
+ * Fusion/binding drafter (#128): one cached LLM call (strict schema) per attempt; guards reject numbers and structural
+ * errors; the candidate is assembled and run through `validateCase` so schema/trigger errors also feed the repair loop.
+ */
+import type { Lie, Trigger } from "@vip/shared";
+import { validateCase, formatIssue } from "../../../../packages/engine/src/cases/validate.js";
+import { assembleCase, baseFacts, factIdOf } from "../assemble.js";
+import type { Assembly } from "../assembly.js";
+import type { AuditFinding, Binding, DiseaseModule, PersonaDraft, StageContext } from "../types.js";
+import { checkBindingDraft } from "./guards.js";
+import { buildBindingMessages } from "./prompt.js";
+import { BINDING_PROMPT_VERSION, RAPPORT_GATES, buildBindingSchema, type BindingDraft } from "./schema.js";
+
+/** Thrown when the drafter still fails the guards after its repair rounds. */
+export class BindingRejectedError extends Error {
+  constructor(readonly findings: AuditFinding[]) {
+    super(`binding draft rejected after repair rounds:\n${findings.map((f) => `  ${f.id} ${f.path ?? ""}: ${f.message}`).join("\n")}`);
+    this.name = "BindingRejectedError";
+  }
+}
+
+/**
+ * Gate triggers from the LLM's coarse choices (numbers are mapped here, by code).
+ * @param topics Topics that unlock (as `specific_question:` or `follow_up:`).
+ * @param kind Trigger prefix.
+ * @param empathy Whether empathy unlocks.
+ * @param gate Coarse rapport gate.
+ * @returns Triggers.
+ */
+function gateTriggers(topics: readonly string[], kind: "specific_question" | "follow_up", empathy: boolean, gate: keyof typeof RAPPORT_GATES): Trigger[] {
+  const g = RAPPORT_GATES[gate];
+  return [
+    ...topics.map((t) => `${kind}:${t}` as Trigger),
+    ...(empathy ? (["empathy_statement"] as Trigger[]) : []),
+    ...(g !== undefined ? ([`rapport>=${g}`] as Trigger[]) : []),
+  ];
+}
+
+/**
+ * Map an LLM draft to a code-owned binding.
+ * @param d Parsed draft.
+ * @param persona Persona.
+ * @param disease Disease module.
+ * @param lieTopics Lie topic by fact id.
+ * @param model Drafting model (provenance).
+ * @returns The binding.
+ */
+export function bindingFromDraft(d: BindingDraft, persona: PersonaDraft, disease: DiseaseModule, lieTopics: Map<string, string>, model: string): Binding {
+  const factOverrides: Binding["factOverrides"] = {};
+  for (const o of d.factOverrides) {
+    const entry: Binding["factOverrides"][string] = {};
+    if (o.lay !== null) entry.lay = o.lay;
+    if (o.vague !== null) entry.vague = o.vague;
+    if (Object.keys(entry).length) factOverrides[o.factId] = entry;
+  }
+  if (d.lie) {
+    const lie: Lie = {
+      kind: "lie",
+      stated: d.lie.stated,
+      caughtWhen: gateTriggers([lieTopics.get(d.lie.factId) ?? ""].filter(Boolean), "follow_up", d.lie.caughtByEmpathy, d.lie.rapportGate),
+      onCaught: d.lie.onCaught,
+      maintainStance: d.lie.maintainStance,
+      ...(d.lie.doNotAdd.length ? { doNotAdd: d.lie.doNotAdd } : {}),
+    };
+    factOverrides[d.lie.factId] = { ...factOverrides[d.lie.factId], untruth: lie };
+  }
+  return {
+    persona: persona.id,
+    disease: disease.id,
+    quality: "llm_drafted",
+    opener: d.opener,
+    mood: d.mood,
+    innerMonologue: d.innerMonologue,
+    exitLine: d.exitLine,
+    ice: d.ice.map((i) => {
+      const unlock = gateTriggers(i.unlockTopics, "specific_question", i.unlockByEmpathy, i.rapportGate);
+      return { type: i.type, text: i.text, reveal: i.reveal, ...(unlock.length ? { unlock } : {}) };
+    }),
+    factOverrides,
+    review: { status: "llm_drafted", scope: "persona", auditor: { model, passed: false } },
+  };
+}
+
+/**
+ * Draft (or redraft) the binding for one persona x disease pairing.
+ * @param ctx Stage context (cached LLM, lock recording).
+ * @param disease Disease module.
+ * @param persona Persona draft.
+ * @param assembly Assembly data.
+ * @param prior Previous binding plus findings to fix (audit repair round), if any.
+ * @param maxGuardRepairs Extra attempts after a guard failure (default 2).
+ * @returns A binding that passed the guards and assembles into a valid case.
+ * @throws BindingRejectedError after the repair rounds.
+ */
+export async function draftBinding(
+  ctx: StageContext,
+  disease: DiseaseModule,
+  persona: PersonaDraft,
+  assembly: Assembly,
+  prior?: { binding: Binding; findings: AuditFinding[] },
+  maxGuardRepairs = 2,
+): Promise<Binding> {
+  const facts = baseFacts(disease, assembly);
+  const overridable = facts.filter((f) => !f.fact.body).map((f) => f.fact.id as string);
+  const lieTopics = new Map(facts.filter((f) => f.lieTopic).map((f) => [f.fact.id as string, f.lieTopic as string]));
+  const schema = buildBindingSchema({ overridableFactIds: overridable, lieFactIds: [...lieTopics.keys()] });
+  let current = prior;
+  let last: AuditFinding[] = [];
+  for (let attempt = 0; attempt <= maxGuardRepairs; attempt++) {
+    const messages = buildBindingMessages({ disease, persona, facts, chiefComplaint: assembly.scenario.chiefComplaint, ...(current ? { prior: current } : {}) });
+    const res = await ctx.llm.call({ stage: "binding", promptVersion: BINDING_PROMPT_VERSION, messages, schema, schemaName: "binding_draft", seed: ctx.seed });
+    ctx.recordPrompt("binding", BINDING_PROMPT_VERSION);
+    ctx.recordModel("binding", ctx.llm.model);
+    const draft = res.output as BindingDraft;
+    last = checkBindingDraft(draft, facts, disease);
+    const binding = bindingFromDraft(draft, persona, disease, lieTopics, ctx.llm.model);
+    if (last.length === 0) {
+      const candidate = validateCase(assembleCase({ disease, persona, binding, assembly, row: ctx.row, seed: ctx.seed }));
+      if (candidate.ok) return binding;
+      last = candidate.errors.filter((e) => e.path.startsWith("personas")).map((e, i) => ({ id: `G-case-${i}`, source: "guard" as const, severity: "error" as const, path: e.path, message: formatIssue(e) }));
+      if (last.length === 0) return binding; // errors outside the persona are not the drafter's to fix; the writer reports them
+    }
+    current = { binding, findings: last };
+  }
+  throw new BindingRejectedError(last);
+}
+
+export { factIdOf };

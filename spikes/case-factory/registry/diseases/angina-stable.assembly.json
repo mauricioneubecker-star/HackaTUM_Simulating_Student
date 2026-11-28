@@ -1,0 +1,95 @@
+{
+  "schema": "case-factory-assembly/0.1",
+  "disease": "disease:angina-stable",
+  "note": "Hand-written by the author (no LLM), review unreviewed. Everything numeric of the case file lives here or in the disease module, never in an LLM answer (#125 B3). Modelled on cases/angina-stable-001.case.json.",
+  "scenario": {
+    "setting": "GP",
+    "task": "history_taking",
+    "doorNote": "Patient with chest discomfort. Take a focused history. 8 minutes.",
+    "chiefComplaint": "chest tightness when climbing stairs",
+    "learningObjectives": ["explore chest pain (SOCRATES)", "cardiovascular risk factors", "medication adherence"]
+  },
+  "referencePathRef": "refpath-angina-stable-001",
+  "symptomFacts": {
+    "S-exertional-pressure": {
+      "triggers": ["specific_question:chief_complaint", "specific_question:pain_site", "specific_question:pain_character"],
+      "keywords": ["chest", "pain", "tight", "pressure", "hurt"],
+      "body": { "region": "chest", "felt": "Like a tight band round my chest on the stairs" }
+    },
+    "S-relief-on-rest": { "triggers": ["specific_question:relief"], "keywords": ["relief", "better", "ease"] },
+    "S-not-at-rest": { "triggers": ["specific_question:triggers"], "keywords": ["rest", "night", "sitting"] },
+    "S-left-arm-radiation": {
+      "triggers": ["specific_question:pain_radiation"],
+      "keywords": ["spread", "arm", "radiate", "move"],
+      "body": { "region": "left_arm", "felt": "Sometimes it goes down into my left arm" }
+    },
+    "S-mild-breathlessness": { "triggers": ["specific_question:breathing", "specific_question:associated_symptoms"], "keywords": ["breath", "breathless", "puff"] },
+    "S-heart-worry": { "triggers": ["specific_question:ideas", "specific_question:concerns"], "keywords": ["heart", "worry", "cause"] }
+  },
+  "extraFacts": [
+    {
+      "id": "F-duration", "category": "symptom.timing", "relevance": "key",
+      "truth": "each episode lasts 5-10 minutes", "lay": "Five, ten minutes, then it eases.",
+      "reveal": "specific_question", "triggers": ["specific_question:duration"]
+    },
+    {
+      "id": "F-severity", "category": "symptom", "relevance": "key",
+      "truth": "about 5/10 at its worst", "lay": "Maybe a five out of ten when it's at its worst.",
+      "reveal": "specific_question", "triggers": ["specific_question:pain_severity"]
+    },
+    {
+      "id": "F-onset", "category": "symptom.onset", "relevance": "key",
+      "truth": "first noticed about 6 weeks ago, more frequent over the last 2 weeks",
+      "lay": "About six weeks ago, and it's been coming more often the last couple of weeks.",
+      "reveal": "specific_question", "triggers": ["specific_question:onset", "specific_question:timing"],
+      "keywords": ["when", "start", "how long", "weeks"]
+    },
+    {
+      "id": "F-smoking", "category": "social.smoking", "relevance": "risk_factor",
+      "truth": "20 cigarettes/day for 30 years (30 pack-years)", "lay": "Twenty a day, for thirty years.", "vague": "Now and then.",
+      "reveal": "vague_then_full", "triggers": ["specific_question:smoking", "follow_up:smoking"],
+      "keywords": ["smoke", "cigarette", "tobacco", "smoker", "smoking", "cigarettes"],
+      "lieAllowed": true, "lieTopic": "smoking"
+    },
+    {
+      "id": "F-alcohol", "category": "social.alcohol", "relevance": "risk_factor",
+      "truth": "about one bottle of wine most evenings", "lay": "Okay... it's more like a bottle most evenings.",
+      "reveal": "specific_question", "triggers": ["specific_question:alcohol"],
+      "keywords": ["drink", "alcohol", "wine", "beer", "drinking", "booze", "units"],
+      "lieAllowed": true, "lieTopic": "alcohol"
+    },
+    {
+      "id": "F-bp-history", "category": "history", "relevance": "risk_factor",
+      "truth": "hypertension diagnosed 5 years ago", "lay": "They said my blood pressure was high, about five years ago.",
+      "reveal": "specific_question", "triggers": ["specific_question:past_history"],
+      "keywords": ["illness", "conditions", "history", "blood pressure", "hypertension"]
+    },
+    {
+      "id": "F-allergy", "category": "allergy", "relevance": "background",
+      "truth": "no known drug allergies", "lay": "No allergies that I know of.",
+      "reveal": "specific_question", "triggers": ["specific_question:allergies"], "keywords": ["allergy", "allergic"]
+    }
+  ],
+  "conditions": [
+    { "id": "D-2", "label": "essential hypertension", "role": "comorbidity" }
+  ],
+  "exam": [
+    { "id": "X-chest-palp", "region": "chest", "manoeuvre": "palpate", "finding": "no tenderness; pain not reproducible", "reaction": "none" },
+    { "id": "X-chest-ausc", "region": "chest", "manoeuvre": "auscultate", "finding": "normal heart sounds, no murmur; lungs clear", "reaction": "none" },
+    { "id": "X-bp", "region": "arm", "manoeuvre": "blood_pressure", "finding": "158/94 mmHg", "reaction": "none" },
+    { "id": "X-pulse", "region": "wrist", "manoeuvre": "pulse", "finding": "78/min, regular", "reaction": "none" }
+  ],
+  "diagnostics": {
+    "labsPanel": "Laboratory tests",
+    "imaging": [
+      { "modality": "xray", "report": "Heart size and mediastinal contours normal. Lungs clear, no consolidation, effusion or pneumothorax.", "impression": "No acute cardiopulmonary abnormality." }
+    ],
+    "labs": [
+      { "name": "haemoglobin", "value": 14.2, "unit": "g/dL", "ref": "12.0-17.5" },
+      { "name": "troponin hs", "value": 4, "unit": "ng/L", "ref": "<14" },
+      { "name": "LDL cholesterol", "value": 4.2, "unit": "mmol/L", "ref": "<3.0" },
+      { "name": "HbA1c", "value": 5.6, "unit": "%", "ref": "<5.7" }
+    ],
+    "ecg": { "record": "PTB-XL:TBD", "report": "sinus rhythm 78/min, no ischaemic changes at rest" }
+  }
+}

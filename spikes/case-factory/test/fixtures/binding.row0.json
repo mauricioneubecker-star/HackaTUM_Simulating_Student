@@ -1,0 +1,23 @@
+{
+  "opener": "Morning. Probably nothing, but my wife made me come.",
+  "mood": "calm on the surface, a bit annoyed to be here, secretly worried",
+  "innerMonologue": "I would rather brush this off with a small joke.",
+  "exitLine": "Right. Thanks, doctor. I will tell Petra.",
+  "ice": [
+    { "type": "idea", "text": "thinks it is a pulled muscle from digging at the allotment", "reveal": "open_question", "unlockTopics": [], "unlockByEmpathy": false, "rapportGate": "none" },
+    { "type": "concern", "text": "is scared it could be his heart, and does not want to say so", "reveal": "rapport", "unlockTopics": ["feelings"], "unlockByEmpathy": true, "rapportGate": "medium" },
+    { "type": "expectation", "text": "wants something to make it stop, and no hospital stay", "reveal": "specific_question", "unlockTopics": ["expectations"], "unlockByEmpathy": false, "rapportGate": "none" }
+  ],
+  "factOverrides": [
+    { "factId": "F-relief-on-rest", "lay": "It eases off if I just stand still for a bit.", "vague": null }
+  ],
+  "lie": {
+    "factId": "F-alcohol",
+    "stated": "Just a glass at the weekend, nothing more.",
+    "caughtByEmpathy": true,
+    "rapportGate": "medium",
+    "onCaught": "embarrassed admission",
+    "maintainStance": "gets short and answers in as few words as possible",
+    "doNotAdd": ["what he drinks", "how much", "how often"]
+  }
+}

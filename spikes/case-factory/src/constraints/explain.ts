@@ -15,13 +15,23 @@ export interface Explanation { accepted: boolean; results: ConstraintResult[]; l
  * @returns Verdict plus one line per result, e.g. "row 412: 23-year-old woman, angina module min age 40, person is 23 (hard) → rejected".
  */
 export function explain(m: DiseaseModule, row: ConstraintRow, f: PersonaFacts = {}): Explanation {
-  const results = evaluateConstraints(m, row, f);
+  return explainResults(m.label, row, evaluateConstraints(m, row, f));
+}
+
+/**
+ * Explain already evaluated results (lets callers add their own, e.g. module constraints of the registry schema).
+ * @param label Disease label for the closing line.
+ * @param row Dataset row.
+ * @param results Constraint results.
+ * @returns Verdict plus one line per result.
+ */
+export function explainResults(label: string, row: ConstraintRow, results: ConstraintResult[]): Explanation {
   const who = `row ${row.index}: ${row.age}-year-old ${row.sex === "female" ? "woman" : "man"}`;
   const lines = results.map((r) => {
     const verdict = r.level === "weight" ? "weighted" : r.ok ? "ok" : r.level === "hard" ? "rejected" : "warning";
     return `${who}, ${r.reason} (${r.level}) → ${verdict}`;
   });
   const accepted = !isRejected(results);
-  lines.push(`${who}: ${m.label} → ${accepted ? "accepted" : "rejected"}`);
+  lines.push(`${who}: ${label} → ${accepted ? "accepted" : "rejected"}`);
   return { accepted, results, lines };
 }
