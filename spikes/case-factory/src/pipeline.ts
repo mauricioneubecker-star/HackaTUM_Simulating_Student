@@ -58,7 +58,8 @@ export function makeContext(o: Pick<GenerateOptions, "disease" | "row" | "seed" 
       findings.push(...f);
     },
     recordInput: (id, content) => {
-      inputs.push({ id, sha256: sha256(content) });
+      // once per input and run (stages may ask for the same input several times; MN, #142)
+      if (!inputs.some((i) => i.id === id)) inputs.push({ id, sha256: sha256(content) });
     },
     recordPrompt: (stage, version) => {
       prompts[stage] = version;

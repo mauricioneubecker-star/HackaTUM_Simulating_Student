@@ -1,5 +1,5 @@
 /** Case lab routes (#142, D-MN5): off by default, replay from the committed cache, no network, no paid call. */
-import { mkdtempSync, rmSync, existsSync } from "node:fs";
+import { mkdtempSync, rmSync, existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -153,6 +153,20 @@ describe("Case lab routes (CASE_FACTORY=1)", () => {
     expect(session.statusCode).toBe(201);
     const list = (await a.inject({ method: "GET", url: "/api/cases" })).json() as CaseSummary[];
     expect(list.some((c) => c.caseId === play.caseId)).toBe(false);
+  });
+
+  it("every generate on the long-lived server writes the same lock as the CLI (assembly hash included)", async () => {
+    const a = await start(true);
+    const committed = readFileSync(join(REPO_ROOT, "cases", "generated", "gen-angina-stable-r2-s7.lock.json"), "utf8");
+    for (let i = 0; i < 2; i++) {
+      // explain first, as the page does: it loads the assembly before generate (the bug recorded its hash only once)
+      await post(a, "/api/case-factory/explain", { disease: "angina-stable", row: 2, seed: 7 });
+      const res = await post(a, "/api/case-factory/generate", { disease: "angina-stable", row: 2, seed: 7, mode: "replay" });
+      expect(res.statusCode, res.body).toBe(200);
+      const lock = readFileSync(join(tmp!, "gen-angina-stable-r2-s7.lock.json"), "utf8");
+      expect(lock).toContain("registry/diseases/angina-stable.assembly.json");
+      expect(JSON.parse(lock)).toEqual(JSON.parse(committed));
+    }
   });
 
   it("answers 409 for a combination that is not in the replay cache", async () => {

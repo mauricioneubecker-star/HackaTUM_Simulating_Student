@@ -106,7 +106,7 @@ function exposureFacts(assembly: Assembly, age: number): PersonaFacts {
  */
 export function createRealStages(opts: RealStagesOptions = {}): Stages {
   const dir = opts.registryDir ?? REGISTRY_DIR;
-  const assemblies = new Map<string, Assembly>();
+  const assemblies = new Map<string, { assembly: Assembly; text: string }>();
 
   /**
    * Load (and cache) the assembly data of a disease, recording its hash for the lock.
@@ -117,12 +117,13 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
     const slug = slugOf(ctx.disease);
     let a = assemblies.get(slug);
     if (!a) {
-      const loaded = loadAssembly(join(dir, `${slug}.assembly.json`));
-      ctx.recordInput(`registry/diseases/${slug}.assembly.json`, loaded.text);
-      a = loaded.assembly;
+      a = loadAssembly(join(dir, `${slug}.assembly.json`));
       assemblies.set(slug, a);
     }
-    return a;
+    // Record on every run, not only on the first load: a long-lived Stages instance (the #142 server) runs many
+    // pipelines, and each lock needs the assembly hash (MN, 2026-11-28).
+    ctx.recordInput(`registry/diseases/${slug}.assembly.json`, a.text);
+    return a.assembly;
   };
 
   const excerpts = new Map<string, string>();
