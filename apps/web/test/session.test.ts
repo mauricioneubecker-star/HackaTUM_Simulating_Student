@@ -460,6 +460,7 @@ describe("sessionReducer (text encounter)", () => {
 describe("sessionReducer (voice encounter)", () => {
   const VOICE_HEALTH: HealthResponse = { ...HEALTH, voice: true };
   const START: Action = { type: "start_requested", caseId: "angina-stable-001", personaId: "P-downplayer" };
+  const START_VOICE: Action = { ...START, mode: "voice" } as Action;
 
   /**
    * Picker with voice available and chosen.
@@ -671,6 +672,14 @@ describe("sessionReducer (voice encounter)", () => {
 
   it("a text start from a voice picker keeps the picker mode; the session is text (#168)", () => {
     const state = sessionReducer(voicePicking(), { ...START, mode: "text" } as Action);
+    expect(state.session?.mode).toBe("text");
+    expect(state.mode).toBe("voice");
+  });
+
+  it("a text restart from the error phase of a call keeps the picker's voice mode (#168)", () => {
+    const failed = run(voicePicking(), [START_VOICE, { type: "failed", message: "x" } as Action]);
+    expect(failed.phase).toBe("error");
+    const state = sessionReducer(failed, { ...START, mode: "text" } as Action);
     expect(state.session?.mode).toBe("text");
     expect(state.mode).toBe("voice");
   });

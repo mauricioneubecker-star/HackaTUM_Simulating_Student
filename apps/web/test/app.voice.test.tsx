@@ -708,6 +708,27 @@ describe("useSessionController (voice)", () => {
     expect(api.streamTurn).not.toHaveBeenCalled();
   });
 
+  it("switch-to-text keeps the session's tutor flag, also when the toggle is off (#168)", async () => {
+    const api = fakeApi({}, { ...HEALTH_VOICE, debugAllowed: true });
+    const fakes: FakeRoom[] = [];
+    const createVoiceTransport = () => {
+      const fake = createFakeRoom(STUDENT);
+      fakes.push(fake);
+      return createLiveKitTransport({ createRoom: () => fake.room, warn: vi.fn() });
+    };
+    const { result } = renderHook(() => useSessionController(api, { createVoiceTransport }));
+    await settle();
+    // Toggle off, explicit tutor override: request and session.debug agree.
+    act(() => result.current.start("angina-stable-001", "P-downplayer", "voice", undefined, true));
+    await settle();
+    expect(result.current.state.session?.debug).toBe(true);
+    expect(vi.mocked(api.createSession).mock.calls[0]![0].debug).toBe(true);
+    act(() => result.current.switchToText());
+    await settle();
+    expect(vi.mocked(api.createSession).mock.calls[1]![0]).toMatchObject({ mode: "text", debug: true });
+    expect(result.current.state.session?.debug).toBe(true);
+  });
+
   it("the in-session Tutor view switch sends set_debug on vip.control (#129)", async () => {
     const api = fakeApi({}, { ...HEALTH_VOICE, debugAllowed: true });
     const sent: unknown[] = [];

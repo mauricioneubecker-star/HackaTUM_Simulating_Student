@@ -232,6 +232,17 @@ export function isDebugAllowed(health: HealthResponse | null): boolean {
 }
 
 /**
+ * The tutor flag of a session to start: the toggle, or an explicit override that only needs the server to allow
+ * debug (one rule for the reducer and the controller, so the request and `session.debug` always agree; #168).
+ * @param state Current state.
+ * @param override `false` = student mode; `true` = tutor data even with the toggle off; undefined = the toggle.
+ * @returns The debug flag.
+ */
+export function sessionDebug(state: State, override?: boolean): boolean {
+  return override === undefined ? effectiveDebug(state) : override && isDebugAllowed(state.health);
+}
+
+/**
  * Whether tutor view is on: the toggle is on and the server allows it.
  * @param state Current state.
  * @returns The effective debug flag.
@@ -567,7 +578,7 @@ export function sessionReducer(state: State, action: Action): State {
       const summary = action.summary ?? state.cases.find((c) => c.caseId === action.caseId);
       const persona = summary?.personas.find((p) => p.personaId === action.personaId);
       if (!summary || !persona) return state;
-      const debug = action.debug === undefined ? effectiveDebug(state) : action.debug && isDebugAllowed(state.health);
+      const debug = sessionDebug(state, action.debug);
       const session: SessionInfo = {
         sessionId: null,
         caseId: summary.caseId,
@@ -583,7 +594,8 @@ export function sessionReducer(state: State, action: Action): State {
         ...state,
         ...NO_ENCOUNTER,
         phase: "connecting",
-        // The picker's choice stays (#168): a Case lab Play is text without flipping the picker; the session has its own mode.
+        // The picker's choice stays (#168): a Case lab Play, or a switch-to-text from a failed call, does not flip
+        // the picker; the session has its own mode. Only replacing a live voice call by text sets the mode to text.
         mode: toText ? mode : state.mode,
         activity: mode === "voice" ? "joining" : "thinking",
         voice: mode === "voice" ? { connection: "connecting", agentJoined: false, mic: "pending" } : null,

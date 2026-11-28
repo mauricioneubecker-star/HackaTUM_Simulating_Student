@@ -18,6 +18,7 @@ import {
   createInitialState,
   effectiveDebug,
   isDebugAllowed,
+  sessionDebug,
   NOTICE_ORDER_FAILED,
   sessionReducer,
   type Action,
@@ -394,7 +395,7 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
   const startVoice = useCallback(
     (caseId: string, personaId: PersonaId, epoch: number, debugOverride?: boolean): void => {
       const before = stateRef.current;
-      const debug = debugOverride === undefined ? effectiveDebug(before) : debugOverride && effectiveDebug(before);
+      const debug = sessionDebug(before, debugOverride);
       const pipeline = debug ? before.pipelinePref : null;
       dispatch({ type: "start_requested", caseId, personaId, mode: "voice", debug });
       let transport: VoiceTransport;
@@ -455,7 +456,7 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
         startVoice(caseId, personaId, epoch, debugOverride);
         return;
       }
-      const debug = debugOverride === undefined ? effectiveDebug(stateRef.current) : debugOverride && effectiveDebug(stateRef.current);
+      const debug = sessionDebug(stateRef.current, debugOverride);
       dispatch({ type: "start_requested", caseId, personaId, mode: "text", debug, ...(extra ? { summary: extra } : {}) });
       api
         .createSession({ caseId, personaId, mode: "text", debug })

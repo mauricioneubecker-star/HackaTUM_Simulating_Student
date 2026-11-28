@@ -172,7 +172,13 @@ export default defineAgent({
       if (encounter.ended) session.shutdown({ drain: false, reason: "vip_ended_during_start" });
     } catch (e) {
       console.error(`[vip] session setup failed: ${e instanceof Error ? e.message : String(e)}`);
-      publish({ type: "error", message: "The session could not be started.", recoverable: true });
+      // #168: a gen- case needs CASE_FACTORY=1 + ALLOW_DEBUG in the agent's env; say so instead of the generic text.
+      const notFound = e instanceof Error && e.message.startsWith("case not found");
+      publish({
+        type: "error",
+        message: notFound ? "The voice agent does not know this case (a Case lab case needs CASE_FACTORY=1 and ALLOW_DEBUG on the agent too)." : "The session could not be started.",
+        recoverable: !notFound,
+      });
       ctx.shutdown("setup_failed");
     }
   },
