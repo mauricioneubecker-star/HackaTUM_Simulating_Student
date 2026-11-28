@@ -1,0 +1,14 @@
+{
+  "id": "frank-to-frieda",
+  "description": "Sex + name swap of P-downplayer (Frank Miller, 58, male -> Frieda Miller, 58, female). Behaviour, disclosure and every medical fact stay as in the case; only the persona's gendered references change (spouse, 'his dad', 'his daughter'). Constraints of angina-stable-001 allow both sexes.",
+  "caseId": "angina-stable-001",
+  "personaId": "P-downplayer",
+  "person": { "name": "Frieda Miller", "sex": "female" },
+  "edits": [
+    { "from": "my wife made me come", "to": "my husband made me come" },
+    { "from": "like his dad's", "to": "like her dad's" },
+    { "from": "his daughter's wedding", "to": "her daughter's wedding" },
+    { "from": "I'll tell Petra", "to": "I'll tell Peter" },
+    { "from": "married to Petra", "to": "married to Peter" }
+  ]
+}

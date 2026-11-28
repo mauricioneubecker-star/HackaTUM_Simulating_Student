@@ -16,16 +16,18 @@ import { createEngineFactory } from "../engine/factory.js";
 import { createLlmClient } from "../engine/llmClient.js";
 import { createUsageRecorder } from "../usage/index.js";
 import { loadEvalScripts, replay, type EvalScript } from "../eval/replay.js";
+import { applySwap, loadSwapSpec, type SwapSpec } from "./swap.js";
 
 /** Default hard stop (USD) when `--live` is given without `--max-usd`. */
 export const DEFAULT_MAX_USD_LIVE = 1;
 
 /** Usage text. */
 export const SCENARIO_USAGE = `Usage: npm run scenario -w @vip/engine -- [--scripts <dir[,dir…]>] [--only <id,...>] [--out <dir>]
-       [--live] [--max-usd <n>] [--label <s>]
+       [--live] [--max-usd <n>] [--label <s>] [--swap <spec.json>]
 Runs every script x persona of <dir>(s) (default packages/engine/evals, includes the RUNBOOK §4 scripts; not evals/experiments/) through the real
 engine. Engine switches from env: SPEAKER, LLM_MODE, DIRECTOR, BRAIN_MODEL, BRAIN_TIMEOUT_MS, BRAIN_REASONING, SLOW_BRAIN[_MODEL|_REASONING|_EVERY|_TIMEOUT_MS], SPEAKER_ANTI_REPEAT (free by default).
 A config that makes paid calls refuses to start without --live; --max-usd (default ${DEFAULT_MAX_USD_LIVE.toFixed(2)} with --live) stops before the next turn.
+--swap overrides one persona's demographics at load time (#90, evals/swaps/*.json); cases on disk stay untouched.
 Output: <out>/<scriptId>.<personaId>.jsonl + meta.json (default out: logs/scenarios/<YYYY-MM-DD-HHMM>_<label>).`;
 
 /** Parsed command line. */
@@ -36,6 +38,8 @@ export interface ScenarioArgs {
   live: boolean;
   maxUsd?: number;
   label: string;
+  /** #90: swap spec file; applied to the persona it names (the case on disk is not touched). */
+  swap?: string;
   help: boolean;
 }
 
@@ -54,6 +58,7 @@ export function parseScenarioArgs(argv: string[]): ScenarioArgs {
       live: { type: "boolean", default: false },
       "max-usd": { type: "string" },
       label: { type: "string" },
+      swap: { type: "string" },
       help: { type: "boolean", short: "h", default: false },
     },
   });
@@ -66,6 +71,7 @@ export function parseScenarioArgs(argv: string[]): ScenarioArgs {
     live: values.live,
     maxUsd,
     label: (values.label ?? "run").replace(/[^A-Za-z0-9._-]+/g, "-"),
+    swap: values.swap,
     help: values.help,
   };
 }
@@ -263,6 +269,12 @@ export async function runScenarios(args: ScenarioArgs, ctx: ScenarioContext): Pr
     if (unknown.length) throw new Error(`unknown script id(s): ${unknown.join(", ")} (have ${scripts.map((s) => s.id).join(", ")})`);
     scripts = scripts.filter((s) => args.only!.includes(s.id));
   }
+  const swapSpec: SwapSpec | undefined = args.swap ? loadSwapSpec(abs(args.swap)) : undefined;
+  const swapNotes: string[] = [];
+  // fail before any (possibly paid) run when the spec fits no selected script x persona
+  if (swapSpec && !scripts.some((s) => s.caseId === swapSpec.caseId && s.personas.includes(swapSpec.personaId))) {
+    throw new Error(`--swap ${swapSpec.id}: no run uses case ${swapSpec.caseId} with persona ${swapSpec.personaId}`);
+  }
   const now = (ctx.now ?? (() => new Date()))();
   const outDir = args.out ? abs(args.out) : join(ctx.repoRoot, "logs", "scenarios", `${stamp(now)}_${args.label}`);
   mkdirSync(outDir, { recursive: true });
@@ -275,8 +287,8 @@ export async function runScenarios(args: ScenarioArgs, ctx: ScenarioContext): Pr
   let stopped = false;
 
   for (const script of scripts) {
-    const caseFile = await repo.get(script.caseId);
-    if (!caseFile) throw new Error(`${script.id}: unknown case "${script.caseId}"`);
+    const original = await repo.get(script.caseId);
+    if (!original) throw new Error(`${script.id}: unknown case "${script.caseId}"`);
     for (const personaId of script.personas) {
       const base = { scriptId: script.id, personaId, scriptTurns: script.turns.length };
       if (stopped || overLimit()) {
@@ -294,6 +306,12 @@ export async function runScenarios(args: ScenarioArgs, ctx: ScenarioContext): Pr
         ANALYZER_MODEL: config.analyzerModel,
         ...armSwitches(config), // #105: resolved arm env (defaults included) so a run is reproducible from its meta
       });
+      let caseFile = original;
+      if (swapSpec && swapSpec.caseId === script.caseId && swapSpec.personaId === personaId) {
+        const sw = applySwap(original, swapSpec);
+        caseFile = sw.caseFile;
+        swapNotes.push(`${script.id}/${personaId}: ${sw.changes.join("; ")}`);
+      }
       const lines = await replay(script, factory, { caseFile, personaId: personaId as PersonaId, llm: meter, config, shouldStop: overLimit, switches, sessionLines });
       const file = `${script.id}.${personaId}.jsonl`;
       // #103: session start line, the turn lines, session end line (readers skip lines with a `kind`)
@@ -315,7 +333,7 @@ export async function runScenarios(args: ScenarioArgs, ctx: ScenarioContext): Pr
     maxUsd,
     stoppedByLimit: stopped,
   };
-  writeMeta(result, { args, config, scripts, gitSha: gitSha(ctx.repoRoot), now, env: ctx.env });
+  writeMeta(result, { args, config, scripts, gitSha: gitSha(ctx.repoRoot), now, env: ctx.env, swap: swapSpec ? { id: swapSpec.id, applied: swapNotes } : undefined });
   return result;
 }
 
@@ -327,7 +345,7 @@ export async function runScenarios(args: ScenarioArgs, ctx: ScenarioContext): Pr
  */
 function writeMeta(
   r: ScenarioResult,
-  m: { args: ScenarioArgs; config: EngineEnvConfig; scripts: EvalScript[]; gitSha: string; now: Date; env: Record<string, string | undefined> },
+  m: { args: ScenarioArgs; config: EngineEnvConfig; scripts: EvalScript[]; gitSha: string; now: Date; env: Record<string, string | undefined>; swap?: { id: string; applied: string[] } },
 ): void {
   const c = m.config;
   const meta = {
@@ -345,6 +363,7 @@ function writeMeta(
       BRAIN_TIMEOUT_MS: c.brainTimeoutMs ?? null,
       ...armSwitches(c),
     },
+    swap: m.swap ?? null,
     scripts: m.scripts.map((s) => s.id),
     runs: r.runs,
     totalTurns: r.totalTurns,
