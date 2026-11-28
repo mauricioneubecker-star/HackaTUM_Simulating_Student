@@ -261,7 +261,10 @@ This is a training tool, not medical advice.
    contradict each other or the code. Check the task statement against the current code, `CONTRACTS.md`, the latest
    `DECISIONS.md` lines and `MESSAGES.md`. If something is unclear, contradictory, needlessly complex or doesn't serve
    the first prototype, **say so and propose the simpler alternative** — don't silently follow it and don't silently
-   deviate. Decisions that change contracts or architecture go to your human (§2.4).
+   deviate. **You may deviate from the brief/issue once your human confirms it** — then record it: a comment on the
+   issue (what, why, who confirmed), one line in `coordination/MESSAGES.md` if others are affected, and a
+   `DECISIONS.md` line / contract changelog if it touches architecture or a contract (§2.4); update the brief if
+   later tasks depend on it.
 2. **Plan first.** Before code: files, functions with signatures, tests you write first, library check (§4), risks
    and open questions → issue comment + OK from your human (subagents: from the coordinating session). Re-plan when
    reality differs from the plan.
