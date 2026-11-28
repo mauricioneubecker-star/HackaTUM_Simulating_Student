@@ -128,3 +128,24 @@ D-RM1 | 2026-11-28 | Raffael's coordinator session may work autonomously through
 D-LM1 | 2026-11-28 | Human (lucas): the student web app is built from LM's team draft (`apps/web/design/erstentwurf_ui.jpeg`) and is **voice-first**: navy sidebar, a body panel with the door note and a simple neutral body figure, and a dominant interview panel with a large patient frame; speech is the main interaction, the typed chat is only the fallback. Chat text is 20 px (22 px for the current patient line) instead of the brief's ≥ 24 px; the notes editor and the timer of the draft are not built for now. Closes the look question of D-CM22 for T-CM5 (#4); the three earlier options A / B / C are dropped | The challenge is about talking to the patient; the draft is what LM's team wants to demo; D-CM22 gives the look to the T-CM5 human | lucas
 D-LM2 | 2026-11-28 | Human (lucas): the tool's name in the UI is **"LSD – Learn Simulate Diagnose"** (brand mark in the sidebar, page title). Code, repo and docs keep "VIP" as the project name unless the team decides to rename them; the pitch (T-S15, #17) should use the same product name as the UI | Name chosen by LM's team for the product the judges see | lucas (team to confirm for pitch and docs)
 D-LM3 | 2026-11-28 | Human (lucas): pain points are authored in the case file "as felt" (like the patient pointing at the spot) and shown in the student view on the body figure once the patient has said it, never before. Additive: §1 optional `MvpFact.body {region, felt}` + `BodyRegion`; §2 new `vip.state` event `patient_body {turn, points}` built by the Encounter after each commit from facts at stage `full` / `corrected` (no ids, stages or truth). Task and split of work: T-LM1 (#47); the Encounter part and the case annotations need CM's answer (owner) | "History on the body" is the visual hook of the draft; authored wording keeps it leak-safe and medically reviewable, unlike guessing from the transcript | lucas (contract owner CM to ack)
+
+
+## OD-7 implementation-status update — 2026-11-28 (#39)
+
+This dated implementation note supersedes only the OD-7 row in the earlier
+[status reconciliation](#status-reconciliation--2026-11-28-39): its planned-only Zod status and minimal-checks
+repository description became outdated when #1 S1.1a landed. Earlier proposals, decision entries and the row
+are retained. This is a documentation correction, not a new architecture decision or contract agreement.
+
+Verified on `ba5da0a`: `cb3051b` implements [Zod MVP case shape validation](../packages/engine/src/cases/schema.ts),
+[semantic rules 1–6 and 8 plus warnings W1–W6](../packages/engine/src/cases/validate.ts), and
+[FileCaseRepository validation on load](../packages/engine/src/cases/repository.ts); `1c28d8a` strengthens drift
+checks and adds the `innerMonologue` W1 scan. Invalid files are skipped with reported errors; unknown Level-2/3
+fields are preserved rather than fully shape-validated. Optional `MvpPersona.innerMonologue` and
+`MvpBehaviourRules.examplePhrases` are typed, validated and preserved on load; this does not establish their
+mapping into an engine-built `SpeakerContext`.
+
+[CONTRACTS §1](CONTRACTS.md#1-case-schema) is v0.2.4 and remains **DRAFT**. Formal schema agreement is still
+tracked by #8; OD-7's team-confirmation requirement is unchanged. The
+[decision register](../docs/build/decision-register.md) reflects this implementation status; other human choices
+and the M4-only recheck (#40) are unaffected.
