@@ -139,6 +139,26 @@ export function turnLines(ctx: SpeakerContext, withIds: boolean): string[] {
 }
 
 /**
+ * Short style-only reminder at the end of either actor prompt. Optional anchors leave older contexts unchanged.
+ * @param ctx Speaker context with non-medical examples and a mood-only primer from the case.
+ * @returns At most three content lines, preceded by a blank line; never additional medical information.
+ */
+export function personaReminderLines(ctx: SpeakerContext): string[] {
+  const examples = (ctx.examplePhrases ?? []).map((text) => text.trim()).filter(Boolean).slice(0, 3);
+  const innerMonologue = ctx.innerMonologue?.trim();
+  if (!examples.length && !innerMonologue) return [];
+  const style = ctx.styleRules.slice(0, 2).join(" ");
+  const lines = ["", [
+    `Persona reminder: ${ctx.person.name}.`,
+    style,
+    "Stay this person; use lay language, never medical terms. Follow the turn instructions above.",
+  ].filter(Boolean).join(" ")];
+  if (examples.length) lines.push(`Style examples (do not repeat by default): ${examples.map((text) => `"${text}"`).join(" / ")}`);
+  if (innerMonologue) lines.push(`Private mood (never say this aloud): ${innerMonologue}`);
+  return lines;
+}
+
+/**
  * Builds the chat messages for the Speaker: stable system prefix, history, then the turn-specific user message.
  * @param ctx Speaker context for this turn.
  * @returns Messages for `LlmRequest`.
@@ -148,6 +168,6 @@ export function buildSpeakerMessages(ctx: SpeakerContext): LlmRequest["messages"
   for (const t of ctx.history) {
     messages.push({ role: t.role === "student" ? "user" : "assistant", content: t.text });
   }
-  messages.push({ role: "user", content: turnLines(ctx, true).join("\n") });
+  messages.push({ role: "user", content: [...turnLines(ctx, true), ...personaReminderLines(ctx)].join("\n") });
   return messages;
 }
