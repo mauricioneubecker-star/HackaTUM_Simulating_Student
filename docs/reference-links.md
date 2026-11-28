@@ -38,6 +38,9 @@ lockfile for Stage 1.
 | pure-rand | stage 2 (8.x), only if needed | engine (seeded choice) | https://github.com/dubzzz/pure-rand |
 | fast-check | stage 2, property tests | engine | https://fast-check.dev |
 | react / react-dom | 19.3.1 | web | https://react.dev |
+| @huggingface/transformers | 4.3.2 (**stage 2**, flagger embedder, research 17; npm version checked 2026-11-28; Node backend unverified) | engine (local embeddings / classifier) | https://github.com/huggingface/transformers.js · models: https://huggingface.co/Xenova/all-MiniLM-L6-v2 · https://huggingface.co/Xenova/multilingual-e5-small |
+| onnxruntime-node | 1.31.1 (**stage 2, only if used directly**; npm version checked 2026-11-28) | engine | https://onnxruntime.ai/docs/get-started/with-javascript/node-js.html (page not read) |
+| Llama Prompt Guard 2 (22M/86M) | **stage 2 option** (Llama 4 Community licence, gated) | flagger `jailbreak` signal | https://huggingface.co/meta-llama/Llama-Prompt-Guard-2-22M |
 | @types/react / @types/react-dom | 19.3.3 / 19.3.0 | web | https://www.npmjs.com/package/@types/react |
 | vite | 8.4.0 | web | https://vite.dev/guide/ (proxy: https://vite.dev/config/server-options#server-proxy) |
 | @vitejs/plugin-react | 6.3.0 | web | https://github.com/vitejs/vite-plugin-react |
