@@ -12,8 +12,10 @@
  *     to pendingCommitWaitMs + 150 ms): a reply that comes back after its abort (committed before the chain settles),
  *     a reply cancelled before any of its text was forwarded (LiveKit adds no assistant item for it), and a reply
  *     whose audio stream was cancelled before its first TTS frame (`ttsNode`; nothing played, so again no item, #3).
- *   - Aborts are never errors (#3): an aborted engine call, reply text or TTS request ends its stream quietly; the
- *     session's `error` handler ignores abort-type errors (`pipelines/sessionErrors.ts`, `abort.ts`).
+ *   - Aborts are never errors (#3): an aborted engine call, reply text or TTS request ends its stream quietly (an
+ *     AbortError the engine raised for another reason is logged first); TTS / STT instances drop abort-type `error`
+ *     events at the provider seam (`providers/quietAborts.ts`); the session's `error` handler skips them as a
+ *     fallback (`pipelines/sessionErrors.ts`, `abort.ts`).
  *   - A user message counts as handled only once its engine call returned a reply that was not aborted. Messages
  *     whose call never reached the engine are sent along with the next turn (see `pickEngineCall`).
  *   - The opener is attempted once (`opened` is set before `encounter.open`), so an aborted or failed opener never
@@ -55,6 +57,9 @@ export interface PatientAgentOptions {
 /** A TTS `error` event (`TTSError` in tts/tts.d.ts; read through the exported `TTSCallbacks`). */
 export type TtsErrorEvent = Parameters<lkTts.TTSCallbacks["error"]>[0];
 
+/** How many texts of replies committed as unspoken are remembered (only the latest few can still get a late item). */
+const MAX_UNSPOKEN_TEXTS = 8;
+
 /**
  * Consume a reply's text to its end, ignoring it (lets the engine's `done` resolve for a reply nobody speaks).
  * @param text Reply text deltas.
@@ -81,6 +86,8 @@ export class PatientAgent extends voice.Agent {
   private readonly reached = new Set<string>();
   private current: EncounterReply | undefined;
   private readonly awaiting: AwaitingReply[] = [];
+  /** Generated texts of the latest replies committed as unspoken (newest last; see `takeAwaitingReply`). */
+  private readonly unspokenTexts: string[] = [];
   private readonly latency = new ReplyLatencies();
   /** Tail of the engine-call chain (resolves when the last engine call settled). */
   private chain: Promise<void> = Promise.resolve();
@@ -218,7 +225,7 @@ export class PatientAgent extends voice.Agent {
         settle();
       }
     };
-    return replyStream(engineCall, abort, entry, (reply) => this.commitUnspoken(reply));
+    return replyStream(engineCall, abort, entry, (reply) => this.commitUnspoken(reply), this.log);
   }
 
   /**
@@ -230,7 +237,13 @@ export class PatientAgent extends voice.Agent {
    */
   private commitUnspoken(reply: EncounterReply): void {
     const at = this.awaiting.findIndex((r) => r.replyId === reply.replyId);
-    if (at >= 0) this.awaiting.splice(at, 1);
+    if (at >= 0) {
+      const [entry] = this.awaiting.splice(at, 1);
+      if (entry?.text) {
+        this.unspokenTexts.push(entry.text);
+        if (this.unspokenTexts.length > MAX_UNSPOKEN_TEXTS) this.unspokenTexts.shift();
+      }
+    }
     this.latency.discard(reply.replyId);
     this.opts.encounter
       .commit(reply.replyId, { heardText: "", interrupted: true }, { events: ["reply_aborted"] })
@@ -272,6 +285,11 @@ export class PatientAgent extends voice.Agent {
      * Cancelled (interruption) before any audio frame existed: nothing was heard and LiveKit adds no assistant item
      * (no forwarded text), so commit the reply as unspoken now instead of leaving it to the next turn's
      * pending-commit wait (`commit_missing`, #3).
+     * Not only interruptions cancel it: LiveKit 1.11 also cancels the audio when the TTS stream stalls with no frame
+     * for its read-idle timeout (`performTTSInference`, `DEFAULT_TTS_READ_IDLE_TIMEOUT_MS` = 10 s). Such a stalled
+     * reply is committed the same way (`reply_aborted`, interrupted, heard ""): nothing was heard either, though the
+     * student did not cut it off. A late assistant item for an unspoken reply is not committed again (see
+     * `onAssistantItem`).
      * @returns Resolves when the stream is cleaned up.
      */
     const cancelled = async (): Promise<void> => {
@@ -316,7 +334,7 @@ export class PatientAgent extends voice.Agent {
   async onAssistantItem(item: { textContent?: string | undefined; interrupted: boolean }): Promise<void> {
     if (!item.interrupted) this.bargedIn = false;
     const heardText = item.textContent ?? "";
-    const taken = takeAwaitingReply(this.awaiting, heardText);
+    const taken = takeAwaitingReply(this.awaiting, heardText, this.unspokenTexts);
     if (!taken) {
       this.log(`assistant item without a waiting reply (heard ${heardText.length} chars); not committed`);
       return;
@@ -394,6 +412,7 @@ export class PatientAgent extends voice.Agent {
  * @param abort Controller tied to the engine call's signal.
  * @param entry Accumulates the generated text (used to match the assistant item to its reply).
  * @param onUnspoken Called once for a reply cancelled before any text was forwarded (no assistant item follows).
+ * @param log Logger for non-fatal problems.
  * @returns The text stream.
  */
 function replyStream(
@@ -401,6 +420,7 @@ function replyStream(
   abort: AbortController,
   entry: AwaitingReply,
   onUnspoken: (reply: EncounterReply) => void,
+  log: (line: string) => void,
 ): ReadableStream<string> {
   let pending!: Promise<EncounterReply | undefined>;
   let reply: EncounterReply | undefined;
@@ -436,9 +456,14 @@ function replyStream(
       } catch (e) {
         finished = true;
         if (cancelled) return;
-        // An aborted reply ends its text quietly (#3); only a real failure errors the stream.
-        if (abort.signal.aborted || isAbortError(e)) controller.close();
-        else controller.error(e);
+        // Our own abort (a newer llmNode) ends the text quietly (#3). An AbortError with any other reason (the
+        // engine released the reply, e.g. on commit or encounter end) is unexpected: logged, then closed. Any other
+        // failure errors the stream.
+        if (abort.signal.aborted) controller.close();
+        else if (isAbortError(e)) {
+          log(`reply text aborted by the engine: ${e instanceof Error ? e.message : String(e)}`);
+          controller.close();
+        } else controller.error(e);
       }
     },
     cancel() {

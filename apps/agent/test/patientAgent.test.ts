@@ -81,6 +81,11 @@ function wrapEngine(inner: PatientEngine, ignoreAbort: boolean) {
         throw f;
       }
       const reply = await run();
+      if (textFailure) {
+        const f = textFailure;
+        textFailure = undefined;
+        return { ...reply, text: failing(reply.text, f) };
+      }
       const tg = textGate;
       return tg ? { ...reply, text: gated(reply.text, tg) } : reply;
     } finally {
@@ -89,6 +94,8 @@ function wrapEngine(inner: PatientEngine, ignoreAbort: boolean) {
   };
   /** Error the next engine call throws after its gate (once). */
   let failure: Error | undefined;
+  /** Error the next reply's text throws after its first delta (once). */
+  let textFailure: Error | undefined;
   /** While set, reply text starts only once this resolves. */
   let textGate: Promise<void> | undefined;
   const engine: PatientEngine = {
@@ -131,6 +138,14 @@ function wrapEngine(inner: PatientEngine, ignoreAbort: boolean) {
     failNext: (e: Error): void => {
       failure = e;
     },
+    /**
+     * Make the next reply's text throw after its first delta (the engine call itself succeeds).
+     * @param e The error.
+     * @returns Nothing.
+     */
+    failTextNext: (e: Error): void => {
+      textFailure = e;
+    },
     /** @returns A function that lets held reply text flow (replies returned meanwhile start their text late). */
     holdText: (): (() => void) => {
       let release!: () => void;
@@ -154,6 +169,20 @@ async function* gated(src: AsyncIterable<string>, gate: Promise<void>): AsyncIte
   yield* src;
 }
 
+/**
+ * Yield a reply's first delta, then throw.
+ * @param src Reply text.
+ * @param e The error to throw.
+ * @returns The first delta, then the error.
+ */
+async function* failing(src: AsyncIterable<string>, e: Error): AsyncIterable<string> {
+  for await (const d of src) {
+    yield d;
+    break;
+  }
+  throw e;
+}
+
 /** Stand-in for the OpenAI SDK 6.x `APIUserAbortError` (its `name` stays "Error", as in the SDK). */
 class APIUserAbortError extends Error {
   /** Same message as the SDK. */
@@ -166,10 +195,13 @@ class APIUserAbortError extends Error {
  * Fake LiveKit TTS: two frames per stream; the clock advances 150 ms before the first frame. While `frameGate` is set,
  * streams wait there before their first frame; closing a stream during that wait ends it like an aborted OpenAI
  * request (stream `error` = APIUserAbortError, and the TTS emits a non-recoverable `tts_error`, as LiveKit 1.11 does).
+ * With `abortAfterFirstFrame`, the next stream yields one frame and then ends by itself with that abort error (its
+ * request was aborted from elsewhere, e.g. the session TTS was closed), without the consumer cancelling.
  */
 class FakeTts extends EventEmitter {
   streams = 0;
   frameGate: Promise<void> | undefined;
+  abortAfterFirstFrame = false;
   /** @param clock Shared test clock. */
   constructor(private readonly clock: { t: number }) {
     super();
@@ -179,6 +211,8 @@ class FakeTts extends EventEmitter {
     this.streams++;
     const clock = this.clock;
     const gate = this.frameGate;
+    const abortAfterFirst = this.abortAfterFirstFrame;
+    this.abortAfterFirstFrame = false;
     let closed = false;
     let wake!: () => void;
     const closedP = new Promise<void>((r) => (wake = r));
@@ -202,6 +236,10 @@ class FakeTts extends EventEmitter {
         }
         clock.t += 150;
         yield { frame: "f1" };
+        if (abortAfterFirst) {
+          s.error = new APIUserAbortError();
+          return;
+        }
         yield { frame: "f2" };
         yield lkTts.SynthesizeStream.END_OF_STREAM;
       },
@@ -728,5 +766,66 @@ describe("PatientAgent: aborts are not errors (#3, live voice test)", () => {
     expect(h.logs.filter((l) => l.includes("engine call failed"))).toEqual([]);
     expect(h.published).toEqual([]);
     expect(h.logger.lines.flatMap((l) => l.events ?? [])).not.toContain("commit_missing");
+  });
+});
+
+describe("PatientAgent: abort follow-ups (#3 review)", () => {
+  /**
+   * A text stream holding one chunk.
+   * @param text The text.
+   * @returns The stream.
+   */
+  const textStream = (text: string) => new ReadableStream<string>({ start: (c) => (c.enqueue(text), c.close()) });
+
+  it("#3 review: an AbortError the engine raises in the reply text (not our abort) is logged and the text closes", async () => {
+    const h = setup();
+    await playOpener(h);
+    h.failTextNext(new DOMException("released on commit", "AbortError"));
+    const text = await readAll(await h.agent.llmNode(chat({ role: "user", text: "Do you smoke?", id: "u1" })));
+    expect(text.length).toBeGreaterThan(0); // the first delta came through; the stream closed without throwing
+    expect(h.logs.filter((l) => l.includes("reply text aborted by the engine") && l.includes("released on commit"))).toHaveLength(1);
+    expect(h.published).toEqual([]);
+  });
+
+  it("#3 review: a reply text failing with a real error still errors the stream", async () => {
+    const h = setup();
+    await playOpener(h);
+    h.failTextNext(new Error("speaker crashed"));
+    await expect(readAll(await h.agent.llmNode(chat({ role: "user", text: "Do you smoke?", id: "u1" })))).rejects.toThrow("speaker crashed");
+    expect(h.logs.some((l) => l.includes("reply text aborted"))).toBe(false);
+  });
+
+  it("#3 review: a TTS stream that ends with APIUserAbortError on its own (no cancel) closes the audio, not errors it", async () => {
+    const h = setup();
+    await playOpener(h);
+    const text = await readAll(await h.agent.llmNode(chat({ role: "user", text: "Do you smoke?", id: "u1" })));
+    h.fakeTts.abortAfterFirstFrame = true; // e.g. the session TTS was closed mid-request
+    const frames: unknown[] = [];
+    for await (const f of (await h.agent.ttsNode(textStream(text)))!) frames.push(f);
+    expect(frames).toEqual(["f1"]);
+    expect(h.ttsErrors).toEqual([]);
+    expect(h.logger.lines).toHaveLength(1); // no early commit: a frame was produced, LiveKit's item commits it
+  });
+
+  it("#3 review: a late item for a reply already committed as unspoken does not take the newest reply's commit", async () => {
+    const h = setup();
+    await playOpener(h);
+    h.fakeTts.frameGate = new Promise<void>(() => {});
+    const u1 = { role: "user", text: "Do you smoke?", id: "u1" } as const;
+    const text1 = await readAll(await h.agent.llmNode(chat(u1)));
+    const reader = (await h.agent.ttsNode(textStream(text1)))!.getReader();
+    const firstRead = reader.read();
+    await reader.cancel(); // committed as unspoken
+    await firstRead;
+    h.fakeTts.frameGate = undefined;
+    const text2 = await readAll(await h.agent.llmNode(chat(u1, { role: "user", text: "Any chest pain?", id: "u2" })));
+    expect(text2).not.toBe(text1);
+    // A (hypothetical) late item carrying reply 1's text must not commit reply 2.
+    await h.agent.onAssistantItem({ textContent: text1, interrupted: true });
+    expect(h.logs.some((l) => l.includes("without a waiting reply"))).toBe(true);
+    await h.agent.onAssistantItem({ textContent: text2, interrupted: false });
+    const l2 = h.logger.lines.find((l) => l.student === "Any chest pain?");
+    expect(l2).toMatchObject({ interrupted: false });
+    expect(l2?.events ?? []).not.toContain("commit_match_fallback");
   });
 });
