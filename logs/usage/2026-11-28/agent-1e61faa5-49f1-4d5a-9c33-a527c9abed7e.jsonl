@@ -1,0 +1,11 @@
+{"ts":"2026-11-28T16:38:46.025Z","sessionId":"1e61faa5-49f1-4d5a-9c33-a527c9abed7e","source":"agent","who":"CM","issue":"75","kind":"speaker","model":"gpt-5.4-mini","inputTokens":1284,"cachedTokens":0,"outputTokens":36}
+{"ts":"2026-11-28T16:38:51.919Z","sessionId":"1e61faa5-49f1-4d5a-9c33-a527c9abed7e","source":"agent","who":"CM","issue":"75","kind":"stt","model":"gpt-4o-transcribe","audioMinutes":0.033466666666666665}
+{"ts":"2026-11-28T16:38:52.978Z","sessionId":"1e61faa5-49f1-4d5a-9c33-a527c9abed7e","source":"agent","who":"CM","issue":"75","kind":"brain","model":"gpt-5.4-mini","inputTokens":2466,"cachedTokens":0,"outputTokens":41}
+{"ts":"2026-11-28T16:38:53.827Z","sessionId":"1e61faa5-49f1-4d5a-9c33-a527c9abed7e","source":"agent","who":"CM","issue":"75","kind":"speaker","model":"gpt-5.4-mini","inputTokens":1264,"cachedTokens":0,"outputTokens":15}
+{"ts":"2026-11-28T16:38:55.695Z","sessionId":"1e61faa5-49f1-4d5a-9c33-a527c9abed7e","source":"agent","who":"CM","issue":"75","kind":"stt","model":"gpt-4o-transcribe","audioMinutes":0.05533333333333333}
+{"ts":"2026-11-28T16:38:56.735Z","sessionId":"1e61faa5-49f1-4d5a-9c33-a527c9abed7e","source":"agent","who":"CM","issue":"75","kind":"stt","model":"gpt-4o-transcribe","audioMinutes":0.023866666666666668}
+{"ts":"2026-11-28T16:38:57.602Z","sessionId":"1e61faa5-49f1-4d5a-9c33-a527c9abed7e","source":"agent","who":"CM","issue":"75","kind":"brain","model":"gpt-5.4-mini","inputTokens":2482,"cachedTokens":0,"outputTokens":85}
+{"ts":"2026-11-28T16:38:58.324Z","sessionId":"1e61faa5-49f1-4d5a-9c33-a527c9abed7e","source":"agent","who":"CM","issue":"75","kind":"speaker","model":"gpt-5.4-mini","inputTokens":1299,"cachedTokens":0,"outputTokens":13}
+{"ts":"2026-11-28T16:38:59.503Z","sessionId":"1e61faa5-49f1-4d5a-9c33-a527c9abed7e","source":"agent","who":"CM","issue":"75","kind":"stt","model":"gpt-4o-transcribe","audioMinutes":0.029733333333333334}
+{"ts":"2026-11-28T16:39:02.493Z","sessionId":"1e61faa5-49f1-4d5a-9c33-a527c9abed7e","source":"agent","who":"CM","issue":"75","kind":"stt","model":"gpt-4o-transcribe","audioMinutes":0.054266666666666664}
+{"ts":"2026-11-28T16:39:03.748Z","sessionId":"1e61faa5-49f1-4d5a-9c33-a527c9abed7e","source":"agent","who":"CM","issue":"75","kind":"stt","model":"gpt-4o-transcribe","audioMinutes":0.020666666666666667}
