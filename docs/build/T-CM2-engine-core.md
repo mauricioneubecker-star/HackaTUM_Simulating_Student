@@ -195,6 +195,15 @@ End triggers: when `persona.endTriggers[i].if` fires (act or topic, same semanti
 - Heard releases: `stage = toStage`, `spokenAtTurn = turn`, `contradictionIndex` advanced. Unheard: unchanged, returned in `unheard` (releasable again).
 - Push the patient `DialogueTurn` with the heard text and `interrupted` flag. Unknown `replyId` → empty result.
 
+**External speaker (pipeline A, D-CM14, `EngineConfig.externalSpeaker`):** `respond` runs steps 1–5 as usual, then
+skips the Speaker: `speakerPrompt = deps.renderSpeakerPrompt(ctx)` (T-CM3; stub until then: a plain text dump of the
+`SpeakerContext` wording), `text` ends immediately, `done` resolves with empty raw/clean/sentences. `commit` has no
+`{F-id}` refs, so it matches instead: a planned release is heard if `heardText` matches it (the fact's case keywords or
+lay wording — reuse the analyzer's matcher / fuse.js); no match + not interrupted → heard (paraphrase), event
+`"unconfirmed_release:F-x"`; no match + interrupted → unheard (releasable again). A match of a fact that was **not**
+released → event `"leak_suspect:F-x"` (never revealed). This is the same feedback loop as the cascade: what was heard
+updates `SessionState`, and the next `policy.plan` reads it.
+
 ### 4.5 Turn log (`src/log/`)
 
 Mapping engine results → `TurnLogLine` (`buildTurnLogLine`) moved to the Encounter (T-CM6, `src/encounter/`), which is
@@ -247,6 +256,9 @@ Adding a stage-2 library: README §8 lockfile workflow (`npx npm@12.2.3 … --pa
 6. **S1.4a Engine respond/commit** (1 h): state, `SpeakerContext` builder (no hidden data — serialise + grep test), commit with refs, autocommit, `TemplateSpeaker`, stubs. ✔ engine unit tests green.
 7. **S1.4b Contract suite** (0.5 h): `runEngineContract("real engine (template)", createEngineFactory(), { config: { speaker: "template", speakerModel: "none" } })` from `@vip/shared/testing/contract` (includes end trigger and `not_in_case`, §5 0.1.2). ✔ suite green.
 8. **S1.5 Turn log + CLI** (1 h): `createTurnLogger`, `chat.ts` (through `createEncounter` if T-CM6 S1.0 is on main). ✔ manual 10-turn CLI chat on angina/P-downplayer, log has 11 valid lines. **→ M2**
+8b. **S1.5b External speaker** (0.75 h, D-CM14; after S1.4a, before T-CM10 needs the real engine): the
+   `externalSpeaker` branch in `respond` and the matching commit (4.4). ✔ unit tests: no Speaker call, `speakerPrompt`
+   has no hidden `truth`; heard/unheard/`leak_suspect` cases; the next turn's plan sees the committed stages.
 9. **S1.6 Integrate T-CM3** (0.5 h, with T-CM3): `defaultDeps()` uses `personaDeps()`; contract suite still green; CLI `--speaker llm` only after the human's yes.
 
 ### Stage 2 (after the demo works)

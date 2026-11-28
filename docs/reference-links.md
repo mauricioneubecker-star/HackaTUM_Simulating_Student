@@ -18,6 +18,9 @@ lockfile for Stage 1.
 | dotenv | 18.0.10 | agent, server | https://github.com/motdotla/dotenv |
 | @livekit/agents | 1.11.0 | agent | https://docs.livekit.io/agents/ · https://github.com/livekit/agents-js (verified in `node_modules/@livekit/agents/dist/voice/`: `turn_config/*.d.ts`, `agent_session.d.ts`, `room_io/room_io.js`) |
 | @livekit/agents-plugin-openai | 1.11.0 | agent (STT, TTS) | https://github.com/livekit/agents-js |
+| @playwright/test | 1.65.1 (T-CM5 UI loop; Chromium only; after `npm ci` run `npx -w @vip/web playwright install chromium` once) | web (e2e try-out, screenshots) | https://playwright.dev/docs/screenshots · https://playwright.dev/docs/test-webserver |
+| @axe-core/playwright | 4.14.1 (**optional**, T-CM5 UI loop) | web (a11y check) | https://playwright.dev/docs/accessibility-testing |
+| @livekit/agents-plugin-elevenlabs | 1.11.0 (**stage 2**, T-CM9; types checked via `npm pack` 2026-11-28) | agent (TTS adapter) | https://github.com/livekit/agents-js/tree/main/plugins/elevenlabs · https://elevenlabs.io/docs/overview/models |
 | @livekit/agents-plugin-silero | 1.11.0 | agent (VAD) | https://github.com/livekit/agents-js |
 | @livekit/agents-plugin-livekit | 1.11.0 | agent (turn detector) | https://github.com/livekit/agents-js |
 | @livekit/rtc-node | 1.2.3 | agent (room, text streams) | https://github.com/livekit/node-sdks |

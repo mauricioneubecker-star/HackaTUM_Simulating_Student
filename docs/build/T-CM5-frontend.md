@@ -22,6 +22,9 @@ voice (LiveKit) or by typing (text mode over SSE, works without LiveKit), plus t
 | | `.env.example` (T-CM6) — post the vars you need in MESSAGES `→ CM` |
 
 The web app imports **only** `@vip/shared` types and `@vip/shared/testing` fixtures in tests (no `@vip/engine`, no case files).
+One exception: the dev-only replay source of the UI iteration loop (§7.1) may load fixtures via a dynamic
+`import("@vip/shared/testing")` inside `if (import.meta.env.DEV)`, so it never reaches the production bundle.
+Also owned: `apps/web/e2e/` (Playwright try-out script) and `logs/ui-loop/` output (gitignored).
 
 ## 3. Interfaces
 
@@ -108,7 +111,9 @@ Picker ──Start──▶ Encounter (voice | text) ──End / session_ended�
 age, sex). `PersonaSummary.style` is **tutor-only**: show it on the card only while the debug toggle is on. Mode
 switch voice/text (voice disabled with a hint if `GET /api/health` says `voice: false`). Debug toggle (default off;
 remembered in localStorage, wrapped in try/catch; hidden when health says `debugAllowed: false`). Start = the user
-gesture that unlocks audio.
+gesture that unlocks audio. **Pipeline A/B select** (D-CM14): in voice mode, while the debug toggle is on, a
+select "Voice: Cascade (B) / Realtime (A)" sends `pipeline` in `CreateSessionRequest`; hidden in student mode
+(server default). Show the chosen pipeline in the debug panel so A/B runs are labelled.
 
 **Encounter.**
 - Header: door note (always visible), End button.
@@ -171,12 +176,48 @@ Implementation notes:
 | Voice UI hooks/components | `@livekit/components-react` 2.9.26, `@livekit/components-styles` 1.2.0 | installed |
 | SSE over POST (web) | `@microsoft/fetch-event-source` 2.0.1 | installed |
 | Component tests | `jsdom` 29.1.1, `@testing-library/react` 16.3.3, `/dom` 10.4.2, `/user-event` 14.6.13 (`// @vitest-environment jsdom` per file) | installed |
+| Try-out runs for the UI loop (§7.1): headless browser, clicks, screenshots, console capture | `@playwright/test` 1.65.1 (Chromium only); optional `@axe-core/playwright` 4.14.1 (a11y) | **installed** (1.65.1 in `apps/web`, Chromium downloaded with `npx -w @vip/web playwright install chromium`; config `apps/web/playwright.config.ts`: specs `e2e/*.e2e.ts`, projects `laptop` 1440×900 + `projector` 1280×720); axe not installed |
 | Sparklines / chips | plain SVG | stage 2 |
 
 ## 7. Plan
 
 > **Before each checkpoint: fine-grained planning step** (README §8): files, functions with signatures, tests first,
 > library check, risks → written down and OK'd by your human (subagents: by the coordinating session), then implement.
+> **After each UI checkpoint: the UI iteration loop (§7.1)** before claiming ✔.
+
+### 7.1 UI iteration loop (build → render → try out → improve, fixed number of cycles)
+
+Every **UI checkpoint** (S1.3, S1.4, S1.6, S1.8, S1.9; not the server-only ones) ends with this loop, **after** its
+unit tests are green and **before** its ✔ is claimed. It runs a **fixed number of cycles: N = 3** per checkpoint
+(your human may set another N in the checkpoint plan). Each cycle:
+
+1. **Build:** `npm run check` + `npm run build -w @vip/web` must be green (else fixing that *is* the cycle).
+2. **Render:** start server (`ENGINE=fake`) + Vite; `npm run tryout -w @vip/web` (Playwright, `apps/web/e2e/tryout.e2e.ts`)
+   opens the app at **two viewports** (laptop 1440×900, projector 1280×720) and saves screenshots of every screen
+   reached in this checkpoint.
+3. **Try out:** the same script drives the scripted scenario like a student would: picker → start text mode →
+   "Hello, what brings you in?" → "Do you smoke?" → typed follow-up → End → end screen; with debug toggle off and on.
+   Voice screens without paying: a dev-only replay source (`?replay=voice`, `import.meta.env.DEV` only) feeds
+   `FIXTURE_VOICE_TURN` through the **same** event path as `vip.state` / transcriptions, so subtitles, agent state and
+   face can be rendered without LiveKit, STT or TTS. Captured per run: screenshots, browser console errors, failed
+   requests, timings (Start → first patient text).
+4. **Review** against a fixed rubric (write it once in `apps/web/e2e/RUBRIC.md`): the checkpoint's ✔ and §9 criteria;
+   student mode shows no debug data, fact ids or persona style; subtitles readable at projector distance
+   (≥ 24 px, high contrast); face visible and changes with emotion; listening / thinking / speaking states
+   distinguishable; error states (server down, agent not joining) offer "switch to text mode"; no console errors;
+   no horizontal overflow at 1280×720. Look at the screenshots yourself (they are images you can read); for an
+   unanchored second opinion, a subagent may review only the screenshots + rubric.
+5. **Improve:** fix at most the **top 3** findings (blocking first), add a regression test where the finding is
+   testable (reducer, component, `faceParams`, or a Playwright assertion), and log the cycle.
+
+**Stop rules:** exactly N cycles; stop early only if a cycle finds no rubric failure. Never exceed N without your
+human's OK; unresolved findings go to the report, not into extra cycles. The loop never runs LiveKit, STT, TTS or
+`SPEAKER=llm` (no paid calls); the live voice check stays the checkpoint's manual ✔.
+
+**Report back** after the last cycle: `logs/ui-loop/<checkpoint>/report.md` (gitignored, screenshots next to it) with
+one row per cycle (found / fixed / test added / remaining) and the before/after screenshot paths; post a short
+summary as a comment on issue #4 (cycles run, fixed, remaining with severity) and, for remaining blockers, ask your
+human before going on.
 
 ### Stage 1 (first functional prototype)
 
@@ -190,8 +231,9 @@ Implementation notes:
    `GET /api/cases` (tests with `FIXTURE_CASES`). ✔ picker lists 3 cases against the running server.
 4. **S1.4 Text mode** (1 h): reducer, SSE client, transcript, input, End, end screen. ✔ full text conversation with the
    fake engine. **→ M1 (target Sat ~09:00)**
-5. **S1.5 Voice token** (0.5 h): `POST /api/sessions {mode:"voice"}`. ✔ JWT payload has
-   `roomConfig.agents[0].agentName === "vip-patient"` and metadata with sessionId/caseId/personaId/debug.
+5. **S1.5 Voice token** (0.5 h): `POST /api/sessions {mode:"voice", pipeline?}`. ✔ JWT payload has
+   `roomConfig.agents[0].agentName === "vip-patient"` and metadata with sessionId/caseId/personaId/debug and
+   `pipeline` when given (D-CM14; copied as is, validated with zod against `VoicePipeline`).
 6. **S1.6 Face** (1 h): `faceParams`, SVG face, `patient_emotion` wiring (text mode first). ✔ face changes with emotion events.
 7. **S1.7 Voice mode: connect + audio + subtitles** (1 h): token → `LiveKitRoom`, `RoomAudioRenderer`, mic toggle,
    `useTranscriptions`, agent state. ✔ spoken opener heard and subtitled with T-CM4's agent (fake engine).
@@ -226,6 +268,9 @@ Implementation notes:
 - `web/test/protocol.test.ts`: `parseStateEvent` rejects malformed JSON without throwing and **ignores an unknown
   `type`** (returns `undefined`, logs once); `parseTextTurnEvent` likewise ignores an unknown SSE event `type`.
 - Optional jsdom component test: debug toggle off → no `<pre>` in the DOM.
+- `web/e2e/tryout.e2e.ts` (Playwright, **not** part of `npm run check`; run by `npm run tryout -w @vip/web` with server
+  + Vite running): the §7.1 scenario at two viewports, screenshots, console errors fail the run; grows with each
+  finding the loop fixes. No network beyond localhost.
 - Manual checklist (status file): Chrome mic permission, autoplay after Start, text mode with the server only
   (no LiveKit running), debug toggle off shows no debug data (DevTools).
 
@@ -239,7 +284,8 @@ Implementation notes:
 - Nothing from `turn_debug` or snapshots is rendered or requested in student mode (`debug` false by default); persona
   `style` only shown in tutor mode; with `ALLOW_DEBUG` false the server never sends tutor data.
 - Unknown `vip.state` / SSE event types are ignored and logged.
-- No API key or case-file content in the bundle (`grep` `dist/` for `truth`, `sk-`).
+- No API key or case-file content in the bundle (`grep` `dist/` for `truth`, `sk-`, and for fixture ids such as `F-smoking` — the replay source must be dev-only).
+- Each UI checkpoint ran the UI iteration loop (§7.1) and its report summary is on issue #4.
 
 ## 10. Risks and gotchas
 

@@ -13,6 +13,10 @@ checkpoint is a thin voice slice that works with a local LiveKit server, a token
 engine — no server, no web app needed. Then T-CM5's page plugs in, and `ENGINE=real` + `SPEAKER=template` as soon
 as T-CM2's engine works.
 
+**Provider-swappable (D-CM13, README §9):** OpenAI is the Stage-1 provider, but STT/TTS live behind one provider
+module so ElevenLabs (T-CM9, Stage 2) is one adapter file plus `TTS_PROVIDER=elevenlabs` — no change to `main.ts`,
+`PatientAgent`, the engine or the Encounter.
+
 ## 2. Ownership
 
 | Owns | Must not touch |
@@ -36,6 +40,49 @@ Encounter `state` events → `vip.state`, `vip.control` → `encounter.control`,
 audio). The Encounter (T-CM6, `packages/engine/src/encounter/`) owns everything transport-free: `patient_emotion` /
 `turn_debug` / `session_ended` construction, the debug-gating / leak rule, latency bookkeeping, `TurnLogLine` writing,
 the pending-commit rule. Do not re-implement those here.
+
+**Also implements the voice-pipeline seam (D-CM14, README §9)** so pipeline A (OpenAI Realtime, T-CM10) plugs in
+next to the cascade (B, this task) without touching `main.ts` again:
+
+```ts
+// apps/agent/src/pipelines/types.ts
+export interface PipelineContext { encounter: Encounter; profile: PersonaProfile; meta: DispatchMetadata; cfg: EngineEnvConfig; room: Room; publish(e: VipStateEvent): void }
+export interface VoicePipelineImpl {
+  name: VoicePipeline;                       // "cascade" | "realtime" (protocol.ts)
+  externalSpeaker: boolean;                  // cascade false, realtime true → EngineConfig.externalSpeaker
+  start(ctx: PipelineContext): Promise<voice.AgentSession>;   // builds session + agent, calls session.start
+}
+// apps/agent/src/pipelines/index.ts: pickPipeline(meta, env) = meta.pipeline ?? env.VOICE_PIPELINE ?? DEFAULT_VOICE_PIPELINE
+// apps/agent/src/pipelines/cascade/  ← everything in 4.2 step 4–5 and 4.3 (PatientAgent, providers)
+// apps/agent/src/pipelines/realtime/ ← T-CM10
+```
+
+`main.ts` keeps only what both pipelines share: dispatch parsing, case + engine (with `externalSpeaker` from the
+chosen pipeline), Encounter, `vip.state` publishing, `vip.control` handling, close. Unknown pipeline → `vip.state`
+error + `encounter.end("error")`. Do this split in **S1.3** (when you adapt to the Encounter anyway).
+
+**Also implements the voice-provider seam (README §9, D-CM13)** in `apps/agent/src/providers/`:
+
+```ts
+// providers/types.ts — agent-internal (uses LiveKit types, so not in packages/shared)
+export interface TtsAdapter {
+  name: string;                 // "openai" | "elevenlabs" | …  → Encounter models.tts / TurnLogLine
+  model: string;                // TTS_MODEL of that provider
+  input: "text" | "segments";   // which PatientReply view ttsNode feeds (Stage 1: "text")
+  /** TTS instance for this reply; may cache. Reads only provider-neutral data + its own fields. */
+  forReply(reply: PatientReply, voice: VoiceProfile): tts.TTS;
+}
+export interface SttFactory { name: string; model: string; create(): stt.STT }
+// providers/index.ts
+export function createVoiceProviders(env: NodeJS.ProcessEnv): { tts: TtsAdapter; stt: SttFactory }; // TTS_PROVIDER / STT_PROVIDER, default "openai"; unknown → throw at startup
+// providers/openai.ts — the only file importing openai.STT / openai.TTS
+export const openaiTts: (env) => TtsAdapter;   // uses reply.tts {voice, instructions, speed}
+export const openaiStt: (env) => SttFactory;
+```
+
+Rules: `main.ts` and `PatientAgent` never import a provider plugin's STT/TTS; the OpenAI adapter is the only reader of
+`PatientReply.tts.instructions`; voice ids are per provider (the case's `ttsVoiceId` is an OpenAI name — validate it
+inside `openai.ts`, not in `main.ts`). The placeholder `openai.LLM` (§9) stays in `main.ts`; it is not a provider.
 
 **Before the Encounter lands (T-CM6 S1.0, Sat ~06:00):** S1.1/S1.2 use the fake engine directly (`engine.open` /
 `engine.respond` in `llmNode`, `reply.tts` in `ttsNode`). **Before T-CM2 lands:** load cases with a 10-line
@@ -80,7 +127,10 @@ S1.0 is on main, resolve `join(import.meta.dirname, "../../..")` by hand and rep
    construct an OpenAI client here).
 3. `const encounter = createEncounter({ engine, caseFile, logger: createTurnLogger({dir: cfg.logDir, sessionId}), mode: "voice", debug: meta.debug, allowDebug: cfg.allowDebug, models: {speaker, stt, tts} })`;
    `encounter.on(e => { if (e.kind === "state") publish(e.event) })` — forward **only** `kind: "state"` events.
-4. `new voice.AgentSession({ vad, stt: new openai.STT({ model: STT_MODEL, language: "en" }), llm: <placeholder>, tts: new openai.TTS({ model: TTS_MODEL, voice: profile.voice.ttsVoice as TTSVoices }), turnHandling })` — see 4.4.
+4. `const providers = createVoiceProviders(process.env)` (once, at startup);
+   `new voice.AgentSession({ vad, stt: providers.stt.create(), llm: <placeholder>, tts: providers.tts.forReply(<opener reply or a default>, profile.voice), turnHandling })` — see 4.4.
+   (OpenAI adapter: `new openai.STT({ model: STT_MODEL, language: "en" })`, `new openai.TTS({ model: TTS_MODEL, voice })`.)
+   Pass `models: {stt: providers.stt.name + ":" + providers.stt.model, tts: providers.tts.name + ":" + providers.tts.model}` to the Encounter.
 5. `session.start({ agent: new PatientAgent(encounter, …), room: ctx.room })` (room text input stays on: `lk.chat`).
 6. `ctx.room.registerTextStreamHandler(TOPICS.control, …)` → `parseControlMessage(text)` → `encounter.control(msg)`.
    `session_started` is emitted by `encounter.open()`.
@@ -97,7 +147,7 @@ S1.0 is on main, resolve `join(import.meta.dirname, "../../..")` by hand and rep
 | `onEnter()` | — | `this.session.generateReply()` → `llmNode` opens the encounter |
 | `llmNode(chatCtx, toolCtx, modelSettings)` | first call: `encounter.open({signal, t0})`; later: last user `ChatMessage` in `chatCtx.items` whose `id` ≠ last handled id → `encounter.turn(msg.textContent, {signal, studentInterrupted, t0})`; nothing new / empty text → return `null` | `studentInterrupted` = the assistant message before it has `interrupted: true`. Set `this.current = reply` (an `EncounterReply`; `patient_emotion` is already published by the Encounter when `turn()` resolves), return `ReadableStream.from(reply.text)`; the stream's `cancel()` aborts the turn's `AbortController`. Put the "which call?" decision in a pure helper `pickEngineCall(items, handledId, opened)` (unit-tested). **Typed input vs. interrupted reply:** `lk.chat` interrupts the patient, and the cut-off reply's `conversation_item_added` may come *after* this `llmNode` call. `encounter.turn` handles it (pending-commit rule, `encounter.ts`): it waits ≤ 300 ms for that commit, else commits the reply as interrupted with unknown heard text (`heardText: ""`), never as fully heard. So never call `engine.respond` directly (its autocommit counts the cut-off reply as heard) |
 | `onUserTurnCompleted` | — | not used for the engine (would miss `lk.chat`) |
-| `ttsNode(text, modelSettings)` | uses `this.current.tts` | `new openai.TTS({model, voice: tts.voice as TTSVoices, speed, instructions})` per reply (cache by voice+instructions+speed); wrap in `tts.StreamAdapter` with a sentence tokenizer, mirror `Agent.default.ttsNode` (`dist/voice/agent.js` ≈ l. 422). Text is already clean — strip nothing |
+| `ttsNode(text, modelSettings)` | uses `this.current` | `providers.tts.forReply(this.current, profile.voice)` — the adapter builds/caches the TTS (OpenAI: `new openai.TTS({model, voice: tts.voice as TTSVoices, speed, instructions})`, cache by voice+instructions+speed); wrap in `tts.StreamAdapter` with a sentence tokenizer **only if the TTS is non-streaming** (`capabilities.streaming === false`; ElevenLabs streams), mirror `Agent.default.ttsNode` (`dist/voice/agent.js` ≈ l. 422). Text is already clean — strip nothing. No provider name appears in this hook |
 | `transcriptionNode` | default | patient transcript on `lk.transcription` is the clean text |
 | `conversation_item_added` (role assistant) | `encounter.commit(replyId, {heardText: item.textContent, interrupted: item.interrupted}, {latency: {sttMs, ttsFirstAudioMs, firstAudioMs}})` | `replyId` = the reply that produced this item (remember it per `llmNode` call; a late commit for a reply the Encounter already closed is ignored). The Encounter then emits `turn_debug` (debug only), writes the `TurnLogLine` and, after an end-trigger reply, `session_ended {reason:"end_trigger"}` |
 | `user_state_changed` speaking → listening | — | t0 of the turn (typed input: t0 = `llmNode` start); passed as `t0` to `turn()` |
@@ -171,10 +221,12 @@ wraps the engine, so nothing else changes.
    Encounter yet), dotenv from the repo root, placeholder LLM, `PatientAgent.llmNode` calling `open`/`respond`,
    default TTS voice. ✔ (within the S1.0 budget) join from the Playground (or `slice.html`), hear the opener; say
    "Do you smoke?" → hear "Now and then."; OpenAI usage shows no chat-completion request.
-2. **S1.2 Emotional TTS + latency** (1 h): `ttsNode` override with per-reply `instructions`/`speed`/voice;
+2. **S1.2 Emotional TTS + latency** (1 h): provider module (`providers/{types,openai,index}.ts`, `TTS_PROVIDER` /
+   `STT_PROVIDER` default `openai`), `ttsNode` override via `TtsAdapter.forReply` with per-reply `instructions`/`speed`/voice;
    `firstAudioMs` per turn logged. ✔ log shows a different `ttsInstructions` for two personas and `firstAudioMs` for
    every turn. **→ M1v (target Sat ~08:00)**
-3. **S1.3 Adapt to the Encounter + `lk.chat`** (1 h, once T-CM6 S1.0 is on main): `llmNode` → `encounter.open/turn`,
+3. **S1.3 Adapt to the Encounter + `lk.chat` + pipeline seam** (1 h, once T-CM6 S1.0 is on main): move the cascade
+   into `pipelines/cascade/` behind `VoicePipelineImpl` (§3, D-CM14); `llmNode` → `encounter.open/turn`,
    `conversation_item_added` → `encounter.commit`, Encounter `state` events → `vip.state`, `vip.control` →
    `parseControlMessage` → `encounter.control`; `pickEngineCall` + parser tests. ✔ typing "Do you smoke?" on `lk.chat`
    (Playground chat box) advances `F-smoking` exactly like the spoken question (log); typing while the patient speaks
@@ -195,6 +247,7 @@ wraps the engine, so nothing else changes.
 - p50/p95 `firstAudioMs` printed at session end; git SHA in the `engine` field.
 - STT model comparison (`gpt-4o-transcribe` vs `gpt-4o-mini-transcribe`), `keytermsOptions` for lay/medical terms.
 - Per-sentence TTS instructions (needs T-CM3 per-sentence tags); reconnect handling.
+- ElevenLabs TTS adapter: separate task **T-CM9** ([brief](T-CM9-elevenlabs-tts.md)); it only adds `src/providers/elevenlabs.ts`.
 
 ## 7. Test plan
 
@@ -206,6 +259,10 @@ Default tests use `fakeEngineFactory` and never open LiveKit or OpenAI connectio
   `parseDispatchMetadata` (bad JSON → error), `parseControlMessage` (valid messages; malformed JSON → `undefined`;
   **unknown `type` (e.g. `{"type":"exam","examId":"X-1"}`) → `undefined` + one log line, no throw**).
   `turn_debug` / `session_ended` construction and debug gating are tested once, in T-CM6's Encounter tests.
+- `agent/test/providers.test.ts`: `createVoiceProviders` (default `openai`; unknown name → throws); for **every
+  registered adapter** (a list, so T-CM9 only appends ElevenLabs): `forReply` on a fake `PatientReply` with two
+  different affects returns a TTS with the expected options (construct only, no network; dummy key). OpenAI adapter:
+  invalid `ttsVoiceId` → clear error. A grep-style test: no file outside `src/providers/` imports `openai.TTS` / `openai.STT`.
 - Manual check (write it into the status file): 5-minute voice chat per persona with the fake engine, then the real
   engine; note `firstAudioMs` per turn, stuck turns, interruption behaviour, typed `lk.chat` input.
 
@@ -219,6 +276,9 @@ Default tests use `fakeEngineFactory` and never open LiveKit or OpenAI connectio
 - `turn_debug` and snapshots never sent when `debug` is false or `ALLOW_DEBUG` is false (the agent forwards only
   Encounter `state` events); no secret in logs.
 - Unknown `vip.control` types are ignored and logged.
+- Provider-swappable: STT/TTS built only in `src/providers/` and chosen by `TTS_PROVIDER` / `STT_PROVIDER`
+  (default `openai`); `models.tts` in the turn log names provider + model. Adding ElevenLabs (T-CM9) needs no change
+  outside `src/providers/` and its test list.
 - Avatar-ready (documented, not implemented): the code path works unchanged if an `AvatarSession` is started before
   `session.start` — all patient audio goes through `session.output.audio`; note in the status file how to plug one in.
 
@@ -236,6 +296,8 @@ Default tests use `fakeEngineFactory` and never open LiveKit or OpenAI connectio
   construct a TTS per reply (or per affect change) in `ttsNode`. OpenAI TTS is non-streaming
   (`capabilities.streaming = false`), so audio starts after the first full sentence; short first sentences matter.
 - gpt-4o-mini-tts has **no inline audio tags**; engine text is already clean. Never pass `[sighs]` to TTS.
+- Don't let OpenAI specifics leak out of `src/providers/openai.ts` (the `TTSVoices` cast, `instructions`, the
+  per-reply-instance trick, the non-streaming `StreamAdapter`): each is OpenAI-only and would block T-CM9.
 - **Heard text is estimated:** OpenAI TTS has no word alignment, so the truncated `conversation_item_added` text on
   barge-in comes from LiveKit's transcription sync estimate. "Sentence fully heard" in `engine.commit` is
   approximate (± a few words) — acceptable for the prototype; log `interrupted` turns.

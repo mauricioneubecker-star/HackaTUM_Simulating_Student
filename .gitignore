@@ -22,3 +22,7 @@ logs/
 
 # Benchmark datasets (downloaded by T-CM8 scripts, never committed)
 data/
+
+# Playwright (T-CM5 UI loop)
+test-results/
+playwright-report/

@@ -57,6 +57,14 @@ export interface CaseSummary {
 
 export type SessionMode = "voice" | "text";
 
+/**
+ * Voice pipeline (since §2 0.3.2 / §4 0.2.2, D-CM14). `cascade` = B: STT → engine (Director + Speaker) → TTS.
+ * `realtime` = A: OpenAI Realtime speech-to-speech; the engine still decides what may be said (Director),
+ * the realtime model speaks it. Default: env VOICE_PIPELINE, else "cascade".
+ */
+export type VoicePipeline = "cascade" | "realtime";
+export const DEFAULT_VOICE_PIPELINE: VoicePipeline = "cascade";
+
 /** GET /api/health (typed since §4 0.2.1). */
 export interface HealthResponse {
   ok: true;
@@ -79,6 +87,8 @@ export interface CreateSessionRequest {
    * Not a security boundary (see the file header).
    */
   debug?: boolean;
+  /** Voice mode only: which pipeline to run (A/B testing, D-CM14). Unset = server default. Ignored for text. */
+  pipeline?: VoicePipeline;
 }
 
 /** 201 response of POST /api/sessions */
@@ -135,6 +145,8 @@ export interface DispatchMetadata {
   caseId: string;
   personaId: PersonaId;
   debug: boolean;
+  /** Since §2 0.3.2 (D-CM14). Unset = the agent's default (env VOICE_PIPELINE, else "cascade"). */
+  pipeline?: VoicePipeline;
 }
 
 /** Text-stream topics. lk.* are built into LiveKit Agents; vip.* are ours. */

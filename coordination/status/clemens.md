@@ -1,7 +1,7 @@
 # Status — clemens
 
 - **Initials:** CM
-- **Last updated:** 2026-11-28 05:40
+- **Last updated:** 2026-11-28 06:45
 
 Only this person's Claude edits this file (`CLAUDE.md` §2).
 
@@ -25,6 +25,14 @@ Only this person's Claude edits this file (`CLAUDE.md` §2).
 - Design docs and research: `docs/vip-design/` (start with requirements.md)
 
 ## Session log (newest first, keep the last ~5)
+
+### 2026-11-28 06:45
+- **Did:** UI iteration loop in T-CM5 §7.1 (N = 3 cycles, Playwright, fixture replay); D-CM14 pipelines A + B side by side: contracts §2 0.3.2 / §4 0.2.2 (`VoicePipeline`, `pipeline`), §5 0.1.3 (`externalSpeaker`, `speakerPrompt`, `renderSpeakerPrompt`, match-based commit + `leak_suspect`); T-CM4 pipeline seam, T-CM2 S1.5b, T-CM3 S1.4b, T-CM5 A/B select; new T-CM10 (#14)
+- **Left open:** LLM Director question (user asked for a report first); Playwright install; realtime budget
+
+### 2026-11-28 06:10
+- **Did:** plan: voice providers swappable by env (D-CM13) — T-CM4 provider module (`TtsAdapter`, `TTS_PROVIDER`), T-CM3 keeps affect provider-neutral, README §9 voice providers + latency rules; Stage-2 task T-CM9 ElevenLabs TTS adapter (#13, brief); ElevenLabs LiveKit plugin 1.11.0 types checked
+- **Left open:** ElevenLabs account/budget/privacy (before T-CM9)
 
 ### 2026-11-28 05:40
 - **Did:** two cold reviews of the build plan + fixes (stage 1/2, T-CM4 agent-only with voice slice first, T-CM5 server+web, new T-CM6 encounter/demo, T-CM7 consistency, T-CM8 benchmark, extension points incl. live avatar, lockfile guard); architecture §0b prototype deviations; board moved to GitHub Issues #1–#12 with labels + milestones (D-CM12)

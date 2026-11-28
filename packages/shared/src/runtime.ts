@@ -485,6 +485,13 @@ export interface EngineConfig {
   historyTurns?: number;
   /** Seed for any randomness (tangents, phrasing choice) — eval reproducibility. */
   seed?: number;
+  /**
+   * Since §5 0.1.3 (D-CM14, voice pipeline A): the words are spoken by an external speech-to-speech model
+   * (OpenAI Realtime), not by our Speaker. `respond()` still runs analyzer → policy → affect, but skips the
+   * Speaker: `PatientReply.text` ends without items and `PatientReply.speakerPrompt` carries the instructions
+   * for the external model. Default false (cascade, pipeline B).
+   */
+  externalSpeaker?: boolean;
 }
 
 /** A reply in flight. */
@@ -507,6 +514,20 @@ export interface PatientReply {
    * either `text` or `segments` (both views of one stream), never both. Unset in Stage 1.
    */
   segments?: AsyncIterable<{ text: string; tags: EmotionTag[] }>;
+  /**
+   * Only with `EngineConfig.externalSpeaker` (since §5 0.1.3, D-CM14): instructions for a speech-to-speech
+   * model, rendered from this turn's `SpeakerContext` (persona, style rules, affect incl. the VoiceStyler tone,
+   * released facts as lay wording only, deflections, history) by `EngineDeps.renderSpeakerPrompt`. Contains
+   * nothing the `SpeakerContext` doesn't — so the closed-world/leak rule holds for pipeline A too.
+   * Feedback to the Director is the same as in the cascade: the caller commits what was heard
+   * (`engine.commit(replyId, {heardText, interrupted})`, heardText = the realtime model's output transcript,
+   * truncated at barge-in), the engine updates SessionState, and the next turn's DisclosurePolicy plans from it.
+   * Commit rule without {F-id} markers: a planned release counts as revealed if `heardText` matches it (case
+   * keywords / lay wording, same matcher as the analyzer); no match + not interrupted → revealed anyway (the model
+   * paraphrased); no match + interrupted → stays releasable. Matches of facts that were **not** released are
+   * logged as suspected leaks (turn log), never revealed.
+   */
+  speakerPrompt?: string;
   /** Resolves when the Speaker stream ended (or was aborted). */
   done: Promise<ReplyResult>;
 }
@@ -627,6 +648,12 @@ export interface EngineDeps {
    * `llm`: LlmSpeaker (T-CM3). `template`: TemplateSpeaker (T-CM2).
    */
   speakers: Record<SpeakerMode, (llm: LlmClient, config: EngineConfig) => Speaker>;
+  /**
+   * Renders a SpeakerContext as instructions for an external speech-to-speech model (pipeline A,
+   * `EngineConfig.externalSpeaker`). Same prompt content the LlmSpeaker uses, without the markup rules
+   * ({F-id} markers, [tags]) since the external model speaks directly. T-CM3; optional (since §5 0.1.3).
+   */
+  renderSpeakerPrompt?: (ctx: SpeakerContext) => string;
   /** One parser per reply. T-CM3 (T-CM2 stub until then). */
   markupParser: (allowedTags: EmotionTag[]) => MarkupParser;
   /** Clock in ms (performance.now in production; injectable for tests). */

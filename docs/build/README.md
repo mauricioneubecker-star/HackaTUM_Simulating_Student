@@ -4,7 +4,7 @@
 > Encounter layer, repo-root paths, forward-compatible parsers, `createLlmClient`, TTS seam, lockfile guard,
 > `ALLOW_DEBUG`; CONTRACTS §2 0.3.1, §3 0.2.2, §4 0.2.1, §5 0.1.2). Status: DRAFT.
 > Contracts: [`coordination/CONTRACTS.md`](../../coordination/CONTRACTS.md) §1–§5 · normative types: [`packages/shared/src/`](../../packages/shared/src/).
-> Task briefs: [T-CM2 engine core](T-CM2-engine-core.md) · [T-CM3 persona, emotion & Speaker](T-CM3-persona-emotion-speaker.md) · [T-CM4 voice agent](T-CM4-voice-backend.md) · [T-CM5 server + web](T-CM5-frontend.md) · [T-CM6 demo runbook + integration](T-CM6-demo-integration.md) · Stage 2: [T-CM7 consistency check v1](T-CM7-consistency-check.md) · [T-CM8 conversation benchmark](T-CM8-conversation-benchmark.md).
+> Task briefs: [T-CM2 engine core](T-CM2-engine-core.md) · [T-CM3 persona, emotion & Speaker](T-CM3-persona-emotion-speaker.md) · [T-CM4 voice agent](T-CM4-voice-backend.md) · [T-CM5 server + web](T-CM5-frontend.md) · [T-CM6 demo runbook + integration](T-CM6-demo-integration.md) · Stage 2: [T-CM7 consistency check v1](T-CM7-consistency-check.md) · [T-CM8 conversation benchmark](T-CM8-conversation-benchmark.md) · [T-CM9 ElevenLabs TTS adapter](T-CM9-elevenlabs-tts.md) · Experimental (Stage 1, parallel): [T-CM10 voice pipeline A — OpenAI Realtime](T-CM10-realtime-pipeline.md).
 
 ## 1. Goal and scope
 
@@ -20,7 +20,7 @@ own ✔ — and **Stage 2 (after the demo works)** — a list nobody starts befo
 |---|---|---|
 | Engine: Zod case load (rules 1–4, 8), rule analyzer (lexicon + case keywords + follow-up cue + fuse.js), release policy (spontaneous, open, specific, vague_then_full, rapport gate, lie — `honest_error` handled like a lie, not_in_case, caps, end), respond/commit, TemplateSpeaker, CLI, `findRepoRoot` / `loadEngineConfig` / `createLlmClient` | LlmAnalyzer, compromise lemmatisation, lint W1–W3, OCEAN / Level-2 fields, `contradiction` kind, scenario runner, property tests, `FileCaseRepository.reload()` | Case creator, generated cases |
 | Persona: style presets (baseline, maxSentences, voice, speed, timing), simple affect model (decay + ~5 signals + labels), VoiceStyler, LlmSpeaker prompt (history 40 turns), markup parser (split-delta tests), OpenAI LlmClient, one paid model latency probe (human yes) | per-sentence tags/styling (`PatientReply.segments`), `guarded` / `relieved` labels, improvisation memory (OD-18) | Lip-sync, 3D avatar, voice cloning |
-| Agent: fake engine first, then real; LiveKit adapter of the Encounter; per-reply TTS instructions; persona timing; firstAudioMs measured; `lk.chat` handled (pending-commit rule) | exact interruption commit, p50/p95 report, git SHA in logs | Exam, labs, ECG, imaging |
+| Agent: fake engine first, then real; LiveKit adapter of the Encounter; per-reply TTS instructions; persona timing; firstAudioMs measured; `lk.chat` handled (pending-commit rule); **STT/TTS only via the provider module** (`TtsAdapter`, `TTS_PROVIDER=openai`, §9); **pipeline seam** (`VoicePipelineImpl`, cascade = B); **T-CM10: pipeline A (OpenAI Realtime, gated by the Director) + A/B report** (experimental, does not block the demo) | exact interruption commit, p50/p95 report, git SHA in logs; **T-CM9 ElevenLabs TTS adapter** (switch by env, A/B vs. OpenAI) | Exam, labs, ECG, imaging |
 | Server (T-CM5): health, cases, voice token, text SSE (HTTP adapter of the Encounter), end, `ALLOW_DEBUG` | reconnect | Login, persistence, deployment |
 | Web: picker, voice mode, subtitles, simple SVG face, text fallback, End button, raw-JSON debug toggle | full tutor panel (sparklines, chips), end-screen stages, Safari | Evaluation, scoring, debrief |
 | Demo (T-CM6): **Encounter first** (shared session layer), demo script early, runbook, install + one-laptop start, backup video | **T-CM7 consistency check v1** (deterministic checks on turn logs + replays, LLM judge behind `VIP_LIVE`); **T-CM8 conversation benchmark** (PriMock57 / Fareez human SP transcripts vs. VIP, same metrics, pitch chart) | |
@@ -101,6 +101,8 @@ CLI (no server, no LiveKit): `npm run chat -w @vip/engine -- --case angina-stabl
 | `scripts/`, root `package.json` scripts, `.env.example`, `docs/build/RUNBOOK.md` | **T-CM6** | install script, `npm run demo`, runbook (demo script early), integration checks | everything |
 | `packages/engine/src/eval/`, `packages/engine/{test/eval,evals}/` | **T-CM7** (Stage 2) | deterministic checks, replay runner, optional LLM judge, report | `TurnLogLine` (§3), markup (§5), `createEngineFactory` |
 | `packages/engine/src/eval/benchmark/`, `packages/engine/test/eval/benchmark/`, `data/` (gitignored) | **T-CM8** (Stage 2) | dataset download + normalisers, shared metrics, benchmark report + chart | `TurnLogLine` (§3), T-CM7 metric helpers, T-CM2 analyzer rules |
+| `apps/agent/src/pipelines/realtime/` | **T-CM10** (experimental) | pipeline A: OpenAI Realtime speaks `speakerPrompt`, heard transcript committed back | `VoicePipelineImpl` (T-CM4), `EncounterReply.speakerPrompt`, `encounter.commit` |
+| `apps/agent/src/providers/elevenlabs.ts` (+ voice map) | **T-CM9** (Stage 2) | ElevenLabs `TtsAdapter` (affect → `voiceSettings`, tags from `segments`) | `TtsAdapter` (T-CM4), `PatientReply`, `VoiceProfile` |
 | `cases/` | CM drafts; medical teammate reviews | case files v0.2 (`endTriggers: closing`) | — |
 
 Engine test folders (no overlap): T-CM2 `packages/engine/test/{cases,director,engine,log}/`, T-CM3
@@ -125,6 +127,8 @@ T-CM3 persona/affect/speaker ── own tests + inline fakes ──▶ personaDe
 T-CM6 demo ── install script + runbook ──▶ npm run demo once server/agent/web start ──▶ M4/M5 checks, backup video
 T-CM7 consistency check (Stage 2) ── after M4: turn logs + replays through createEngineFactory ──▶ pitch numbers
 T-CM8 conversation benchmark (Stage 2) ── after M4: PriMock57/Fareez + VIP logs, T-CM7 helpers ──▶ "VIP vs. human SP" chart
+T-CM10 pipeline A (experimental) ── spike after T-CM4 S1.1 ──▶ seam after T-CM4 S1.3 ──▶ real engine after T-CM2 S1.5b + T-CM3 S1.4b ──▶ A/B report
+T-CM9 ElevenLabs TTS (Stage 2) ── after M4: T-CM4's provider module + budget/account ──▶ TTS_PROVIDER=elevenlabs, A/B latency + voice quality
 ```
 
 | Task | Starts now with | Blocks on | Hands over |
@@ -136,6 +140,8 @@ T-CM8 conversation benchmark (Stage 2) ── after M4: PriMock57/Fareez + VIP l
 | T-CM6 | `fakeEngineFactory` + shared types (Encounter), brew, `.env.example`, runbook | the others for integration checks | `createEncounter` + `buildTurnLogLine` (S1.0), demo script, `npm run demo`, runbook, backup video |
 | T-CM7 (Stage 2) | after M4 | stable `TurnLogLine` (§3) + markup (§5), T-CM2's engine | `npm run eval -w @vip/engine`, report + summary numbers |
 | T-CM8 (Stage 2) | after M4 | stable `TurnLogLine` (§3), T-CM7's metric helpers (jargon list, sentence count) | `npm run benchmark -w @vip/engine`, report + pitch chart |
+| T-CM10 (Stage 1, experimental) | spike with the fake engine (`externalSpeaker`) once T-CM4 S1.1 runs | T-CM4 S1.3 seam; T-CM2 S1.5b; T-CM3 S1.4b; budget (human) | `pipeline: "realtime"` per session, A/B report → demo choice |
+| T-CM9 (Stage 2) | after M4 | T-CM4's provider module (`TtsAdapter`), an ElevenLabs account + key + budget (human), voice choice per persona | `TTS_PROVIDER=elevenlabs` works; A/B note (latency, quality, cost) |
 
 ## 5. Milestones
 
@@ -171,7 +177,11 @@ agent, server and CLI load the env with `dotenv.config({ path: join(findRepoRoot
 | `SPEAKER` | engine (`loadEngineConfig` → `EngineConfig.speaker`) | `template` (default, free) \| `llm` |
 | `SPEAKER_MODEL` | engine | `gpt-5.4-mini` (candidates: `gpt-5.4-nano`, `gpt-4.1-mini`; T-CM3 probe decides) |
 | `ANALYZER_MODEL` · `ANALYZER_TIMEOUT_MS` | engine (stage 2) | unset = rules only · `250` |
-| `STT_MODEL` · `TTS_MODEL` | agent | `gpt-4o-transcribe` · `gpt-4o-mini-tts` |
+| `VOICE_PIPELINE` | agent (default when the token has no `pipeline`) | `cascade` (B) \| `realtime` (A, T-CM10) |
+| `REALTIME_MODEL` · `REALTIME_GATING` | agent, pipeline A | `gpt-realtime` (plugin default) · `gated` \| `open` (comparison only) |
+| `STT_PROVIDER` · `TTS_PROVIDER` | agent (`createVoiceProviders`, §9) | `openai` · `openai` (Stage 2: `elevenlabs`, T-CM9) |
+| `STT_MODEL` · `TTS_MODEL` | agent | `gpt-4o-transcribe` · `gpt-4o-mini-tts` (model of the selected provider) |
+| `ELEVEN_API_KEY` | agent, only with `TTS_PROVIDER=elevenlabs` (Stage 2) | — (name read by the LiveKit plugin) |
 | `CASES_DIR` · `VIP_LOG_DIR` | engine, server, agent | `cases` · `logs` (relative = to the repo root) |
 | `PORT` · `WEB_ORIGIN` | server | `8787` · `http://localhost:5173` |
 | `ALLOW_DEBUG` | server, agent (via `loadEngineConfig` → `createEncounter({allowDebug})`) | `false` (unset); `true` for development / the tutor moment. When false: server forces `debug=false` (text sessions + `DispatchMetadata`), agent ignores `set_debug`. Not a security boundary (§8) |
@@ -201,6 +211,10 @@ npm run demo                                  # T-CM6: livekit-server + server +
   functions/classes with signatures, the tests you will write first, the library check (which existing dep or
   npm package covers it, CLAUDE.md §4), and risks / open questions. Get an OK from your human (subagents: from the
   coordinating session) before implementing. Re-plan when the checkpoint turns out bigger than ~1 h.
+- **UI iteration loop (T-CM5 §7.1):** every UI checkpoint ends with a fixed number of build → render (Playwright
+  screenshots) → try out (scripted scenario, fake engine, voice via dev-only fixture replay) → improve cycles (N = 3,
+  top 3 fixes each, no paid calls), then a report on the issue. Playwright 1.65.1 is installed in `apps/web`; after
+  `npm ci` run `npx -w @vip/web playwright install chromium` once per machine.
 - **Folders:** only touch the folders your brief owns; shared touchpoints in §3 are announced in MESSAGES first.
 - **Contracts (D-CM9):** types in `packages/shared/src` are normative, owned by CM. **Additive** changes (new optional
   field, new type/constant, new union member consumers may ignore): make them yourself — patch-bump the section in
@@ -254,10 +268,54 @@ Further extension points:
   transport (e.g. a phone bridge) is one more adapter; a new in-process consumer subscribes with `encounter.on(…)`.
 - **Providers:** STT/TTS behind the LiveKit plugins, the Speaker LLM behind `LlmClient` (D-CM3) — swap vendors in one
   place. LLM clients are built only by `createLlmClient(config)` (no-op for `SPEAKER=template`).
-- **TTS seam:** `PatientReply.tts {voice, instructions, speed}` is the OpenAI adapter's view (per-reply instructions, no
-  inline tags). Providers with inline tags (ElevenLabs, Cartesia) read the optional `PatientReply.segments`
-  (`{text, tags}` per sentence, tags kept; unset in Stage 1). `ttsVoiceId` is provider-specific: another provider gets
-  a per-provider voice map, not a reinterpreted id. STT providers swap behind the LiveKit STT plugin.
+
+**Voice pipelines — A and B side by side (D-CM14).** OD-1 is tried both ways: **B cascade** (STT → engine → TTS,
+T-CM4, default) and **A speech-to-speech** (OpenAI Realtime, T-CM10). Same worker, same Encounter, same engine, same
+web app; only `apps/agent/src/pipelines/<name>/` differs (`VoicePipelineImpl`, chosen per session via
+`CreateSessionRequest.pipeline` → `DispatchMetadata.pipeline`, else `VOICE_PIPELINE`). In A the **Director still
+decides**: the engine runs with `externalSpeaker`, the realtime model gets only `speakerPrompt` (rendered from
+`SpeakerContext`), and the heard transcript is committed back exactly like in B, so `SessionState` (what is already
+revealed) feeds the next plan. Without `{F-id}` markers, commit matches releases on the heard text and logs
+`leak_suspect` for unreleased facts (CONTRACTS §5 0.1.3). A further pipeline = one more folder.
+
+**Voice providers — switching to ElevenLabs later (D-CM13).** Stage 1 runs OpenAI STT/TTS only, but the build must let
+us switch TTS (and STT) to **ElevenLabs** by adding one adapter file and setting an env var — no change to the engine,
+the Encounter, the server, the web app or the case files' meaning. Stage-1 rules (T-CM4 owns them, T-CM3 keeps the
+engine side neutral):
+- **One provider module in the agent:** `apps/agent/src/providers/` with `types.ts` (`TtsAdapter`, `SttFactory`),
+  `openai.ts` (the Stage-1 adapter) and `index.ts` (`createVoiceProviders(env)` picks by `TTS_PROVIDER` /
+  `STT_PROVIDER`, default `openai`; unknown name → startup error). **No `@livekit/agents-plugin-openai` STT/TTS import
+  anywhere else** (the placeholder LLM is the only other plugin use). `ttsNode` only calls
+  `ttsAdapter.forReply(reply)`; `main.ts` only calls `stt.create()`.
+- **`TtsAdapter` (agent-internal, LiveKit types, so not in `packages/shared`):**
+  `{ name: string; model: string; forReply(reply: PatientReply, voice: VoiceProfile): tts.TTS; input: "text" | "segments" }`.
+  It may cache TTS instances (OpenAI: per voice+instructions+speed; ElevenLabs: one instance + `updateOptions({voiceSettings})`).
+  `name`/`model` go into the Encounter's `models.tts` and so into every `TurnLogLine`.
+- **Provider-neutral inputs only:** an adapter reads `reply.plan.affect` / `plan.rapport` (provider-neutral, already in
+  `TurnPlan`), `VoiceProfile` (`speed`, `allowedTags`) and optionally `reply.segments` (per-sentence tags, Stage 2).
+  `PatientReply.tts.instructions` is the **OpenAI adapter's** input (from `VoiceStyler`); other adapters ignore it and
+  map affect themselves (ElevenLabs: affect → `voiceSettings {stability, style, speed}`, tags → inline `[sighs]`).
+- **Voice ids are per provider:** `ttsVoiceId` in the cases is an OpenAI voice name. ElevenLabs voices come from a
+  per-provider voice map (Stage 2, T-CM9: additive optional `personality.voice.providerVoices {elevenlabs: "<id>"}` in
+  §1, fallback: a map in the adapter keyed by persona id). Never reinterpret `ttsVoiceId` as another provider's id.
+- **Heard text:** the commit path (`conversation_item_added` → `encounter.commit`) must not assume OpenAI's estimated
+  truncation; with ElevenLabs' word alignment (`syncAlignment`) the same code gets a more exact `heardText` for free.
+- **Test seam:** `apps/agent/test/providers.test.ts` runs every registered adapter against a fake `PatientReply`
+  (no network: construct only, assert options); adding ElevenLabs = adding it to that list.
+- Verified 2026-11-28: `@livekit/agents-plugin-elevenlabs` **1.11.0** exists (same version as our agents packages), has
+  `voiceSettings {stability, similarity_boost, style, speed}`, `updateOptions({voiceId, voiceSettings, model})`, models
+  incl. `eleven_flash_v2_5`, `eleven_turbo_v2_5`, `eleven_v4_turbo`, word alignment (`syncAlignment`), key from
+  `ELEVEN_API_KEY`. Not installed in Stage 1. Open risks for T-CM9: inline-tag passthrough (research 11) and
+  v3/v4 models going through the text-to-dialogue API (latency).
+- STT: the same pattern (`SttFactory`); ElevenLabs Scribe or Deepgram later, behind the LiveKit STT plugin.
+- **Latency is not paid for the split:** content (engine) and voice (TTS) run in the **same agent process**; the seam
+  is a function call plus a stream, no network hop or queue. Every stage streams into the next: Speaker tokens →
+  markup stripped per delta → sentence tokenizer → TTS starts on the **first sentence** while the LLM is still
+  writing. Rules for every adapter: never buffer the whole reply; build or update the TTS **before** the first text
+  arrives (from `plan.affect`, known when `encounter.turn()` resolves); streaming providers (ElevenLabs) get the text
+  stream directly, non-streaming ones (OpenAI) sentence by sentence, so the first sentence stays ≤ 8 words (T-CM3).
+  `firstAudioMs` is logged per turn with `models.tts`, so every provider is measured against the same ~1.3 s target
+  (H-10).
 - **`TurnAnalyzer`:** rules now → `LlmAnalyzer` (with timeout) later, same interface; its client from `createLlmClient`.
 - **`Speaker`:** `template` / `llm` via `EngineConfig.speaker` and `EngineDeps.speakers`; more modes = one more entry.
 - **`CaseRepository`:** files now → generated cases from a case factory later (stage 2: `FileCaseRepository.reload()`

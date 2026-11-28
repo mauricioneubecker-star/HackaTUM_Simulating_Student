@@ -205,6 +205,11 @@ General rules (fixed text in the template; CONTRACTS §1 says they live here, no
 2. **S1.2 Affect model + voice styler** (1 h): decay, ~5 signals, labels (calm + dominant dimension), instructions. ✔ same scripted turns give different traces and TTS instructions per persona.
 3. **S1.3 Markup parser** (1 h): streaming, refs, tags, segmenter; split-at-every-position tests. ✔ every split gives identical clean text and sentences.
 4. **S1.4 Prompt + LlmSpeaker** (1 h): `buildSpeakerMessages` snapshot tests, `createLlmSpeaker`. ✔ prompt contains no field outside `SpeakerContext`; stable prefix identical across turns.
+4b. **S1.4b `renderSpeakerPrompt`** (0.5 h, D-CM14, for pipeline A): one instruction string for a speech-to-speech
+   model from a `SpeakerContext` — same content as `buildSpeakerMessages` (persona, style rules, maxSentences,
+   released lay wording, deflections, history) **without** the markup rules (no `{F-id}`, no `[tags]`), plus the
+   VoiceStyler tone line ("sound tired and slightly worried"); exported via `personaDeps()`. ✔ snapshot test; no field
+   outside `SpeakerContext`; no hidden `truth`.
 5. **S1.5 LLM clients** (1 h): `FakeLlmClient`, `createOpenAiLlmClient` (abort, usage; mocked `fetch`). ✔ abort stops the stream; usage mapped.
 6. **S1.6 Integration** (0.5–1 h, with T-CM2): `personaDeps()`, swap stubs in `deps.ts`, wire `createOpenAiLlmClient` into `createLlmClient` (`src/engine/llmClient.ts`; test: `template` → no-op, `llm` → OpenAI client, no network), engine contract suite still green with `speaker: "llm"` + `FakeLlmClient`. **→ M2**
 7. **S1.7 Latency probe** (0.5 h, **paid: only after the human's yes**, est. < $0.20): first-token latency per candidate model; propose `SPEAKER_MODEL` in MESSAGES; then listen and tune presets with T-CM4's voice loop.
@@ -243,6 +248,7 @@ Test files live in `packages/engine/test/{persona,affect,speaker,llm,scenarios}/
 ## 9. Risks and gotchas
 
 - **gpt-4o-mini-tts has no inline audio tags.** `[sighs]` etc. are Speaker markup only: stripped before TTS and transcript, used for subtitles/face/logs. Tone comes from `instructions` per reply (per-sentence instructions = stretch, needs T-CM4 to synthesize per sentence). Keep the parser's per-sentence tags available: they are what `PatientReply.segments` will carry for tag-capable providers later.
+- **Keep the engine provider-neutral (D-CM13, README §9):** `VoiceStyler` output (`PatientReply.tts.instructions`) is only the OpenAI adapter's input. Any TTS provider must be able to style from `plan.affect` / `plan.rapport` + `VoiceProfile` + (Stage 2) `segments` alone, so keep `TurnPlan.affect` filled for every reply and don't encode emotion only in the instruction text. ElevenLabs (T-CM9) maps affect → `voiceSettings` itself.
 - TTS `instructions` are fixed per reply (T-CM4 builds a TTS per reply); affect changes inside a reply are not audible unless per-sentence styling is done.
 - Long first sentences delay first audio (LiveKit synthesizes sentence by sentence for non-streaming TTS). Enforce "first sentence ≤ 8 words".
 - Reasoning models (gpt-5.x) can add seconds before the first token if `reasoning_effort` is not minimal; `max_tokens` is rejected — use `max_completion_tokens`.
