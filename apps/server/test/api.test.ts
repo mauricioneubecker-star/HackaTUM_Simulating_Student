@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { FileCaseRepository, lookupDiagnostic } from "@vip/engine";
-import type { ApiError, CaseSummary, CreateSessionResponse, HealthResponse, OrderResponse } from "@vip/shared";
+import type { ApiError, CaseSummary, CreateSessionResponse, HealthResponse, OrderResponse, SetDebugResponse } from "@vip/shared";
 import { loadServerConfig } from "../src/config.js";
 import { ApiHttpError, toApiError } from "../src/errors.js";
 import { parseCreateSession, parseOrder, parseTextTurn } from "../src/schemas.js";
@@ -384,5 +384,97 @@ describe("schemas", () => {
     const e = thrown(() => parseTextTurn(body));
     expect(e.status).toBe(400);
     expect(e.code).toBe("invalid_body");
+  });
+});
+
+describe("POST /api/sessions/:id/debug (#129)", () => {
+  const body = { caseId: "angina-stable-001", personaId: "P-downplayer", mode: "text" };
+
+  /**
+   * Create a text session.
+   * @param server App.
+   * @param debug Debug flag of the create request.
+   * @returns The session id.
+   */
+  async function createText(server: FastifyInstance, debug = false): Promise<string> {
+    const res = await server.inject({ method: "POST", url: "/api/sessions", payload: { ...body, debug } });
+    return res.json<CreateSessionResponse>().sessionId;
+  }
+
+  /**
+   * Post the debug switch.
+   * @param server App.
+   * @param id Session id.
+   * @param payload Request body.
+   * @returns The inject response.
+   */
+  function setDebug(server: FastifyInstance, id: string, payload: unknown) {
+    return server.inject({ method: "POST", url: `/api/sessions/${id}/debug`, payload: payload as Record<string, unknown> });
+  }
+
+  /**
+   * Run one turn and return its SSE body.
+   * @param server App.
+   * @param id Session id.
+   * @param payload Turn request.
+   * @returns The response body.
+   */
+  async function turn(server: FastifyInstance, id: string, payload: unknown): Promise<string> {
+    const res = await server.inject({ method: "POST", url: `/api/sessions/${id}/turns`, payload: payload as Record<string, unknown> });
+    return res.body;
+  }
+
+  it("switches turn_debug on from the next turn and off again; case_debug comes back in the response", async () => {
+    const server = await start({ env: { ALLOW_DEBUG: "true" } });
+    const id = await createText(server, false);
+    expect(await turn(server, id, { kind: "open" })).not.toContain("turn_debug");
+    const on = await setDebug(server, id, { debug: true });
+    expect(on.statusCode).toBe(200);
+    expect(on.json<SetDebugResponse>().debug).toBe(true);
+    const next = await turn(server, id, { kind: "student", text: "Do you smoke?" });
+    expect(next).toContain("turn_debug");
+    const off = await setDebug(server, id, { debug: false });
+    expect(off.json<SetDebugResponse>()).toEqual({ debug: false });
+    expect(await turn(server, id, { kind: "student", text: "Any pain?" })).not.toContain("turn_debug");
+    const end = await server.inject({ method: "POST", url: `/api/sessions/${id}/end` });
+    expect(end.json<object>()).not.toHaveProperty("snapshot");
+  });
+
+  it("returns case_debug once, after open, when it was not sent yet", async () => {
+    const server = await start({ env: { ALLOW_DEBUG: "true" } });
+    const id = await createText(server, false);
+    await turn(server, id, { kind: "open" });
+    const first = (await setDebug(server, id, { debug: true })).json<SetDebugResponse>();
+    expect(first.caseDebug?.caseId).toBe("angina-stable-001");
+    await setDebug(server, id, { debug: false });
+    expect((await setDebug(server, id, { debug: true })).json<SetDebugResponse>()).toEqual({ debug: true });
+  });
+
+  it("ALLOW_DEBUG off forces debug off: the switch is ignored and no turn_debug flows", async () => {
+    const server = await start();
+    const id = await createText(server, true);
+    expect((await setDebug(server, id, { debug: true })).json<SetDebugResponse>()).toEqual({ debug: false });
+    await turn(server, id, { kind: "open" });
+    expect(await turn(server, id, { kind: "student", text: "Do you smoke?" })).not.toContain("turn_debug");
+  });
+
+  it.each([
+    ["missing debug", {}],
+    ["non-boolean debug", { debug: "yes" }],
+  ])("answers %s with 400 invalid_body", async (_name, payload) => {
+    const server = await start({ env: { ALLOW_DEBUG: "true" } });
+    const id = await createText(server);
+    const res = await setDebug(server, id, payload);
+    expect(res.statusCode).toBe(400);
+    expect(res.json<ApiError>().error).toBe("invalid_body");
+  });
+
+  it("answers an unknown id with 404 and a voice session with 400 not_a_text_session", async () => {
+    const server = await start({ env: { ALLOW_DEBUG: "true" }, config: { livekit: LIVEKIT } });
+    expect((await setDebug(server, "nope", { debug: true })).json<ApiError>()).toEqual({ error: "session_not_found" });
+    const res = await server.inject({ method: "POST", url: "/api/sessions", payload: { ...body, mode: "voice" } });
+    const voice = await setDebug(server, res.json<CreateSessionResponse>().sessionId, { debug: true });
+    expect(voice.statusCode).toBe(400);
+    expect(voice.json<ApiError>()).toEqual({ error: "not_a_text_session" });
   });
 });

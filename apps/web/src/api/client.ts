@@ -11,6 +11,7 @@ import type {
   CreateSessionResponse,
   HealthResponse,
   ScoreCardResponse,
+  SetDebugResponse,
   TextTurnEvent,
   TextTurnRequest,
 } from "@vip/shared";
@@ -56,6 +57,8 @@ export interface ApiClient {
   ): Promise<void>;
   /** POST /api/sessions/:id/end; the response (snapshot only in tutor mode) is ignored. */
   endSession(sessionId: string): Promise<void>;
+  /** POST /api/sessions/:id/debug (#129, §4 0.2.4): tutor view on/off in a running text session. */
+  setSessionDebug(sessionId: string, debug: boolean): Promise<SetDebugResponse>;
   /** GET /api/sessions/:id/score (#119): the score card, or `{ pending: true }` while the log has no turns yet. */
   getScore(sessionId: string, signal?: AbortSignal): Promise<ScoreCardResponse>;
 }
@@ -202,6 +205,15 @@ export function createApiClient(fetchImpl?: typeof fetch, base = "/api"): ApiCli
         throw new ApiRequestError(200, "Unexpected response from the server");
       }
       return body as ScoreCardResponse;
+    },
+
+    async setSessionDebug(sessionId, debug) {
+      const response = await postJson(`/sessions/${encodeURIComponent(sessionId)}/debug`, JSON.stringify({ debug }));
+      const body: unknown = await response.json().catch(() => null);
+      if (typeof body !== "object" || body === null || typeof (body as { debug?: unknown }).debug !== "boolean") {
+        throw new ApiRequestError(200, "Unexpected response from the server");
+      }
+      return body as SetDebugResponse;
     },
 
     async endSession(sessionId) {

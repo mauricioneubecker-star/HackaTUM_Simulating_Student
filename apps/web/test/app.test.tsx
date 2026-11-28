@@ -57,6 +57,7 @@ function fakeApi(overrides: Partial<ApiClient> = {}, health: HealthResponse = HE
       replay(req.kind === "open" ? FIXTURE_TEXT_OPEN_TURN : FIXTURE_TEXT_STUDENT_TURN, onEvent, signal),
     ),
     endSession: vi.fn(async () => {}),
+    setSessionDebug: vi.fn(async (_id: string, debug: boolean) => ({ debug })),
     getScore: vi.fn(async () => ({ pending: true as const })),
     ...overrides,
   };
@@ -238,6 +239,35 @@ describe("App", () => {
     expect(within(revealed).getByText("F-smoking")).toBeTruthy();
     expect(within(revealed).getByText("vague")).toBeTruthy();
     expect(within(revealed).getByText("“Now and then.”")).toBeTruthy();
+  });
+
+  it("the Tutor view switch works during the session: on shows the panel, off hides it (#129)", async () => {
+    const setSessionDebug = vi.fn(async (_id: string, debug: boolean) => ({ debug }));
+    const api = fakeApi({ setSessionDebug }, HEALTH_TUTOR);
+    await renderApp(api);
+    await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
+    await screen.findByText(OPENER);
+    expect(api.createSession).toHaveBeenCalledWith(expect.objectContaining({ debug: false }));
+    expect(screen.queryByRole("region", { name: /revealed so far/i })).toBeNull();
+
+    await userEvent.click(screen.getByRole("checkbox", { name: /tutor view/i }));
+    expect(setSessionDebug).toHaveBeenLastCalledWith("fixture-session", true);
+    await ask("Do you smoke?");
+    await screen.findAllByText("Now and then.");
+    expect(screen.getByRole("region", { name: /revealed so far/i })).toBeTruthy();
+    expect(document.querySelector("pre")?.textContent).toContain("F-smoking");
+
+    await userEvent.click(screen.getByRole("checkbox", { name: /tutor view/i }));
+    expect(setSessionDebug).toHaveBeenLastCalledWith("fixture-session", false);
+    expect(screen.queryByRole("region", { name: /revealed so far/i })).toBeNull();
+    expect(document.querySelector("pre")).toBeNull();
+  });
+
+  it("no in-session Tutor view switch when the server does not allow debug (#129)", async () => {
+    await renderApp(fakeApi());
+    await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
+    await screen.findByText(OPENER);
+    expect(screen.queryByRole("checkbox", { name: /tutor view/i })).toBeNull();
   });
 
   it("a failed session start shows the error with Retry and Back", async () => {

@@ -1,7 +1,7 @@
 /** Request body validation (zod). Unknown keys are stripped, so newer clients with extra fields still work. */
 import { z } from "zod";
 import { DIAGNOSTIC_METHODS } from "@vip/shared";
-import type { CreateSessionRequest, OrderRequest, PersonaId, TextTurnRequest } from "@vip/shared";
+import type { CreateSessionRequest, OrderRequest, PersonaId, SetDebugRequest, TextTurnRequest } from "@vip/shared";
 import { ApiHttpError } from "./errors.js";
 
 /** Longest student utterance accepted in one text turn (characters, after trimming). */
@@ -19,6 +19,8 @@ const TextTurnSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("open") }),
   z.object({ kind: z.literal("student"), text: z.string().trim().min(1).max(MAX_STUDENT_TEXT) }),
 ]);
+
+const SetDebugSchema = z.object({ debug: z.boolean() });
 
 const OrderSchema = z.object({ method: z.enum(DIAGNOSTIC_METHODS) });
 
@@ -68,4 +70,14 @@ export function parseTextTurn(body: unknown): TextTurnRequest {
  */
 export function parseOrder(body: unknown): OrderRequest {
   return parseBody(OrderSchema, body);
+}
+
+/**
+ * Validate `POST /api/sessions/:id/debug` (#129): `{ debug: boolean }`.
+ * @param body Parsed request body.
+ * @returns `{ debug }`.
+ * @throws ApiHttpError 400 `invalid_body` (missing body, non-boolean debug).
+ */
+export function parseSetDebug(body: unknown): SetDebugRequest {
+  return parseBody(SetDebugSchema, body);
 }

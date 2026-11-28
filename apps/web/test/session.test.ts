@@ -733,3 +733,40 @@ describe("revealedSoFar", () => {
     expect(revealedSoFar([unheard])).toEqual([]);
   });
 });
+
+describe("sessionReducer (tutor view mid-session, #129)", () => {
+  const CASE_DEBUG = { caseId: "c" } as unknown as CaseDebug;
+
+  it("on: opens the tutor view, remembers from which turn, and keeps the following turn_debug", () => {
+    const state = sessionReducer(opened(false), { type: "session_debug_set", debug: true, caseDebug: CASE_DEBUG });
+    expect(state.session).toMatchObject({ debug: true, debugFromTurn: 1 });
+    expect(state.caseDebug).toBe(CASE_DEBUG);
+    const after = run(state, events(FIXTURE_TEXT_STUDENT_TURN));
+    expect(after.debugEvents.length).toBeGreaterThan(0);
+  });
+
+  it("off: hides the view and drops the collected tutor data; later turn_debug is ignored", () => {
+    let state = opened(true);
+    state = run(state, events(FIXTURE_TEXT_STUDENT_TURN));
+    expect(state.debugEvents.length).toBeGreaterThan(0);
+    state = sessionReducer(state, { type: "session_debug_set", debug: false });
+    expect(state.session?.debug).toBe(false);
+    expect(state.session?.debugFromTurn).toBeUndefined();
+    expect(state.debugEvents).toEqual([]);
+    expect(state.caseDebug).toBeNull();
+    const more = run(state, events(FIXTURE_TEXT_STUDENT_TURN));
+    expect(more.debugEvents).toEqual([]);
+  });
+
+  it("student mode stays student when the server does not allow debug", () => {
+    const base = opened(false);
+    const state = sessionReducer({ ...base, health: { ...HEALTH, debugAllowed: false } }, { type: "session_debug_set", debug: true });
+    expect(state.session?.debug).toBe(false);
+    expect(run(state, events(FIXTURE_TEXT_STUDENT_TURN)).debugEvents).toEqual([]);
+  });
+
+  it("is ignored without a running session", () => {
+    const state = picking(false);
+    expect(sessionReducer(state, { type: "session_debug_set", debug: true })).toBe(state);
+  });
+});

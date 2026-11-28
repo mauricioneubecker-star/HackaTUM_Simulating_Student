@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { buildScoreCard, createEncounter, engineLabel, pickSwitches, toCaseSummary } from "@vip/engine";
 import type {
+  CaseDebug,
   CaseSummary,
   CreateSessionRequest,
   CreateSessionResponse,
@@ -17,6 +18,7 @@ import type {
   OrderResponse,
   PatientEngine,
   ScoreCardResponse,
+  SetDebugResponse,
 } from "@vip/shared";
 import { speakerLabel } from "./config.js";
 import { ApiHttpError } from "./errors.js";
@@ -27,7 +29,7 @@ import { readSessionLog, SESSION_ID_RE } from "./scoreLog.js";
  * for the session end line, or until the log was quiet this long (a crashed session never writes one).
  */
 export const SCORE_SETTLE_MS = 8000;
-import { parseCreateSession, parseOrder, parseTextTurn } from "./schemas.js";
+import { parseCreateSession, parseOrder, parseSetDebug, parseTextTurn } from "./schemas.js";
 import type { ServerDeps } from "./server.js";
 import type { SessionStore, TextSession } from "./sessions.js";
 import { runTextTurn } from "./textTurn.js";
@@ -240,6 +242,26 @@ export function registerRoutes(app: FastifyInstance, deps: ServerDeps, sessions:
     if (s.encounter.ended) throw new ApiHttpError(409, "session_ended");
     sessions.touch(s.id);
     return { result: s.encounter.order(body.method) };
+  });
+
+  // #129: tutor view on/off during a running text session. Ignored (always off) when ALLOW_DEBUG is false. The
+  // case file (`case_debug`) is returned in the response because no turn stream may be open to carry it.
+  app.post<{ Params: SessionParams }>("/api/sessions/:id/debug", async (req): Promise<SetDebugResponse> => {
+    const body = parseSetDebug(req.body);
+    const s = textSession(sessions, req.params.id);
+    if (s.encounter.ended) throw new ApiHttpError(409, "session_ended");
+    sessions.touch(s.id);
+    if (!deps.engineConfig.allowDebug) return { debug: false };
+    let caseDebug: CaseDebug | undefined;
+    const off = s.encounter.on((e) => {
+      if (e.kind === "state" && e.event.type === "case_debug") caseDebug = e.event.case;
+    });
+    try {
+      s.encounter.control({ type: "set_debug", debug: body.debug });
+    } finally {
+      off();
+    }
+    return { debug: s.encounter.debug, ...(caseDebug ? { caseDebug } : {}) };
   });
 
   // #119 (D-MN4): score card from the turn log, so it also works for voice sessions and after the session was removed.

@@ -218,6 +218,23 @@ describe("Encounter: events", () => {
     expect(states().at(-1)).toMatchObject({ type: "session_ended", reason: "user", snapshot: { turn: 1 } });
   });
 
+  it("set_debug off mid-session stops turn_debug and the snapshot; on again resumes it (#129)", async () => {
+    const { enc, states } = setup({ debug: true, allowDebug: true });
+    await hear(enc, await enc.open());
+    await hear(enc, await enc.turn("Do you smoke?"));
+    const before = states().filter((e) => e.type === "turn_debug").length;
+    enc.control({ type: "set_debug", debug: false });
+    expect(enc.debug).toBe(false);
+    await hear(enc, await enc.turn("Any pain?"));
+    expect(states().filter((e) => e.type === "turn_debug")).toHaveLength(before);
+    enc.control({ type: "set_debug", debug: true });
+    await hear(enc, await enc.turn("Any allergies?"));
+    expect(states().filter((e) => e.type === "turn_debug")).toHaveLength(before + 1);
+    enc.control({ type: "set_debug", debug: false });
+    enc.end("user");
+    expect(states().at(-1)).not.toHaveProperty("snapshot");
+  });
+
   it("only state events carry no hidden data; turn_logged is a separate kind", async () => {
     const { enc, events } = setup();
     await hear(enc, await enc.open());

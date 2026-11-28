@@ -167,6 +167,21 @@ export interface OrderResponse {
   result: DiagnosticResult;
 }
 
+/** POST /api/sessions/:id/debug (text mode; voice mode toggles via `vip.control {type:"set_debug"}`). Since §4 0.2.4. */
+export interface SetDebugRequest {
+  debug: boolean;
+}
+
+/**
+ * 200 response of POST /api/sessions/:id/debug. Since §4 0.2.4. `debug` is the effective flag (always false when the
+ * server's ALLOW_DEBUG is off). `caseDebug` is set only when this call switched tutor data on and the case file was
+ * not sent to the session yet (the text turn stream may be closed, so it cannot carry it). Never set in student mode.
+ */
+export interface SetDebugResponse {
+  debug: boolean;
+  caseDebug?: CaseDebug;
+}
+
 /** Error body for every non-2xx response. */
 export interface ApiError {
   error: string;

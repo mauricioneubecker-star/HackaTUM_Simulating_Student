@@ -143,6 +143,19 @@ describe("createSession / endSession", () => {
     expect(new Headers(init?.headers).get("content-type")).toBe("application/json");
   });
 
+  it("setSessionDebug posts {debug} and returns the response (#129)", async () => {
+    const fetch = fakeFetch('{"debug":true}', { status: 200, headers: JSON_HEADERS });
+    await expect(createApiClient(fetch).setSessionDebug("s1", true)).resolves.toEqual({ debug: true });
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(String(url)).toBe("/api/sessions/s1/debug");
+    expect(init?.body).toBe('{"debug":true}');
+  });
+
+  it("setSessionDebug rejects a body without a boolean debug", async () => {
+    const fetch = fakeFetch("{}", { status: 200, headers: JSON_HEADERS });
+    await expect(createApiClient(fetch).setSessionDebug("s1", true)).rejects.toBeInstanceOf(ApiRequestError);
+  });
+
   it("endSession rejects on a non-2xx answer", async () => {
     const fetch = fakeFetch(JSON.stringify({ error: "session_not_found" }), { status: 404, headers: JSON_HEADERS });
     await expect(createApiClient(fetch).endSession("s1")).rejects.toMatchObject({ code: "session_not_found" });

@@ -70,8 +70,10 @@ export interface SessionInfo {
   personaName: string;
   doorNote: string;
   setting?: Setting;
-  /** Tutor view for this session, fixed at Start (toggle on and allowed by the server). */
+  /** Tutor view of this session: set at Start, switchable mid-session (#129); only with the server's debugAllowed. */
   debug: boolean;
+  /** Set when the tutor view was switched on mid-session (#129): number of patient turns before that. */
+  debugFromTurn?: number;
   /** Text or voice, fixed at Start. */
   mode: SessionMode;
   /** Voice pipeline asked for (tutor view only); unset = the server's default. */
@@ -115,6 +117,12 @@ export type Action =
   | { type: "cases_loaded"; cases: CaseSummary[]; health: HealthResponse | null }
   | { type: "cases_failed"; message: string }
   | { type: "debug_toggled"; debug: boolean }
+  /**
+   * Tutor view switched on or off in the running session (#129). On needs `debugAllowed`; off drops the collected
+   * `turn_debug` events, so a later turn_debug (none arrives) and the end screen hold no tutor data. `caseDebug`
+   * is the case file the server returned for a text session.
+   */
+  | { type: "session_debug_set"; debug: boolean; caseDebug?: CaseDebug }
   | { type: "mode_selected"; mode: SessionMode }
   | { type: "pipeline_selected"; pipeline: VoicePipeline | null }
   /**
@@ -480,6 +488,23 @@ export function sessionReducer(state: State, action: Action): State {
       return { ...state, phase: "error", error: { message: action.message, offerTextMode: false } };
     case "debug_toggled":
       return { ...state, debugPref: action.debug };
+    case "session_debug_set": {
+      if (!state.session || (state.phase !== "active" && state.phase !== "connecting")) return state;
+      if (action.debug && !isDebugAllowed(state.health)) return state;
+      if (action.debug === state.session.debug) {
+        return action.debug && action.caseDebug ? { ...state, caseDebug: action.caseDebug } : state;
+      }
+      if (!action.debug) {
+        const { debugFromTurn: _dropped, ...rest } = state.session;
+        return { ...state, session: { ...rest, debug: false }, debugEvents: [], caseDebug: null };
+      }
+      const turns = state.transcript.filter((l) => l.role === "patient").length;
+      return {
+        ...state,
+        session: { ...state.session, debug: true, debugFromTurn: turns },
+        ...(action.caseDebug ? { caseDebug: action.caseDebug } : {}),
+      };
+    }
     case "mode_selected":
       return { ...state, mode: action.mode };
     case "pipeline_selected":

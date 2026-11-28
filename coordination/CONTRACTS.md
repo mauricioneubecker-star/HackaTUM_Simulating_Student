@@ -176,7 +176,7 @@ Prompts: the brain prompt gets one English "Life context" line (German values ma
 
 ## §4 HTTP API
 
-- **Version:** 0.2.3 · **Status:** DRAFT · **Owner:** CM (clemens)
+- **Version:** 0.2.4 · **Status:** DRAFT · **Owner:** CM (clemens)
 - **Types (normative):** [`packages/shared/src/protocol.ts`](../packages/shared/src/protocol.ts) (section "HTTP API") · Server: `apps/server` (Fastify) and client `apps/web` — both T-CM5 (D-CM10). Golden SSE sequences: `FIXTURE_TEXT_OPEN_TURN`, `FIXTURE_TEXT_STUDENT_TURN`, `FIXTURE_CASES` in [`@vip/shared/testing`](../packages/shared/src/testing/fixtures.ts).
 
 | Method + path | Request | Response |
@@ -186,6 +186,7 @@ Prompts: the brain prompt gets one English "Life context" line (German values ma
 | `POST /api/sessions` | `CreateSessionRequest {caseId, personaId, mode, debug? (default false)}` | 201 `CreateSessionResponse`: voice `{sessionId, livekitUrl, token (TTL ≤ 15 min, with agent dispatch), roomName}` · text `{sessionId}` |
 | `POST /api/sessions/:id/turns` | `TextTurnRequest` (`{kind:"open"}` first, then `{kind:"student", text}`) | `text/event-stream`, one JSON `TextTurnEvent` per `data:` line (`patient_delta`, `patient_done`, `state` wrapping a `VipStateEvent`, `error`) |
 | `POST /api/sessions/:id/order` (0.2.3) | `OrderRequest {method}` (`DiagnosticMethod`) | 200 `OrderResponse {result: DiagnosticResult}` (§2), in student and tutor mode alike (text mode; voice orders via `vip.control`). Errors: 400 `invalid_body` (unknown `method`), 404 `session_not_found`, 400 `not_a_text_session`, 409 `session_ended`. Allowed before `open`, during a turn in flight and repeatedly; every order is logged (§3) |
+| `POST /api/sessions/:id/debug` (0.2.4) | `SetDebugRequest {debug: boolean}` | 200 `SetDebugResponse {debug, caseDebug?}`: tutor view on/off during a running text session (voice: `vip.control {type:"set_debug"}`). `debug` = effective flag (always false when `ALLOW_DEBUG` is off); `caseDebug` only when this call switched tutor data on and `case_debug` was not sent yet. `turn_debug` flows from the next committed turn on and stops when off. Errors: 400 `invalid_body`, 404 `session_not_found`, 400 `not_a_text_session`, 409 `session_ended` |
 | `POST /api/sessions/:id/end` | — | `EndSessionResponse {snapshot?}` — snapshot only if the session has `debug: true` (text mode; voice ends via `vip.control`) |
 
 Errors: non-2xx with `ApiError {error, details?}`. Secrets stay server-side; CORS only for the dev origin. Text mode runs the engine in-process, wrapped in an Encounter (§5), and commits each reply as fully heard (or the sent prefix if the client aborted).
@@ -193,7 +194,7 @@ Errors: non-2xx with `ApiError {error, details?}`. Secrets stay server-side; COR
 - **`ALLOW_DEBUG`** (server env, default false): when false, `CreateSessionRequest.debug` is ignored (forced false, also in voice `DispatchMetadata`); `HealthResponse.debugAllowed` tells the web app to hide the toggle. **Debug is not a security boundary** — the flag comes from the client; real tutor access would need authentication (out of scope).
 - **Forward compatibility:** the web app ignores (and logs) SSE events with an unknown `type`, including unknown `state` event types.
 
-**Changelog:** 0.1 — first version (was "not defined yet", depended on OD-4 → D-CM1) (CM, T-CM1). 0.2 (breaking for readers, CM OK) — `EndSessionResponse.snapshot` optional, only with debug; `debug` default false; server owner T-CM4 → T-CM5 (CM, plan revision 2026-11-28). 0.2.1 (additive) — `HealthResponse` typed (+ `debugAllowed?`); `ALLOW_DEBUG`; `PersonaSummary.style` tutor-only display; lenient SSE parsing; "debug is not a security boundary" (CM, review fixes 2026-11-28). 0.2.2 (additive) — optional `CreateSessionRequest.pipeline` (voice only; copied into `DispatchMetadata`, D-CM14) (CM, 2026-11-28). 0.2.3 (additive, OD-10 / D-CM45, D-CM50, #77) — `POST /api/sessions/:id/order` with `OrderRequest` / `OrderResponse` (deterministic lookup, no LLM call) (LM, #77).
+**Changelog:** 0.1 — first version (was "not defined yet", depended on OD-4 → D-CM1) (CM, T-CM1). 0.2 (breaking for readers, CM OK) — `EndSessionResponse.snapshot` optional, only with debug; `debug` default false; server owner T-CM4 → T-CM5 (CM, plan revision 2026-11-28). 0.2.1 (additive) — `HealthResponse` typed (+ `debugAllowed?`); `ALLOW_DEBUG`; `PersonaSummary.style` tutor-only display; lenient SSE parsing; "debug is not a security boundary" (CM, review fixes 2026-11-28). 0.2.2 (additive) — optional `CreateSessionRequest.pipeline` (voice only; copied into `DispatchMetadata`, D-CM14) (CM, 2026-11-28). 0.2.3 (additive, OD-10 / D-CM45, D-CM50, #77) — `POST /api/sessions/:id/order` with `OrderRequest` / `OrderResponse` (deterministic lookup, no LLM call) (LM, #77). 0.2.4 (additive, #129, T-CM62) — `POST /api/sessions/:id/debug` with `SetDebugRequest` / `SetDebugResponse`: tutor view switch mid-session in text mode (CM, #129).
 
 ---
 

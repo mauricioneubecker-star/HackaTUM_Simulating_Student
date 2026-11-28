@@ -7,7 +7,7 @@
 import { useMemo } from "react";
 import type { Room } from "livekit-client";
 import type { AvatarVideo } from "../voice/transport.js";
-import { canSend, isPatientSpeaking, revealedSoFar, type State } from "../state/session.js";
+import { canSend, isDebugAllowed, isPatientSpeaking, revealedSoFar, type State } from "../state/session.js";
 import { BodyView, markersFromPoints } from "./BodyView.js";
 import { CallBar } from "./CallBar.js";
 import { Composer } from "./Composer.js";
@@ -31,6 +31,8 @@ export interface EncounterProps {
   /** Send the student's message; false if it was not accepted. */
   onSend(text: string): boolean;
   onEnd(): void;
+  /** Tutor view switch in the header (#129); without it (or without server debug) no switch is shown. */
+  onDebugChange?: (on: boolean) => void;
   /** Voice: mute or unmute the microphone. */
   onToggleMic?: () => void;
   /** Voice: leave the call for a text interview. */
@@ -65,7 +67,7 @@ function noop(): void {}
  * @param props See EncounterProps.
  * @returns The screen, or null without a session.
  */
-export function Encounter({ state, onSend, onEnd, onToggleMic, onUseText, room, avatarVideo }: EncounterProps) {
+export function Encounter({ state, onSend, onEnd, onDebugChange, onToggleMic, onUseText, room, avatarVideo }: EncounterProps) {
   const session = state.session;
   const voice = session?.mode === "voice" ? state.voice : null;
   const tutor = session?.debug === true;
@@ -84,6 +86,9 @@ export function Encounter({ state, onSend, onEnd, onToggleMic, onUseText, room, 
           {tutor && (
             <div className="tutor-block">
               {/* Labels A/B runs (brief §5); only the tutor view knows which pipeline was asked for. */}
+              {session.debugFromTurn !== undefined && session.debugFromTurn > 0 && (
+                <p className="tutor-pipeline">Tutor data from turn {session.debugFromTurn + 1} on.</p>
+              )}
               {voice && <p className="tutor-pipeline">Voice pipeline: {pipelineLabel(session.pipeline)}</p>}
               <RevealedList items={revealed} />
               <UntruthBadges events={state.debugEvents} />
@@ -97,7 +102,15 @@ export function Encounter({ state, onSend, onEnd, onToggleMic, onUseText, room, 
           )}
         </>
       }
-      header={<InterviewHeader status={statusText(state)} onEnd={onEnd} endDisabled={state.phase === "ending"} />}
+      header={
+        <InterviewHeader
+          status={statusText(state)}
+          onEnd={onEnd}
+          endDisabled={state.phase === "ending"}
+          debug={tutor}
+          {...(onDebugChange && isDebugAllowed(state.health) && state.phase === "active" ? { onDebugChange } : {})}
+        />
+      }
       patient={<PatientView emotion={state.emotion} speaking={isPatientSpeaking(state)} avatarVideo={voice ? avatarVideo : undefined} />}
       {...(voice
         ? {

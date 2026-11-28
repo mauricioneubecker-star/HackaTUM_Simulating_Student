@@ -13,7 +13,7 @@ import { ApiRequestError, type ApiClient } from "../api/client.js";
 import { createLazyTransport } from "../voice/lazyTransport.js";
 import type { AvatarVideo, VoiceTransport, VoiceTransportEvent, VoiceTransportFactory } from "../voice/transport.js";
 import { loadDebugPref, saveDebugPref } from "./prefs.js";
-import { canSend, createInitialState, effectiveDebug, sessionReducer, type Action, type State } from "./session.js";
+import { canSend, createInitialState, effectiveDebug, isDebugAllowed, sessionReducer, type Action, type State } from "./session.js";
 
 export interface SessionController {
   state: State;
@@ -30,6 +30,8 @@ export interface SessionController {
   newSession(): void;
   /** Turn the tutor/debug toggle on or off (remembered). */
   setDebug(on: boolean): void;
+  /** Switch the tutor view of the running session on or off (#129); text: HTTP, voice: `vip.control set_debug`. */
+  setSessionDebug(on: boolean): void;
   /** Choose the interview mode in the picker. */
   setMode(mode: SessionMode): void;
   /** Choose the voice pipeline (tutor view); null = the server's default. */
@@ -541,6 +543,47 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
     dispatch({ type: "debug_toggled", debug: on });
   }, []);
 
+  const setSessionDebug = useCallback(
+    (on: boolean) => {
+      const before = stateRef.current;
+      const session = before.session;
+      if (!session || before.phase !== "active" || session.debug === on) return;
+      if (on && !isDebugAllowed(before.health)) return;
+      const epoch = epochRef.current;
+      /**
+       * Undo the optimistic switch after a failed request, unless the session is another one by now.
+       * @param error What failed.
+       * @returns Nothing.
+       */
+      const revert = (error: unknown): void => {
+        console.warn("[vip] switching the tutor view failed", error);
+        if (epoch !== epochRef.current) return;
+        dispatch({ type: "session_debug_set", debug: !on });
+        dispatch({ type: "notice", message: "Could not switch the tutor view." });
+      };
+      saveDebugPref(on);
+      dispatch({ type: "debug_toggled", debug: on });
+      dispatch({ type: "session_debug_set", debug: on });
+      const run = voiceRef.current;
+      if (run) {
+        run.transport.sendControl({ type: "set_debug", debug: on }).catch(revert);
+        return;
+      }
+      const sessionId = sessionIdRef.current;
+      if (!sessionId) return;
+      api
+        .setSessionDebug(sessionId, on)
+        .then((res) => {
+          if (epoch !== epochRef.current) return;
+          // ALLOW_DEBUG off on the server: stay in student view whatever the health said.
+          if (on && !res.debug) dispatch({ type: "session_debug_set", debug: false });
+          else if (res.caseDebug) dispatch({ type: "session_debug_set", debug: true, caseDebug: res.caseDebug });
+        })
+        .catch(revert);
+    },
+    [api],
+  );
+
   const setMode = useCallback((mode: SessionMode) => dispatch({ type: "mode_selected", mode }), []);
 
   const setPipeline = useCallback(
@@ -585,6 +628,7 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
     end,
     newSession,
     setDebug,
+    setSessionDebug,
     setMode,
     setPipeline,
     toggleMic,
