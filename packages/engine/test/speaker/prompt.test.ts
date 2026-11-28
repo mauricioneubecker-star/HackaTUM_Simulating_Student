@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { MvpCaseFile, SpeakableFact, SpeakerContext } from "@vip/shared";
 import { personaFactory } from "../../src/persona/index.js";
-import { buildSpeakerMessages } from "../../src/speaker/prompt.js";
+import { buildSpeakerMessages, turnLines } from "../../src/speaker/prompt.js";
 import { renderSpeakerPrompt } from "../../src/speaker/renderSpeakerPrompt.js";
 import {
   downplayerMidTurn,
@@ -67,6 +67,18 @@ describe("buildSpeakerMessages", () => {
   it("has an identical system message across turns of a persona", () => {
     expect(buildSpeakerMessages(downplayerOpening)[0]).toEqual(buildSpeakerMessages(downplayerMidTurn)[0]);
     expect(buildSpeakerMessages(worrierOpening)[0]).toEqual(buildSpeakerMessages(worrierEnding)[0]);
+  });
+
+  it("#65 A2/D1: no echoing the doctor's symptom words; not-in-case deflects only that topic (both renderers)", () => {
+    for (const ctx of all) {
+      for (const text of [buildSpeakerMessages(ctx)[0]!.content, renderSpeakerPrompt(ctx)]) {
+        expect(text).toContain('confirm it only if it is under "Say now" or "Already said"');
+        expect(text).toContain("never take over the doctor's symptom words as your own");
+      }
+    }
+    expect(buildSpeakerMessages(downplayerMidTurn)[0]!.content).toContain("lay negative for that topic only and answer the other parts of the question normally");
+    const turn = turnLines({ ...downplayerMidTurn, deflections: [{ topic: "exercise", reason: "not_in_case" }] }, true).join("\n");
+    expect(turn).toContain("exercise: not in the case, lay negative for this topic only; answer the other parts of the question normally");
   });
 
   it("keeps D-CM38 social history case-only in both actor renderers", () => {
