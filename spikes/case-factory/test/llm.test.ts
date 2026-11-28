@@ -28,6 +28,12 @@ describe("cache key", () => {
     expect(cacheKey("v1", "m", call.messages, js, { seed: 8 })).not.toBe(base);
     expect(cacheKey("v1", "m", call.messages, z.toJSONSchema(z.object({ name: z.string() })), { seed: 7 })).not.toBe(base);
   });
+  it("reasoning override changes the key params for reasoning models only", () => {
+    expect(paramsFor("gpt-5.4-mini", 1, undefined, "medium")).toEqual({ reasoning: "medium", seed: 1 });
+    expect(paramsFor("gpt-4.1-mini", 1, undefined, "medium")).toEqual({ temperature: 0, seed: 1 });
+    const js = z.toJSONSchema(schema);
+    expect(cacheKey("v1", "m", call.messages, js, { reasoning: "medium" })).not.toBe(cacheKey("v1", "m", call.messages, js, { reasoning: "none" }));
+  });
   it("uses temperature 0 for chat models and reasoning none for gpt-5.x", () => {
     expect(paramsFor("gpt-4.1-mini", 1)).toEqual({ temperature: 0, seed: 1 });
     expect(paramsFor("gpt-5.4-mini", 1)).toEqual({ reasoning: "none", seed: 1 });

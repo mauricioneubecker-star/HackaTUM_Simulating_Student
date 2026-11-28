@@ -78,6 +78,21 @@ export interface AuditFinding {
   path?: string;
   message: string;
   suggestion?: string;
+  /** Auditor evidence: the named source (fact id, excerpt id, persona field, binding field) and the quoted conflicting text. */
+  evidence?: { ref: string; quote: string };
+  /** Set when code lowered the severity (reason), e.g. an error without valid evidence. */
+  demoted?: string;
+}
+
+/** One audit round as recorded in the lock. */
+export interface AuditRound {
+  round: number;
+  model: string;
+  reasoning: string;
+  /** Findings after the evidence check (`severity` is final, `originalSeverity` what the auditor said). */
+  findings: { id: string; path?: string; area: string; originalSeverity: string; severity: string; message: string; evidence?: { ref: string; quote: string }; demoted?: string }[];
+  /** The auditor's verdict on the previous round's findings (empty in round 0). */
+  previous: { id: string; status: string; note: string }[];
 }
 
 /** Answer of `explain`: why a disease x persona pairing is (not) possible. */
@@ -103,6 +118,8 @@ export interface Lock {
   models: Record<string, string>;
   /** Non-error findings (warnings, info) and the final auditor result, for the human reviewer. */
   findings: AuditFinding[];
+  /** Every audit round with per-finding demotions and the fixed/not-fixed verdicts. */
+  auditRounds?: AuditRound[];
   /** sha256 of the written `.case.json`. */
   output: string;
 }
@@ -124,6 +141,10 @@ export interface StageContext {
   recordFindings(findings: AuditFinding[]): void;
   /** Model of the separate consistency auditor (default: the drafting model). */
   auditModel?: string;
+  /** Reasoning effort of the auditor (default "medium"; the drafter is unaffected). */
+  auditReasoning?: "none" | "low" | "medium" | "high";
+  /** Report one audit round (lock). */
+  recordAuditRound?(round: AuditRound): void;
 }
 
 /** Result of the whole pipeline before writing. */

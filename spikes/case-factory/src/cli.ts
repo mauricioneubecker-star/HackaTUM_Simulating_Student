@@ -36,16 +36,19 @@ export interface CliArgs {
   model: string;
   /** Model of the separate consistency auditor (default: same as `model`). */
   auditModel?: string;
+  /** Reasoning effort of the auditor (default "medium"; offline, latency does not matter). */
+  auditReasoning: "none" | "low" | "medium" | "high";
 }
 
 /** Default spend ledger (committed, so the total survives across sessions). */
 export const DEFAULT_LEDGER = join(import.meta.dirname, "..", "cache", "spend.json");
 
 /** Usage text (also printed on `--help`). */
-export const USAGE = `usage: case generate|explain --disease <id> --row <n> [--seed <s>] [--live] [--max-usd 1.5] [--max-usd-total <usd>] [--budget-ledger <file>] [--model <m>] [--audit-model <m>]
+export const USAGE = `usage: case generate|explain --disease <id> --row <n> [--seed <s>] [--live] [--max-usd 1.5] [--max-usd-total <usd>] [--budget-ledger <file>] [--model <m>] [--audit-model <m>] [--audit-reasoning medium]
   --live              paid calls (needs an explicit yes); default is free replay from the cache
   --max-usd <usd>     spend cap for THIS PROCESS only (default 1.5); a second process starts again at 0
   --max-usd-total     cap on the ledger total across all processes (off if omitted)
+  --audit-reasoning   reasoning effort of the auditor only: none|low|medium|high (default medium; the drafter is unchanged)
   --budget-ledger     file that accumulates spend across processes (default spikes/case-factory/cache/spend.json)`;
 
 /**
@@ -69,6 +72,7 @@ export function parseCliArgs(argv: string[]): CliArgs {
       "max-usd-total": { type: "string" },
       "budget-ledger": { type: "string", default: DEFAULT_LEDGER },
       "audit-model": { type: "string" },
+      "audit-reasoning": { type: "string", default: "medium" },
       help: { type: "boolean", default: false },
     },
   });
@@ -81,8 +85,11 @@ export function parseCliArgs(argv: string[]): CliArgs {
     if (v === undefined || v === "" || !Number.isFinite(n)) throw new Error(`--${name} must be a number`);
     return n;
   };
+  const reasoning = values["audit-reasoning"] ?? "medium";
+  if (!["none", "low", "medium", "high"].includes(reasoning)) throw new Error("--audit-reasoning must be none|low|medium|high");
   return {
     command,
+    auditReasoning: reasoning as CliArgs["auditReasoning"],
     disease: values.disease,
     row: num("row", values.row),
     seed: num("seed", values.seed),
@@ -112,10 +119,10 @@ export async function main(argv: string[], stages: Stages = createRealStages()):
   const llm = createCachedLlm({ mode: a.live ? "live" : "replay", model: a.model, maxUsd: a.maxUsd, ledgerPath: a.budgetLedger, ...(a.maxUsdTotal !== undefined ? { maxUsdTotal: a.maxUsdTotal } : {}), ...(recorder ? { recorder } : {}) });
   try {
     if (a.command === "explain") {
-      const { text } = await explain({ disease: a.disease, row: a.row, seed: a.seed, llm, stages, ...(a.auditModel ? { auditModel: a.auditModel } : {}) });
+      const { text } = await explain({ disease: a.disease, row: a.row, seed: a.seed, llm, stages, ...(a.auditModel ? { auditModel: a.auditModel } : {}), auditReasoning: a.auditReasoning });
       console.log(text);
     } else {
-      const r = await generate({ disease: a.disease, row: a.row, seed: a.seed, llm, stages, outDir: defaultOutDir(root), lints: defaultLints, ...(a.auditModel ? { auditModel: a.auditModel } : {}) });
+      const r = await generate({ disease: a.disease, row: a.row, seed: a.seed, llm, stages, outDir: defaultOutDir(root), lints: defaultLints, ...(a.auditModel ? { auditModel: a.auditModel } : {}), auditReasoning: a.auditReasoning });
       console.log(`wrote ${r.casePath}\nwrote ${r.lockPath}`);
       for (const w of r.warnings) console.log(`warning: ${w}`);
     }

@@ -1,0 +1,42 @@
+{
+  "key": "749d1cfc058d78df0a8ec72ae55267fffc76b0ab16ad42ee949b114736f0400a",
+  "stage": "persona-enrich",
+  "promptVersion": "persona-enrich@1",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 364,
+    "cachedTokens": 0,
+    "outputTokens": 290
+  },
+  "output": {
+    "firstName": "Thomas",
+    "biography": "Thomas is a 58-year-old Waren­disponent in the transport and warehousing sector in Warendorf, North Rhine-Westphalia. After completing his technical college diploma, he built a steady working life as an employee and has stayed with the practical side of logistics ever since, where planning, coordination, and keeping things moving matter most. He and his wife own their home and have raised their children in a well-organized family setting. Outside work, he is the kind of person who likes things in order, keeps to agreements, and feels most comfortable when plans are clear and reliable. In everyday life he enjoys quiet routines, household projects, and staying involved in family matters without making a fuss.",
+    "yearsInCurrentJob": 26,
+    "children": [
+      {
+        "firstName": "Lena",
+        "age": 24,
+        "livesWithPerson": false
+      },
+      {
+        "firstName": "Jonas",
+        "age": 20,
+        "livesWithPerson": true
+      }
+    ],
+    "partnerLivesWithPerson": true,
+    "family": "Married and living with wife and one adult child in their own home; another child has already moved out.",
+    "hobbies": [
+      "working in the garden",
+      "cycling",
+      "doing practical home repairs",
+      "following local football",
+      "organizing family gatherings"
+    ],
+    "speechStyle": "Calm, structured, and somewhat reserved; he speaks clearly, with a practical focus and a preference for precise, well-considered wording."
+  }
+}

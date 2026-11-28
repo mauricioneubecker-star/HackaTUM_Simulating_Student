@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { validateCase } from "../../../packages/engine/src/cases/validate.js";
-import { AuditFailedError } from "../src/audit/audit.js";
+import { AuditFailedError, evidenceProblem } from "../src/audit/audit.js";
 import { BindingRejectedError } from "../src/binding/draft.js";
 import { findNumber } from "../src/binding/guards.js";
 import { createCachedLlm, type Transport } from "../src/llm.js";
@@ -23,11 +23,13 @@ const registry = join(import.meta.dirname, "..", "registry", "diseases");
 type Script = Partial<Record<"persona_enrichment" | "binding_draft" | "case_audit", (n: number) => unknown>>;
 
 /** Fake live transport: answers by schema name from a script, counts calls and records models. */
-function fakeTransport(script: Script): { transport: Transport; calls: Record<string, number>; models: Record<string, string[]>; prompts: Record<string, string[]> } {
+function fakeTransport(script: Script): { transport: Transport; calls: Record<string, number>; models: Record<string, string[]>; prompts: Record<string, string[]>; params: Record<string, unknown[]> } {
   const calls: Record<string, number> = {};
   const models: Record<string, string[]> = {};
   const prompts: Record<string, string[]> = {};
+  const params: Record<string, unknown[]> = {};
   const transport: Transport = async (req) => {
+    (params[req.schemaName] ??= []).push(req.params);
     (prompts[req.schemaName] ??= []).push(req.messages.map((m) => m.content).join("\n"));
     const n = (calls[req.schemaName] = (calls[req.schemaName] ?? 0) + 1);
     (models[req.schemaName] ??= []).push(req.model);
@@ -35,7 +37,7 @@ function fakeTransport(script: Script): { transport: Transport; calls: Record<st
     if (!fn) throw new Error(`no fixture for ${req.schemaName}`);
     return { content: JSON.stringify(fn(n)), inputTokens: 100, cachedTokens: 0, outputTokens: 50 };
   };
-  return { transport, calls, models, prompts };
+  return { transport, calls, models, prompts, params };
 }
 
 const goodScript: Script = {
@@ -74,7 +76,7 @@ describe("fake-LLM end to end", () => {
     expect(readFileSync(live.lockPath, "utf8")).toBe(readFileSync(r1.lockPath, "utf8"));
     expect(JSON.parse(readFileSync(r1.lockPath, "utf8"))).not.toHaveProperty("mode");
     const lock = JSON.parse(readFileSync(r1.lockPath, "utf8"));
-    expect(lock.promptVersions).toMatchObject({ "persona-enrich": "persona-enrich@1", binding: "binding-draft@1", audit: "case-audit@2" });
+    expect(lock.promptVersions).toMatchObject({ "persona-enrich": "persona-enrich@1", binding: "binding-draft@1", audit: "case-audit@3" });
     expect(lock.cacheKeys).toHaveLength(3);
     expect(lock.inputs.map((i: { id: string }) => i.id)).toEqual(expect.arrayContaining(["registry/diseases/angina-stable.module.json", "registry/diseases/angina-stable.assembly.json", "dataset-row:0", "guidelines/degam-brustschmerz.excerpts.md"]));
     expect(lock.findings.some((f: { source: string }) => f.source === "auditor")).toBe(true);
@@ -146,7 +148,7 @@ describe("fake-LLM end to end", () => {
   it("auditor error findings go back to the drafter (repair round) and the second audit passes", async () => {
     const ft = fakeTransport({
       ...goodScript,
-      case_audit: (n) => (n === 1 ? { findings: [{ area: "world", severity: "error", path: "ice[0].text", problem: "allotment digging does not fit a depot dispatcher who sits all day", fix: "use a hobby from the profile" }] } : fx("audit.clean.json")),
+      case_audit: (n) => (n === 1 ? { findings: [{ area: "world", severity: "error", path: "ice[0].text", problem: "allotment digging does not fit a depot dispatcher who sits all day", fix: "use a hobby from the profile", evidence: { ref: "ice[0].text", quote: "pulled muscle" } }], previous: [] } : fx("audit.clean.json")),
       binding_draft: (n) => (n === 1 ? fx("binding.row0.json") : { ...(fx("binding.row0.json") as { ice: { text: string }[] }), mood: "calm on the surface, tired of being fussed over" }),
     });
     const r = await run(tmp(), tmp(), "live", ft.transport);
@@ -159,7 +161,7 @@ describe("fake-LLM end to end", () => {
     const out = tmp();
     const ft = fakeTransport({
       ...goodScript,
-      case_audit: () => ({ findings: [{ area: "medical", severity: "error", path: "opener", problem: "claims a symptom the truth does not contain", fix: "remove it" }] }),
+      case_audit: () => ({ findings: [{ area: "medical", severity: "error", path: "opener", problem: "claims a symptom the truth does not contain", fix: "remove it", evidence: { ref: "opener", quote: "my wife made me come" } }], previous: [] }),
       binding_draft: (n) => ({ ...(fx("binding.row0.json") as object), mood: `calm on the surface, variant ${"x".repeat(n)}` }),
     });
     const err = await run(tmp(), out, "live", ft.transport).catch((e: unknown) => e);
@@ -258,6 +260,71 @@ describe("case-level persona lint", () => {
     const c = base();
     mutate(c);
     expect(purityCaseLint(c).some((f) => f.severity === "error")).toBe(true);
+  });
+});
+
+describe("auditor rubric, evidence and repair rounds (case-audit@3)", () => {
+  const spurious = { findings: [{ area: "world", severity: "error", path: "opener", problem: "opener says getting it checked but biography does not establish he is seeking care", fix: "rephrase", evidence: { ref: "persona.biography", quote: "is seeking care" } }], previous: [] };
+
+  it("an error whose quote is not in the named source is demoted to warn and the case passes; the lock records the demotion", async () => {
+    const ft = fakeTransport({ ...goodScript, case_audit: () => spurious });
+    const r = await run(tmp(), tmp(), "live", ft.transport);
+    expect(ft.calls.case_audit).toBe(1);
+    const lock = JSON.parse(readFileSync(r.lockPath, "utf8"));
+    expect(lock.auditRounds).toHaveLength(1);
+    expect(lock.auditRounds[0].findings[0]).toMatchObject({ originalSeverity: "error", severity: "warn" });
+    expect(lock.auditRounds[0].findings[0].demoted).toMatch(/quoted text not found/);
+    expect(lock.findings.some((f: { severity: string; demoted?: string }) => f.severity === "warn" && f.demoted)).toBe(true);
+  });
+
+  it("an error naming an unknown source is demoted too", async () => {
+    const ft = fakeTransport({ ...goodScript, case_audit: () => ({ ...spurious, findings: [{ ...spurious.findings[0], evidence: { ref: "F-nonexistent", quote: "x" } }] }) });
+    const r = await run(tmp(), tmp(), "live", ft.transport);
+    expect(JSON.parse(readFileSync(r.lockPath, "utf8")).auditRounds[0].findings[0].demoted).toMatch(/unknown source/);
+  });
+
+  it("a real contradiction with valid evidence still fails after the maximum rounds", async () => {
+    const real = { findings: [{ area: "medical", severity: "error", path: "factOverrides.F-onset.lay", problem: "history says it started recently, the fact says several months", fix: "match the fact", evidence: { ref: "F-onset", quote: "several months" } }], previous: [] };
+    const out = tmp();
+    const ft = fakeTransport({ ...goodScript, case_audit: () => real, binding_draft: (n) => ({ ...(fx("binding.row0.json") as object), mood: `calm, variant ${"x".repeat(n)}` }) });
+    const err = await run(tmp(), out, "live", ft.transport).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AuditFailedError);
+    expect(ft.calls.case_audit).toBe(3);
+    expect(readdirSync(out)).toEqual([]);
+  });
+
+  it("repair rounds hand the previous findings to the auditor and record its fixed / not_fixed verdicts", async () => {
+    const first = { findings: [{ area: "medical", severity: "error", path: "ice[0].text", problem: "idea does not fit", fix: "change it", evidence: { ref: "ice[0].text", quote: "pulled muscle" } }], previous: [] };
+    const ft = fakeTransport({
+      ...goodScript,
+      case_audit: (n) => (n === 1 ? first : { findings: [], previous: [{ id: "P1", status: "fixed", note: "idea changed" }] }),
+      binding_draft: (n) => (n === 1 ? fx("binding.row0.json") : { ...(fx("binding.row0.json") as object), mood: "calm, a little tired" }),
+    });
+    const r = await run(tmp(), tmp(), "live", ft.transport);
+    expect(ft.prompts.case_audit?.[0]).not.toMatch(/Previous round's findings/);
+    expect(ft.prompts.case_audit?.[1]).toMatch(/Previous round's findings[^\n]*\n- P1 \[error\] ice\[0\]\.text: idea does not fit/);
+    const lock = JSON.parse(readFileSync(r.lockPath, "utf8"));
+    expect(lock.auditRounds.map((x: { round: number }) => x.round)).toEqual([0, 1]);
+    expect(lock.auditRounds[1].previous).toEqual([{ id: "P1", status: "fixed", note: "idea changed" }]);
+  });
+
+  it("the auditor runs with reasoning medium by default and a configurable level; the drafter keeps reasoning none", async () => {
+    const ft = fakeTransport(goodScript);
+    await run(tmp(), tmp(), "live", ft.transport);
+    expect((ft.params.case_audit?.[0] as { reasoning?: string }).reasoning).toBe("medium");
+    expect((ft.params.binding_draft?.[0] as { reasoning?: string }).reasoning).toBe("none");
+    expect((ft.params.persona_enrichment?.[0] as { reasoning?: string }).reasoning).toBe("none");
+    const ft2 = fakeTransport(goodScript);
+    await generate({ disease: "angina-stable", row: 0, seed: 7, llm: createCachedLlm({ mode: "live", cacheDir: tmp(), transport: ft2.transport }), stages: createRealStages(), outDir: tmp(), lints: defaultLints, auditReasoning: "high" });
+    expect((ft2.params.case_audit?.[0] as { reasoning?: string }).reasoning).toBe("high");
+  });
+
+  it("evidence check unit: known source with exact quote holds, unknown source / missing quote / absent text do not", () => {
+    const src = new Map([["f-onset", "present for several months, always the same"], ["opener", "Morning, doc."]]);
+    expect(evidenceProblem({ evidence: { ref: "F-onset", quote: "Several  months" } }, src)).toBeUndefined();
+    expect(evidenceProblem({ evidence: { ref: "F-x", quote: "months" } }, src)).toMatch(/unknown source/);
+    expect(evidenceProblem({ evidence: { ref: "opener", quote: "" } }, src)).toMatch(/no quoted text/);
+    expect(evidenceProblem({ evidence: { ref: "opener", quote: "goodbye" } }, src)).toMatch(/not found/);
   });
 });
 

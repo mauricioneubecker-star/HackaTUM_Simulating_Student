@@ -88,6 +88,11 @@ describe("pipeline and CLI", () => {
     expect(parseCliArgs(["generate", "--disease", "x", "--row", "1", "--max-usd-total", "3", "--budget-ledger", "/tmp/l.json"])).toMatchObject({ maxUsdTotal: 3, budgetLedger: "/tmp/l.json" });
     expect(() => parseCliArgs(["--help"])).toThrow(/THIS PROCESS only/);
   });
+  it("--audit-reasoning defaults to medium, accepts none|low|medium|high only", () => {
+    expect(parseCliArgs(["generate", "--disease", "x", "--row", "1"]).auditReasoning).toBe("medium");
+    expect(parseCliArgs(["generate", "--disease", "x", "--row", "1", "--audit-reasoning", "high"]).auditReasoning).toBe("high");
+    expect(() => parseCliArgs(["generate", "--disease", "x", "--row", "1", "--audit-reasoning", "max"])).toThrow(/--audit-reasoning/);
+  });
   it("main returns exit code 2 with stub stages", async () => {
     expect(await main(["explain", "--disease", "x", "--row", "0"])).toBe(2);
   });

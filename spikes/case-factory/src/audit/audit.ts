@@ -1,5 +1,5 @@
 /**
- * Consistency auditor (#128): a SEPARATE call with its own prompt version (`case-audit@2`) and a configurable model
+ * Consistency auditor (#128): a SEPARATE call with its own prompt version (`case-audit@3`) and a configurable model
  * (default: the drafting model, e.g. gpt-5.4-mini). It checks medical consistency (lay statements are a subset of the
  * truth, plausible course, findings fit the module) and world consistency (job, family names, place, age) and returns
  * structured findings {severity, path, problem, fix}. `auditWithRepair` feeds error findings back to the drafter
@@ -9,17 +9,18 @@
  * is configurable (`--audit-model`) but only OpenAI models are wired in this spike.
  */
 import { z } from "zod";
+import { parseExcerpts } from "../guidelines.js";
 import { baseFacts } from "../assemble.js";
 import type { Assembly } from "../assembly.js";
 import { draftBinding } from "../binding/draft.js";
 import { personaProfile, renderFacts } from "../binding/prompt.js";
 import type { Msg } from "../llm.js";
-import type { AuditFinding, Binding, DiseaseModule, PersonaDraft, StageContext } from "../types.js";
+import type { AuditFinding, AuditRound, Binding, DiseaseModule, PersonaDraft, StageContext } from "../types.js";
 
 /** Version of the auditor prompt; part of the cache key and the lock. */
-export const AUDIT_PROMPT_VERSION = "case-audit@2";
+export const AUDIT_PROMPT_VERSION = "case-audit@3";
 
-/** Strict output schema of the auditor. */
+/** Strict output schema of the auditor (all fields required; empty strings where a field does not apply). */
 export const AuditSchema = z.object({
   findings: z.array(z.object({
     area: z.enum(["medical", "world"]),
@@ -27,9 +28,71 @@ export const AuditSchema = z.object({
     path: z.string(),
     problem: z.string(),
     fix: z.string(),
+    /** Source of the conflict (fact id, excerpt id, persona field or binding field) and the quoted conflicting text found in it. */
+    evidence: z.object({ ref: z.string(), quote: z.string() }),
   })),
+  /** Verdict on each finding of the previous round (empty in the first round). */
+  previous: z.array(z.object({ id: z.string(), status: z.enum(["fixed", "not_fixed"]), note: z.string() })),
 });
 export type AuditOutput = z.infer<typeof AuditSchema>;
+
+/**
+ * Normalise text for quote matching (case, whitespace, surrounding quotes/punctuation).
+ * @param t Text.
+ * @returns Normalised text.
+ */
+function norm(t: string): string {
+  return t.toLowerCase().replace(/[\u2018\u2019\u201c\u201d"']/g, "").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Texts that evidence may point to, by reference name: fact ids (truth, lay, vague, overrides, lie), module item ids,
+ * excerpt ids, binding fields (`opener`, `ice[0].text`, ...) and the persona profile (`persona`, `biography`, `age`, ...).
+ * @param a.disease Disease module.
+ * @param a.persona Persona draft.
+ * @param a.binding Binding under audit.
+ * @param a.assembly Assembly data.
+ * @param a.excerpts Rendered cited excerpts.
+ * @returns Map from lower-cased ref to the text it names.
+ */
+export function evidenceSources(a: { disease: DiseaseModule; persona: PersonaDraft; binding: Binding; assembly: Assembly; excerpts?: string }): Map<string, string> {
+  const m = new Map<string, string>();
+  const add = (ref: string, text: string): void => {
+    m.set(ref.toLowerCase(), `${m.get(ref.toLowerCase()) ?? ""} ${text}`.trim());
+  };
+  for (const { fact } of baseFacts(a.disease, a.assembly)) {
+    const o = a.binding.factOverrides[fact.id];
+    add(fact.id, [fact.truth, fact.lay, fact.vague ?? "", o?.lay ?? "", o?.vague ?? "", o?.untruth && o.untruth.kind === "lie" ? o.untruth.stated : ""].join(" "));
+  }
+  const items = [...a.disease.symptoms.map((x) => [x.id, `${x.truth} ${x.lay}`]), ...a.disease.pertinentNegatives.map((x) => [x.id, x.text]), ...a.disease.redFlags.map((x) => [x.id, x.text])];
+  for (const [id, text] of items) add(id as string, text as string);
+  for (const [id, text] of parseExcerpts(a.excerpts ?? "")) add(id, text);
+  const b = a.binding;
+  for (const [k, v] of [["opener", b.opener], ["mood", b.mood], ["innerMonologue", b.innerMonologue], ["exitLine", b.exitLine]] as const) add(k, v);
+  b.ice.forEach((i, n) => {
+    add(`ice[${n}]`, i.text);
+    add(`ice[${n}].text`, i.text);
+  });
+  const profile = personaProfile(a.persona);
+  for (const k of ["persona", "row", "dataset", "biography", "family", "hobbies", "speechstyle", "age", "sex", "occupation", "household", "region", "job", "name", "persona profile"]) add(k, profile);
+  return m;
+}
+
+/**
+ * Evidence rule: an error needs a named, known source and a quote that really occurs in it.
+ * @param f Auditor finding.
+ * @param sources Evidence sources.
+ * @returns Reason the evidence is invalid, or undefined if it holds.
+ */
+export function evidenceProblem(f: { evidence: { ref: string; quote: string } }, sources: Map<string, string>): string | undefined {
+  const raw = f.evidence.ref.trim().toLowerCase();
+  const text = sources.get(raw) ?? sources.get(raw.replace(/^persona\.(?:person\.)?/, ""));
+  if (text === undefined) return `evidence names an unknown source "${f.evidence.ref}"`;
+  const q = norm(f.evidence.quote);
+  if (q.length < 3) return "evidence has no quoted text";
+  if (!norm(text).includes(q)) return `quoted text not found in "${f.evidence.ref}"`;
+  return undefined;
+}
 
 /** Thrown when error findings remain after the repair rounds. */
 export class AuditFailedError extends Error {
@@ -46,9 +109,10 @@ export class AuditFailedError extends Error {
  * @param a.binding Binding to audit.
  * @param a.assembly Assembly data.
  * @param a.excerpts Cited guideline excerpts (rendered text) to check the facts against; may be empty.
+ * @param a.previous Findings of the previous round (the drafter has revised the case since); empty in round 0.
  * @returns System and user message.
  */
-export function buildAuditMessages(a: { disease: DiseaseModule; persona: PersonaDraft; binding: Binding; assembly: Assembly; excerpts?: string }): Msg[] {
+export function buildAuditMessages(a: { disease: DiseaseModule; persona: PersonaDraft; binding: Binding; assembly: Assembly; excerpts?: string; previous?: AuditFinding[] }): Msg[] {
   const facts = baseFacts(a.disease, a.assembly);
   const eff = facts.map(({ fact }) => {
     const o = a.binding.factOverrides[fact.id];
@@ -58,8 +122,11 @@ export function buildAuditMessages(a: { disease: DiseaseModule; persona: Persona
     `You are a strict consistency checker for a simulated-patient case (prompt ${AUDIT_PROMPT_VERSION}). You do not write the case; you only find problems.`,
     "Medical checks: (1) every lay statement is supported by the fact's truth (the patient says no more than the truth contains; intended lies are not errors); (2) the course of the complaint is plausible for the condition; (3) nothing contradicts the pertinent negatives; (4) the patient's own ideas and fears do not state a diagnosis in medical language; (5) the facts and the course fit the guideline excerpts given below (a history that contradicts the excerpts, e.g. a new or worsening pattern in a stable-disease case, is an error).",
     "World checks: job, family members and names, place, age and household in the opener, mood, ICE and wording match the persona profile and each other.",
-    "Severity: error = must be fixed (contradiction, impossible, unsupported symptom); warn = questionable; info = note. Report only real problems; return an empty list if there are none.",
-    "For each finding give the path (e.g. opener, ice[1].text, factOverrides.F-smoking.lay), the problem and a concrete fix without any numbers. Answer with one JSON object matching the schema.",
+    "SEVERITY RUBRIC. error ONLY for (a) a concrete contradiction with a NAMED fact (F-... / S-... / N-... id) or a cited guideline excerpt (E..), or (b) a world inconsistency with the persona's dataset facts (age, job, household, region, family names). Everything else - style, wording, tone, plausibility opinions, things the persona merely does not mention, 'not established by the biography' - is at most warn. A patient wanting something checked, worrying, or hesitating is not a contradiction. When unsure, use warn.",
+    "EVIDENCE. Every finding carries evidence {ref, quote}: ref = the fact id, excerpt id, binding field (opener, mood, innerMonologue, exitLine, ice[n].text) or persona field (persona, biography, age, occupation, household, region) that holds the conflicting text, and quote = the exact conflicting words copied from that source. An error without a valid ref and an exactly quoted text is automatically downgraded to warn; for warn/info the evidence may be empty strings.",
+    "For each finding give the path (e.g. opener, ice[1].text, factOverrides.F-smoking.lay), the problem and a concrete fix without any numbers. Report only real problems; return an empty list if there are none.",
+    "REPAIR ROUNDS. If previous findings are listed, the drafter has revised the case since. In `previous` state for EACH one (by its P-id) whether it is fixed or not_fixed in the text you now see, with a short note. Report a finding again only if it is still present. New errors in a later round must satisfy the same evidence rule; do not move the goalposts with new opinions.",
+    "Answer with one JSON object matching the schema.",
   ].join("\n");
   const user = [
     `Persona:\n${personaProfile(a.persona)}`,
@@ -70,29 +137,51 @@ export function buildAuditMessages(a: { disease: DiseaseModule; persona: Persona
     `Pertinent negatives (patient does NOT have): ${a.disease.pertinentNegatives.map((n) => n.text).join("; ")}`,
     `Opener: "${a.binding.opener}"\nMood: ${a.binding.mood}\nInner monologue: ${a.binding.innerMonologue}\nExit line: "${a.binding.exitLine}"`,
     `ICE:\n${a.binding.ice.map((i, n) => `- ice[${n}] ${i.type} (reveal ${i.reveal}): ${i.text}`).join("\n")}`,
+    ...(a.previous?.length ? [`Previous round's findings (state fixed / not_fixed for each in "previous"):\n${a.previous.map((f, n) => `- P${n + 1} [${f.severity}] ${f.path ?? ""}: ${f.message}`).join("\n")}`] : []),
   ].join("\n\n");
   return [{ role: "system", content: system }, { role: "user", content: user }];
 }
 
 /**
- * Run the auditor once.
+ * Run the auditor once and apply the evidence rule (an error without valid evidence becomes a warn).
  * @param ctx Stage context.
  * @param disease Disease module.
  * @param persona Persona draft.
  * @param binding Binding to audit.
  * @param assembly Assembly data.
  * @param excerpts Rendered cited guideline excerpts (default none).
- * @returns Findings (id `audit-<area>-<n>`).
+ * @param previous Findings of the previous round (default none).
+ * @param round Round number (0-based, for the lock record).
+ * @returns Findings (id `audit-<area>-<n>`, severity after the evidence check) and the round record for the lock.
  */
-export async function auditOnce(ctx: StageContext, disease: DiseaseModule, persona: PersonaDraft, binding: Binding, assembly: Assembly, excerpts = ""): Promise<AuditFinding[]> {
+export async function auditOnce(ctx: StageContext, disease: DiseaseModule, persona: PersonaDraft, binding: Binding, assembly: Assembly, excerpts = "", previous: AuditFinding[] = [], round = 0): Promise<{ findings: AuditFinding[]; record: AuditRound }> {
   const model = ctx.auditModel ?? ctx.llm.model;
+  const reasoning = ctx.auditReasoning ?? "medium";
   const res = await ctx.llm.call({
-    stage: "audit", promptVersion: AUDIT_PROMPT_VERSION, model, seed: ctx.seed, schemaName: "case_audit", schema: AuditSchema,
-    messages: buildAuditMessages({ disease, persona, binding, assembly, excerpts }),
+    stage: "audit", promptVersion: AUDIT_PROMPT_VERSION, model, seed: ctx.seed, schemaName: "case_audit", schema: AuditSchema, reasoning,
+    messages: buildAuditMessages({ disease, persona, binding, assembly, excerpts, previous }),
   });
   ctx.recordPrompt("audit", AUDIT_PROMPT_VERSION);
   ctx.recordModel("audit", model);
-  return res.output.findings.map((f, i) => ({ id: `audit-${f.area}-${i + 1}`, source: "auditor" as const, severity: f.severity, path: f.path, message: f.problem, suggestion: f.fix }));
+  const sources = evidenceSources({ disease, persona, binding, assembly, excerpts });
+  const findings = res.output.findings.map((f, i): AuditFinding => {
+    const problem = f.severity === "error" ? evidenceProblem(f, sources) : undefined;
+    return {
+      id: `audit-${f.area}-${i + 1}`, source: "auditor", severity: problem ? "warn" : f.severity, path: f.path, message: f.problem, suggestion: f.fix,
+      ...(f.evidence.ref || f.evidence.quote ? { evidence: f.evidence } : {}),
+      ...(problem ? { demoted: `error downgraded to warn: ${problem}` } : {}),
+    };
+  });
+  const record: AuditRound = {
+    round, model, reasoning,
+    findings: findings.map((f, i) => ({
+      id: f.id, ...(f.path ? { path: f.path } : {}), area: res.output.findings[i]?.area ?? "", originalSeverity: res.output.findings[i]?.severity ?? f.severity, severity: f.severity, message: f.message,
+      ...(f.evidence ? { evidence: f.evidence } : {}), ...(f.demoted ? { demoted: f.demoted } : {}),
+    })),
+    previous: res.output.previous,
+  };
+  ctx.recordAuditRound?.(record);
+  return { findings, record };
 }
 
 /**
@@ -109,8 +198,10 @@ export async function auditOnce(ctx: StageContext, disease: DiseaseModule, perso
  */
 export async function auditWithRepair(ctx: StageContext, disease: DiseaseModule, persona: PersonaDraft, binding: Binding, assembly: Assembly, maxRounds = 2, excerpts = ""): Promise<{ binding: Binding; findings: AuditFinding[] }> {
   let current = binding;
+  let lastFindings: AuditFinding[] = [];
   for (let round = 0; ; round++) {
-    const findings = await auditOnce(ctx, disease, persona, current, assembly, excerpts);
+    const { findings } = await auditOnce(ctx, disease, persona, current, assembly, excerpts, lastFindings, round);
+    lastFindings = findings;
     const errors = findings.filter((f) => f.severity === "error");
     if (errors.length === 0) {
       const model = ctx.auditModel ?? ctx.llm.model;

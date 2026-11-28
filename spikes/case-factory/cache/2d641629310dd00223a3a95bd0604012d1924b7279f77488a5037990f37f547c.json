@@ -1,0 +1,26 @@
+{
+  "key": "2d641629310dd00223a3a95bd0604012d1924b7279f77488a5037990f37f547c",
+  "stage": "audit",
+  "promptVersion": "case-audit@2",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 4606,
+    "cachedTokens": 0,
+    "outputTokens": 84
+  },
+  "output": {
+    "findings": [
+      {
+        "area": "world",
+        "severity": "error",
+        "path": "ice[1].text",
+        "problem": "The concern mentions a fear that it is getting worse, but the case facts explicitly say there is no recent worsening or change in pattern.",
+        "fix": "Rephrase the concern to avoid implying worsening; keep only the worry about overdoing it or about the cause."
+      }
+    ]
+  }
+}

@@ -4,7 +4,7 @@
  */
 import { join } from "node:path";
 import { CacheMissError, type CachedLlm } from "./llm.js";
-import type { AuditFinding, Lock, Stages, StageContext, Verdict } from "./types.js";
+import type { AuditFinding, AuditRound, Lock, Stages, StageContext, Verdict } from "./types.js";
 import { sha256, writeCase, type CaseLint } from "./writer.js";
 
 /** Inputs of one generate run. */
@@ -19,6 +19,8 @@ export interface GenerateOptions {
   lints?: CaseLint[];
   /** Model of the separate consistency auditor (default: same as `llm.model`). */
   auditModel?: string;
+  /** Reasoning effort of the auditor (default "medium"). */
+  auditReasoning?: "none" | "low" | "medium" | "high";
 }
 
 /**
@@ -26,23 +28,29 @@ export interface GenerateOptions {
  * @param o Run options.
  * @returns Context plus the collected data.
  */
-export function makeContext(o: Pick<GenerateOptions, "disease" | "row" | "seed" | "llm" | "auditModel">): {
+export function makeContext(o: Pick<GenerateOptions, "disease" | "row" | "seed" | "llm" | "auditModel" | "auditReasoning">): {
   ctx: StageContext;
   inputs: Lock["inputs"];
   prompts: Record<string, string>;
   models: Record<string, string>;
   findings: AuditFinding[];
+  auditRounds: AuditRound[];
 } {
   const inputs: Lock["inputs"] = [];
   const prompts: Record<string, string> = {};
   const models: Record<string, string> = {};
   const findings: AuditFinding[] = [];
+  const auditRounds: AuditRound[] = [];
   const ctx: StageContext = {
     disease: o.disease,
     row: o.row,
     seed: o.seed,
     llm: o.llm,
     ...(o.auditModel ? { auditModel: o.auditModel } : {}),
+    ...(o.auditReasoning ? { auditReasoning: o.auditReasoning } : {}),
+    recordAuditRound: (r) => {
+      auditRounds.push(r);
+    },
     recordModel: (stage, model) => {
       models[stage] = model;
     },
@@ -56,7 +64,7 @@ export function makeContext(o: Pick<GenerateOptions, "disease" | "row" | "seed" 
       prompts[stage] = version;
     },
   };
-  return { ctx, inputs, prompts, models, findings };
+  return { ctx, inputs, prompts, models, findings, auditRounds };
 }
 
 /**
@@ -66,7 +74,7 @@ export function makeContext(o: Pick<GenerateOptions, "disease" | "row" | "seed" 
  * @throws If a hard constraint fails, a stage is missing, or the writer refuses.
  */
 export async function generate(o: GenerateOptions): Promise<ReturnType<typeof writeCase>> {
-  const { ctx, inputs, prompts, models, findings } = makeContext(o);
+  const { ctx, inputs, prompts, models, findings, auditRounds } = makeContext(o);
   const disease = await o.stages.disease(ctx);
   // Free pre-screen on the raw dataset row first: a row the module rejects never reaches the (paid) persona enrichment.
   const pre = await o.stages.prescreen?.(ctx, disease);
@@ -92,6 +100,7 @@ export async function generate(o: GenerateOptions): Promise<ReturnType<typeof wr
       promptVersions: prompts,
       models: { ...models, default: o.llm.model },
       findings,
+      auditRounds,
       inputs,
       cacheKeys: o.llm.keys(),
     },
@@ -124,7 +133,7 @@ export const defaultOutDir = (repoRoot: string): string => join(repoRoot, "cases
  * @param o Run options (without output folder and lints).
  * @returns The verdict (the post-enrichment one when available, else the pre-screen) and its text.
  */
-export async function explain(o: Pick<GenerateOptions, "disease" | "row" | "seed" | "llm" | "stages" | "auditModel">): Promise<{ verdict: Verdict; text: string; enriched: boolean }> {
+export async function explain(o: Pick<GenerateOptions, "disease" | "row" | "seed" | "llm" | "stages" | "auditModel" | "auditReasoning">): Promise<{ verdict: Verdict; text: string; enriched: boolean }> {
   const { ctx } = makeContext(o);
   const disease = await o.stages.disease(ctx);
   let pre: Verdict | undefined;

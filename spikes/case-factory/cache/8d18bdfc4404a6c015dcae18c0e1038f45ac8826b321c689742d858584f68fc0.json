@@ -1,0 +1,26 @@
+{
+  "key": "8d18bdfc4404a6c015dcae18c0e1038f45ac8826b321c689742d858584f68fc0",
+  "stage": "audit",
+  "promptVersion": "case-audit@2",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 4618,
+    "cachedTokens": 4480,
+    "outputTokens": 120
+  },
+  "output": {
+    "findings": [
+      {
+        "area": "world",
+        "severity": "error",
+        "path": "opener",
+        "problem": "The opener says the patient is getting chest tightness checked, but the biography/profile does not establish that he is already seeking care today as a formal presentation context; this is a wording/world-context mismatch only if the case expects a neutral opener tied to the persona rather than a present-complaint statement.",
+        "fix": "Keep the opener as a brief first-person complaint in the same calm, reserved style and ensure it reads as the patient speaking at the visit."
+      }
+    ]
+  }
+}

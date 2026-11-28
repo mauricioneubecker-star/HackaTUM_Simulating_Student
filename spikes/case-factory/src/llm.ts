@@ -51,6 +51,8 @@ export interface LlmCall<T> {
   /** Seed for the provider (deterministic sampling where supported). */
   seed?: number;
   maxTokens?: number;
+  /** Reasoning effort override for reasoning-capable models (ignored for chat models); part of the cache key via the params. */
+  reasoning?: LlmParams["reasoning"];
 }
 
 /** What is stored in `cache/failures/<key>.json`: a paid answer that did not parse. */
@@ -207,12 +209,13 @@ export function assertStrictSchema(schema: unknown, path = "$"): void {
  * @param model Model id.
  * @param seed Optional seed.
  * @param maxTokens Optional output cap.
+ * @param reasoning Optional reasoning-effort override; only applied to reasoning-capable models.
  * @returns Params (part of the cache key).
  */
-export function paramsFor(model: string, seed?: number, maxTokens?: number): LlmParams {
+export function paramsFor(model: string, seed?: number, maxTokens?: number, reasoning?: LlmParams["reasoning"]): LlmParams {
   const mp = modelParams(model);
   return {
-    ...(mp.reasoning ? { reasoning: mp.reasoning } : { temperature: 0 }),
+    ...(mp.reasoning ? { reasoning: reasoning ?? mp.reasoning } : { temperature: 0 }),
     ...(seed !== undefined ? { seed } : {}),
     ...(maxTokens !== undefined ? { maxTokens } : {}),
   };
@@ -344,7 +347,7 @@ export function createCachedLlm(opts: CachedLlmOptions = {}): CachedLlm {
       const m = c.model ?? model;
       const jsonSchema = z.toJSONSchema(c.schema, { target: "draft-7" }) as Record<string, unknown>;
       assertStrictSchema(jsonSchema);
-      const params = paramsFor(m, c.seed, c.maxTokens);
+      const params = paramsFor(m, c.seed, c.maxTokens, c.reasoning);
       const key = cacheKey(c.promptVersion, m, c.messages, jsonSchema, params);
       const file = join(cacheDir, `${key}.json`);
       if (existsSync(file)) {

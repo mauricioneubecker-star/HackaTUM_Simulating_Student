@@ -12,7 +12,7 @@ repository reads `cases/*.case.json`, not subfolders; a test covers this). Medic
 ```
 npm run case -- generate --disease angina-stable --row 0 --seed 7                 # replay (free)
 npm run case -- explain  --disease angina-stable --row 0 --seed 7                 # why (not) possible
-npm run case -- generate --disease angina-stable --row 0 --seed 7 --live --max-usd 1.5 [--max-usd-total <usd>] [--budget-ledger <file>] [--model gpt-5.4-mini] [--audit-model <m>]
+npm run case -- generate --disease angina-stable --row 0 --seed 7 --live --max-usd 1.5 [--max-usd-total <usd>] [--budget-ledger <file>] [--model gpt-5.4-mini] [--audit-model <m>] [--audit-reasoning medium]
 ```
 
 `explain` is free: it first runs the module/timeline constraints on the raw dataset row (no LLM) and prints them; only the
@@ -42,7 +42,11 @@ post-enrichment checks (job tenure, children, household claims) need the persona
 5. **audit** (`audit/`, `case-audit@1`, separate call, `--audit-model`, default = drafting model): medical (lay is a subset of the truth,
    plausible course, nothing against pertinent negatives) and world (job, family names, place, age) -> findings
    `{severity, path, problem, fix}`. Error findings go back to the drafter, max 2 rounds, else the run fails.
-   The auditor prompt (`case-audit@2`) also gets the guideline excerpt texts the module cites (the excerpts file is hashed into the lock).
+   The auditor prompt (`case-audit@3`) also gets the guideline excerpt texts the module cites (the excerpts file is hashed into the lock). Severity rubric: `error` only for a concrete contradiction with a named fact or cited
+   excerpt, or a world inconsistency with the dataset row; opinions are `warn`. Every finding carries `evidence {ref, quote}`; code
+   demotes an error with an unknown ref or a quote not found in that source to `warn` (recorded in the lock's `auditRounds`). In repair
+   rounds the auditor gets the previous findings and states fixed / not_fixed for each. The auditor runs with `--audit-reasoning`
+   (default `medium`; the drafter stays at its default); the reasoning level is part of the cache key.
    TODO: the auditor should ideally be another model family than the drafter.
 6. **assemble** (`assemble.ts`, pure): module facts + `registry/.../*.assembly.json` (author-written scenario, trigger vocabulary
    from `QUESTION_TOPICS`, numeric facts, exam, labs; the only place besides the module where numbers live) + binding -> `MvpCaseFile`.
