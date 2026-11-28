@@ -202,6 +202,9 @@ the script `"scenario": "tsx src/scenarios/run.ts"` (for T-CM3); commit + push s
 
 ## 6. Plan with checkpoints (each ≤ ~1–2 h, push at each)
 
+> **Before each checkpoint: fine-grained planning step** (README §8): files, functions with signatures, tests first,
+> library check, risks → written down and OK'd by your human (subagents: by the coordinating session), then implement.
+
 1. **Step 0 + Zod schema + repository** (1.5 h): schema, rules 1–8, lint W1–W3, `FileCaseRepository`, `toCaseSummary`, tests. ✔ all 3 cases load; each broken copy fails with the right rule.
 2. **RuleAnalyzer** (1.5 h): lexicon, acts, follow-up inheritance, fuzzy match; table-driven tests (≥ 40 utterances). ✔ p95 < 30 ms over the table.
 3. **RuleDisclosurePolicy** (2 h): release rules incl. untruths, gates, caps, deflections, end triggers; table tests per rule. ✔ every row of §4.3 has a test.

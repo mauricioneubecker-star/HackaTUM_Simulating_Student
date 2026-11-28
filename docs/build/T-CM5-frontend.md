@@ -83,6 +83,9 @@ session is created with `debug: tutorToggle`; when the toggle is off, the panel 
 
 ## 7. Plan with checkpoints (each ≤ ~1–2 h, push at each)
 
+> **Before each checkpoint: fine-grained planning step** (README §8): files, functions with signatures, tests first,
+> library check, risks → written down and OK'd by your human (subagents: by the coordinating session), then implement.
+
 1. **Skeleton** (1 h): `index.html`, `main.tsx`, `vite.config.ts` (react plugin + proxy), picker from `GET /api/cases`. ✔ picker lists 3 cases against the server with `ENGINE=fake` (or a mocked fetch if T-CM4 isn't up yet).
 2. **Text mode** (1.5 h): session reducer, SSE client, transcript, input, end screen. ✔ full text conversation with the fake engine. **→ M1**
 3. **Face + emotion** (1 h): `faceParams`, SVG face, `patient_emotion` wiring (text mode first). ✔ face changes with emotion events.

@@ -147,8 +147,13 @@ npm run dev -w @vip/web                       # http://localhost:5173 (Vite prox
 
 - **Branch per task:** `t-cm2-engine`, `t-cm3-persona`, `t-cm4-voice`, `t-cm5-web`; merge to `main` at every working checkpoint (`main` must run).
 - **Claim first:** set your line in `coordination/BOARD.md` to `doing`, push, then code (CLAUDE.md §2.1).
+- **Plan each checkpoint before coding:** every checkpoint starts with a fine-grained planning step. Write down
+  (in your status file under "Now working on", or as a plan-mode plan): the files you will create or change, the
+  functions/classes with signatures, the tests you will write first, the library check (which existing dep or
+  npm package covers it, CLAUDE.md §4), and risks / open questions. Get an OK from your human (subagents: from the
+  coordinating session) before implementing. Re-plan when the checkpoint turns out bigger than ~2 h.
 - **Folders:** only touch the folders your brief owns; shared touchpoints in §3 are announced in MESSAGES first.
-- **Contracts:** types in `packages/shared/src` are normative. Need a change? Propose it in MESSAGES `→ all`, bump the version in CONTRACTS.md, keep `npx tsc --noEmit -p packages/shared` and `npm test` green.
+- **Contracts:** types in `packages/shared/src` are normative and owned by CM (D-CM8). Need a change? Post it in MESSAGES `→ CM` (plus `→ all` if others must adapt), bump the version and changelog in CONTRACTS.md, keep `npx tsc --noEmit -p packages/shared` and `npm test` green.
 - **Tests:** vitest in each package's `test/`; every bug found gets a regression test. Default `npm test` **never** calls OpenAI or LiveKit (fakes: `@vip/shared/testing`, `FakeLlmClient`, `SPEAKER=template`). Live tests: `describe.skipIf(!process.env.VIP_LIVE)`, run only after the human said yes.
 - **No paid calls** without the human's explicit yes (CLAUDE.md §4 budget). Estimate cost first.
 - **Library first:** before writing a module, check existing deps, then npm. Each brief lists candidates; record choices in [`docs/reference-links.md`](../reference-links.md). Use docs for the pinned version.

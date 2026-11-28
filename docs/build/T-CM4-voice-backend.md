@@ -125,6 +125,9 @@ Publishing `vip.state`: `ctx.room.localParticipant.sendText(JSON.stringify(event
 
 ## 7. Plan with checkpoints (each ≤ ~1–2 h, push at each)
 
+> **Before each checkpoint: fine-grained planning step** (README §8): files, functions with signatures, tests first,
+> library check, risks → written down and OK'd by your human (subagents: by the coordinating session), then implement.
+
 1. **Server skeleton + fake engine** (1.5 h): health, cases (raw repo), text sessions, SSE turns, end; `.env.example`. ✔ `curl -N` shows deltas; inject tests green. **→ M1 with T-CM5**
 2. **Voice tokens + dispatch** (0.5 h): `POST /api/sessions {mode:"voice"}`. ✔ token decodes with roomConfig.agents[0].agentName = `vip-patient`.
 3. **Agent worker with fake engine** (2 h): entry, PatientAgent hooks, placeholder LLM, opener via `say`, commit on `conversation_item_added`, `vip.state` events. Needs LiveKit (README §9 Q1) and `npx livekit-agents download-files`. ✔ talk in LiveKit Agents Playground or T-CM5's page; patient answers with the fake engine. **→ M3**

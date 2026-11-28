@@ -182,6 +182,9 @@ General rules (fixed text in the template; CONTRACTS §1 says they live here, no
 
 ## 6. Plan with checkpoints (each ≤ ~1–2 h, push at each)
 
+> **Before each checkpoint: fine-grained planning step** (README §8): files, functions with signatures, tests first,
+> library check, risks → written down and OK'd by your human (subagents: by the coordinating session), then implement.
+
 1. **Persona profile + presets** (1 h): factory, presets, tests for all 6 personas. ✔ downplayer vs worrier differ in baseline, maxSentences, voice, speed, timing.
 2. **Affect model + voice styler** (1.5 h): appraisal tables, decay, labels, instructions; tests. ✔ traces for the same scenario differ per persona.
 3. **Markup parser** (1 h): streaming, refs, tags, segmenter; property test. ✔ random splits give identical output.
