@@ -11,21 +11,37 @@ export type VipTurnHandling = Pick<
   "endpointing" | "interruption" | "preemptiveGeneration"
 >;
 
+const DEFAULT_ENDPOINT_FLOOR_MS = 500;
+const MAX_ENDPOINT_FLOOR_MS = 5000;
+
+/** Read the optional decimal-ms floor; a bad override must not prevent a session from starting. */
+function endpointFloorMs(env: Record<string, string | undefined>): number {
+  const raw = env.ENDPOINT_FLOOR_MS?.trim();
+  if (!raw) return DEFAULT_ENDPOINT_FLOOR_MS;
+  const floor = Number(raw);
+  if (!/^\d+$/.test(raw) || !Number.isInteger(floor) || floor < DEFAULT_ENDPOINT_FLOOR_MS || floor > MAX_ENDPOINT_FLOOR_MS) {
+    console.warn("Invalid ENDPOINT_FLOOR_MS; expected a decimal integer from 500 to 5000 ms. Using default 500 ms.");
+    return DEFAULT_ENDPOINT_FLOOR_MS;
+  }
+  return floor;
+}
+
 /**
  * Map a persona timing profile to LiveKit turn handling (units: ms): VAD interruption with the
- * persona's minimum speech duration, fixed endpointing delays, preemptive generation off (the
- * engine call in `llmNode` must not be speculative).
+ * persona's minimum speech duration, fixed endpointing delays with a 500 ms default floor,
+ * preemptive generation off (the engine call in `llmNode` must not be speculative).
  * @param t Persona timing profile.
- * @param _env Environment (reserved for overrides).
+ * @param env Environment (`ENDPOINT_FLOOR_MS`, decimal integer 500–5000; invalid values warn and use 500).
  * @returns Partial turn-handling options (no `turnDetection`; see `makeTurnDetector`).
  */
 export function timingToTurnHandling(
   t: TurnTimingProfile,
-  _env: Record<string, string | undefined> = {},
+  env: Record<string, string | undefined> = {},
 ): VipTurnHandling {
+  const minDelay = Math.max(t.minEndpointingMs, endpointFloorMs(env));
   return {
     interruption: { mode: "vad", minDuration: t.minInterruptionMs },
-    endpointing: { mode: "fixed", minDelay: t.minEndpointingMs, maxDelay: t.maxEndpointingMs },
+    endpointing: { mode: "fixed", minDelay, maxDelay: Math.max(t.maxEndpointingMs, minDelay) },
     preemptiveGeneration: { enabled: false },
   };
 }
