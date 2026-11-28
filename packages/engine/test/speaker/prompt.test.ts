@@ -169,6 +169,14 @@ describe("buildSpeakerMessages", () => {
     expect(buildSpeakerMessages(worrierMidTurn).at(-1)!.content).toContain("very anxious");
   });
 
+  it("a meta_probe deflection (flagged story-layer bypass, D-CM32) tells the actor to stay in role, no topic named", () => {
+    const ctx = { ...downplayerMidTurn, factsNow: [], deflections: [{ topic: "chief_complaint" as const, reason: "meta_probe" as const }] };
+    const turn = buildSpeakerMessages(ctx).at(-1)!.content;
+    expect(turn).toContain("stay in role");
+    expect(turn).not.toContain("chief complaint");
+    expect(turn).not.toContain("not in the case");
+  });
+
   it("states the global never-rules in the system message", () => {
     const sys = buildSpeakerMessages(worrierOpening)[0]!.content;
     for (const s of ["never medical terms", "Not that I've noticed", "no diagnosing"]) {
