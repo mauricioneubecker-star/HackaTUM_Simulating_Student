@@ -7,7 +7,7 @@
 import { Room, RoomEvent, type TextStreamHandler, type TextStreamInfo } from "livekit-client";
 import { PARTICIPANT_ROLES, TOPICS } from "@vip/shared";
 import type { VipControlMessage } from "@vip/shared";
-import { createWarnOnce, parseStateEvent, type WarnFn } from "../protocol/parse.js";
+import { createWarnOnce, EMOTION_LABELS, parseStateEvent, type WarnFn } from "../protocol/parse.js";
 import { micCaptureOptions } from "./micCapture.js";
 import type { AgentActivity, AvatarVideo, TranscriptSegment, VoiceTransport, VoiceTransportEvent } from "./transport.js";
 
@@ -86,6 +86,61 @@ function toAvatarVideo(track: AttachableTrack): AvatarVideo {
   return {
     attach: (el) => void track.attach(el),
     detach: (el) => void track.detach(el),
+  };
+}
+
+/** #93 CP2: an Anam cue tag (`[label] `, any emotion label) the agent puts in front of a reply's transcript. */
+const CUE_TAG = new RegExp(`\\[(?:${EMOTION_LABELS.join("|")})\\]\\s?`, "g");
+
+/**
+ * Remove avatar cue tags from subtitle text (the avatar reads them; the student never sees them).
+ * @param text Transcript text so far.
+ * @returns The text without cue tags.
+ */
+export function stripCueTags(text: string): string {
+  return text.replace(CUE_TAG, "");
+}
+
+/**
+ * Decoder for one `lk.transcription` stream (#93 CP2). With the avatar on, the agent sends JSON lines
+ * (`{"text": "...", "start_time": ...}\n`, @livekit/agents `RoomOutputOptions.jsonFormat`); otherwise plain text
+ * chunks. The format is decided by the first non-empty chunk; JSON lines are buffered until complete.
+ * @returns `push(chunk)` → newly decoded text, `end()` → text of a last unterminated line.
+ */
+export function createTranscriptDecoder(): { push(chunk: string): string; end(): string } {
+  let mode: "unknown" | "plain" | "json" = "unknown";
+  let buf = "";
+  /**
+   * Text of one JSON line ("" for a blank or malformed line).
+   * @param line One line.
+   * @returns Its `text` field.
+   */
+  const textOf = (line: string): string => {
+    if (!line.trim()) return "";
+    try {
+      const v = JSON.parse(line) as { text?: unknown };
+      return typeof v.text === "string" ? v.text : "";
+    } catch {
+      return "";
+    }
+  };
+  return {
+    push(chunk) {
+      if (mode === "unknown") {
+        if (!chunk.trim()) return chunk;
+        mode = chunk.trimStart().startsWith("{") ? "json" : "plain";
+      }
+      if (mode === "plain") return chunk;
+      buf += chunk;
+      const lines = buf.split("\n");
+      buf = lines.pop() ?? "";
+      return lines.map(textOf).join("");
+    },
+    end() {
+      const rest = mode === "json" ? textOf(buf) : "";
+      buf = "";
+      return rest;
+    },
   };
 }
 
@@ -241,12 +296,14 @@ export function createLiveKitTransport(opts: { createRoom?: () => RoomLike; warn
      * @returns The identity, or "" before it is known.
      */
     const local = (): string => room?.localParticipant.identity ?? "";
-    let text = "";
+    let raw = "";
     let sentFinal = false;
+    const decoder = createTranscriptDecoder();
     try {
       for await (const chunk of reader) {
         if (segmentStreams.get(key) !== info.id) return;
-        text += chunk;
+        raw += decoder.push(chunk);
+        const text = stripCueTags(raw);
         if (!text) continue;
         const segment = segmentFromStream(info, sender, local(), text, false);
         sentFinal = segment.final;
@@ -256,6 +313,8 @@ export function createLiveKitTransport(opts: { createRoom?: () => RoomLike; warn
       warn("transcription_stream_failed", String(err));
     }
     if (segmentStreams.get(key) !== info.id) return;
+    raw += decoder.end();
+    const text = stripCueTags(raw);
     const segment = segmentFromStream(info, sender, local(), text, true);
     if (segment.final) segmentStreams.delete(key);
     // Closing only adds information when it makes the segment final.

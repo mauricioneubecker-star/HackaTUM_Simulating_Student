@@ -7,7 +7,9 @@ import { describe, expect, it, vi } from "vitest";
 import { FIXTURE_VOICE_TURN } from "@vip/shared/testing";
 import {
   createLiveKitTransport,
+  createTranscriptDecoder,
   findAvatarVideoTrack,
+  stripCueTags,
   isPatientAgent,
   segmentFromStream,
   type RoomLike,
@@ -124,6 +126,24 @@ describe("findAvatarVideoTrack (#93)", () => {
 
   it("skips the track being unsubscribed", () => {
     expect(findAvatarVideoTrack([avatar], AGENT, track)).toBeUndefined();
+  });
+});
+
+describe("#93 CP2: transcript decoder and cue strip", () => {
+  it("passes plain text through and decodes JSON lines split across chunks", () => {
+    const plain = createTranscriptDecoder();
+    expect(plain.push("Now ") + plain.push("and then.") + plain.end()).toBe("Now and then.");
+    const json = createTranscriptDecoder();
+    const parts = ['{"text":"Now ","start', '_time":0}\n{"text":"and', ' then."}\n', '{"text":"!"}'];
+    expect(parts.map((p) => json.push(p)).join("") + json.end()).toBe("Now and then.!");
+  });
+  it("ignores malformed or text-less JSON lines", () => {
+    const d = createTranscriptDecoder();
+    expect(d.push('{"text":"ok"}\n{broken\n{"start_time":1}\n') + d.end()).toBe("ok");
+  });
+  it("strips only emotion cue tags", () => {
+    expect(stripCueTags("[surprised] Oh — no.")).toBe("Oh — no.");
+    expect(stripCueTags("[sighs] Fine.")).toBe("[sighs] Fine.");
   });
 });
 
@@ -318,6 +338,20 @@ describe("createLiveKitTransport", () => {
       ["Now and then.", false, "patient"],
       ["Now and then.", true, "patient"],
     ]);
+  });
+
+  it("#93 CP2: decodes JSON transcript lines (avatar on) and hides the Anam cue tag", async () => {
+    const { fake, transport, events } = setup();
+    await transport.connect(CREDS, new AbortController().signal);
+    const line = (text: string, start?: number) => JSON.stringify(start === undefined ? { text } : { text, start_time: start }) + "\n";
+    await fake.stream(TRANSCRIPTION, AGENT, [line("[warm] "), line("Thank ", 0), line("you, ", 0.3) + line("doctor.", 0.6)], {
+      "lk.segment_id": "SG_p2",
+      "lk.transcription_final": "false",
+    });
+    await flush();
+    const texts = ofType(events, "transcription").map((e) => e.segment.text);
+    expect(texts.at(-1)).toBe("Thank you, doctor.");
+    expect(texts.every((t) => !t.includes("[warm]") && !t.includes("{"))).toBe(true);
   });
 
   it("drops the rest of an older stream once a newer one for the same segment started", async () => {

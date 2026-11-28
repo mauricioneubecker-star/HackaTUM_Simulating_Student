@@ -33,6 +33,7 @@ import type { AudioFrame } from "@livekit/rtc-node";
 import type { Encounter, EncounterReply, PersonaProfile, VipStateEvent } from "@vip/shared";
 import { isAbortError } from "../../abort.js";
 import { segmentAudio } from "./segmentAudio.js";
+import { cueTagFor, stripCueTags, withCueTag } from "../../avatar/cue.js";
 import { filterJunkTranscripts, type JunkReason } from "../../sttJunkFilter.js";
 import { LatencyTracker, ReplyLatencies } from "../../latency.js";
 import type { TtsAdapter } from "../../providers/index.js";
@@ -48,6 +49,11 @@ export interface PatientAgentOptions {
    * reply. Default false until a live listen check confirms it (env `TTS_PER_SENTENCE=1`, cascade pipeline).
    */
   perSentenceTts?: boolean;
+  /**
+   * #93 CP2: put the reply's emotion as an Anam Director Notes cue (`[label] `) in front of its transcript. Off by
+   * default; the cascade turns it on with `enableAvatarCues()` only when the Anam avatar joined.
+   */
+  avatarCues?: boolean;
   /** Logger for non-fatal problems (default console.warn). */
   log?: (line: string) => void;
   /**
@@ -131,6 +137,7 @@ export class PatientAgent extends voice.Agent {
     this.opts = opts;
     this.now = opts.now ?? Date.now;
     this.log = opts.log ?? ((l) => console.warn(`[vip] ${l}`));
+    if (opts.avatarCues) this.avatarCues = true;
   }
 
   /**
@@ -427,6 +434,32 @@ export class PatientAgent extends voice.Agent {
     });
   }
 
+  /** #93 CP2: whether replies carry an Anam cue tag in their transcript (see `enableAvatarCues`). */
+  private avatarCues = false;
+
+  /** #93 CP2: turn on the Anam cue tags (the cascade calls this once the avatar joined, before `session.start`). */
+  enableAvatarCues(): void {
+    this.avatarCues = true;
+  }
+
+  /**
+   * #93 CP2: with avatar cues on, the reply's emotion goes in front of its transcript as `[label] ` (cue.ts); the TTS
+   * input never sees it. Off: LiveKit's default node, unchanged. Called per segment after `ttsNode` of the same
+   * generation started, so `current` is this generation's reply (same reasoning as in `ttsNode`). Both TTS paths come
+   * through here: the aligned timed transcripts of the per-reply stream and those `segmentAudio` puts on each sentence.
+   * @param text Transcript chunks (aligned timed strings or the reply text).
+   * @param modelSettings LiveKit model settings.
+   * @returns The transcript stream, with the cue tag first when a cue applies.
+   */
+  override async transcriptionNode(
+    text: ReadableStream<string | voice.TimedString> | AsyncIterable<string | voice.TimedString>,
+    modelSettings: voice.ModelSettings,
+  ): Promise<ReadableStream<string | voice.TimedString> | null> {
+    const out = await voice.Agent.default.transcriptionNode(this, text, modelSettings);
+    if (!this.avatarCues || !out) return out;
+    return withCueTag(out, cueTagFor(this.current?.emotion));
+  }
+
   /**
    * Commit what the student heard for the reply this assistant item belongs to.
    * @param item The assistant message of `conversation_item_added`.
@@ -434,7 +467,8 @@ export class PatientAgent extends voice.Agent {
    */
   async onAssistantItem(item: { textContent?: string | undefined; interrupted: boolean }): Promise<void> {
     if (!item.interrupted) this.bargedIn = false;
-    const heardText = item.textContent ?? "";
+    // #93 CP2: the chat item text comes from the transcription node, so it carries the avatar cue tag; never commit it.
+    const heardText = this.avatarCues ? stripCueTags(item.textContent ?? "") : (item.textContent ?? "");
     const taken = takeAwaitingReply(this.awaiting, heardText, this.unspokenTexts);
     if (!taken) {
       this.log(`assistant item without a waiting reply (heard ${heardText.length} chars); not committed`);

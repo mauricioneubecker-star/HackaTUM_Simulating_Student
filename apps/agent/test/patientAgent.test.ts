@@ -256,7 +256,7 @@ class FakeTts extends EventEmitter {
  *   replaces the fake engine (e.g. the real one).
  * @returns Everything the tests drive or inspect.
  */
-function setup(o: { ignoreAbort?: boolean; pendingCommitWaitMs?: number; engine?: PatientEngine; adapter?: (fake: unknown) => TtsAdapter; perSentenceTts?: boolean; sttJunkFilter?: boolean } = {}) {
+function setup(o: { ignoreAbort?: boolean; pendingCommitWaitMs?: number; engine?: PatientEngine; adapter?: (fake: unknown) => TtsAdapter; perSentenceTts?: boolean; sttJunkFilter?: boolean; avatarCues?: boolean } = {}) {
   const clock = { t: T };
   const inner =
     o.engine ??
@@ -297,6 +297,7 @@ function setup(o: { ignoreAbort?: boolean; pendingCommitWaitMs?: number; engine?
     tts: adapter,
     perSentenceTts: o.perSentenceTts ?? false,
     ...(o.sttJunkFilter !== undefined ? { sttJunkFilter: o.sttJunkFilter } : {}),
+    ...(o.avatarCues ? { avatarCues: true } : {}),
     log: (l) => logs.push(l),
     onTtsError: (e) => ttsErrors.push(e),
     onTtsMetrics: (m) => ttsMetrics.push(m),
@@ -1179,5 +1180,80 @@ describe("PatientAgent STT junk filter (#98)", () => {
     await playOpener(h);
     await readAll(await h.agent.llmNode(chat({ role: "user", text: '");', id: "typed-1" })));
     expect(h.calls.filter((c) => c.kind === "respond").map((c) => c.text)).toEqual(['");']);
+  });
+});
+
+describe("#93 CP2: Anam cue tags in the transcript", () => {
+  /**
+   * The fake engine with every turn's emotion replaced.
+   * @param label Emotion label of each reply after the opener.
+   * @param intensity Its intensity.
+   * @returns An engine.
+   */
+  function engineWith(label: "warm" | "concerned" | "neutral", intensity: number): PatientEngine {
+    const inner = fakeEngineFactory.create({ caseFile: CASE, personaId: "P-downplayer", llm: {} as LlmClient, config: { speakerModel: "none" }, sessionId: "cue" });
+    return {
+      sessionId: inner.sessionId,
+      caseId: inner.caseId,
+      personaId: inner.personaId,
+      profile: inner.profile,
+      open: (signal) => inner.open(signal),
+      respond: async (text, o) => {
+        const r = await inner.respond(text, o);
+        return { ...r, plan: { ...r.plan, affect: { ...r.plan.affect, label, intensity } } };
+      },
+      commit: (id, s) => inner.commit(id, s),
+      snapshot: () => inner.snapshot(),
+    };
+  }
+  /**
+   * Run the transcription node over some chunks.
+   * @param agent The agent.
+   * @param chunks Transcript chunks.
+   * @returns The concatenated output.
+   */
+  async function transcribe(agent: PatientAgent, chunks: string[]): Promise<string> {
+    const out = await agent.transcriptionNode(ReadableStream.from(chunks), {});
+    let text = "";
+    for await (const c of out ?? []) text += typeof c === "string" ? c : c.text;
+    return text;
+  }
+  /**
+   * Play the opener, then one student turn up to its reply text.
+   * @param h Harness.
+   * @returns The reply text.
+   */
+  async function oneTurn(h: ReturnType<typeof setup>): Promise<string> {
+    await playOpener(h);
+    return readAll(await h.agent.llmNode(chat({ role: "user", text: "Do you smoke?", id: "u1" })));
+  }
+
+  it("off by default: the transcript passes unchanged (AVATAR=none behaviour)", async () => {
+    const h = setup({ engine: engineWith("warm", 0.4) });
+    await oneTurn(h);
+    expect(await transcribe(h.agent, ["Now ", "and then."])).toBe("Now and then.");
+  });
+
+  it("on: the reply's emotion goes in front of the transcript as an Anam cue, never into the TTS text", async () => {
+    const h = setup({ engine: engineWith("warm", 0.4), avatarCues: true });
+    const text = await oneTurn(h);
+    expect(text).not.toContain("[warm]"); // llmNode output = TTS input
+    expect(await transcribe(h.agent, ["Now ", "and then."])).toBe("[warm] Now and then.");
+  });
+
+  it("on: neutral and faint moods send no cue (Anam ignores intensity)", async () => {
+    for (const [label, intensity] of [["neutral", 0.9], ["concerned", 0.17]] as const) {
+      const h = setup({ engine: engineWith(label, intensity), avatarCues: true });
+      await oneTurn(h);
+      expect(await transcribe(h.agent, ["Now and then."])).toBe("Now and then.");
+    }
+  });
+
+  it("on: the heard text is committed without the cue tag", async () => {
+    const h = setup({ engine: engineWith("warm", 0.4), avatarCues: true });
+    const text = await oneTurn(h);
+    const commit = vi.spyOn(h.enc, "commit");
+    await h.agent.onAssistantItem({ textContent: `[warm] ${text}`, interrupted: false });
+    expect(commit).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ heardText: text }), expect.anything());
   });
 });

@@ -99,9 +99,13 @@ export const cascadePipeline: VoicePipelineImpl = {
     wireSessionEvents(session, agent, ctx);
     // #93: optional live avatar (AVATAR=anam); must start before session.start. No-op with the default AVATAR=none.
     const avatar = await startAvatar(session, ctx.job.room, planAvatar(env, ctx.meta.personaId));
+    // #93 CP2: with the avatar on, each reply's emotion goes to Anam as a Director Notes cue in the transcript, which
+    // Anam reads as JSON lines (Anam LiveKit configuration). Without an avatar nothing changes.
+    if (avatar.active) agent.enableAvatarCues();
     await session.start({
       agent,
       room: ctx.job.room,
+      ...(avatar.active ? { outputOptions: { jsonFormat: true } } : {}),
       inputOptions: {
         // Typed barge-in: note whether the patient is speaking before LiveKit's default callback interrupts it.
         textInputCallback: (sess, ev) => {
