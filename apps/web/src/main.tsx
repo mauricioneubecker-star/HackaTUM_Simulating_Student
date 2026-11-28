@@ -12,6 +12,7 @@ import "./styles/layout.css";
 import "./styles/app.css";
 import "./styles/face.css";
 import "./styles/call.css";
+import "./styles/mobile.css";
 
 /**
  * Pick the root element and render.

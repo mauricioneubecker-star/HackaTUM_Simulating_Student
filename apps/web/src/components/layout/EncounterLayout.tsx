@@ -29,9 +29,25 @@ export function EncounterLayout({ side, header, patient, call, transcript, compo
   const withCall = call !== undefined && call !== null;
   const [chatOpen, setChatOpen] = useState(false);
   const chatShown = !withCall || chatOpen;
+  // Phones only (mobile.css): the side panel folds behind a "Patient info" button; desktop CSS hides the button and ignores data-info.
+  const [infoOpen, setInfoOpen] = useState(false);
   return (
     <div className="encounter">
-      <aside className="panel encounter__side" aria-label="Patient information">
+      <button
+        type="button"
+        className="encounter__info-toggle"
+        aria-expanded={infoOpen}
+        aria-controls="encounter-side"
+        onClick={() => setInfoOpen((o) => !o)}
+      >
+        {infoOpen ? "Hide patient info" : "Patient info"}
+      </button>
+      <aside
+        className="panel encounter__side"
+        id="encounter-side"
+        aria-label="Patient information"
+        data-info={infoOpen ? "open" : "closed"}
+      >
         {side}
       </aside>
       <section

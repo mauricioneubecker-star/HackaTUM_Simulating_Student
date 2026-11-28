@@ -1,0 +1,369 @@
+/* Phones (#143). Loaded last. Everything is inside media queries, so desktop (>= 1024 px, tall) is untouched:
+   portrait/narrow <= 700 px, landscape phones max-height 500 px. */
+
+/* the patient-info toggle exists in the markup but only phones show it */
+.encounter__info-toggle {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  :root {
+    --gap: 10px;
+    --pad-panel: 14px;
+    --text-bubble-current: 1.05rem;
+  }
+
+  html,
+  body {
+    overflow-x: hidden;
+  }
+
+  /* app shell: compact top bar instead of the sidebar */
+  .app-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100dvh;
+    padding: calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 8px)
+      calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 8px);
+  }
+
+  .sidebar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 2px;
+  }
+
+  .brand {
+    padding: 0;
+    min-width: 0;
+  }
+
+  .brand__mark {
+    width: 36px;
+    height: 36px;
+    font-size: 13px;
+  }
+
+  .brand__name {
+    display: none;
+  }
+
+  .nav {
+    grid-auto-flow: column;
+    gap: 4px;
+  }
+
+  .nav__item {
+    width: auto;
+    min-height: 44px;
+    gap: 6px;
+    padding: 8px 12px;
+    font-size: var(--text-sm);
+  }
+
+  /* inputs: 16 px prevents the iOS zoom on focus */
+  input,
+  select,
+  textarea,
+  .composer__input,
+  .pipeline-choice__select {
+    font-size: 16px;
+  }
+
+  .btn {
+    min-height: 44px;
+  }
+
+  /* picker: one column, full-width cards and buttons */
+  .picker__head {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .picker__cases {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .case-card {
+    padding: 14px;
+  }
+
+  .persona {
+    min-height: 48px;
+  }
+
+  .picker__foot {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+  }
+
+  .picker__choice {
+    white-space: normal;
+  }
+
+  .picker__foot .btn,
+  .end-screen__head .btn {
+    width: 100%;
+  }
+
+  .mode-choice {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .mode-choice__option {
+    min-height: 44px;
+  }
+
+  .pipeline-choice {
+    flex-wrap: wrap;
+  }
+
+  /* classic encounter: one column, the page scrolls, composer sticks to the bottom */
+  .encounter {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .encounter__info-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    min-height: 44px;
+    border: 1px solid var(--c-line-strong);
+    border-radius: var(--r-control);
+    background: var(--c-card);
+    color: var(--c-accent-ink);
+    font: inherit;
+    font-weight: var(--weight-semibold);
+    cursor: pointer;
+  }
+
+  .encounter__side {
+    flex: none;
+    overflow: visible;
+    scrollbar-gutter: auto;
+  }
+
+  .encounter__side[data-info="closed"] {
+    display: none;
+  }
+
+  .encounter__interview {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+    gap: 10px;
+  }
+
+  .encounter__header {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+  }
+
+  .encounter__header .btn--end {
+    min-height: 44px;
+  }
+
+  .interview-head__icon {
+    width: 38px;
+    height: 38px;
+  }
+
+  .interview-head__title {
+    font-size: var(--text-lg);
+  }
+
+  .patient-frame,
+  .encounter__interview[data-call] .patient-frame,
+  .encounter__interview[data-call][data-chat="closed"] .patient-frame {
+    width: 100%;
+    flex: none;
+  }
+
+  .encounter__transcript {
+    flex: 1 0 auto;
+    min-height: 40dvh;
+  }
+
+  .encounter__transcript[hidden] {
+    display: none;
+  }
+
+  .encounter__chat-toggle {
+    min-height: 44px;
+    padding: 8px 18px;
+  }
+
+  .encounter__call {
+    width: 100%;
+  }
+
+  .encounter__composer {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin: 0 calc(-1 * var(--pad-panel));
+    padding: 8px var(--pad-panel) calc(env(safe-area-inset-bottom) + 4px);
+    background: var(--c-panel);
+  }
+
+  .composer__send,
+  .composer--fallback .composer__send {
+    width: 44px;
+    height: 44px;
+  }
+
+  .call-bar__mic {
+    min-width: 52px;
+    min-height: 52px;
+  }
+
+  /* end screen + score card */
+  .end-screen__head {
+    flex-direction: column;
+  }
+
+  .end-screen__transcript {
+    min-height: 240px;
+    max-height: 60dvh;
+    overflow-y: auto;
+    padding-left: 10px;
+  }
+
+  .score {
+    padding: 12px;
+  }
+
+  .score__numbers {
+    flex-direction: column;
+  }
+
+  .score__big {
+    flex: 0 0 auto;
+  }
+
+  .score__checklist {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* full-screen call look (?look=call) */
+  .call-look {
+    height: 100dvh;
+    inset: 0;
+  }
+
+  .call-look__top {
+    padding: calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 16px) 48px
+      calc(env(safe-area-inset-left) + 16px);
+  }
+
+  .call-look__audio {
+    top: calc(env(safe-area-inset-top) + 68px);
+  }
+
+  .call-look__audio-btn {
+    min-height: 44px;
+  }
+
+  .call-look__controls {
+    bottom: calc(env(safe-area-inset-bottom) + 14px);
+    gap: 10px;
+    max-width: calc(100% - 16px);
+  }
+
+  .call-look__btn {
+    width: 56px;
+    height: 56px;
+  }
+
+  .call-look__captions {
+    width: calc(100% - 24px);
+    bottom: calc(env(safe-area-inset-bottom) + 100px);
+  }
+
+  .call-look__caption {
+    font-size: 1rem;
+    -webkit-line-clamp: 3;
+  }
+
+  .call-look__caption--student {
+    font-size: 1rem;
+  }
+
+  .call-look__hint {
+    bottom: calc(env(safe-area-inset-bottom) + 90px);
+    max-width: calc(100% - 24px);
+    text-align: center;
+  }
+
+  .call-look__drawer {
+    width: 100%;
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .call-look__drawer-foot {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 12px);
+  }
+
+  .call-look__close {
+    width: 44px;
+    height: 44px;
+  }
+
+  .call-look__text-btn {
+    min-height: 44px;
+  }
+}
+
+/* landscape phones: keep the controls visible, the frame is height-limited */
+@media (max-height: 500px) and (orientation: landscape) {
+  .patient-frame,
+  .encounter__interview[data-call] .patient-frame,
+  .encounter__interview[data-call][data-chat="closed"] .patient-frame {
+    width: min(100%, calc(50dvh * 16 / 9));
+    align-self: center;
+    justify-self: center;
+  }
+
+  .call-look__top {
+    padding-bottom: 24px;
+  }
+
+  .call-look__name {
+    font-size: 1.05rem;
+  }
+
+  .call-look__captions {
+    bottom: calc(env(safe-area-inset-bottom) + 84px);
+    width: min(720px, calc(100% - 200px));
+  }
+
+  .call-look__caption {
+    -webkit-line-clamp: 2;
+  }
+
+  .call-look__controls {
+    bottom: calc(env(safe-area-inset-bottom) + 8px);
+    padding: 6px 12px;
+  }
+
+  .call-look__btn {
+    width: 52px;
+    height: 52px;
+  }
+
+  .call-look__hint {
+    bottom: calc(env(safe-area-inset-bottom) + 76px);
+  }
+}

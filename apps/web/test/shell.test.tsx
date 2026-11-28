@@ -103,3 +103,25 @@ describe("composer variants", () => {
     expect(input.closest("form")?.getAttribute("data-variant")).toBe("fallback");
   });
 });
+
+describe("patient info toggle (phones, #143)", () => {
+  it("keeps the side panel markup and adds a toggle closed by default", () => {
+    renderLayout(false);
+    const aside = screen.getByRole("complementary", { name: "Patient information" });
+    expect(aside.textContent).toBe("side");
+    expect(aside.classList.contains("encounter__side")).toBe(true);
+    expect(aside.getAttribute("data-info")).toBe("closed");
+    const toggle = screen.getByRole("button", { name: "Patient info" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle.getAttribute("aria-controls")).toBe(aside.id);
+  });
+
+  it("opens and closes the side panel", () => {
+    renderLayout(false);
+    const aside = screen.getByRole("complementary", { name: "Patient information" });
+    fireEvent.click(screen.getByRole("button", { name: "Patient info" }));
+    expect(aside.getAttribute("data-info")).toBe("open");
+    fireEvent.click(screen.getByRole("button", { name: "Hide patient info" }));
+    expect(aside.getAttribute("data-info")).toBe("closed");
+  });
+});
