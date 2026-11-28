@@ -180,7 +180,7 @@ T-CM4 agent ── S1.0 voice budget (human) ── S1.1 thin voice slice (fake 
 T-CM5 server+web ── text loop with ENGINE=fake (or fixtures; Encounter once on main) ──▶ voice page against T-CM4's agent ──▶ ENGINE=real
 T-CM2 engine core ── S1.0 compiling skeleton (index.ts + deps.ts) ── TemplateSpeaker ──▶ createEngineFactory() ──┐
 T-CM3 persona/affect/speaker ── own tests + inline fakes ──▶ personaDeps() into deps.ts ──────────────────────────┴─▶ SPEAKER=llm
-T-CM6 demo ── install script + runbook ──▶ npm run demo once server/agent/web start ──▶ M4/M5 checks, backup video
+T-CM6 demo ── install script + runbook ──▶ npm run demo once server/agent/web start ──▶ M4/M5 checks, backup video (not needed for now, D-CM36)
 T-CM7 consistency check (Stage 2) ── after M4: turn logs + replays through createEngineFactory ──▶ pitch numbers
 T-CM8 conversation benchmark (Stage 2) ── after M4: PriMock57/Fareez + VIP logs, T-CM7 helpers ──▶ "VIP vs. human SP" chart
 T-CM11 LLM brain (Stage 1, D-CM16) ── schema + prompt + createBrain with FakeLlmClient ──▶ T-CM2 S1.2c brain guard ──▶ DIRECTOR=llm (never blocks M4; DIRECTOR=rules is the fallback)
@@ -195,7 +195,7 @@ T-CM9 ElevenLabs TTS (Stage 2) ── after M4: T-CM4's provider module + budget
 | T-CM3 | shared types, hand-built `SpeakerContext` fixtures, its own `FakeLlmClient` | nothing (integration needs T-CM2's engine) | `personaDeps()`, `createOpenAiLlmClient`, `FakeLlmClient` |
 | T-CM4 | `fakeEngineFactory` (directly), raw JSON case loading, local `livekit-server --dev` | voice-dev budget from the human (S1.0); `createEncounter` for S1.3 | running agent; `ENGINE=real` once T-CM2 works |
 | T-CM5 | `fakeEngineFactory` in the server (directly, then via `createEncounter`), fixtures in the web tests | T-CM4's agent for voice mode only | server + web app |
-| T-CM6 | `fakeEngineFactory` + shared types (Encounter), brew, `.env.example`, runbook | the others for integration checks | `createEncounter` + `buildTurnLogLine` (S1.0), demo script, `npm run demo`, runbook, backup video |
+| T-CM6 | `fakeEngineFactory` + shared types (Encounter), brew, `.env.example`, runbook | the others for integration checks | `createEncounter` + `buildTurnLogLine` (S1.0), demo script, `npm run demo`, runbook, backup video (not needed for now, D-CM36) |
 | T-CM7 (Stage 2) | after M4 | stable `TurnLogLine` (§3) + markup (§5), T-CM2's engine | `npm run eval -w @vip/engine`, report + summary numbers |
 | T-CM8 (Stage 2) | after M4 | stable `TurnLogLine` (§3), T-CM7's metric helpers (jargon list, sentence count) | `npm run benchmark -w @vip/engine`, report + pitch chart |
 | T-CM10 (Stage 1, experimental) | spike with the fake engine (`externalSpeaker`) once T-CM4 S1.1 runs | T-CM4 S1.3 seam; T-CM2 S1.5b; T-CM3 S1.4b; budget (human) | `pipeline: "realtime"` per session, A/B report → demo choice |
@@ -215,7 +215,7 @@ Submission: **Sun 2026-11-29 10:00**. Milestones in order:
 | M2 | Real engine in the CLI with `SPEAKER=template`; then LlmSpeaker with a fake LLM | T-CM2 (+ T-CM3) |
 | M3 | Voice in our web page (T-CM5) with the T-CM4 agent, fake engine | T-CM4 + T-CM5 |
 | M4 (H-10 targets, D-CM17: p50 `firstAudioMs` <= 2.0 s rules / <= 2.5 s brain) | Voice + real engine (`ENGINE=real`, `SPEAKER=template`, then `llm` after a human yes); firstAudioMs per turn in the logs **and per-hop numbers (`npm run latency`) for real engine `rules` and `llm`, recorded in `docs/build/latency-baseline.md`**; one-laptop `npm run demo` | all, checked by T-CM6 |
-| M5 | Two personas of one case demoable back to back; runbook rehearsed; backup video recorded (T-S12) | all, checked by T-CM6 |
+| M5 | Two personas of one case demoable back to back; runbook rehearsed. ~~Backup video recorded (T-S12)~~: not needed for now (D-CM36, #12 closed as not planned) | all, checked by T-CM6 |
 
 Stage 2 work starts only after M4 is green.
 

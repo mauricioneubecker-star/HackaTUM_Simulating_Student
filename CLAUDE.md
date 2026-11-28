@@ -204,8 +204,8 @@ duplicated work, conflicting assumptions or stale claims at once. Keep summaries
 ## 6. Milestones
 
 Submission **Sun 2026-11-29 10:00**. Milestones M1v–M5 (what must work, in order): `docs/build/README.md` §5.
-Priority: working demo › patient quality and consistency › evaluation proof › extras › polish. Always keep a recorded
-backup demo video and a text-mode fallback.
+Priority: working demo › patient quality and consistency › evaluation proof › extras › polish. Always keep a text-mode
+fallback. (Backup demo video: not needed for now, D-CM36; was "always keep a recorded backup demo video".)
 **OpenAI credits:** Avelios mentors are reachable Sat 10:00–18:00 and Sun from 10:00; extra credits for Saturday night
 must be requested **before Sat 18:00** (MN checks `coordination/BUDGET.md` ~17:00; a working prototype helps).
 
