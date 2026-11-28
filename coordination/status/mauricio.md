@@ -1,8 +1,8 @@
 # Status — mauricio
 
 - **Initials:** MN
-- **Last updated:** 2026-11-28 17:19
-- **MESSAGES read up to:** 2026-11-28 17:09
+- **Last updated:** 2026-11-28 17:23
+- **MESSAGES read up to:** 2026-11-28 17:23
 
 Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress live in the GitHub issue, not here.
 
@@ -20,7 +20,7 @@ Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress l
 7. Now working on realism (Mauricio): #74 T-MN7 natural speech (steps 1-4 dc26b70, step 5 metric
    `npm run repetition` 8f78261) and #75 T-MN8 expressive voice (steps 1-2 adef2ae: richer TTS instructions,
    affect-driven speed). #74 check run 17:07 done ($0.20, same opening 8→3 %, rep4gram 42→39 %), tic window fix e768859. Next: #75 step 4 (per-sentence segments + TTS
-   options; CM OK 17:08, Mauricio OK, §5 0.1.27 bc58fed, engine + agent halves in progress); step 3 done (Frank cedar, Linda marin, 149bbe9; then marin/cedar voices, ElevenLabs
+   options; CM OK 17:08, Mauricio OK, §5 0.1.27 bc58fed; step 4 on main 488e2a9 + 40bc2ac behind TTS_PER_SENTENCE=1, default off). Next: paid listen check after Mauricio's yes (headset, web app), then flip the default; step 3 done (Frank cedar, Linda marin, 149bbe9; then marin/cedar voices, ElevenLabs
    (D-CM43), one listen check.
 8. Budget check 17:05 (D-MN1): $1.42 of $30 spent, no extra credits needed.
 
