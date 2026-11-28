@@ -128,6 +128,8 @@ export type Action =
   /** The microphone is being switched. */
   | { type: "mic_requested" }
   | { type: "failed"; message: string; code?: string }
+  /** A hint that does not stop the encounter (e.g. a typed message that could not be sent). */
+  | { type: "notice"; message: string }
   | { type: "end_requested" }
   | { type: "end_done" }
   | { type: "new_session" };
@@ -573,6 +575,8 @@ export function sessionReducer(state: State, action: Action): State {
         error: { message: action.message, offerTextMode: state.session?.mode === "voice" },
       };
     }
+    case "notice":
+      return isLive(state.phase) ? { ...state, notice: action.message } : state;
     case "end_requested":
       if (!isLive(state.phase)) return state;
       return {

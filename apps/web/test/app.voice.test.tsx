@@ -286,11 +286,14 @@ describe("App (voice)", () => {
     expectNoTutorData();
     expect(document.body.textContent).not.toContain("Voice pipeline");
 
-    // Typed input arrives with S1.8: the fallback composer is shown but disabled.
     const input = screen.getByRole("textbox", { name: "Message to the patient" }) as HTMLInputElement;
     expect(input.placeholder).toBe("Type instead…");
+    expect(input.disabled).toBe(false);
 
     await click(screen.getByRole("button", { name: "End Session" }));
+    expect(fake.sent.at(-1)).toEqual({ topic: "vip.control", text: JSON.stringify({ type: "end_session" }) });
+    expect(screen.getByText("Ending …")).toBeTruthy();
+    await room(() => fake.stream(STATE, AGENT, [JSON.stringify({ type: "session_ended", reason: "user" })]));
     expect(fake.disconnects).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole("heading", { name: "Session ended" })).toBeTruthy();
     const ended = screen.getByRole("list", { name: "Conversation" });
@@ -418,7 +421,8 @@ describe("App (voice)", () => {
   it("a session_ended before the agent leaves ends the call once the agent is gone", async () => {
     const { fakes } = await setup();
     await joinCall(() => fakes[0]!);
-    await room(() => fakes[0]!.stream(STATE, AGENT, [JSON.stringify({ type: "session_ended", reason: "time_limit" })]));
+    await room(() => fakes[0]!.setAttrs(AGENT, { "lk.agent.state": "speaking" }));
+    await room(() => fakes[0]!.stream(STATE, AGENT, [JSON.stringify({ type: "session_ended", reason: "end_trigger" })]));
     expect(screen.getByRole("heading", { name: "Patient Interview" })).toBeTruthy();
     await room(() => fakes[0]!.leave(AGENT));
     expect(screen.getByRole("heading", { name: "Session ended" })).toBeTruthy();
@@ -455,6 +459,7 @@ describe("App (voice)", () => {
     });
     await joinCall(() => fakes[0]!);
     await click(screen.getByRole("button", { name: "End Session" }));
+    await advance(3_000); // no session_ended from the fake agent: End leaves after endWaitMs
     expect(screen.getByText("Ending …")).toBeTruthy();
     const useText = screen.getByRole("button", { name: "Use text instead" }) as HTMLButtonElement;
     expect(useText.disabled).toBe(true);
@@ -523,7 +528,7 @@ describe("useSessionController (voice)", () => {
     await settle();
     await room(() => fakes[0]!.join(AGENT, { "lk.agent.state": "listening" }));
     act(() => result.current.end());
-    await settle();
+    await advance(3_000);
     expect(result.current.state.phase).toBe("ending");
 
     act(() => result.current.switchToText());
