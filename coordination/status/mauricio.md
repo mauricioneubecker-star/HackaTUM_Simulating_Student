@@ -1,7 +1,7 @@
 # Status — mauricio
 
 - **Initials:** MN
-- **Last updated:** 2026-11-28 22:38
+- **Last updated:** 2026-11-28 22:47
 - **MESSAGES read up to:** 2026-11-28 20:22
 
 Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress live in the GitHub issue, not here.
@@ -27,6 +27,7 @@ Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress l
 10. 2026-11-28 20:22: MN back on #75 (voice, with CM): voiceCharacter + restingTone per style, VOICE_GAIN 1.35, feelingLine, cap 1400, German STT filter (#98), Frank cedar / Linda marin; listen-checked by Mauricio. Summary: #75 comment 7244497309. #119 engine part on main (012b8f5); next: server/web card (CM's answer on owners pending).
 11. 2026-11-28 21:40: on main: #119 score card UI (checklist + verdict), #136 call focus, #141 call look (?look=call), #143 phone layout. Now: #142 case lab (assigned by CM), D-MN5, worktree ../vip-case-lab branch t-cm69-case-lab.
 12. 2026-11-28 22:38: closed after Mauricio's click-through: #119 (score card + spinner 34d63e4), #141 (call look), #142 (case lab), #143 (phone). Still assigned, not started: #160 (case lab review fixes), #149/#150 (case factory). #156 left to RM (needs one voice session after 7a01fdd to confirm `tts` lines). Next: Mauricio picks #157 or #160.
+13. 2026-11-28 22:47: #160 done on main (case lab: process-wide live cap, server-side tutor gate with ALLOW_DEBUG, error codes, voice guard; §4 0.2.10), follow-ups #168 (unassigned). #157: CM's D-CM62 came first (no variant yet, Fable review) → not merged; option (b) ready on branch `t-mn-157-positive-cues`, unassigned.
 
 ## Blockers / needs from others
 
