@@ -70,10 +70,12 @@ export function createOpenAiLlmClient(opts: OpenAiLlmOptions = {}): LlmClient {
           buildOpenAiParams(req),
           req.signal ? { signal: req.signal } : {},
         );
+        let sawUsage = false;
         for await (const chunk of stream) {
           const text = chunk.choices[0]?.delta?.content;
           if (text) yield { type: "delta", text };
           if (chunk.usage) {
+            sawUsage = true;
             const cached = chunk.usage.prompt_tokens_details?.cached_tokens;
             yield {
               type: "usage",
@@ -83,6 +85,8 @@ export function createOpenAiLlmClient(opts: OpenAiLlmOptions = {}): LlmClient {
             };
           }
         }
+        // The contract ends every stream with a usage item; some providers/proxies omit it (review #2 nit).
+        if (!sawUsage && !req.signal?.aborted) yield { type: "usage", inputTokens: 0, outputTokens: 0 };
       } catch (err) {
         if (req.signal?.aborted) return;
         throw err;

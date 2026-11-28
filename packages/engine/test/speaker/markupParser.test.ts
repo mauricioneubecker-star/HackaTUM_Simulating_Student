@@ -12,6 +12,8 @@ const FIXTURES = [
   "I take 5 [mg] ramipril, {F-med-bp} yes.",
   "Plain text without any markup at all",
   "A very long bracket [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa] stays literal. {F-x",
+  // review #2: multi-id / spaced braces, glued markup, "No.", trailing space
+  "No. Not that.{F-a, F-b}Yes, it hurts.{ I-idea }[sighs]Well{F-c}.  ",
 ];
 
 /** Runs a parser over text split into the given chunks. */
@@ -43,8 +45,30 @@ describe("markupParser", () => {
     expect(r.warnings).toHaveLength(1);
   });
 
-  it("drops an unclosed { at the end", () => {
-    expect(run(["Fine. {F-pa"]).out).toBe("Fine. ");
+  it("drops an unclosed { at the end (review #2: no trailing space)", () => {
+    expect(run(["Fine. {F-pa"]).out).toBe("Fine.");
+    expect(run(["Fine.  "]).out).toBe("Fine.");
+  });
+
+  it("review #2: multi-id and spaced braces are stripped and every id becomes a ref", () => {
+    const r = run(["Twenty a day, and a bottle most evenings.{F-smoking, F-alcohol} Fine.{ F-a } Ok. { I-idea }"]);
+    expect(r.out).toBe("Twenty a day, and a bottle most evenings. Fine. Ok.");
+    expect(r.sentences.map((s) => s.refs)).toEqual([["F-smoking", "F-alcohol"], ["F-a"], ["I-idea"]]);
+  });
+
+  it("review #2: 'No.' ends a sentence", () => {
+    const r = run(["No. Not that I've noticed."]);
+    expect(r.sentences.map((s) => s.text)).toEqual(["No.", "Not that I've noticed."]);
+  });
+
+  it("review #2: stripped markup between two words leaves one space, none before punctuation", () => {
+    const r = run(["It hurts.{F-a}Yes. Out of puff{F-b}."]);
+    expect(r.out).toBe("It hurts. Yes. Out of puff.");
+    expect(r.sentences.map((s) => s.text)).toEqual(["It hurts.", "Yes.", "Out of puff."]);
+    expect(r.sentences.map((s) => s.refs)).toEqual([["F-a"], [], ["F-b"]]);
+    const t = run(["Hi.[sighs]Okay."]);
+    expect(t.out).toBe("Hi. Okay.");
+    expect(t.sentences[1]!.tags).toEqual(["sighs"]);
   });
 
   it("does not split at Dr.", () => {
@@ -54,8 +78,8 @@ describe("markupParser", () => {
 
   it("holds back an unclosed bracket until it closes", () => {
     const p = createMarkupParser(ALLOWED);
-    expect(p.push("Hello [sig")).toBe("Hello ");
-    expect(p.push("hs] there")).toBe("there");
+    expect(p.push("Hello [sig")).toBe("Hello");
+    expect(p.push("hs] there")).toBe(" there");
   });
 
   it("keeps long brackets literal", () => {

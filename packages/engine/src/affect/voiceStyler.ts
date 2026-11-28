@@ -112,7 +112,9 @@ export const voiceStyler: VoiceStyler = {
    */
   instructions(voice: VoiceProfile, affect: AffectState, tags: EmotionTag[] = []): string {
     const band = bandOf(affect.intensity);
-    const parts = [TONE[affect.label][band], PACE[affect.label][band]];
+    // Review #2 (finding 2): never sound pained without any pain.
+    const label: EmotionLabel = affect.label === "in_pain" && !(affect.pain > 0) ? "calm" : affect.label;
+    const parts = [TONE[label][band], PACE[label][band]];
     const hints = [...new Set(tags)].map((t) => TAG_HINT[t]).filter(Boolean);
     if (hints.length) parts.push(`Include ${hints.join(" and ")}.`);
     const tail = parts.join(" ");

@@ -5,12 +5,42 @@ function intensityWord(i: number): string {
   return i < 0.4 ? "a little" : i < 0.7 ? "quite" : "very";
 }
 
+/** Matches a fact that is about pain (id or wording). */
+const PAIN_FACT = /pain|hurt|ache|aching|sore/i;
+
+/**
+ * Effective sentence limit of a turn (review #2, finding 7): facts take priority over the persona's style limit, so
+ * every fact, ICE item and the opening line get their own sentence.
+ * @param ctx Speaker context for this turn.
+ * @returns `max(maxSentences, factsNow + iceNow + (opening ? 1 : 0))`.
+ */
+export function effectiveMaxSentences(ctx: SpeakerContext): number {
+  return Math.max(ctx.maxSentences, ctx.factsNow.length + ctx.iceNow.length + (ctx.isOpening ? 1 : 0));
+}
+
+/**
+ * Renders the affect words. `in_pain` is only named when a pain fact was said or is said now (review #2, finding 2);
+ * otherwise the affect is described without the pain word.
+ * @param ctx Speaker context.
+ * @returns E.g. "quite anxious" or "a little under the weather".
+ */
+function affectWords(ctx: SpeakerContext): string {
+  const { label, intensity } = ctx.affect;
+  const painFact = [...ctx.factsSaid, ...ctx.factsNow].some((f) => PAIN_FACT.test(`${f.id} ${f.say}`));
+  const word = label === "in_pain" && !painFact ? "under the weather" : label.replace("_", " ");
+  return `${intensityWord(intensity)} ${word}`;
+}
+
 /** Words for a rapport band. */
 function rapportBand(r: number): string {
   return r < 0.4 ? "low" : r < 0.7 ? "medium" : "high";
 }
 
-/** Shared persona + rule lines (no markup rules), used by both the chat prompt and the realtime prompt. */
+/**
+ * Shared persona + rule lines (no markup rules), used by both the chat prompt and the realtime prompt.
+ * @param ctx Speaker context (only its stable parts are used).
+ * @returns Prompt lines.
+ */
 export function personaRuleLines(ctx: SpeakerContext): string[] {
   const p = ctx.person;
   const lines: string[] = [
@@ -19,9 +49,11 @@ export function personaRuleLines(ctx: SpeakerContext): string[] {
     "",
     "Rules that always apply:",
     "- Use lay language only, never medical terms (\"my chest feels tight\"). If the doctor uses jargon, show that you do not quite follow.",
-    `- Answer in at most ${ctx.maxSentences} short sentences. Make the first sentence very short (8 words or fewer).`,
+    `- Answer in at most ${ctx.maxSentences} short sentences. Make the first sentence very short (8 words or fewer). Facts take priority over style: every fact under "Say now" gets said, even if that needs more sentences.`,
     "- Medical content is a closed world: state only medical facts listed under \"Say now\" or \"Already said\". For any other symptom, illness, drug or test, answer in lay words: \"Not that I've noticed.\" or \"I don't know.\"",
-    "- You may make up everyday non-medical details (family, work, hobbies) that fit your life story; stay consistent with what you said before. Never contradict \"Already said\".",
+    "- You may make up everyday non-medical details (family, work, hobbies) that fit your life story; stay consistent with what you said before. Never contradict \"Already said\", except for a correction: when told to correct an earlier answer, admit that it was not true.",
+    "- If asked for more detail about something already said: \"I couldn't say exactly\", with no new medical detail.",
+    "- Nothing to say now: answer briefly in character; never add new medical facts.",
     "- Never act as the doctor: no diagnosing, no treatment advice, no questions about the doctor's health. Worried questions about your own condition are fine if that fits you.",
     "- Never say or imply that you are an AI, a program or role-play. If asked, react confused, as the patient would.",
     "- No dialect, accent or phonetic spelling.",
@@ -30,7 +62,7 @@ export function personaRuleLines(ctx: SpeakerContext): string[] {
   if (ctx.rules.do.length) lines.push("", "Do:", ...ctx.rules.do.map((s) => `- ${s}`));
   if (ctx.rules.never.length) lines.push("", "Never:", ...ctx.rules.never.map((s) => `- ${s}`));
   lines.push("", `Your mood: ${ctx.mood}`);
-  if (ctx.negatives.length) lines.push(`You definitely don't have: ${ctx.negatives.join("; ")}.`);
+  if (ctx.negatives.length) lines.push(`You don't have: ${ctx.negatives.map((n) => n.replace(/^no\s+/i, "")).join(", ")}.`);
   return lines;
 }
 
@@ -45,7 +77,7 @@ function systemPrompt(ctx: SpeakerContext): string {
     "",
     "Output format:",
     "- Plain spoken text only, no stage directions, no quotes, no lists.",
-    "- Put each \"Say now\" fact in its own sentence, close to the given wording (keep numbers and specifics exactly), and follow that sentence with its id in curly braces, e.g. {F-xyz}. Items under ICE are followed by {I-xyz}. Never write an id for anything not listed under \"Say now\".",
+    "- Put each \"Say now\" fact in its own sentence, close to the given wording (keep numbers and specifics exactly), and append its id in curly braces directly after that sentence, e.g. Twenty a day.{F-xyz} Items under ICE get their {I-xyz} the same way. One id per pair of braces. Never write an id for anything not listed under \"Say now\".",
     "- If a fact has a cue (e.g. embarrassed admission), play it.",
   );
   if (ctx.allowedTags.length) {
@@ -57,9 +89,7 @@ function systemPrompt(ctx: SpeakerContext): string {
   }
   lines.push(
     "- Deflections: if told the topic is \"rapport too low\", evade or change the subject in character; if \"not in the case\", answer with a lay negative.",
-    "- If asked for more detail about something already said: \"I couldn't say exactly\", with no new medical detail.",
     "- Opening turn: say your opening line (a light paraphrase is fine) plus anything under \"Say now\". Ending: finish with the exit line.",
-    "- Nothing to say now: answer briefly in character without new medical facts.",
   );
   return lines.join("\n");
 }
@@ -73,7 +103,7 @@ function systemPrompt(ctx: SpeakerContext): string {
  */
 export function turnLines(ctx: SpeakerContext, withIds: boolean): string[] {
   const out: string[] = [];
-  out.push(`You feel ${intensityWord(ctx.affect.intensity)} ${ctx.affect.label.replace("_", " ")}. Trust in the doctor: ${rapportBand(ctx.rapport)}.`);
+  out.push(`You feel ${affectWords(ctx)}. Trust in the doctor: ${rapportBand(ctx.rapport)}.`);
   if (ctx.direction) out.push(`Play this turn: ${ctx.direction.intent}${ctx.direction.note ? ` (${ctx.direction.note})` : ""}. This is acting advice only; it adds no medical facts.`);
   if (ctx.memory?.length) out.push("Details you improvised earlier (stay consistent):", ...ctx.memory.map((m) => `- ${m}`));
   if (ctx.factsSaid.length || ctx.iceSaid.length) {
@@ -81,11 +111,18 @@ export function turnLines(ctx: SpeakerContext, withIds: boolean): string[] {
   }
   if (ctx.factsNow.length || ctx.iceNow.length) {
     out.push("Say now:");
-    for (const f of ctx.factsNow) out.push(`- ${f.say}${f.cue ? ` (cue: ${f.cue})` : ""}${withIds ? ` -> ${"{" + f.id + "}"}` : ""}`);
+    for (const f of ctx.factsNow) out.push(`- ${f.say}${withIds ? `{${f.id}}` : ""}${f.cue ? ` (cue: ${f.cue})` : ""}`);
     if (ctx.iceNow.length) {
       out.push("ICE (your own thoughts, say them in your own words):");
-      for (const i of ctx.iceNow) out.push(`- ${i.text}${withIds ? ` -> ${"{" + i.id + "}"}` : ""}`);
+      for (const i of ctx.iceNow) out.push(`- ${i.text}${withIds ? `{${i.id}}` : ""}`);
     }
+    for (const f of ctx.factsNow.filter((x) => x.stage === "corrected")) {
+      out.push(
+        `Correct an earlier answer: "${f.say}" replaces what you said before. Admit that your earlier answer was not true, then say it${f.cue ? `, in this tone: ${f.cue}` : ""}.`,
+      );
+    }
+    const limit = effectiveMaxSentences(ctx);
+    if (limit > ctx.maxSentences) out.push(`This turn you may use up to ${limit} sentences, so each item gets its own.`);
   } else {
     out.push("Say now: nothing new medically.");
   }

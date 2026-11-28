@@ -177,7 +177,7 @@ describe("voiceStyler", () => {
     const seen = new Set<string>();
     for (const label of LABELS) {
       for (const intensity of [0.1, 0.5, 0.9]) {
-        const aff = { ...p.baselineAffect, label, intensity };
+        const aff = { ...p.baselineAffect, label, intensity, pain: intensity };
         const text = voiceStyler.instructions(p.voice, aff, ["sighs", "voice_shaky"]);
         expect(text.length).toBeLessThanOrEqual(400);
         expect(text).toBe(voiceStyler.instructions(p.voice, aff, ["sighs", "voice_shaky"]));
@@ -186,6 +186,13 @@ describe("voiceStyler", () => {
       }
     }
     expect(seen.size).toBe(LABELS.length * 3);
+  });
+
+  it("review #2: never says 'pained' when the pain dimension is 0", () => {
+    for (const intensity of [0.1, 0.5, 0.9]) {
+      const text = voiceStyler.instructions(p.voice, { ...p.baselineAffect, pain: 0, label: "in_pain", intensity });
+      expect(text).not.toMatch(/pain|uncomfortable/i);
+    }
   });
 
   it("truncates an overlong base line to 400 chars", () => {

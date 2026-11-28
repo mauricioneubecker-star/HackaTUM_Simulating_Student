@@ -9,6 +9,7 @@ import { createReplayLlmClient, type ReplayLlmOptions } from "./replay.js";
 export { FakeLlmClient, type FakeLlmOptions } from "./fake.js";
 export { createOpenAiLlmClient, buildOpenAiParams, type OpenAiLlmOptions } from "./openai.js";
 export { createReplayLlmClient, mulberry32, normalizeUtterance, type ReplayLlmOptions } from "./replay.js";
+export { modelParams } from "./util.js";
 
 /** Per-mode dependencies for `createLlmClientFor`. */
 export interface LlmClientDeps {
