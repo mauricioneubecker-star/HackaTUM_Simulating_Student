@@ -148,6 +148,21 @@ function slowMsOf(e: Record<string, any>): number | undefined {
 }
 
 /**
+ * The slow-brain call result carried by a turn line. The engine (§3 0.2.20) writes `director.slowBrain` on the turn where
+ * the call finished (event `slow_brain_plan:<ms>ms` or `slow_brain_error:<code>`) and again, with `applied`, where the
+ * plan is first used; only the finishing turn counts so a call is not counted twice. A top-level `slowBrain` field is
+ * accepted too.
+ * @param l A turn line.
+ * @returns The slow-brain block of a finished call, or undefined.
+ */
+export function turnSlowEvent(l: Record<string, any>): Record<string, any> | undefined {
+  const sb = l.director?.slowBrain ?? l.slowBrain;
+  if (!sb || typeof sb !== "object" || sb.called === false) return undefined;
+  if (Array.isArray(l.events) && !l.events.some((e: unknown) => typeof e === "string" && (e.startsWith("slow_brain_plan") || e.startsWith("slow_brain_error")))) return undefined;
+  return sb;
+}
+
+/**
  * Slow-brain events of one session. Two log shapes are accepted (the slow-brain log format is owned by the engine
  * side of #105, so this reader is tolerant): a line `{kind: "slow_brain", sessionId, ms | latencyMs, ok?, error?}` or
  * a turn line carrying `slowBrain: {ms | latencyMs, ok?, error?}` (`slowBrain.called === false` counts nothing).
@@ -157,7 +172,10 @@ function slowMsOf(e: Record<string, any>): number | undefined {
  */
 export function slowBrainOf(turnLines: readonly Record<string, any>[], slowLines: readonly Record<string, any>[]): SlowBrainStats {
   const events: Record<string, any>[] = [...slowLines];
-  for (const t of turnLines) if (t.slowBrain && typeof t.slowBrain === "object" && t.slowBrain.called !== false) events.push(t.slowBrain);
+  for (const t of turnLines) {
+    const e = turnSlowEvent(t);
+    if (e) events.push(e);
+  }
   const ms: number[] = [];
   let errors = 0;
   for (const e of events) {
@@ -347,8 +365,9 @@ export function loadRun(arm: string, dir: string): LoadedRun {
     if (l.turn < 1 || seen.has(k)) continue;
     seen.add(k);
     if (typeof l.latency?.brainMs === "number") brainMs.push(l.latency.brainMs);
-    if (l.slowBrain && typeof l.slowBrain === "object" && l.slowBrain.called !== false) {
-      const v = slowMsOf(l.slowBrain);
+    const sb = turnSlowEvent(l);
+    if (sb) {
+      const v = slowMsOf(sb);
       if (v !== undefined) slowMs.push(v);
     }
   }
