@@ -1,14 +1,14 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-28 20:39
-- **MESSAGES read up to:** 2026-11-28 20:39
+- **Last updated:** 2026-11-28 22:03
+- **MESSAGES read up to:** 2026-11-28 22:03
 
 Only this person's agent edits this file (`CLAUDE.md` §2).
 
 ## Now working on
 
-**#93 T-RM5 live Anam avatar**: CP1 on main (17a0484); live-checked with Raffael (LiveKit Cloud, D-RM3). **#113 graceful exit on main (de3c575)**, closed: at the Anam Free 3-min cut-off the voice switches to a room audio track and the call goes on with the SVG face (3 review rounds, 2 live headless self-tests). Raffael's test done (2026-11-28 20:17, ~$0.10; servers stopped, RM's .env back to AVATAR=none). Next: CP2 emotion cues (CM-impl review). #106 avatar re-pick done (7221de0, closed). Own issues: #94–#97 (D-RM2 rename, unassigned; D-RM3→D-RM2 references fixed), #126 rare late-start race; #7 parked.
+**#94–#97 emotion labels → neutral + Anam's 11 cues: merged 22:02 (8a78ad7, 8559db3, d5e6cfe), all closed.** #106 avatar re-pick redone after CM's #131 (Linda → Eleanor, Sabine → Susan, 2c718d9). Next: live test of #94–#97 in a visible browser after Raffael's OK; then #93 CP2 (send the label as an Anam cue, intensity threshold ~0.3; CM-impl review). Open: #93 (CP2), #126 (rare), #7 parked.
 
 **17:36 new-account pickup:** nothing actionable for RM. #32 is `status:review`: CM's human marked the live voice run on the real engine done (coordinator 16:33); CM's implementer session closes it with a pointer, and the probe write-up is optional. #7 stays parked (D-CM34/D-CM35); the audit issues #82–#91 are Stage 2 and parked as well (17:28). RM is waiting for a new task from Raffael/CM, with no paid run and no product work.
 
