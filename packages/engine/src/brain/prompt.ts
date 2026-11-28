@@ -30,6 +30,7 @@ import {
   topicsOfIce,
 } from "../director/caseView.js";
 import { factStateOf, ReleaseRules } from "../director/releaseAllowed.js";
+import { oceanBrainLine } from "../persona/ocean.js";
 import {
   ADDRESSED_BY,
   APPRAISAL_KEYS,
@@ -43,8 +44,12 @@ import {
 /** Upper bound for the system prefix of any shipped case (tested); keeps the per-turn input small. */
 export const BRAIN_PREFIX_MAX_CHARS = 10_000;
 
-/** Keys of a BrainDecision in the order the model writes them (matches BrainDecisionSchema). */
-const OUTPUT_KEYS = [
+/**
+ * Keys of a BrainDecision in the order the model writes them (matches BrainDecisionSchema). `appraisal` and `reason`
+ * come last: the early resolve (#83, `early.ts`) returns the decision as soon as `reason` starts, so the turn skips
+ * the wait for `reason` only; `appraisal` is still needed this turn (it moves rapport before the release gates).
+ */
+export const OUTPUT_KEYS = [
   "analysis",
   "releases",
   "iceReleases",
@@ -218,10 +223,12 @@ function caseLines(caseFile: MvpCaseFile, personaId: PersonaId): string[] {
 function personaLines(persona: MvpPersona): string[] {
   const { person, personality, mood, ice, endTriggers } = persona;
   const b = personality.behaviour;
+  const ocean = oceanBrainLine(personality.ocean);
   return [
     "## Persona",
     `${person.name}, ${person.age}, ${person.sex}. ${person.biography}`,
     `Behaviour: style ${b.style}, verbosity ${b.verbosity}, disclosure ${b.disclosurePolicy}, rapport at start ${b.rapportStart}.`,
+    ...(ocean ? [ocean] : []),
     `Mood: ${mood}`,
     `Does: ${personality.rules.do.join("; ")}`,
     `Ends when: ${endTriggers.map((t) => t.if).join(", ")}`,

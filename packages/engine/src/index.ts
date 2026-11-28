@@ -6,7 +6,7 @@ export { createEngineFactory } from "./engine/factory.js";
 export { defaultDeps } from "./engine/deps.js";
 export { TemplateSpeaker } from "./engine/stubs.js";
 export { findRepoRoot, loadEngineConfig } from "./engine/config.js";
-export { createLlmClient } from "./engine/llmClient.js";
+export { createLlmClient, createLlmWarmupFor } from "./engine/llmClient.js";
 export { FileCaseRepository } from "./cases/repository.js";
 export { toCaseSummary } from "./cases/summary.js";
 export { validateCase, formatIssue } from "./cases/validate.js";
@@ -20,6 +20,9 @@ export { createUsageRecorder, formatSpendLine, usageKindOf, withUsageRecording }
 // T-CM6 S1.0: Encounter layer.
 export { createEncounter, buildTurnLogLine, buildCaseDebug } from "./encounter/index.js";
 
+// ── #77 (LM, OD-10): diagnostic orders ──
+export { lookupDiagnostic } from "./diagnostics/lookup.js";
+
 // ── T-CM3 (#2) ──
 export { personaDeps } from "./persona/deps.js";
 export { personaFactory } from "./persona/index.js";
@@ -29,6 +32,8 @@ export { createLlmSpeaker } from "./speaker/llmSpeaker.js";
 export { renderSpeakerPrompt } from "./speaker/renderSpeakerPrompt.js";
 export { buildActorMonitorView, checkActorText, ACTOR_EVENT } from "./speaker/actorMonitor.js";
 export { createOpenAiLlmClient, FakeLlmClient, createReplayLlmClient, createLlmClientFor, modelParams } from "./llm/index.js";
+// ── #83: LLM latency levers (keep-alive pool, connection warm-up) ──
+export { createLlmWarmup, warmupEnabledFromEnv, keepAliveMsFromEnv, type LlmWarmup } from "./llm/index.js";
 // ── T-CM11 (#15): createBrain ──
 export { buildBrainMessages, BrainDecisionSchema, parseBrainDecision, BrainError, createBrain } from "./brain/index.js";
 

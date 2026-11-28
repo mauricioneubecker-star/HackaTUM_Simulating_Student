@@ -156,7 +156,9 @@ describe("createBrain: abort", () => {
     expect(err.code).toBe("aborted");
     expect((err.cause as Error).message).toBe("timeout");
     expect(performance.now() - started).toBeLessThan(100);
-    expect(llm.requests[0]?.signal).toBe(controller.signal);
+    // #83: with early resolve the client gets the brain's own signal, which follows the caller's abort.
+    expect(llm.requests[0]?.signal?.aborted).toBe(true);
+    expect((llm.requests[0]?.signal?.reason as Error).message).toBe("timeout");
   });
 
   it("rejects aborted at once even when the client ignores the signal", async () => {
@@ -214,7 +216,7 @@ describe("createBrain: request", () => {
       messages: buildBrainMessages(brainIn),
       maxTokens: BRAIN_MAX_TOKENS,
       ...params,
-      signal,
+      signal: expect.any(AbortSignal), // #83: the brain's own signal, following `signal` (see "abort")
       meta: { kind: "brain", personaId: "P-downplayer", brain: brainIn },
     });
     expect(req.meta?.brain).toBe(brainIn);
@@ -251,7 +253,10 @@ describe("createBrain: request", () => {
     await brain.decide(brainIn, signal);
     await brain.decide(brainIn, signal);
     expect(llm.requests).toHaveLength(2);
-    expect(llm.requests[1]).toEqual(llm.requests[0]);
+    const { signal: s1, ...second } = llm.requests[1]!;
+    const { signal: s0, ...first } = llm.requests[0]!;
+    expect(second).toEqual(first);
+    expect([s0, s1].every((s) => s instanceof AbortSignal)).toBe(true);
   });
 });
 

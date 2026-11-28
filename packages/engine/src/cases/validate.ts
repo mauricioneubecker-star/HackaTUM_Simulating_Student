@@ -1,9 +1,9 @@
 /**
  * Case validation (T-CM2 S1.1a): Zod shape check (`schema.ts`) plus the semantic rules of CONTRACTS §1
- * (rules 1-6 and 8, lint warnings W1-W4 and two extra warnings) and R9 (body felt length; no persona rewords `lay` of a
- * fact with a body). Pure, never throws.
+ * (rules 1-6 and 8, lint warnings W1-W4 and two extra warnings), R9 (body felt length; no persona rewords `lay` of a
+ * fact with a body) and R10 (at most one imaging entry per modality). Pure, never throws.
  *
- * Rule ids: `shape` (Zod), `R1`..`R6`, `R8` (+ `R8-reveal`), `R9`, warnings `W1`..`W6`.
+ * Rule ids: `shape` (Zod), `R1`..`R6`, `R8` (+ `R8-reveal`), `R9`, `R10`, warnings `W1`..`W6`.
  * Rule 7 (Claude-drafted cases are "unreviewed") is a process rule, not checkable from the file; it is covered
  * by `packages/shared/test/cases.test.ts` (no draft may claim "reviewed" without a reviewer).
  */
@@ -267,6 +267,16 @@ function semanticIssues(c: MvpCaseFile): { errors: CaseIssue[]; warnings: CaseIs
       if (o?.lay === undefined || !m.facts.some((f) => f.id === key && f.body)) continue;
       err("R9", `personas[${pi}].factOverrides.${key}.lay`, `${key}: a persona may not override lay of a fact that has a body point`);
     }
+  });
+
+  // R10: at most one imaging entry per modality (CONTRACTS §1 0.3.0, D-CM50): an order is a lookup by modality, so a
+  // second entry could never be shown. The modality enum itself is part of the shape check.
+  const seenModalities = new Set<string>();
+  (m.diagnostics.imaging ?? []).forEach((img, i) => {
+    if (seenModalities.has(img.modality)) {
+      err("R10", `medical.diagnostics.imaging[${i}].modality`, `second imaging entry for ${img.modality}, at most one per modality`);
+    }
+    seenModalities.add(img.modality);
   });
 
   // W1: persona text mentions a keyword of a non-spontaneous fact (leak risk).

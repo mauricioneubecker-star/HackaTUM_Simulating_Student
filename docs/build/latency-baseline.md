@@ -105,3 +105,15 @@ model (`schema`) need a look at the brain output (T-CM11). Brain + actor + TTS i
 
 | Date | Change | Run | firstAudioMs p50 / p95 | Targeted hop p50 / p95 | Delta vs. baseline |
 |---|---|---|---|---|---|
+| 2026-11-28 | #83 levers 1-3 (`LLM_KEEPALIVE_MS`, `LLM_WARMUP`, `BRAIN_EARLY_RESOLVE`), not yet measured live | - | - | expected: first LLM call of a turn -45-80 ms (handshake, free `curl`/fetch check to api.openai.com from a good network: cold 220-320 ms vs warm 176-241 ms for a 401); brainMs -0.1-0.2 s (`reason` ~15-20 of ~107 output tokens, P1) | needs a paid run (#83) |
+
+### Prompt-cache prefix (#83 lever 4, free, offline)
+
+`npx tsx scripts/latency-probe/prefix-size.ts` (real engine, `DIRECTOR=llm`, `SPEAKER=llm`, replay client, 8 demo
+questions per persona, tokens = chars / 4). Brain system prefix 2,352-2,454 tokens, common prefix of consecutive brain
+requests 2,375-2,712 (7/7 turns >= 1,024 per persona). Actor system prefix 1,216-1,289, common prefix 919-1,547:
+>= 1,024 on every turn except opener -> turn 1 on two personas (the system prompt differs there, ~3,750 chars in), the
+history is append-only after that. Both prefixes already exceed the 1,024-token cache minimum, so no reordering is
+needed; the actor is close to it (with a real o200k count it may be ~1,100). P1 saw cached 21,760 / 71,970 brain input
+tokens (30 %): caching works but routing is best-effort; Stage-2 option: `prompt_cache_key` per session and kind
+(openai 6.49.0 `ChatCompletionCreateParams.prompt_cache_key`, needs an additive `LlmRequest` field).

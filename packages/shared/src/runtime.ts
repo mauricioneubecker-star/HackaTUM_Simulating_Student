@@ -175,6 +175,11 @@ export interface FactState {
   spokenAtTurn?: number;
   /** For contradictions: index into statements[] said last. */
   contradictionIndex?: number;
+  /**
+   * Since §5 0.1.29 (#84), optional: how many student turns challenged this heard, uncaught untruth (the turns that
+   * got a `SpeakerContext.lieStance` for it). Written by the engine after the turn's context; unset = 0.
+   */
+  challengeCount?: number;
 }
 
 export interface IceState {
@@ -208,6 +213,9 @@ export interface AffectState {
   label: EmotionLabel;
   intensity: Unit;
 }
+
+/** The numeric mood dimensions of {@link AffectState} (since §5 0.1.29, #84). */
+export type AffectDimension = "anxiety" | "irritation" | "sadness" | "pain" | "embarrassment";
 
 /** One dialogue line as actually heard. */
 export interface DialogueTurn {
@@ -488,8 +496,11 @@ export interface SpeakerContext {
   examplePhrases?: string[];
   /** Optional mood-only primer from persona.innerMonologue; never a hidden fact or ICE item, never spoken aloud. */
   innerMonologue?: string;
-  /** Current affect, as label + intensity only. */
-  affect: Pick<AffectState, "label" | "intensity">;
+  /**
+   * Current affect, as label + intensity. Since §5 0.1.29 (#84) also the optional numeric dimensions (set by the
+   * engine), so prompt code can read mood without branching on label names.
+   */
+  affect: Pick<AffectState, "label" | "intensity"> & Partial<Pick<AffectState, AffectDimension>>;
   rapport: Unit;
   /** True for turn 0: say the opener (+ spontaneous facts). */
   isOpening: boolean;
@@ -519,8 +530,11 @@ export interface SpeakerContext {
    * Since §5 0.1.19 (#30, research 16), optional: the student challenged a scripted untruth this turn and its
    * `caughtWhen` did not fire. The patient keeps `stated`, reacts with `stance`, admits nothing and adds none of
    * `doNotAdd`. Never carries the truth. Set by the engine (both Director modes); absent otherwise.
+   * Since §5 0.1.29 (#84), optional `level` = earlier challenges of this untruth, capped at 2: 0 = maintain, 1 = waver
+   * (hedges, still keeps it), 2 = close to giving in (uncomfortable, still no admission). The admission itself only
+   * comes as a `corrected` release (caughtWhen / resolveTriggers); on that turn `lieStance` is absent. Unset = 0.
    */
-  lieStance?: { stated: string; stance: string; doNotAdd?: string[] };
+  lieStance?: { stated: string; stance: string; doNotAdd?: string[]; level?: 0 | 1 | 2 };
   /**
    * Since v0.3.1, optional: improvised non-medical details to keep consistent (e.g. the dog's name), leak-checked.
    * Accumulated by the engine over the session. **Stage 2 since D-CM16** (Reflector `memory`); unset in Stage 1.

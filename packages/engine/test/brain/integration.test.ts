@@ -55,13 +55,15 @@ interface RawDecision {
  * @returns Decision object (not yet serialised).
  */
 function decision(d: RawDecision = {}): RawDecision {
+  // `reason` last, as the prompt asks (#83: a key after `reason` would be cut by the early resolve).
+  const { reason, ...rest } = d;
   return {
-    ...d,
+    ...rest,
     analysis: { topics: d.analysis?.topics ?? [], acts: d.analysis?.acts ?? [] },
     releases: d.releases ?? [],
     iceReleases: d.iceReleases ?? [],
     deflections: d.deflections ?? [],
-    reason: d.reason ?? "test",
+    reason: reason ?? "test",
   };
 }
 

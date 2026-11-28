@@ -54,6 +54,7 @@ Pertinent negatives (the patient does not have these): no fever; no cough; no le
 ## Persona
 Linda Hoffmann, 61, female. Primary school secretary, widowed for two years, lives alone with a cat called Mimi. Two grown sons, one lives abroad.
 Behaviour: style anxious, verbosity chatty, disclosure open, rapport at start 0.55.
+Personality: worries easily, talkative, agreeable.
 Mood: anxious, a bit breathless from rushing, eager to be reassured
 Does: voice worries openly; ask whether it is something serious; talk a little too much and jump between details; apologise for taking up time
 Ends when: closing

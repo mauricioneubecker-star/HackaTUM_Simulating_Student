@@ -8,7 +8,7 @@
  * Semantic rules (uniqueness, references, rule 8 ...) live in `validate.ts`.
  */
 import { z } from "zod";
-import { BODY_REGIONS } from "@vip/shared";
+import { BODY_REGIONS, IMAGING_MODALITIES } from "@vip/shared";
 import type { FactCategory, FactCategoryRoot, MvpCaseFile, QuestionTopic, Trigger } from "@vip/shared";
 
 /** Runtime copy of `QuestionTopic` (case.ts has only the type); a compile-time check below keeps both in sync. */
@@ -143,6 +143,17 @@ const MedicalSchema = z.looseObject({
   diagnostics: z.looseObject({
     labs: z.array(z.looseObject({ name: z.string(), value: z.union([z.number(), z.string()]), unit: z.string(), ref: z.string() })),
     ecg: z.looseObject({ record: z.string(), report: z.string() }).optional(),
+    labsPanel: z.string().optional(),
+    imaging: z
+      .array(
+        z.looseObject({
+          modality: z.enum(IMAGING_MODALITIES),
+          imageBankId: z.string().optional(),
+          report: z.string(),
+          impression: z.string().optional(),
+        }),
+      )
+      .optional(),
   }),
   referencePathRef: z.string(),
 });
@@ -159,6 +170,8 @@ const PersonaSchema = z.looseObject({
   id: id("P-"),
   person: z.looseObject({ name: z.string(), age: z.number(), sex: z.enum(["male", "female", "intersex"]), biography: z.string() }),
   personality: z.looseObject({
+    // ocean (#86): optional Big Five T-scores; the 20-80 range is checked by validate.ts rule R6.
+    ocean: z.object({ O: z.number(), C: z.number(), E: z.number(), A: z.number(), N: z.number() }).optional(),
     behaviour: z.looseObject({
       style: z.enum(["neutral", "anxious", "distrustful", "impatient", "stoic_minimiser", "verbose", "withdrawn"]),
       verbosity: z.enum(["terse", "average", "chatty"]),

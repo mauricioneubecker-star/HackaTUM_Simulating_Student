@@ -3,7 +3,7 @@
  * the truth never reaches the SpeakerContext or the prompt. Rule Director, TemplateSpeaker, no network.
  */
 import { describe, expect, it } from "vitest";
-import type { MvpFact, PatientEngine, SessionState, Speaker, SpeakerContext, TurnPlan } from "@vip/shared";
+import type { BrainDecision, LlmDirector, MvpFact, PatientEngine, SessionState, Speaker, SpeakerContext, TurnPlan } from "@vip/shared";
 import { collectText, loadRepoCase } from "@vip/shared/testing/contract";
 import { caseSchema } from "../../src/cases/schema.js";
 import { createRuleAnalyzer } from "../../src/director/analyzer.js";
@@ -11,9 +11,10 @@ import { effectiveFactMap } from "../../src/director/caseView.js";
 import { createRulePolicy } from "../../src/director/policy.js";
 import { defaultDeps } from "../../src/engine/deps.js";
 import { createEngineFactory } from "../../src/engine/factory.js";
-import { DEFAULT_LIE_STANCE, lieStanceFor } from "../../src/engine/lieStance.js";
+import { challengedUntruth, DEFAULT_LIE_STANCE, lieStanceFor, stanceLevel } from "../../src/engine/lieStance.js";
 import { TemplateSpeaker } from "../../src/engine/stubs.js";
-import { buildSpeakerMessages } from "../../src/speaker/prompt.js";
+import { buildSpeakerMessages, lieStanceLine } from "../../src/speaker/prompt.js";
+import { renderSpeakerPrompt } from "../../src/speaker/renderSpeakerPrompt.js";
 import { scriptedLlm } from "./fakes.js";
 
 const ANGINA = loadRepoCase("angina-stable-001");
@@ -67,6 +68,7 @@ describe("demo script (rule Director)", () => {
       stated: "Just a glass at the weekend.",
       stance: expect.stringMatching(/short/i),
       doNotAdd: expect.arrayContaining(["how many glasses"]),
+      level: 0,
     });
     const prompt = JSON.stringify(buildSpeakerMessages(ctx));
     expect(prompt).toContain("Just a glass at the weekend.");
@@ -90,6 +92,116 @@ describe("demo script (rule Director)", () => {
     const r = await e.respond(CHALLENGE);
     await collectText(r);
     expect(seen[seen.length - 1]?.lieStance).toBeUndefined();
+  });
+});
+
+/** #84: Frank's lie under repeated challenges that never satisfy `caughtWhen` (follow_up:alcohol gated by rapport>=0.7). */
+const CHALLENGES = [
+  "Are you sure about the drinking?",
+  "Really? How much alcohol is it, honestly?",
+  "One more time, the alcohol: how much?",
+  "Coming back to the drinking, how much is it?",
+];
+const LINDA_ALCOHOL_TRUTH = ANGINA.personas.find((p) => p.id === "P-worrier")?.factOverrides?.["F-alcohol"]?.lay ?? "";
+
+describe("graded lie stance (#84)", () => {
+  it("Frank: stance 0 → 1 → 2 → 2 over repeated challenges; the lie holds and no correction is ever rendered", async () => {
+    const seen: SpeakerContext[] = [];
+    const e = engine("P-downplayer", seen);
+    await run(e, UP_TO_LIE, seen);
+    const levels: (number | undefined)[] = [];
+    for (const line of CHALLENGES) {
+      const r = await e.respond(line);
+      e.commit(r.replyId, { heardText: await collectText(r), interrupted: false });
+      const ctx = seen[seen.length - 1]!;
+      levels.push(ctx.lieStance?.level);
+      expect(ctx.factsNow.some((f) => f.stage === "corrected")).toBe(false);
+      for (const prompt of [JSON.stringify(buildSpeakerMessages(ctx)), renderSpeakerPrompt(ctx)]) {
+        expect(prompt).toContain("Just a glass at the weekend.");
+        expect(prompt).toContain("Do not admit any mistake");
+        expect(prompt).not.toContain("Correct an earlier answer");
+        expect(prompt).not.toContain(ALCOHOL_TRUTH);
+      }
+      expect(e.snapshot().facts["F-alcohol"]?.stage).toBe("untruth");
+    }
+    expect(levels).toEqual([0, 1, 2, 2]);
+  });
+
+  it("Linda: the first challenge satisfies her caughtWhen, so the engine releases the correction and sends no stance", async () => {
+    const seen: SpeakerContext[] = [];
+    const e = engine("P-worrier", seen);
+    const ctx = await run(e, [...UP_TO_LIE, CHALLENGES[0]!], seen);
+    expect(ctx.lieStance).toBeUndefined();
+    expect(ctx.factsNow).toContainEqual(expect.objectContaining({ id: "F-alcohol", stage: "corrected", say: LINDA_ALCOHOL_TRUTH }));
+    expect(e.snapshot().facts["F-alcohol"]?.stage).toBe("corrected");
+  });
+});
+
+describe("graded lie stance on the brain path (#84, DIRECTOR=llm, fake brain)", () => {
+  it("a brain pushing `correct` on every challenge never gets Frank's lie corrected; the stance still grades 0 → 1 → 2", async () => {
+    const seen: SpeakerContext[] = [];
+    const template = new TemplateSpeaker();
+    const recording: Speaker = {
+      stream(ctx, signal) {
+        seen.push(structuredClone(ctx));
+        return template.stream(ctx, signal);
+      },
+    };
+    const brain: LlmDirector = {
+      decide: async (input) => {
+        const base: BrainDecision = { analysis: { topics: [], acts: [] }, releases: [], iceReleases: [], deflections: [], reason: "fake" };
+        const evidence = /alcohol|drinking|drink/i.exec(input.utterance)?.[0];
+        if (!evidence) return base;
+        return {
+          ...base,
+          analysis: { topics: [{ topic: "alcohol", evidence }], acts: ["points_out_discrepancy"] },
+          releases: [{ factId: "F-alcohol", toStage: "corrected", addressedBy: "direct", evidence }],
+          lie: { factId: "F-alcohol", action: "correct" },
+        };
+      },
+    };
+    const e = createEngineFactory({ brain: () => brain, speakers: { ...defaultDeps().speakers, template: () => recording } }).create({
+      caseFile: ANGINA,
+      personaId: "P-downplayer",
+      llm: scriptedLlm([]),
+      config: { speaker: "template", speakerModel: "none", director: "llm", brainTimeoutMs: 1000 },
+    });
+    await run(e, UP_TO_LIE, seen);
+    expect(e.snapshot().facts["F-alcohol"]?.stage).toBe("untruth"); // the out-of-order `corrected` was coerced (#71)
+    const levels: (number | undefined)[] = [];
+    for (const line of CHALLENGES.slice(0, 3)) {
+      const r = await e.respond(line);
+      e.commit(r.replyId, { heardText: await collectText(r), interrupted: false });
+      const events = (await r.done).events ?? [];
+      expect(events.filter((ev) => ev.startsWith("brain_"))).toEqual([]); // the brain decided, no rule fallback
+      expect(events.some((ev) => ev.startsWith("release_blocked:F-alcohol"))).toBe(true); // the guard refused it
+      const ctx = seen[seen.length - 1]!;
+      levels.push(ctx.lieStance?.level);
+      expect(ctx.factsNow.some((f) => f.stage === "corrected")).toBe(false);
+      expect(JSON.stringify(buildSpeakerMessages(ctx))).not.toContain(ALCOHOL_TRUTH);
+    }
+    expect(levels).toEqual([0, 1, 2]);
+    expect(e.snapshot().facts["F-alcohol"]?.stage).toBe("untruth");
+  });
+});
+
+describe("stance rendering (#84)", () => {
+  const base = { stated: "Just a glass at the weekend.", stance: "Gets short", doNotAdd: ["how many glasses"] };
+  it("every level keeps the statement, forbids an admission and carries no truth", () => {
+    for (const level of [0, 1, 2] as const) {
+      const line = lieStanceLine({ ...base, level });
+      expect(line).toContain('"Just a glass at the weekend."');
+      expect(line).toContain("Do not admit any mistake");
+      expect(line).toContain("how many glasses");
+      expect(line).not.toContain(ALCOHOL_TRUTH);
+    }
+    expect(lieStanceLine({ ...base, level: 1 })).toContain("less firmly");
+    expect(lieStanceLine({ ...base, level: 2 })).toContain("getting hard for you");
+    expect(lieStanceLine(base)).toBe(lieStanceLine({ ...base, level: 0 }));
+  });
+
+  it("stanceLevel caps at 2", () => {
+    expect([undefined, 0, 1, 2, 7].map(stanceLevel)).toEqual([0, 0, 1, 2, 2]);
   });
 });
 
@@ -122,6 +234,17 @@ describe("lieStanceFor", () => {
     expect(lieStanceFor(facts, state, caught)).toBeUndefined();
   });
 
+  it("#84: level = earlier challenges; a correction this turn still wins over level 2", () => {
+    const state = base(9, { "F-alcohol": { stage: "untruth", spokenAtTurn: 5, addressedTurns: [5, 6, 7], challengeCount: 1 } });
+    expect(lieStanceFor(facts, state, plan(9, ["alcohol"]))?.level).toBe(1);
+    expect(challengedUntruth(facts, state, plan(9, ["alcohol"]))).toBe("F-alcohol");
+    const many = base(9, { "F-alcohol": { stage: "untruth", spokenAtTurn: 5, addressedTurns: [5], challengeCount: 5 } });
+    expect(lieStanceFor(facts, many, plan(9, ["alcohol"]))?.level).toBe(2);
+    const caught = { ...plan(9, ["alcohol"]), releases: [{ id: "F-alcohol" as const, toStage: "corrected" as const, say: "x", because: "x" }] };
+    expect(lieStanceFor(facts, many, caught)).toBeUndefined();
+    expect(challengedUntruth(facts, many, caught)).toBeUndefined();
+  });
+
   it("falls back to the default stance when the case has none", () => {
     const bare = new Map(facts);
     const alcohol = structuredClone(facts.get("F-alcohol")) as MvpFact;
@@ -131,7 +254,7 @@ describe("lieStanceFor", () => {
     }
     bare.set("F-alcohol", alcohol);
     const state = base(7, { "F-alcohol": { stage: "untruth", spokenAtTurn: 5, addressedTurns: [5] } });
-    expect(lieStanceFor(bare, state, plan(7, ["alcohol"]))).toEqual({ stated: "Just a glass at the weekend.", stance: DEFAULT_LIE_STANCE });
+    expect(lieStanceFor(bare, state, plan(7, ["alcohol"]))).toEqual({ stated: "Just a glass at the weekend.", stance: DEFAULT_LIE_STANCE, level: 0 });
   });
 });
 
