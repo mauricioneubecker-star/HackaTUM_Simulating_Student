@@ -6,7 +6,8 @@
  * Every field is rendered one by one, so an unexpected key on a result can never reach the screen.
  * #133: X-ray / MRI first ask for the region (a small picker under the buttons); a result with an image-bank image shows
  * it under the report with its credit line (author, licence). The image comes from the server
- * (`DiagnosticResult.image.url`, checked by the parser), never from the web bundle.
+ * (`DiagnosticResult.image.url`, checked by the parser), never from the web bundle. CC BY-SA images are not rendered
+ * until the web has the general "Image credits" page (CONTRACTS §2 Images / Credits); they show the placeholder.
  */
 import { useEffect, useRef, useState } from "react";
 import type { DiagnosticMethod, DiagnosticResult, ImagingRegion, LabValue } from "@vip/shared";
@@ -27,6 +28,16 @@ function isImaging(method: DiagnosticMethod): method is ImagingMethod {
 
 /** Shown for an available X-ray / MRI result without an image: the report is all the case has for this order. */
 export const IMAGE_NOT_AVAILABLE = "Image not available in this case.";
+/**
+ * Whether the web may render an image with this credit line. CONTRACTS §2 (Images / Credits): until the general
+ * "Image credits" page exists, a client does not render CC BY-SA images (`attribution` ends in `CC BY-SA <version>`).
+ * @param attribution `DiagnosticResult.image.attribution` (author, licence).
+ * @returns False for a CC BY-SA image.
+ */
+export function canRenderImage(attribution: string): boolean {
+  return !/\bCC BY-SA\b/i.test(attribution);
+}
+
 /** Shown when the case defines no result for the ordered method (`available: false`). */
 export const RESULT_NOT_AVAILABLE = "Not available in this case.";
 
@@ -109,21 +120,34 @@ function ResultBody({ result }: { result: DiagnosticResult }) {
           )}
         </dl>
       )}
-      {imaging &&
-        (result.image ? (
-          <figure className="orders__image">
-            <img
-              src={result.image.url}
-              alt={`${orderLabel(result.method)} image${result.region ? `, ${regionLabel(result.region).toLowerCase()}` : ""}`}
-              loading="lazy"
-              decoding="async"
-            />
-            <figcaption className="orders__credit">Image: {result.image.attribution}</figcaption>
-          </figure>
-        ) : (
-          <p className="orders__note">{IMAGE_NOT_AVAILABLE}</p>
-        ))}
+      {imaging && <ResultImage result={result} />}
     </>
+  );
+}
+
+/**
+ * The image of an X-ray / MRI result with its credit line, or the placeholder when there is none, its licence may not
+ * be rendered yet (`canRenderImage`), or it fails to load (404, server down).
+ * @param props.result An available X-ray / MRI result.
+ * @returns Figure or placeholder.
+ */
+function ResultImage({ result }: { result: DiagnosticResult }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const image = result.image;
+  if (!image || !canRenderImage(image.attribution) || failed === image.url) {
+    return <p className="orders__note">{IMAGE_NOT_AVAILABLE}</p>;
+  }
+  return (
+    <figure className="orders__image">
+      <img
+        src={image.url}
+        alt={`${orderLabel(result.method)} image${result.region ? `, ${regionLabel(result.region).toLowerCase()}` : ""}`}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailed(image.url)}
+      />
+      <figcaption className="orders__credit">Image: {image.attribution}</figcaption>
+    </figure>
   );
 }
 
@@ -137,6 +161,7 @@ function ResultBody({ result }: { result: DiagnosticResult }) {
 export function OrdersPanel({ results, onOrder, disabled }: OrdersPanelProps) {
   const [last, setLast] = useState<DiagnosticMethod | null>(null);
   const [picking, setPicking] = useState<ImagingMethod | null>(null);
+  const orderButtons = useRef<Partial<Record<DiagnosticMethod, HTMLButtonElement | null>>>({});
   const [groupOpen, setGroupOpen] = useState(true);
   const [open, setOpen] = useState<Partial<Record<DiagnosticMethod, boolean>>>({});
   const sections = useRef<Partial<Record<DiagnosticMethod, HTMLElement | null>>>({});
@@ -157,6 +182,20 @@ export function OrdersPanel({ results, onOrder, disabled }: OrdersPanelProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [last, lastResult]);
 
+  // A picker never survives a disabled panel (connecting, ending): it would come back by itself on re-enable.
+  useEffect(() => {
+    if (disabled) setPicking(null);
+  }, [disabled]);
+
+  /**
+   * Close the region picker and give focus back to its X-ray / MRI button (the focused region button unmounts).
+   * @param method The method whose picker was open.
+   */
+  const closePicker = (method: ImagingMethod): void => {
+    setPicking(null);
+    orderButtons.current[method]?.focus();
+  };
+
   return (
     <section className="orders" aria-labelledby="orders-title">
       <h3 className="orders__title" id="orders-title">
@@ -169,7 +208,12 @@ export function OrdersPanel({ results, onOrder, disabled }: OrdersPanelProps) {
             type="button"
             className="btn btn--secondary orders__button"
             disabled={disabled}
-            {...(isImaging(method) ? { "aria-expanded": picking === method, "aria-controls": "orders-regions" } : {})}
+            ref={(el) => {
+              orderButtons.current[method] = el;
+            }}
+            {...(isImaging(method)
+              ? { "aria-expanded": picking === method, ...(picking === method ? { "aria-controls": "orders-regions" } : {}) }
+              : {})}
             onClick={() => {
               if (isImaging(method)) setPicking((p) => (p === method ? null : method));
               else {
@@ -183,7 +227,15 @@ export function OrdersPanel({ results, onOrder, disabled }: OrdersPanelProps) {
         ))}
       </div>
       {picking && !disabled && (
-        <div className="orders__regions" id="orders-regions" role="group" aria-label={`${orderLabel(picking)}: choose a region`}>
+        <div
+          className="orders__regions"
+          id="orders-regions"
+          role="group"
+          aria-label={`${orderLabel(picking)}: choose a region`}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") closePicker(picking);
+          }}
+        >
           <span className="orders__regions-label">{orderLabel(picking)} of:</span>
           {IMAGING_REGIONS.map((region) => (
             <button
@@ -192,14 +244,14 @@ export function OrdersPanel({ results, onOrder, disabled }: OrdersPanelProps) {
               className="btn btn--secondary orders__region"
               onClick={() => {
                 const method = picking;
-                setPicking(null);
+                closePicker(method);
                 if (onOrder(method, region)) setLast(method);
               }}
             >
               {regionLabel(region)}
             </button>
           ))}
-          <button type="button" className="btn btn--ghost orders__region" onClick={() => setPicking(null)}>
+          <button type="button" className="btn btn--ghost orders__region" onClick={() => closePicker(picking)}>
             Cancel
           </button>
         </div>

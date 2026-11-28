@@ -8,7 +8,7 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DiagnosticResult } from "@vip/shared";
 import { FIXTURE_DIAGNOSTIC_RESULTS, FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE, FIXTURE_DIAGNOSTIC_RESULT_WITH_REGION } from "@vip/shared/testing";
-import { IMAGE_NOT_AVAILABLE, OrdersPanel, RESULT_NOT_AVAILABLE } from "../src/components/OrdersPanel.js";
+import { IMAGE_NOT_AVAILABLE, OrdersPanel, RESULT_NOT_AVAILABLE, canRenderImage } from "../src/components/OrdersPanel.js";
 import type { State } from "../src/state/session.js";
 
 afterEach(cleanup);
@@ -199,12 +199,56 @@ describe("OrdersPanel", () => {
       expect(onOrder.mock.calls).toEqual([["mri", "knee"], ["ecg"]]);
     });
 
-    it("no picker while the panel is disabled", () => {
+    it("a disabled panel closes the picker, and it stays closed when the panel is enabled again", () => {
       const { rerender } = render(<OrdersPanel results={{}} onOrder={() => true} disabled={false} />);
-      fireEvent.click(screen.getByRole("button", { name: "Order X-ray" }));
+      const xray = screen.getByRole("button", { name: "Order X-ray" });
+      fireEvent.click(xray);
       expect(screen.getByRole("group")).toBeTruthy();
+      expect(xray.getAttribute("aria-controls")).toBe("orders-regions");
       rerender(<OrdersPanel results={{}} onOrder={() => true} disabled={true} />);
       expect(screen.queryByRole("group")).toBeNull();
+      rerender(<OrdersPanel results={{}} onOrder={() => true} disabled={false} />);
+      expect(screen.queryByRole("group")).toBeNull();
+      expect(xray.getAttribute("aria-expanded")).toBe("false");
+      expect(xray.hasAttribute("aria-controls")).toBe(false);
+    });
+
+    it("Escape, Cancel and a region give focus back to the X-ray / MRI button", () => {
+      render(<OrdersPanel results={{}} onOrder={() => true} disabled={false} />);
+      const mri = screen.getByRole("button", { name: "Order MRI" });
+      fireEvent.click(mri);
+      fireEvent.keyDown(screen.getByRole("button", { name: "Head" }), { key: "Escape" });
+      expect(screen.queryByRole("group")).toBeNull();
+      expect(document.activeElement).toBe(mri);
+      fireEvent.click(mri);
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(document.activeElement).toBe(mri);
+      fireEvent.click(mri);
+      fireEvent.click(screen.getByRole("button", { name: "Knee" }));
+      expect(document.activeElement).toBe(mri);
+    });
+
+    it("a CC BY-SA image is not rendered until the image credits page exists (CONTRACTS §2): placeholder instead", () => {
+      expect(canRenderImage("Mikael Häggström, CC0")).toBe(true);
+      expect(canRenderImage("Someone, CC BY 4.0")).toBe(true);
+      expect(canRenderImage("Hellerhoff, CC BY-SA 4.0")).toBe(false);
+      const sa: DiagnosticResult = {
+        ...FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE,
+        image: { ...FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE.image!, attribution: "Hellerhoff, CC BY-SA 4.0" },
+      };
+      render(<OrdersPanel results={{ xray: sa }} onOrder={() => true} disabled={false} />);
+      const section = screen.getByRole("region", { name: "X-ray · Hand result" });
+      expect(within(section).queryByRole("img")).toBeNull();
+      expect(section.textContent).not.toContain("Hellerhoff");
+      expect(within(section).getByText(IMAGE_NOT_AVAILABLE)).toBeTruthy();
+    });
+
+    it("an image that fails to load falls back to the placeholder", () => {
+      render(<OrdersPanel results={{ xray: FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE }} onOrder={() => true} disabled={false} />);
+      const section = screen.getByRole("region", { name: "X-ray · Hand result" });
+      fireEvent.error(within(section).getByRole("img"));
+      expect(within(section).queryByRole("img")).toBeNull();
+      expect(within(section).getByText(IMAGE_NOT_AVAILABLE)).toBeTruthy();
     });
 
     it("a result with an image shows it with the credit line and no placeholder; the title names the region", () => {

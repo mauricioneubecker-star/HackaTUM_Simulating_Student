@@ -256,7 +256,8 @@ function toLabValue(value: unknown): LabValue | undefined {
  * field by field: only `method`, `available`, `title`, `labs` rows (name, value, unit, ref), `report`
  * (findings, impression), `region` and `image` (url, attribution) are kept, so nothing that could mark a value as
  * abnormal reaches the UI. An unknown `region` or an `image` whose url is not `DIAGNOSTIC_IMAGE_URL_RE` (another
- * origin, another path) is dropped with a warning; the rest of the result is kept (#133).
+ * origin, another path) is dropped with a warning; the rest of the result is kept (#133). Labs / ECG results keep
+ * neither field.
  * @param value The parsed result.
  * @param warn Warning sink (default: console.warn once per key).
  * @returns A new result object, or undefined (warned) if the method is unknown or a field is malformed.
@@ -286,11 +287,13 @@ export function toDiagnosticResult(value: unknown, warn: WarnFn = defaultWarn): 
     result.report = { findings: report.findings };
     if (typeof report.impression === "string") result.report.impression = report.impression;
   }
-  if (region !== undefined) {
+  // Labs / ECG never carry a region or an image (CONTRACTS §2): such fields are dropped, never shown.
+  const imaging = method === "xray" || method === "mri";
+  if (region !== undefined && imaging) {
     if ((IMAGING_REGIONS as readonly unknown[]).includes(region)) result.region = region as ImagingRegion;
     else warn("invalid_diagnostic_region", region);
   }
-  if (image !== undefined) {
+  if (image !== undefined && imaging) {
     if (
       isObject(image) &&
       typeof image.url === "string" &&

@@ -280,6 +280,13 @@ describe("diagnostic results with region and image (#133)", () => {
     expect(warn).toHaveBeenCalledWith("invalid_diagnostic_region", "shoulder");
   });
 
+  it("labs / ECG results keep neither region nor image", () => {
+    const warn = vi.fn();
+    const img = FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE.image;
+    expect(toDiagnosticResult({ ...FIXTURE_DIAGNOSTIC_RESULTS.labs, region: "chest", image: img }, warn)).toEqual(FIXTURE_DIAGNOSTIC_RESULTS.labs);
+    expect(toDiagnosticResult({ ...FIXTURE_DIAGNOSTIC_RESULTS.ecg, region: "chest", image: img }, warn)).toEqual(FIXTURE_DIAGNOSTIC_RESULTS.ecg);
+  });
+
   it("matches the shared IMAGING_REGIONS and DIAGNOSTIC_IMAGE_PATH", () => {
     expect([...IMAGING_REGIONS].sort()).toEqual([...SHARED_IMAGING_REGIONS].sort());
     expect(DIAGNOSTIC_IMAGE_URL_RE.test(`${DIAGNOSTIC_IMAGE_PATH}ib-7c2e`)).toBe(true);
