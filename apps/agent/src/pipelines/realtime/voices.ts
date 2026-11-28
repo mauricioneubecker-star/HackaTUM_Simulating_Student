@@ -1,6 +1,6 @@
 /** Per-provider voice map for pipeline A (D-CM13 style): persona `voice.ttsVoice` (OpenAI TTS list) to a realtime voice id. */
 
-/** Voice ids the OpenAI Realtime API accepts (alloy, ash, ballad, coral, echo, sage, shimmer, verse; marin, cedar are realtime-only). */
+/** Voice ids the OpenAI Realtime API accepts (alloy, ash, ballad, coral, echo, sage, shimmer, verse; marin, cedar; the latter two also work for gpt-4o-mini-tts since #75 (was "realtime-only")). */
 export const REALTIME_VOICES = ["alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse", "marin", "cedar"] as const;
 
 /** Voice used when the persona voice has no realtime counterpart. */

@@ -159,7 +159,7 @@
           "never": ["admit being scared before trust is built", "pad brief answers with unrelated stories"],
           "examplePhrases": ["Let's not make a fuss.", "I'll keep it short.", "Well, there we are."]
         },
-        "voice": { "ttsVoiceId": "onyx", "allowedTags": ["sighs", "hesitates", "laughs", "clears_throat"] }
+        "voice": { "ttsVoiceId": "cedar", "allowedTags": ["sighs", "hesitates", "laughs", "clears_throat"] }
       },
       "opener": "Morning. Honestly, it's probably nothing. My wife made me come.",
       "mood": "calm on the surface, slightly annoyed to be here, secretly worried",
@@ -184,7 +184,7 @@
           "never": ["sound certain when unsure", "turn every reply into a long monologue"],
           "examplePhrases": ["Sorry, I'm getting ahead of myself.", "Could you go over that once more?", "I do tend to get carried away."]
         },
-        "voice": { "ttsVoiceId": "coral", "allowedTags": ["sighs", "hesitates", "voice_shaky", "laughs_nervously", "breath"] }
+        "voice": { "ttsVoiceId": "marin", "allowedTags": ["sighs", "hesitates", "voice_shaky", "laughs_nervously", "breath"] }
       },
       "opener": "Hello, thank you for seeing me. I'm sorry, I've been so worried about this chest thing.",
       "mood": "anxious, a bit breathless from rushing, eager to be reassured",

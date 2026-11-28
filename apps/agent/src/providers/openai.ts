@@ -4,9 +4,17 @@ import type { PatientReply, VoiceProfile } from "@vip/shared";
 import { z } from "zod";
 import type { SttFactory, TtsAdapter } from "./types.js";
 
-/** OpenAI TTS voices accepted by the plugin (`TTSVoices`). */
-const OPENAI_VOICES = ["alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer"] as const;
+/**
+ * OpenAI TTS voices for gpt-4o-mini-tts. The plugin's `TTSVoices` type (1.11) lists the first ten; the speech API also
+ * accepts verse, marin and cedar, and OpenAI recommends marin / cedar "for best quality" (#75; developers.openai.com
+ * /api/docs/guides/text-to-speech, read 2026-11-28). The plugin passes the name through unchanged.
+ */
+const OPENAI_VOICES = [
+  "alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse", "marin", "cedar",
+] as const;
 const voiceSchema = z.enum(OPENAI_VOICES);
+/** The plugin's constructor type for `voice` (narrower than the API, see OPENAI_VOICES). */
+type PluginVoice = NonNullable<ConstructorParameters<typeof openai.TTS>[0]>["voice"];
 
 /** Max cached TTS instances per adapter (voice x instructions x speed combinations are few). */
 const MAX_CACHE = 64;
@@ -46,7 +54,7 @@ export function openaiTts(env: Record<string, string | undefined>, model: string
       if (!hit) {
         if (cache.size >= MAX_CACHE) cache.clear();
         hit = new lkTts.StreamAdapter(
-          new openai.TTS({ model, voice: v, speed, instructions, apiKey: env.OPENAI_API_KEY }),
+          new openai.TTS({ model, voice: v as PluginVoice, speed, instructions, apiKey: env.OPENAI_API_KEY }),
         );
         cache.set(key, hit);
       }
