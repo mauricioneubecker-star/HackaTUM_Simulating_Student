@@ -31,6 +31,8 @@ Scripts live in [`packages/engine/evals/`](../../packages/engine/evals/), one JS
 All scripts together give up to 190 patient turns (176 student lines plus 14 openers; a session stops early when the patient ends it). To add a case, add a script with its
 `caseId`. If a RUNBOOK §4 question changes, update the two `angina-runbook-*` files too.
 
+**E2E scripts (D-CM73):** `packages/engine/evals/e2e/` (pneumonia and t2dm with both personas, angina adversarial input, a generated case in `e2e/generated/`) are outside the default set; `packages/engine/test/scenarios/e2e.test.ts` runs them free and asserts releases, gates, lies, deflections and the score card. Add them to a run with `--scripts packages/engine/evals,packages/engine/evals/e2e`. Coverage matrix: [`e2e-coverage.md`](e2e-coverage.md).
+
 ## 2. Run it
 
 Worktree setup: `bash scripts/link-worktree-deps.sh`. Paid runs need `OPENAI_API_KEY` in the repo root `.env`.
