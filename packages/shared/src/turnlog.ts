@@ -88,7 +88,11 @@ export interface TurnLogLine {
    * the hard case rules blocked; `<rule>` names the rule, e.g. "no_trigger", "rapport_gate", "illegal_step",
    * "cap", "unknown_id", "caught_when", "not_in_case"), "topic_dropped_no_evidence:<topic>"; since 0.2.7 (T-CM22,
    * actor-text monitor) also "out_of_role", "diagnosis_term:<conditionId>", "banned_term:<factId>" and
-   * "leak_suspect:<factId>" (the engine's marker-free commit rule emits the same name: dedupe at commit).
+   * "leak_suspect:<factId>" (the engine's marker-free commit rule emits the same name: dedupe at commit); since
+   * 0.2.8 (D-CM30 / D-CM32, #46) also "flag:<kind>" (`kind` = "meta_probe" | "role_swap": the TurnFlagger caught a
+   * story-layer bypass; that turn releases nothing and gets a `meta_probe` deflection), "brain_error:<code>",
+   * "topic_dropped_unknown:<topic>", "deflection_dropped:<topic>:<reason>", "direction_ref_dropped:<id>" and
+   * "end_ignored_no_trigger" (brain guard; brain ids / tokens that fail the id shape are logged as "?").
    */
   events: string[];
 }

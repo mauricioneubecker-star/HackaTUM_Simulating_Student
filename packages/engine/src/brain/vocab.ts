@@ -63,9 +63,9 @@ type CheckLieActions = Assert<SameUnion<(typeof LIE_ACTIONS)[number], LieAction>
 export const RELEASE_STAGES = ["vague", "full", "untruth", "corrected"] as const;
 type CheckReleaseStages = Assert<SameUnion<(typeof RELEASE_STAGES)[number], Exclude<FactStage, "hidden">>>;
 
-/** Every reason of a Deflection. */
+/** Every reason of a Deflection the brain may propose (`meta_probe` is engine-made only, CONTRACTS §5 0.1.18). */
 export const DEFLECTION_REASONS = ["rapport_too_low", "not_in_case"] as const;
-type CheckDeflectionReasons = Assert<SameUnion<(typeof DEFLECTION_REASONS)[number], Deflection["reason"]>>;
+type CheckDeflectionReasons = Assert<SameUnion<(typeof DEFLECTION_REASONS)[number], Exclude<Deflection["reason"], "meta_probe">>>;
 
 /** Every key of `Appraisal.deltas` (five affect dimensions and rapport). */
 export const APPRAISAL_KEYS = ["anxiety", "irritation", "sadness", "pain", "embarrassment", "rapport"] as const;

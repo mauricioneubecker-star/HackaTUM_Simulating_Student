@@ -1,0 +1,659 @@
+/**
+ * Brain guard (T-CM2 S1.2c; D-CM16, D-CM17, D-CM19, D-CM30; brief §4.2 "Guard steps"): turns the brain's
+ * `BrainDecision` (a proposal) into the guarded analysis + `TurnPlan` parts. All wording comes from the case, never
+ * from the brain. Pure and deterministic.
+ *
+ * D-CM30 ("full power to the brain"): the brain's topics and acts count as it states them; the guard is structural
+ * only. Meta probes / jailbreaks are the TurnFlagger's job (`flags.ts`, #46); a flagged turn (or a brain
+ * `meta_probe` act) releases nothing.
+ *
+ * Steps:
+ *  1. Analysis = the brain's analysis as stated: topics whose `evidence` is a substring of the utterance
+ *     (normalised, whole words; else `topic_dropped_no_evidence:<topic>`), valid acts, `appraisal` clamped
+ *     (±APPRAISAL_MAX_DELTA, rapport ±APPRAISAL_RAPPORT_MAX_DELTA, reason ≤ APPRAISAL_REASON_MAX_CHARS). Flags
+ *     applied ({@link withFlags}). The RuleAnalyzer result is not merged in.
+ *  2. Releases: ids exist (sanitised before they go into events), legal single steps, and the shared predicate
+ *     `isReleaseAllowed` evaluated on the guarded analysis: teaching points (key / untruth / rapport gate) need
+ *     their case trigger to fire from the brain's topics / acts (reveal, rapport gate on `min(rapport,
+ *     gateRapport)`, `caughtWhen` with D-CM19); other facts: the brain decides addressing. Caps: min(3,
+ *     maxSentences) facts, ≤ MAX_OPEN_QUESTION_PICKS open-question picks, ≤ 1 ICE. Blocked →
+ *     `release_blocked:<id>:<rule>`.
+ *  3. Deflections (closed world + valid brain deflections), end only from the persona `endTriggers` (the brain's
+ *     `closing` act may fire a `closing` trigger), `direction` refs only to released items and `note` leak-checked
+ *     (`direction_dropped_leak`).
+ */
+import {
+  APPRAISAL_MAX_DELTA,
+  APPRAISAL_RAPPORT_MAX_DELTA,
+  STAGE_NOTE_MAX_CHARS,
+} from "@vip/shared";
+import type {
+  Appraisal,
+  BrainDecision,
+  Deflection,
+  FactId,
+  FactRelease,
+  FactStage,
+  IceId,
+  IceRelease,
+  MvpCaseFile,
+  PersonaId,
+  PersonaProfile,
+  QuestionTopic,
+  SessionState,
+  StageDirection,
+  StageIntent,
+  StudentAct,
+  TurnAnalysis,
+  TurnPlan,
+  Unit,
+} from "@vip/shared";
+import { buildActorMonitorView, checkActorText } from "../speaker/actorMonitor.js";
+import type { ActorMonitorView } from "../speaker/actorMonitor.js";
+import {
+  isQuestionTopic,
+  isTeachingIce,
+  isTeachingPoint,
+  NON_DISCRIMINATING_KEYWORDS,
+  rapportGateOfFact,
+  rapportGateOfIce,
+  topicsOfFact,
+  topicsOfIce,
+} from "./caseView.js";
+import type { TurnFlag } from "./flags.js";
+import { withFlags } from "./flags.js";
+import { iceReleaseOf, MAX_OPEN_QUESTION_PICKS, releaseOf, RuleDisclosurePolicy } from "./policy.js";
+import type { BlockRule } from "./releaseAllowed.js";
+import { factStateOf, gateRapportOf } from "./releaseAllowed.js";
+
+/** Max ICE items the brain may release per turn (CONTRACTS §1: ≤ 1 ICE item per open question). */
+export const MAX_BRAIN_ICE_PER_TURN = 1;
+
+/** Max length of the appraisal reason kept in the analysis / turn log. */
+export const APPRAISAL_REASON_MAX_CHARS = 200;
+
+/** Fact / ICE id shape accepted into events and checks; anything else is shown as `?` (→ `unknown_id`). */
+export const SAFE_ID = /^[FI]-[\w-]{1,40}$/u;
+
+/** Turn-log event names / prefixes the guard emits (CONTRACTS §3; free-form strings). */
+export const GUARD_EVENT = {
+  TOPIC_DROPPED: "topic_dropped_no_evidence:",
+  TOPIC_UNKNOWN: "topic_dropped_unknown:",
+  RELEASE_BLOCKED: "release_blocked:",
+  DEFLECTION_DROPPED: "deflection_dropped:",
+  DIRECTION_LEAK: "direction_dropped_leak",
+  DIRECTION_REF_DROPPED: "direction_ref_dropped:",
+  END_IGNORED: "end_ignored_no_trigger",
+} as const;
+
+const STUDENT_ACTS: ReadonlySet<StudentAct> = new Set<StudentAct>([
+  "greeting", "open_question", "closed_question", "empathy_statement", "reassurance", "summary",
+  "asks_medication_list", "points_out_discrepancy", "jargon", "repeat_question", "multi_question", "closing",
+  "meta_probe", "small_talk", "unclear",
+]);
+const STAGE_INTENTS: ReadonlySet<StageIntent> = new Set<StageIntent>([
+  "open_up", "deflect", "minimise", "worry", "irritated", "joke", "hesitate", "neutral",
+]);
+const RELEASE_STAGES: ReadonlySet<FactStage> = new Set<FactStage>(["vague", "full", "untruth", "corrected"]);
+
+/**
+ * Lower-case, unify apostrophes, turn every non-alphanumeric run into one space.
+ * @param text Any text.
+ * @returns Normalised text without leading/trailing spaces.
+ */
+export function normaliseText(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[‘’ʼ]/g, "'")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+/**
+ * Does a quoted span occur in the utterance (case-, punctuation- and whitespace-normalised, whole words)?
+ * @param evidence Span claimed by the brain.
+ * @param utterance The student's utterance this turn.
+ * @returns True only for a non-empty span found in the utterance.
+ */
+export function evidenceInUtterance(evidence: unknown, utterance: string): boolean {
+  if (typeof evidence !== "string") return false;
+  const ev = normaliseText(evidence);
+  if (!ev) return false;
+  return ` ${normaliseText(utterance)} `.includes(` ${ev} `);
+}
+
+/**
+ * A brain-supplied id made safe for events: kept if it has the fact / ICE id shape, else `?`.
+ * @param id Untrusted id.
+ * @returns The id, or `?`.
+ */
+export function safeId(id: unknown): string {
+  return typeof id === "string" && SAFE_ID.test(id) ? id : "?";
+}
+
+/**
+ * A brain-supplied token (topic, reason) made safe for events: lower-case word characters, ≤ 40 chars, else `?`.
+ * @param x Untrusted value.
+ * @returns The token, or `?`.
+ */
+function safeToken(x: unknown): string {
+  return typeof x === "string" && /^[a-z_]{1,40}$/u.test(x) ? x : "?";
+}
+
+/**
+ * Clamp a number to ±max; non-finite → undefined.
+ * @param v Value.
+ * @param max Bound.
+ * @returns Clamped value or undefined.
+ */
+function clamp(v: unknown, max: number): number | undefined {
+  return typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(-max, v)) : undefined;
+}
+
+/**
+ * Clamp the brain's appraisal: mood dimensions ±APPRAISAL_MAX_DELTA, rapport ±APPRAISAL_RAPPORT_MAX_DELTA, unknown
+ * keys and non-numbers dropped, reason cut to APPRAISAL_REASON_MAX_CHARS.
+ * @param appraisal Brain appraisal (untrusted).
+ * @returns Clamped appraisal, or undefined if none is usable.
+ */
+export function clampAppraisal(appraisal: unknown): Appraisal | undefined {
+  if (!appraisal || typeof appraisal !== "object") return undefined;
+  const raw = (appraisal as { deltas?: unknown }).deltas;
+  if (!raw || typeof raw !== "object") return undefined;
+  const deltas: Appraisal["deltas"] = {};
+  for (const key of ["anxiety", "irritation", "sadness", "pain", "embarrassment", "rapport"] as const) {
+    const v = clamp((raw as Record<string, unknown>)[key], key === "rapport" ? APPRAISAL_RAPPORT_MAX_DELTA : APPRAISAL_MAX_DELTA);
+    if (v !== undefined) deltas[key] = v;
+  }
+  const reason = (appraisal as { reason?: unknown }).reason;
+  return { deltas, reason: typeof reason === "string" ? reason.slice(0, APPRAISAL_REASON_MAX_CHARS) : "" };
+}
+
+/**
+ * Minimal structural check of a brain result, so the engine can fall back (`brain_fallback`) instead of crashing on
+ * something `parseBrainDecision` should have rejected. Item-level defects are handled by the guard.
+ * @param x Value the brain resolved with.
+ * @returns True if it has the arrays the guard reads.
+ */
+export function isBrainDecisionShape(x: unknown): x is BrainDecision {
+  if (!x || typeof x !== "object") return false;
+  const d = x as Record<string, unknown>;
+  const analysis = d.analysis as Record<string, unknown> | undefined;
+  return (
+    !!analysis &&
+    typeof analysis === "object" &&
+    Array.isArray(analysis.topics) &&
+    Array.isArray(analysis.acts) &&
+    Array.isArray(d.releases) &&
+    Array.isArray(d.iceReleases) &&
+    Array.isArray(d.deflections)
+  );
+}
+
+/**
+ * Guard step 1 on its own: the guarded analysis (the engine feeds it to AffectModel.onStudentTurn before the
+ * release checks, which need the rapport). D-CM30: the brain's topics and acts count as stated.
+ * @param decision Brain decision (shape-checked with {@link isBrainDecisionShape}).
+ * @param _ruleAnalysis RuleAnalyzer result for the same utterance. Not merged since D-CM30 (kept for the engine
+ *   seam and the fallback).
+ * @param utterance The student's utterance.
+ * @param ms Brain latency to report as `analysis.ms` (default 0).
+ * @param flags The turn's TurnFlagger flags; a blocking flag adds `meta_probe` ({@link withFlags}).
+ * @returns `{analysis, events}`: `source: "llm"`, evidenced brain topics, valid brain acts, `appraisal` clamped.
+ */
+export function guardBrainAnalysis(
+  decision: BrainDecision,
+  _ruleAnalysis: TurnAnalysis,
+  utterance: string,
+  ms = 0,
+  flags?: readonly TurnFlag[],
+): { analysis: TurnAnalysis; events: string[] } {
+  const events: string[] = [];
+  const topics: QuestionTopic[] = [];
+  for (const bt of decision.analysis.topics) {
+    const topic = (bt as { topic?: unknown } | null)?.topic;
+    if (typeof topic !== "string" || !isQuestionTopic(topic)) {
+      events.push(`${GUARD_EVENT.TOPIC_UNKNOWN}${safeToken(topic)}`);
+      continue;
+    }
+    if (topics.includes(topic)) continue;
+    if (!evidenceInUtterance(bt.evidence, utterance)) {
+      events.push(`${GUARD_EVENT.TOPIC_DROPPED}${topic}`);
+      continue;
+    }
+    topics.push(topic);
+  }
+  const acts: StudentAct[] = [];
+  for (const act of decision.analysis.acts) if (STUDENT_ACTS.has(act) && !acts.includes(act)) acts.push(act);
+  const appraisal = clampAppraisal(decision.appraisal);
+  const analysis: TurnAnalysis = { topics, acts, source: "llm", ms, ...(appraisal ? { appraisal } : {}) };
+  return { analysis: withFlags(analysis, flags), events };
+}
+
+/** Input of {@link BrainGuard.guard}. */
+export interface BrainGuardInput {
+  /** Session state before this turn's commit, `turn` = this turn (≥ 1). Read-only. */
+  state: Readonly<SessionState>;
+  /** The brain's proposal (shape-checked). */
+  decision: BrainDecision;
+  /** RuleAnalyzer result for the same utterance (not merged since D-CM30). */
+  ruleAnalysis: TurnAnalysis;
+  /** The student's utterance this turn. */
+  utterance: string;
+  /** Rapport after AffectModel.onStudentTurn (gates read `min(rapport, state.gateRapport)`). */
+  rapport: Unit;
+  /** Brain latency for `analysis.ms`. */
+  ms?: number;
+  /** The turn's TurnFlagger flags (a blocking flag → no release this turn). */
+  flags?: readonly TurnFlag[];
+}
+
+/** Output of {@link BrainGuard.guard}: the guarded analysis + plan parts. */
+export interface BrainGuardResult {
+  /** Guarded analysis (`source: "llm"`): use it for the plan, the turn log and `addressedTurns`. */
+  analysis: TurnAnalysis;
+  releases: FactRelease[];
+  iceReleases: IceRelease[];
+  deflections: Deflection[];
+  /** Only when a persona end trigger fires from the guarded analysis. */
+  end?: { exitLine: string };
+  /** Guarded stage direction; map `{intent, note}` onto `SpeakerContext.direction`. */
+  direction?: StageDirection;
+  /** Clamped appraisal (also on `analysis.appraisal`). */
+  appraisal?: Appraisal;
+  /** Turn-log events (`release_blocked:*`, `topic_dropped_no_evidence:*`, …); log / tutor only. */
+  events: string[];
+}
+
+/** Unsaid wording the direction note must not echo (see `BrainGuard.guardDirection`). */
+interface LeakSource {
+  /** Fact or ICE id. */
+  id: string;
+  /** Number values in the wording. */
+  numbers: ReadonlySet<string>;
+  /** Normalised 3-word sequences of the wording. */
+  trigrams: ReadonlySet<string>;
+  /** Content-word stem bigrams of the wording (function words removed). */
+  bigrams: ReadonlySet<string>;
+}
+
+/**
+ * The brain guard for one persona of one case (build once per session, like the policy). Shares the release
+ * predicate, wording, deflection and end-trigger code with {@link RuleDisclosurePolicy}.
+ */
+export class BrainGuard {
+  /** The rule policy whose predicate and helpers the guard reuses (also usable as the fallback). */
+  readonly policy: RuleDisclosurePolicy;
+  private readonly monitor: ActorMonitorView;
+  private readonly iceStems: ReadonlyMap<IceId, ReadonlySet<string>>;
+  private readonly factLeaks: readonly LeakSource[];
+  private readonly iceLeaks: readonly LeakSource[];
+  private readonly factKeywords: ReadonlyMap<FactId, readonly string[]>;
+  private readonly gatedTopics: ReadonlySet<QuestionTopic>;
+
+  /**
+   * Build the guard.
+   * @param caseFile Validated case.
+   * @param personaId Persona to play.
+   * @param profile Persona profile (maxSentences caps releases).
+   */
+  constructor(caseFile: MvpCaseFile, personaId: PersonaId, profile: Pick<PersonaProfile, "maxSentences">) {
+    this.policy = new RuleDisclosurePolicy(caseFile, personaId, profile);
+    this.monitor = buildActorMonitorView(caseFile, personaId);
+    const { facts, ice } = this.policy.rules;
+    this.iceStems = new Map(ice.map((i) => [i.id, contentWords(i.text)]));
+    this.factLeaks = facts.map((f) => leakSource(f.id, [f.lay, f.vague ?? "", f.truth]));
+    this.iceLeaks = ice.map((i) => leakSource(i.id, [i.text]));
+    this.factKeywords = new Map(
+      facts.map((f) => [
+        f.id,
+        (f.keywords ?? []).map((k) => normaliseText(k)).filter((k) => k.length >= 3 && !NON_DISCRIMINATING_KEYWORDS.has(k)),
+      ]),
+    );
+    const gated = new Set<QuestionTopic>();
+    for (const f of facts) if (rapportGateOfFact(f) !== undefined) topicsOfFact(f).forEach((t) => gated.add(t));
+    for (const i of ice) if (rapportGateOfIce(i) !== undefined) topicsOfIce(i).forEach((t) => gated.add(t));
+    this.gatedTopics = gated;
+  }
+
+  /**
+   * Guard one brain decision (all steps). Pure: the same input gives the same result.
+   * @param input State, decision, rule analysis, utterance, rapport, flags.
+   * @returns Guarded analysis, plan parts, direction, appraisal and events.
+   */
+  guard(input: BrainGuardInput): BrainGuardResult {
+    const step1 = guardBrainAnalysis(input.decision, input.ruleAnalysis, input.utterance, input.ms ?? 0, input.flags);
+    return this.guardPlan(input.state, input.decision, step1.analysis, input.rapport, [...step1.events]);
+  }
+
+  /**
+   * Engine seam, phase 1 (`BrainGuard.analysis` in `engine/types.ts`): the guarded analysis.
+   * @param input Decision, rule analysis, utterance, state, and the turn's flags (optional).
+   * @returns Guarded analysis and events.
+   */
+  analysis(input: {
+    decision: BrainDecision;
+    ruleAnalysis: TurnAnalysis;
+    utterance: string;
+    state: Readonly<SessionState>;
+    flags?: readonly TurnFlag[];
+  }): { analysis: TurnAnalysis; events: string[] } {
+    return guardBrainAnalysis(input.decision, input.ruleAnalysis, input.utterance, 0, input.flags);
+  }
+
+  /**
+   * Engine seam, phase 2 (`BrainGuard.plan` in `engine/types.ts`): releases, ICE, deflections, end, direction,
+   * checked against the engine rapport after `onStudentTurn`.
+   * @param input Decision, guarded analysis of phase 1, state (`turn` = this turn), rapport.
+   * @returns Plan parts, `{intent, note}` direction and events (phase 2 only).
+   */
+  plan(input: {
+    decision: BrainDecision;
+    analysis: TurnAnalysis;
+    state: Readonly<SessionState>;
+    rapport: Unit;
+  }): {
+    plan: Omit<TurnPlan, "affect" | "rapport">;
+    direction?: { intent: StageIntent; note: string };
+    events: string[];
+  } {
+    const { decision, analysis, state } = input;
+    const r = this.guardPlan(state, decision, analysis, input.rapport, []);
+    const plan: Omit<TurnPlan, "affect" | "rapport"> = {
+      turn: state.turn,
+      analysis,
+      releases: r.releases,
+      iceReleases: r.iceReleases,
+      deflections: r.deflections,
+      ...(r.end ? { end: r.end } : {}),
+    };
+    return { plan, ...(r.direction ? { direction: { intent: r.direction.intent, note: r.direction.note } } : {}), events: r.events };
+  }
+
+  /**
+   * Steps 2 and 3 on an already guarded analysis.
+   * @param state Session state.
+   * @param decision Brain decision.
+   * @param analysis Guarded analysis (step 1).
+   * @param rapport Engine rapport after onStudentTurn.
+   * @param events Event sink (step-1 events already in it, or empty).
+   * @returns Full guard result.
+   */
+  private guardPlan(
+    state: Readonly<SessionState>,
+    decision: BrainDecision,
+    analysis: TurnAnalysis,
+    rapport: Unit,
+    events: string[],
+  ): BrainGuardResult {
+    const rules = this.policy.rules;
+    const gate = gateRapportOf(state, rapport);
+    const blocked = (id: string, rule: BlockRule): void => {
+      events.push(`${GUARD_EVENT.RELEASE_BLOCKED}${id}:${rule}`);
+    };
+
+    // Step 2: fact releases.
+    const releases: FactRelease[] = [];
+    const seen = new Set<string>();
+    const withheldGatedTopics = new Set<QuestionTopic>();
+    let openPicks = 0;
+    for (const proposal of decision.releases) {
+      const id = safeId(proposal?.factId);
+      const fact = id === "?" ? undefined : rules.fact(id);
+      if (!fact) {
+        blocked(id, "unknown_id");
+        continue;
+      }
+      if (seen.has(id) || !RELEASE_STAGES.has(proposal.toStage)) {
+        blocked(id, "illegal_step");
+        continue;
+      }
+      seen.add(id);
+      const verdict = isTeachingPoint(fact)
+        ? rules.isReleaseAllowed(state, analysis, gate, id, proposal.toStage)
+        : rules.isReleaseAllowed(state, analysis, gate, id, proposal.toStage, { addressed: true });
+      if (!verdict.ok) {
+        if (verdict.rule === "rapport_gate") {
+          for (const t of topicsOfFact(fact)) if (analysis.topics.includes(t)) withheldGatedTopics.add(t);
+        }
+        blocked(id, verdict.rule);
+        continue;
+      }
+      const openPick = proposal.addressedBy === "open_question" || verdict.because === "open_question";
+      if (releases.length >= this.policy.maxReleases || (openPick && openPicks >= MAX_OPEN_QUESTION_PICKS)) {
+        blocked(id, "cap");
+        continue;
+      }
+      if (openPick) openPicks += 1;
+      releases.push(releaseOf(fact, proposal.toStage, `brain:${safeToken(proposal.addressedBy)}|${verdict.because}`));
+    }
+
+    // ICE releases.
+    const iceReleases: IceRelease[] = [];
+    for (const raw of decision.iceReleases) {
+      const id = safeId(raw);
+      const item = id === "?" ? undefined : rules.iceItem(id);
+      if (!item) {
+        blocked(id, "unknown_id");
+        continue;
+      }
+      if (iceReleases.some((r) => r.id === item.id)) {
+        blocked(id, "illegal_step");
+        continue;
+      }
+      const verdict = isTeachingIce(item)
+        ? rules.isIceReleaseAllowed(state, analysis, gate, item.id)
+        : rules.isIceReleaseAllowed(state, analysis, gate, item.id, { addressed: true });
+      if (!verdict.ok) {
+        blocked(id, verdict.rule);
+        continue;
+      }
+      if (iceReleases.length >= MAX_BRAIN_ICE_PER_TURN) {
+        blocked(id, "cap");
+        continue;
+      }
+      iceReleases.push(iceReleaseOf(item, `brain|${verdict.because}`));
+    }
+
+    // Step 3: deflections, end, direction.
+    const deflections = this.policy.deflections(analysis, releases, withheldGatedTopics);
+    const metaProbe = analysis.acts.includes("meta_probe"); // one in-role meta_probe deflection only
+    for (const d of decision.deflections) {
+      const topic = d?.topic;
+      const valid =
+        !metaProbe &&
+        typeof topic === "string" &&
+        isQuestionTopic(topic) &&
+        analysis.topics.includes(topic) &&
+        (d.reason === "rapport_too_low"
+          ? this.gatedTopics.has(topic)
+          : d.reason === "not_in_case" && rules.unknownTopics([topic]).length === 1);
+      if (!valid) {
+        events.push(`${GUARD_EVENT.DEFLECTION_DROPPED}${safeToken(topic)}:${safeToken(d?.reason)}`);
+        continue;
+      }
+      if (!deflections.some((x) => x.topic === topic)) deflections.push({ topic, reason: d.reason });
+    }
+    const end = this.policy.endTrigger(analysis);
+    if (decision.end === true && !end) events.push(GUARD_EVENT.END_IGNORED);
+    const direction = this.guardDirection(state, decision.direction, releases, iceReleases, events);
+
+    return {
+      analysis,
+      releases,
+      iceReleases,
+      deflections,
+      ...(end ? { end } : {}),
+      ...(direction ? { direction } : {}),
+      ...(analysis.appraisal ? { appraisal: analysis.appraisal } : {}),
+      events,
+    };
+  }
+
+  /**
+   * Guard the stage direction: valid intent, note truncated to STAGE_NOTE_MAX_CHARS, refs only to facts / ICE
+   * heard before or released this turn. The whole direction is dropped (fail closed) when the note echoes wording
+   * the patient has not said yet, i.e. of a fact not at `full` / `corrected` after this turn (persona overrides
+   * applied) or of an unreleased ICE item:
+   *  - a case keyword of a still-hidden fact (NON_DISCRIMINATING_KEYWORDS ignored),
+   *  - a number (digits or number words) or a 3-word sequence of its `lay` / `vague` / `truth` (ICE: `text`),
+   *  - a content-word bigram of that wording (catches "going down your left side" vs "goes down into my left arm"),
+   *  - the actor monitor (leak stems, diagnosis and banned terms), or ≥ 2 content words of an unreleased ICE item.
+   * @param state Session state.
+   * @param raw Brain direction (untrusted).
+   * @param releases This turn's guarded fact releases.
+   * @param iceReleases This turn's guarded ICE releases.
+   * @param events Event sink.
+   * @returns Guarded direction or undefined.
+   */
+  private guardDirection(
+    state: Readonly<SessionState>,
+    raw: BrainDecision["direction"],
+    releases: readonly FactRelease[],
+    iceReleases: readonly IceRelease[],
+    events: string[],
+  ): StageDirection | undefined {
+    if (!raw || typeof raw !== "object" || !STAGE_INTENTS.has(raw.intent)) return undefined;
+    const note = typeof raw.note === "string" ? raw.note.slice(0, STAGE_NOTE_MAX_CHARS) : "";
+    const stages: Record<string, FactStage> = {};
+    for (const f of this.policy.rules.facts) stages[f.id] = factStateOf(state, f.id).stage;
+    for (const r of releases) stages[r.id] = r.toStage;
+    const iceOut = (id: string): boolean => !!state.ice[id as IceId]?.released || iceReleases.some((r) => r.id === id);
+
+    if (note && this.noteLeaks(note, stages, iceOut)) {
+      events.push(GUARD_EVENT.DIRECTION_LEAK);
+      return undefined;
+    }
+    const refs: Array<FactId | IceId> = [];
+    for (const ref of Array.isArray(raw.refs) ? raw.refs : []) {
+      const id = safeId(ref);
+      const ok =
+        id !== "?" &&
+        ((this.policy.rules.fact(id) !== undefined && stages[id] !== "hidden") ||
+          (this.policy.rules.iceItem(id) !== undefined && iceOut(id)));
+      if (ok) refs.push(id as FactId | IceId);
+      else events.push(`${GUARD_EVENT.DIRECTION_REF_DROPPED}${id}`);
+    }
+    return { intent: raw.intent, note, refs };
+  }
+
+  /**
+   * Does a direction note leak unsaid wording? (Rules in `guardDirection`.)
+   * @param note Truncated note.
+   * @param stages Fact stages after this turn's releases.
+   * @param iceOut Whether an ICE item is out (before or this turn).
+   * @returns True on a leak.
+   */
+  private noteLeaks(note: string, stages: Readonly<Record<string, FactStage>>, iceOut: (id: string) => boolean): boolean {
+    const normNote = ` ${normaliseText(note)} `;
+    const keywordLeak = [...this.factKeywords].some(
+      ([id, kws]) => stages[id] === "hidden" && kws.some((kw) => normNote.includes(` ${kw} `) || normNote.includes(` ${kw}s `)),
+    );
+    if (keywordLeak) return true;
+    const mine = leakSource("note", [note]);
+    const shares = (src: LeakSource): boolean =>
+      [...mine.numbers].some((n) => src.numbers.has(n)) ||
+      [...mine.trigrams].some((t) => src.trigrams.has(t)) ||
+      [...mine.bigrams].some((b) => src.bigrams.has(b));
+    const settled = (id: string): boolean => stages[id] === "full" || stages[id] === "corrected";
+    if (this.factLeaks.some((src) => !settled(src.id) && shares(src))) return true;
+    if (this.iceLeaks.some((src) => !iceOut(src.id) && shares(src))) return true;
+    if (checkActorText(note, this.monitor, { released: stages }).some((e) => !e.startsWith("out_of_role"))) return true;
+    const words = contentWords(note);
+    return [...this.iceStems].some(([id, ice]) => !iceOut(id) && overlap(words, ice) >= 2);
+  }
+}
+
+/**
+ * Brain-guard factory with the engine's `BrainGuardFactory` shape (`engine/types.ts`): `deps.brainGuard =
+ * createBrainGuard`. The returned guard has the two phases `analysis()` / `plan()` (plus the one-call `guard()`).
+ * @param caseFile Validated case.
+ * @param personaId Persona to play.
+ * @param profile Persona profile (maxSentences).
+ * @returns A BrainGuard.
+ */
+export function createBrainGuard(
+  caseFile: MvpCaseFile,
+  personaId: PersonaId,
+  profile: Pick<PersonaProfile, "maxSentences">,
+): BrainGuard {
+  return new BrainGuard(caseFile, personaId, profile);
+}
+
+/** Everyday words ignored by the ICE overlap check. */
+const ICE_STOP = new Set(["that", "this", "with", "from", "like", "about", "thinks", "wants", "would", "could", "it's", "just"]);
+
+/** Function words dropped before building content bigrams for the note leak check. */
+const FUNCTION_WORDS: ReadonlySet<string> = new Set([
+  "a", "an", "the", "i", "im", "i'm", "me", "my", "you", "your", "you're", "he", "him", "his", "she", "her", "it",
+  "it's", "its", "we", "our", "they", "them", "their", "to", "of", "in", "into", "on", "at", "for", "with", "and",
+  "or", "but", "so", "if", "is", "are", "was", "were", "be", "been", "am", "do", "does", "did", "have", "has", "had",
+  "that", "this", "just", "very", "really", "bit", "s", "t", "not", "no", "yes", "okay", "ok", "well", "oh", "say",
+  "said", "tell", "let", "keep", "can", "could", "would", "will", "about", "like", "as", "by", "from", "up", "out",
+]);
+
+/** Number words → digits ("one" left out: too common in plain notes). */
+const NUMBER_WORDS: Readonly<Record<string, string>> = {
+  two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10",
+  eleven: "11", twelve: "12", thirteen: "13", fourteen: "14", fifteen: "15", sixteen: "16", seventeen: "17",
+  eighteen: "18", nineteen: "19", twenty: "20", thirty: "30", forty: "40", fifty: "50", sixty: "60", seventy: "70",
+  eighty: "80", ninety: "90", hundred: "100", dozen: "12",
+};
+
+/**
+ * Crude stem: trailing ing / ed / es / s dropped (short words: only s).
+ * @param w Lower-case word.
+ * @returns Stem.
+ */
+function stem(w: string): string {
+  return w.length > 4 ? w.replace(/(ing|ed|es|s)$/u, "") : w.replace(/s$/u, "");
+}
+
+/**
+ * Leak fingerprint of some wording: numbers, normalised 3-word sequences and content-word stem bigrams.
+ * @param id Owner id.
+ * @param texts Wording (lay / vague / truth, or ICE text).
+ * @returns The fingerprint.
+ */
+function leakSource(id: string, texts: readonly string[]): LeakSource {
+  const numbers = new Set<string>();
+  const trigrams = new Set<string>();
+  const bigrams = new Set<string>();
+  for (const text of texts) {
+    const words = normaliseText(text).split(" ").filter(Boolean);
+    for (const w of words) {
+      if (/^\d+$/u.test(w)) numbers.add(String(Number(w)));
+      else if (NUMBER_WORDS[w]) numbers.add(NUMBER_WORDS[w]);
+    }
+    for (let i = 0; i + 2 < words.length; i += 1) trigrams.add(`${words[i]} ${words[i + 1]} ${words[i + 2]}`);
+    const content = words.filter((w) => !FUNCTION_WORDS.has(w) && !/^\d+$/u.test(w) && !NUMBER_WORDS[w]).map(stem);
+    for (let i = 0; i + 1 < content.length; i += 1) bigrams.add(`${content[i]} ${content[i + 1]}`);
+  }
+  return { id, numbers, trigrams, bigrams };
+}
+
+/**
+ * Content words (≥ 4 letters, not in a short stop list), crudely stemmed (trailing s / ing / ed dropped).
+ * @param text Any text.
+ * @returns Set of word stems.
+ */
+function contentWords(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const w of normaliseText(text).split(" ")) {
+    if (w.length < 4 || ICE_STOP.has(w)) continue;
+    out.add(w.replace(/(ing|ed|s)$/u, ""));
+  }
+  return out;
+}
+
+/**
+ * Number of shared items.
+ * @param a Set A.
+ * @param b Set B.
+ * @returns |A ∩ B|.
+ */
+function overlap(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
+  let n = 0;
+  for (const x of a) if (b.has(x)) n += 1;
+  return n;
+}
