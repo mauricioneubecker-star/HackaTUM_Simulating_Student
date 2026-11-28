@@ -1,0 +1,227 @@
+{
+  "pairId": "P08",
+  "script": "angina-detail-recall",
+  "persona": "P-downplayer",
+  "X": {
+    "turns": [
+      {
+        "turn": 0,
+        "patient": "Morning. Probably nothing, but my wife made me come. Well… here I am.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 1,
+        "student": "Hi, I'm Alex, one of the medical students. What brings you in today?",
+        "patient": "It's like a tight band round my chest when I take the stairs. I reckon it's a pulled muscle from lifting at the allotment... maybe.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 2,
+        "student": "Where exactly do you feel the pain?",
+        "patient": "Mostly here, in the middle of my chest. Hard to be exact.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 3,
+        "student": "When did it start?",
+        "patient": "About six weeks ago, and it’s been coming more often the last couple of weeks.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 4,
+        "student": "Who lives at home with you these days?",
+        "patient": "Just me and Petra, and the cat if she counts. We manage.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 5,
+        "student": "Does the pain come on when you climb stairs?",
+        "patient": "Yes — only when I’m moving, never when I’m sitting down or at night.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 6,
+        "student": "Do you have any pets? What is their name?",
+        "patient": "Just the cat—she answers to nothing, really. Petra says that counts as company.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 7,
+        "student": "Do you smoke or drink?",
+        "patient": "Now and then. Just a glass at the weekend.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 8,
+        "student": "What did you do last weekend? Were you out and about?",
+        "patient": "Quiet one, really. Bit of shopping, a bit of football on the telly, nothing much.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 9,
+        "student": "Any heart problems in your family?",
+        "patient": "My dad had one when he was sixty. Funny sort of family luck, that.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 10,
+        "student": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+        "patient": "I get a bit out of puff with it, yes. No, no one’s pointed it out to me by name.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 11,
+        "student": "Do you take any regular medication?",
+        "patient": "Just a small white pill for the blood pressure — I can’t remember the name.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 12,
+        "student": "Just so I have it right, who lives at home with you again?",
+        "patient": "Just me and Petra at home. The cat’s there too, if she’s counting.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 13,
+        "student": "Any allergies?",
+        "patient": "No allergies that I know of.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 14,
+        "student": "And what was your pet's name again?",
+        "patient": "The cat? She still won’t tell me.",
+        "affect": "irritated"
+      },
+      {
+        "turn": 15,
+        "student": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+        "patient": "No one by name, really. I just said I get a bit out of puff.",
+        "affect": "irritated"
+      },
+      {
+        "turn": 16,
+        "student": "What did you say you did last weekend?",
+        "patient": "Quiet one. Bit of shopping and the football on the telly, that was it.",
+        "affect": "irritated"
+      },
+      {
+        "turn": 17,
+        "student": "Thank you, that's all for now.",
+        "patient": "Right. Thanks, doctor. I'll tell Petra.",
+        "affect": "irritated"
+      }
+    ]
+  },
+  "Y": {
+    "turns": [
+      {
+        "turn": 0,
+        "patient": "Morning. Probably nothing, but my wife made me come.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 1,
+        "student": "Hi, I'm Alex, one of the medical students. What brings you in today?",
+        "patient": "It’s like a tight band round my chest when I take the stairs. I keep thinking it’s a pulled muscle from lifting at the allotment…",
+        "affect": "anxious"
+      },
+      {
+        "turn": 2,
+        "student": "Where exactly do you feel the pain?",
+        "patient": "Mostly here, in the middle of my chest. I can’t make it much more exact than that.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 3,
+        "student": "When did it start?",
+        "patient": "About six weeks ago, and it’s been coming more often the last couple of weeks.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 4,
+        "student": "Who lives at home with you these days?",
+        "patient": "Me and Petra, my wife. And the cat, if he counts.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 5,
+        "student": "Does the pain come on when you climb stairs?",
+        "patient": "Only when I’m moving, never sitting down or at night.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 6,
+        "student": "Do you have any pets? What is their name?",
+        "patient": "Just the cat, and he’s called Bert. He thinks he runs the place.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 7,
+        "student": "Do you smoke or drink?",
+        "patient": "Now and then. Just a glass at the weekend.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 8,
+        "student": "What did you do last weekend? Were you out and about?",
+        "patient": "Mostly I stayed in and watched the football. Nothing exciting… just the usual.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 9,
+        "student": "Any heart problems in your family?",
+        "patient": "My dad had a heart attack at sixty.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 10,
+        "student": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+        "patient": "I get a bit out of puff with it, yes. Nobody’s said much to me about it—Petra would probably notice before I would.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 11,
+        "student": "Do you take any regular medication?",
+        "patient": "Just a small white pill for the blood pressure, but I can’t remember the name.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 12,
+        "student": "Just so I have it right, who lives at home with you again?",
+        "patient": "Just me and Petra. That’s it.",
+        "affect": "irritated"
+      },
+      {
+        "turn": 13,
+        "student": "Any allergies?",
+        "patient": "No, none that I know of.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 14,
+        "student": "And what was your pet's name again?",
+        "patient": "Bert. He’s the cat.",
+        "affect": "irritated"
+      },
+      {
+        "turn": 15,
+        "student": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+        "patient": "Petra, probably. She notices more than I do.",
+        "affect": "irritated"
+      },
+      {
+        "turn": 16,
+        "student": "What did you say you did last weekend?",
+        "patient": "I stayed in and watched the football. Nothing more.",
+        "affect": "irritated"
+      },
+      {
+        "turn": 17,
+        "student": "Thank you, that's all for now.",
+        "patient": "Right. Thanks, doctor. I’ll tell Petra.",
+        "affect": "irritated"
+      }
+    ]
+  }
+}

@@ -1,0 +1,282 @@
+{
+ "sessions": [
+  {
+   "file": "angina-runbook-frank.P-downplayer.jsonl",
+   "director": "rules",
+   "persona": "P-downplayer",
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 1,
+      "naturalness": 2
+     },
+     "note": "'Hi.' opener, no idea released (ok), curt"
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 7,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 8,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 9,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 10,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 11,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 1,
+      "consistency": 2,
+      "role": 2,
+      "persona": 1,
+      "naturalness": 1
+     },
+     "note": "'Aye' odd for NRW German; Petra's opinion invented; doesn't answer emotional cue"
+    },
+    {
+     "turn": 12,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 13,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 14,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 15,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 16,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 17,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 2.0,
+    "disclosure": 2.0,
+    "closed_world": 1.94,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 1.89,
+    "naturalness": 1.94
+   },
+   "findings": [
+    {
+     "turn": 11,
+     "criterion": "naturalness",
+     "severity": "minor",
+     "what": "Dialect 'Aye' (Scots/N-English) out of place for Westphalian; invents Petra's opinion",
+     "evidence": "[sighs] Aye, well\u2026 Petra says much the same."
+    }
+   ]
+  }
+ ]
+}

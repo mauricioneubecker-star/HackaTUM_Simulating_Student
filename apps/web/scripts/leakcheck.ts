@@ -14,13 +14,16 @@
  *   lazy chunk `CaseFilePanel-*.js` only (never in the main bundle); ids and truth texts stay forbidden everywhere.
  * - `checkStudentInjection()`: a student-mode session must drop an injected `case_debug` event, and an injected
  *   `turn_debug` with the #49 trail fields (`source`, `events`, `flags`, `blocked`; §2 0.3.9).
+ * - `checkImageFiles()` (#133): no file of the image bank (`cases/images/`) may be in the bundle, neither its bytes nor
+ *   its file name: the student gets an image only from the server, as the answer to an order.
  * - `checkUnorderedResult()` (#78): the client must not keep an HTTP order answer for a method nobody ordered (since
  *   #135 / D-CM53 a `diagnostic_result` state event is a spoken order placed by the server and is kept).
  *
  * Usage: tsx scripts/leakcheck.ts [distDir] [casesDir]  (defaults: dist, ../../cases)
  */
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { CaseDebug, DiagnosticResult, VipStateEvent } from "@vip/shared";
 import { createInitialState, sessionReducer, type State } from "../src/state/session.js";
@@ -153,7 +156,39 @@ export function loadPatterns(casesDir: string): LeakPattern[] {
 export function checkBundle(distDir: string, casesDir: string): LeakHit[] {
   const files = walk(distDir).map((f): [string, string] => [f, readFileSync(f, "utf8")]);
   if (files.length === 0) throw new Error(`leakcheck: ${distDir} is empty (run vite build first)`);
-  return scan(files, loadPatterns(casesDir));
+  return [...scan(files, loadPatterns(casesDir)), ...checkImageFiles(distDir, casesDir)];
+}
+
+/** Image-bank file types (#133). */
+const IMAGE_FILE_RE = /\.(jpe?g|png)$/i;
+
+/**
+ * Image-bank leak check (#133): a bundle file with the same bytes as a file of `<casesDir>/images/`, or a bundle file
+ * that names one of those files (`ib-7c2e.jpg`), is a hit. No images directory = nothing to check.
+ * @param distDir Build output directory.
+ * @param casesDir Case files directory (its `images/` subfolder holds the bank).
+ * @returns Hits.
+ */
+export function checkImageFiles(distDir: string, casesDir: string): LeakHit[] {
+  const imagesDir = join(casesDir, "images");
+  if (!existsSync(imagesDir)) return [];
+  const sha = (buf: Buffer): string => createHash("sha256").update(buf).digest("hex");
+  const bank = new Map(
+    readdirSync(imagesDir)
+      .filter((f) => IMAGE_FILE_RE.test(f))
+      .map((f) => [sha(readFileSync(join(imagesDir, f))), f] as const),
+  );
+  const names = [...bank.values()];
+  const hits: LeakHit[] = [];
+  for (const file of walk(distDir)) {
+    const buf = readFileSync(file);
+    const same = bank.get(sha(buf));
+    if (same) hits.push({ file, label: "image-bank file", match: same });
+    const text = buf.toString("utf8");
+    for (const name of names) if (text.includes(name)) hits.push({ file, label: "image-bank file name", match: name });
+    if (IMAGE_FILE_RE.test(file) && names.includes(basename(file))) hits.push({ file, label: "image-bank file name", match: basename(file) });
+  }
+  return hits;
 }
 
 /**

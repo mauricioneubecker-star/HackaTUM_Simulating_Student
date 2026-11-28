@@ -6,7 +6,7 @@
  */
 import { useMemo, useState } from "react";
 import type { Room } from "livekit-client";
-import type { DiagnosticMethod } from "@vip/shared";
+import type { DiagnosticMethod, ImagingRegion } from "@vip/shared";
 import type { AvatarVideo } from "../voice/transport.js";
 import { canSend, isDebugAllowed, isPatientSpeaking, revealedSoFar, type State } from "../state/session.js";
 import { BodyView, markersFromPoints } from "./BodyView.js";
@@ -34,8 +34,8 @@ export interface EncounterProps {
   state: State;
   /** Send the student's message; false if it was not accepted. */
   onSend(text: string): boolean;
-  /** Order a diagnostic (OD-10); false if it was not sent. */
-  onOrder(method: DiagnosticMethod): boolean;
+  /** Order a diagnostic (OD-10); `region` for X-ray / MRI (#133); false if it was not sent. */
+  onOrder(method: DiagnosticMethod, region?: ImagingRegion): boolean;
   onEnd(): void;
   /** Tutor view switch in the header (#129); without it (or without server debug) no switch is shown. */
   onDebugChange?: (on: boolean) => void;

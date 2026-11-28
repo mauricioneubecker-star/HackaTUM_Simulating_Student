@@ -5,6 +5,8 @@
 import type { MvpCaseFile } from "@vip/shared";
 import type { BrainUsage } from "./brainUsage.js";
 import type { ObjectiveCoverage } from "../debrief/objectives.js";
+import type { LieCollapse } from "./lieCollapse.js";
+import type { InventedFinding } from "./invented.js";
 
 /** Deterministic checks of T-CM7 v1. */
 export const CHECK_KINDS = ["leak", "jargon", "out_of_role", "too_long", "stage_regression", "ref_unknown"] as const;
@@ -85,6 +87,12 @@ export interface SessionReport {
   brain?: BrainUsage;
   /** Since #140: learning-objective status counts and coverage; only when the case has structured objectives. */
   objectives?: ObjectiveCoverage;
+  /** Since #176: lie collapse per untruth fact of the case (only with the case file). */
+  lies?: LieCollapse[];
+  /** Since #176: suspected invented medical details (only with the case file). */
+  invented?: InventedFinding[];
+  /** Since #176: git revision of the case file the two metrics used (`current` = the working tree's). */
+  metricsCaseAt?: string;
 }
 
 /** Per-persona summary over many session reports (counts are sums). */

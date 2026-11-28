@@ -60,9 +60,11 @@ describe("helpers", () => {
   });
 
   it("parseArgs: dry run by default, max-usd capped at the D-CM17 limit", () => {
-    expect(parseArgs([])).toEqual({ live: false, models: ["replay"], maxUsd: 1, record: false, gapMs: 0 });
-    expect(parseArgs(["--live", "--models", "a,b", "--max-usd", "0.5", "--record"])).toEqual({ live: true, models: ["a", "b"], maxUsd: 0.5, record: true, gapMs: 0 });
+    expect(parseArgs([])).toEqual({ live: false, models: ["replay"], maxUsd: 1, record: false, gapMs: 0, reasonings: [undefined] });
+    expect(parseArgs(["--live", "--models", "a,b", "--max-usd", "0.5", "--record"])).toEqual({ live: true, models: ["a", "b"], maxUsd: 0.5, record: true, gapMs: 0, reasonings: [undefined] });
     expect(parseArgs(["--gap-ms", "6000"]).gapMs).toBe(6000);
+    expect(parseArgs(["--reasoning", "none,low"]).reasonings).toEqual(["none", "low"]); // #105 arm B
+    expect(() => parseArgs(["--reasoning", "minimal"])).toThrow(/reasoning/);
     expect(() => parseArgs(["--gap-ms", "-1"])).toThrow(/gap-ms/);
     expect(() => parseArgs(["--max-usd", "5"])).toThrow(/max-usd/);
   });

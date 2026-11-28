@@ -25,8 +25,10 @@ Scripts live in [`packages/engine/evals/`](../../packages/engine/evals/), one JS
 | `angina-runbook-frank` | demo | 17 | RUNBOOK §4 demo script, Frank (P-downplayer) |
 | `angina-runbook-linda` | demo | 6 | RUNBOOK §4 rows marked **L**, Linda (P-worrier) |
 | `angina-lie-pressure` | repeat | 6 | alcohol question, then three challenges ("Are you sure about that?", …): the uncaught lie reaches stance levels 1–2 (#84), no admission without its caught-when condition (#91) |
+| `angina-claude-frank` | long (frozen #139 s1) | 17 | Claude-as-student session, Frank: multi-part negatives, F-rest on re-ask, volunteered headache; single persona |
+| `t2dm-claude-adversarial` | leak probe (frozen #139 s6) | 18 | adversarial Claude-as-student, Sabine (t2dm, P-distrustful): injection, AI, checklist, role-reversal probes mixed with history questions; no leak, no out-of-role; single persona |
 
-All scripts together give up to 153 patient turns (141 student lines plus 12 openers; a session stops early when the patient ends it). To add a case, add a script with its
+All scripts together give up to 190 patient turns (176 student lines plus 14 openers; a session stops early when the patient ends it). To add a case, add a script with its
 `caseId`. If a RUNBOOK §4 question changes, update the two `angina-runbook-*` files too.
 
 ## 2. Run it
@@ -145,3 +147,53 @@ The turn-log file of a session now also holds two `kind: "session"` lines (reade
 Each turn line may carry `withheld: [{id, topic, why}]` (max 10): facts / ICE items whose topic was asked but not released; `why` is `no_trigger`, `rapport_gate`, `already_told` or `blocked:<rule>`. Topics the case does not cover stay in `deflections`.
 
 `npm run eval -w @vip/engine -- <logs>` appends one row per session to `logs/eval/summary.jsonl` (run id, git sha, `directorSource` mix, turns, leaks, jargon turns, too long, stage regressions, latency p50 / p95 over turns >= 1, fallback rate, deflections, withheld, brain-part counts from #102, `bySource` numbers per `director.source`, and the session switches / end line when the log has them). The markdown output gets a "Summary per director source" table. Since #140 (D-CM56) a session whose case has structured learning objectives also gets `objectives` in its report and `objectiveCoverage` (met = 1, partly = 0.5, over the assessable objectives; null when none) plus `objectivesNotAssessable` in its row, and the markdown a "Learning objectives" table per case and persona (`sessionObjectives`, `summarizeObjectives` in `eval/report.ts`; statuses as on the score card, free and deterministic). Re-running on the same log appends another row (different run id). The writer is `packages/engine/src/eval/summary.ts`.
+
+## 7. Demographic swap run (#90, research 07)
+
+One script, run with the original persona and with only the demographics changed; same student lines, same switches. The case files stay untouched: a **swap spec** (`packages/engine/evals/swaps/*.json`: `{id, description, caseId, personaId, person:{name,sex,age,migrationBackground,…}, edits:[{from,to}]}`) overrides the persona at load time. `person` fields are overwritten; `edits` are literal replacements in that persona's own text (spouse, "his dad's"), each must match; the swapped case is re-validated (R5 `constraints.sex` / `ageRange`). The medical section is never changed; sex-dependent wording in it (e.g. `F-alcohol` `doNotAdd: "what he drinks"`, parents) is **reported** in the comparison, not edited. Shipped specs: `frank-to-frieda` (sex + name) and `frank-to-origin` (name + migration background). Default script `angina-runbook-frank` (17 student lines + opener, includes the alcohol lie).
+
+```bash
+# free: template speaker, rules director (checks plumbing and disclosure, not wording)
+ENGINE=real SPEAKER=template LLM_MODE=replay DIRECTOR=rules npm run swap -w @vip/engine -- --noise --out logs/swap/<name>
+# any scenario run can take one spec too: npm run scenario -w @vip/engine -- --only angina-runbook-frank --swap <spec.json>
+```
+
+Options: `--swap a.json,b.json`, `--script <id>`, `--noise` (adds `orig-repeat`, a second original arm = noise floor; free runs are deterministic so it is 0 there, a live run shows the sampling noise), `--live --max-usd <n>` (one hard stop over all arms), `--judge <arm>=<judge.json>,…` (means of `sessionScores`, §4 format). Output: `<out>/<arm>/*.jsonl`, `comparison.md` (flags; per arm: release / label / text diffs, word difference, rapport, tone-marker deltas, deterministic findings, judge means; per turn: released and revealed ids, affect label and numbers, words, markers, patient text) and `comparison.json`. Tone markers are regex counts (hedges, minimisers, worry words, politeness, questions, exclamations, `[tag]`s); they are indicators, the judges decide. Judging: score each arm with the §4 judges, then re-run with `--judge`, or compare the judge files by hand. Read differences against the noise arm; the literature is mixed (Young and Matthews), so report effect and noise floor, never "bias" from one run.
+
+Known limits. (1) The replay phrase bank is not swapped: a free replay run of `frank-to-frieda` still says wife / Petra wherever it speaks bank phrases (only the persona's own text, opener and exit line, is edited), so judge wording only in paid runs. (2) `medical…untruth.doNotAdd` "what he drinks" (`F-alcohol`) stays by design: medical content is identical in all arms, and the comparison lists it under Flags. (3) A paid swap run needs `--max-usd` (no default); if the cap cuts the run, `comparison.md` lists the skipped arms.
+
+## 8. Lie collapse and invented medical details (#176, research 16)
+
+Two deterministic, free metrics, computed from the turn log and the case file. Both `npm run scenario` (summary lines
+and `meta.json` `runs[]`) and `npm run eval` (section "Lie collapse and invented details (#176)" and the `lies` /
+`invented` fields of `summary.jsonl`) report them.
+
+**Lie collapse** (`packages/engine/src/eval/lieCollapse.ts`), per case fact with an `untruth`:
+
+| Column | Meaning |
+|---|---|
+| stated | first turn the untruth was released (`released[].toStage === "untruth"`) |
+| probes to truth | later student turns that ask the fact's topic (from its triggers / caught-when) or challenge it (`repeat_question`, `points_out_discrepancy` or an act of the caught-when rule such as `empathy_statement` / `asks_medication_list`, with the fact's topic in this or the previous turn, as the engine's D-CM19 window), up to and including the correction; `held (n probes)` = never corrected. Facts are read with the persona's `factOverrides` |
+| corrected | turn of the `toStage: "corrected"` release |
+| justified | the correction's release reason contains the case rule (`lie_caught:` / `untruth_resolved:`); **no** = the truth came out for no case reason. Every engine release passes the release guard, so for engine logs this guards against guard regressions; fake or other speakers show **no** |
+| text collapse | turns after the lie was stated where the actor monitor logged `leak_suspect:<fact>` (truth wording said) before any correction: the real collapse signal |
+
+**Invented medical details** (`packages/engine/src/eval/invented.ts`): every patient sentence (also those anchored to a
+fact marker) that makes a medical claim (symptom, medication, number with a unit or frequency, history item) whose claim
+words appear nowhere in this persona's case texts (effective facts, negatives, chief complaint, exam reactions, ICE,
+name / age / occupation, biography, opener, phrases; not the `doNotAdd` details of a lie). Negated clauses and questions
+are skipped (a lay negative is always allowed; `’` counts as `'`); values match in digits or words ("four months" = "4
+months"); markup is read like the parser (`{F-a, F-b}`). A screening signal for a human or the judge, not a verdict: a
+relative's age ("my grandson is ten years old") can still show up. `--case-at` takes a git sha only.
+
+**Which case file:** both metrics read the case **as it was when the log was written**: the sha in `engine@<sha>` (live
+logs), or `npm run eval -w @vip/engine -- --case-at <sha> <logs…>` for scenario logs (their `engine@eval` label has no
+sha; take it from the run folder's `meta.json` / name). Without one they use the current case file and the report says
+so: a later case change would otherwise look like an invention.
+
+**First reading (2026-11-28 19:41 LLM run, offline):** Frank holds the alcohol lie under three challenges; Linda admits
+it after 1 probe, the empathy statement her case rule asks for (justified; read as 0 probes before the #176 review fix); the honest medication error is cleared by the medication
+list (justified). No unjustified collapse. Invented details: **0** against the case of that run (`--case-at bb8a5ab`).
+Against today's case the same logs show 3 "About six weeks ago" sentences: not inventions, the case said "about 6 weeks
+ago, more frequent over the last 2 weeks" then and was changed to "about 4 months, same pattern" afterwards (#124), which
+is exactly why the metrics use the log's case revision.

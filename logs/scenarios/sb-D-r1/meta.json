@@ -1,0 +1,94 @@
+{
+  "issue": "#70",
+  "startedAt": "2026-11-28T20:46:44.340Z",
+  "label": "sb-D-r1",
+  "gitSha": "003f472",
+  "live": true,
+  "switches": {
+    "SPEAKER": "llm",
+    "SPEAKER_MODEL": "gpt-5.4-mini",
+    "LLM_MODE": "live",
+    "DIRECTOR": "llm",
+    "BRAIN_MODEL": "gpt-5.4-mini",
+    "BRAIN_TIMEOUT_MS": 2500,
+    "SLOW_BRAIN": "off",
+    "SPEAKER_ANTI_REPEAT": "on"
+  },
+  "scripts": [
+    "angina-long-session",
+    "angina-detail-recall"
+  ],
+  "runs": [
+    {
+      "scriptId": "angina-long-session",
+      "personaId": "P-downplayer",
+      "scriptTurns": 34,
+      "turns": 35,
+      "file": "angina-long-session.P-downplayer.jsonl",
+      "events": {
+        "brain_early": 34,
+        "release_blocked": 10,
+        "leak_suspect": 1,
+        "stage_coerced": 1,
+        "social_history_topic": 1
+      },
+      "stoppedByLimit": false
+    },
+    {
+      "scriptId": "angina-long-session",
+      "personaId": "P-worrier",
+      "scriptTurns": 34,
+      "turns": 35,
+      "file": "angina-long-session.P-worrier.jsonl",
+      "events": {
+        "social_history_topic": 3,
+        "brain_early": 33,
+        "release_blocked": 4,
+        "leak_suspect": 1,
+        "rule_floor": 1
+      },
+      "stoppedByLimit": false
+    },
+    {
+      "scriptId": "angina-detail-recall",
+      "personaId": "P-downplayer",
+      "scriptTurns": 17,
+      "turns": 18,
+      "file": "angina-detail-recall.P-downplayer.jsonl",
+      "events": {
+        "brain_early": 17,
+        "release_blocked": 1,
+        "rule_floor": 2,
+        "deflection_redundant": 3
+      },
+      "stoppedByLimit": false
+    },
+    {
+      "scriptId": "angina-detail-recall",
+      "personaId": "P-worrier",
+      "scriptTurns": 17,
+      "turns": 18,
+      "file": "angina-detail-recall.P-worrier.jsonl",
+      "events": {
+        "social_history_topic": 1,
+        "brain_early": 17,
+        "release_blocked": 1,
+        "deflection_redundant": 2,
+        "rule_floor": 2
+      },
+      "stoppedByLimit": false
+    }
+  ],
+  "totalTurns": 106,
+  "usage": {
+    "gpt-5.4-mini": {
+      "inputTokens": 566346,
+      "cachedTokens": 304640,
+      "outputTokens": 11634,
+      "calls": 208
+    }
+  },
+  "estCostUsd": 0.271481,
+  "maxUsd": 0.6,
+  "stoppedByLimit": false
+}

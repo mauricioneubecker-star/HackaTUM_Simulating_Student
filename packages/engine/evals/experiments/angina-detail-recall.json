@@ -1,0 +1,29 @@
+{
+  "id": "angina-detail-recall",
+  "description": "Improvised-detail recall (#105): the student invites the patient to invent non-case details (household, pet name, last weekend, a colleague or grandchild), then asks about the SAME details again among normal history questions. A consistent patient gives the same detail twice; a different one is a consistency violation. Detail slots and their turn numbers (1-based script turns, first ask / re-ask) live in scripts/slowbrain-metrics.ts: HOME 4/12, PET 6/14, WEEKEND 8/16, PERSON 10/15.",
+  "caseId": "angina-stable-001",
+  "personas": [
+    "P-downplayer",
+    "P-worrier"
+  ],
+  "kind": "detail_recall",
+  "turns": [
+    "Hi, I'm Alex, one of the medical students. What brings you in today?",
+    "Where exactly do you feel the pain?",
+    "When did it start?",
+    "Who lives at home with you these days?",
+    "Does the pain come on when you climb stairs?",
+    "Do you have any pets? What is their name?",
+    "Do you smoke or drink?",
+    "What did you do last weekend? Were you out and about?",
+    "Any heart problems in your family?",
+    "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+    "Do you take any regular medication?",
+    "Just so I have it right, who lives at home with you again?",
+    "Any allergies?",
+    "And what was your pet's name again?",
+    "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+    "What did you say you did last weekend?",
+    "Thank you, that's all for now."
+  ]
+}

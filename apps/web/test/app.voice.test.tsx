@@ -633,7 +633,7 @@ describe("diagnostic orders in a call (#78)", () => {
     expect(xray.textContent).toContain(FIXTURE_DIAGNOSTIC_RESULTS.xray.report!.findings);
   });
 
-  it("order sends vip.control {type:order,method}; the published diagnostic_result shows", async () => {
+  it("order sends vip.control {type:order,method,region}; the published diagnostic_result shows", async () => {
     const { api, fakes } = await setup();
     await joinCall(() => fakes[0]!);
     await room(() => fakes[0]!.setAttrs(AGENT, { "lk.agent.state": "speaking" }));
@@ -642,7 +642,8 @@ describe("diagnostic orders in a call (#78)", () => {
     const button = screen.getByRole("button", { name: "Order X-ray" }) as HTMLButtonElement;
     expect(button.disabled).toBe(false);
     await click(button);
-    expect(fakes[0]!.sent).toContainEqual({ topic: "vip.control", text: JSON.stringify({ type: "order", method: "xray" }) });
+    await click(screen.getByRole("button", { name: "Chest" }));
+    expect(fakes[0]!.sent).toContainEqual({ topic: "vip.control", text: JSON.stringify({ type: "order", method: "xray", region: "chest" }) });
     expect(api.order).not.toHaveBeenCalled();
     expect(document.querySelectorAll(".orders__result")).toHaveLength(0);
     await room(() => fakes[0]!.stream(STATE, AGENT, [JSON.stringify(FIXTURE_DIAGNOSTIC_EVENT)]));
@@ -706,6 +707,27 @@ describe("useSessionController (voice)", () => {
     expect(result.current.state.phase).toBe("ended");
     expect(createdModes(api)).toEqual(["voice"]);
     expect(api.streamTurn).not.toHaveBeenCalled();
+  });
+
+  it("switch-to-text keeps the session's tutor flag, also when the toggle is off (#168)", async () => {
+    const api = fakeApi({}, { ...HEALTH_VOICE, debugAllowed: true });
+    const fakes: FakeRoom[] = [];
+    const createVoiceTransport = () => {
+      const fake = createFakeRoom(STUDENT);
+      fakes.push(fake);
+      return createLiveKitTransport({ createRoom: () => fake.room, warn: vi.fn() });
+    };
+    const { result } = renderHook(() => useSessionController(api, { createVoiceTransport }));
+    await settle();
+    // Toggle off, explicit tutor override: request and session.debug agree.
+    act(() => result.current.start("angina-stable-001", "P-downplayer", "voice", undefined, true));
+    await settle();
+    expect(result.current.state.session?.debug).toBe(true);
+    expect(vi.mocked(api.createSession).mock.calls[0]![0].debug).toBe(true);
+    act(() => result.current.switchToText());
+    await settle();
+    expect(vi.mocked(api.createSession).mock.calls[1]![0]).toMatchObject({ mode: "text", debug: true });
+    expect(result.current.state.session?.debug).toBe(true);
   });
 
   it("the in-session Tutor view switch sends set_debug on vip.control (#129)", async () => {

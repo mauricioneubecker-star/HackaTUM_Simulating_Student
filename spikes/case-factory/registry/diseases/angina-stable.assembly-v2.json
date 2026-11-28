@@ -1,0 +1,34 @@
+{
+  "schema": "case-factory-assembly-v2/0.1",
+  "disease": "disease:angina-stable",
+  "note": "assembly@2 overlay (#150). Hand-written, no LLM, medical content review unreviewed. Not used by assembly@1, so the committed cache and lock hashes stay valid.",
+  "smoking": {
+    "packsPerDay": 1,
+    "maxYears": 50,
+    "startAge": { "min": 16, "max": 18 },
+    "quit": { "fromAge": 60, "minYearsAgo": 2, "maxYearsAgo": 10 }
+  },
+  "extraFacts": [
+    {
+      "id": "F-smoking", "category": "social.smoking", "relevance": "risk_factor",
+      "truth": "20 cigarettes/day for {smoking.years} years ({smoking.packYears} pack-years){smoking.quitTruth}", "lay": "Twenty a day, for {smoking.years} years{smoking.quitLay}.", "vague": "{smoking.vague}",
+      "reveal": "vague_then_full", "triggers": ["specific_question:smoking", "follow_up:smoking"],
+      "keywords": ["smoke", "cigarette", "tobacco", "smoker", "smoking", "cigarettes"],
+      "lieAllowed": true, "lieTopic": "smoking"
+    },
+    {
+      "id": "F-med-bp", "category": "medication", "relevance": "background",
+      "truth": "ramipril 5 mg once daily for hypertension, taken irregularly",
+      "lay": "A tablet for the blood pressure, in the morning. I forget it quite often, to be honest.",
+      "reveal": "specific_question", "triggers": ["specific_question:medication", "asks_medication_list"],
+      "keywords": ["medication", "tablets", "pills", "medicine", "tablet"]
+    }
+  ],
+  "pertinentNegatives": [
+    { "redFlag": "RF-gi-alarm", "text": "no difficulty swallowing, no unexplained weight loss, no bleeding and no signs of anaemia" }
+  ],
+  "constraintOverrides": [
+    { "id": "C-female-below-threshold", "strength": "weight", "weight": 0.5 },
+    { "id": "C-male-below-threshold", "strength": "weight", "weight": 0.5 }
+  ]
+}

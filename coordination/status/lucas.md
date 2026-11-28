@@ -1,13 +1,19 @@
 # Status — lucas
 
 - **Initials:** LM
-- **Last updated:** 2026-11-28 22:41
-- **MESSAGES read up to:** 2026-11-28 21:50
+- **Last updated:** 2026-11-29 00:02
+- **MESSAGES read up to:** 2026-11-29 00:01
 
 Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress live in the GitHub issue, not here.
 
+## Now working on
+- **#133 web part merged to main (2026-11-29 00:02, branch t-lm7-web-images):** X-ray / MRI results show the image-bank image with its credit line, and X-ray / MRI ask for the region (text + voice). CC BY-SA images (3 of 6) show a placeholder until the credits page exists (CONTRACTS §2). Two review rounds (a cold review, then a 3-lens workflow with verification); all findings fixed.
+- **Next (LM's human decided, 2026-11-29):** #187 T-LM11, port the image credits page + results keyed by method + region from the local WIP branch `t-lm6-web` (7b1fa08, never pushed) onto main. That unlocks the CC BY-SA images. Mind MN's d3b02a7 (#135).
+- #188 T-LM12: keep-alive tests are red on Node 26 (see Blockers); not mine to fix right now.
+- A voice test session was running for Lucas (VIP_MODE=voice, BUDGET line 2026-11-28 23:4x, actuals pending until it stops).
+
 ## Next steps
-- OD-10 diagnostic orders: #77–#79 done. Follow-up (D-LM4 / D-CM53), state 2026-11-28 22:41: **on main:** #132 engine part (regions, indications, order log), #133 / #134 image bank (6 images, route, lookup fallback), #135 orders by speech through the brain + the patient's ask-back. **Not on main yet (uncommitted in worktree `t-lm6-web`, only `apps/web` + the credits route in `apps/server/src/routes.ts`):** region chips, results keyed by method + region, results shown without a client order (needed for spoken orders), image + attribution in the result card, image credits, leak check for images. Waiting for LM's human to see the screenshots, then commit, merge, close #132 / #133 / #134 / #135. Open after that: medical check of images, texts and indication levels (#165 T-LM10, needs a human); optional paid check of the live brain's order detection (~$0.09, needs LM's yes); manual voice check in a LiveKit room.
+- (2026-11-29: the paragraph below is superseded for #133 by "Now working on"; kept.) OD-10 diagnostic orders: #77–#79 done. Follow-up (D-LM4 / D-CM53), state 2026-11-28 22:41: **on main:** #132 engine part (regions, indications, order log), #133 / #134 image bank (6 images, route, lookup fallback), #135 orders by speech through the brain + the patient's ask-back. **Not on main yet (uncommitted in worktree `t-lm6-web`, only `apps/web` + the credits route in `apps/server/src/routes.ts`):** region chips, results keyed by method + region, results shown without a client order (needed for spoken orders), image + attribution in the result card, image credits, leak check for images. Waiting for LM's human to see the screenshots, then commit, merge, close #132 / #133 / #134 / #135. Open after that: medical check of images, texts and indication levels (#165 T-LM10, needs a human); optional paid check of the live brain's order detection (~$0.09, needs LM's yes); manual voice check in a LiveKit room.
 
 1. #4 T-CM5 (closed by CM for LM, MESSAGES 17:51; kept for reference): on main: server S1.1 / S1.2 / S1.5 / S1.9, web S1.3 / S1.4 (M1), V0 (brand "LSD"), S1.6 face, S1.7a transport, S1.7b voice wiring (voice is the default when the server reports voice). **Left:** S1.8 moved to CM's implementer session (MESSAGES 16:50; #67 too, 16:51), no longer LM's (was: End handshake over `vip.control`, typed input on `lk.chat`, dev replay source, tutor latency bars; plan = the "voice-first" plan comment on #4, §1 S1.8 / §4 "End flows"), then the live voice check (paid: LM's yes per run + BUDGET.md line) → M3.
 2. #15 T-CM11 (closed by CM for LM, MESSAGES 17:51; kept for reference): S1.1–S1.4 on main (`brain: createBrain` in `defaultDeps()`, used only with `DIRECTOR=llm`). **Left:** S1.5 = MN runs the latency probe (split agreed on #15), LM's session signs off from the numbers. RM may change the one D-CM38 line in `brain/prompt.ts` (released on #15).

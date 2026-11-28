@@ -11,8 +11,8 @@ The three design documents: [requirements](requirements.md) · [architecture](ar
 | Idea | Status |
 |---|---|
 | Director/Speaker split, structured case file | ✅ confirmed |
-| Body map; lookups for labs, ECG (PTB-XL) | ✅ confirmed |
-| Checklist feedback against the guideline path | ✅ confirmed (per item, with quotes) |
+| Body map; lookups for labs, ECG (PTB-XL) | ✅ confirmed *(prototype: pain-point body figure + diagnostic orders panel with labs, ECG report, X-ray / MRI; the clickable exam map and the PTB-XL trace are not built; architecture §0b P4, P22)* |
+| Checklist feedback against the guideline path | ✅ confirmed (per item, with quotes) *(prototype: end-of-session score card with evidence per point, D-MN4, architecture §0b P27; the checklist debrief stays #22)* |
 | Big Five as personality core | ✅ decided (behaviour described in words) |
 | GMA template as case standard | ✅ decided |
 | Lies, honest errors, contradictions as scripted untruths | ✅ in schema; lie is MVP |
@@ -21,11 +21,11 @@ The three design documents: [requirements](requirements.md) · [architecture](ar
 | Disease prediction models (Delphi-2M) | ⬇️ pitch only (weights gated) |
 | Semantic guideline search | ⬇️ optional later module |
 | Live avatar | ⬇️ phase 2 |
-| Fine-tuning, speech-to-speech as main stack, 3D/photoreal avatar now, Consumer Health Vocabulary | ❌ dropped |
-| Behaviour anchors for the actor: 3–4 example phrases per persona + a non-secret inner-monologue line + a 2–3 line persona reminder at the end of every turn's prompt (research 13 R5) | ⏭️ later (improvement vector, recorded 2026-11-28) |
-| Hybrid two-speed Director: fast `HybridAnalyzer` (rules ∥ LLM, 350 ms) + slow-brain `Reflector` (mood, stage direction, lie stance, memory; blind input per research 14 S2-1) | ⏭️ Stage 2 (D-CM15, moved from Stage 1 by D-CM16; T-CM11); Stage 1 = one brain LLM + hard case rules (D-CM16/18) |
-| ElevenLabs TTS adapter (inline tags, streaming, word alignment) behind `TtsAdapter` / `TTS_PROVIDER` | ⏭️ Stage 2 (D-CM13, T-CM9, #13) |
-| Speech-to-speech "Realtime" pipeline A (OpenAI Realtime, gated by the Director) side by side with cascade B | 🔬 experimental Stage-1 track, A/B report decides the demo (D-CM14, T-CM10, #14); earlier "dropped" status for S2S as main stack is superseded by this test (kept) |
+| Fine-tuning, speech-to-speech as main stack, 3D/photoreal avatar now, Consumer Health Vocabulary | ❌ dropped *(still dropped: no fine-tuning (requirements F5); S2S was only tried as experimental pipeline A, never the demo pipeline, see the Realtime row below)* |
+| Behaviour anchors for the actor: 3–4 example phrases per persona + a non-secret inner-monologue line + a 2–3 line persona reminder at the end of every turn's prompt (research 13 R5) | ~~⏭️ later (improvement vector, recorded 2026-11-28)~~ ✅ done (#29 T-CM20, closed 2026-11-28): `examplePhrases` and `innerMonologue` in all 6 personas, persona reminder at the end of the actor prompt (example phrases moved to the system prompt, #64) |
+| Hybrid two-speed Director: fast `HybridAnalyzer` (rules ∥ LLM, 350 ms) + slow-brain `Reflector` (mood, stage direction, lie stance, memory; blind input per research 14 S2-1) | ⏭️ Stage 2 (D-CM15, moved from Stage 1 by D-CM16; T-CM11); Stage 1 = one brain LLM + hard case rules (D-CM16/18) *(still Stage 2 only, not on main: no `Reflector` in the code; slow-brain pilot #105 on a branch, continued in #159 under D-CM61)* |
+| ~~ElevenLabs TTS adapter (inline tags, streaming, word alignment) behind `TtsAdapter` / `TTS_PROVIDER`~~ | ~~⏭️ Stage 2 (D-CM13, T-CM9, #13)~~ ❌ dropped (D-MN3: the ElevenLabs key got 401; adapter branch `t-mn8-elevenlabs` parked, not merged; TTS stays OpenAI `gpt-4o-mini-tts`; the `TtsAdapter` seam stays) |
+| Speech-to-speech "Realtime" pipeline A (OpenAI Realtime, gated by the Director) side by side with cascade B | 🔬 experimental Stage-1 track, A/B report decides the demo (D-CM14, T-CM10, #14); earlier "dropped" status for S2S as main stack is superseded by this test (kept) *(update: pipeline A is built, but the A/B was not run: #14 closed as "built, A/B not run"; cascade B is the demo pipeline, A is not)* |
 | Need-to-know `BrainCaseView` (brain sees only the facts it needs; research 14 C2) | ❌ rejected for Stage 1 (D-CM17: risks fuzzy mapping of vague questions); Stage-2 option (T-CM11) |
 | `RecordingLlmClient`: refresh the phrase bank `cases/phrases/` from live model output (recording mode) | ⏭️ Stage 2, paid, human's yes (D-CM21) |
 | Research 14–16 Stage-2 items (one line each below) | ⏭️ Stage 2 / measure first (D-CM17) |
@@ -35,14 +35,14 @@ The three design documents: [requirements](requirements.md) · [architecture](ar
 One line each; details in the reports. Items already named in the status table above are not repeated.
 
 - **Leak-proofing (research 14, `research/14-leak-proofing-llm-brain.md`):** S2-1 blind `ReflectInput` + enum-only `Reflection`; S2-2 semantic filter as second line on `memory`; S2-3 `not_in_case` deflections drawn like hidden-topic deflections (L10); S2-4 CaMeL-style quarantined analyzer, only if the red-team shows the guards are not enough.
-- **Latency (research 15, `research/15-hot-path-latency.md`):** brain on interim/preflight transcripts with idempotent `llmNode` + LiveKit `preemptiveGeneration`; streaming STT (~0.1 s final) + fast TTS (ElevenLabs Flash, T-CM9) as the only route to the ~1.3 s stretch; late brain result for the next turn; hybrid fast path only if the probe shows brain first-key p50 > 1 s; self-hosted tiny brain model on the H100 only if hosted p50 stays > 0.8 s.
+- **Latency (research 15, `research/15-hot-path-latency.md`):** brain on interim/preflight transcripts with idempotent `llmNode` + LiveKit `preemptiveGeneration`; streaming STT (~0.1 s final) + fast TTS (ElevenLabs Flash, T-CM9; *ElevenLabs dropped by D-MN3, another fast TTS would be needed*) as the only route to the ~1.3 s stretch; late brain result for the next turn; hybrid fast path only if the probe shows brain first-key p50 > 1 s; self-hosted tiny brain model on the H100 only if hosted p50 stays > 0.8 s.
 - **Actor invention / lie persistence (research 16, `research/16-actor-invention-and-lie-persistence.md`):** next-turn repair line after `invention_suspect`; interrupt+truncate on clear `out_of_role` (flag); embedding or local NLI check of heard sentences off the audio path; async small-LLM judge for a teacher dashboard; optional `maintainStance` text and `doNotAdd: string[]` in the case format (CM decides).
-- **Input flagging (research 17, `research/17-input-flagging-guard-frameworks.md`):** keyword now -> normalise + fuzzy -> local embedding-kNN flagger (shared `Embedder` with 14 S2-2 / 16 checks) -> optional logistic head / Prompt Guard 2 signal; hosted guards and Python frameworks not recommended; build the labelled probe + hard-negative set first.
+- **Input flagging (research 17, `research/17-input-flagging-guard-frameworks.md`):** keyword now -> normalise + fuzzy -> local embedding-kNN flagger (shared `Embedder` with 14 S2-2 / 16 checks) -> optional logistic head / Prompt Guard 2 signal; hosted guards and Python frameworks not recommended; build the labelled probe + hard-negative set first. *(Obsolete parts, kept: hosted guard APIs are not used, and D-CM32 puts generic injection models (Prompt Guard 2 signal) out of scope: the flagger guards only story-layer bypass (`meta_probe`, `role_swap`); the embedding path stays.)*
 - **D-CM19 case-format cleanups:** see the improvement vector at the end of this file (exists, not duplicated).
 
-### Improvement vector: behaviour anchors in the actor prompt (later)
+### Improvement vector: behaviour anchors in the actor prompt (~~later~~ done, #29)
 
-- **What:** per persona, 3–4 short `examplePhrases` in the case (Level-2 field, today absent in all 6 personas) and a non-secret `innerMonologue` line ("I'm scared it's my heart, like Dad"), passed to the actor via `SpeakerContext` (additive); plus a 2–3 line persona reminder (style + anchors) at the **end** of each turn's prompt, after the dynamic state, so the cached prefix stays unchanged.
+- **What:** per persona, 3–4 short `examplePhrases` in the case (Level-2 field, today absent in all 6 personas; *now present in all 6, #29*) and a non-secret `innerMonologue` line ("I'm scared it's my heart, like Dad"), passed to the actor via `SpeakerContext` (additive); plus a 2–3 line persona reminder (style + anchors) at the **end** of each turn's prompt, after the dynamic state, so the cached prefix stays unchanged.
 - **What it improves:**
   - **Persona distinctness** — two personas of one case sound audibly different (judging criterion "same disease, different feel"); style descriptions alone are weaker than concrete examples (research 10 rules 2 and 5).
   - **Drift resistance** — instruction/persona drift within ~8 rounds and fidelity decay over long sessions; a persona block at the end of the context is the documented mitigation (research 02).
@@ -125,7 +125,7 @@ Synthea / DDXPlus / guidelines ──► Case Generator ──► CASE FILE (JSO
 **R1 · Emotions in the voice**
 - The Director holds an emotion state: anxiety, pain, irritation, sadness (0–1 each).
 - The Actor emits emotion and paralinguistic tags (sigh, hesitation, shaky voice).
-- Needs a text-to-speech system that can express them. Candidates: ElevenLabs v3 audio tags, Hume EVI, OpenAI realtime voices; locally, Orpheus TTS or Chatterbox. Check current docs and measure latency.
+- Needs a text-to-speech system that can express them. Candidates: ElevenLabs v3 audio tags, Hume EVI, OpenAI realtime voices; locally, Orpheus TTS or Chatterbox. Check current docs and measure latency. *(Obsolete, kept: Hume reportedly shut down (research 06) and is not a track; ElevenLabs dropped (D-MN3); the prototype uses OpenAI `gpt-4o-mini-tts` with per-reply instructions (D-CM3, architecture §0b P2).)*
 
 **R2 · Following the persona**
 - Persona settings go into the Actor prompt, plus the Director's reveal rules.

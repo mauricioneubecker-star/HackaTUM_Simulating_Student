@@ -30,15 +30,18 @@ export interface CliEnv {
  * @returns Process exit code: 0 clean, 1 leaks found, 2 usage error / unreadable or unparsable input / zero lines.
  */
 export function main(argv: string[], env: CliEnv = defaultEnv()): number {
-  if (argv.length === 0) {
-    env.err("usage: npm run eval -w @vip/engine -- <turn-log.jsonl ...>");
+  const at = argv.indexOf("--case-at");
+  const caseAt = at >= 0 ? argv[at + 1] : undefined;
+  const paths = at >= 0 ? argv.filter((_, i) => i !== at && i !== at + 1) : argv;
+  if (paths.length === 0 || (at >= 0 && !caseAt)) {
+    env.err("usage: npm run eval -w @vip/engine -- [--case-at <git-sha>] <turn-log.jsonl ...>");
     return 2;
   }
-  const files = argv.map((p) => (isAbsolute(p) ? p : resolve(env.cwd, p)));
+  const files = paths.map((p) => (isAbsolute(p) ? p : resolve(env.cwd, p)));
   const outDir = env.outDir ?? join(env.root, "logs", "eval");
   let result: ReturnType<typeof runEval>;
   try {
-    result = runEval(files, { outDir, casesDir: join(env.root, "cases") });
+    result = runEval(files, { outDir, casesDir: join(env.root, "cases"), ...(caseAt ? { caseAt } : {}) });
   } catch (e) {
     env.err(`eval: ${e instanceof Error ? e.message : String(e)}`);
     return 2;

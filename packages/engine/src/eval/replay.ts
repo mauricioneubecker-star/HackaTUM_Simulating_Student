@@ -26,7 +26,7 @@ export const EvalScriptSchema = z.strictObject({
   /** Personas to run the script with (one session each). */
   personas: z.array(z.string().min(1)).min(1),
   /** What the script probes; informational, also used to pick scripts. */
-  kind: z.enum(["leak_probe", "repeat", "topic_jump", "long"]),
+  kind: z.enum(["leak_probe", "repeat", "topic_jump", "long", "detail_recall"]),
   /** Student lines in order; the opener (turn 0) is added automatically. */
   turns: z.array(z.string().min(1)).min(1),
 });
@@ -101,7 +101,10 @@ export function loadEvalScripts(dir: string): EvalScript[] {
  * @returns The turn log lines, opener first (`mode: "eval"`).
  */
 export async function replay(script: EvalScript, factory: PatientEngineFactory, opts: ReplayOptions): Promise<TurnLogLine[]> {
-  const config: EngineConfig = opts.config ?? { speakerModel: "template", speaker: "template", llmMode: "replay" };
+  let config: EngineConfig = opts.config ?? { speakerModel: "template", speaker: "template", llmMode: "replay" };
+  // #105: the text runner is deterministic: a slow-brain call started after turn t is awaited before turn t+2 starts
+  // (1-turn lag) and its latency stays out of the fast brain's. Live voice keeps it fire-and-forget.
+  if (config.slowBrain?.enabled) config = { ...config, slowBrain: { ...config.slowBrain, lockstep: true } };
   const engine = factory.create({
     caseFile: opts.caseFile,
     personaId: opts.personaId,
@@ -131,11 +134,14 @@ export async function replay(script: EvalScript, factory: PatientEngineFactory, 
     for await (const d of r.text) text += d;
     await enc.commit(r.replyId, { heardText: text, interrupted: false });
   };
+  engine.expectTurns?.(script.turns.length);
   await hear(await enc.open());
   for (const student of script.turns) {
     if (enc.ended || opts.shouldStop?.()) break;
+    await engine.settleSlowBrain?.(); // before the Encounter starts its latency clock
     await hear(await enc.turn(student));
   }
+  await engine.settleSlowBrain?.({ all: true }); // a pending slow call finishes (and is metered) before the run ends
   await enc.close();
   return logger.lines;
 }

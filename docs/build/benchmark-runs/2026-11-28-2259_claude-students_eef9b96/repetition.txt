@@ -1,0 +1,16 @@
+session                       persona        engine          replies  sameOpen  rep4gram
+0a883cc2-daf3-429c-91ab-aed7  P-impatient    engine@eef9b96  16       0%        6%      
+1c4d4052-c3d6-4f33-ba2f-2c87  P-worrier      engine@eef9b96  20       0%        15%     
+37cb7dd1-3958-4b92-8df4-c3ea  P-chatty       engine@eef9b96  15       0%        27%     
+934c26c6-46ac-44f1-8185-3b9e  P-distrustful  engine@eef9b96  18       0%        39%     
+c88bfc32-cc72-4155-af51-0476  P-withdrawn    engine@eef9b96  14       7%        14%     
+d1bfac10-f774-479c-bf1e-4a9f  P-downplayer   engine@eef9b96  17       0%        6%      
+TOTAL                                                        100      1%        18%     
+
+top repeated 4-grams:
+0a883cc2-daf3-429c-91ab-aed7: "get into that right" x2, "i'd rather not get" x2, "into that right now" x2
+1c4d4052-c3d6-4f33-ba2f-2c87: "can't remember the name" x2, "comes on when i'm" x2, "for the blood pressure" x2
+37cb7dd1-3958-4b92-8df4-c3ea: "a bit of a" x2, "a rash as a" x2, "rash as a child" x2
+934c26c6-46ac-44f1-8185-3b9e: "because i'm worn out" x4, "i came because i'm" x4, "i'm here because i'm" x3
+c88bfc32-cc72-4155-af51-0476: "don't know of any" x2, "i don't know of" x2, "since yesterday i think" x2
+d1bfac10-f774-479c-bf1e-4a9f: "that i know of" x2

@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import type { Room } from "livekit-client";
-import type { CaseSummary, DiagnosticMethod, PersonaId, SessionMode, TextTurnRequest, VipStateEvent, VoicePipeline } from "@vip/shared";
+import type { CaseSummary, DiagnosticMethod, ImagingRegion, PersonaId, SessionMode, TextTurnRequest, VipStateEvent, VoicePipeline } from "@vip/shared";
 import { ApiRequestError, type ApiClient } from "../api/client.js";
 import { createLazyTransport } from "../voice/lazyTransport.js";
 import type { AvatarVideo, VoiceTransport, VoiceTransportEvent, VoiceTransportFactory } from "../voice/transport.js";
@@ -18,6 +18,7 @@ import {
   createInitialState,
   effectiveDebug,
   isDebugAllowed,
+  sessionDebug,
   NOTICE_ORDER_FAILED,
   sessionReducer,
   type Action,
@@ -29,15 +30,17 @@ export interface SessionController {
   /**
    * Start an interview with the chosen case and persona (call from a click handler).
    * `mode` defaults to the picker's mode. `summary` is for a case outside the picker list (Case lab, text only).
+   * `debug` overrides the tutor toggle for this session (`false` = student mode; #168).
    */
-  start(caseId: string, personaId: PersonaId, mode?: SessionMode, summary?: CaseSummary): void;
+  start(caseId: string, personaId: PersonaId, mode?: SessionMode, summary?: CaseSummary, debug?: boolean): void;
   /** Send the student's message; returns false (nothing sent) while a turn is open or no session runs. */
   send(text: string): boolean;
   /**
    * Order a diagnostic (OD-10): text mode over POST /order, voice mode over `vip.control`. Allowed while the patient
-   * answers; returns false (nothing sent) unless the encounter is active.
+   * answers; returns false (nothing sent) unless the encounter is active. `region` (X-ray / MRI, #133) goes along in
+   * both modes.
    */
-  order(method: DiagnosticMethod): boolean;
+  order(method: DiagnosticMethod, region?: ImagingRegion): boolean;
   /** End the interview: stops a running turn or leaves the call, and tells the server (text). */
   end(): void;
   /** Leave the end screen or an error for the picker. */
@@ -387,14 +390,15 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
    * @param caseId Case.
    * @param personaId Persona.
    * @param epoch Encounter generation.
+   * @param debugOverride Tutor flag for this session instead of the toggle (`false` = student mode).
    * @returns Nothing.
    */
   const startVoice = useCallback(
-    (caseId: string, personaId: PersonaId, epoch: number): void => {
+    (caseId: string, personaId: PersonaId, epoch: number, debugOverride?: boolean): void => {
       const before = stateRef.current;
-      const debug = effectiveDebug(before);
+      const debug = sessionDebug(before, debugOverride);
       const pipeline = debug ? before.pipelinePref : null;
-      dispatch({ type: "start_requested", caseId, personaId, mode: "voice" });
+      dispatch({ type: "start_requested", caseId, personaId, mode: "voice", debug });
       let transport: VoiceTransport;
       try {
         transport = createVoiceTransport();
@@ -441,7 +445,7 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
   );
 
   const start = useCallback(
-    (caseId: string, personaId: PersonaId, mode: SessionMode = stateRef.current.mode, summary?: CaseSummary) => {
+    (caseId: string, personaId: PersonaId, mode: SessionMode = stateRef.current.mode, summary?: CaseSummary, debugOverride?: boolean) => {
       const epoch = ++epochRef.current;
       // Retry / switch-to-text restart the same case: keep the summary of a case that is not in the picker list.
       const extra = summary ?? (extraCaseRef.current?.caseId === caseId ? extraCaseRef.current : undefined);
@@ -450,11 +454,11 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
       releaseSession();
       void releaseVoice();
       if (mode === "voice") {
-        startVoice(caseId, personaId, epoch);
+        startVoice(caseId, personaId, epoch, debugOverride);
         return;
       }
-      const debug = effectiveDebug(stateRef.current);
-      dispatch({ type: "start_requested", caseId, personaId, mode: "text", ...(extra ? { summary: extra } : {}) });
+      const debug = sessionDebug(stateRef.current, debugOverride);
+      dispatch({ type: "start_requested", caseId, personaId, mode: "text", debug, ...(extra ? { summary: extra } : {}) });
       api
         .createSession({ caseId, personaId, mode: "text", debug })
         .then(({ sessionId }) => {
@@ -496,14 +500,14 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
   );
 
   const order = useCallback(
-    (method: DiagnosticMethod): boolean => {
+    (method: DiagnosticMethod, region?: ImagingRegion): boolean => {
       if (stateRef.current.phase !== "active") return false;
       const run = voiceRef.current;
       if (run) {
         // The result comes back as a vip.state diagnostic_result; during the End handshake nothing is sent.
         if (run.ending) return false;
         dispatch({ type: "order_sent", method });
-        run.transport.sendControl({ type: "order", method }).catch((error: unknown) => {
+        run.transport.sendControl(region ? { type: "order", method, region } : { type: "order", method }).catch((error: unknown) => {
           console.warn("[vip] sending the order failed", error);
           if (voiceRef.current === run) dispatch({ type: "notice", message: NOTICE_ORDER_FAILED });
         });
@@ -515,7 +519,7 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
       dispatch({ type: "order_sent", method });
       // A running turn does not block an order; the result never touches the turn.
       api
-        .order(sessionId, method)
+        .order(sessionId, method, region)
         .then((result) => epoch === epochRef.current && dispatch({ type: "order_result", result }))
         .catch((error: unknown) => {
           console.warn("[vip] the order failed", error);
@@ -673,12 +677,13 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
     const { phase, session } = stateRef.current;
     // Only from a running call or its error: while ending, the end flow owns the session.
     if (!session || !(phase === "connecting" || phase === "active" || phase === "error")) return;
-    start(session.caseId, session.personaId, "text");
+    start(session.caseId, session.personaId, "text", undefined, session.debug);
   }, [start]);
 
   const retry = useCallback(() => {
     const { phase, session } = stateRef.current;
-    if (phase === "error" && session) start(session.caseId, session.personaId, session.mode);
+    // Same tutor flag as the failed session (a Case lab student-mode play stays student mode; #168).
+    if (phase === "error" && session) start(session.caseId, session.personaId, session.mode, undefined, session.debug);
     else setLoadRequest((n) => n + 1);
   }, [start]);
 

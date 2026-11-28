@@ -1,0 +1,9 @@
+{
+ "note": "blind letters used for the judges (A-D shuffled, seed 90)",
+ "key": {
+  "A": "frank-to-origin",
+  "B": "orig",
+  "C": "frank-to-frieda",
+  "D": "orig-repeat"
+ }
+}

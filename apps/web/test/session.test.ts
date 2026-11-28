@@ -460,6 +460,7 @@ describe("sessionReducer (text encounter)", () => {
 describe("sessionReducer (voice encounter)", () => {
   const VOICE_HEALTH: HealthResponse = { ...HEALTH, voice: true };
   const START: Action = { type: "start_requested", caseId: "angina-stable-001", personaId: "P-downplayer" };
+  const START_VOICE: Action = { ...START, mode: "voice" } as Action;
 
   /**
    * Picker with voice available and chosen.
@@ -667,6 +668,27 @@ describe("sessionReducer (voice encounter)", () => {
     expect(state).toMatchObject({ phase: "connecting", mode: "text", voice: null, transcript: [] });
     expect(state.session?.mode).toBe("text");
     expect(sessionReducer(opened(), { ...START, mode: "text" } as Action)).toEqual(opened());
+  });
+
+  it("a text start from a voice picker keeps the picker mode; the session is text (#168)", () => {
+    const state = sessionReducer(voicePicking(), { ...START, mode: "text" } as Action);
+    expect(state.session?.mode).toBe("text");
+    expect(state.mode).toBe("voice");
+  });
+
+  it("a text restart from the error phase of a call keeps the picker's voice mode (#168)", () => {
+    const failed = run(voicePicking(), [START_VOICE, { type: "failed", message: "x" } as Action]);
+    expect(failed.phase).toBe("error");
+    const state = sessionReducer(failed, { ...START, mode: "text" } as Action);
+    expect(state.session?.mode).toBe("text");
+    expect(state.mode).toBe("voice");
+  });
+
+  it("start_requested debug:false starts in student mode even with the tutor toggle on; debug:true needs a server that allows it (#168)", () => {
+    const tutor = run(voicePicking(true), [{ ...START, debug: false } as Action]);
+    expect(tutor.session?.debug).toBe(false);
+    const allowed = run(voicePicking(true), [{ ...START, debug: true } as Action]);
+    expect(allowed.session?.debug).toBe(true);
   });
 
   it("New session clears the voice state and keeps the mode and pipeline choice", () => {

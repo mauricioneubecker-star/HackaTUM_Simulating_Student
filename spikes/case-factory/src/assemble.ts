@@ -3,7 +3,7 @@
  * No LLM, no IO, no randomness: same inputs give byte-identical output. The writer (`writer.ts`) validates it.
  */
 import type { FactBody, MvpCaseFile, MvpFact, MvpPersona, Reveal, Trigger } from "@vip/shared";
-import type { Assembly, FactView } from "./assembly.js";
+import { DEFAULT_ASSEMBLY_VERSION, type Assembly, type AssemblyVersion, type FactView } from "./assembly.js";
 import type { Binding, DiseaseModule, PersonaDraft } from "./types.js";
 
 /**
@@ -85,9 +85,10 @@ const VOICE: Record<string, string> = { male: "cedar", female: "marin" };
  * @param a.assembly Assembly data.
  * @param a.row Dataset row index.
  * @param a.seed Seed.
+ * @param a.assemblyVersion Assembly version (default `assembly@1`); recorded in the provenance marker.
  * @returns A case file (not yet validated; the writer does that).
  */
-export function assembleCase(a: { disease: DiseaseModule; persona: PersonaDraft; binding: Binding; assembly: Assembly; row: number; seed: number }): MvpCaseFile {
+export function assembleCase(a: { disease: DiseaseModule; persona: PersonaDraft; binding: Binding; assembly: Assembly; row: number; seed: number; assemblyVersion?: AssemblyVersion }): MvpCaseFile {
   const { disease, persona, binding, assembly } = a;
   const facts = baseFacts(disease, assembly).map((v) => v.fact);
   const sex = persona.person.sex === "female" ? "female" : "male";
@@ -119,6 +120,13 @@ export function assembleCase(a: { disease: DiseaseModule; persona: PersonaDraft;
     caseId: caseIdOf(disease, a.row, a.seed),
     schemaVersion: "0.2",
     review: "unreviewed",
+    // Provenance marker (#150, CONTRACTS §1 0.3.6): lets the Case lab tell generated cases from hand-written ones.
+    provenance: {
+      source: "case-factory",
+      llmDrafted: true,
+      generator: "case-factory",
+      assembly: a.assemblyVersion ?? DEFAULT_ASSEMBLY_VERSION,
+    },
     medical: {
       scenario: assembly.scenario as MvpCaseFile["medical"]["scenario"],
       conditions: [
@@ -126,7 +134,7 @@ export function assembleCase(a: { disease: DiseaseModule; persona: PersonaDraft;
         ...(assembly.conditions as MvpCaseFile["medical"]["conditions"]),
       ],
       facts,
-      pertinentNegatives: disease.pertinentNegatives.map((n) => n.text),
+      pertinentNegatives: [...disease.pertinentNegatives.map((n) => n.text), ...(assembly.extraPertinentNegatives ?? [])],
       exam: assembly.exam as unknown as MvpCaseFile["medical"]["exam"],
       diagnostics: assembly.diagnostics as unknown as MvpCaseFile["medical"]["diagnostics"],
       referencePathRef: assembly.referencePathRef,

@@ -1,0 +1,6 @@
+{"id":"C1-r1","status":"done","budgetUsd":1,"costUsd":0.35356155,"note":"logs/scenarios/sb-C1-r1"}
+{"id":"A-r1","status":"done","budgetUsd":0.6,"costUsd":0.27199845,"note":"logs/scenarios/sb-A-r1"}
+{"id":"C2-r1","status":"done","budgetUsd":1.8,"costUsd":0.5247298499999999,"note":"logs/scenarios/sb-C2-r1"}
+{"id":"A-r2","status":"done","budgetUsd":0.6,"costUsd":0.26897909999999997,"note":"logs/scenarios/sb-A-r2"}
+{"id":"D-r1","status":"done","budgetUsd":0.6,"costUsd":0.2714805,"note":"logs/scenarios/sb-D-r1"}
+{"id":"B-probe","status":"done","budgetUsd":0.6,"costUsd":0.393}

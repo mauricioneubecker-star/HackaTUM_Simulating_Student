@@ -4,7 +4,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { BrainDecision, BrainInput, EngineConfig, LlmClient, LlmRequest, LlmStreamItem, MvpCaseFile, PersonaId, UsageEntry, UsageRecorder } from "@vip/shared";
 import { loadRepoCase } from "@vip/shared/testing/contract";
 import { createBrain } from "../../src/brain/createBrain.js";
@@ -19,7 +19,7 @@ import { OUTPUT_KEYS } from "../../src/brain/prompt.js";
 import { BrainError, parseBrainDecision } from "../../src/brain/schema.js";
 import { FakeLlmClient, createReplayLlmClient } from "../../src/llm/index.js";
 import { withUsageRecording } from "../../src/usage/llmUsage.js";
-import { brainInput, freshState, fullDecision } from "./fixtures.js";
+import { brainInput, freshState, fullDecision, STRAY_LIE } from "./fixtures.js";
 
 const ANGINA = loadRepoCase("angina-stable-001");
 const CASES_DIR = join(import.meta.dirname, "../../../../cases");
@@ -161,8 +161,11 @@ describe("createBrain early resolve", () => {
     controller.abort(); // the engine aborts its signal once it has the outcome
     expect(llm.requests[0]?.signal?.aborted).toBe(false);
     release();
-    await new Promise((r) => setTimeout(r, 5));
-    expect(ended()).toBe(true);
+    // #159 / #105 rebase note 4: poll instead of a fixed 5 ms sleep, which flaked under a loaded full-suite run.
+    await vi.waitFor(() => {
+      expect(ended()).toBe(true);
+      expect(records).toHaveLength(1);
+    }, { timeout: 2000, interval: 5 });
     expect(records.map((r) => [r.kind, r.outputTokens])).toEqual([["brain", 42]]);
   });
 
@@ -258,10 +261,11 @@ describe("early resolve equals the full parse on the labelled student lines (3 c
 describe("early resolve with diagnostic orders (#135)", () => {
   const withOrders = { ...fullDecision(), orders: [{ method: "xray", region: "chest", evidence: "order a chest X-ray" }] };
 
-  it("orders sits after deflections and before lie in OUTPUT_KEYS", () => {
+  it("orders sits after deflections and before direction in OUTPUT_KEYS; lie is no longer a key (#104)", () => {
     const i = OUTPUT_KEYS.indexOf("orders" as (typeof OUTPUT_KEYS)[number]);
     expect(i).toBe(OUTPUT_KEYS.indexOf("deflections") + 1);
-    expect(i).toBe(OUTPUT_KEYS.indexOf("lie") - 1);
+    expect(i).toBe(OUTPUT_KEYS.indexOf("direction") - 1);
+    expect(OUTPUT_KEYS).not.toContain("lie");
     expect(OUTPUT_KEYS.at(-1)).toBe("reason");
   });
 
@@ -275,7 +279,51 @@ describe("early resolve with diagnostic orders (#135)", () => {
 
   it("orders written after lie (out of the prompted order) does not qualify", () => {
     const { orders, ...rest } = withOrders;
-    const text = JSON.stringify({ analysis: rest.analysis, lie: rest.lie, orders, reason: "x" });
+    const text = JSON.stringify({ analysis: rest.analysis, lie: STRAY_LIE, orders, reason: "x" });
     expect(earlyDecisionText(text.slice(0, text.lastIndexOf('"reason"') + 8))).toBeUndefined();
+  });
+});
+
+describe("early resolve with a stray legacy `lie` key (#104, D-CM69)", () => {
+  /**
+   * @param d A decision object.
+   * @returns JSON text in the old prompt order: `lie` after `orders` / `deflections`, before `direction`.
+   */
+  function withStrayLie(d: object): string {
+    const rec = d as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    for (const k of OUTPUT_KEYS) {
+      if (k === "direction") out.lie = STRAY_LIE;
+      if (rec[k] !== undefined) out[k] = rec[k];
+    }
+    return JSON.stringify(out);
+  }
+
+  it("a stray lie in its old place still resolves early, and the decision has no lie", () => {
+    const text = withStrayLie(fullDecision());
+    expect(text).toContain('"lie":');
+    const early = earlyDecisionText(text.slice(0, text.lastIndexOf('"reason"') + 8));
+    expect(early).toBeDefined();
+    const decision = parseBrainDecision(early!);
+    expect(decision).toEqual(WITHOUT_REASON);
+    expect("lie" in decision).toBe(false);
+    expect(decision.events).toBeUndefined();
+    expect(earlyMismatch(decision, parseBrainDecision(text))).toEqual([]);
+  });
+
+  it("createBrain resolves early on a recorded answer with a stray lie (event brain_early, no fallback)", async () => {
+    const text = withStrayLie(fullDecision());
+    const { llm, release } = gatedClient(text);
+    const d = await createBrain(ANGINA, CONFIG, llm).decide(input(), new AbortController().signal);
+    release();
+    expect(d).toEqual({ ...WITHOUT_REASON, events: [BRAIN_EARLY_EVENT], raw: expect.any(String) });
+    expect("lie" in d).toBe(false);
+  });
+
+  it("a stray lie after direction (out of its old place) does not qualify; the full parse still works", () => {
+    const { reason, ...rest } = fullDecision();
+    const text = JSON.stringify({ ...rest, lie: STRAY_LIE, reason });
+    expect(earlyDecisionText(text.slice(0, text.lastIndexOf('"reason"') + 8))).toBeUndefined();
+    expect(parseBrainDecision(text)).toEqual(fullDecision());
   });
 });

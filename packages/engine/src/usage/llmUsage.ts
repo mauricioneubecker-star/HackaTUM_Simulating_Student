@@ -7,11 +7,11 @@ import type { LlmClient, LlmRequest, LlmStreamItem, UsageKind, UsageRecorder } f
 /**
  * Map the request's `meta.kind` to a usage kind.
  * @param req Request.
- * @returns "brain" / "analyzer"; everything else (the actor, or no meta) is "speaker".
+ * @returns "brain" / "analyzer" / "slow_brain" (#105); everything else (the actor, or no meta) is "speaker".
  */
 export function usageKindOf(req: LlmRequest): UsageKind {
   const k = req.meta?.kind;
-  return k === "brain" || k === "analyzer" ? k : "speaker";
+  return k === "brain" || k === "analyzer" ? k : k === "slow_brain" ? "slow_brain" : "speaker";
 }
 
 /**

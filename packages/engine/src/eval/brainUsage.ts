@@ -1,5 +1,7 @@
 /**
  * Per-run counts of the brain's optional output fields, read from `director.brain` (CONTRACTS §3 0.2.16, #102).
+ * Since §3 0.3.0 (#104, D-CM69) the brain has no `lie` part; older lines that still name it in `parts` or carry
+ * `director.brain.lie` are read and that part is ignored.
  */
 import type { BrainPart, TurnLogLine } from "@vip/shared";
 
@@ -13,9 +15,6 @@ export interface BrainUsage {
   parts: Record<BrainPart, number>;
   directionKept: number;
   directionDropped: number;
-  /** Lie proposals per action (`state` / `maintain` / `correct`). */
-  lieActions: Record<string, number>;
-  lieApplied: number;
   /** Turns whose raw appraisal had a nonzero rapport delta. */
   appraisalRapportNonzero: number;
   endProposed: number;
@@ -30,11 +29,9 @@ export function emptyBrainUsage(): BrainUsage {
   return {
     llmTurns: 0,
     withBrain: 0,
-    parts: { appraisal: 0, direction: 0, lie: 0, end: 0, deflections: 0, iceReleases: 0 },
+    parts: { appraisal: 0, direction: 0, end: 0, deflections: 0, iceReleases: 0 },
     directionKept: 0,
     directionDropped: 0,
-    lieActions: {},
-    lieApplied: 0,
     appraisalRapportNonzero: 0,
     endProposed: 0,
     endHonoured: 0,
@@ -53,8 +50,6 @@ export function addBrainUsage(a: BrainUsage, b: BrainUsage): BrainUsage {
   for (const k of Object.keys(a.parts) as BrainPart[]) a.parts[k] += b.parts[k];
   a.directionKept += b.directionKept;
   a.directionDropped += b.directionDropped;
-  for (const [k, v] of Object.entries(b.lieActions)) a.lieActions[k] = (a.lieActions[k] ?? 0) + v;
-  a.lieApplied += b.lieApplied;
   a.appraisalRapportNonzero += b.appraisalRapportNonzero;
   a.endProposed += b.endProposed;
   a.endHonoured += b.endHonoured;
@@ -75,12 +70,8 @@ export function summariseBrain(lines: readonly TurnLogLine[]): BrainUsage {
     const b = line.director.brain;
     if (!b) continue;
     u.withBrain++;
-    for (const p of b.parts) u.parts[p]++;
+    for (const p of b.parts) if (Object.hasOwn(u.parts, p)) u.parts[p]++; // a legacy part (`lie`, before #104) is skipped
     if (b.direction) b.direction.kept ? u.directionKept++ : u.directionDropped++;
-    if (b.lie) {
-      u.lieActions[b.lie.action] = (u.lieActions[b.lie.action] ?? 0) + 1;
-      if (b.lie.applied) u.lieApplied++;
-    }
     if (b.appraisalRaw?.rapport) u.appraisalRapportNonzero++;
     if (b.end?.proposed) u.endProposed++;
     if (b.end?.honoured) u.endHonoured++;
@@ -95,10 +86,9 @@ export function summariseBrain(lines: readonly TurnLogLine[]): BrainUsage {
  */
 export function renderBrainUsage(u: BrainUsage): string {
   const parts = (Object.entries(u.parts) as [BrainPart, number][]).map(([k, v]) => `${k} ${v}`).join(", ");
-  const lies = Object.entries(u.lieActions).map(([k, v]) => `${k} ${v}`).join(", ") || "none";
   return (
     `llm turns ${u.llmTurns} (${u.withBrain} with brain log); parts: ${parts}; direction kept/dropped ` +
-    `${u.directionKept}/${u.directionDropped}; lie: ${lies} (applied ${u.lieApplied}); ` +
+    `${u.directionKept}/${u.directionDropped}; ` +
     `appraisal rapport nonzero ${u.appraisalRapportNonzero}; end proposed/honoured ${u.endProposed}/${u.endHonoured}`
   );
 }

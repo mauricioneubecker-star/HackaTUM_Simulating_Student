@@ -1,5 +1,5 @@
 /** #56: the student-bundle leak check finds planted leaks and passes UI words (positive + negative controls). */
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   casePatterns,
   checkBundle,
+  checkImageFiles,
   checkStudentInjection,
   checkUnorderedResult,
   FIXED_PATTERNS,
@@ -126,5 +127,33 @@ describe("#78: diagnostic results", () => {
 
   it("checkUnorderedResult() returns false with the fixed reducer", () => {
     expect(checkUnorderedResult()).toBe(false);
+  });
+});
+
+describe("#133: image-bank files", () => {
+  const made: string[] = [];
+  afterEach(() => {
+    for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true });
+  });
+
+  it("finds an image-bank file copied into the bundle (any name) and a bundle file that names one", () => {
+    const dist = mkdtempSync(join(tmpdir(), "vip-leak-img-"));
+    made.push(dist);
+    writeFileSync(join(dist, "index.js"), "const src = '/api/diagnostic-images/' + id;");
+    expect(checkImageFiles(dist, CASES_DIR)).toEqual([]);
+    expect(checkBundle(dist, CASES_DIR)).toEqual([]);
+    mkdirSync(join(dist, "assets"));
+    copyFileSync(join(CASES_DIR, "images", "ib-7c2e.jpg"), join(dist, "assets", "chest-abc123.jpg"));
+    writeFileSync(join(dist, "other.js"), "import u from './cases/images/ib-b90c.jpg';");
+    const hits = checkImageFiles(dist, CASES_DIR).map((h) => `${h.label}: ${h.match}`);
+    expect(hits.sort()).toEqual(["image-bank file name: ib-b90c.jpg", "image-bank file: ib-7c2e.jpg"]);
+  });
+
+  it("a cases directory without images/ gives no hits", () => {
+    const dist = mkdtempSync(join(tmpdir(), "vip-leak-img-"));
+    const cases = mkdtempSync(join(tmpdir(), "vip-leak-cases-"));
+    made.push(dist, cases);
+    writeFileSync(join(dist, "index.js"), "x");
+    expect(checkImageFiles(dist, cases)).toEqual([]);
   });
 });

@@ -38,6 +38,12 @@ export interface SpeakerContextInput {
   direction?: SpeakerContext["direction"];
   /** The session's canary marker (D-CM33 b, #49), if any. */
   canary?: string;
+  /** #105: improvised non-medical details to keep consistent (`SpeakerContext.memory`). */
+  memory?: string[];
+  /** #105: the slow brain's directing note (`SpeakerContext.slowNote`). */
+  slowNote?: string;
+  /** #105: phrases to avoid (`SpeakerContext.avoidPhrases`). */
+  avoidPhrases?: string[];
 }
 
 /**
@@ -152,7 +158,7 @@ export function buildSpeakerContext(input: SpeakerContextInput): SpeakerContext 
   const isOpening = plan.turn === 0;
   const heardNorm = heardNormalised(state.history);
   const spokeBefore = state.history.some((t) => t.role === "patient" && t.text.trim() !== "");
-  const lieStance = lieStanceFor(facts, state, plan);
+  const lieStance = lieStanceFor(facts, state, plan, input.studentUtterance);
   const orders = speakerOrders(plan); // #135
   return {
     personaId: persona.id,
@@ -191,6 +197,9 @@ export function buildSpeakerContext(input: SpeakerContextInput): SpeakerContext 
     ...(input.direction ? { direction: { ...input.direction } } : {}),
     ...(lieStance ? { lieStance } : {}),
     ...(orders ? { orders } : {}),
+    ...(input.memory?.length ? { memory: [...input.memory] } : {}),
+    ...(input.slowNote ? { slowNote: input.slowNote } : {}),
+    ...(input.avoidPhrases?.length ? { avoidPhrases: [...input.avoidPhrases] } : {}),
   };
 }
 

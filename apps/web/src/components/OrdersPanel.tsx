@@ -4,14 +4,29 @@
  * Student-visible in both modes. Lab rows are shown exactly as name, value, unit and reference range: nothing marks a
  * value as abnormal (reading it against the range is the student's job). Results never change what the patient says.
  * Every field is rendered one by one, so an unexpected key on a result can never reach the screen.
+ * #133: X-ray / MRI first ask for the region (a small picker under the buttons); a result with an image-bank image shows
+ * it under the report with its credit line (author, licence). The image comes from the server
+ * (`DiagnosticResult.image.url`, checked by the parser), never from the web bundle. CC BY-SA images are rendered
+ * too (D-LM5, LM's human, 2026-11-29: shown before the general "Image credits" page of #187 exists).
  */
-import { useEffect, useRef, useState } from "react";
-import type { DiagnosticMethod, DiagnosticResult, LabValue } from "@vip/shared";
-import { ORDER_METHODS } from "../protocol/parse.js";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import type { DiagnosticMethod, DiagnosticResult, ImagingRegion, LabValue } from "@vip/shared";
+import { IMAGING_REGIONS, ORDER_METHODS } from "../protocol/parse.js";
 import type { State } from "../state/session.js";
-import { orderButtonLabel, orderLabel } from "./labels.js";
+import { orderButtonLabel, orderLabel, regionLabel } from "./labels.js";
 
-/** Shown for an available X-ray / MRI result: the case has a written report only (no image bank in Stage 1). */
+/** X-ray and MRI: the methods that ask for a region and may carry an image (#132 / #133). */
+type ImagingMethod = Extract<DiagnosticMethod, "xray" | "mri">;
+
+/**
+ * @param method A diagnostic method.
+ * @returns True for X-ray and MRI.
+ */
+function isImaging(method: DiagnosticMethod): method is ImagingMethod {
+  return method === "xray" || method === "mri";
+}
+
+/** Shown for an available X-ray / MRI result without an image: the report is all the case has for this order. */
 export const IMAGE_NOT_AVAILABLE = "Image not available in this case.";
 /** Shown when the case defines no result for the ordered method (`available: false`). */
 export const RESULT_NOT_AVAILABLE = "Not available in this case.";
@@ -19,8 +34,8 @@ export const RESULT_NOT_AVAILABLE = "Not available in this case.";
 export interface OrdersPanelProps {
   /** Results of this encounter, one per ordered method. */
   results: State["results"];
-  /** Order one method; false if it was not sent. */
-  onOrder(method: DiagnosticMethod): boolean;
+  /** Order one method (X-ray / MRI with the picked region); false if it was not sent. */
+  onOrder(method: DiagnosticMethod, region?: ImagingRegion): boolean;
   /** True outside the active encounter (connecting, ending). */
   disabled: boolean;
 }
@@ -79,7 +94,7 @@ function LabTable({ rows }: { rows: LabValue[] }) {
  */
 function ResultBody({ result }: { result: DiagnosticResult }) {
   if (!result.available) return <p className="orders__note">{RESULT_NOT_AVAILABLE}</p>;
-  const imaging = result.method === "xray" || result.method === "mri";
+  const imaging = isImaging(result.method);
   return (
     <>
       {result.labs && <LabTable rows={result.labs} />}
@@ -95,8 +110,35 @@ function ResultBody({ result }: { result: DiagnosticResult }) {
           )}
         </dl>
       )}
-      {imaging && <p className="orders__note">{IMAGE_NOT_AVAILABLE}</p>}
+      {imaging && <ResultImage result={result} />}
     </>
+  );
+}
+
+/**
+ * The image of an X-ray / MRI result with its credit line, or the placeholder when there is none or it fails to load
+ * (404, server down). Every licence is rendered (D-LM5; the CC BY-SA gate of commit 583c6a7 was lifted).
+ * @param props.result An available X-ray / MRI result.
+ * @returns Figure or placeholder.
+ */
+function ResultImage({ result }: { result: DiagnosticResult }) {
+  // Keyed to the result object, not the url: a new order of the same region (same url) tries the image again.
+  const [failed, setFailed] = useState<DiagnosticResult | null>(null);
+  const image = result.image;
+  if (!image || failed === result) {
+    return <p className="orders__note">{IMAGE_NOT_AVAILABLE}</p>;
+  }
+  return (
+    <figure className="orders__image">
+      <img
+        src={image.url}
+        alt={`${orderLabel(result.method)} image${result.region ? `, ${regionLabel(result.region).toLowerCase()}` : ""}`}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailed(result)}
+      />
+      <figcaption className="orders__credit">Image: {image.attribution}</figcaption>
+    </figure>
   );
 }
 
@@ -109,6 +151,8 @@ function ResultBody({ result }: { result: DiagnosticResult }) {
  */
 export function OrdersPanel({ results, onOrder, disabled }: OrdersPanelProps) {
   const [last, setLast] = useState<DiagnosticMethod | null>(null);
+  const [picking, setPicking] = useState<ImagingMethod | null>(null);
+  const orderButtons = useRef<Partial<Record<DiagnosticMethod, HTMLButtonElement | null>>>({});
   const [groupOpen, setGroupOpen] = useState(true);
   const [open, setOpen] = useState<Partial<Record<DiagnosticMethod, boolean>>>({});
   const sections = useRef<Partial<Record<DiagnosticMethod, HTMLElement | null>>>({});
@@ -129,6 +173,32 @@ export function OrdersPanel({ results, onOrder, disabled }: OrdersPanelProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [last, lastResult]);
 
+  // A picker never survives a disabled panel (connecting, ending): it would come back by itself on re-enable.
+  useEffect(() => {
+    if (disabled) setPicking(null);
+  }, [disabled]);
+
+  /**
+   * Close the region picker and give focus back to its X-ray / MRI button (the focused region button unmounts).
+   * @param method The method whose picker was open.
+   */
+  const closePicker = (method: ImagingMethod): void => {
+    setPicking(null);
+    orderButtons.current[method]?.focus();
+  };
+
+  /**
+   * Escape closes an open picker, from its own order button or from inside the picker. The event stops here, so an
+   * outer Escape handler (the call look's drawer, CallLook.tsx) does not also close the panel around it.
+   * @param e The key event.
+   */
+  const onPickerEscape = (e: KeyboardEvent<HTMLElement>): void => {
+    if (e.key !== "Escape" || !picking) return;
+    e.stopPropagation();
+    e.preventDefault();
+    closePicker(picking);
+  };
+
   return (
     <section className="orders" aria-labelledby="orders-title">
       <h3 className="orders__title" id="orders-title">
@@ -141,14 +211,55 @@ export function OrdersPanel({ results, onOrder, disabled }: OrdersPanelProps) {
             type="button"
             className="btn btn--secondary orders__button"
             disabled={disabled}
+            ref={(el) => {
+              orderButtons.current[method] = el;
+            }}
+            {...(isImaging(method)
+              ? {
+                  "aria-expanded": picking === method,
+                  ...(picking === method ? { "aria-controls": "orders-regions", onKeyDown: onPickerEscape } : {}),
+                }
+              : {})}
             onClick={() => {
-              if (onOrder(method)) setLast(method);
+              if (isImaging(method)) setPicking((p) => (p === method ? null : method));
+              else {
+                setPicking(null);
+                if (onOrder(method)) setLast(method);
+              }
             }}
           >
             {orderButtonLabel(method)}
           </button>
         ))}
       </div>
+      {picking && !disabled && (
+        <div
+          className="orders__regions"
+          id="orders-regions"
+          role="group"
+          aria-label={`${orderLabel(picking)}: choose a region`}
+          onKeyDown={onPickerEscape}
+        >
+          <span className="orders__regions-label">{orderLabel(picking)} of:</span>
+          {IMAGING_REGIONS.map((region) => (
+            <button
+              key={region}
+              type="button"
+              className="btn btn--secondary orders__region"
+              onClick={() => {
+                const method = picking;
+                closePicker(method);
+                if (onOrder(method, region)) setLast(method);
+              }}
+            >
+              {regionLabel(region)}
+            </button>
+          ))}
+          <button type="button" className="btn btn--ghost orders__region" onClick={() => closePicker(picking)}>
+            Cancel
+          </button>
+        </div>
+      )}
       {count > 0 && (
         <button
           type="button"
@@ -165,7 +276,8 @@ export function OrdersPanel({ results, onOrder, disabled }: OrdersPanelProps) {
         {ORDER_METHODS.map((method) => {
           const result = results[method];
           if (!result) return null;
-          const title = result.title ?? orderLabel(method);
+          const base = result.title ?? orderLabel(method);
+          const title = result.region ? `${base} · ${regionLabel(result.region)}` : base;
           // Open unless closed by hand or by a newer result (a result this panel did not see ordered starts open).
           const isOpen = open[method] ?? true;
           return (

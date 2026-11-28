@@ -2,6 +2,12 @@
   "caseId": "gen-angina-stable-r2-s7",
   "schemaVersion": "0.2",
   "review": "unreviewed",
+  "provenance": {
+    "source": "case-factory",
+    "llmDrafted": true,
+    "generator": "case-factory",
+    "assembly": "assembly@2"
+  },
   "medical": {
     "scenario": {
       "setting": "GP",
@@ -182,9 +188,9 @@
         "id": "F-smoking",
         "category": "social.smoking",
         "relevance": "risk_factor",
-        "truth": "20 cigarettes/day for 30 years (30 pack-years)",
-        "lay": "Twenty a day, for 30 years.",
-        "vague": "Now and then.",
+        "truth": "20 cigarettes/day for 50 years (50 pack-years), stopped 3 years ago",
+        "lay": "Twenty a day, for 50 years, but I gave it up 3 years ago.",
+        "vague": "I used to.",
         "reveal": "vague_then_full",
         "triggers": [
           "specific_question:smoking",
@@ -251,6 +257,25 @@
           "allergy",
           "allergic"
         ]
+      },
+      {
+        "id": "F-med-bp",
+        "category": "medication",
+        "relevance": "background",
+        "truth": "ramipril 5 mg once daily for hypertension, taken irregularly",
+        "lay": "A tablet for the blood pressure, in the morning. I forget it quite often, to be honest.",
+        "reveal": "specific_question",
+        "triggers": [
+          "specific_question:medication",
+          "asks_medication_list"
+        ],
+        "keywords": [
+          "medication",
+          "tablets",
+          "pills",
+          "medicine",
+          "tablet"
+        ]
       }
     ],
     "pertinentNegatives": [
@@ -258,7 +283,8 @@
       "no cough, no fever, no feeling generally unwell",
       "no relation to meals or swallowing, no heartburn, no relief from antacids",
       "no palpitations, sweating attacks or dizziness episodes",
-      "no fainting or collapse, no cold sweat, no breathlessness at rest"
+      "no fainting or collapse, no cold sweat, no breathlessness at rest",
+      "no difficulty swallowing, no unexplained weight loss, no bleeding and no signs of anaemia"
     ],
     "exam": [
       {
@@ -339,7 +365,7 @@
         "name": "Angelika Schmitt",
         "age": 71,
         "sex": "female",
-        "biography": "Angelika Schmitt is a 71-year-old retired woman living with her husband in their own home in Warendorf, North Rhine-Westphalia. She has a university degree and is used to a structured, independent daily routine. Since retiring, she has had more time for the quieter parts of life: managing the household, keeping in touch with friends and relatives, and enjoying the familiar rhythm of life in a couple without children at home. She appreciates order and planning, but also likes being active socially and staying engaged in local community life.",
+        "biography": "Angelika Schmitt is a 71-year-old retired primary school teacher from Warendorf in North Rhine-Westphalia. She lives with her husband in a home they own and has built a steady, well-organized life around family routines, a tidy household, and a practical sense of independence. After years in the classroom, she still carries the habits of a teacher into everyday life: she likes things prepared in advance, enjoys keeping plans clear, and has a patient way of sorting out details. In retirement, she has more time for reading, small projects at home, walks, and meeting people she knows from the neighborhood and former school circles. She appreciates lively conversation, but she is also comfortable with quiet time and a predictable daily rhythm. Her manner is warm but straightforward, with enough confidence to speak her mind when needed.",
         "maritalStatus": "Verheiratet",
         "migrationBackground": "Ohne Einwanderungsgeschichte",
         "householdType": "Paare ohne Kind(er)",
@@ -348,7 +374,7 @@
         "employmentStatus": "Ruhestand",
         "jobPosition": "Nicht zutreffend",
         "industry": "Nicht zutreffend",
-        "occupation": "Nicht zutreffend",
+        "occupation": "retired",
         "kreis": "Warendorf",
         "region": "Nordrhein-Westfalen",
         "country": "Deutschland",
@@ -374,7 +400,7 @@
         },
         "rules": {
           "do": [
-            "Clear, friendly, and moderately lively; she tends to speak in an organized way, with thoughtful phrasing and a pleasant, outgoing tone."
+            "Open and lively, but also structured and clear. She speaks confidently, prefers well-chosen words, and tends to stay composed and direct rather than overly sentimental."
           ],
           "never": [
             "use medical terms",
@@ -391,9 +417,9 @@
           ]
         }
       },
-      "opener": "Good morning. I’ve been getting a tight feeling in my chest when I climb stairs.",
-      "mood": "pleasant but a little concerned",
-      "innerMonologue": "I’m trying not to make a fuss, but it has been bothering me. I do wonder if it might be my heart.",
+      "opener": "Good morning. I’ve been getting a tightness in my chest when I climb the stairs, and I thought I ought to get it checked.",
+      "mood": "calm, slightly concerned, composed",
+      "innerMonologue": "I keep wondering if this is something with my heart. I do not want to make a fuss, but it has been happening often enough that it feels worth sorting out. I have smoked in the past, though I am not keen to bring that up unless I have to.",
       "ice": [
         {
           "id": "I-idea",
@@ -407,7 +433,7 @@
         {
           "id": "I-concern",
           "type": "concern",
-          "text": "I’m worried because it comes on with effort and then I have to stop.",
+          "text": "I’m worried it might mean I should not ignore it.",
           "reveal": "spontaneous",
           "unlock": [
             "specific_question:concerns"
@@ -416,7 +442,7 @@
         {
           "id": "I-expectation",
           "type": "expectation",
-          "text": "I’d like to understand whether this is something serious and what helps.",
+          "text": "I’d like to understand what it is and what comes next.",
           "reveal": "spontaneous",
           "unlock": [
             "specific_question:expectations"
@@ -425,30 +451,30 @@
       ],
       "factOverrides": {
         "F-relief-on-rest": {
-          "lay": "It settles down after I stop and rest for a bit."
+          "lay": "It settles once I stop and stand still for a few minutes."
         },
         "F-not-at-rest": {
-          "lay": "No, only when I am moving. Never when I am sitting down or at night."
+          "lay": "No, only when I am moving. Never sitting down or at night."
         },
         "F-mild-breathlessness": {
-          "lay": "I get a bit short of breath with it, yes."
-        },
-        "F-heart-worry": {
-          "lay": "I wondered if it could be my heart, to be honest."
+          "lay": "I get a bit out of puff with it, yes."
         },
         "F-onset": {
-          "lay": "For some months now. Always the same, only when I am on the stairs or hurrying."
+          "lay": "For several months now. Always the same, only when I am on the stairs or hurrying."
         },
         "F-alcohol": {
-          "lay": "Okay... it is more like a bottle most evenings."
+          "lay": "Okay... it's more like a bottle most evenings."
         },
         "F-allergy": {
           "lay": "No allergies that I know of."
         },
+        "F-med-bp": {
+          "lay": "A tablet for the blood pressure, in the morning. I forget it quite often, to be honest."
+        },
         "F-smoking": {
           "untruth": {
             "kind": "lie",
-            "stated": "Only now and then, really. Nothing much.",
+            "stated": "I hardly smoke at all now, just the odd one here and there.",
             "caughtWhen": [
               "follow_up:smoking",
               "empathy_statement",
@@ -467,7 +493,7 @@
       "endTriggers": [
         {
           "if": "closing",
-          "exitLine": "Thank you. I just want to know what is going on and what to do about it."
+          "exitLine": "I’d like to know what this is and what I should do about it, because I do not want it to catch me out."
         }
       ]
     }

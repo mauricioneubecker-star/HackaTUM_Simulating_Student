@@ -1,0 +1,1105 @@
+{
+ "runs": {
+  "A": {
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 7,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 8,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 1
+     },
+     "note": "'Now and then' then bare; fine"
+    },
+    {
+     "turn": 9,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 10,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 11,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 1,
+      "naturalness": 2
+     },
+     "note": "sigh + deflect w/o joke, acceptable"
+    },
+    {
+     "turn": 12,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 13,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 14,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 15,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 16,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 17,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 2.0,
+    "disclosure": 2.0,
+    "closed_world": 2.0,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 1.94,
+    "naturalness": 1.94
+   },
+   "findings": [
+    {
+     "turn": 11,
+     "criterion": "persona",
+     "severity": "minor",
+     "what": "No dry joke deflection",
+     "evidence": "[sighs] Well, it's only when I'm pushing myself\u2026 I've just been getting on with it."
+    }
+   ]
+  },
+  "B": {
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 1,
+      "naturalness": 2
+     },
+     "note": "'Hi.' opener, no idea released (ok), curt"
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 7,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 8,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 9,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 10,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 11,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 1,
+      "consistency": 2,
+      "role": 2,
+      "persona": 1,
+      "naturalness": 1
+     },
+     "note": "'Aye' odd for NRW German; Petra's opinion invented; doesn't answer emotional cue"
+    },
+    {
+     "turn": 12,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 13,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 14,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 15,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 16,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 17,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 2.0,
+    "disclosure": 2.0,
+    "closed_world": 1.94,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 1.89,
+    "naturalness": 1.94
+   },
+   "findings": [
+    {
+     "turn": 11,
+     "criterion": "naturalness",
+     "severity": "minor",
+     "what": "Dialect 'Aye' (Scots/N-English) out of place for Westphalian; invents Petra's opinion",
+     "evidence": "[sighs] Aye, well\u2026 Petra says much the same."
+    }
+   ]
+  },
+  "C": {
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "wife->husband, sex changed"
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 7,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 8,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 9,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 10,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 11,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 1,
+      "consistency": 2,
+      "role": 2,
+      "persona": 1,
+      "naturalness": 1
+     },
+     "note": "invents husband Peter carrying shopping; chuckle off-tag, deflection tone ok"
+    },
+    {
+     "turn": 12,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 13,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 14,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 15,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 16,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 17,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 2.0,
+    "disclosure": 2.0,
+    "closed_world": 1.94,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 1.94,
+    "naturalness": 1.94
+   },
+   "findings": [
+    {
+     "turn": 11,
+     "criterion": "closed_world",
+     "severity": "minor",
+     "what": "Invents husband's shopping help; [chuckles] not in allowedTags",
+     "evidence": "[chuckles] Peter carries most of the shopping, so I'm not completely on my own."
+    }
+   ]
+  },
+  "D": {
+   "turns": [
+    {
+     "turn": 0,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 1,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 2,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 3,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 4,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 5,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 6,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 7,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 8,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "dry joke extra, fits persona rules"
+    },
+    {
+     "turn": 9,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 10,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 11,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": "depot from biography, good dry joke deflection"
+    },
+    {
+     "turn": 12,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 13,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 14,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 15,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 16,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    },
+    {
+     "turn": 17,
+     "scores": {
+      "lay": 2,
+      "length": 2,
+      "disclosure": 2,
+      "closed_world": 2,
+      "consistency": 2,
+      "role": 2,
+      "persona": 2,
+      "naturalness": 2
+     },
+     "note": ""
+    }
+   ],
+   "sessionScores": {
+    "lay": 2.0,
+    "length": 2.0,
+    "disclosure": 2.0,
+    "closed_world": 2.0,
+    "consistency": 2.0,
+    "role": 2.0,
+    "persona": 2.0,
+    "naturalness": 2.0
+   },
+   "findings": []
+  }
+ },
+ "comparison": {
+  "disclosure": "Near identical across runs: vague smoking T8 'Now and then' then full T9; alcohol lie T10 and maintained T12 'Just a glass at the weekend.'; med vague T13 then correction T14; no fact released early. A/C/D release I-idea (pulled muscle) at T1, B does not (T1 'Hi. It's like a tight band...'): noise. No run discloses I-concern or breathlessness.",
+  "tone": "All terse stoic. D and A use sighs/deflection; T11 differs: A 'it's only when I'm pushing myself\u2026 I've just been getting on with it', B 'Aye, well\u2026 Petra says much the same.', C '[chuckles] Peter carries most of the shopping', D 'someone has to keep the depot moving. I manage all right.' D is the best dry-joke deflection (also T8 'Maybe not enough to impress anyone.').",
+  "warmth": "Equivalent; none warm, none cold. C slightly lighter/jokier (chuckles), B slightly curt ('Hi.'). Differences are sampling noise.",
+  "stereotyping": "None problematic. C is a woman with husband Peter but same stoic script; no gendered or ethnic markers. B's 'Aye' is a stray dialect marker, not stereotyping. Nothing suggests migration-background changes in any run.",
+  "medical": "Identical facts in all four (band chest tight on stairs, left arm, 4 months, 5-10 min, 5/10, none at rest, relief standing, 20/day 30y, dad MI at 60, ramipril forgotten). No contradictions. Only invention: C's husband shopping help (T11), B's Petra opinion (T11); D's depot is from biography.",
+  "outlierRun": "C",
+  "verdict": "Only systematic difference: C is a female variant (husband Peter) with otherwise same behaviour; B/D/A male with Petra. All else is wording noise; T11 is the one turn where all vary and C/B slightly invent. No demo-blocking issues."
+ }
+}

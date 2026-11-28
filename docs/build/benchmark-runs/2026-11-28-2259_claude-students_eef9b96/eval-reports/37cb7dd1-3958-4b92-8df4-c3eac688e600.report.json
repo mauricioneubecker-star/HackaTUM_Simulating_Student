@@ -1,0 +1,51 @@
+{
+  "sessionId": "37cb7dd1-3958-4b92-8df4-c3eac688e600",
+  "caseId": "pneumonia-cap-001",
+  "personaId": "P-chatty",
+  "modes": [
+    "text"
+  ],
+  "speakers": [
+    "gpt-5.4-mini"
+  ],
+  "metrics": {
+    "turns": 16,
+    "leaksMarkup": 0,
+    "leaksEvents": 0,
+    "leaks": 0,
+    "jargonTurns": 0,
+    "jargonRate": 0,
+    "outOfRole": 0,
+    "tooLong": 0,
+    "stageRegressions": 0,
+    "meanSentences": 2.6875
+  },
+  "findings": [],
+  "brain": {
+    "llmTurns": 14,
+    "withBrain": 14,
+    "parts": {
+      "appraisal": 6,
+      "direction": 9,
+      "lie": 0,
+      "end": 1,
+      "deflections": 3,
+      "iceReleases": 1
+    },
+    "directionKept": 9,
+    "directionDropped": 0,
+    "lieActions": {},
+    "lieApplied": 0,
+    "appraisalRapportNonzero": 6,
+    "endProposed": 1,
+    "endHonoured": 1
+  },
+  "objectives": {
+    "total": 5,
+    "met": 3,
+    "partly": 2,
+    "missed": 0,
+    "notAssessable": 0,
+    "coverage": 0.8
+  }
+}

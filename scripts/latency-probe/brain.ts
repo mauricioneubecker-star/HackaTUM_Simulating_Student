@@ -11,6 +11,9 @@
  * createBrain, `LLM_KEEPALIVE_MS` in the live OpenAI client); `LLM_WARMUP` is a session hook of the agent and is not
  * exercised here. Use `--gap-ms 6000` so keep-alive is measured with realistic gaps between turns.
  *
+ * `--reasoning none,low` (#105 arm B) runs every model once per reasoning effort (`brainReasoning`, as env
+ * `BRAIN_REASONING` in production) in the same probe; the rows are labelled `<model> r=<effort>`.
+ *
  * Usage:
  *   tsx scripts/latency-probe/brain.ts                      # dry run, free
  *   tsx scripts/latency-probe/brain.ts --live --models gpt-4.1-nano,gpt-4.1-mini --max-usd 1
@@ -249,6 +252,7 @@ export async function playScript(
   director: "llm" | "rules",
   brainModel: string,
   gapMs = 0,
+  reasoning?: "none" | "low" | "medium",
 ): Promise<TurnRecord[]> {
   const engine = createEngineFactory().create({
     caseFile,
@@ -258,7 +262,7 @@ export async function playScript(
       speaker: "template",
       speakerModel: "none",
       director,
-      ...(director === "llm" ? { brainModel, brainTimeoutMs: PROBE_TIMEOUT_MS } : {}),
+      ...(director === "llm" ? { brainModel, brainTimeoutMs: PROBE_TIMEOUT_MS, ...(reasoning ? { brainReasoning: reasoning } : {}) } : {}),
     },
   });
   const drain = async (reply: { replyId: string; text: AsyncIterable<string> }) => {
@@ -294,7 +298,7 @@ export async function playScript(
  * @param argv CLI args.
  * @returns Parsed options.
  */
-export function parseArgs(argv: readonly string[]): { live: boolean; models: string[]; maxUsd: number; record: boolean; gapMs: number } {
+export function parseArgs(argv: readonly string[]): { live: boolean; models: string[]; maxUsd: number; record: boolean; gapMs: number; reasonings: (undefined | "none" | "low" | "medium")[] } {
   const get = (name: string) => {
     const i = argv.indexOf(name);
     return i >= 0 ? argv[i + 1] : undefined;
@@ -305,7 +309,10 @@ export function parseArgs(argv: readonly string[]): { live: boolean; models: str
   const models = (get("--models") ?? (live ? DEFAULT_MODELS.join(",") : "replay")).split(",").filter(Boolean);
   const gapMs = Number(get("--gap-ms") ?? "0");
   if (!(gapMs >= 0 && gapMs <= 60_000)) throw new Error("--gap-ms must be in [0, 60000]");
-  return { live, models, maxUsd, record: argv.includes("--record"), gapMs };
+  const rs = (get("--reasoning") ?? "").split(",").filter(Boolean);
+  for (const r of rs) if (!["none", "low", "medium"].includes(r)) throw new Error(`--reasoning: "${r}" is not none|low|medium`);
+  const reasonings = rs.length ? (rs as ("none" | "low" | "medium")[]) : [undefined];
+  return { live, models, maxUsd, record: argv.includes("--record"), gapMs, reasonings };
 }
 
 /**
@@ -332,7 +339,7 @@ export function runSummary(meta: RunMeta, table: string, errors: readonly string
 
 /** CLI. */
 async function main(): Promise<void> {
-  const { live, models, maxUsd, record, gapMs } = parseArgs(process.argv.slice(2));
+  const { live, models, maxUsd, record, gapMs, reasonings } = parseArgs(process.argv.slice(2));
   const startedAt = new Date();
   const root = findRepoRoot(import.meta.dirname);
   const caseFile = await new FileCaseRepository(join(root, "cases")).get("angina-stable-001");
@@ -352,10 +359,11 @@ async function main(): Promise<void> {
   for (const p of PERSONAS) rules.push(...(await playScript(caseFile, p, meter.client, "rules", "none")));
   const all: TurnRecord[] = [];
   const summaries: ModelSummary[] = [];
-  for (const model of models) {
+  for (const baseModel of models) for (const reasoning of reasonings) {
+    const model = reasoning ? `${baseModel} r=${reasoning}` : baseModel;
     const before = meter.calls.length;
     const turns: TurnRecord[] = [];
-    for (const p of PERSONAS) turns.push(...(await playScript(caseFile, p, meter.client, "llm", model, gapMs)));
+    for (const p of PERSONAS) turns.push(...(await playScript(caseFile, p, meter.client, "llm", baseModel, gapMs, reasoning)).map((t) => ({ ...t, model })));
     all.push(...turns);
     summaries.push(summarise(model, turns, meter.calls.slice(before), rules));
     console.log(`  ${model}: done (${meter.calls.length - before} calls, ≤ $${upperBoundUsd(meter.calls).toFixed(3)} so far)`);

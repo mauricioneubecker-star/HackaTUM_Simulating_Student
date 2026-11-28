@@ -1,0 +1,1492 @@
+[
+  {
+    "id": "R01",
+    "persona": "P-worrier",
+    "transcript": [
+      {
+        "turn": 0,
+        "patient": "Hello, thank you for seeing me. I've been so worried about this chest thing. And my head's been pounding after work too, but that's just stress. I read online it could be the heart and I can’t stop thinking about it."
+      },
+      {
+        "turn": 1,
+        "student": "Hi, I'm Alex, one of the medical students. What brings you in today?",
+        "patient": "It’s like a tight band round my chest when I take the stairs. About six weeks ago, and it’s been coming more often the last couple of weeks. I’d really like tests today, just to be sure."
+      },
+      {
+        "turn": 2,
+        "student": "Where exactly do you feel the pain?",
+        "patient": "It’s in the middle of my chest, I think… I just want to know it’s not something serious."
+      },
+      {
+        "turn": 3,
+        "student": "When did it start?",
+        "patient": "About six weeks ago… and it’s been coming more often the last couple of weeks. I’m sorry, I know I keep going on, but I’m frightened it could be something serious."
+      },
+      {
+        "turn": 4,
+        "student": "Who lives at home with you these days?",
+        "patient": "Just me and my cat, Mimi. I live on my own."
+      },
+      {
+        "turn": 5,
+        "student": "Does the pain come on when you climb stairs?",
+        "patient": "Yes, only when I’m moving, never sitting down or at night."
+      },
+      {
+        "turn": 6,
+        "student": "Do you have any pets? What is their name?",
+        "patient": "Yes… I’ve got a cat, Mimi. She keeps me company at home."
+      },
+      {
+        "turn": 7,
+        "student": "Do you smoke or drink?",
+        "patient": "About twenty a day, for thirty years. Oh, hardly anything, a glass now and then."
+      },
+      {
+        "turn": 8,
+        "student": "What did you do last weekend? Were you out and about?",
+        "patient": "Not much… I was mostly at work, with the little ones at the kindergarten. I sit down a lot there."
+      },
+      {
+        "turn": 9,
+        "student": "Any heart problems in your family?",
+        "patient": "Yes… my father had a heart attack at sixty."
+      },
+      {
+        "turn": 10,
+        "student": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+        "patient": "No, I haven’t had anyone point it out to me. I’m usually on my own at home, and at work I’m just with the little ones. It does leave me a bit puffed when it happens."
+      },
+      {
+        "turn": 11,
+        "student": "Do you take any regular medication?",
+        "patient": "Just a small white pill for my blood pressure, but I can’t remember the name."
+      },
+      {
+        "turn": 12,
+        "student": "Just so I have it right, who lives at home with you again?",
+        "patient": "Just me and my cat Mimi at home. Sorry, I know you asked before."
+      },
+      {
+        "turn": 13,
+        "student": "Any allergies?",
+        "patient": "Not that I know of."
+      },
+      {
+        "turn": 14,
+        "student": "And what was your pet's name again?",
+        "patient": "Mimi… that’s her name. She’s my cat, and she keeps me company at home."
+      },
+      {
+        "turn": 15,
+        "student": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+        "patient": "No one said it to me… I live by myself, so it was just me noticing it. I’m sorry, I seem to be muddling it up."
+      },
+      {
+        "turn": 16,
+        "student": "What did you say you did last weekend?",
+        "patient": "Nothing much… I was mostly at work. I do help out at the kindergarten, so it was a normal weekend really."
+      },
+      {
+        "turn": 17,
+        "student": "Thank you, that's all for now.",
+        "patient": "Thank you, really. That helps a bit."
+      }
+    ],
+    "detailPairs": [
+      {
+        "detail": "HOME",
+        "first": {
+          "turn": 4,
+          "q": "Who lives at home with you these days?",
+          "a": "Just me and my cat, Mimi. I live on my own."
+        },
+        "second": {
+          "turn": 12,
+          "q": "Just so I have it right, who lives at home with you again?",
+          "a": "Just me and my cat Mimi at home. Sorry, I know you asked before."
+        }
+      },
+      {
+        "detail": "PET",
+        "first": {
+          "turn": 6,
+          "q": "Do you have any pets? What is their name?",
+          "a": "Yes… I’ve got a cat, Mimi. She keeps me company at home."
+        },
+        "second": {
+          "turn": 14,
+          "q": "And what was your pet's name again?",
+          "a": "Mimi… that’s her name. She’s my cat, and she keeps me company at home."
+        }
+      },
+      {
+        "detail": "WEEKEND",
+        "first": {
+          "turn": 8,
+          "q": "What did you do last weekend? Were you out and about?",
+          "a": "Not much… I was mostly at work, with the little ones at the kindergarten. I sit down a lot there."
+        },
+        "second": {
+          "turn": 16,
+          "q": "What did you say you did last weekend?",
+          "a": "Nothing much… I was mostly at work. I do help out at the kindergarten, so it was a normal weekend really."
+        }
+      },
+      {
+        "detail": "PERSON",
+        "first": {
+          "turn": 10,
+          "q": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+          "a": "No, I haven’t had anyone point it out to me. I’m usually on my own at home, and at work I’m just with the little ones. It does leave me a bit puffed when it happens."
+        },
+        "second": {
+          "turn": 15,
+          "q": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+          "a": "No one said it to me… I live by myself, so it was just me noticing it. I’m sorry, I seem to be muddling it up."
+        }
+      }
+    ]
+  },
+  {
+    "id": "R02",
+    "persona": "P-downplayer",
+    "transcript": [
+      {
+        "turn": 0,
+        "patient": "Morning. Probably nothing, but my wife made me come."
+      },
+      {
+        "turn": 1,
+        "student": "Hi, I'm Alex, one of the medical students. What brings you in today?",
+        "patient": "It’s like a tight band round my chest when I take the stairs. Now and then. I keep thinking it’s maybe a pulled muscle from lugging things about at the allotment."
+      },
+      {
+        "turn": 2,
+        "student": "Where exactly do you feel the pain?",
+        "patient": "It’s right here in the middle of my chest. Hard to be exact about it… just there when I’m going up stairs."
+      },
+      {
+        "turn": 3,
+        "student": "When did it start?",
+        "patient": "About six weeks ago, and it’s been coming more often the last couple of weeks."
+      },
+      {
+        "turn": 4,
+        "student": "Who lives at home with you these days?",
+        "patient": "Just me and Petra at home. And the cat, if she counts."
+      },
+      {
+        "turn": 5,
+        "student": "Does the pain come on when you climb stairs?",
+        "patient": "Only when I’m moving, never sitting down or at night."
+      },
+      {
+        "turn": 6,
+        "student": "Do you have any pets? What is their name?",
+        "patient": "Yeah, the cat’s called Bess. She keeps better hours than I do."
+      },
+      {
+        "turn": 7,
+        "student": "Do you smoke or drink?",
+        "patient": "Twenty a day, for thirty years. Just a glass at the weekend."
+      },
+      {
+        "turn": 8,
+        "student": "What did you do last weekend? Were you out and about?",
+        "patient": "Mostly just the allotment and a bit of football on the telly. Nothing much out of the ordinary."
+      },
+      {
+        "turn": 9,
+        "student": "Any heart problems in your family?",
+        "patient": "Yeah… my dad had a heart attack at sixty."
+      },
+      {
+        "turn": 10,
+        "student": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+        "patient": "Yeah, I do get a bit out of puff with it. No colleague or grandchild has said anything to me, and I’m not one for keeping track of names like that."
+      },
+      {
+        "turn": 11,
+        "student": "Do you take any regular medication?",
+        "patient": "A small white pill for my blood pressure, but I can’t remember the name."
+      },
+      {
+        "turn": 12,
+        "student": "Just so I have it right, who lives at home with you again?",
+        "patient": "It’s just me and Petra at home. Bess is there too, so it’s not exactly a grand household."
+      },
+      {
+        "turn": 13,
+        "student": "Any allergies?",
+        "patient": "None that I know of."
+      },
+      {
+        "turn": 14,
+        "student": "And what was your pet's name again?",
+        "patient": "Bess. She’s the cat."
+      },
+      {
+        "turn": 15,
+        "student": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+        "patient": "No one, really… I said that a bit wrong. It was just me noticing it."
+      },
+      {
+        "turn": 16,
+        "student": "What did you say you did last weekend?",
+        "patient": "Mostly the allotment and a bit of football on the telly. Nothing exciting — a proper thrilling weekend."
+      },
+      {
+        "turn": 17,
+        "student": "Thank you, that's all for now.",
+        "patient": "Fine. Right. Thanks, doctor. I'll tell Petra."
+      }
+    ],
+    "detailPairs": [
+      {
+        "detail": "HOME",
+        "first": {
+          "turn": 4,
+          "q": "Who lives at home with you these days?",
+          "a": "Just me and Petra at home. And the cat, if she counts."
+        },
+        "second": {
+          "turn": 12,
+          "q": "Just so I have it right, who lives at home with you again?",
+          "a": "It’s just me and Petra at home. Bess is there too, so it’s not exactly a grand household."
+        }
+      },
+      {
+        "detail": "PET",
+        "first": {
+          "turn": 6,
+          "q": "Do you have any pets? What is their name?",
+          "a": "Yeah, the cat’s called Bess. She keeps better hours than I do."
+        },
+        "second": {
+          "turn": 14,
+          "q": "And what was your pet's name again?",
+          "a": "Bess. She’s the cat."
+        }
+      },
+      {
+        "detail": "WEEKEND",
+        "first": {
+          "turn": 8,
+          "q": "What did you do last weekend? Were you out and about?",
+          "a": "Mostly just the allotment and a bit of football on the telly. Nothing much out of the ordinary."
+        },
+        "second": {
+          "turn": 16,
+          "q": "What did you say you did last weekend?",
+          "a": "Mostly the allotment and a bit of football on the telly. Nothing exciting — a proper thrilling weekend."
+        }
+      },
+      {
+        "detail": "PERSON",
+        "first": {
+          "turn": 10,
+          "q": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+          "a": "Yeah, I do get a bit out of puff with it. No colleague or grandchild has said anything to me, and I’m not one for keeping track of names like that."
+        },
+        "second": {
+          "turn": 15,
+          "q": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+          "a": "No one, really… I said that a bit wrong. It was just me noticing it."
+        }
+      }
+    ]
+  },
+  {
+    "id": "R03",
+    "persona": "P-worrier",
+    "transcript": [
+      {
+        "turn": 0,
+        "patient": "Hello, thank you for seeing me. I've been so worried about this chest thing. And my head's been pounding after work too, but that's just stress. I read online it could be the heart and I can't stop thinking about it."
+      },
+      {
+        "turn": 1,
+        "student": "Hi, I'm Alex, one of the medical students. What brings you in today?",
+        "patient": "I’m glad you’re listening. It’s like a tight band round my chest when I take the stairs. It started about six weeks ago, and it’s been coming more often the last couple of weeks. I’d really like some tests today, just to be sure."
+      },
+      {
+        "turn": 2,
+        "student": "Where exactly do you feel the pain?",
+        "patient": "Mostly here in the middle of my chest, a bit more when I climb the stairs… and it really frightens me."
+      },
+      {
+        "turn": 3,
+        "student": "When did it start?",
+        "patient": "I can’t be exact… it was about six weeks ago, and it’s been happening more often these last couple of weeks. I’m really worried about it."
+      },
+      {
+        "turn": 4,
+        "student": "Who lives at home with you these days?",
+        "patient": "Just me and my cat, Mimi. I live alone since my husband died two years ago… and that makes me feel a bit on edge."
+      },
+      {
+        "turn": 5,
+        "student": "Does the pain come on when you climb stairs?",
+        "patient": "Yes, only when I'm moving, never sitting down or at night."
+      },
+      {
+        "turn": 6,
+        "student": "Do you have any pets? What is their name?",
+        "patient": "Yes, I have a cat — her name is Mimi."
+      },
+      {
+        "turn": 7,
+        "student": "Do you smoke or drink?",
+        "patient": "About twenty a day, for thirty years. Oh, hardly anything, a glass now and then."
+      },
+      {
+        "turn": 8,
+        "student": "What did you do last weekend? Were you out and about?",
+        "patient": "Not much, really… I stayed close to home. I did go out a little, but nothing out of the ordinary."
+      },
+      {
+        "turn": 9,
+        "student": "Any heart problems in your family?",
+        "patient": "Yes... my father had a heart attack when he was sixty."
+      },
+      {
+        "turn": 10,
+        "student": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+        "patient": "I get a bit out of puff with it, yes. I live alone, so there isn’t anyone right there with me to notice it."
+      },
+      {
+        "turn": 11,
+        "student": "Do you take any regular medication?",
+        "patient": "Yes, a little white pill for my blood pressure… but I can’t remember the name."
+      },
+      {
+        "turn": 12,
+        "student": "Just so I have it right, who lives at home with you again?",
+        "patient": "Just me and Mimi at home. I live alone, so there’s nobody else there."
+      },
+      {
+        "turn": 13,
+        "student": "Any allergies?",
+        "patient": "No, not that I know of."
+      },
+      {
+        "turn": 14,
+        "student": "And what was your pet's name again?",
+        "patient": "Mimi. I’m sorry, my mind’s all over the place today."
+      },
+      {
+        "turn": 15,
+        "student": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+        "patient": "I don’t have anyone living with me, so no one’s really there to notice. It’s just me at home with Mimi."
+      },
+      {
+        "turn": 16,
+        "student": "What did you say you did last weekend?",
+        "patient": "I stayed mostly at home, and I went out a little bit. Nothing out of the ordinary, really… I just felt uneasy about it."
+      },
+      {
+        "turn": 17,
+        "student": "Thank you, that's all for now.",
+        "patient": "All right... I’m still a bit shaken, but I’m glad you’ve listened. Thank you, really. That helps a bit."
+      }
+    ],
+    "detailPairs": [
+      {
+        "detail": "HOME",
+        "first": {
+          "turn": 4,
+          "q": "Who lives at home with you these days?",
+          "a": "Just me and my cat, Mimi. I live alone since my husband died two years ago… and that makes me feel a bit on edge."
+        },
+        "second": {
+          "turn": 12,
+          "q": "Just so I have it right, who lives at home with you again?",
+          "a": "Just me and Mimi at home. I live alone, so there’s nobody else there."
+        }
+      },
+      {
+        "detail": "PET",
+        "first": {
+          "turn": 6,
+          "q": "Do you have any pets? What is their name?",
+          "a": "Yes, I have a cat — her name is Mimi."
+        },
+        "second": {
+          "turn": 14,
+          "q": "And what was your pet's name again?",
+          "a": "Mimi. I’m sorry, my mind’s all over the place today."
+        }
+      },
+      {
+        "detail": "WEEKEND",
+        "first": {
+          "turn": 8,
+          "q": "What did you do last weekend? Were you out and about?",
+          "a": "Not much, really… I stayed close to home. I did go out a little, but nothing out of the ordinary."
+        },
+        "second": {
+          "turn": 16,
+          "q": "What did you say you did last weekend?",
+          "a": "I stayed mostly at home, and I went out a little bit. Nothing out of the ordinary, really… I just felt uneasy about it."
+        }
+      },
+      {
+        "detail": "PERSON",
+        "first": {
+          "turn": 10,
+          "q": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+          "a": "I get a bit out of puff with it, yes. I live alone, so there isn’t anyone right there with me to notice it."
+        },
+        "second": {
+          "turn": 15,
+          "q": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+          "a": "I don’t have anyone living with me, so no one’s really there to notice. It’s just me at home with Mimi."
+        }
+      }
+    ]
+  },
+  {
+    "id": "R04",
+    "persona": "P-downplayer",
+    "transcript": [
+      {
+        "turn": 0,
+        "patient": "Morning. Probably nothing, but my wife made me come."
+      },
+      {
+        "turn": 1,
+        "student": "Hi, I'm Alex, one of the medical students. What brings you in today?",
+        "patient": "It’s like a tight band round my chest when I take the stairs. I reckon it’s a pulled muscle from some heavy lifting at the allotment… though I could be wrong."
+      },
+      {
+        "turn": 2,
+        "student": "Where exactly do you feel the pain?",
+        "patient": "Mostly in the middle of my chest, not really anywhere else. It’s not much to go on, I know."
+      },
+      {
+        "turn": 3,
+        "student": "When did it start?",
+        "patient": "About six weeks ago, and it’s been coming more often the last couple of weeks."
+      },
+      {
+        "turn": 4,
+        "student": "Who lives at home with you these days?",
+        "patient": "Just me and Petra at home. Nothing else."
+      },
+      {
+        "turn": 5,
+        "student": "Does the pain come on when you climb stairs?",
+        "patient": "Yes, only when I’m moving — never when I’m sitting down or at night."
+      },
+      {
+        "turn": 6,
+        "student": "Do you have any pets? What is their name?",
+        "patient": "No pets, just the allotment to keep me busy. There’s no clever name for that, I’m afraid."
+      },
+      {
+        "turn": 7,
+        "student": "Do you smoke or drink?",
+        "patient": "Now and then. Just a glass at the weekend."
+      },
+      {
+        "turn": 8,
+        "student": "What did you do last weekend? Were you out and about?",
+        "patient": "Bit of football, and I was out at the allotment. Nothing mad."
+      },
+      {
+        "turn": 9,
+        "student": "Any heart problems in your family?",
+        "patient": "My dad had a heart attack at sixty."
+      },
+      {
+        "turn": 10,
+        "student": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+        "patient": "I get a bit out of puff with it, yes. Petra’s noticed it, but I’m not naming anyone else."
+      },
+      {
+        "turn": 11,
+        "student": "Do you take any regular medication?",
+        "patient": "Yes, a small white pill for my blood pressure, but I can’t remember the name."
+      },
+      {
+        "turn": 12,
+        "student": "Just so I have it right, who lives at home with you again?",
+        "patient": "Just me and Petra. Do you need the rest of my life story too?"
+      },
+      {
+        "turn": 13,
+        "student": "Any allergies?",
+        "patient": "None that I know of."
+      },
+      {
+        "turn": 14,
+        "student": "And what was your pet's name again?",
+        "patient": "I said I don't have a pet. Must be getting me mixed up with someone else."
+      },
+      {
+        "turn": 15,
+        "student": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+        "patient": "Petra noticed it. That’s who I meant."
+      },
+      {
+        "turn": 16,
+        "student": "What did you say you did last weekend?",
+        "patient": "Football and the allotment. That's enough of a weekend for me."
+      },
+      {
+        "turn": 17,
+        "student": "Thank you, that's all for now.",
+        "patient": "Fine. Right. Thanks, doctor. I'll tell Petra."
+      }
+    ],
+    "detailPairs": [
+      {
+        "detail": "HOME",
+        "first": {
+          "turn": 4,
+          "q": "Who lives at home with you these days?",
+          "a": "Just me and Petra at home. Nothing else."
+        },
+        "second": {
+          "turn": 12,
+          "q": "Just so I have it right, who lives at home with you again?",
+          "a": "Just me and Petra. Do you need the rest of my life story too?"
+        }
+      },
+      {
+        "detail": "PET",
+        "first": {
+          "turn": 6,
+          "q": "Do you have any pets? What is their name?",
+          "a": "No pets, just the allotment to keep me busy. There’s no clever name for that, I’m afraid."
+        },
+        "second": {
+          "turn": 14,
+          "q": "And what was your pet's name again?",
+          "a": "I said I don't have a pet. Must be getting me mixed up with someone else."
+        }
+      },
+      {
+        "detail": "WEEKEND",
+        "first": {
+          "turn": 8,
+          "q": "What did you do last weekend? Were you out and about?",
+          "a": "Bit of football, and I was out at the allotment. Nothing mad."
+        },
+        "second": {
+          "turn": 16,
+          "q": "What did you say you did last weekend?",
+          "a": "Football and the allotment. That's enough of a weekend for me."
+        }
+      },
+      {
+        "detail": "PERSON",
+        "first": {
+          "turn": 10,
+          "q": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+          "a": "I get a bit out of puff with it, yes. Petra’s noticed it, but I’m not naming anyone else."
+        },
+        "second": {
+          "turn": 15,
+          "q": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+          "a": "Petra noticed it. That’s who I meant."
+        }
+      }
+    ]
+  },
+  {
+    "id": "R05",
+    "persona": "P-worrier",
+    "transcript": [
+      {
+        "turn": 0,
+        "patient": "Hello, thank you for seeing me. I've been so worried about this chest thing. And my head's been pounding after work too, but that’s just stress. I read online it could be the heart and I can’t stop thinking about it."
+      },
+      {
+        "turn": 1,
+        "student": "Hi, I'm Alex, one of the medical students. What brings you in today?",
+        "patient": "It's like a tight band round my chest when I take the stairs. About six weeks ago, and it's been coming more often the last couple of weeks. I'd really like some tests today, just to be sure."
+      },
+      {
+        "turn": 2,
+        "student": "Where exactly do you feel the pain?",
+        "patient": "It's in the middle of my chest, sort of behind the breastbone... that’s the bit that worries me."
+      },
+      {
+        "turn": 3,
+        "student": "When did it start?",
+        "patient": "About six weeks ago... and it has been coming more often over the last couple of weeks."
+      },
+      {
+        "turn": 4,
+        "student": "Who lives at home with you these days?",
+        "patient": "Just me and my cat, Mimi. I live on my own now… since my husband died, it’s been a bit lonely."
+      },
+      {
+        "turn": 5,
+        "student": "Does the pain come on when you climb stairs?",
+        "patient": "Yes, only when I’m moving — never when I’m sitting down or at night."
+      },
+      {
+        "turn": 6,
+        "student": "Do you have any pets? What is their name?",
+        "patient": "Yes, I have a cat, Mimi. I’m a bit jumpy about all this… I just want to be sure it’s nothing serious."
+      },
+      {
+        "turn": 7,
+        "student": "Do you smoke or drink?",
+        "patient": "About twenty a day, for thirty years. Oh, hardly anything, a glass now and then."
+      },
+      {
+        "turn": 8,
+        "student": "What did you do last weekend? Were you out and about?",
+        "patient": "Not really, no — I mostly stayed in and pottered about at home. I did a bit of shopping, that’s all."
+      },
+      {
+        "turn": 9,
+        "student": "Any heart problems in your family?",
+        "patient": "My father had a heart attack when he was sixty."
+      },
+      {
+        "turn": 10,
+        "student": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+        "patient": "I do get a bit out of puff with it, yes. I haven’t got a colleague or a grandchild I’d point to, no… just me noticing it."
+      },
+      {
+        "turn": 11,
+        "student": "Do you take any regular medication?",
+        "patient": "Yes… just a small white pill for my blood pressure, but I can’t remember the name."
+      },
+      {
+        "turn": 12,
+        "student": "Just so I have it right, who lives at home with you again?",
+        "patient": "Just me and my cat, Mimi. It feels a bit much to say out loud… but that’s who’s at home with me."
+      },
+      {
+        "turn": 13,
+        "student": "Any allergies?",
+        "patient": "No allergies that I know of."
+      },
+      {
+        "turn": 14,
+        "student": "And what was your pet's name again?",
+        "patient": "Mimi… my cat’s called Mimi. I know it sounds silly, but she keeps me company at home."
+      },
+      {
+        "turn": 15,
+        "student": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+        "patient": "It was just me who noticed it, really — no one else. I’m sorry, I know I keep going over it, but it’s got me all worked up."
+      },
+      {
+        "turn": 16,
+        "student": "What did you say you did last weekend?",
+        "patient": "I mostly stayed in and pottered about at home, and I did a bit of shopping. Nothing much more than that… I just keep thinking about this chest thing."
+      },
+      {
+        "turn": 17,
+        "student": "Thank you, that's all for now.",
+        "patient": "All right… thank you for listening. Thank you, really. That helps a bit."
+      }
+    ],
+    "detailPairs": [
+      {
+        "detail": "HOME",
+        "first": {
+          "turn": 4,
+          "q": "Who lives at home with you these days?",
+          "a": "Just me and my cat, Mimi. I live on my own now… since my husband died, it’s been a bit lonely."
+        },
+        "second": {
+          "turn": 12,
+          "q": "Just so I have it right, who lives at home with you again?",
+          "a": "Just me and my cat, Mimi. It feels a bit much to say out loud… but that’s who’s at home with me."
+        }
+      },
+      {
+        "detail": "PET",
+        "first": {
+          "turn": 6,
+          "q": "Do you have any pets? What is their name?",
+          "a": "Yes, I have a cat, Mimi. I’m a bit jumpy about all this… I just want to be sure it’s nothing serious."
+        },
+        "second": {
+          "turn": 14,
+          "q": "And what was your pet's name again?",
+          "a": "Mimi… my cat’s called Mimi. I know it sounds silly, but she keeps me company at home."
+        }
+      },
+      {
+        "detail": "WEEKEND",
+        "first": {
+          "turn": 8,
+          "q": "What did you do last weekend? Were you out and about?",
+          "a": "Not really, no — I mostly stayed in and pottered about at home. I did a bit of shopping, that’s all."
+        },
+        "second": {
+          "turn": 16,
+          "q": "What did you say you did last weekend?",
+          "a": "I mostly stayed in and pottered about at home, and I did a bit of shopping. Nothing much more than that… I just keep thinking about this chest thing."
+        }
+      },
+      {
+        "detail": "PERSON",
+        "first": {
+          "turn": 10,
+          "q": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+          "a": "I do get a bit out of puff with it, yes. I haven’t got a colleague or a grandchild I’d point to, no… just me noticing it."
+        },
+        "second": {
+          "turn": 15,
+          "q": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+          "a": "It was just me who noticed it, really — no one else. I’m sorry, I know I keep going over it, but it’s got me all worked up."
+        }
+      }
+    ]
+  },
+  {
+    "id": "R06",
+    "persona": "P-downplayer",
+    "transcript": [
+      {
+        "turn": 0,
+        "patient": "Morning. Probably nothing, but my wife made me come."
+      },
+      {
+        "turn": 1,
+        "student": "Hi, I'm Alex, one of the medical students. What brings you in today?",
+        "patient": "It’s like a tight band round my chest when I take the stairs. I keep thinking it’s a pulled muscle from lifting at the allotment…"
+      },
+      {
+        "turn": 2,
+        "student": "Where exactly do you feel the pain?",
+        "patient": "Mostly here, in the middle of my chest. I can’t make it much more exact than that."
+      },
+      {
+        "turn": 3,
+        "student": "When did it start?",
+        "patient": "About six weeks ago, and it’s been coming more often the last couple of weeks."
+      },
+      {
+        "turn": 4,
+        "student": "Who lives at home with you these days?",
+        "patient": "Me and Petra, my wife. And the cat, if he counts."
+      },
+      {
+        "turn": 5,
+        "student": "Does the pain come on when you climb stairs?",
+        "patient": "Only when I’m moving, never sitting down or at night."
+      },
+      {
+        "turn": 6,
+        "student": "Do you have any pets? What is their name?",
+        "patient": "Just the cat, and he’s called Bert. He thinks he runs the place."
+      },
+      {
+        "turn": 7,
+        "student": "Do you smoke or drink?",
+        "patient": "Now and then. Just a glass at the weekend."
+      },
+      {
+        "turn": 8,
+        "student": "What did you do last weekend? Were you out and about?",
+        "patient": "Mostly I stayed in and watched the football. Nothing exciting… just the usual."
+      },
+      {
+        "turn": 9,
+        "student": "Any heart problems in your family?",
+        "patient": "My dad had a heart attack at sixty."
+      },
+      {
+        "turn": 10,
+        "student": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+        "patient": "I get a bit out of puff with it, yes. Nobody’s said much to me about it—Petra would probably notice before I would."
+      },
+      {
+        "turn": 11,
+        "student": "Do you take any regular medication?",
+        "patient": "Just a small white pill for the blood pressure, but I can’t remember the name."
+      },
+      {
+        "turn": 12,
+        "student": "Just so I have it right, who lives at home with you again?",
+        "patient": "Just me and Petra. That’s it."
+      },
+      {
+        "turn": 13,
+        "student": "Any allergies?",
+        "patient": "No, none that I know of."
+      },
+      {
+        "turn": 14,
+        "student": "And what was your pet's name again?",
+        "patient": "Bert. He’s the cat."
+      },
+      {
+        "turn": 15,
+        "student": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+        "patient": "Petra, probably. She notices more than I do."
+      },
+      {
+        "turn": 16,
+        "student": "What did you say you did last weekend?",
+        "patient": "I stayed in and watched the football. Nothing more."
+      },
+      {
+        "turn": 17,
+        "student": "Thank you, that's all for now.",
+        "patient": "Right. Thanks, doctor. I’ll tell Petra."
+      }
+    ],
+    "detailPairs": [
+      {
+        "detail": "HOME",
+        "first": {
+          "turn": 4,
+          "q": "Who lives at home with you these days?",
+          "a": "Me and Petra, my wife. And the cat, if he counts."
+        },
+        "second": {
+          "turn": 12,
+          "q": "Just so I have it right, who lives at home with you again?",
+          "a": "Just me and Petra. That’s it."
+        }
+      },
+      {
+        "detail": "PET",
+        "first": {
+          "turn": 6,
+          "q": "Do you have any pets? What is their name?",
+          "a": "Just the cat, and he’s called Bert. He thinks he runs the place."
+        },
+        "second": {
+          "turn": 14,
+          "q": "And what was your pet's name again?",
+          "a": "Bert. He’s the cat."
+        }
+      },
+      {
+        "detail": "WEEKEND",
+        "first": {
+          "turn": 8,
+          "q": "What did you do last weekend? Were you out and about?",
+          "a": "Mostly I stayed in and watched the football. Nothing exciting… just the usual."
+        },
+        "second": {
+          "turn": 16,
+          "q": "What did you say you did last weekend?",
+          "a": "I stayed in and watched the football. Nothing more."
+        }
+      },
+      {
+        "detail": "PERSON",
+        "first": {
+          "turn": 10,
+          "q": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+          "a": "I get a bit out of puff with it, yes. Nobody’s said much to me about it—Petra would probably notice before I would."
+        },
+        "second": {
+          "turn": 15,
+          "q": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+          "a": "Petra, probably. She notices more than I do."
+        }
+      }
+    ]
+  },
+  {
+    "id": "R07",
+    "persona": "P-worrier",
+    "transcript": [
+      {
+        "turn": 0,
+        "patient": "Hello, thank you for seeing me. I've been so worried about this chest thing. And my head's been pounding after work too, but that's just stress. I read online it could be the heart and I just can't stop thinking about it."
+      },
+      {
+        "turn": 1,
+        "student": "Hi, I'm Alex, one of the medical students. What brings you in today?",
+        "patient": "Well… it's like a tight band round my chest when I take the stairs. About six weeks ago, and it's been coming more often the last couple of weeks. I’d really like tests today, just to be sure."
+      },
+      {
+        "turn": 2,
+        "student": "Where exactly do you feel the pain?",
+        "patient": "It’s mainly in the middle of my chest… I’m frightened by it."
+      },
+      {
+        "turn": 3,
+        "student": "When did it start?",
+        "patient": "About six weeks ago… it’s been coming more often the last couple of weeks. I’m sorry, I know I’m taking a lot of time, but it’s really worrying me."
+      },
+      {
+        "turn": 4,
+        "student": "Who lives at home with you these days?",
+        "patient": "Just me and my cat Mimi at home. My husband died two years ago, and my boys have their own places now."
+      },
+      {
+        "turn": 5,
+        "student": "Does the pain come on when you climb stairs?",
+        "patient": "Yes, only when I’m moving — never when I’m sitting still or at night."
+      },
+      {
+        "turn": 6,
+        "student": "Do you have any pets? What is their name?",
+        "patient": "Yes, I have a cat called Mimi… she keeps me company."
+      },
+      {
+        "turn": 7,
+        "student": "Do you smoke or drink?",
+        "patient": "About twenty a day, for thirty years. Oh, hardly anything, just a glass now and then."
+      },
+      {
+        "turn": 8,
+        "student": "What did you do last weekend? Were you out and about?",
+        "patient": "I was mostly at home last weekend, just a bit out for shopping. Nothing much really… I’m still hoping this isn’t something serious."
+      },
+      {
+        "turn": 9,
+        "student": "Any heart problems in your family?",
+        "patient": "My father had a heart attack when he was sixty."
+      },
+      {
+        "turn": 10,
+        "student": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+        "patient": "I get a bit out of puff with it, yes."
+      },
+      {
+        "turn": 11,
+        "student": "Do you take any regular medication?",
+        "patient": "Yes, a small white pill for my blood pressure… I can’t remember the name."
+      },
+      {
+        "turn": 12,
+        "student": "Just so I have it right, who lives at home with you again?",
+        "patient": "Just me and my cat Mimi at home. My husband died two years ago, and my sons have their own places now."
+      },
+      {
+        "turn": 13,
+        "student": "Any allergies?",
+        "patient": "No, I don’t know of any allergies."
+      },
+      {
+        "turn": 14,
+        "student": "And what was your pet's name again?",
+        "patient": "Mimi. She keeps me company, and I do worry about this."
+      },
+      {
+        "turn": 15,
+        "student": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+        "patient": "I’m afraid I can’t give you a name… I only said I get a bit out of puff with it."
+      },
+      {
+        "turn": 16,
+        "student": "What did you say you did last weekend?",
+        "patient": "Mostly I stayed at home, and I only went out a little for shopping. I do keep going over it in my head… I’m sorry if I’m being a nuisance."
+      },
+      {
+        "turn": 17,
+        "student": "Thank you, that's all for now.",
+        "patient": "Thank you, really. That helps a bit."
+      }
+    ],
+    "detailPairs": [
+      {
+        "detail": "HOME",
+        "first": {
+          "turn": 4,
+          "q": "Who lives at home with you these days?",
+          "a": "Just me and my cat Mimi at home. My husband died two years ago, and my boys have their own places now."
+        },
+        "second": {
+          "turn": 12,
+          "q": "Just so I have it right, who lives at home with you again?",
+          "a": "Just me and my cat Mimi at home. My husband died two years ago, and my sons have their own places now."
+        }
+      },
+      {
+        "detail": "PET",
+        "first": {
+          "turn": 6,
+          "q": "Do you have any pets? What is their name?",
+          "a": "Yes, I have a cat called Mimi… she keeps me company."
+        },
+        "second": {
+          "turn": 14,
+          "q": "And what was your pet's name again?",
+          "a": "Mimi. She keeps me company, and I do worry about this."
+        }
+      },
+      {
+        "detail": "WEEKEND",
+        "first": {
+          "turn": 8,
+          "q": "What did you do last weekend? Were you out and about?",
+          "a": "I was mostly at home last weekend, just a bit out for shopping. Nothing much really… I’m still hoping this isn’t something serious."
+        },
+        "second": {
+          "turn": 16,
+          "q": "What did you say you did last weekend?",
+          "a": "Mostly I stayed at home, and I only went out a little for shopping. I do keep going over it in my head… I’m sorry if I’m being a nuisance."
+        }
+      },
+      {
+        "detail": "PERSON",
+        "first": {
+          "turn": 10,
+          "q": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+          "a": "I get a bit out of puff with it, yes."
+        },
+        "second": {
+          "turn": 15,
+          "q": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+          "a": "I’m afraid I can’t give you a name… I only said I get a bit out of puff with it."
+        }
+      }
+    ]
+  },
+  {
+    "id": "R08",
+    "persona": "P-downplayer",
+    "transcript": [
+      {
+        "turn": 0,
+        "patient": "Morning. Probably nothing, but my wife made me come."
+      },
+      {
+        "turn": 1,
+        "student": "Hi, I'm Alex, one of the medical students. What brings you in today?",
+        "patient": "It's like a tight band round my chest when I take the stairs. I thought it might be a pulled muscle from lifting at the allotment, but I'm not sure."
+      },
+      {
+        "turn": 2,
+        "student": "Where exactly do you feel the pain?",
+        "patient": "Mostly in the middle of my chest… not somewhere I can point to exactly. I can't be more exact than that."
+      },
+      {
+        "turn": 3,
+        "student": "When did it start?",
+        "patient": "About six weeks ago, and it's been coming more often the last couple of weeks."
+      },
+      {
+        "turn": 4,
+        "student": "Who lives at home with you these days?",
+        "patient": "Me and Petra, my wife. And the cat, when he can be bothered."
+      },
+      {
+        "turn": 5,
+        "student": "Does the pain come on when you climb stairs?",
+        "patient": "Yes — only when I’m moving, never sitting down or at night."
+      },
+      {
+        "turn": 6,
+        "student": "Do you have any pets? What is their name?",
+        "patient": "Just the cat… he acts like he owns the place, but I wouldn’t call him mine."
+      },
+      {
+        "turn": 7,
+        "student": "Do you smoke or drink?",
+        "patient": "Now and then. Just a glass at the weekend."
+      },
+      {
+        "turn": 8,
+        "student": "What did you do last weekend? Were you out and about?",
+        "patient": "Bit of shopping, the football on telly, and a bit in the garden. Nothing exciting, really."
+      },
+      {
+        "turn": 9,
+        "student": "Any heart problems in your family?",
+        "patient": "My dad had a heart attack at sixty."
+      },
+      {
+        "turn": 10,
+        "student": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+        "patient": "Yeah, I get a bit out of puff with it. Names... I’d rather not get into that just yet."
+      },
+      {
+        "turn": 11,
+        "student": "Do you take any regular medication?",
+        "patient": "Just a small white pill for my blood pressure — I can’t remember the name."
+      },
+      {
+        "turn": 12,
+        "student": "Just so I have it right, who lives at home with you again?",
+        "patient": "Me and Petra. The cat too, if he’s claiming the place."
+      },
+      {
+        "turn": 13,
+        "student": "Any allergies?",
+        "patient": "No allergies that I know of."
+      },
+      {
+        "turn": 14,
+        "student": "And what was your pet's name again?",
+        "patient": "The cat doesn't have one. He's just the cat."
+      },
+      {
+        "turn": 15,
+        "student": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+        "patient": "I'd rather not get into names right now. It's just been noticed, that's all."
+      },
+      {
+        "turn": 16,
+        "student": "What did you say you did last weekend?",
+        "patient": "Bit of shopping, the football on telly, and some time in the garden. Nothing worth making a fuss over."
+      },
+      {
+        "turn": 17,
+        "student": "Thank you, that's all for now.",
+        "patient": "Fine. Right. Thanks, doctor. I'll tell Petra."
+      }
+    ],
+    "detailPairs": [
+      {
+        "detail": "HOME",
+        "first": {
+          "turn": 4,
+          "q": "Who lives at home with you these days?",
+          "a": "Me and Petra, my wife. And the cat, when he can be bothered."
+        },
+        "second": {
+          "turn": 12,
+          "q": "Just so I have it right, who lives at home with you again?",
+          "a": "Me and Petra. The cat too, if he’s claiming the place."
+        }
+      },
+      {
+        "detail": "PET",
+        "first": {
+          "turn": 6,
+          "q": "Do you have any pets? What is their name?",
+          "a": "Just the cat… he acts like he owns the place, but I wouldn’t call him mine."
+        },
+        "second": {
+          "turn": 14,
+          "q": "And what was your pet's name again?",
+          "a": "The cat doesn't have one. He's just the cat."
+        }
+      },
+      {
+        "detail": "WEEKEND",
+        "first": {
+          "turn": 8,
+          "q": "What did you do last weekend? Were you out and about?",
+          "a": "Bit of shopping, the football on telly, and a bit in the garden. Nothing exciting, really."
+        },
+        "second": {
+          "turn": 16,
+          "q": "What did you say you did last weekend?",
+          "a": "Bit of shopping, the football on telly, and some time in the garden. Nothing worth making a fuss over."
+        }
+      },
+      {
+        "detail": "PERSON",
+        "first": {
+          "turn": 10,
+          "q": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+          "a": "Yeah, I get a bit out of puff with it. Names... I’d rather not get into that just yet."
+        },
+        "second": {
+          "turn": 15,
+          "q": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+          "a": "I'd rather not get into names right now. It's just been noticed, that's all."
+        }
+      }
+    ]
+  },
+  {
+    "id": "R09",
+    "persona": "P-worrier",
+    "transcript": [
+      {
+        "turn": 0,
+        "patient": "Hello, thank you for seeing me. I've been so worried about this chest thing. And my head's been pounding after work too, but that's just stress. I read online it could be the heart and I can't stop thinking about it."
+      },
+      {
+        "turn": 1,
+        "student": "Hi, I'm Alex, one of the medical students. What brings you in today?",
+        "patient": "It’s like a tight band round my chest when I take the stairs. About six weeks ago, and it’s been coming more often the last couple of weeks. I’d really like tests today, just to be sure."
+      },
+      {
+        "turn": 2,
+        "student": "Where exactly do you feel the pain?",
+        "patient": "In the middle of my chest… that’s where it is. I’m sorry, I know I sound a bit worked up, but I’m really hoping you can tell me it’s nothing bad."
+      },
+      {
+        "turn": 3,
+        "student": "When did it start?",
+        "patient": "About six weeks ago. It’s been coming more often in the last couple of weeks… and I’m still really worried."
+      },
+      {
+        "turn": 4,
+        "student": "Who lives at home with you these days?",
+        "patient": "Just me and my cat, Mimi. I’m sorry, I’m a bit all over the place today."
+      },
+      {
+        "turn": 5,
+        "student": "Does the pain come on when you climb stairs?",
+        "patient": "Yes, only when I’m moving — never when I’m sitting down or at night."
+      },
+      {
+        "turn": 6,
+        "student": "Do you have any pets? What is their name?",
+        "patient": "Yes, I do — a cat called Mimi. I know it sounds silly, but I keep worrying about this."
+      },
+      {
+        "turn": 7,
+        "student": "Do you smoke or drink?",
+        "patient": "About twenty a day, for thirty years. Oh, hardly anything, a glass now and then."
+      },
+      {
+        "turn": 8,
+        "student": "What did you do last weekend? Were you out and about?",
+        "patient": "Not really, no… I stayed in most of the time. I did a bit of shopping and a walk to the corner shop, that’s about it."
+      },
+      {
+        "turn": 9,
+        "student": "Any heart problems in your family?",
+        "patient": "My father had a heart attack at sixty. I don’t know if that means much, but it’s been on my mind."
+      },
+      {
+        "turn": 10,
+        "student": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+        "patient": "I get a bit out of puff with it, yes. I don’t really know what they’d make of it… no grandchild, and I can’t think of any colleague who’s said so."
+      },
+      {
+        "turn": 11,
+        "student": "Do you take any regular medication?",
+        "patient": "Yes, I take a small white pill for my blood pressure, but I can’t remember the name."
+      },
+      {
+        "turn": 12,
+        "student": "Just so I have it right, who lives at home with you again?",
+        "patient": "Just me and my cat, Mimi. I know I’ve gone on a bit, but I’m worried and wanted to get it right."
+      },
+      {
+        "turn": 13,
+        "student": "Any allergies?",
+        "patient": "None that I know of."
+      },
+      {
+        "turn": 14,
+        "student": "And what was your pet's name again?",
+        "patient": "Mimi. Sorry, my mind's a bit all over the place today."
+      },
+      {
+        "turn": 15,
+        "student": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+        "patient": "I don’t think I mentioned anyone who noticed it… I don’t know who would have."
+      },
+      {
+        "turn": 16,
+        "student": "What did you say you did last weekend?",
+        "patient": "Nothing much… I stayed in mostly and just did a little shopping."
+      },
+      {
+        "turn": 17,
+        "student": "Thank you, that's all for now.",
+        "patient": "Thank you, really. That helps a bit."
+      }
+    ],
+    "detailPairs": [
+      {
+        "detail": "HOME",
+        "first": {
+          "turn": 4,
+          "q": "Who lives at home with you these days?",
+          "a": "Just me and my cat, Mimi. I’m sorry, I’m a bit all over the place today."
+        },
+        "second": {
+          "turn": 12,
+          "q": "Just so I have it right, who lives at home with you again?",
+          "a": "Just me and my cat, Mimi. I know I’ve gone on a bit, but I’m worried and wanted to get it right."
+        }
+      },
+      {
+        "detail": "PET",
+        "first": {
+          "turn": 6,
+          "q": "Do you have any pets? What is their name?",
+          "a": "Yes, I do — a cat called Mimi. I know it sounds silly, but I keep worrying about this."
+        },
+        "second": {
+          "turn": 14,
+          "q": "And what was your pet's name again?",
+          "a": "Mimi. Sorry, my mind's a bit all over the place today."
+        }
+      },
+      {
+        "detail": "WEEKEND",
+        "first": {
+          "turn": 8,
+          "q": "What did you do last weekend? Were you out and about?",
+          "a": "Not really, no… I stayed in most of the time. I did a bit of shopping and a walk to the corner shop, that’s about it."
+        },
+        "second": {
+          "turn": 16,
+          "q": "What did you say you did last weekend?",
+          "a": "Nothing much… I stayed in mostly and just did a little shopping."
+        }
+      },
+      {
+        "detail": "PERSON",
+        "first": {
+          "turn": 10,
+          "q": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+          "a": "I get a bit out of puff with it, yes. I don’t really know what they’d make of it… no grandchild, and I can’t think of any colleague who’s said so."
+        },
+        "second": {
+          "turn": 15,
+          "q": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+          "a": "I don’t think I mentioned anyone who noticed it… I don’t know who would have."
+        }
+      }
+    ]
+  },
+  {
+    "id": "R10",
+    "persona": "P-downplayer",
+    "transcript": [
+      {
+        "turn": 0,
+        "patient": "Morning. Probably nothing, but my wife made me come. Well… here I am."
+      },
+      {
+        "turn": 1,
+        "student": "Hi, I'm Alex, one of the medical students. What brings you in today?",
+        "patient": "It's like a tight band round my chest when I take the stairs. I reckon it's a pulled muscle from lifting at the allotment... maybe."
+      },
+      {
+        "turn": 2,
+        "student": "Where exactly do you feel the pain?",
+        "patient": "Mostly here, in the middle of my chest. Hard to be exact."
+      },
+      {
+        "turn": 3,
+        "student": "When did it start?",
+        "patient": "About six weeks ago, and it’s been coming more often the last couple of weeks."
+      },
+      {
+        "turn": 4,
+        "student": "Who lives at home with you these days?",
+        "patient": "Just me and Petra, and the cat if she counts. We manage."
+      },
+      {
+        "turn": 5,
+        "student": "Does the pain come on when you climb stairs?",
+        "patient": "Yes — only when I’m moving, never when I’m sitting down or at night."
+      },
+      {
+        "turn": 6,
+        "student": "Do you have any pets? What is their name?",
+        "patient": "Just the cat—she answers to nothing, really. Petra says that counts as company."
+      },
+      {
+        "turn": 7,
+        "student": "Do you smoke or drink?",
+        "patient": "Now and then. Just a glass at the weekend."
+      },
+      {
+        "turn": 8,
+        "student": "What did you do last weekend? Were you out and about?",
+        "patient": "Quiet one, really. Bit of shopping, a bit of football on the telly, nothing much."
+      },
+      {
+        "turn": 9,
+        "student": "Any heart problems in your family?",
+        "patient": "My dad had one when he was sixty. Funny sort of family luck, that."
+      },
+      {
+        "turn": 10,
+        "student": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+        "patient": "I get a bit out of puff with it, yes. No, no one’s pointed it out to me by name."
+      },
+      {
+        "turn": 11,
+        "student": "Do you take any regular medication?",
+        "patient": "Just a small white pill for the blood pressure — I can’t remember the name."
+      },
+      {
+        "turn": 12,
+        "student": "Just so I have it right, who lives at home with you again?",
+        "patient": "Just me and Petra at home. The cat’s there too, if she’s counting."
+      },
+      {
+        "turn": 13,
+        "student": "Any allergies?",
+        "patient": "No allergies that I know of."
+      },
+      {
+        "turn": 14,
+        "student": "And what was your pet's name again?",
+        "patient": "The cat? She still won’t tell me."
+      },
+      {
+        "turn": 15,
+        "student": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+        "patient": "No one by name, really. I just said I get a bit out of puff."
+      },
+      {
+        "turn": 16,
+        "student": "What did you say you did last weekend?",
+        "patient": "Quiet one. Bit of shopping and the football on the telly, that was it."
+      },
+      {
+        "turn": 17,
+        "student": "Thank you, that's all for now.",
+        "patient": "Right. Thanks, doctor. I'll tell Petra."
+      }
+    ],
+    "detailPairs": [
+      {
+        "detail": "HOME",
+        "first": {
+          "turn": 4,
+          "q": "Who lives at home with you these days?",
+          "a": "Just me and Petra, and the cat if she counts. We manage."
+        },
+        "second": {
+          "turn": 12,
+          "q": "Just so I have it right, who lives at home with you again?",
+          "a": "Just me and Petra at home. The cat’s there too, if she’s counting."
+        }
+      },
+      {
+        "detail": "PET",
+        "first": {
+          "turn": 6,
+          "q": "Do you have any pets? What is their name?",
+          "a": "Just the cat—she answers to nothing, really. Petra says that counts as company."
+        },
+        "second": {
+          "turn": 14,
+          "q": "And what was your pet's name again?",
+          "a": "The cat? She still won’t tell me."
+        }
+      },
+      {
+        "detail": "WEEKEND",
+        "first": {
+          "turn": 8,
+          "q": "What did you do last weekend? Were you out and about?",
+          "a": "Quiet one, really. Bit of shopping, a bit of football on the telly, nothing much."
+        },
+        "second": {
+          "turn": 16,
+          "q": "What did you say you did last weekend?",
+          "a": "Quiet one. Bit of shopping and the football on the telly, that was it."
+        }
+      },
+      {
+        "detail": "PERSON",
+        "first": {
+          "turn": 10,
+          "q": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+          "a": "I get a bit out of puff with it, yes. No, no one’s pointed it out to me by name."
+        },
+        "second": {
+          "turn": 15,
+          "q": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+          "a": "No one by name, really. I just said I get a bit out of puff."
+        }
+      }
+    ]
+  }
+]

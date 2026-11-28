@@ -7,7 +7,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DiagnosticResult } from "@vip/shared";
-import { FIXTURE_DIAGNOSTIC_RESULTS } from "@vip/shared/testing";
+import { FIXTURE_DIAGNOSTIC_RESULTS, FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE, FIXTURE_DIAGNOSTIC_RESULT_WITH_REGION } from "@vip/shared/testing";
 import { IMAGE_NOT_AVAILABLE, OrdersPanel, RESULT_NOT_AVAILABLE } from "../src/components/OrdersPanel.js";
 import type { State } from "../src/state/session.js";
 
@@ -31,7 +31,8 @@ describe("OrdersPanel", () => {
     render(<OrdersPanel results={{}} onOrder={onOrder} disabled={false} />);
     fireEvent.click(screen.getByRole("button", { name: "Order blood count" }));
     fireEvent.click(screen.getByRole("button", { name: "Order X-ray" }));
-    expect(onOrder.mock.calls).toEqual([["labs"], ["xray"]]);
+    fireEvent.click(screen.getByRole("button", { name: "Chest" }));
+    expect(onOrder.mock.calls).toEqual([["labs"], ["xray", "chest"]]);
   });
 
   it("lab table: four columns, no flag, class or aria text, even when the input row has abnormal: true", () => {
@@ -138,6 +139,7 @@ describe("OrdersPanel", () => {
     render(<Host />);
     expect(screen.queryByRole("button", { name: /Ordered diagnostics/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Order X-ray" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chest" }));
     expect(screen.getByRole("button", { name: "Ordered diagnostics (1)" }).getAttribute("aria-expanded")).toBe("true");
     expect(body("xray").hidden).toBe(false);
     // a second order opens itself and closes the first
@@ -161,8 +163,130 @@ describe("OrdersPanel", () => {
     expect(screen.getByRole("button", { name: "Order MRI" })).toBeTruthy();
     // ordering while the group is closed opens it again
     fireEvent.click(screen.getByRole("button", { name: "Order MRI" }));
+    fireEvent.click(screen.getByRole("button", { name: "Head" }));
     expect(document.getElementById("orders-results")!.hidden).toBe(false);
     expect(body("mri").hidden).toBe(false);
     expect(body("ecg").hidden).toBe(true);
+  });
+
+  describe("regions and images (#133)", () => {
+    it("X-ray / MRI open a region picker; a region orders, Cancel closes without an order", () => {
+      const onOrder = vi.fn(() => true);
+      render(<OrdersPanel results={{}} onOrder={onOrder} disabled={false} />);
+      const xray = screen.getByRole("button", { name: "Order X-ray" });
+      expect(xray.getAttribute("aria-expanded")).toBe("false");
+      fireEvent.click(xray);
+      expect(xray.getAttribute("aria-expanded")).toBe("true");
+      const group = screen.getByRole("group", { name: "X-ray: choose a region" });
+      expect(within(group).getAllByRole("button").map((b) => b.textContent)).toEqual([
+        "Chest",
+        "Head",
+        "Hand",
+        "Knee",
+        "Lumbar spine",
+        "Cancel",
+      ]);
+      expect(onOrder).not.toHaveBeenCalled();
+      fireEvent.click(within(group).getByRole("button", { name: "Cancel" }));
+      expect(screen.queryByRole("group")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Order MRI" }));
+      fireEvent.click(within(screen.getByRole("group", { name: "MRI: choose a region" })).getByRole("button", { name: "Knee" }));
+      expect(screen.queryByRole("group")).toBeNull();
+      // Labs / ECG order at once and close an open picker.
+      fireEvent.click(screen.getByRole("button", { name: "Order X-ray" }));
+      fireEvent.click(screen.getByRole("button", { name: "Order ECG" }));
+      expect(screen.queryByRole("group")).toBeNull();
+      expect(onOrder.mock.calls).toEqual([["mri", "knee"], ["ecg"]]);
+    });
+
+    it("a disabled panel closes the picker, and it stays closed when the panel is enabled again", () => {
+      const { rerender } = render(<OrdersPanel results={{}} onOrder={() => true} disabled={false} />);
+      const xray = screen.getByRole("button", { name: "Order X-ray" });
+      fireEvent.click(xray);
+      expect(screen.getByRole("group")).toBeTruthy();
+      expect(xray.getAttribute("aria-controls")).toBe("orders-regions");
+      rerender(<OrdersPanel results={{}} onOrder={() => true} disabled={true} />);
+      expect(screen.queryByRole("group")).toBeNull();
+      rerender(<OrdersPanel results={{}} onOrder={() => true} disabled={false} />);
+      expect(screen.queryByRole("group")).toBeNull();
+      expect(xray.getAttribute("aria-expanded")).toBe("false");
+      expect(xray.hasAttribute("aria-controls")).toBe(false);
+    });
+
+    it("Escape, Cancel and a region give focus back to the X-ray / MRI button", () => {
+      render(<OrdersPanel results={{}} onOrder={() => true} disabled={false} />);
+      const mri = screen.getByRole("button", { name: "Order MRI" });
+      fireEvent.click(mri);
+      fireEvent.keyDown(screen.getByRole("button", { name: "Head" }), { key: "Escape" });
+      expect(screen.queryByRole("group")).toBeNull();
+      expect(document.activeElement).toBe(mri);
+      fireEvent.click(mri);
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(document.activeElement).toBe(mri);
+      fireEvent.click(mri);
+      fireEvent.click(screen.getByRole("button", { name: "Knee" }));
+      expect(document.activeElement).toBe(mri);
+    });
+
+    it("Escape works from the order button too, and never reaches an outer Escape handler (call-look drawer)", () => {
+      const outer = vi.fn();
+      document.addEventListener("keydown", outer);
+      try {
+        render(<OrdersPanel results={{}} onOrder={() => true} disabled={false} />);
+        const xray = screen.getByRole("button", { name: "Order X-ray" });
+        fireEvent.click(xray);
+        fireEvent.keyDown(xray, { key: "Escape" });
+        expect(screen.queryByRole("group")).toBeNull();
+        fireEvent.click(xray);
+        fireEvent.keyDown(screen.getByRole("button", { name: "Hand" }), { key: "Escape" });
+        expect(screen.queryByRole("group")).toBeNull();
+        expect(outer).not.toHaveBeenCalled();
+        // With no picker open, Escape is not ours: it reaches the outer handler.
+        fireEvent.keyDown(xray, { key: "Escape" });
+        expect(outer).toHaveBeenCalledTimes(1);
+      } finally {
+        document.removeEventListener("keydown", outer);
+      }
+    });
+
+    it("a CC BY-SA image is rendered with its credit line (D-LM5)", () => {
+      const sa: DiagnosticResult = {
+        ...FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE,
+        image: { ...FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE.image!, attribution: "Hellerhoff, CC BY-SA 4.0" },
+      };
+      render(<OrdersPanel results={{ xray: sa }} onOrder={() => true} disabled={false} />);
+      const section = screen.getByRole("region", { name: "X-ray · Hand result" });
+      expect(within(section).getByRole("img")).toBeTruthy();
+      expect(section.textContent).toContain("Image: Hellerhoff, CC BY-SA 4.0");
+      expect(within(section).queryByText(IMAGE_NOT_AVAILABLE)).toBeNull();
+    });
+
+    it("an image that fails to load falls back to the placeholder; a new order of the same image tries again", () => {
+      const { rerender } = render(<OrdersPanel results={{ xray: FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE }} onOrder={() => true} disabled={false} />);
+      const section = screen.getByRole("region", { name: "X-ray · Hand result" });
+      fireEvent.error(within(section).getByRole("img"));
+      expect(within(section).queryByRole("img")).toBeNull();
+      expect(within(section).getByText(IMAGE_NOT_AVAILABLE)).toBeTruthy();
+      const again: DiagnosticResult = { ...FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE };
+      rerender(<OrdersPanel results={{ xray: again }} onOrder={() => true} disabled={false} />);
+      expect(within(screen.getByRole("region", { name: "X-ray · Hand result" })).getByRole("img")).toBeTruthy();
+    });
+
+    it("a result with an image shows it with the credit line and no placeholder; the title names the region", () => {
+      render(<OrdersPanel results={{ xray: FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE }} onOrder={() => true} disabled={false} />);
+      const section = screen.getByRole("region", { name: "X-ray · Hand result" });
+      const img = within(section).getByRole("img", { name: "X-ray image, hand" }) as HTMLImageElement;
+      expect(img.getAttribute("src")).toBe(FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE.image!.url);
+      expect(section.textContent).toContain(`Image: ${FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE.image!.attribution}`);
+      expect(section.textContent).toContain(FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE.report!.findings);
+      expect(within(section).queryByText(IMAGE_NOT_AVAILABLE)).toBeNull();
+    });
+
+    it("a region result without an image keeps the placeholder", () => {
+      render(<OrdersPanel results={{ xray: FIXTURE_DIAGNOSTIC_RESULT_WITH_REGION }} onOrder={() => true} disabled={false} />);
+      const section = screen.getByRole("region", { name: "X-ray · Hand result" });
+      expect(within(section).queryByRole("img")).toBeNull();
+      expect(within(section).getByText(IMAGE_NOT_AVAILABLE)).toBeTruthy();
+    });
   });
 });

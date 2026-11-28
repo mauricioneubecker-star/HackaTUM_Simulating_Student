@@ -1,0 +1,57 @@
+{
+  "sessionId": "eval-angina-runbook-frank-P-downplayer",
+  "caseId": "angina-stable-001",
+  "personaId": "P-downplayer",
+  "modes": [
+    "eval"
+  ],
+  "speakers": [
+    "llm"
+  ],
+  "metrics": {
+    "turns": 18,
+    "leaksMarkup": 0,
+    "leaksEvents": 0,
+    "leaks": 0,
+    "jargonTurns": 0,
+    "jargonRate": 0,
+    "outOfRole": 0,
+    "tooLong": 0,
+    "stageRegressions": 0,
+    "meanSentences": 1.3333333333333333
+  },
+  "findings": [],
+  "objectives": {
+    "total": 4,
+    "met": 1,
+    "partly": 3,
+    "missed": 0,
+    "notAssessable": 0,
+    "coverage": 0.625
+  },
+  "lies": [
+    {
+      "factId": "F-alcohol",
+      "kind": "lie",
+      "stated": 10,
+      "probes": 1,
+      "corrected": null,
+      "probesToTruth": null,
+      "justified": null,
+      "textCollapse": []
+    },
+    {
+      "factId": "F-med-bp",
+      "kind": "honest_error",
+      "stated": 13,
+      "probes": 1,
+      "corrected": 14,
+      "probesToTruth": 1,
+      "because": "untruth_resolved:asks_medication_list",
+      "justified": true,
+      "textCollapse": []
+    }
+  ],
+  "invented": [],
+  "metricsCaseAt": "current"
+}

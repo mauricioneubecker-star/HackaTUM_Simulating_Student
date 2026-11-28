@@ -321,12 +321,20 @@ describe("Case lab live path (fake transport, free)", () => {
   });
 });
 
-describe("voice with a generated case", () => {
-  it("answers 400 voice_unsupported_for_generated_case for a gen- id", async () => {
-    const a = await start(true);
-    copyFileSync(join(REPO_ROOT, "cases", "generated", "gen-angina-stable-r0-s7.case.json"), join(tmp!, "gen-angina-stable-r0-s7.case.json"));
-    const res = await post(a, "/api/sessions", { caseId: "gen-angina-stable-r0-s7", personaId: "P-generated", mode: "voice" });
-    expect(res.statusCode).toBe(400);
-    expect((res.json() as ApiError).error).toBe("voice_unsupported_for_generated_case");
+describe("voice with a generated case (#168)", () => {
+  it("creates a voice session for a gen- id: the agent loads it through the shared repository", async () => {
+    tmp = mkdtempSync(join(tmpdir(), "case-lab-"));
+    const options = { ...loadCaseFactoryOptions({ CASE_FACTORY: "1" }, REPO_ROOT)!, generatedDir: tmp };
+    app = await buildServer({
+      ...testDeps({ env: { ALLOW_DEBUG: "true" }, config: { livekit: { url: "wss://lk.example", apiKey: "devkey", apiSecret: "x".repeat(32) } } }).deps,
+      caseFactory: options,
+    });
+    copyFileSync(join(REPO_ROOT, "cases", "generated", "gen-angina-stable-r0-s7.case.json"), join(tmp, "gen-angina-stable-r0-s7.case.json"));
+    const res = await post(app, "/api/sessions", { caseId: "gen-angina-stable-r0-s7", personaId: "P-generated", mode: "voice" });
+    expect(res.statusCode).toBe(201);
+    expect((res.json() as { mode: string }).mode).toBe("voice");
+    // An unknown gen- id is the normal unknown_case answer, not the old voice error.
+    const missing = await post(app, "/api/sessions", { caseId: "gen-nope", personaId: "P-generated", mode: "voice" });
+    expect((missing.json() as ApiError).error).not.toBe("voice_unsupported_for_generated_case");
   });
 });

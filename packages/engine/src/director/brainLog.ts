@@ -39,7 +39,6 @@ export function buildBrainLog(decision: BrainDecision, outcome: BrainOutcome): B
   const parts: BrainPart[] = [];
   if (decision.appraisal) parts.push("appraisal");
   if (decision.direction) parts.push("direction");
-  if (decision.lie) parts.push("lie");
   if (decision.end !== undefined) parts.push("end");
   if (decision.deflections?.length) parts.push("deflections");
   if (decision.iceReleases?.length) parts.push("iceReleases");
@@ -49,8 +48,6 @@ export function buildBrainLog(decision: BrainDecision, outcome: BrainOutcome): B
     parts,
     ...(raw ? { appraisalRaw: raw } : {}),
     ...(decision.direction ? { direction: { intent: decision.direction.intent, kept: outcome.directionKept } } : {}),
-    // The engine does not consume BrainDecision.lie yet, so it is never applied (see BrainLog.lie).
-    ...(decision.lie ? { lie: { factId: decision.lie.factId, action: decision.lie.action, applied: false } } : {}),
     ...(decision.end !== undefined
       ? { end: { proposed: decision.end === true, honoured: decision.end === true && outcome.endHonoured } }
       : {}),

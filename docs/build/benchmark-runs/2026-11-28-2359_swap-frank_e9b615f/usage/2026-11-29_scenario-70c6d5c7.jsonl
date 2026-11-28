@@ -1,0 +1,11 @@
+{"ts":"2026-11-28T23:00:00.108Z","source":"scenario","kind":"speaker","model":"gpt-5.4-mini","inputTokens":1835,"cachedTokens":1280,"outputTokens":22}
+{"ts":"2026-11-28T23:00:01.118Z","source":"scenario","kind":"speaker","model":"gpt-5.4-mini","inputTokens":1876,"cachedTokens":1280,"outputTokens":11}
+{"ts":"2026-11-28T23:00:01.842Z","source":"scenario","kind":"speaker","model":"gpt-5.4-mini","inputTokens":1921,"cachedTokens":1280,"outputTokens":15}
+{"ts":"2026-11-28T23:00:02.833Z","source":"scenario","kind":"speaker","model":"gpt-5.4-mini","inputTokens":1966,"cachedTokens":0,"outputTokens":15}
+{"ts":"2026-11-28T23:00:03.541Z","source":"scenario","kind":"speaker","model":"gpt-5.4-mini","inputTokens":1987,"cachedTokens":0,"outputTokens":18}
+{"ts":"2026-11-28T23:00:04.259Z","source":"scenario","kind":"speaker","model":"gpt-5.4-mini","inputTokens":2116,"cachedTokens":0,"outputTokens":14}
+{"ts":"2026-11-28T23:00:04.950Z","source":"scenario","kind":"speaker","model":"gpt-5.4-mini","inputTokens":2092,"cachedTokens":0,"outputTokens":28}
+{"ts":"2026-11-28T23:00:05.898Z","source":"scenario","kind":"speaker","model":"gpt-5.4-mini","inputTokens":2240,"cachedTokens":0,"outputTokens":37}
+{"ts":"2026-11-28T23:00:06.482Z","source":"scenario","kind":"speaker","model":"gpt-5.4-mini","inputTokens":2233,"cachedTokens":0,"outputTokens":16}
+{"ts":"2026-11-28T23:00:07.315Z","source":"scenario","kind":"speaker","model":"gpt-5.4-mini","inputTokens":2279,"cachedTokens":1792,"outputTokens":16}
+{"ts":"2026-11-28T23:00:07.852Z","source":"scenario","kind":"speaker","model":"gpt-5.4-mini","inputTokens":2323,"cachedTokens":1792,"outputTokens":13}

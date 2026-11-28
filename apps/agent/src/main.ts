@@ -11,6 +11,7 @@ import * as silero from "@livekit/agents-plugin-silero";
 import dotenv from "dotenv";
 import {
   FileCaseRepository,
+  caseRepositoryFor,
   createEncounter,
   createEngineFactory,
   createLlmClient,
@@ -29,7 +30,8 @@ import { AGENT_NAME, TOPICS, type DispatchMetadata, type UsageRecorder, type Eng
 import { fakeEngineFactory } from "@vip/shared/testing";
 import { handleControlText, forwardStateEvents, stopSessionOnEnd } from "./control.js";
 import { readAgentEnv } from "./env.js";
-import { turnDetectorModelError } from "./modelFiles.js";
+import { ensureOfflineTokenizerProbe, turnDetectorModelError } from "./modelFiles.js";
+import { dropUnusedTurnRunners } from "./turnHandling.js";
 import { pickPipeline, voiceModelLabels } from "./pipelines/index.js";
 import { parseDispatchMetadata } from "./protocol.js";
 import { createVoiceProviders } from "./providers/index.js";
@@ -57,7 +59,7 @@ async function buildEngine(
   usage: UsageRecorder,
 ): Promise<{ engine: PatientEngine; cfg: EngineEnvConfig; caseFile: MvpCaseFile }> {
   const cfg = loadEngineConfig(process.env, { repoRoot });
-  const caseFile = await new FileCaseRepository(cfg.casesDir).get(meta.caseId);
+  const caseFile = await caseRepositoryFor(new FileCaseRepository(cfg.casesDir), process.env, cfg.allowDebug, repoRoot).get(meta.caseId); // Case lab cases (#168)
   if (!caseFile) throw new Error(`case not found: ${meta.caseId}`);
   const factory = engine === "real" ? createEngineFactory(defaultDeps()) : fakeEngineFactory;
   // No-op client unless SPEAKER=llm or a brain/analyzer model is set (default: template + rules, no LLM call).
@@ -170,7 +172,13 @@ export default defineAgent({
       if (encounter.ended) session.shutdown({ drain: false, reason: "vip_ended_during_start" });
     } catch (e) {
       console.error(`[vip] session setup failed: ${e instanceof Error ? e.message : String(e)}`);
-      publish({ type: "error", message: "The session could not be started.", recoverable: true });
+      // #168: a gen- case needs CASE_FACTORY=1 + ALLOW_DEBUG in the agent's env; say so instead of the generic text.
+      const notFound = e instanceof Error && e.message.startsWith("case not found");
+      publish({
+        type: "error",
+        message: notFound ? "The voice agent does not know this case (a Case lab case needs CASE_FACTORY=1 and ALLOW_DEBUG on the agent too)." : "The session could not be started.",
+        recoverable: !notFound,
+      });
       ctx.shutdown("setup_failed");
     }
   },
@@ -182,5 +190,8 @@ if (modelError) {
   console.error(`[vip] ${modelError}`);
   process.exit(1);
 }
+// #164: start without huggingface.co (tokenizer check answered from disk); only the en text EOU runner (upstream race).
+ensureOfflineTokenizerProbe(process.argv, process.env);
+dropUnusedTurnRunners();
 
 cli.runApp(new ServerOptions({ agent: fileURLToPath(import.meta.url), agentName: AGENT_NAME }));

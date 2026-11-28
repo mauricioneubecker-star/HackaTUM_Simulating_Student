@@ -16,16 +16,20 @@ import { createEngineFactory } from "../engine/factory.js";
 import { createLlmClient } from "../engine/llmClient.js";
 import { createUsageRecorder } from "../usage/index.js";
 import { loadEvalScripts, replay, type EvalScript } from "../eval/replay.js";
+import { lieCollapse, lieCollapseCounts } from "../eval/lieCollapse.js";
+import { inventedDetails } from "../eval/invented.js";
+import { applySwap, loadSwapSpec, type SwapSpec } from "./swap.js";
 
 /** Default hard stop (USD) when `--live` is given without `--max-usd`. */
 export const DEFAULT_MAX_USD_LIVE = 1;
 
 /** Usage text. */
-export const SCENARIO_USAGE = `Usage: npm run scenario -w @vip/engine -- [--scripts <dir>] [--only <id,...>] [--out <dir>]
-       [--live] [--max-usd <n>] [--label <s>]
-Runs every script x persona of <dir> (default packages/engine/evals, includes the RUNBOOK §4 scripts) through the real
-engine. Engine switches from env: SPEAKER, LLM_MODE, DIRECTOR, BRAIN_MODEL, BRAIN_TIMEOUT_MS (free by default).
+export const SCENARIO_USAGE = `Usage: npm run scenario -w @vip/engine -- [--scripts <dir[,dir…]>] [--only <id,...>] [--out <dir>]
+       [--live] [--max-usd <n>] [--label <s>] [--swap <spec.json>]
+Runs every script x persona of <dir>(s) (default packages/engine/evals, includes the RUNBOOK §4 scripts; not evals/experiments/) through the real
+engine. Engine switches from env: SPEAKER, LLM_MODE, DIRECTOR, BRAIN_MODEL, BRAIN_TIMEOUT_MS, BRAIN_REASONING, SLOW_BRAIN[_MODEL|_REASONING|_EVERY|_TIMEOUT_MS], SPEAKER_ANTI_REPEAT (free by default).
 A config that makes paid calls refuses to start without --live; --max-usd (default ${DEFAULT_MAX_USD_LIVE.toFixed(2)} with --live) stops before the next turn.
+--swap overrides one persona's demographics at load time (#90, evals/swaps/*.json); cases on disk stay untouched.
 Output: <out>/<scriptId>.<personaId>.jsonl + meta.json (default out: logs/scenarios/<YYYY-MM-DD-HHMM>_<label>).`;
 
 /** Parsed command line. */
@@ -36,6 +40,8 @@ export interface ScenarioArgs {
   live: boolean;
   maxUsd?: number;
   label: string;
+  /** #90: swap spec file; applied to the persona it names (the case on disk is not touched). */
+  swap?: string;
   help: boolean;
 }
 
@@ -54,6 +60,7 @@ export function parseScenarioArgs(argv: string[]): ScenarioArgs {
       live: { type: "boolean", default: false },
       "max-usd": { type: "string" },
       label: { type: "string" },
+      swap: { type: "string" },
       help: { type: "boolean", short: "h", default: false },
     },
   });
@@ -66,6 +73,7 @@ export function parseScenarioArgs(argv: string[]): ScenarioArgs {
     live: values.live,
     maxUsd,
     label: (values.label ?? "run").replace(/[^A-Za-z0-9._-]+/g, "-"),
+    swap: values.swap,
     help: values.help,
   };
 }
@@ -123,6 +131,44 @@ export class UsageMeter implements LlmClient {
   }
 }
 
+/**
+ * The experiment-arm switches of a resolved config (#105), as strings like the env vars.
+ * @param c Resolved config.
+ * @returns `BRAIN_REASONING` (when overridden), `SLOW_BRAIN` and, with the slow brain on, its model / reasoning /
+ *   cadence / budget, and `SPEAKER_ANTI_REPEAT`.
+ */
+export function armSwitches(c: EngineEnvConfig): Record<string, string | number> {
+  const sb = c.slowBrain;
+  return {
+    ...(c.brainReasoning ? { BRAIN_REASONING: c.brainReasoning } : {}),
+    SLOW_BRAIN: sb?.enabled ? "on" : "off",
+    ...(sb?.enabled
+      ? { SLOW_BRAIN_MODEL: sb.model, SLOW_BRAIN_REASONING: sb.reasoning, SLOW_BRAIN_EVERY: sb.every, SLOW_BRAIN_TIMEOUT_MS: sb.timeoutMs }
+      : {}),
+    SPEAKER_ANTI_REPEAT: c.speakerAntiRepeat ? "on" : "off",
+  };
+}
+
+/**
+ * Slow-brain totals of a run's turn lines (#105), kept apart from the fast brain's latency.
+ * @param lines Turn-log lines.
+ * @returns Calls with a plan / error, summed and max call latency (ms) and token usage.
+ */
+export function slowBrainSummary(lines: readonly TurnLogLine[]): { plans: number; errors: number; latencyMsTotal: number; latencyMsMax: number; inputTokens: number; outputTokens: number } {
+  const out = { plans: 0, errors: 0, latencyMsTotal: 0, latencyMsMax: 0, inputTokens: 0, outputTokens: 0 };
+  for (const l of lines) {
+    const b = l.events.some((e) => e.startsWith("slow_brain_plan") || e.startsWith("slow_brain_error")) ? l.director?.slowBrain : undefined;
+    if (!b) continue;
+    if (b.error) out.errors += 1;
+    else out.plans += 1;
+    out.latencyMsTotal += b.latencyMs;
+    out.latencyMsMax = Math.max(out.latencyMsMax, b.latencyMs);
+    out.inputTokens += b.usage?.inputTokens ?? 0;
+    out.outputTokens += b.usage?.outputTokens ?? 0;
+  }
+  return out;
+}
+
 /** Outcome of one (script, persona) run. */
 export interface ScenarioRun {
   scriptId: string;
@@ -137,6 +183,12 @@ export interface ScenarioRun {
   events: Record<string, number>;
   /** Cut short or skipped because the cost limit was reached. */
   stoppedByLimit: boolean;
+  /** #176: lie collapse counts (untruths stated / held / corrected / unjustified / text collapse, probes to truth). */
+  lies?: ReturnType<typeof lieCollapseCounts>;
+  /** #176: suspected invented medical details (sentences). */
+  invented?: number;
+  /** #105: slow-brain totals (only with `SLOW_BRAIN=on`). */
+  slowBrain?: ReturnType<typeof slowBrainSummary>;
 }
 
 /** Result of {@link runScenarios}. */
@@ -213,12 +265,21 @@ export async function runScenarios(args: ScenarioArgs, ctx: ScenarioContext): Pr
   const maxUsd = args.maxUsd ?? (paid ? DEFAULT_MAX_USD_LIVE : undefined);
 
   const abs = (p: string): string => (isAbsolute(p) ? p : resolve(cwd, p));
-  const scriptsDir = args.scripts ? abs(args.scripts) : join(ctx.repoRoot, "packages", "engine", "evals");
-  let scripts = loadEvalScripts(scriptsDir);
+  // `--scripts` takes one folder or a comma-separated list (#105: `evals` plus `evals/experiments`); ids must be unique.
+  const scriptsDirs = args.scripts ? args.scripts.split(",").map((d) => abs(d.trim())).filter(Boolean) : [join(ctx.repoRoot, "packages", "engine", "evals")];
+  let scripts = scriptsDirs.flatMap((d) => loadEvalScripts(d));
+  const dup = scripts.map((s) => s.id).filter((id, i, a) => a.indexOf(id) !== i);
+  if (dup.length) throw new Error(`duplicate script id(s) across --scripts folders: ${[...new Set(dup)].join(", ")}`);
   if (args.only) {
     const unknown = args.only.filter((id) => !scripts.some((s) => s.id === id));
     if (unknown.length) throw new Error(`unknown script id(s): ${unknown.join(", ")} (have ${scripts.map((s) => s.id).join(", ")})`);
     scripts = scripts.filter((s) => args.only!.includes(s.id));
+  }
+  const swapSpec: SwapSpec | undefined = args.swap ? loadSwapSpec(abs(args.swap)) : undefined;
+  const swapNotes: string[] = [];
+  // fail before any (possibly paid) run when the spec fits no selected script x persona
+  if (swapSpec && !scripts.some((s) => s.caseId === swapSpec.caseId && s.personas.includes(swapSpec.personaId))) {
+    throw new Error(`--swap ${swapSpec.id}: no run uses case ${swapSpec.caseId} with persona ${swapSpec.personaId}`);
   }
   const now = (ctx.now ?? (() => new Date()))();
   const outDir = args.out ? abs(args.out) : join(ctx.repoRoot, "logs", "scenarios", `${stamp(now)}_${args.label}`);
@@ -232,8 +293,8 @@ export async function runScenarios(args: ScenarioArgs, ctx: ScenarioContext): Pr
   let stopped = false;
 
   for (const script of scripts) {
-    const caseFile = await repo.get(script.caseId);
-    if (!caseFile) throw new Error(`${script.id}: unknown case "${script.caseId}"`);
+    const original = await repo.get(script.caseId);
+    if (!original) throw new Error(`${script.id}: unknown case "${script.caseId}"`);
     for (const personaId of script.personas) {
       const base = { scriptId: script.id, personaId, scriptTurns: script.turns.length };
       if (stopped || overLimit()) {
@@ -249,7 +310,14 @@ export async function runScenarios(args: ScenarioArgs, ctx: ScenarioContext): Pr
         DIRECTOR: config.director,
         BRAIN_MODEL: config.brainModel,
         ANALYZER_MODEL: config.analyzerModel,
+        ...armSwitches(config), // #105: resolved arm env (defaults included) so a run is reproducible from its meta
       });
+      let caseFile = original;
+      if (swapSpec && swapSpec.caseId === script.caseId && swapSpec.personaId === personaId) {
+        const sw = applySwap(original, swapSpec);
+        caseFile = sw.caseFile;
+        swapNotes.push(`${script.id}/${personaId}: ${sw.changes.join("; ")}`);
+      }
       const lines = await replay(script, factory, { caseFile, personaId: personaId as PersonaId, llm: meter, config, shouldStop: overLimit, switches, sessionLines });
       const file = `${script.id}.${personaId}.jsonl`;
       // #103: session start line, the turn lines, session end line (readers skip lines with a `kind`)
@@ -258,7 +326,16 @@ export async function runScenarios(args: ScenarioArgs, ctx: ScenarioContext): Pr
       writeFileSync(join(outDir, file), [...start, ...lines, ...end].map((l) => JSON.stringify(l)).join("\n") + "\n");
       const cut = lines.length < script.turns.length + 1 && overLimit();
       stopped ||= cut;
-      runs.push({ ...base, turns: lines.length, file, events: countEvents(lines), stoppedByLimit: cut });
+      runs.push({
+        ...base,
+        turns: lines.length,
+        file,
+        events: countEvents(lines),
+        stoppedByLimit: cut,
+        lies: lieCollapseCounts(lieCollapse(lines, caseFile)),
+        invented: inventedDetails(lines, caseFile).length,
+        ...(config.slowBrain?.enabled ? { slowBrain: slowBrainSummary(lines) } : {}),
+      });
     }
   }
 
@@ -271,7 +348,7 @@ export async function runScenarios(args: ScenarioArgs, ctx: ScenarioContext): Pr
     maxUsd,
     stoppedByLimit: stopped,
   };
-  writeMeta(result, { args, config, scripts, gitSha: gitSha(ctx.repoRoot), now });
+  writeMeta(result, { args, config, scripts, gitSha: gitSha(ctx.repoRoot), now, env: ctx.env, swap: swapSpec ? { id: swapSpec.id, applied: swapNotes } : undefined });
   return result;
 }
 
@@ -283,11 +360,11 @@ export async function runScenarios(args: ScenarioArgs, ctx: ScenarioContext): Pr
  */
 function writeMeta(
   r: ScenarioResult,
-  m: { args: ScenarioArgs; config: EngineEnvConfig; scripts: EvalScript[]; gitSha: string; now: Date },
+  m: { args: ScenarioArgs; config: EngineEnvConfig; scripts: EvalScript[]; gitSha: string; now: Date; env: Record<string, string | undefined>; swap?: { id: string; applied: string[] } },
 ): void {
   const c = m.config;
   const meta = {
-    issue: "#70",
+    issue: m.env.VIP_ISSUE?.trim() || "#70", // #151: honour VIP_ISSUE (default: the scenario runner's own issue)
     startedAt: m.now.toISOString(),
     label: m.args.label,
     gitSha: m.gitSha,
@@ -299,7 +376,9 @@ function writeMeta(
       DIRECTOR: c.director,
       BRAIN_MODEL: c.brainModel ?? null,
       BRAIN_TIMEOUT_MS: c.brainTimeoutMs ?? null,
+      ...armSwitches(c),
     },
+    swap: m.swap ?? null,
     scripts: m.scripts.map((s) => s.id),
     runs: r.runs,
     totalTurns: r.totalTurns,
@@ -319,7 +398,12 @@ function writeMeta(
 export function formatSummary(r: ScenarioResult): string[] {
   const out = r.runs.map((x) => {
     const note = x.stoppedByLimit ? " [stopped: cost limit]" : "";
-    return `${x.scriptId} / ${x.personaId}: ${x.turns} turns, brain_fallback ${x.events.brain_fallback ?? 0}, release_blocked ${x.events.release_blocked ?? 0}${note}`;
+    const l = x.lies;
+    const lies = l && l.stated
+      ? `, lies ${l.stated} (held ${l.held}, corrected ${l.corrected}${l.unjustified ? `, UNJUSTIFIED ${l.unjustified}` : ""}${l.probesToTruth.length ? `, probes to truth ${l.probesToTruth.join("/")}` : ""}${l.textCollapse ? `, text collapse ${l.textCollapse}` : ""})`
+      : "";
+    const invented = x.invented ? `, INVENTED? ${x.invented}` : "";
+    return `${x.scriptId} / ${x.personaId}: ${x.turns} turns, brain_fallback ${x.events.brain_fallback ?? 0}, release_blocked ${x.events.release_blocked ?? 0}${lies}${invented}${note}`;
   });
   const tok = Object.values(r.usage).reduce((n, u) => n + u.inputTokens + u.outputTokens, 0);
   out.push(

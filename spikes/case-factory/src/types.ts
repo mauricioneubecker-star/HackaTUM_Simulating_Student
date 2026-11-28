@@ -46,6 +46,10 @@ export interface PersonaDraft {
   family: string;
   hobbies: string[];
   speechStyle: string;
+  /** persona-enrich@3 only (#149): the dataset's German occupation term (person.occupation is then the English label). */
+  occupationDe?: string;
+  /** persona-enrich@3 only (#149): code-drawn former occupation of a retired row. */
+  formerOccupation?: string;
   /** Row fields the constraint layer looks at. */
   constraintRow: ConstraintRow;
   /** Timeline and household facts from the enrichment (children, job tenure, ...). */

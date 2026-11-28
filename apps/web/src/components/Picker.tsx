@@ -171,7 +171,12 @@ export function Picker({
       <div className="picker__cases">
         {cases.map((c, index) => (
           <fieldset key={c.caseId} className="case-card" data-selected={index === chosenIndex || undefined}>
-            <legend className="case-card__title">Case {index + 1}</legend>
+            {/* The legend names the group for screen readers; a legend sits on the fieldset border in a flex
+                fieldset (float is ignored there), so the visible title is a normal element inside the card. */}
+            <legend className="visually-hidden">Case {index + 1}</legend>
+            <p className="case-card__title" aria-hidden="true">
+              Case {index + 1}
+            </p>
             <div className="case-card__chips">
               <span className="chip chip--setting">{settingLabel(c.setting)}</span>
               {c.review === "unreviewed" && <span className="chip chip--review">unreviewed</span>}

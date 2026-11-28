@@ -1,5 +1,5 @@
 /** Display texts shared by several components. */
-import type { DiagnosticMethod, Setting, Sex, VoicePipeline } from "@vip/shared";
+import type { DiagnosticMethod, ImagingRegion, Setting, Sex, VoicePipeline } from "@vip/shared";
 
 const SETTING_LABELS: Record<Setting, string> = {
   GP: "GP practice",
@@ -95,4 +95,21 @@ export function orderButtonLabel(method: DiagnosticMethod): string {
   const label = ORDER_LABELS[method];
   // "Blood count" reads as a noun phrase after "Order"; abbreviations keep their capitals.
   return `Order ${method === "labs" ? label.toLowerCase() : label}`;
+}
+
+const REGION_LABELS: Record<ImagingRegion, string> = {
+  chest: "Chest",
+  head: "Head",
+  hand: "Hand",
+  knee: "Knee",
+  lumbar_spine: "Lumbar spine",
+};
+
+/**
+ * Display name of an imaging region (#133): region picker buttons and result titles.
+ * @param region The region.
+ * @returns The label, e.g. "Chest" or "Lumbar spine"; an unknown value is shown as it is.
+ */
+export function regionLabel(region: ImagingRegion): string {
+  return REGION_LABELS[region] ?? region;
 }

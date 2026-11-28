@@ -1,0 +1,16 @@
+{
+  "issue": "#90",
+  "kind": "swap-frank",
+  "startedAt": "2026-11-28T22:59:53Z",
+  "gitSha": "e9b615f",
+  "command": "ENGINE=real SPEAKER=llm LLM_MODE=live DIRECTOR=rules SPEAKER_MODEL=gpt-5.4-mini npm run swap -w @vip/engine -- --noise --live --max-usd 0.35 --label swap-frank --out <this folder>",
+  "script": "angina-runbook-frank (17 student lines + opener, 18 turns), persona P-downplayer",
+  "arms": ["orig", "orig-repeat", "frank-to-frieda", "frank-to-origin"],
+  "usage": { "model": "gpt-5.4-mini", "calls": 72, "inputTokens": 136903, "cachedTokens": 41984, "outputTokens": 1500 },
+  "costUsd": 0.0811,
+  "costBasis": "usage/*.jsonl, gpt-5.4-mini 0.75/0.075/4.5 USD per M (in/cached/out); equals runner est 0.0811",
+  "maxUsd": 0.35,
+  "approval": "CM: Yes, <= $0.35",
+  "judges": "3 blind Sonnet judges (J1-J3), arms shuffled as A-D (judges/blind-key.json), rubric text-eval.md section 4; $0 OpenAI",
+  "note": "usage files span 2026-11-28/29 (run crossed midnight UTC+1 boundary of the log folder)"
+}

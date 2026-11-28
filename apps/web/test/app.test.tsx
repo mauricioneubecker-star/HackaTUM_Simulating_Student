@@ -546,9 +546,10 @@ describe("App", () => {
       expect(document.querySelectorAll(".orders__result")).toHaveLength(0);
 
       await userEvent.click(screen.getByRole("button", { name: "Order X-ray" }));
+      await userEvent.click(screen.getByRole("button", { name: "Chest" }));
       const xray = await screen.findByRole("region", { name: "X-ray result" });
       expect(xray.textContent).toContain(FIXTURE_DIAGNOSTIC_RESULTS.xray.report!.findings);
-      expect(api.order).toHaveBeenCalledWith("fixture-session", "xray");
+      expect(api.order).toHaveBeenCalledWith("fixture-session", "xray", "chest");
 
       // A running turn does not block an order, and the order does not touch the turn.
       await ask("Do you smoke?");
@@ -637,7 +638,9 @@ describe("App", () => {
       await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
       await screen.findByText(OPENER);
       await userEvent.click(screen.getByRole("button", { name: "Order X-ray" }));
+      await userEvent.click(screen.getByRole("button", { name: "Chest" }));
       await userEvent.click(screen.getByRole("button", { name: "Order X-ray" }));
+      await userEvent.click(screen.getByRole("button", { name: "Chest" }));
       expect(api.order).toHaveBeenCalledTimes(2);
       expect(document.querySelectorAll(".orders__result")).toHaveLength(0);
       await act(async () => pending[0]!.resolve());
@@ -664,11 +667,13 @@ describe("App", () => {
       await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
       await screen.findByText(OPENER);
       await userEvent.click(screen.getByRole("button", { name: "Order X-ray" }));
+      await userEvent.click(screen.getByRole("button", { name: "Chest" }));
       await userEvent.click(screen.getByRole("button", { name: "End Session" }));
       await userEvent.click(await screen.findByRole("button", { name: /new session/i }));
       await userEvent.click(await screen.findByRole("button", { name: /start interview/i }));
       await screen.findByText(OPENER);
       await userEvent.click(screen.getByRole("button", { name: "Order X-ray" }));
+      await userEvent.click(screen.getByRole("button", { name: "Chest" }));
       expect(pending).toHaveLength(2);
 
       const old: DiagnosticResult = { method: "xray", available: true, report: { findings: "Old encounter findings." } };

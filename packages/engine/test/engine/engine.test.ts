@@ -529,7 +529,7 @@ describe("TemplateSpeaker", () => {
         iceNow: [{ id: "I-x", text: "worried" }],
         end: { exitLine: "Bye now." },
       }),
-    ).toBe("Morning. It hurts. {F-a} worried. {I-x} Bye now.");
+    ).toBe("Morning. It hurts. {F-a} I'm worried. {I-x} Bye now."); // ICE notes are shifted to first person (#158)
   });
 
   it("deflections and the empty turn", () => {

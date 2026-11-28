@@ -597,12 +597,29 @@ export interface MvpPersona {
   never?: string[];
 }
 
+/**
+ * Where a case file comes from (since CONTRACTS §1 0.3.6, #150). Optional; absent = hand-written. Display and filtering
+ * only (Case lab tutor tag); no engine behaviour reads it.
+ */
+export interface CaseProvenance {
+  /** `case-factory` = produced by the case factory; `hand` = written by a person. */
+  source: "case-factory" | "hand";
+  /** True when an LLM drafted any part of the content (medical review still applies). */
+  llmDrafted: boolean;
+  /** Tool that produced the file, e.g. `case-factory`. */
+  generator?: string;
+  /** Version of the assembly rules used, e.g. `assembly@2`. */
+  assembly?: string;
+}
+
 /** Level 1: everything the Sunday demo needs. */
 export interface MvpCaseFile {
   caseId: string;
   schemaVersion: "0.2";
   /** Claude-drafted cases stay "unreviewed" until the medical teammate approves. */
   review: "unreviewed" | "reviewed";
+  /** Origin marker (since 0.3.6); absent on hand-written cases. */
+  provenance?: CaseProvenance;
   medical: MvpMedicalCase;
   personas: [MvpPersona, ...MvpPersona[]];
 }

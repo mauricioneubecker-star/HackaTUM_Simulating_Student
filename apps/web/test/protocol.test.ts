@@ -6,14 +6,19 @@ import { describe, expect, it, vi } from "vitest";
 import {
   FIXTURE_DIAGNOSTIC_EVENT,
   FIXTURE_DIAGNOSTIC_RESULTS,
+  FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE,
+  FIXTURE_DIAGNOSTIC_RESULT_WITH_REGION,
   FIXTURE_PATIENT_BODY,
   FIXTURE_TEXT_OPEN_TURN,
   FIXTURE_TEXT_STUDENT_TURN,
   FIXTURE_VOICE_TURN,
 } from "@vip/shared/testing";
+import { DIAGNOSTIC_IMAGE_PATH, IMAGING_REGIONS as SHARED_IMAGING_REGIONS } from "@vip/shared";
 import {
   BODY_REGIONS,
+  DIAGNOSTIC_IMAGE_URL_RE,
   EMOTION_LABELS,
+  IMAGING_REGIONS,
   ORDER_METHODS,
   createWarnOnce,
   parseStateEvent,
@@ -237,5 +242,53 @@ describe("diagnostic results (OD-10, #78)", () => {
 
   it("knows the four diagnostic methods of the shared case schema", () => {
     expect([...ORDER_METHODS].sort()).toEqual(["ecg", "labs", "mri", "xray"]);
+  });
+});
+
+describe("diagnostic results with region and image (#133)", () => {
+  it("keeps region and image (url, attribution) and nothing else of the image", () => {
+    const warn = vi.fn();
+    expect(toDiagnosticResult(FIXTURE_DIAGNOSTIC_RESULT_WITH_REGION, warn)).toEqual(FIXTURE_DIAGNOSTIC_RESULT_WITH_REGION);
+    expect(toDiagnosticResult(FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE, warn)).toEqual(FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE);
+    const extra = { ...FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE, image: { ...FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE.image, normal: true, sourceUrl: "x" } };
+    expect(toDiagnosticResult(extra, warn)?.image).toEqual(FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE.image);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("drops an image whose url is not /api/diagnostic-images/ib-<hex>, or a malformed image, and keeps the report", () => {
+    const urls = [
+      "https://evil.example/api/diagnostic-images/ib-7c2e",
+      "//evil.example/api/diagnostic-images/ib-7c2e",
+      "/api/diagnostic-images/ib-7c2e/../../sessions",
+      "/api/diagnostic-images/pneumonia",
+      "/cases/images/ib-7c2e.jpg",
+      "javascript:alert(1)",
+    ];
+    const images: unknown[] = [...urls.map((url) => ({ url, attribution: "A, CC0" })), { url: "/api/diagnostic-images/ib-7c2e" }, "x", null];
+    for (const image of images) {
+      const warn = vi.fn();
+      const got = toDiagnosticResult({ ...FIXTURE_DIAGNOSTIC_RESULT_WITH_REGION, image }, warn);
+      expect(got, JSON.stringify(image)).toEqual(FIXTURE_DIAGNOSTIC_RESULT_WITH_REGION);
+      expect(warn).toHaveBeenCalledWith("invalid_diagnostic_image", image);
+    }
+  });
+
+  it("drops an unknown region and keeps the result", () => {
+    const warn = vi.fn();
+    const got = toDiagnosticResult({ ...FIXTURE_DIAGNOSTIC_RESULTS.xray, region: "shoulder" }, warn);
+    expect(got).toEqual(FIXTURE_DIAGNOSTIC_RESULTS.xray);
+    expect(warn).toHaveBeenCalledWith("invalid_diagnostic_region", "shoulder");
+  });
+
+  it("labs / ECG results keep neither region nor image", () => {
+    const warn = vi.fn();
+    const img = FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE.image;
+    expect(toDiagnosticResult({ ...FIXTURE_DIAGNOSTIC_RESULTS.labs, region: "chest", image: img }, warn)).toEqual(FIXTURE_DIAGNOSTIC_RESULTS.labs);
+    expect(toDiagnosticResult({ ...FIXTURE_DIAGNOSTIC_RESULTS.ecg, region: "chest", image: img }, warn)).toEqual(FIXTURE_DIAGNOSTIC_RESULTS.ecg);
+  });
+
+  it("matches the shared IMAGING_REGIONS and DIAGNOSTIC_IMAGE_PATH", () => {
+    expect([...IMAGING_REGIONS].sort()).toEqual([...SHARED_IMAGING_REGIONS].sort());
+    expect(DIAGNOSTIC_IMAGE_URL_RE.test(`${DIAGNOSTIC_IMAGE_PATH}ib-7c2e`)).toBe(true);
   });
 });

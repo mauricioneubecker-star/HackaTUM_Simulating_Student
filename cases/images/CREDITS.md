@@ -18,6 +18,8 @@ indication of changes). So a client that shows these images must also offer one 
 the content of this file (title, author, source, licence link, changes for all images), not tied to a single result
 and reachable outside a running encounter (after it, or on an about page). Until that page exists, the CC BY-SA
 images (ib-e58b, ib-63a7, ib-b90c) are not to be shown (CONTRACTS §2, Images; open for the web part of #133).
+(Lifted for the web by D-LM5, 2026-11-29: the web shows them with the credit line before the credits page of #187
+exists; kept.)
 
 ## ib-7c2e.jpg
 

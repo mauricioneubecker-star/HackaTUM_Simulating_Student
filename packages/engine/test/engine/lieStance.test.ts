@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { BrainDecision, LlmDirector, MvpFact, PatientEngine, SessionState, Speaker, SpeakerContext, TurnPlan } from "@vip/shared";
 import { collectText, loadRepoCase } from "@vip/shared/testing/contract";
 import { caseSchema } from "../../src/cases/schema.js";
-import { createRuleAnalyzer } from "../../src/director/analyzer.js";
+import { createRuleAnalyzer, isDoubt } from "../../src/director/analyzer.js";
 import { effectiveFactMap } from "../../src/director/caseView.js";
 import { createRulePolicy } from "../../src/director/policy.js";
 import { defaultDeps } from "../../src/engine/deps.js";
@@ -75,6 +75,21 @@ describe("demo script (rule Director)", () => {
     expect(prompt).toContain("Do not admit any mistake");
     expect(JSON.stringify(ctx)).not.toContain(ALCOHOL_TRUTH);
     expect(prompt).not.toContain(ALCOHOL_TRUTH);
+  });
+
+  it("#104 D-CM70: Linda keeps her lie through two doubts, graded 0 then 1 (engine wiring, 1851 lie-pressure t3-t4)", async () => {
+    const seen: SpeakerContext[] = [];
+    const e = engine("P-worrier", seen);
+    const t4 = await run(e, [...UP_TO_LIE, "Are you sure about that?"], seen);
+    expect(t4.lieStance).toMatchObject({ stated: "Oh, hardly anything, a glass now and then.", level: 0 });
+    const say = async (line: string) => {
+      const r = await e.respond(line);
+      e.commit(r.replyId, { heardText: await collectText(r), interrupted: false });
+      return seen.at(-1)?.lieStance?.level;
+    };
+    expect(await say("Really? It doesn't add up.")).toBe(1);
+    expect(await say("Seriously?")).toBe(2); // t6: 3 turns after the lie, 1 after the last challenge (challengedAtTurn)
+    expect(e.snapshot().facts["F-alcohol"]?.stage).toBe("untruth");
   });
 
   it("no stance on the turn the lie is first stated", async () => {
@@ -243,6 +258,90 @@ describe("lieStanceFor", () => {
     const caught = { ...plan(9, ["alcohol"]), releases: [{ id: "F-alcohol" as const, toStage: "corrected" as const, say: "x", because: "x" }] };
     expect(lieStanceFor(facts, many, caught)).toBeUndefined();
     expect(challengedUntruth(facts, many, caught)).toBeUndefined();
+  });
+
+  /**
+   * #104 (D-CM70), from the 1851 lie-pressure P-worrier run: the lie was stated at t2 (alcohol); t3 "Are you sure about
+   * that?" came back with topic concerns, t4 "Really? It doesn't add up." with no topic and points_out_discrepancy. The
+   * old window (topic this turn or the last) counted neither, so t4 got no stance. Now a doubt or a
+   * points_out_discrepancy counts while the untruth was spoken or challenged within the last 2 turns.
+   */
+  describe("#104 D-CM70: doubts within 2 turns of the untruth (1851 lie-pressure P-worrier t3-t4)", () => {
+    const worrier = effectiveFactMap(ANGINA, "P-worrier");
+    const T3 = "Are you sure about that?";
+    const T4 = "Really? It doesn't add up.";
+    const at = (turn: number, fs: SessionState["facts"][keyof SessionState["facts"]]) => base(turn, { "F-alcohol": fs! });
+
+    it("t4 points_out_discrepancy after a t3 on another topic counts (the 1851 miss)", () => {
+      const state = at(4, { stage: "untruth", spokenAtTurn: 2, addressedTurns: [2] });
+      expect(challengedUntruth(worrier, state, plan(4, [], ["points_out_discrepancy"]), T4)).toBe("F-alcohol");
+      expect(challengedUntruth(worrier, state, plan(4, [], ["points_out_discrepancy"]))).toBe("F-alcohol"); // by the act alone
+      expect(lieStanceFor(worrier, state, plan(4, [], ["points_out_discrepancy"]), T4)).toMatchObject({ stated: "Oh, hardly anything, a glass now and then.", level: 0 });
+    });
+
+    it("t3 'Are you sure about that?' tagged concerns / closed_question counts as a doubt by its wording", () => {
+      const state = at(3, { stage: "untruth", spokenAtTurn: 2, addressedTurns: [2] });
+      expect(challengedUntruth(worrier, state, plan(3, ["concerns"], ["closed_question"]), T3)).toBe("F-alcohol");
+      expect(challengedUntruth(worrier, state, plan(3, ["concerns"], ["closed_question"]))).toBeUndefined(); // no words, no act
+    });
+
+    it("t3 then t4: the second doubt grades to level 1 (challengedAtTurn keeps the window open)", () => {
+      const state = at(4, { stage: "untruth", spokenAtTurn: 2, addressedTurns: [2], challengeCount: 1, challengedAtTurn: 3 });
+      expect(lieStanceFor(worrier, state, plan(4, ["chief_complaint"], ["points_out_discrepancy"]), T4)?.level).toBe(1);
+      const later = at(5, { stage: "untruth", spokenAtTurn: 2, addressedTurns: [2], challengeCount: 2, challengedAtTurn: 4 });
+      expect(lieStanceFor(worrier, later, plan(5, [], ["closed_question"]), "Seriously?")?.level).toBe(2);
+    });
+
+    it("a doubt more than 2 turns after the untruth (and its last challenge) does not count", () => {
+      const state = at(6, { stage: "untruth", spokenAtTurn: 2, addressedTurns: [2], challengeCount: 1, challengedAtTurn: 3 });
+      expect(challengedUntruth(worrier, state, plan(6, [], ["points_out_discrepancy"]), T4)).toBeUndefined();
+      expect(challengedUntruth(worrier, state, plan(6, [], []), T3)).toBeUndefined();
+    });
+
+    it("no doubt, no challenge: a plain question right after the lie is not one", () => {
+      const state = at(3, { stage: "untruth", spokenAtTurn: 2, addressedTurns: [2] });
+      expect(challengedUntruth(worrier, state, plan(3, ["family_history"], ["closed_question"]), "Does anyone in your family have heart trouble?")).toBeUndefined();
+    });
+
+    it("a correction this turn still wins over a doubt", () => {
+      const state = at(3, { stage: "untruth", spokenAtTurn: 2, addressedTurns: [2] });
+      const caught = { ...plan(3, [], ["points_out_discrepancy"]), releases: [{ id: "F-alcohol" as const, toStage: "corrected" as const, say: "x", because: "x" }] };
+      expect(challengedUntruth(worrier, state, caught, T3)).toBeUndefined();
+    });
+  });
+
+  describe("isDoubt (#104, D-CM70)", () => {
+    it.each([
+      "Are you sure about that?",
+      "Really? It doesn't add up.",
+      "Really?",
+      "Is that really true?",
+      "Come on.",
+      "Come on, how much is it really?",
+      "Hmm, seriously?",
+      "Honestly?",
+      "That doesn't add up.",
+      "Tell me the truth, please.",
+    ])("doubt: %s", (text) => expect(isDoubt(text)).toBe(true));
+
+    it.each([
+      "Does it really hurt when you climb stairs?",
+      "Are you sure there is no pain at rest at all?",
+      "Sure, tell me more.",
+      "How much do you drink?",
+      // cold review of #104: openers and cues only as whole sentences / full phrases
+      "Really bad?",
+      "Honestly, how much do you drink?",
+      "Honestly I feel for you",
+      "Seriously, how long has it been?",
+      "Come on in",
+      "What is the truth about your drinking?",
+      "Is that true for your wife too",
+      "You sure you want to stay?",
+      "Is that right? Tell me more",
+      "",
+      undefined,
+    ])("no doubt: %s", (text) => expect(isDoubt(text)).toBe(false));
   });
 
   it("falls back to the default stance when the case has none", () => {

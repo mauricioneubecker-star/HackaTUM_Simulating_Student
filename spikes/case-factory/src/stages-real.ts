@@ -7,17 +7,18 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { assembleCase } from "./assemble.js";
-import { deriveExposures, loadAssembly, resolveAssembly, type Assembly } from "./assembly.js";
+import { applyAssemblyV2, DEFAULT_ASSEMBLY_VERSION, deriveExposures, loadAssembly, loadAssemblyV2, resolveAssembly, type Assembly, type AssemblyV2, type AssemblyVersion, type ExposureDraw } from "./assembly.js";
 import { auditWithRepair } from "./audit/audit.js";
 import { draftBinding } from "./binding/draft.js";
 import { explainResults } from "./constraints/explain.js";
 import { citedIds, readExcerptFile, renderExcerpts } from "./guidelines.js";
 import { evaluateModule } from "./constraints/module.js";
 import { DiseaseModule as DiseaseModuleSchema } from "./disease/schema.js";
-import { ENRICH_PROMPT_VERSION, EnrichmentSchema, enrichPersona, type JsonLlm } from "./persona/enrich.js";
-import { drawFirstName, drawSurname } from "./persona/names.js";
+import { ENRICH_PROMPT_VERSION, ENRICH_PROMPT_VERSION_V3, type EnrichVersion, EnrichmentSchema, enrichPersona, type JsonLlm } from "./persona/enrich.js";
+import { NAMES_VERSION, drawFirstName, drawSurname } from "./persona/names.js";
 import { rowSubstream } from "./persona/prng.js";
-import { BEHAVIOUR_MAP_VERSION, DEFAULT_ROWS_PATH, loadRows, samplePersona, type NemotronRow } from "./persona/sample.js";
+import { formerOccupation, isRetired, occupationEnglish, stripInvisible } from "./persona/occupation.js";
+import { DEFAULT_BEHAVIOUR_MAP, DEFAULT_ROWS_PATH, loadRows, samplePersona, type BehaviourMapVersion, type NemotronRow } from "./persona/sample.js";
 import type { ConstraintRow, PersonaFacts } from "./constraints/types.js";
 import type { AuditFinding, DiseaseModule, PersonaDraft, Stages, StageContext, Verdict } from "./types.js";
 
@@ -38,6 +39,19 @@ export interface RealStagesOptions {
   registryDir?: string;
   /** Dataset rows file (default: the committed excerpt). */
   rowsPath?: string;
+  /** Persona enrichment prompt version (default `persona-enrich@2`; `@3` = English occupation, former occupation, no-dialect rule, #149). */
+  enrichVersion?: EnrichVersion;
+  /**
+   * Assembly version (#150). `assembly@1` (default) is the behaviour the committed replay cache was recorded with.
+   * `assembly@2` adds the seeded smoking timeline, the medication fact, the GI-alarm pertinent negative and symmetric
+   * under-threshold constraints; it changes the LLM prompts, so it needs a paid regenerate (cache miss on replay).
+   */
+  assemblyVersion?: AssemblyVersion;
+  /**
+   * OCEAN to behaviour mapping (default {@link DEFAULT_BEHAVIOUR_MAP}, #163). Another version changes the persona's
+   * behaviour and so the binding and audit prompts: cached cases made with the default then replay with a miss.
+   */
+  behaviourMap?: BehaviourMapVersion;
 }
 
 /**
@@ -87,10 +101,11 @@ function constraintRowOf(index: number, row: NemotronRow): ConstraintRow {
  * Timeline facts that follow from the assembly's exposure parameters and the age alone (no LLM).
  * @param assembly Assembly data.
  * @param age Persona age.
+ * @param draw Seed and row for the seeded `assembly@2` draws.
  * @returns Smoking and hypertension facts (only those the assembly defines).
  */
-function exposureFacts(assembly: Assembly, age: number): PersonaFacts {
-  const d = deriveExposures(assembly, age);
+function exposureFacts(assembly: Assembly, age: number, draw: ExposureDraw): PersonaFacts {
+  const d = deriveExposures(assembly, age, draw);
   return {
     ...(d.smoking ? { smoking: { startAge: d.smoking.startAge, packsPerDay: d.smoking.packsPerDay, packYears: d.smoking.packYears } } : {}),
     ...(d.hypertension ? { hypertension: { yearsAgo: d.hypertension.yearsAgo } } : {}),
@@ -104,7 +119,9 @@ function exposureFacts(assembly: Assembly, age: number): PersonaFacts {
  */
 export function createRealStages(opts: RealStagesOptions = {}): Stages {
   const dir = opts.registryDir ?? REGISTRY_DIR;
-  const assemblies = new Map<string, { assembly: Assembly; text: string }>();
+  const behaviourMap = opts.behaviourMap ?? DEFAULT_BEHAVIOUR_MAP;
+  const version = opts.assemblyVersion ?? DEFAULT_ASSEMBLY_VERSION;
+  const assemblies = new Map<string, { assembly: Assembly; text: string; overlay?: { overlay: AssemblyV2; text: string } }>();
 
   /**
    * Load (and cache) the assembly data of a disease, recording its hash for the lock.
@@ -115,8 +132,17 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
     const slug = slugOf(ctx.disease);
     let a = assemblies.get(slug);
     if (!a) {
-      a = loadAssembly(join(dir, `${slug}.assembly.json`));
+      const base = loadAssembly(join(dir, `${slug}.assembly.json`));
+      if (version === "assembly@2") {
+        const overlay = loadAssemblyV2(join(dir, `${slug}.assembly-v2.json`));
+        const redFlagIds = (JSON.parse(readFileSync(join(dir, `${slug}.module.json`), "utf8")) as { redFlags?: { id: string }[] }).redFlags?.map((r) => r.id) ?? [];
+        a = { assembly: applyAssemblyV2(base.assembly, overlay.overlay, redFlagIds), text: base.text, overlay };
+      } else a = base;
       assemblies.set(slug, a);
+    }
+    if (a.overlay) {
+      ctx.recordInput(`registry/diseases/${slug}.assembly-v2.json`, a.overlay.text);
+      ctx.recordPrompt("assembly", version);
     }
     // Record on every run, not only on the first load: a long-lived Stages instance (the #142 server) runs many
     // pipelines, and each lock needs the assembly hash (MN, 2026-11-28).
@@ -132,7 +158,7 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
    * @param persona Persona draft.
    * @returns Assembly with placeholders replaced.
    */
-  const assemblyFor = (ctx: StageContext, persona: PersonaDraft): Assembly => resolveAssembly(assemblyOf(ctx), persona.person.age);
+  const assemblyFor = (ctx: StageContext, persona: PersonaDraft): Assembly => resolveAssembly(assemblyOf(ctx), persona.person.age, { seed: ctx.seed, row: persona.rowIndex });
 
   return {
     async disease(ctx): Promise<DiseaseModule> {
@@ -140,7 +166,15 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
       const text = readFileSync(join(dir, `${slug}.module.json`), "utf8");
       ctx.recordInput(`registry/diseases/${slug}.module.json`, text);
       assemblyOf(ctx);
-      const module = DiseaseModuleSchema.parse(JSON.parse(text));
+      const parsed = DiseaseModuleSchema.parse(JSON.parse(text));
+      // assembly@2: symmetric under-threshold constraints (same mechanism and weight for both sexes), by id from the overlay
+      const overrides = assemblies.get(slug)?.overlay?.overlay.constraintOverrides ?? [];
+      const module: DiseaseModule = overrides.length
+        ? { ...parsed, constraints: parsed.constraints.map((c) => {
+            const o = overrides.find((x) => x.id === c.id);
+            return o ? { ...c, strength: o.strength, ...(o.weight !== undefined ? { weight: o.weight } : {}) } : c;
+          }) }
+        : parsed;
       const excerptText = readExcerptFile(SPIKE_DIR, module.source.excerptFile);
       ctx.recordInput(module.source.excerptFile, excerptText);
       excerpts.set(slug, renderExcerpts(excerptText, citedIds(module)));
@@ -150,30 +184,36 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
     async prescreen(ctx, disease): Promise<Verdict> {
       const seeded = samplePersona(loadRows(opts.rowsPath ?? DEFAULT_ROWS_PATH), ctx.seed, ctx.row);
       const row = constraintRowOf(seeded.rowIndex, seeded.row);
-      return verdictOf(disease.label, row, evaluateModule(disease, row, exposureFacts(assemblyOf(ctx), row.age)));
+      return verdictOf(disease.label, row, evaluateModule(disease, row, exposureFacts(assemblyOf(ctx), row.age, { seed: ctx.seed, row: seeded.rowIndex })));
     },
 
     async persona(ctx): Promise<PersonaDraft> {
       const rows = loadRows(opts.rowsPath ?? DEFAULT_ROWS_PATH);
-      const seeded = samplePersona(rows, ctx.seed, ctx.row);
+      const seeded = samplePersona(rows, ctx.seed, ctx.row, behaviourMap);
       ctx.recordInput(`dataset-row:${seeded.rowIndex}`, JSON.stringify(seeded.row));
       const sex = seeded.row.sex === "Weiblich" ? "female" : "male";
       // Name drawn in code from streams keyed on (seed, row) (#146, research 07 2.2): the LLM never picks it.
       const firstName = drawFirstName(rowSubstream(ctx.seed, seeded.rowIndex, "firstname"), sex, seeded.row.age);
       const surname = drawSurname(rowSubstream(ctx.seed, seeded.rowIndex, "surname"));
       const fullName = `${firstName} ${surname}`;
+      const version: EnrichVersion = opts.enrichVersion ?? ENRICH_PROMPT_VERSION_V3; // #149: default since the paid regenerate of 2026-11-28 23:10
+      const v3 = version === ENRICH_PROMPT_VERSION_V3;
+      const rowDe = stripInvisible(seeded.row.occupation).trim();
+      const former = v3 && isRetired(seeded.row) ? formerOccupation(ctx.seed, seeded.rowIndex) : undefined;
+      if (v3) ctx.recordInput(`dataset-occupation-de:${rowDe}`, rowDe);
       const jsonLlm: JsonLlm = {
         async json(req) {
           const res = await ctx.llm.call({
-            stage: "persona-enrich", promptVersion: ENRICH_PROMPT_VERSION, schema: EnrichmentSchema, schemaName: req.schemaName, seed: ctx.seed,
+            stage: "persona-enrich", promptVersion: version, schema: EnrichmentSchema, schemaName: req.schemaName, seed: ctx.seed,
             messages: [{ role: "system", content: req.system }, { role: "user", content: req.user }],
           });
           return res.output;
         },
       };
-      const r = await enrichPersona(jsonLlm, seeded.row, seeded.ocean, fullName);
-      ctx.recordPrompt("persona-enrich", ENRICH_PROMPT_VERSION);
-      ctx.recordPrompt("behaviour-map", BEHAVIOUR_MAP_VERSION);
+      const r = await enrichPersona(jsonLlm, seeded.row, seeded.ocean, fullName, 2, { version, ...(former ? { formerOccupation: former } : {}) });
+      ctx.recordPrompt("persona-enrich", version);
+      ctx.recordPrompt("behaviour-map", behaviourMap);
+      ctx.recordPrompt("names", NAMES_VERSION);
       ctx.recordModel("persona-enrich", ctx.llm.model);
       if (!r.ok || !r.enrichment) {
         throw new PersonaRejectedError([...r.findings.map((f) => f.reason), ...(r.schemaErrors ?? [])]);
@@ -182,7 +222,7 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
       const row = seeded.row;
       const crow = constraintRowOf(seeded.rowIndex, row);
       const facts: PersonaFacts = {
-        ...exposureFacts(assemblyOf(ctx), row.age),
+        ...exposureFacts(assemblyOf(ctx), row.age, { seed: ctx.seed, row: seeded.rowIndex }),
         yearsInCurrentJob: e.yearsInCurrentJob,
         children: e.children.map((c) => ({ age: c.age })),
         claims: [...(e.partnerLivesWithPerson ? (["lives-with-partner"] as const) : (["no-partner-at-home"] as const)), ...(e.children.some((c) => c.livesWithPerson) ? (["child-at-home"] as const) : [])],
@@ -193,14 +233,14 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
         review: { status: "llm_drafted", scope: "persona" },
         provenance: [
           { kind: "dataset", ref: row.uuid, licence: "CC BY 4.0", url: "https://huggingface.co/datasets/nvidia/Nemotron-Personas-Germany" },
-          { kind: "llm", model: ctx.llm.model, promptHash: ENRICH_PROMPT_VERSION },
+          { kind: "llm", model: ctx.llm.model, promptHash: version },
         ],
         rowIndex: seeded.rowIndex,
         person: {
           name: fullName, age: row.age, sex, biography: e.biography,
           maritalStatus: row.marital_status, migrationBackground: row.migration_background, householdType: row.household_type,
           housingTenure: row.housing_tenure, education: row.education_level, employmentStatus: row.employment_status,
-          jobPosition: row.job_position, industry: row.industry, occupation: row.occupation, kreis: row.kreis, region: row.bundesland,
+          jobPosition: row.job_position, industry: row.industry, occupation: v3 ? (isRetired(row) ? "retired" : (occupationEnglish(rowDe) ?? rowDe)) : row.occupation, kreis: row.kreis, region: row.bundesland,
           country: row.country, personaSource: { dataset: "nvidia/Nemotron-Personas-Germany", rowId: row.uuid, licence: "CC BY 4.0" },
         } as PersonaDraft["person"],
         personality: {
@@ -214,6 +254,7 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
         speechStyle: e.speechStyle,
         constraintRow: crow,
         facts,
+        ...(v3 ? { occupationDe: rowDe, ...(former ? { formerOccupation: former } : {}) } : {}),
       };
     },
 
@@ -232,7 +273,7 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
     },
 
     async assemble(ctx, disease, persona, binding) {
-      return assembleCase({ disease, persona, binding, assembly: assemblyFor(ctx, persona), row: ctx.row, seed: ctx.seed });
+      return assembleCase({ disease, persona, binding, assembly: assemblyFor(ctx, persona), row: ctx.row, seed: ctx.seed, assemblyVersion: version });
     },
   };
 }

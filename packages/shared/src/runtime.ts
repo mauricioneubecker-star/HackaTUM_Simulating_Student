@@ -108,6 +108,9 @@ export interface TurnAnalysis {
 /** Max change of one affect dimension (or rapport) per turn from appraisal / moodTarget (since 0.1.4). */
 export const APPRAISAL_MAX_DELTA = 0.2;
 
+/** Since 0.1.35 (#105): max drift of a mood dimension towards the slow brain's `moodTarget` per turn (inside the ±APPRAISAL_MAX_DELTA clamp). */
+export const SLOW_MOOD_STEP = 0.06;
+
 /**
  * Max change of rapport per turn contributed by the brain's `appraisal` (since 0.1.16, T-CM22): tighter than
  * {@link APPRAISAL_MAX_DELTA} so a flattered or manipulated brain cannot unlock rapport-gated facts quickly.
@@ -123,7 +126,10 @@ export interface Appraisal {
   reason: string;
 }
 
-/** The student challenges a stated untruth (since 0.1.4; Stage 2 since D-CM16: Stage 1 uses `BrainDecision.lie`). */
+/**
+ * The student challenges a stated untruth (since 0.1.4; Stage 2 since D-CM16). Stage 1 detects challenges with the
+ * engine's rule challenge detector (`challengedUntruth`, engine/lieStance.ts), not with a brain field (#104, D-CM69).
+ */
 export interface Challenge {
   /** Fact with a case `untruth` that the student challenges. Unknown / untruth-less ids are dropped by the engine. */
   factId: FactId;
@@ -187,6 +193,11 @@ export interface FactState {
    * got a `SpeakerContext.lieStance` for it). Written by the engine after the turn's context; unset = 0.
    */
   challengeCount?: number;
+  /**
+   * Since §5 0.3.0 (#104, D-CM70), optional: the last turn that counted as a challenge of this untruth. A doubt or a
+   * `points_out_discrepancy` counts as a challenge while the untruth was spoken or challenged within the last 2 turns.
+   */
+  challengedAtTurn?: number;
 }
 
 export interface IceState {
@@ -436,13 +447,15 @@ export interface AffectModel {
    * Also applies decay toward the baseline.
    * @param prev Rapport and affect after the previous turn.
    * @param analysis The student turn.
-   * @param ctx Extra signals (did the student interrupt the patient, turn number).
+   * @param ctx Extra signals (did the student interrupt the patient, turn number). Since 0.1.35 (#105) optional
+   *   `moodTarget`: the slow brain's target; each listed dimension drifts towards it by at most
+   *   `SLOW_MOOD_STEP` per turn, inside the per-turn ±APPRAISAL_MAX_DELTA clamp (the affect model stays the only writer).
    * @returns New rapport and affect.
    */
   onStudentTurn(
     prev: AffectSnapshot,
     analysis: TurnAnalysis,
-    ctx: { turn: number; studentInterrupted: boolean },
+    ctx: { turn: number; studentInterrupted: boolean; moodTarget?: Partial<Record<"anxiety" | "irritation" | "sadness" | "pain" | "embarrassment", number>> },
   ): AffectSnapshot;
   /**
    * React to what the patient is about to disclose, e.g. lie caught → embarrassment,
@@ -581,6 +594,18 @@ export interface SpeakerContext {
    * Accumulated by the engine over the session. **Stage 2 since D-CM16** (Reflector `memory`); unset in Stage 1.
    */
   memory?: string[];
+  /**
+   * Since 0.1.35 (#105): one directing note of the slow brain for the next turns (acting advice only, no medical
+   * facts, leak-checked by the engine). Rendered in the per-turn part of the prompt, after the cached prefix. Unset
+   * with `SLOW_BRAIN=off` (default) or while no plan is active.
+   */
+  slowNote?: string;
+  /**
+   * Since 0.1.35 (#105): phrases the patient should not repeat: with `SPEAKER_ANTI_REPEAT=on`, the patient's most
+   * repeated 3/4-grams of the session so far (deterministic, no LLM). At most 8. Unset when empty. Since #159
+   * (D-CM61) the slow brain adds no phrases.
+   */
+  avoidPhrases?: string[];
 }
 
 /**
@@ -650,7 +675,7 @@ export interface LlmRequest {
  * prompt. `LlmSpeaker` fills it for the actor; it is also the seam for the brain (`kind: "brain"`, T-CM11).
  */
 export interface LlmRequestMeta {
-  kind: "actor" | "brain" | "analyzer";
+  kind: "actor" | "brain" | "analyzer" | "slow_brain";
   personaId?: PersonaId;
   /** Actor: the SpeakerContext the prompt was built from. */
   ctx?: SpeakerContext;
@@ -765,13 +790,6 @@ export interface BrainTopic {
 }
 
 /**
- * What the brain proposes for a stated untruth. `state` = say the stated version, `maintain` = keep it (the
- * default stance, research 13 R4), `correct` = admit / clarify. `correct` alone never releases anything: the
- * guard allows `corrected` only when the case's `caughtWhen` / `clarifiedWhen` is satisfied by the rules.
- */
-export type LieAction = "state" | "maintain" | "correct";
-
-/**
  * How the brain says a released fact was addressed (D-CM18). Guard: for teaching points (`key`, `untruth`,
  * `rapport>=x` trigger) it must match the fact's `reveal` kind; for all other facts it is only logged.
  */
@@ -849,8 +867,6 @@ export interface BrainDecision {
    * Guarded (`order_dropped_no_evidence:<method>`), then carried on `TurnPlan.orders`.
    */
   orders?: BrainOrder[];
-  /** Proposed handling of a case untruth this turn; see LieAction. */
-  lie?: { factId: FactId; action: LieAction };
   /** How the student's turn affects mood and rapport; applied by AffectModel after clamping. */
   appraisal?: Appraisal;
   /** Stage direction for the actor (same shape as StageDirection; `refs` optional); guarded by the engine. */
@@ -956,6 +972,33 @@ export interface EngineConfig {
    * so improvised non-medical details stay in context; explicit improvisation memory = stage 2, OD-18).
    */
   historyTurns?: number;
+  /**
+   * Since §5 0.1.35 (#105): reasoning effort override of the brain (`LlmDirector`) call; unset = `modelParams` default
+   * (`none` on gpt-5.x / gpt-6 / o-series). Env `BRAIN_REASONING` (none|low|medium). Experiment arm B.
+   */
+  brainReasoning?: "none" | "low" | "medium";
+  /**
+   * Since §5 0.1.35 (#105): the asynchronous slow brain (a strict-JSON plan every N turns, off the critical path).
+   * Unset = off. Env `SLOW_BRAIN`, `SLOW_BRAIN_MODEL`, `SLOW_BRAIN_REASONING`, `SLOW_BRAIN_EVERY`, `SLOW_BRAIN_TIMEOUT_MS`.
+   * It never writes lie stance, releases, gates or ICE releases.
+   */
+  slowBrain?: {
+    enabled: boolean;
+    /** Model id (default: the brain model, else `DEFAULT_BRAIN_MODEL`). */
+    model: string;
+    reasoning: "none" | "low" | "medium" | "high";
+    /** A call starts after every N-th turn (default 3). */
+    every: number;
+    /** Hard budget of one call, ms (default 20000). */
+    timeoutMs: number;
+    /**
+     * Text scenario runner: a call started after turn t is awaited before turn t+2 starts and only then used
+     * (1-turn lag, deterministic). Set by `replay()`, not by env; live voice stays fire-and-forget.
+     */
+    lockstep?: boolean;
+  };
+  /** Since §5 0.1.35 (#105): hand the speaker the patient's most repeated 3/4-grams (no LLM). Env `SPEAKER_ANTI_REPEAT=on`. Arm D. */
+  speakerAntiRepeat?: boolean;
   /** Seed for any randomness (tangents, phrasing choice) — eval reproducibility. */
   seed?: number;
   /**
@@ -1137,6 +1180,20 @@ export interface PatientEngine {
   commit(replyId: string, spoken: SpokenReport): CommitResult;
   /** @returns Read-only state for debug panel and logs. */
   snapshot(): SessionSnapshot;
+  /**
+   * Since 0.1.35 (#105), optional: with `config.slowBrain.lockstep` (text scenario runner) wait until the slow call
+   * started after turn t has finished, once the next turn would be t+2; call it before `respond()`. No-op otherwise.
+   * With `{ all: true }` (session end) wait for every pending call, so its token usage is metered before the run ends.
+   * @param opts `all`: wait for any pending call, not only the one the next turn needs.
+   * @returns Resolves when nothing the next turn needs (or, with `all`, nothing at all) is in flight.
+   */
+  settleSlowBrain?(opts?: { all?: boolean }): Promise<void>;
+  /**
+   * Since 0.1.35 (#105), optional: the text runner tells the engine how many student turns the script has, so the slow
+   * brain does not start a call that no later turn could use (it would only cost tokens). No-op without lockstep.
+   * @param n Number of scripted student turns (the opener is turn 0).
+   */
+  expectTurns?(n: number): void;
 }
 
 /** Creates engines; the agent and server depend only on this. */

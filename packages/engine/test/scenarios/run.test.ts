@@ -36,6 +36,15 @@ const expensive: LlmClient & { calls: number } = {
 };
 
 describe("scenario runner (#70)", () => {
+  it("--scripts takes several folders; the default set excludes evals/experiments (#105)", async () => {
+    const dflt = await runScenarios(parseScenarioArgs(["--only", "angina-repeat", "--out", tmp()]), { env: FREE, repoRoot: ROOT });
+    expect(dflt.runs).toHaveLength(2);
+    await expect(runScenarios(parseScenarioArgs(["--only", "angina-detail-recall", "--out", tmp()]), { env: FREE, repoRoot: ROOT })).rejects.toThrow(/unknown script id/);
+    const both = join(ROOT, "packages/engine/evals") + "," + join(ROOT, "packages/engine/evals/experiments");
+    const r = await runScenarios(parseScenarioArgs(["--scripts", both, "--only", "angina-detail-recall", "--out", tmp()]), { env: FREE, repoRoot: ROOT });
+    expect(r.runs.map((x) => x.scriptId)).toEqual(["angina-detail-recall", "angina-detail-recall"]);
+  });
+
   it("free run writes eval-mode JSONL that runEval accepts, plus meta.json without secrets", async () => {
     const out = tmp();
     const args = parseScenarioArgs(["--only", "angina-repeat,angina-runbook-linda", "--out", out]);
@@ -55,6 +64,16 @@ describe("scenario runner (#70)", () => {
     expect(meta).not.toContain("sk-secret");
     expect(JSON.parse(meta).switches.SPEAKER).toBe("template");
     expect(formatSummary(r).join("\n")).toContain("angina-repeat / P-worrier");
+  }, 60_000);
+
+  it("meta.json honours VIP_ISSUE and defaults to #70 (#151)", async () => {
+    const run = async (extra: Record<string, string>): Promise<string> => {
+      const out = tmp();
+      await runScenarios(parseScenarioArgs(["--only", "angina-repeat", "--out", out]), { env: { ...FREE, ...extra }, repoRoot: ROOT });
+      return JSON.parse(readFileSync(join(out, "meta.json"), "utf8")).issue;
+    };
+    expect(await run({ VIP_ISSUE: "#151" })).toBe("#151");
+    expect(await run({})).toBe("#70");
   }, 60_000);
 
   it("refuses a paid config without --live", async () => {

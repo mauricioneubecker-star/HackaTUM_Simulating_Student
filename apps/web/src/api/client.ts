@@ -18,6 +18,7 @@ import type {
   CreateSessionRequest,
   CreateSessionResponse,
   DiagnosticMethod,
+  ImagingRegion,
   DiagnosticResult,
   HealthResponse,
   OrderRequest,
@@ -91,8 +92,9 @@ export interface ApiClient {
   /**
    * POST /api/sessions/:id/order (text mode, OD-10): the case's fixed result for one diagnostic method, copied field
    * by field by the lenient parser. Rejects with ApiRequestError on a non-2xx answer or a malformed result.
+   * `region` (X-ray / MRI, #132 / #133) is sent as `OrderRequest.region`; omitted, the server picks the case's entry.
    */
-  order(sessionId: string, method: DiagnosticMethod): Promise<DiagnosticResult>;
+  order(sessionId: string, method: DiagnosticMethod, region?: ImagingRegion): Promise<DiagnosticResult>;
   /** Case lab calls; absent in fakes that do not need them. The page is shown only when health says `caseFactory`. */
   caseLab?: CaseLabApi;
 }
@@ -288,8 +290,8 @@ export function createApiClient(fetchImpl?: typeof fetch, base = "/api"): ApiCli
       await response.body?.cancel().catch(() => undefined);
     },
 
-    async order(sessionId, method) {
-      const req: OrderRequest = { method };
+    async order(sessionId, method, region) {
+      const req: OrderRequest = region ? { method, region } : { method };
       const response = await postJson(`/sessions/${encodeURIComponent(sessionId)}/order`, JSON.stringify(req));
       const body = (await response.json().catch(() => null)) as { result?: unknown } | null;
       const result = body === null || typeof body !== "object" ? undefined : toDiagnosticResult(body.result);

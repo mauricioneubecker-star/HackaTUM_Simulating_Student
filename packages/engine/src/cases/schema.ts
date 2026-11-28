@@ -246,6 +246,12 @@ export const caseSchema = z.looseObject({
   caseId: z.string().min(1),
   schemaVersion: z.literal("0.2"),
   review: z.enum(["unreviewed", "reviewed"]),
+  provenance: z.looseObject({
+    source: z.enum(["case-factory", "hand"]),
+    llmDrafted: z.boolean(),
+    generator: z.string().optional(),
+    assembly: z.string().optional(),
+  }).optional(),
   medical: MedicalSchema,
   personas: z.tuple([PersonaSchema], PersonaSchema),
 });

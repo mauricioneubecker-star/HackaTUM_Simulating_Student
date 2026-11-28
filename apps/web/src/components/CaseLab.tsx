@@ -22,7 +22,8 @@ import { ApiRequestError, type CaseLabApi } from "../api/client.js";
 export interface CaseLabProps {
   lab: CaseLabApi;
   /** Start a normal text session with the generated case (same path as the picker's Start). */
-  onPlay(caseId: string, personaId: PersonaId, summary: CaseSummary): void;
+  /** `asStudent`: play with the tutor view off (#168). */
+  onPlay(caseId: string, personaId: PersonaId, summary: CaseSummary, asStudent: boolean): void;
 }
 
 /** Row choice value of "seeded random". */
@@ -200,11 +201,11 @@ function AuditRound({ round }: { round: CaseFactoryAuditRound }) {
 /**
  * Pipeline steps (collapsed) and the result card.
  * @param props.result Generate answer.
- * @param props.onPlay Play click.
+ * @param props.onPlay Play click (`asStudent` = tutor view off).
  * @param props.playing Whether the play request runs.
  * @returns The result block.
  */
-function Result({ result, onPlay, playing }: { result: CaseFactoryGenerateResponse; onPlay: () => void; playing: boolean }) {
+function Result({ result, onPlay, playing }: { result: CaseFactoryGenerateResponse; onPlay: (asStudent: boolean) => void; playing: boolean }) {
   const { card } = result;
   return (
     <section className="lab__panel" aria-label="Generated case">
@@ -228,8 +229,11 @@ function Result({ result, onPlay, playing }: { result: CaseFactoryGenerateRespon
         <p className="lab__lie">
           <strong>Lie:</strong> {card.lie ? `says "${card.lie.stated}" (caught by ${card.lie.caughtWhen.join(", ")})` : "none"}
         </p>
-        <button type="button" className="btn btn--primary lab__play" disabled={playing} onClick={onPlay}>
+        <button type="button" className="btn btn--primary lab__play" disabled={playing} onClick={() => onPlay(false)}>
           Play this case
+        </button>{" "}
+        <button type="button" className="btn btn--secondary lab__play" disabled={playing} onClick={() => onPlay(true)}>
+          Play as student
         </button>
       </article>
       <details className="lab__steps">
@@ -368,16 +372,17 @@ export function CaseLab({ lab, onPlay }: CaseLabProps) {
 
   /**
    * Make the generated case startable and start a text session with it.
+   * @param asStudent Start with the tutor view off (student mode).
    * @returns Nothing.
    */
-  function play(): void {
+  function play(asStudent: boolean): void {
     if (!result) return;
     setBusy("play");
     lab
       .play(result.caseId)
       .then((p) => {
         const personaId = p.personaIds[0];
-        if (personaId) onPlay(p.caseId, personaId, p.summary);
+        if (personaId) onPlay(p.caseId, personaId, p.summary, asStudent);
         else setError("The generated case has no patient.");
       })
       .catch((e: unknown) => setError(messageOf(e)))

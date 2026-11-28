@@ -7,6 +7,7 @@ import {
 import { lieDecisionFor } from "../src/binding/draft.js";
 import { codeBuiltLieField } from "../src/audit/audit.js";
 import { loadRows, samplePersona, type SampledBehaviour } from "../src/persona/sample.js";
+import { behaviourStats } from "../src/review/calibrate.js";
 
 const rows = loadRows();
 const CANDIDATES: LieCandidate[] = [{ factId: "F-smoking", topic: "smoking" }, { factId: "F-alcohol", topic: "alcohol" }];
@@ -137,5 +138,18 @@ describe("lie topic tables (#148)", () => {
     const keys = [...block.matchAll(/^\s+(\w+):/gm)].map((m) => m[1]);
     expect(keys.length).toBeGreaterThan(3);
     for (const k of keys) expect(QUESTION_TOPICS as readonly string[], k).toContain(k);
+  });
+});
+
+describe("population lie rate (#163)", () => {
+  it("is pinned at about 0.35 under the default behaviour-map@1 (20k draws) (#163)", () => {
+    const r = behaviourStats("behaviour-map@1", 20000, 1).lieRate;
+    expect(r).toBeGreaterThan(0.33);
+    expect(r).toBeLessThan(0.37);
+  });
+  it("is pinned at about 0.28 under behaviour-map@2: more open patients lie less with lie-rule@1 (#163)", () => {
+    const r = behaviourStats("behaviour-map@2", 20000, 1).lieRate;
+    expect(r).toBeGreaterThan(0.26);
+    expect(r).toBeLessThan(0.30);
   });
 });

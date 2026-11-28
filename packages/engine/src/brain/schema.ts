@@ -3,12 +3,14 @@
  * Principle: label lists are repaired (unknown labels dropped), structure is strict (unknown keys, bad enums and
  * wrong types reject). Content rules (evidence found, ids known, stage steps, ranges) belong to the engine guard.
  * Since #80 (T-CM42) the parser is lenient where that is safe: unknown keys are stripped and an invalid optional
- * part (`lie`, `appraisal` or one of its deltas, `direction` or its `refs`, `end`, `reason`, one analysis topic or
+ * part (`appraisal` or one of its deltas, `direction` or its `refs`, `end`, `reason`, one analysis topic or
  * act, one deflection) is dropped, each with a `brain_lenient:<path>` event on `BrainDecision.events`. Since #91 (R4)
  * an invalid single `releases[i]` / `iceReleases[i]` is dropped too, with event `brain_lenient:<issue path>=<bad
  * value>` (value sanitised to `[a-z_]{1,12}`, left out when it is not a string or missing), e.g.
  * `brain_lenient:releases.0.toStage=done`. The analysis structure, the release lists themselves and the root stay
  * strict: any other defect rejects the decision (`schema`, with the first such issue's path on `BrainError.path`).
+ * Since #104 (D-CM69) the brain no longer writes `lie`; a stray or recorded `lie` key is a legacy key, removed silently
+ * (no event, no error), so old recordings replay unchanged.
  */
 import { z } from "zod";
 import { STAGE_NOTE_MAX_CHARS, type BrainDecision, type QuestionTopic } from "@vip/shared";
@@ -17,7 +19,6 @@ import {
   ADDRESSED_BY,
   APPRAISAL_KEYS,
   DEFLECTION_REASONS,
-  LIE_ACTIONS,
   RELEASE_STAGES,
   STAGE_INTENTS,
   STUDENT_ACTS,
@@ -109,7 +110,6 @@ const releaseItemSchema = z.strictObject({
   evidence: z.string(),
 });
 const deflectionItemSchema = z.strictObject({ topic, reason: z.enum(DEFLECTION_REASONS) });
-const lieSchema = z.strictObject({ factId, action: z.enum(LIE_ACTIONS) });
 
 /**
  * Strict schema of one BrainDecision, keys in the prompt's order (`OUTPUT_KEYS`: `appraisal`, `reason` last, #83).
@@ -126,7 +126,6 @@ export const BrainDecisionSchema: z.ZodType<BrainDecision> = z.strictObject({
   iceReleases: z.array(iceId).default([]),
   deflections: z.array(deflectionItemSchema).default([]),
   orders: z.array(orderItemSchema).optional(), // #135: no default, absent when nothing is ordered
-  lie: lieSchema.optional(),
   direction: z
     .strictObject({
       intent: z.enum(STAGE_INTENTS),
@@ -145,7 +144,13 @@ export const BrainDecisionSchema: z.ZodType<BrainDecision> = z.strictObject({
 });
 
 /** Optional top-level keys where `null` means absent (strict structured outputs write `null` for unused keys). */
-const NULLABLE_KEYS = ["lie", "appraisal", "direction", "end"] as const;
+const NULLABLE_KEYS = ["appraisal", "direction", "end"] as const;
+
+/**
+ * Top-level keys the brain no longer writes (#104, D-CM69: `lie`), removed silently by the repair, whatever their
+ * value: model output that still sends one, and recorded or replayed answers from before, parse as before minus it.
+ */
+export const LEGACY_DECISION_KEYS = ["lie"] as const;
 
 const STUDENT_ACT_SET: ReadonlySet<string> = new Set(STUDENT_ACTS);
 
@@ -167,7 +172,7 @@ function isUntypeableId(value: unknown, prefix: "F-" | "I-"): boolean {
 }
 
 /**
- * Decides whether a list element (or the lie) may be dropped silently: only when its label is its sole defect.
+ * Decides whether a list element may be dropped silently: only when its label is its sole defect.
  * @param item The element from JSON.
  * @param key The label key (`topic` or `factId`).
  * @param isBadLabel True when the element's label value is one the repair drops.
@@ -198,14 +203,16 @@ function stripFence(text: string): string {
 }
 
 /**
- * Silent repairs on a freshly parsed decision object (mutated in place): `null` optional keys removed, unknown
+ * Silent repairs on a freshly parsed decision object (mutated in place): legacy keys ({@link LEGACY_DECISION_KEYS})
+ * and `null` optional keys removed, unknown
  * topics / acts / deflection topics dropped, ids without their `F-` / `I-` prefix dropped, `direction.note`
- * truncated to STAGE_NOTE_MAX_CHARS. An object element (topic, release, deflection, lie) is dropped only when its
+ * truncated to STAGE_NOTE_MAX_CHARS. An object element (topic, release, deflection) is dropped only when its
  * label is its sole defect; with any structural error too (unknown key, bad enum, missing field) it stays, so the
  * schema rejects it and the failure counts as `schema`. Values of an unexpected type are left for the schema.
  * @param obj Top-level object from JSON.parse.
  */
 function repair(obj: Record<string, unknown>): void {
+  for (const key of LEGACY_DECISION_KEYS) delete obj[key];
   for (const key of NULLABLE_KEYS) if (obj[key] === null) delete obj[key];
 
   const badTopic = (v: unknown): boolean => typeof v === "string" && !isQuestionTopic(v);
@@ -235,7 +242,6 @@ function repair(obj: Record<string, unknown>): void {
   if (Array.isArray(obj.iceReleases)) {
     obj.iceReleases = obj.iceReleases.filter((id) => !isUntypeableId(id, "I-"));
   }
-  if (onlyLabelBad(obj.lie, "factId", badFactId, "F-x", lieSchema)) delete obj.lie;
   repairOrders(obj); // #135: `orders: null` / `[]` and `region: null` removed
 
   const direction = obj.direction;
@@ -347,7 +353,7 @@ function applyLeniency(obj: Record<string, unknown>, issues: readonly Issue[], e
  */
 function dropTarget(path: readonly PropertyKey[]): PropertyKey[] | undefined {
   const [head, second, third] = path;
-  if (head === "lie" || head === "end") return [head];
+  if (head === "end") return [head];
   if (head === "reason" && path.length === 1) return ["reason"];
   if (head === "appraisal") {
     return second === "deltas" && typeof third === "string" && path.length === 3 ? ["appraisal", "deltas", third] : ["appraisal"];

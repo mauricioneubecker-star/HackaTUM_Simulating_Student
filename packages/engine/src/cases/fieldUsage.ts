@@ -183,6 +183,11 @@ export const CASE_FIELD_USAGE: Readonly<Record<string, FieldUsage>> = {
   schemaVersion: used("no", [c("validation", "engine/src/cases/schema.ts:caseSchema")], `${SCHEMA_ONLY} (literal "0.2"); no behaviour by design.`),
   review: used("no", [c("ui", "engine/src/cases/summary.ts:toCaseSummary")], 'Picker chip "unreviewed".'),
 
+  "provenance.source": used("no", [VALID], "Origin marker (#150); display only."),
+  "provenance.llmDrafted": used("no", [VALID], "Origin marker (#150); display only."),
+  "provenance.generator": used("no", [VALID], "Origin marker (#150); display only."),
+  "provenance.assembly": used("no", [VALID], "Origin marker (#150): assembly rules version; display only."),
+
   // medical.scenario
   "medical.scenario.setting": used("no", [c("ui", "engine/src/cases/summary.ts:toCaseSummary")], "Door note / picker only; the patient is not told the setting."),
   "medical.scenario.task": used("no", [c("ui", "engine/src/cases/summary.ts:toCaseSummary")], "Door note only; no code branches on breaking_bad_news vs history_taking."),

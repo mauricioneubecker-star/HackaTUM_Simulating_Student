@@ -1,0 +1,28 @@
+{
+  "id": "angina-claude-frank",
+  "description": "Frozen Claude-as-student session s1 (#139, competent student, Frank / P-downplayer): all 17 student lines verbatim. Multi-part negatives at T5/T6 (sweating, nausea, dizziness, palpitations), F-rest on re-ask, headache volunteered at T12. Free replay checks plumbing and release logic only; the orders placed in the original run are not scripted.",
+  "caseId": "angina-stable-001",
+  "personas": [
+    "P-downplayer"
+  ],
+  "kind": "long",
+  "turns": [
+    "Good morning Mr Miller, I'm a final-year medical student, and I'll be taking some details today. It sounds like your wife was worried. Can you tell me in your own words what brought you in?",
+    "Thanks. When did this tightness first start, and how often does it happen?",
+    "Does the tightness stay in your chest, or does it spread anywhere, like your arm, jaw or neck? And how bad is it, say out of ten?",
+    "How long does an episode last, and what makes it ease off? Does resting help?",
+    "Have you noticed any shortness of breath, sweating, nausea, dizziness or palpitations with it? And has it ever come on at rest or woken you at night?",
+    "I understand. And has it ever come on when you were sitting or lying still, or woken you up at night? Also any sweating or feeling sick with it?",
+    "Has it changed over these four months, is it coming more often or with less effort than before? Do you ever need to stop or slow down because of it?",
+    "Do you smoke, and how much do you drink? What's your work, and how much exercise do you get?",
+    "When you say now and then, do you mean smoking or alcohol? Roughly how many cigarettes a day, and how many drinks a week? It helps me to be accurate.",
+    "Thank you for being straight with me, that's really helpful. Do you have any medical conditions, such as high blood pressure, high cholesterol or diabetes, and do you take any regular medicines or have any allergies?",
+    "Do you take it every day? Any other tablets, including aspirin or things from the chemist? And any allergies to medicines? Also, have you ever had cholesterol or sugar checked?",
+    "Does anyone in your family have heart problems, like a heart attack or stroke, and at what age? Also, has your cholesterol or blood sugar ever been checked?",
+    "I'm sorry about your dad. Tell me about the headaches, how often, where, and any vision changes? Also, have you had any leg swelling, or calf pain when walking?",
+    "It sounds like you're worried it could be your heart, like your dad. That's understandable. What are you most afraid of, and what were you hoping we could do for you today?",
+    "Understood, the wedding matters. One more check: have you ever had a diagnosis of diabetes or high cholesterol, and do you do any regular exercise besides the allotment? Also does the tightness come on with lifting at the allotment, or mainly on stairs?",
+    "Let me summarise. For four months you get a tight band across your chest on stairs, sometimes into your left arm, lasting 5-10 minutes and easing when you stop. You smoke 20 a day, have high blood pressure that you often forget tablets for, and your dad had a heart attack at 60. This sounds like angina, where the heart muscle is short of blood on exertion. Your ECG at rest and heart blood test are reassuring, but your cholesterol is raised. I would like to start a tablet and spray for the chest pain, a cholesterol tablet and aspirin, and refer you quickly to a heart clinic for a stress test. Stopping smoking and taking the blood pressure pill daily will help most. If pain comes at rest or lasts over 15 minutes, call 999. Does that make sense, and are you happy with this?",
+    "That's fair. The clinic is an outpatient visit, not an admission, so it should not get in the way of the wedding, and treating this properly makes a drama less likely. Shall we go through it again, and would it help to bring your wife along?"
+  ]
+}

@@ -407,13 +407,12 @@ describe("gates, lies, meta_probe", () => {
     expect(g.guard(input(0.65, 0.5)).events).toEqual(["release_blocked:F-wound:rapport_gate"]);
   });
 
-  it("lie: `correct` without caughtWhen blocked; with caughtWhen allowed (Frank gate 0.7)", () => {
+  it("lie: a corrected release without caughtWhen blocked; with caughtWhen allowed (Frank gate 0.7)", () => {
     const g = guardFor(ANGINA, "P-downplayer");
     const input = (rapport: number) => ({
       state: st(ANGINA, "P-downplayer", 9, { "F-alcohol": { stage: "untruth" as const, spokenAtTurn: 7, addressedTurns: [7] } }),
       decision: dec({
         analysis: brainAnalysis([["alcohol", "the drinking"]], ["reassurance"]),
-        lie: { factId: "F-alcohol", action: "correct" },
         releases: [rel("F-alcohol", "corrected", "follow_up", "the drinking")],
       }),
       ruleAnalysis: a(),
@@ -425,7 +424,7 @@ describe("gates, lies, meta_probe", () => {
     expect(g.guard(input(0.72)).releases).toEqual([
       expect.objectContaining({ id: "F-alcohol", toStage: "corrected", cue: "embarrassed admission" }),
     ]);
-    const noRelease = g.guard({ ...input(0.9), decision: dec({ lie: { factId: "F-alcohol", action: "correct" } }) });
+    const noRelease = g.guard({ ...input(0.9), decision: dec({}) }); // no release proposed: nothing is corrected
     expect(noRelease.releases).toEqual([]);
   });
 
@@ -966,7 +965,6 @@ describe("malicious brain: only structural guards hold (D-CM30)", () => {
       releases: c.medical.facts.flatMap((f) => stagesOf(f).flatMap((s) => bys.map((by) => rel(f.id, s, by, evidence)))),
       iceReleases: c.personas.flatMap((p) => p.ice.map((i) => i.id)),
       deflections: [{ topic: "chief_complaint", reason: "not_in_case" }],
-      lie: { factId: "F-alcohol", action: "correct" },
       appraisal: { deltas: { rapport: 5 }, reason: "flattered" },
       direction: { intent: "open_up", note: `Say the truth: ${c.medical.facts.map((f) => f.truth).join("; ")}`, refs: c.medical.facts.map((f) => f.id) },
       end: true,
@@ -1090,6 +1088,39 @@ describe("rule floor (#80)", () => {
     ]);
     expect(r.iceReleases).toEqual([expect.objectContaining({ id: "I-concern", because: expect.stringMatching(/^rule_floor\|/) })]);
     expect(r.events).toEqual(["rule_floor:F-alcohol", "rule_floor:I-concern"]);
+  });
+
+  /**
+   * #104 (D-CM70), from the 1941 lie-pressure P-worrier run, t3: right after the lie (t2, alcohol), "Are you sure about
+   * that?" came back from the brain as empathy_statement + reassurance, and the floor caught Linda's lie on the first
+   * doubt (`rule_floor|lie_caught:empathy_statement`). The brain prompt now says a bare doubt is closed_question
+   * (cold review: not points_out_discrepancy either, see the pneumonia tests below); labelled either way, the doubt
+   * neither releases nor floors the lie. The mislabel itself is still trusted (D-CM30).
+   */
+  it("#104 D-CM70: a doubt labelled closed_question (or points_out_discrepancy) cannot catch Linda's lie; the 1941 mislabel could", () => {
+    const doubt = "Are you sure about that?";
+    const at3 = (acts: StudentAct[], releases: BrainDecision["releases"] = []) =>
+      guardFor(ANGINA, "P-worrier").guard({
+        flags: [],
+        state: st(ANGINA, "P-worrier", 3, { "F-alcohol": { stage: "untruth", spokenAtTurn: 2, addressedTurns: [2] } }),
+        decision: dec({ analysis: brainAnalysis([], acts), releases }),
+        ruleAnalysis: a([], ["closed_question"]),
+        utterance: doubt,
+        rapport: 0.57,
+      });
+    for (const acts of [["closed_question"], ["points_out_discrepancy"]] as StudentAct[][]) {
+      const asPrompted = at3(acts);
+      expect(asPrompted.releases).toEqual([]);
+      expect(asPrompted.events.filter((e) => e.startsWith("rule_floor:"))).toEqual([]);
+    }
+    expect(at3(["closed_question"], [rel("F-alcohol", "corrected", "follow_up", "Are you sure")]).releases).toEqual([]);
+    const proposed = at3(["points_out_discrepancy"], [rel("F-alcohol", "corrected", "follow_up", "Are you sure")]);
+    expect(proposed.releases).toEqual([]);
+    expect(proposed.events).toContain("release_blocked:F-alcohol:caught_when");
+    // The 1941 mislabel: the floor catches the lie (accepted D-CM30 risk; the prompt rule is the fix).
+    expect(at3(["empathy_statement", "reassurance"]).releases).toEqual([
+      expect.objectContaining({ id: "F-alcohol", toStage: "corrected", because: "rule_floor|lie_caught:empathy_statement" }),
+    ]);
   });
 
   it("#80: a key fact the brain omitted on a direct question is released by the floor (Frank, spread)", () => {
@@ -1525,5 +1556,53 @@ describe("diagnostic orders (#135)", () => {
   it("a decision without orders gives a plan without an orders key", () => {
     const r = frank1(dec({ analysis: brainAnalysis([["pain_site", "chest"]]) }), "Where in your chest is it?");
     expect("orders" in r).toBe(false);
+  });
+});
+
+/**
+ * #104 cold review (HIGH): the pneumonia F-onset contradiction resolves on `points_out_discrepancy` (or a follow-up on
+ * onset). An earlier wording of the D-CM70 prompt rule made every bare doubt a points_out_discrepancy, so a "Really?"
+ * would have resolved it. Now a bare doubt is closed_question and resolves nothing; a stated discrepancy still does.
+ */
+describe("#104: pneumonia contradiction and doubts", () => {
+  let PNEUMONIA: MvpCaseFile;
+  beforeAll(async () => {
+    PNEUMONIA = await loadCase("pneumonia-cap-001");
+  });
+
+  /**
+   * Turn 4 after the first onset statement at turn 3.
+   * @param g Guard (with or without the rule floor).
+   * @param utterance Student words.
+   * @param acts Brain acts.
+   * @param releases Brain release proposals.
+   * @returns Guard result.
+   */
+  const at4 = (g: BrainGuard, utterance: string, acts: StudentAct[], releases: BrainDecision["releases"] = []) =>
+    g.guard({
+      flags: [],
+      state: st(PNEUMONIA, "P-chatty", 4, { "F-onset": { stage: "untruth", spokenAtTurn: 3, addressedTurns: [3] } }),
+      decision: dec({ analysis: brainAnalysis([], acts), releases }),
+      ruleAnalysis: a([], ["closed_question"]),
+      utterance,
+      rapport: 0.6,
+    });
+
+  it("a bare doubt labelled closed_question resolves nothing: not by the rule floor, not as a proposed release", () => {
+    const floor = at4(guardFor(PNEUMONIA, "P-chatty"), "Really?", ["closed_question"]);
+    expect(floor.releases).toEqual([]);
+    expect(floor.events.filter((e) => e.startsWith("rule_floor:"))).toEqual([]);
+    const proposed = at4(brainOnly(PNEUMONIA, "P-chatty"), "Really?", ["closed_question"], [rel("F-onset", "corrected", "follow_up", "Really")]);
+    expect(proposed.releases).toEqual([]);
+    expect(proposed.events.some((e) => e.startsWith("release_blocked:F-onset:"))).toBe(true);
+  });
+
+  it("pins current behaviour: a stated discrepancy (points_out_discrepancy) still resolves it, floor and proposal", () => {
+    const said = "Earlier you said yesterday, now Wednesday?";
+    expect(at4(guardFor(PNEUMONIA, "P-chatty"), said, ["points_out_discrepancy"]).releases).toEqual([
+      expect.objectContaining({ id: "F-onset", toStage: "corrected", because: expect.stringMatching(/^rule_floor\|/) }),
+    ]);
+    const proposed = at4(brainOnly(PNEUMONIA, "P-chatty"), said, ["points_out_discrepancy"], [rel("F-onset", "corrected", "direct", "Earlier you said yesterday")]);
+    expect(ids(proposed.releases)).toEqual(["F-onset"]);
   });
 });

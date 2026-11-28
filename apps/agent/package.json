@@ -9,6 +9,7 @@
     "test": "vitest run --passWithNoTests",
     "dev": "tsx src/main.ts dev",
     "models": "tsx src/main.ts download-files",
+    "offline-check": "tsx scripts/offlineTurnCheck.ts",
     "token": "tsx scripts/token.ts",
     "testpage": "tsx scripts/testPage.ts"
   },

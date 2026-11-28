@@ -12,7 +12,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { FileCaseRepository, createUsageRecorder, findRepoRoot, toCaseSummary } from "@vip/engine";
+import { createUsageRecorder, findRepoRoot, readGeneratedCase, toCaseSummary, withGeneratedCases } from "@vip/engine";
 import type {
   CaseFactoryAuditRound,
   CaseFactoryCaseCard,
@@ -24,7 +24,6 @@ import type {
   CaseFactoryGenerateResponse,
   CaseFactoryPersonasResponse,
   CaseFactoryPlayResponse,
-  CaseRepository,
   MvpCaseFile,
 } from "@vip/shared";
 import { createCachedLlm, openAiTransport, CacheMissError, BudgetExceededError, ResponseParseError, type CachedLlm, type Transport } from "../../../spikes/case-factory/src/llm.js";
@@ -98,37 +97,7 @@ function positiveUsd(env: Record<string, string | undefined>, name: string): num
   return n;
 }
 
-/**
- * Case repository whose `get` also finds `<dir>/<id>.case.json`, while `list` stays exactly the base list (the picker
- * does not change).
- * @param base The normal repository.
- * @param dir Folder of generated cases.
- * @returns The wrapped repository.
- */
-export function withGeneratedCases(base: CaseRepository, dir: string): CaseRepository {
-  return {
-    list: () => base.list(),
-    async get(caseId) {
-      const found = await base.get(caseId);
-      return found ?? (await readGenerated(dir, caseId));
-    },
-  };
-}
-
-const CASE_ID_RE = /^[a-z0-9][a-z0-9._-]*$/;
-
-/**
- * Read and validate one generated case.
- * @param dir Folder of generated cases.
- * @param caseId Case id (checked as a safe file name).
- * @returns The validated case, or undefined when the id is unsafe, the file is missing or invalid.
- */
-async function readGenerated(dir: string, caseId: string): Promise<MvpCaseFile | undefined> {
-  if (!CASE_ID_RE.test(caseId)) return undefined;
-  // A fresh repository per call: a case generated since the last call is found, and validation + freezing are reused.
-  const { cases } = await new FileCaseRepository(dir).list();
-  return cases.find((c) => c.caseId === caseId);
-}
+export { withGeneratedCases };
 
 const ExplainSchema = z.object({
   disease: z.string().regex(/^[a-z0-9][a-z0-9-]*$/, "unsafe disease id"),
@@ -362,7 +331,7 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
         const { llm } = client;
         const r = await generateWith(llm, body.disease, row, body.seed);
         const caseId = caseIdOf(r.casePath);
-        const caseFile = await readGenerated(opts.generatedDir, caseId);
+        const caseFile = await readGeneratedCase(opts.generatedDir, caseId);
         if (!caseFile) throw new ApiHttpError(500, "internal");
         const lock = JSON.parse(await readFile(r.lockPath, "utf8")) as { auditRounds?: CaseFactoryAuditRound[]; findings?: { message: string; severity?: string }[] };
         // Free: after a generate run the enrichment is cached, so the post-enrichment checks are included.
@@ -402,7 +371,7 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
 
   app.post("/api/case-factory/play", async (req): Promise<CaseFactoryPlayResponse> => {
     const { caseId } = parse(PlaySchema, req.body);
-    const caseFile = await readGenerated(opts.generatedDir, caseId);
+    const caseFile = await readGeneratedCase(opts.generatedDir, caseId);
     if (!caseFile) throw new ApiHttpError(404, "unknown_case");
     return { caseId: caseFile.caseId, personaIds: caseFile.personas.map((p) => p.id), summary: toCaseSummary(caseFile) };
   });
