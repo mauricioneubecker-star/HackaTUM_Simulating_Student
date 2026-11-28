@@ -45,9 +45,11 @@ describe("stripCueTags / withCueTag", () => {
     expect(out[0]).toMatchObject({ text: "[warm] Thank ", startTime: 0.1, endTime: 0.4 });
     expect(out[1]?.text).toBe("you.");
   });
-  it("an empty transcript still carries a lone tag", async () => {
+  it("an empty transcript stays empty (no lone tag that a barge-in could turn into heard text)", async () => {
     const out: unknown[] = [];
-    for await (const c of withCueTag(ReadableStream.from([] as string[]), "[sad] ")) out.push(c);
-    expect(out).toEqual(["[sad] "]);
+    let sent = 0;
+    for await (const c of withCueTag(ReadableStream.from([] as string[]), "[sad] ", () => sent++)) out.push(c);
+    expect(out).toEqual([]);
+    expect(sent).toBe(0);
   });
 });

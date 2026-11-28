@@ -354,6 +354,26 @@ describe("createLiveKitTransport", () => {
     expect(texts.every((t) => !t.includes("[warm]") && !t.includes("{"))).toBe(true);
   });
 
+  it("#93 CP2: the real wire shape: the cue as its own word line before the first word; student JSON interims", async () => {
+    const { fake, transport, events } = setup();
+    await transport.connect(CREDS, new AbortController().signal);
+    const l = (text: string, end: number) => JSON.stringify({ text, end_time: end }) + "\n";
+    await fake.stream(TRANSCRIPTION, AGENT, [l("[warm]", 0.1), l(" Thank", 0.3), l(" you.", 0.5)], {
+      "lk.segment_id": "SG_p3",
+      "lk.transcription_final": "false",
+    });
+    // Student transcripts: one stream per interim with the full text so far, replaced by segment id, then the final.
+    const s = (text: string) => JSON.stringify({ text }) + "\n";
+    await fake.stream(TRANSCRIPTION, "student-1", [s("Do you")], { "lk.segment_id": "SG_s1", "lk.transcription_final": "false" });
+    await fake.stream(TRANSCRIPTION, "student-1", [s("Do you smoke?")], { "lk.segment_id": "SG_s1", "lk.transcription_final": "true" });
+    await flush();
+    const seg = ofType(events, "transcription").map((e) => e.segment);
+    const patient = seg.filter((x) => x.role === "patient");
+    expect(patient.at(-1)).toMatchObject({ text: "Thank you.", final: true });
+    expect(patient.every((x) => !x.text.includes("[warm]"))).toBe(true);
+    expect(seg.filter((x) => x.role === "student").at(-1)).toMatchObject({ id: "SG_s1", text: "Do you smoke?", final: true });
+  });
+
   it("drops the rest of an older stream once a newer one for the same segment started", async () => {
     const { fake, transport, events } = setup();
     await transport.connect(CREDS, new AbortController().signal);

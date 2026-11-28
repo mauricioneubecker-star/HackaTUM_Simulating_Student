@@ -40,13 +40,14 @@ export function stripCueTags(text: string): string {
 type Chunk = string | voice.TimedString;
 
 /**
- * Put a cue tag in front of a transcript stream. The tag goes into the first chunk itself, keeping that chunk's timing
- * (a TimedString keeps its `startTime` / `endTime`), because Anam reads TTS-aligned, timed transcripts; an untimed
- * extra chunk was not visibly applied in the first live run.
+ * Put a cue tag in front of a transcript stream (into the first chunk, keeping a TimedString's fields). Note (#93 CP2
+ * review): with an audio output, RoomIO's TranscriptionSynchronizer re-sends the transcript word by word, so on the
+ * wire the tag arrives as its own word / JSON line (`{"text":"[warm]","end_time":…}`) before the reply's first word,
+ * whichever way it is attached here. Anam reads it from there (confirmed by eye on 2026-11-28).
  * @param input The transcription node's output.
  * @param tag From `cueTagFor`; `""` passes the stream through unchanged.
  * @param onSent Called once when the tag went out (logging).
- * @returns The stream with the tag in front of its first chunk (a lone tag if the stream is empty).
+ * @returns The stream with the tag in front of its first chunk; an empty transcript stays empty (no lone tag).
  */
 export function withCueTag(input: ReadableStream<Chunk>, tag: string, onSent?: () => void): ReadableStream<Chunk> {
   if (!tag) return input;
@@ -56,11 +57,6 @@ export function withCueTag(input: ReadableStream<Chunk>, tag: string, onSent?: (
     async pull(controller) {
       const { done, value } = await reader.read();
       if (done) {
-        if (!sent) {
-          sent = true;
-          controller.enqueue(tag);
-          onSent?.();
-        }
         controller.close();
         return;
       }

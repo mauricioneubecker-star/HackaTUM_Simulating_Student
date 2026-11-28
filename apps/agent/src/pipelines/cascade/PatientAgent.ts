@@ -470,7 +470,14 @@ export class PatientAgent extends voice.Agent {
   async onAssistantItem(item: { textContent?: string | undefined; interrupted: boolean }): Promise<void> {
     if (!item.interrupted) this.bargedIn = false;
     // #93 CP2: the chat item text comes from the transcription node, so it carries the avatar cue tag; never commit it.
-    const heardText = this.avatarCues ? stripCueTags(item.textContent ?? "") : (item.textContent ?? "");
+    const raw = item.textContent ?? "";
+    const heardText = this.avatarCues ? stripCueTags(raw) : raw;
+    // A barge-in while only the paced tag had played: without the tag LiveKit would have added no item at all (empty
+    // synchronized transcript), so behave the same (no commit here, no `commit_match_fallback` in the eval data).
+    if (this.avatarCues && item.interrupted && raw.trim() && !heardText.trim()) {
+      this.log("assistant item held only the avatar cue (barge-in at the very start); treated as no item");
+      return;
+    }
     const taken = takeAwaitingReply(this.awaiting, heardText, this.unspokenTexts);
     if (!taken) {
       this.log(`assistant item without a waiting reply (heard ${heardText.length} chars); not committed`);

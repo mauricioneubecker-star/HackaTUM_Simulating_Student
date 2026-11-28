@@ -1249,6 +1249,15 @@ describe("#93 CP2: Anam cue tags in the transcript", () => {
     }
   });
 
+  it("on: a barge-in while only the paced cue played adds no commit (as without the tag: no item)", async () => {
+    const h = setup({ engine: engineWith("warm", 0.4), avatarCues: true });
+    await oneTurn(h);
+    const commit = vi.spyOn(h.enc, "commit");
+    await h.agent.onAssistantItem({ textContent: "[warm]", interrupted: true });
+    expect(commit).not.toHaveBeenCalled();
+    expect(h.logs.join(" ")).toMatch(/only the avatar cue/);
+  });
+
   it("on: the heard text is committed without the cue tag", async () => {
     const h = setup({ engine: engineWith("warm", 0.4), avatarCues: true });
     const text = await oneTurn(h);

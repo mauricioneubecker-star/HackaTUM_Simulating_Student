@@ -372,7 +372,11 @@ export interface DispatchMetadata {
 
 /** Text-stream topics. lk.* are built into LiveKit Agents; vip.* are ours. */
 export const TOPICS = {
-  /** Built-in: live transcripts of student and patient (patient = clean text, no markup). */
+  /**
+   * Built-in: live transcripts of student and patient (patient = clean text, no markup). §2 0.4.4 (#93): while the Anam
+   * avatar is active, chunks are JSON lines and a patient reply starts with an `[label]` emotion cue word; receivers
+   * decode and strip it (web `createTranscriptDecoder` / `stripCueTags`).
+   */
   transcription: "lk.transcription",
   /** Built-in: typed student input in voice mode (web → agent). */
   chat: "lk.chat",
