@@ -231,7 +231,7 @@ describe("buildBrainMessages: prefix content", () => {
     ],
     ["#91 R1: already told", "When every fact of the asked topic is already told, propose no release and no deflection"],
     ["#91 R2: lacking symptom", "A specific symptom the case lacks under a topic with case content takes no deflection; the actor answers from the pertinent negatives."],
-    ["#91 R2: not_in_case only on the index", "not_in_case only on Nothing in the case topics, rapport_too_low only on Gated topics below their gate"],
+    ["#91 R2: not_in_case only on the index", "not_in_case only on Nothing in the case topics that are not Pertinent negatives, rapport_too_low only on Gated topics below their gate"],
     ["never invent", "Never invent medical facts, symptoms"],
     ["case-only social history", "smoking, alcohol, drugs, job exposures, travel, family history, stress, sleep and sexual history are case-only medical content"],
     ["absent social history", "With no relevant case fact, propose no release and direct the actor to say they don't know of anything"],
@@ -521,12 +521,12 @@ describe("buildBrainMessages: tail", () => {
       return prefixOf(c, "P-worrier");
     };
     for (const st of ["anxious", "verbose"]) {
-      expect(rule(st)).toContain("direction intent neutral (after many repeats: worry, re-explain, never curt)");
+      expect(rule(st)).toContain("direction intent neutral; after many repeats intent worry (note: re-explains, never curt)");
       expect(rule(st)).not.toContain("irritated after many repeats");
     }
     expect(rule("impatient")).toContain("direction intent neutral (irritated after many repeats)");
     const prefix = prefixOf(ANGINA, "P-worrier");
-    expect(prefix).toContain("The deflection topic must also be in analysis.topics. A symptom from Pertinent negatives takes no deflection and no release; the patient simply denies it.");
+    expect(prefix).toContain("The deflection topic must also be in analysis.topics. A Pertinent negatives symptom, even if also in Nothing in the case, takes no deflection or release; the patient denies it.");
     expect(prefix).toContain("I- ids go only in iceReleases (a string list), never in releases.");
     expect(prefix).toContain("Write reason always last.");
     expect(prefix).not.toContain('"reason":"<few words>"');
