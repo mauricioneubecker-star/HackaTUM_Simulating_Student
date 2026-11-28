@@ -6,7 +6,7 @@
 import type { CommitResult, EncounterCommitExtra, EncounterReply, PatientEngine, SpokenReport } from "@vip/shared";
 import { fakeEngineFactory } from "@vip/shared/testing";
 import { loadRepoCase } from "@vip/shared/testing/contract";
-import type { EncounterPort, ReplyWithPrompt } from "../../../src/pipelines/realtime/TurnController.js";
+import type { AssistantItemLike, EncounterPort, ReplyWithPrompt, SpeechHandleLike } from "../../../src/pipelines/realtime/TurnController.js";
 
 /** One recorded commit. */
 export interface CommitRecord {
@@ -95,3 +95,53 @@ export function stubEncounter(opts: { hold?: () => Promise<void> | undefined; dr
 
 /** @returns A promise that resolves on the next macrotask (lets pending microtasks and 15 ms word timers settle). */
 export const tick = (ms = 30): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+/** A fake LiveKit `SpeechHandle`: finish it with the chat items the speech produced (and optionally an error). */
+export class FakeHandle implements SpeechHandleLike {
+  private items: AssistantItemLike[] = [];
+  private err: unknown;
+  private readonly cbs: Array<(sh: SpeechHandleLike) => void> = [];
+
+  /**
+   * @param cb Done callback.
+   * @returns Nothing.
+   */
+  addDoneCallback(cb: (sh: SpeechHandleLike) => void): void {
+    this.cbs.push(cb);
+  }
+
+  /** @returns The chat items set by `finish`. */
+  get chatItems(): readonly AssistantItemLike[] {
+    return this.items;
+  }
+
+  /** @returns The error set by `finish`. */
+  exception(): unknown {
+    return this.err;
+  }
+
+  /**
+   * End the speech.
+   * @param items Chat items it produced (none: barge-in before any audio, or a failure).
+   * @param err Error it ended with.
+   * @returns Nothing.
+   */
+  finish(items: AssistantItemLike[] = [], err?: unknown): void {
+    this.items = items;
+    this.err = err;
+    for (const cb of this.cbs) cb(this);
+  }
+}
+
+/**
+ * An assistant chat item.
+ * @param textContent Heard text.
+ * @param interrupted Whether it was cut off.
+ * @returns The item.
+ */
+export const assistantItem = (textContent: string, interrupted = false): AssistantItemLike => ({
+  type: "message",
+  role: "assistant",
+  textContent,
+  interrupted,
+});

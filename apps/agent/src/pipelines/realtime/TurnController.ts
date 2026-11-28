@@ -4,17 +4,19 @@
  * what was heard back to the Encounter.
  *
  *   student text ─▶ encounter.turn(text) ─▶ reply.speakerPrompt ─▶ speak(prompt)  (= session.generateReply({instructions}))
- *   assistant item (heard text, interrupted) ─▶ encounter.commit(replyId, {heardText, interrupted}, {latency})
+ *   SpeechHandle done (its `chatItems`: heard text, interrupted) ─▶ encounter.commit(replyId, {heardText, interrupted}, {latency})
  *
- * Engine calls run one at a time (promise chain). A newer call aborts an older one that has not returned yet; a reply
- * that comes back after its abort is committed at once as interrupted with empty heard text (event `reply_aborted`),
- * like the cascade (`PatientAgent`), so the next turn does not wait for the Encounter's pending-commit rule.
+ * Engine calls run one at a time (promise chain). A newer call aborts an older one that has not returned yet, and a
+ * new student speech start aborts the in-flight engine call ({@link noteUserTurnStarted}); a reply that comes back
+ * after its abort is committed at once as interrupted with empty heard text (event `reply_aborted`), like the cascade
+ * (`PatientAgent`), so the next turn does not wait for the Encounter's pending-commit rule.
  *
- * Why one `current` reply and no text matching (unlike the cascade): the Encounter holds a single pending reply, and
- * a new `turn()` force-commits an uncommitted older one itself (`commit_missing`), so an assistant item can only
- * belong to the newest reply. A late item of an older, already force-committed reply would be mistaken for the
- * newest one; that race is narrow (needs an item arriving after the next student turn started) and is listed as a
- * risk in the T-CM10 report.
+ * Reply to item matching: every spoken reply is bound to the `SpeechHandle` that `session.generateReply` returned
+ * (voice/speech_handle.js: `addDoneCallback` :291, `chatItems` :215, `exception()`). `_itemAdded` pushes the assistant
+ * message into `chatItems` (agent_activity.js:3787) before the handle is marked done, so the done callback commits
+ * exactly that reply's heard text. A handle that ends without an assistant item (barge-in before any audio, or a failed
+ * / timed-out response, realtime_model.js:1867 rejects after 10 s) is committed at once as unspoken, and a failure also
+ * publishes a recoverable error. No text matching, no "newest reply" guess.
  */
 import type { Encounter, EncounterReply, VipStateEvent } from "@vip/shared";
 import { LatencyTracker } from "../../latency.js";
@@ -28,11 +30,22 @@ export type EncounterPort = Pick<Encounter, "open" | "turn" | "commit" | "ended"
  */
 export type ReplyWithPrompt = EncounterReply & { speakerPrompt?: string };
 
+/** A reply handed to the realtime model, bound to its speech handle. */
+interface SpokenReply {
+  replyId: string;
+  tracker: LatencyTracker;
+  /** True once its commit was started (guards against a second commit). */
+  committed: boolean;
+}
+
 /** Constructor options of {@link TurnController}. */
 export interface TurnControllerOptions {
   encounter: EncounterPort;
-  /** Starts exactly one realtime response with these instructions (`session.generateReply({ instructions })`). */
-  speak: (instructions: string) => void;
+  /**
+   * Starts exactly one realtime response with these instructions (`session.generateReply({ instructions })`) and
+   * returns its speech handle; the controller commits from the handle's `chatItems` when it is done.
+   */
+  speak: (instructions: string) => SpeechHandleLike;
   /** Sends one `vip.state` event (recoverable `error` when an engine call fails). Default: none. */
   publish?: (e: VipStateEvent) => void;
   /** Logger for non-fatal problems (default console.warn). */
@@ -53,8 +66,19 @@ export interface StudentTurn {
   transcriptAt?: number;
 }
 
-/** What the controller needs from an assistant `conversation_item_added`. */
+/** The slice of LiveKit's `SpeechHandle` the controller uses (a stub in tests). */
+export interface SpeechHandleLike {
+  addDoneCallback(callback: (sh: SpeechHandleLike) => void): void;
+  /** Chat items the speech produced (assistant message with the heard text, truncated at barge-in). */
+  readonly chatItems: readonly AssistantItemLike[];
+  /** Error the speech ended with, if any (failed or timed-out response). */
+  exception(): unknown;
+}
+
+/** A chat item of a speech handle (structural subset of LiveKit's `ChatItem`). */
 export interface AssistantItemLike {
+  type?: string;
+  role?: string;
   textContent?: string | undefined;
   interrupted: boolean;
 }
@@ -105,8 +129,8 @@ export class TurnController {
   private readonly now: () => number;
   private readonly log: (line: string) => void;
   private opened = false;
-  /** Reply that was handed to the realtime model and has no commit yet. */
-  private current: { replyId: string; tracker: LatencyTracker } | undefined;
+  /** Newest reply handed to the realtime model (receives the `firstAudio` mark); older ones commit via their own handle. */
+  private current: SpokenReply | undefined;
   /** Tail of the engine-call chain. */
   private chain: Promise<void> = Promise.resolve();
   /** The newest call: its controller and whether it settled. */
@@ -131,6 +155,10 @@ export class TurnController {
    */
   noteUserTurnStarted(agentSpeaking: boolean): void {
     this.bargedIn ||= agentSpeaking;
+    // A reply whose engine call is still running is stale once the student speaks again: abort it now (its reply, if
+    // the engine returns one anyway, is committed as `reply_aborted` and never voiced). A reply already handed to the
+    // realtime model is stopped by LiveKit's own interruption (agent_activity.js:2014-2030), not here.
+    if (this.last && !this.last.settled) this.last.abort.abort();
   }
 
   /**
@@ -187,23 +215,33 @@ export class TurnController {
   }
 
   /**
-   * Commit what the student heard for the reply this assistant item belongs to (see the file header).
-   * @param item The assistant message of `conversation_item_added`.
+   * A reply's speech handle is done: commit what was heard (its assistant item), or, without an item (barge-in before
+   * any audio, failed or timed-out response), commit it at once as unspoken; a failure also publishes an error.
+   * @param rec The reply bound to the handle.
+   * @param sh The finished handle.
    * @returns Resolves when the Encounter has committed (never rejects).
    */
-  async onAssistantItem(item: AssistantItemLike): Promise<void> {
-    if (!item.interrupted) this.bargedIn = false;
-    const cur = this.current;
-    if (!cur) {
-      this.log(`assistant item without a waiting reply (heard ${(item.textContent ?? "").length} chars); not committed`);
+  private async onSpeechDone(rec: SpokenReply, sh: SpeechHandleLike): Promise<void> {
+    if (rec.committed) return;
+    rec.committed = true;
+    if (this.current === rec) this.current = undefined;
+    const item = sh.chatItems.findLast((i) => i.type === "message" && i.role === "assistant");
+    if (item) {
+      if (!item.interrupted) this.bargedIn = false;
+      try {
+        await this.opts.encounter.commit(rec.replyId, heardOfItem(item), { latency: rec.tracker.take() });
+      } catch (e) {
+        this.log(`commit failed: ${e instanceof Error ? e.message : String(e)}`);
+      }
       return;
     }
-    this.current = undefined;
-    try {
-      await this.opts.encounter.commit(cur.replyId, heardOfItem(item), { latency: cur.tracker.take() });
-    } catch (e) {
-      this.log(`commit failed: ${e instanceof Error ? e.message : String(e)}`);
+    if (this.opts.encounter.ended) return;
+    const err = sh.exception();
+    if (err) {
+      this.log(`realtime response failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.opts.publish?.({ type: "error", message: "The patient could not answer just now.", recoverable: true });
     }
+    this.commitUnspoken(rec.replyId, err ? "response_failed" : "reply_aborted");
   }
 
   /**
@@ -244,18 +282,27 @@ export class TurnController {
       if (!prompt) {
         onNoReply?.();
         this.log(`reply ${reply.replyId} has no speakerPrompt (engine without externalSpeaker?); nothing to say`);
-        this.opts.publish?.({ type: "error", message: "The patient could not answer just now.", recoverable: true });
+        if (!encounter.ended) this.opts.publish?.({ type: "error", message: "The patient could not answer just now.", recoverable: true });
         this.commitUnspoken(reply.replyId, "no_speaker_prompt");
         return;
       }
-      this.current = { replyId: reply.replyId, tracker };
+      if (encounter.ended) {
+        onNoReply?.();
+        return;
+      }
+      const rec: SpokenReply = { replyId: reply.replyId, tracker, committed: false };
+      this.current = rec;
       try {
-        this.opts.speak(prompt);
+        const handle = this.opts.speak(prompt);
+        handle.addDoneCallback((sh) => {
+          this.onSpeechDone(rec, sh).catch((e: unknown) => this.log(`speech done handling failed: ${String(e)}`));
+        });
       } catch (e) {
+        rec.committed = true;
         this.current = undefined;
         onNoReply?.();
         this.log(`speak failed: ${e instanceof Error ? e.message : String(e)}`);
-        this.opts.publish?.({ type: "error", message: "The patient could not answer just now.", recoverable: true });
+        if (!encounter.ended) this.opts.publish?.({ type: "error", message: "The patient could not answer just now.", recoverable: true });
         this.commitUnspoken(reply.replyId, "speak_failed");
       }
     } catch (e) {
@@ -276,6 +323,7 @@ export class TurnController {
    * @returns Nothing (a failed commit is logged).
    */
   private commitUnspoken(replyId: string, event: string): void {
+    if (this.opts.encounter.ended) return;
     this.opts.encounter
       .commit(replyId, { heardText: "", interrupted: true }, { events: [event] })
       .catch((e: unknown) => this.log(`commit of unspoken reply failed: ${e instanceof Error ? e.message : String(e)}`));

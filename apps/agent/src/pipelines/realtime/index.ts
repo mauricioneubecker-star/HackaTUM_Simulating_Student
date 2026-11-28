@@ -39,11 +39,7 @@ export function wireSessionEvents(session: voice.AgentSession, agent: RealtimePa
   session.on(E.AgentStateChanged, (ev) => {
     if (ev.newState === "speaking") agent.noteAgentSpeaking(ev.createdAt);
   });
-  session.on(E.ConversationItemAdded, (ev) => {
-    const item = ev.item;
-    if (item.type === "message" && item.role === "assistant")
-      agent.onAssistantItem(item).catch((e: unknown) => console.warn(`[vip] assistant item handling failed: ${String(e)}`));
-  });
+  // No conversation_item_added handler: commits come from each reply's SpeechHandle (see TurnController.ts).
   session.on(E.AgentFalseInterruption, () => {
     agent.noteFalseInterruption();
     console.warn("[vip] agent_false_interruption");

@@ -353,7 +353,7 @@ class FakePatientEngine implements PatientEngine {
       turn: this.state.turn,
       plan,
       tts: { voice: this.profile.voice.ttsVoice, instructions: this.profile.voice.baseInstructions, speed: 1 },
-      text: this.externalSpeaker ? noWords(finish) :streamWords(text, progress, finish, signal),
+      text: this.externalSpeaker ? noWords(finish) : streamWords(text, progress, finish, signal),
       ...(this.externalSpeaker ? { speakerPrompt: `Say exactly: ${text}` } : {}),
       done,
     };

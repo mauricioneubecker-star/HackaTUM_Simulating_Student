@@ -1,28 +1,34 @@
-/** TurnController (pipeline A, gated): prompt snapshot, commit mapping, latency marks, abort, typed path. No network. */
+/** TurnController (pipeline A, gated): prompt snapshot, commit via speech handles, latency marks, abort, typed path. No network. */
 import { describe, expect, it } from "vitest";
 import { TurnController, heardOfItem, trackerForTurn } from "../../../src/pipelines/realtime/TurnController.js";
-import { stubEncounter, tick } from "./harness.js";
+import { FakeHandle, assistantItem, stubEncounter, tick } from "./harness.js";
 
 const T0 = 1_764_300_000_000;
 
 /**
  * Build a controller over a stub encounter that records everything the realtime model would receive.
  * @param opts Stub options.
- * @returns Controller, recorded speak calls, published events, harness.
+ * @returns Controller, recorded speak calls and handles, published events, harness.
  */
 function setup(opts: Parameters<typeof stubEncounter>[0] = {}) {
   const h = stubEncounter(opts);
   const spoken: string[] = [];
+  const handles: FakeHandle[] = [];
   const published: unknown[] = [];
   const logs: string[] = [];
   const c = new TurnController({
     encounter: h.encounter,
-    speak: (i) => spoken.push(i),
+    speak: (i) => {
+      spoken.push(i);
+      const handle = new FakeHandle();
+      handles.push(handle);
+      return handle;
+    },
     publish: (e) => published.push(e),
     log: (l) => logs.push(l),
     now: () => T0 + 5000,
   });
-  return { c, h, spoken, published, logs };
+  return { c, h, spoken, handles, published, logs };
 }
 
 describe("pure helpers", () => {
@@ -45,7 +51,6 @@ describe("TurnController gated flow", () => {
     const { c, spoken, h } = setup();
     await c.turn({ text: "Do you smoke?", t0: T0 });
     expect(spoken).toEqual(["Say exactly: Now and then."]);
-    // the only thing sent is the engine's string: no student text, no persona, no case data
     expect(spoken[0]).not.toMatch(/smoke/i);
     expect(h.calls.map((x) => x.kind)).toEqual(["turn"]);
     expect(h.calls[0]).toMatchObject({ text: "Do you smoke?", t0: T0, studentInterrupted: false });
@@ -60,11 +65,12 @@ describe("TurnController gated flow", () => {
     expect(spoken[0]).toMatch(/^Say exactly: .+/);
   });
 
-  it("commits the heard transcript with the observed latency marks (typed turn: t0 only plus firstAudio)", async () => {
-    const { c, spoken, h } = setup();
+  it("commits the heard transcript from the handle's item with the observed latency marks (voice turn)", async () => {
+    const { c, spoken, h, handles } = setup();
     await c.turn({ text: "Do you smoke?", t0: T0, eouMs: 650, transcriptAt: T0 + 1000 });
     c.noteAgentSpeaking(T0 + 2100);
-    await c.onAssistantItem({ textContent: "Now and then.", interrupted: false });
+    handles[0]!.finish([assistantItem("Now and then.")]);
+    await tick();
     expect(spoken).toHaveLength(1);
     expect(h.commits).toHaveLength(1);
     expect(h.commits[0]).toMatchObject({
@@ -74,21 +80,67 @@ describe("TurnController gated flow", () => {
     expect(h.engine.snapshot().facts["F-smoking"]?.stage).toBe("vague");
   });
 
+  it("typed turn: only t0-based marks (no eou / transcriptFinal)", async () => {
+    const { c, h, handles } = setup();
+    await c.turn({ text: "Do you smoke?", t0: T0 });
+    c.noteAgentSpeaking(T0 + 1800);
+    handles[0]!.finish([assistantItem("Now and then.")]);
+    await tick();
+    expect(h.commits[0]?.extra.latency).toEqual({ marks: { firstAudio: 1800 } });
+  });
+
   it("an interrupted item commits interrupted with the truncated text; the fact stays releasable", async () => {
-    const { c, h } = setup();
+    const { c, h, handles } = setup();
     await c.turn({ text: "How many cigarettes a day?", t0: T0 });
-    await c.onAssistantItem({ textContent: "Well, I", interrupted: true });
+    handles[0]!.finish([assistantItem("Well, I", true)]);
+    await tick();
     expect(h.commits[0]?.spoken).toEqual({ heardText: "Well, I", interrupted: true });
     expect(h.engine.snapshot().facts["F-smoking"]?.stage).toBe("hidden");
   });
 
-  it("a second assistant item without a waiting reply is not committed", async () => {
-    const { c, h, logs } = setup();
+  it("regression: barge-in before any audio (handle done without an item) commits unspoken at once", async () => {
+    const { c, h, handles, published } = setup();
     await c.turn({ text: "Do you smoke?", t0: T0 });
-    await c.onAssistantItem({ textContent: "Now and then.", interrupted: false });
-    await c.onAssistantItem({ textContent: "Now and then.", interrupted: false });
+    handles[0]!.finish([]);
+    await tick();
     expect(h.commits).toHaveLength(1);
-    expect(logs.some((l) => /without a waiting reply/.test(l))).toBe(true);
+    expect(h.commits[0]).toMatchObject({ spoken: { heardText: "", interrupted: true }, extra: { events: ["reply_aborted"] } });
+    expect(published).toEqual([]);
+  });
+
+  it("regression: a failed realtime response publishes a recoverable error and commits unspoken", async () => {
+    const { c, h, handles, published } = setup();
+    await c.turn({ text: "Do you smoke?", t0: T0 });
+    handles[0]!.finish([], new Error("generateReply timed out."));
+    await tick();
+    expect(published).toEqual([{ type: "error", message: "The patient could not answer just now.", recoverable: true }]);
+    expect(h.commits[0]?.extra.events).toEqual(["response_failed"]);
+  });
+
+  it("regression: a late item of an older reply is committed to ITS reply, not the newest", async () => {
+    const { c, h, handles } = setup();
+    await c.turn({ text: "Do you smoke?", t0: T0 });
+    await c.turn({ text: "How many cigarettes a day?", t0: T0 + 100 });
+    // reply 1 ends late, after reply 2 was started
+    handles[0]!.finish([assistantItem("Now and then.")]);
+    handles[1]!.finish([assistantItem("Twenty a day.")]);
+    await tick();
+    expect(h.commits.map((x) => x.spoken.heardText).sort()).toEqual(["Now and then.", "Twenty a day."]);
+    const ids = new Set(h.commits.map((x) => x.replyId));
+    expect(ids.size).toBe(2);
+    const first = h.commits.find((x) => x.spoken.heardText === "Now and then.");
+    const second = h.commits.find((x) => x.spoken.heardText === "Twenty a day.");
+    expect(first?.replyId).toBe("rt-r1");
+    expect(second?.replyId).toBe("rt-r2");
+  });
+
+  it("a handle's commit happens once", async () => {
+    const { c, h, handles } = setup();
+    await c.turn({ text: "Do you smoke?", t0: T0 });
+    handles[0]!.finish([assistantItem("Now and then.")]);
+    handles[0]!.finish([assistantItem("Now and then.")]);
+    await tick();
+    expect(h.commits).toHaveLength(1);
   });
 
   it("typed barge-in: studentInterrupted is passed once, then reset", async () => {
@@ -123,6 +175,22 @@ describe("TurnController gated flow", () => {
     expect(h.commits[0]).toMatchObject({ spoken: { heardText: "", interrupted: true }, extra: { events: ["reply_aborted"] } });
   });
 
+  it("regression: the student speaking again aborts the in-flight engine call; the stale reply is never voiced", async () => {
+    let release!: () => void;
+    const gate: Promise<void> = new Promise<void>((r) => (release = r));
+    const { c, h, spoken } = setup({ hold: () => gate });
+    const first = c.turn({ text: "Do you smoke?", t0: T0 });
+    await tick(5);
+    c.noteUserTurnStarted(false); // user_state_changed -> speaking
+    expect(h.calls[0]?.signal?.aborted).toBe(true);
+    release();
+    await first;
+    await tick();
+    expect(spoken).toHaveLength(0);
+    expect(h.commits).toHaveLength(1);
+    expect(h.commits[0]?.extra.events).toEqual(["reply_aborted"]);
+  });
+
   it("a reply without speakerPrompt is not voiced: error event and unspoken commit", async () => {
     const { c, h, spoken, published } = setup({ dropPrompt: true });
     await c.turn({ text: "Do you smoke?", t0: T0 });
@@ -147,6 +215,31 @@ describe("TurnController gated flow", () => {
     h.end();
     await c.turn({ text: "Do you smoke?", t0: T0 });
     expect(h.calls).toHaveLength(0);
+  });
+
+  it("regression: an encounter that ends during the engine call gets no reply, no error event, no commit", async () => {
+    let release!: () => void;
+    const gate: Promise<void> = new Promise<void>((r) => (release = r));
+    const { c, h, spoken, published } = setup({ hold: () => gate });
+    const turn = c.turn({ text: "Do you smoke?", t0: T0 });
+    await tick(5);
+    h.end();
+    release();
+    await turn;
+    await tick();
+    expect(spoken).toHaveLength(0);
+    expect(published).toEqual([]);
+    expect(h.commits).toEqual([]);
+  });
+
+  it("regression: a handle finishing after the encounter ended publishes and commits nothing for a missing item", async () => {
+    const { c, h, handles, published } = setup();
+    await c.turn({ text: "Do you smoke?", t0: T0 });
+    h.end();
+    handles[0]!.finish([], new Error("closed"));
+    await tick();
+    expect(published).toEqual([]);
+    expect(h.commits).toEqual([]);
   });
 
   it("a failing speak() is reported and the reply committed unspoken", async () => {

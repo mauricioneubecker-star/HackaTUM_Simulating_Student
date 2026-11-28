@@ -29,14 +29,21 @@
  * Typed `lk.chat` input never reaches `onUserTurnCompleted`; `textInputCallback` (room_io/room_io.js:33, default
  * `interrupt()` + `generateReply({userInput})`) is replaced in `index.ts` by a callback that calls {@link handleTyped}.
  *
- * Audio leaves through the standard session audio output; the student's own audio items remain in the realtime
- * conversation (cannot be hidden), but no instruction other than `speakerPrompt` is sent.
+ * Commit: each reply is bound to the `SpeechHandle` `generateReply` returns and committed from its `chatItems` when the
+ * handle is done (see `TurnController.ts`), not from a session-wide `conversation_item_added`.
+ *
+ * KNOWN GAP against brief §7 ("the realtime model never receives anything outside SpeakerContext"): the realtime
+ * conversation keeps the student's committed audio and the model's own earlier replies, so the model hears more than
+ * `speakerPrompt`. Only the INSTRUCTIONS are exactly `speakerPrompt`. Accepted and documented by the human in D-CM25
+ * (no context stripping); measure it in the A/B run (S1.4).
+ *
+ * Audio leaves through the standard session audio output.
  */
 import { voice } from "@livekit/agents";
 import type { llm } from "@livekit/agents";
 import type { Encounter, VipStateEvent } from "@vip/shared";
 import { TranscriptInbox, type FinalTranscript } from "./TranscriptInbox.js";
-import { TurnController, type AssistantItemLike } from "./TurnController.js";
+import { TurnController } from "./TurnController.js";
 
 /** Default wait for the realtime transcript of a committed turn, ms. */
 export const DEFAULT_TRANSCRIPT_TIMEOUT_MS = 5000;
@@ -77,9 +84,7 @@ export class RealtimePatientAgent extends voice.Agent {
     this.log = opts.log ?? ((l) => console.warn(`[vip] ${l}`));
     this.controller = new TurnController({
       encounter: opts.encounter,
-      speak: (instructions) => {
-        this.session.generateReply({ instructions });
-      },
+      speak: (instructions) => this.session.generateReply({ instructions }),
       ...(opts.publish ? { publish: opts.publish } : {}),
       log: this.log,
       now: this.now,
@@ -126,12 +131,18 @@ export class RealtimePatientAgent extends voice.Agent {
    */
   override async onUserTurnCompleted(_chatCtx: llm.ChatContext, _newMessage: llm.ChatMessage): Promise<void> {
     const hookAt = this.now();
+    // t0 and the stale-transcript drop happen BEFORE the wait: the audio was committed just before this hook, so any
+    // transcript already queued belongs to an older turn (see TranscriptInbox).
+    const t0 = this.userStoppedAt ?? hookAt;
+    const stale = this.inbox.drainQueued();
+    if (stale.length > 0) this.log(`dropped ${stale.length} stale realtime transcript(s) of an older turn`);
     const t: FinalTranscript | undefined = await this.inbox.next(this.opts.transcriptTimeoutMs ?? DEFAULT_TRANSCRIPT_TIMEOUT_MS);
+    if (this.opts.encounter.ended) throw new voice.StopResponse();
     if (!t) {
+      this.inbox.markLate(this.now());
       this.log("no realtime transcript for the committed turn; no reply");
       this.opts.publish?.({ type: "error", message: "The patient did not catch that.", recoverable: true });
     } else if (t.text.trim()) {
-      const t0 = this.userStoppedAt ?? hookAt;
       await this.controller.turn({
         text: t.text,
         t0,
@@ -149,15 +160,6 @@ export class RealtimePatientAgent extends voice.Agent {
    */
   async handleTyped(text: string): Promise<void> {
     await this.controller.turn({ text, t0: this.now() });
-  }
-
-  /**
-   * An assistant `conversation_item_added`: commit what was heard.
-   * @param item The assistant message.
-   * @returns Resolves when committed (never rejects).
-   */
-  onAssistantItem(item: AssistantItemLike): Promise<void> {
-    return this.controller.onAssistantItem(item);
   }
 
   /**

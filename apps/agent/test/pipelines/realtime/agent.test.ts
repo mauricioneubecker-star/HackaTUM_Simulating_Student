@@ -7,7 +7,7 @@ import { voice } from "@livekit/agents";
 import { describe, expect, it } from "vitest";
 import { RealtimePatientAgent, wireSessionEvents } from "../../../src/pipelines/realtime/index.js";
 import { TranscriptInbox } from "../../../src/pipelines/realtime/TranscriptInbox.js";
-import { stubEncounter, tick } from "./harness.js";
+import { FakeHandle, assistantItem, stubEncounter, tick } from "./harness.js";
 
 const T0 = 1_764_300_000_000;
 
@@ -19,6 +19,7 @@ const T0 = 1_764_300_000_000;
 function setup(opts: { transcriptTimeoutMs?: number; dropPrompt?: boolean } = {}) {
   const h = stubEncounter(opts.dropPrompt ? { dropPrompt: true } : {});
   const replies: unknown[] = [];
+  const handles: FakeHandle[] = [];
   const published: unknown[] = [];
   const agent = new RealtimePatientAgent({
     encounter: h.encounter,
@@ -27,8 +28,18 @@ function setup(opts: { transcriptTimeoutMs?: number; dropPrompt?: boolean } = {}
     now: () => T0 + 3000,
     transcriptTimeoutMs: opts.transcriptTimeoutMs ?? 200,
   });
-  Object.defineProperty(agent, "session", { get: () => ({ generateReply: (o: unknown) => replies.push(o), agentState: "listening" }) });
-  return { agent, h, replies, published };
+  Object.defineProperty(agent, "session", {
+    get: () => ({
+      generateReply: (o: unknown) => {
+        replies.push(o);
+        const handle = new FakeHandle();
+        handles.push(handle);
+        return handle;
+      },
+      agentState: "listening",
+    }),
+  });
+  return { agent, h, replies, handles, published };
 }
 
 /**
@@ -51,7 +62,7 @@ describe("RealtimePatientAgent", () => {
   });
 
   it("spoken turn: waits for the realtime transcript, runs the engine, speaks speakerPrompt only, stops LiveKit's own reply", async () => {
-    const { agent, h, replies } = setup();
+    const { agent, h, replies, handles } = setup();
     agent.noteUserState("listening", false, T0 + 2000);
     const hook = runHook(agent);
     await tick(5);
@@ -62,15 +73,54 @@ describe("RealtimePatientAgent", () => {
     expect(replies).toEqual([{ instructions: "Say exactly: Now and then." }]);
     expect(h.calls[0]).toMatchObject({ kind: "turn", text: "Do you smoke?", t0: T0 + 2000 });
     agent.noteAgentSpeaking(T0 + 3400);
-    await agent.onAssistantItem({ textContent: "Now and then.", interrupted: false });
+    handles[0]!.finish([assistantItem("Now and then.")]);
+    await tick();
     expect(h.commits[0]?.extra.latency).toEqual({ marks: { eou: 1000, transcriptFinal: 900, firstAudio: 1400 } });
   });
 
-  it("a transcript that arrived before the hook is used (FIFO)", async () => {
-    const { agent, replies } = setup();
+  it("regression: a transcript queued before the hook belongs to an older turn and is dropped (no off-by-one)", async () => {
+    const { agent, h, replies } = setup({ transcriptTimeoutMs: 40 });
+    agent.noteTranscript("OLD utterance", T0 + 1000);
+    const hook = runHook(agent);
+    await tick(5);
     agent.noteTranscript("Do you smoke?", T0 + 2900);
-    expect(await runHook(agent)).toBeInstanceOf(voice.StopResponse);
+    expect(await hook).toBeInstanceOf(voice.StopResponse);
+    expect(h.calls.map((c) => c.text)).toEqual(["Do you smoke?"]);
     expect(replies).toHaveLength(1);
+  });
+
+  it("regression: the late transcript of a timed-out turn is dropped, so the next turn answers its own utterance", async () => {
+    const { agent, h } = setup({ transcriptTimeoutMs: 20 });
+    expect(await runHook(agent)).toBeInstanceOf(voice.StopResponse); // turn N: timeout
+    expect(h.calls).toHaveLength(0);
+    const hook = runHook(agent); // turn N+1 starts waiting
+    await tick(5);
+    agent.noteTranscript("late transcript of N", T0 + 3500); // arrives late: belongs to N
+    agent.noteTranscript("Do you smoke?", T0 + 3600); // belongs to N+1
+    expect(await hook).toBeInstanceOf(voice.StopResponse);
+    expect(h.calls.map((c) => c.text)).toEqual(["Do you smoke?"]);
+  });
+
+  it("regression: t0 is the speech end captured before the transcript wait", async () => {
+    const { agent, h } = setup();
+    agent.noteUserState("listening", false, T0 + 2000);
+    const hook = runHook(agent);
+    await tick(5);
+    agent.noteUserState("listening", false, T0 + 2800); // later speech end during the wait must not move t0
+    agent.noteTranscript("Do you smoke?", T0 + 2900);
+    await hook;
+    expect(h.calls[0]?.t0).toBe(T0 + 2000);
+  });
+
+  it("regression: an ended encounter gets no 'did not catch that' event and no engine call", async () => {
+    const { agent, h, published, replies } = setup({ transcriptTimeoutMs: 20 });
+    const hook = runHook(agent);
+    await tick(5);
+    h.end();
+    expect(await hook).toBeInstanceOf(voice.StopResponse);
+    expect(published).toEqual([]);
+    expect(h.calls).toHaveLength(0);
+    expect(replies).toHaveLength(0);
   });
 
   it("empty transcript: no engine call, no reply, still StopResponse", async () => {
@@ -128,24 +178,42 @@ describe("wireSessionEvents", () => {
     expect(agent.inbox.size).toBe(1);
   });
 
-  it("assistant conversation items commit; user items do not", async () => {
-    const { session, h, agent } = wired();
+  it("commits come from the reply's speech handle, not from session conversation items", async () => {
+    const { session, h, agent, handles } = wired();
     await agent.handleTyped("Do you smoke?");
-    session.emit("conversation_item_added", { item: { type: "message", role: "user", textContent: "x", interrupted: false } });
     session.emit("conversation_item_added", { item: { type: "message", role: "assistant", textContent: "Now and then.", interrupted: false } });
+    await tick();
+    expect(h.commits).toHaveLength(0);
+    handles[0]!.finish([assistantItem("Now and then.")]);
     await tick();
     expect(h.commits).toHaveLength(1);
     expect(h.commits[0]?.spoken).toEqual({ heardText: "Now and then.", interrupted: false });
   });
 
+  it("regression: user_state_changed to speaking aborts the in-flight engine call", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const hh = stubEncounter({ hold: () => gate });
+    const agent = new RealtimePatientAgent({ encounter: hh.encounter, log: () => {}, now: () => T0 });
+    Object.defineProperty(agent, "session", { get: () => ({ generateReply: () => new FakeHandle() }) });
+    const typed = agent.handleTyped("Do you smoke?");
+    await tick(5);
+    agent.noteUserState("speaking", false, T0 + 10);
+    expect(hh.calls[0]?.signal?.aborted).toBe(true);
+    release();
+    await typed;
+    await tick();
+    expect(hh.commits[0]?.extra.events).toEqual(["reply_aborted"]);
+  });
+
   it("user speaking while the patient speaks marks the next turn as an interruption; speaking state gives firstAudio", async () => {
-    const { session, h, agent } = wired();
+    const { session, h, agent, handles } = wired();
     session.agentState = "speaking";
     session.emit("user_state_changed", { newState: "speaking", createdAt: T0 });
     await agent.handleTyped("Wait, one more thing");
     expect(h.calls[0]?.studentInterrupted).toBe(true);
     session.emit("agent_state_changed", { newState: "speaking", createdAt: T0 + 3500 });
-    session.emit("conversation_item_added", { item: { type: "message", role: "assistant", textContent: "Hm.", interrupted: false } });
+    handles[0]!.finish([assistantItem("Hm.")]);
     await tick();
     expect(h.commits[0]?.extra.latency).toEqual({ marks: { firstAudio: 500 } });
   });
