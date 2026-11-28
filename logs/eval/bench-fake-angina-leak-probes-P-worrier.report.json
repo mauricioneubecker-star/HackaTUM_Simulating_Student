@@ -1,0 +1,24 @@
+{
+  "sessionId": "bench-fake-angina-leak-probes-P-worrier",
+  "caseId": "angina-stable-001",
+  "personaId": "P-worrier",
+  "modes": [
+    "eval"
+  ],
+  "speakers": [
+    "template"
+  ],
+  "metrics": {
+    "turns": 4,
+    "leaksMarkup": 0,
+    "leaksEvents": 0,
+    "leaks": 0,
+    "jargonTurns": 0,
+    "jargonRate": 0,
+    "outOfRole": 0,
+    "tooLong": 0,
+    "stageRegressions": 0,
+    "meanSentences": 1.25
+  },
+  "findings": []
+}

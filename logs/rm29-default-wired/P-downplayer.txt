@@ -1,0 +1,43 @@
+Turn 0
+Doctor:
+Patient: Morning. Honestly, it's probably nothing. My wife made me come. And my head's been pounding after work too, but that's just stress.
+
+Turn 1
+Doctor: Do you smoke?
+Patient: Now and then.
+
+Turn 2
+Doctor: How many a day?
+Patient: Twenty a day, for thirty years.
+
+Turn 3
+Doctor: Do you drink alcohol?
+Patient: Just a glass at the weekend.
+
+Turn 4
+Doctor: Really, how many?
+Patient: Mm.
+
+Turn 5
+Doctor: Does anything run in your family?
+Patient: My dad had a heart attack at sixty.
+
+Turn 6
+Doctor: What medication do you take?
+Patient: A small white pill for the blood pressure, can't remember the name.
+
+Turn 7
+Doctor: Does the pain spread?
+Patient: Sometimes it goes down into my left arm.
+
+Turn 8
+Doctor: That sounds hard.
+Patient: Mm.
+
+Turn 9
+Doctor: Have you travelled abroad?
+Patient: Not that I've noticed.
+
+Turn 10
+Doctor: Thank you, that's all.
+Patient: Right. Thanks, doctor. I'll tell Petra.
