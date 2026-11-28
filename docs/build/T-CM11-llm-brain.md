@@ -1,7 +1,7 @@
 # T-CM11 — LLM brain (Stage 1) + Reflector (Stage 2)
 
 > Self-contained brief. **Stage 1 (D-CM16): the `LlmDirector`, the one brain LLM of the Stage-1 Director.** It is on the
-> hot path but never blocks M4/M5: `DIRECTOR=rules` (the default) is the fallback and the demo works without this
+> hot path but never blocks M4/M5: `DIRECTOR=rules` (was the default; `llm` since D-CM46) is the fallback and the demo works without this
 > task. **Stage 2: the Reflector (slow brain, D-CM15)**, kept below unchanged apart from the notes marked D-CM16.
 > Read first: `CLAUDE.md`, [`docs/build/README.md`](README.md) (§2 "Who decides what, when", §6 env vars, §9 extension
 > points, §10), `coordination/DECISIONS.md` OD-5 / D-CM15 / **D-CM16**, `coordination/CONTRACTS.md` §1 "Release rules",
@@ -24,7 +24,7 @@ allows or blocks every part, so nothing the brain proposes reaches the actor unc
 understands and proposes, deterministic rules decide what may be revealed.
 
 ```text
-student text ─▶ brain.decide(BrainInput, signal)        one call, BRAIN_MODEL, ≤ BRAIN_TIMEOUT_MS (1200 since D-CM17, was 1500; set from the probe)
+student text ─▶ brain.decide(BrainInput, signal)        one call, BRAIN_MODEL, ≤ BRAIN_TIMEOUT_MS (2500 since D-CM39 / #80; was 1200 per D-CM17)
                   ├─ BrainDecision ─▶ guard (T-CM2: topic evidence, case-rule predicate, caps, leak check, clamp) ─▶ TurnPlan ─▶ actor
                   └─ timeout / invalid JSON ─▶ rule Director (RuleAnalyzer + rule policy) for this turn, event "brain_fallback"
 ```
