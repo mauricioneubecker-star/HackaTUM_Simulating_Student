@@ -322,7 +322,7 @@ human before going on.
 - **Latency bars (S1.8 text "add the component there first (S1.4)"):** moved to S1.8 with LM's OK; the raw `turn_debug` JSON of S1.4 already contains `latency`.
 - **Voice / text mode switch (§5 Picker):** arrives with voice mode (S1.7); until then the app is text-only.
 - **Component tests (§6):** jsdom sits only in `apps/web/node_modules`, so vitest's built-in jsdom environment cannot load it; the web tests use the local `jsdom-web` environment (`apps/web/test/support/jsdom-environment.ts`, docblock `// @vitest-environment jsdom-web`; CM's OK in MESSAGES 12:37).
-- **Bundle check (§9):** `npm run leakcheck -w @vip/web`; the `sk-` pattern is `sk-[A-Za-z0-9_-]{20,}` because plain `sk-` matches react-dom.
+- **Bundle check (§9):** `npm run leakcheck -w @vip/web`; the `sk-` pattern is `sk-[A-Za-z0-9_-]{20,}` because plain `sk-` matches react-dom. Since 14:50 the `truth` pattern is the standalone word (`\btruth\b`): the tutor-only untruth badges (T-CM24, `6280b30`) put the UI word "untruth" into the bundle, which is not case data.
 - **Student mode (§5):** the `caseId` names the diagnosis and is never rendered in student mode ("Case n" instead).
 - **API details settled in the build (§4):** error codes in `ApiError.error` are listed in `apps/server/src/errors.ts`; 409 means `turn_in_flight` or `session_ended`; `POST …/end` is idempotent until the session is removed; `open` twice answers 400 `already_open`; a client that disconnects while its body is parsed cannot leave the session busy.
 - **Pain points on the body figure:** new task T-LM1 (#47, D-LM3 / D-CM31): `MvpFact.body` in the case file, `patient_body` state event from the Encounter.
