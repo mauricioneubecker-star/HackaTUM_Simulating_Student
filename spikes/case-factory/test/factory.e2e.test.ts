@@ -16,6 +16,8 @@ import { defaultLints, lieFieldsCaseLint, purityCaseLint } from "../src/lints.js
 import { demographicsLine } from "../../../packages/engine/src/brain/demographics.js";
 import { explain, generate } from "../src/pipeline.js";
 import { PersonaRejectedError, createRealStages } from "../src/stages-real.js";
+import { DEFAULT_BEHAVIOUR_MAP, type BehaviourMapVersion } from "../src/persona/sample.js";
+import { traceObjectives } from "../src/review/trace.js";
 
 const fx = (name: string): unknown => JSON.parse(readFileSync(join(import.meta.dirname, "fixtures", name), "utf8"));
 const tmp = (): string => mkdtempSync(join(tmpdir(), "cf-e2e-"));
@@ -47,13 +49,64 @@ const goodScript: Script = {
   case_audit: () => fx("audit.clean.json"),
 };
 
-const run = (cacheDir: string, outDir: string, mode: "live" | "replay", transport?: Transport, extra: { registryDir?: string; rowsPath?: string; auditModel?: string; row?: number; seed?: number } = {}) =>
+const run = (cacheDir: string, outDir: string, mode: "live" | "replay", transport?: Transport, extra: { registryDir?: string; rowsPath?: string; auditModel?: string; row?: number; seed?: number; behaviourMap?: BehaviourMapVersion } = {}) =>
   generate({
     disease: "angina-stable", row: extra.row ?? 0, seed: extra.seed ?? 7,
     llm: createCachedLlm({ mode, cacheDir, ...(transport ? { transport } : {}) }),
-    stages: createRealStages({ ...(extra.registryDir ? { registryDir: extra.registryDir } : {}), ...(extra.rowsPath ? { rowsPath: extra.rowsPath } : {}) }),
+    stages: createRealStages({ ...(extra.registryDir ? { registryDir: extra.registryDir } : {}), ...(extra.rowsPath ? { rowsPath: extra.rowsPath } : {}), ...(extra.behaviourMap ? { behaviourMap: extra.behaviourMap } : {}) }),
     outDir, lints: defaultLints, ...(extra.auditModel ? { auditModel: extra.auditModel } : {}),
   });
+
+describe("ICE gates and versions (#163)", () => {
+  it("maps the drafter's coarse ICE gate above rapportStart and records ice-gates@2 and names@2 in the lock (#163)", async () => {
+    const r = await run(tmp(), tmp(), "live", fakeTransport(goodScript).transport);
+    const p = JSON.parse(readFileSync(r.casePath, "utf8")).personas[0];
+    const start = p.personality.behaviour.rapportStart;
+    const gates = p.ice.flatMap((i: { unlock?: string[] }) => i.unlock ?? []).filter((t: string) => t.startsWith("rapport>="));
+    expect(gates.length).toBeGreaterThan(0); // the fixture's concern has rapportGate "medium"
+    for (const g of gates) expect(Number(g.slice("rapport>=".length))).toBeGreaterThan(start);
+    expect(gates).toContain(`rapport>=${Math.round((start + 0.2) * 100) / 100}`); // medium = start + 0.2 (was absolute 0.55 < 0.61)
+    const lock = JSON.parse(readFileSync(r.lockPath, "utf8"));
+    expect(lock.promptVersions).toMatchObject({ "ice-gates": "ice-gates@2", names: "names@2", "behaviour-map": DEFAULT_BEHAVIOUR_MAP });
+  });
+
+  it("the behaviour-map option reaches the persona and the lock; @2 changes the binding prompt, so a cache made with the default misses (#163)", async () => {
+    const cache = tmp();
+    await run(cache, tmp(), "live", fakeTransport(goodScript).transport);
+    const r = await run(tmp(), tmp(), "live", fakeTransport(goodScript).transport, { behaviourMap: "behaviour-map@2" });
+    const lock = JSON.parse(readFileSync(r.lockPath, "utf8"));
+    expect(lock.promptVersions["behaviour-map"]).toBe("behaviour-map@2");
+    await expect(run(cache, tmp(), "replay", undefined, { behaviourMap: "behaviour-map@2" })).rejects.toThrow(/no cached response/);
+  });
+
+  it("the committed generated cases still replay with the default map: their locks name behaviour-map@1 (#163)", () => {
+    for (const r of [0, 2]) {
+      const lock = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "..", "cases", "generated", `gen-angina-stable-r${r}-s7.lock.json`), "utf8"));
+      expect(lock.promptVersions["behaviour-map"]).toBe(DEFAULT_BEHAVIOUR_MAP);
+    }
+  });
+});
+
+describe("structured objectives in the assembly (#161)", () => {
+  it("pass into the case, validate (R13) and trace objective -> fact -> checklist (#161)", async () => {
+    const reg = tmp();
+    cpSync(join(registry, "angina-stable.module.json"), join(reg, "angina-stable.module.json"));
+    cpSync(join(registry, "angina-stable.assembly-v2.json"), join(reg, "angina-stable.assembly-v2.json"));
+    const asm = JSON.parse(readFileSync(join(registry, "angina-stable.assembly.json"), "utf8"));
+    asm.scenario.learningObjectives = [
+      { id: "obj-socrates", text: "explore chest pain (SOCRATES)", kind: "history", evidence: { facts: ["F-exertional-pressure", "F-relief-on-rest", "F-onset"] } },
+      "cardiovascular risk factors",
+    ];
+    writeFileSync(join(reg, "angina-stable.assembly.json"), JSON.stringify(asm));
+    const r = await run(tmp(), tmp(), "live", fakeTransport(goodScript).transport, { registryDir: reg });
+    const c = JSON.parse(readFileSync(r.casePath, "utf8"));
+    expect(validateCase(c).ok).toBe(true);
+    const t = traceObjectives(c, c.personas[0]);
+    expect(t.objectives[0]).toMatchObject({ id: "obj-socrates", structured: true, checklist: ["F-exertional-pressure", "F-relief-on-rest", "F-onset"], issues: [] });
+    expect(t.objectives[1]!.structured).toBe(false);
+    expect(t.uncoveredKeyFacts).toContain("F-severity");
+  });
+});
 
 describe("fake-LLM end to end", () => {
   it("generates a valid case file and replays it byte-identically", async () => {

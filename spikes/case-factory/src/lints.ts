@@ -2,7 +2,8 @@
  * Case-level lints run by the writer on the assembled case file (last line of defence behind the stage checks):
  * B7 persona purity (no medical vocabulary in the persona's biography), B3 (no digits in LLM-written persona text) and
  * the lie-field form (#148, D-CM55: `doNotAdd` holds content items, `maintainStance` is no spoken line, a rapport gate
- * lies above `rapportStart`) and ICE rapport gates above `rapportStart` (#163).
+ * lies above `rapportStart`), ICE rapport gates above `rapportStart` (#163) and flat or over-cooperative patients
+ * (#161, warnings only).
  */
 import type { MvpCaseFile } from "@vip/shared";
 import { purityLint } from "./persona/purity.js";
@@ -11,6 +12,7 @@ import { lieGateProblems, metaDoNotAdd, spokenStance } from "./binding/lie.js";
 import { FORMER_OCCUPATIONS, OCCUPATION_EN, stripInvisible } from "./persona/occupation.js";
 import type { CaseLint } from "./writer.js";
 import type { AuditFinding } from "./types.js";
+import { hasLie, isGatedFact, personaFacts } from "./review/difficulty.js";
 
 /** Soft hyphen and zero-width characters (non-global: `.test` is stateless). */
 const INVISIBLE_RE = /[\u00ad\u200b\u200c\u200d\u2060\ufeff]/;
@@ -171,5 +173,36 @@ export const iceGateCaseLint: CaseLint = (c) => {
   return out;
 };
 
+/** rapportStart from which an open, honest patient counts as over-cooperative (#161). */
+export const OVERCOOPERATIVE_RAPPORT = 0.6;
+
+/**
+ * Flat or over-cooperative patients (#161, research: LLM patients are too cooperative). Warnings only, never blocking:
+ * - `L-flat-gates`: no gated fact (nothing vague first, rapport-gated, follow-up-gated or untrue);
+ * - `L-flat-ice`: every ICE item is spontaneous (the student never has to ask for ideas, concerns, expectations);
+ * - `L-overcooperative`: open disclosure, no lie and rapportStart >= {@link OVERCOOPERATIVE_RAPPORT};
+ * - `L-flat-persona`: neutral style, average verbosity and open disclosure (nothing distinct to play).
+ * @param c Case file.
+ * @returns Warn findings.
+ */
+export const flatnessCaseLint: CaseLint = (c) => {
+  const file = c as MvpCaseFile;
+  if (!file.medical?.facts) return [];
+  const out: AuditFinding[] = [];
+  (file.personas ?? []).forEach((p, i) => {
+    const warn = (id: string, message: string): void => { out.push({ id, source: "lint", severity: "warn", path: `personas[${i}]`, message }); };
+    const facts = personaFacts(file, p);
+    const b = p.personality?.behaviour;
+    if (!facts.some(isGatedFact)) warn("L-flat-gates", `${p.id} has no gated fact (nothing vague first, rapport- or follow-up-gated, or untrue): every fact comes out on one direct question`);
+    const ice = p.ice ?? [];
+    if (ice.length && ice.every((x) => x.reveal === "spontaneous")) warn("L-flat-ice", `${p.id} volunteers every ICE item; the student never has to explore ideas, concerns and expectations`);
+    if (b && b.disclosurePolicy === "open" && !hasLie(facts) && b.rapportStart >= OVERCOOPERATIVE_RAPPORT) {
+      warn("L-overcooperative", `${p.id} is open, honest and starts at rapport ${b.rapportStart} (>= ${OVERCOOPERATIVE_RAPPORT}): likely over-cooperative`);
+    }
+    if (b && b.style === "neutral" && b.verbosity === "average" && b.disclosurePolicy === "open") warn("L-flat-persona", `${p.id} is neutral, average and open: little personality to play`);
+  });
+  return out;
+};
+
 /** Lints the CLI and the Case lab pass to the writer (errors block the write, warnings are reported). */
-export const defaultLints: CaseLint[] = [purityCaseLint, numberCaseLint, lieFieldsCaseLint, germanLeakCaseLint, iceGateCaseLint];
+export const defaultLints: CaseLint[] = [purityCaseLint, numberCaseLint, lieFieldsCaseLint, germanLeakCaseLint, iceGateCaseLint, flatnessCaseLint];

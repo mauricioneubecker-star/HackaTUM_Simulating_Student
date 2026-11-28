@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { z } from "zod";
-import type { MvpFact } from "@vip/shared";
+import { COMM_CRITERIA, OBJECTIVE_KINDS, type MvpFact } from "@vip/shared";
 import { rowSubstream } from "./persona/prng.js";
 
 /** Assembly versions. `assembly@1` = the committed behaviour (replay cache); `assembly@2` = #150 fixes (needs a paid regenerate). */
@@ -42,6 +42,20 @@ export const SmokingV2Schema = z.object({
   quit: z.object({ fromAge: z.number().int().positive(), minYearsAgo: z.number().int().positive(), maxYearsAgo: z.number().int().positive() }).optional(),
 });
 
+/** A structured learning objective (CONTRACTS §1 0.3.5, #140); ids are checked by the case validator. */
+const LearningObjectiveSchema = z.object({
+  id: z.string(),
+  text: z.string(),
+  kind: z.enum(OBJECTIVE_KINDS),
+  evidence: z.object({
+    facts: z.array(z.string()).optional(),
+    ice: z.array(z.string()).optional(),
+    negatives: z.array(z.string()).optional(),
+    comm: z.array(z.enum(COMM_CRITERIA)).optional(),
+  }).strict(),
+  cites: z.array(z.string()).optional(),
+}).strict();
+
 /** Zod schema of `registry/diseases/<name>.assembly.json`. */
 export const AssemblySchema = z.object({
   schema: z.literal("case-factory-assembly/0.1"),
@@ -52,7 +66,12 @@ export const AssemblySchema = z.object({
     task: z.enum(["history_taking", "breaking_bad_news"]),
     doorNote: z.string(),
     chiefComplaint: z.string(),
-    learningObjectives: z.array(z.string()),
+    /**
+     * Plain strings, or (since #161) structured objectives as in CONTRACTS §1 0.3.5 (#140): their evidence ids pass
+     * into the case unchanged and are checked by `validateCase` (R13), so the debrief groups by them and the
+     * `report --trace` shows objective -> fact -> checklist.
+     */
+    learningObjectives: z.array(z.union([z.string(), LearningObjectiveSchema])),
   }),
   /**
    * Exposure parameters, applied RELATIVE to the persona's age (code, not LLM): smoking years = min(maxYears, age - earliestStartAge),

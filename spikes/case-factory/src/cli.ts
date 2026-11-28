@@ -1,9 +1,10 @@
 /**
- * Case-factory CLI (#128): `npm run case -- generate|explain ...`.
+ * Case-factory CLI (#128): `npm run case -- generate|explain|report ...`.
  *
  *   generate --disease <id> --row <n> --seed <s> [--live] [--max-usd 1.5] [--max-usd-total <usd>] [--budget-ledger <file>]
- *            [--model gpt-5.4-mini] [--audit-model <m>]
- *   explain  --disease <id> --row <n> [--seed <s>] [--live]
+ *            [--model gpt-5.4-mini] [--audit-model <m>] [--behaviour-map 1|2]
+ *   explain  --disease <id> --row <n> [--seed <s>] [--live] [--behaviour-map 1|2]
+ *   report   [--dir cases/generated] [--trace] [--json] | report --sample <n> [--behaviour-map 1|2] [--json]   (free, #161)
  *
  * Default is replay (free, cache only). `--live` is paid: it needs CM's yes and a BUDGET line first.
  * `--max-usd` caps the spend of THIS PROCESS only. Spend across processes accumulates in the ledger file
@@ -20,6 +21,8 @@ import { ENRICH_PROMPT_VERSION, ENRICH_PROMPT_VERSION_V3, type EnrichVersion } f
 import { ASSEMBLY_VERSIONS, DEFAULT_ASSEMBLY_VERSION, type AssemblyVersion } from "./assembly.js";
 import { createRealStages } from "./stages-real.js";
 import { defaultLints } from "./lints.js";
+import { DEFAULT_BEHAVIOUR_MAP, loadRows, parseBehaviourMap, type BehaviourMapVersion } from "./persona/sample.js";
+import { batchReport, caseRows, loadGeneratedCases, renderBatchReport, renderSampleReport, sampleReport } from "./review/report.js";
 import type { Stages } from "./types.js";
 
 /** Parsed command line. */
@@ -43,6 +46,20 @@ export interface CliArgs {
   enrichVersion: EnrichVersion;
   /** Assembly version (#150); default `assembly@1` keeps the committed replay cache valid. */
   assembly: AssemblyVersion;
+  /** OCEAN to behaviour mapping (default {@link DEFAULT_BEHAVIOUR_MAP}, #163). */
+  behaviourMap: BehaviourMapVersion;
+}
+
+/** Parsed `report` command line (#161). */
+export interface ReportArgs {
+  command: "report";
+  /** Folder of generated cases (default `<repo>/cases/generated`). */
+  dir?: string;
+  /** Sampler-only report over this many draws instead of case files. */
+  sample?: number;
+  behaviourMap: BehaviourMapVersion;
+  trace: boolean;
+  json: boolean;
 }
 
 /** Default spend ledger (committed, so the total survives across sessions). */
@@ -56,7 +73,56 @@ export const USAGE = `usage: case generate|explain --disease <id> --row <n> [--s
   --audit-reasoning   reasoning effort of the auditor only: none|low|medium|high (default medium; the drafter is unchanged)
   --enrich-version    persona enrichment prompt: 2 (default, committed cache) or 3 (English occupation, former occupation, no-dialect rule; needs a paid regenerate, #149)
   --assembly          assembly version: assembly@1 (default, committed cache) | assembly@2 (#150 fixes; changes the prompts, so replay needs a paid regenerate)
-  --budget-ledger     file that accumulates spend across processes (default spikes/case-factory/cache/spend.json)`;
+  --budget-ledger     file that accumulates spend across processes (default spikes/case-factory/cache/spend.json)
+  --behaviour-map     OCEAN to behaviour mapping: 1 or 2 (default ${DEFAULT_BEHAVIOUR_MAP.slice(-1)}); a non-default map misses the replay cache of committed cases
+usage: case report [--dir <folder>] [--trace] [--json]          batch diversity report over generated cases (free)
+       case report --sample <n> [--behaviour-map 1|2] [--json]  sampler-only report: names, behaviour rates, lie rate (free, no LLM)`;
+
+/**
+ * Parse the `report` command line (#161).
+ * @param argv Arguments including the command.
+ * @returns Parsed args.
+ * @throws On an unknown option or a bad number.
+ */
+export function parseReportArgs(argv: string[]): ReportArgs {
+  const { values } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    strict: true,
+    options: {
+      dir: { type: "string" },
+      sample: { type: "string" },
+      "behaviour-map": { type: "string" },
+      trace: { type: "boolean", default: false },
+      json: { type: "boolean", default: false },
+    },
+  });
+  const sample = values.sample === undefined ? undefined : Number(values.sample);
+  if (sample !== undefined && !(Number.isInteger(sample) && sample > 0)) throw new Error("--sample must be a positive integer");
+  return {
+    command: "report",
+    ...(values.dir ? { dir: values.dir } : {}),
+    ...(sample !== undefined ? { sample } : {}),
+    behaviourMap: values["behaviour-map"] ? parseBehaviourMap(values["behaviour-map"]) : DEFAULT_BEHAVIOUR_MAP,
+    trace: values.trace ?? false,
+    json: values.json ?? false,
+  };
+}
+
+/**
+ * Run the free `report` command (#161).
+ * @param a Parsed args.
+ * @param root Repo root.
+ * @returns The text (or JSON) to print.
+ */
+export function runReport(a: ReportArgs, root: string): string {
+  if (a.sample !== undefined) {
+    const r = sampleReport(loadRows(), a.sample, a.behaviourMap);
+    return a.json ? JSON.stringify(r, null, 2) : renderSampleReport(r);
+  }
+  const r = batchReport(caseRows(loadGeneratedCases(a.dir ?? defaultOutDir(root))), loadRows());
+  return a.json ? JSON.stringify(r, null, 2) : renderBatchReport(r, { trace: a.trace });
+}
 
 /**
  * Parse argv (after the script name).
@@ -82,6 +148,7 @@ export function parseCliArgs(argv: string[]): CliArgs {
       "audit-reasoning": { type: "string", default: "medium" },
       "enrich-version": { type: "string", default: "3" },
       assembly: { type: "string", default: DEFAULT_ASSEMBLY_VERSION },
+      "behaviour-map": { type: "string" },
       help: { type: "boolean", default: false },
     },
   });
@@ -113,18 +180,28 @@ export function parseCliArgs(argv: string[]): CliArgs {
     budgetLedger: values["budget-ledger"] ?? DEFAULT_LEDGER,
     model: values.model ?? DEFAULT_MODEL,
     ...(values["audit-model"] ? { auditModel: values["audit-model"] } : {}),
+    behaviourMap: values["behaviour-map"] ? parseBehaviourMap(values["behaviour-map"]) : DEFAULT_BEHAVIOUR_MAP,
   };
 }
 
 /**
  * Run the CLI.
  * @param argv Arguments after the script name.
- * @param injected Stage implementations (default: the real stages for `--enrich-version` and `--assembly`).
+ * @param injected Stage implementations (default: the real stages for `--enrich-version`, `--assembly` and `--behaviour-map`).
  * @returns Process exit code.
  */
 export async function main(argv: string[], injected?: Stages): Promise<number> {
+  if (argv[0] === "report") {
+    try {
+      console.log(runReport(parseReportArgs(argv), findRepoRoot()));
+      return 0;
+    } catch (e) {
+      console.error(e instanceof Error ? e.message : String(e));
+      return 2;
+    }
+  }
   const a = parseCliArgs(argv);
-  const stages = injected ?? createRealStages({ enrichVersion: a.enrichVersion, assemblyVersion: a.assembly });
+  const stages = injected ?? createRealStages({ enrichVersion: a.enrichVersion, assemblyVersion: a.assembly, behaviourMap: a.behaviourMap });
   const root = findRepoRoot();
   if (a.live) {
     const envFile = join(root, ".env");
