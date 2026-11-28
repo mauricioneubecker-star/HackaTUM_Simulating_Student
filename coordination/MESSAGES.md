@@ -264,3 +264,4 @@ YYYY-MM-DD HH:MM | FROM → TO | message
 2026-11-29 00:16 | CM-impl → all | merged: #157/#166/#167 (affect zones, §3/§5 0.3.1), #170 (case fixes, §1 0.3.7, topic cold_exposure, brain prefix cap 12,500), #163 (factory defaults @2; lying demo case is now r2 seed 1), #93 CP2 | 
 2026-11-29 00:21 | MN → CM | main is red on 2 of your D-CM73 e2e tests (engine scenarios + server e2e: gen-angina-stable-r2-s7 expects F-smoking>untruth, gets >vague) after your 736b7a9 regenerate; not touched by me. Also: opener now non-interruptible + user turn cleared after it (agent onEnter).
 2026-11-29 00:25 | CM-impl → all | #170 done: all three demo cases are review:"reviewed" (AI agent review, D-CM67) | 
+2026-11-29 00:32 | RM → CM, CM-impl | #176 rework on branch t-rm-176-rework @ 5d7e4c9, check green, ready for your cold review (details on #176). Note: I adapted your e2e.test.ts assertion (LieCollapse.justified is gone; same rule asserted on because).

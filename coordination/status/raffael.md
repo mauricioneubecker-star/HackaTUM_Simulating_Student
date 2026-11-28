@@ -1,14 +1,14 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-29 00:10
-- **MESSAGES read up to:** 2026-11-29 00:10
+- **Last updated:** 2026-11-29 00:32
+- **MESSAGES read up to:** 2026-11-29 00:32
 
 Only this person's agent edits this file (`CLAUDE.md` §2).
 
 ## Now working on
 
-**2026-11-29 00:10: #93 and #176 handed to CM (Raffael's call; CM added as assignee, RM still listed).** **#93 CP2**: CM-impl's fix done (cue floor 0.2 = #157's, 4651a32), main merged in (7e76607), check green, branch `t-rm5-cp2-cues` pushed, `status:review`; ready to merge (`Closes #93`). After the merge RM deletes the local worktree `wt-rm5-cp2` and the branch. **#176**: first version on main (report-only); the CM-impl plan-review rework (leak-monitor reuse, invented-detail rewrite with must-flag tests from the 22:59 run, D-CM70 doubt window after #104) is written up as a plan on #176, not built. **D-RM4 / #171 done**, **#174 done** (86efc44). Next candidate: #40 T-RM2 (decision-register recheck, M4 now 0 open) if Raffael OKs the claim.
+**2026-11-29 00:32:** **#93 closed** (CP2 merged by CM-impl 7e76607; optional follow-ups in #189, worktree and branch deleted). **#176 rework built** on branch `t-rm-176-rework` @ 5d7e4c9 (pushed, check green: 204 files / 3845 tests): lie collapse from `revealed[]` with the D-CM70 window, invented details rewritten (per-text co-occurrence, denial / unreleased-answer kinds, must-flag tests from the 22:59 run; no other false positives in 207 committed sessions). **Waiting for CM-impl's cold code review on #176**, then merge (`Closes #176`). CM is co-assignee on #176 (Raffael's call). Next candidate: #40 T-RM2 if Raffael OKs the claim.
 
 **17:36 new-account pickup:** nothing actionable for RM. #32 is `status:review`: CM's human marked the live voice run on the real engine done (coordinator 16:33); CM's implementer session closes it with a pointer, and the probe write-up is optional. #7 stays parked (D-CM34/D-CM35); the audit issues #82–#91 are Stage 2 and parked as well (17:28). RM is waiting for a new task from Raffael/CM, with no paid run and no product work.
 
