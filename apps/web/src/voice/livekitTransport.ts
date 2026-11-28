@@ -1,0 +1,356 @@
+/**
+ * VoiceTransport on plain livekit-client (no @beta React hooks): connects to the encounter room,
+ * finds the patient agent, turns `lk.transcription` streams into subtitle segments and `vip.state`
+ * messages into parsed events, and sends typed input (`lk.chat`) and control messages (`vip.control`).
+ * Protocol: CONTRACTS §2 (packages/shared/src/protocol.ts); attribute names from @livekit/agents 1.11 constants.
+ */
+import { Room, RoomEvent, type TextStreamHandler, type TextStreamInfo } from "livekit-client";
+import { PARTICIPANT_ROLES, TOPICS } from "@vip/shared";
+import type { VipControlMessage } from "@vip/shared";
+import { createWarnOnce, parseStateEvent, type WarnFn } from "../protocol/parse.js";
+import type { AgentActivity, TranscriptSegment, VoiceTransport, VoiceTransportEvent } from "./transport.js";
+
+/** The part of a livekit-client Room the transport uses; `dev/fakeRoom.ts` implements it for tests and replay. */
+export type RoomLike = Pick<
+  Room,
+  | "connect"
+  | "disconnect"
+  | "on"
+  | "off"
+  | "startAudio"
+  | "registerTextStreamHandler"
+  | "localParticipant"
+  | "remoteParticipants"
+  | "canPlaybackAudio"
+>;
+
+/** @livekit/agents attribute names (dist/constants.d.ts). */
+const ATTR = {
+  agentState: "lk.agent.state",
+  segmentId: "lk.segment_id",
+  transcriptionFinal: "lk.transcription_final",
+} as const;
+
+const AGENT_ACTIVITIES: readonly string[] = ["initializing", "idle", "listening", "thinking", "speaking"] satisfies AgentActivity[];
+
+/**
+ * Whether a participant is the patient agent: an agent that does not publish on behalf of another
+ * one (an avatar worker joins as an agent too and carries `lk.publish_on_behalf`).
+ * @param p Participant kind and attributes.
+ * @returns True for the patient agent.
+ */
+export function isPatientAgent(p: { isAgent: boolean; attributes: Readonly<Record<string, string>> }): boolean {
+  return p.isAgent && p.attributes[PARTICIPANT_ROLES.avatarAttribute] === undefined;
+}
+
+/**
+ * Build the subtitle segment for the text received so far on one `lk.transcription` stream.
+ * Final when the stream says `lk.transcription_final: "true"`, or when a patient stream has closed
+ * (agent speech is one delta stream per segment that keeps `"false"` in its header).
+ * @param info Stream info (attributes carry segment id and finality).
+ * @param senderIdentity Identity the stream was sent for; the local identity means the student spoke.
+ * @param localIdentity Identity of the local participant.
+ * @param text All text of this stream so far.
+ * @param closed Whether the stream has ended.
+ * @returns The segment.
+ */
+export function segmentFromStream(
+  info: TextStreamInfo,
+  senderIdentity: string,
+  localIdentity: string,
+  text: string,
+  closed: boolean,
+): TranscriptSegment {
+  const role = senderIdentity === localIdentity ? "student" : "patient";
+  const final = info.attributes?.[ATTR.transcriptionFinal] === "true" || (closed && role === "patient");
+  return { id: info.attributes?.[ATTR.segmentId] || info.id, role, text, final };
+}
+
+/**
+ * Create the LiveKit voice transport.
+ * @param opts `createRoom` (default: a new livekit-client Room), `warn` for ignored messages (default: console, once per kind).
+ * @returns A transport for one session.
+ */
+export function createLiveKitTransport(opts: { createRoom?: () => RoomLike; warn?: WarnFn } = {}): VoiceTransport {
+  const createRoom = opts.createRoom ?? ((): RoomLike => new Room());
+  const warn = opts.warn ?? createWarnOnce((key, detail) => console.warn(`[vip] voice: ${key}`, detail));
+  const listeners = new Set<(e: VoiceTransportEvent) => void>();
+  let room: RoomLike | undefined;
+  let phase: "idle" | "connecting" | "connected" | "ended" = "idle";
+  let reconnecting = false;
+  let disconnectPromise: Promise<void> | undefined;
+  let agentIdentity: string | undefined;
+  let lastAgentState: AgentActivity | undefined;
+  let stateChain: Promise<void> = Promise.resolve();
+  /** Latest stream per segment id: a newer stream for the same segment replaces the text. */
+  const segmentStreams = new Map<string, string>();
+  /**
+   * Subtitle and state events that arrived while connecting: livekit-client replays buffered data
+   * packets before `connect()` resolves, and listeners expect them after "connected" and the agent join.
+   */
+  let heldEvents: VoiceTransportEvent[] = [];
+
+  /**
+   * Deliver an event to every listener; nothing is delivered once the transport has ended, and
+   * non-connection events are held while connecting. A throwing listener is reported and skipped.
+   * @param e The event.
+   */
+  const emit = (e: VoiceTransportEvent): void => {
+    if (phase === "ended") return;
+    if (phase === "connecting" && e.type !== "connection") {
+      heldEvents.push(e);
+      return;
+    }
+    for (const l of [...listeners]) {
+      try {
+        l(e);
+      } catch (err) {
+        warn("listener_failed", String(err));
+      }
+    }
+  };
+
+  /**
+   * Get the room, creating it on first use.
+   * @returns The room.
+   */
+  const ensureRoom = (): RoomLike => (room ??= createRoom());
+
+  /**
+   * Report the agent's `lk.agent.state` if it is known and changed.
+   * @param attrs The agent's attributes.
+   */
+  const reportAgentState = (attrs: Readonly<Record<string, string>>): void => {
+    const value = attrs[ATTR.agentState];
+    if (value === undefined || value === lastAgentState) return;
+    if (!AGENT_ACTIVITIES.includes(value)) {
+      warn(`unknown_agent_state:${value}`, value);
+      return;
+    }
+    lastAgentState = value as AgentActivity;
+    emit({ type: "agent_state", state: lastAgentState });
+  };
+
+  /**
+   * Re-pick the patient agent among the remote participants (one with `lk.agent.state` preferred)
+   * and report joins, leaves and its state. Skipped while reconnecting: livekit-client removes and
+   * re-adds every participant during a full reconnect. A leave is confirmed one microtask later,
+   * because Room.handleRestarting emits every `ParticipantDisconnected` first and `Reconnecting`
+   * synchronously after them (livekit-client 2.25, esm.mjs:28497-28505).
+   * @param confirmLeave True on the deferred re-check that may report the agent as gone.
+   */
+  const refreshAgent = (confirmLeave = false): void => {
+    if (!room || reconnecting || phase !== "connected") return;
+    const candidates = [...room.remoteParticipants.values()].filter(isPatientAgent);
+    const agent = candidates.find((p) => p.attributes[ATTR.agentState] !== undefined) ?? candidates[0];
+    if (!agent) {
+      if (agentIdentity === undefined) return;
+      if (!confirmLeave) {
+        queueMicrotask(() => refreshAgent(true));
+        return;
+      }
+      agentIdentity = undefined;
+      lastAgentState = undefined;
+      emit({ type: "agent", joined: false });
+      return;
+    }
+    const before = agentIdentity;
+    agentIdentity = agent.identity;
+    if (before === undefined) emit({ type: "agent", joined: true });
+    reportAgentState(agent.attributes);
+  };
+
+  /**
+   * Read one `lk.transcription` stream chunk by chunk and report its segment as it grows.
+   * @param reader The stream reader.
+   * @param sender Identity the stream was sent for.
+   * @returns Resolves when the stream ended or was replaced.
+   */
+  const readTranscription = async (reader: Parameters<TextStreamHandler>[0], sender: string): Promise<void> => {
+    const { info } = reader;
+    const key = info.attributes?.[ATTR.segmentId] || info.id;
+    segmentStreams.set(key, info.id);
+    /**
+     * Identity of the local participant, read per segment (it is known once the join response arrived).
+     * @returns The identity, or "" before it is known.
+     */
+    const local = (): string => room?.localParticipant.identity ?? "";
+    let text = "";
+    let sentFinal = false;
+    try {
+      for await (const chunk of reader) {
+        if (segmentStreams.get(key) !== info.id) return;
+        text += chunk;
+        if (!text) continue;
+        const segment = segmentFromStream(info, sender, local(), text, false);
+        sentFinal = segment.final;
+        emit({ type: "transcription", segment });
+      }
+    } catch (err) {
+      warn("transcription_stream_failed", String(err));
+    }
+    if (segmentStreams.get(key) !== info.id) return;
+    const segment = segmentFromStream(info, sender, local(), text, true);
+    if (segment.final) segmentStreams.delete(key);
+    // Closing only adds information when it makes the segment final.
+    if (text && segment.final && !sentFinal) emit({ type: "transcription", segment });
+  };
+
+  /**
+   * `lk.transcription` handler: read each stream in the background.
+   * @param reader The stream reader.
+   * @param participant The sender: `identity` is the participant the stream was sent for.
+   */
+  const onTranscription: TextStreamHandler = (reader, { identity }) => {
+    void readTranscription(reader, identity);
+  };
+
+  /**
+   * `vip.state` handler: each message starts reading at once, but events leave in arrival order
+   * through one promise chain (the agent publishes without awaiting). Every link handles its own
+   * errors so the chain never rejects.
+   * @param reader The stream reader.
+   */
+  const onState: TextStreamHandler = (reader) => {
+    const text = reader.readAll().catch((err: unknown) => {
+      warn("state_read_failed", String(err));
+      return undefined;
+    });
+    stateChain = stateChain
+      .then(() => text)
+      .then((t) => {
+        if (t === undefined) return;
+        const event = parseStateEvent(t, warn);
+        if (event) emit({ type: "state", event });
+      })
+      .catch((err: unknown) => warn("state_chain_failed", String(err)));
+  };
+
+  /** Joins, leaves and attribute changes (agent state, avatar marker) all re-pick the agent. */
+  const onParticipantChange = (): void => refreshAgent();
+  /** The room lost its connection and is trying to get it back. */
+  const onReconnecting = (): void => {
+    reconnecting = true;
+    emit({ type: "connection", state: "reconnecting", byUser: false });
+  };
+  /** The room is back; the participants are re-read. */
+  const onReconnected = (): void => {
+    reconnecting = false;
+    emit({ type: "connection", state: "connected", byUser: false });
+    refreshAgent();
+  };
+  /** The room disconnected without `disconnect()` (server, network): report it once and stop. */
+  const onDisconnected = (): void => {
+    if (phase !== "connected") return;
+    emit({ type: "connection", state: "disconnected", byUser: false });
+    stop();
+  };
+
+  /** Stop listening to the room and end event delivery. */
+  const stop = (): void => {
+    phase = "ended";
+    heldEvents = [];
+    if (!room) return;
+    room.off(RoomEvent.ParticipantConnected, onParticipantChange);
+    room.off(RoomEvent.ParticipantDisconnected, onParticipantChange);
+    room.off(RoomEvent.ParticipantAttributesChanged, onParticipantChange);
+    room.off(RoomEvent.Reconnecting, onReconnecting);
+    room.off(RoomEvent.Reconnected, onReconnected);
+    room.off(RoomEvent.Disconnected, onDisconnected);
+  };
+
+  /**
+   * The room, if connected.
+   * @returns The connected room.
+   * @throws If the transport is not connected.
+   */
+  const connectedRoom = (): RoomLike => {
+    if (phase !== "connected" || !room) throw new Error("voice transport is not connected");
+    return room;
+  };
+
+  return {
+    get audioRoom() {
+      return room instanceof Room ? room : undefined;
+    },
+
+    on(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+
+    unlockAudio() {
+      if (phase === "ended") return;
+      ensureRoom()
+        .startAudio()
+        .catch((err: unknown) => warn("audio_unlock_failed", String(err)));
+    },
+
+    async connect(creds, signal) {
+      if (phase !== "idle") throw new Error("voice transport can connect only once");
+      if (signal.aborted) {
+        phase = "ended";
+        throw signal.reason;
+      }
+      const r = ensureRoom();
+      phase = "connecting";
+      // livekit-client drops a text stream whose topic has no handler when its header arrives.
+      r.registerTextStreamHandler(TOPICS.transcription, onTranscription);
+      r.registerTextStreamHandler(TOPICS.state, onState);
+      r.on(RoomEvent.ParticipantConnected, onParticipantChange);
+      r.on(RoomEvent.ParticipantDisconnected, onParticipantChange);
+      r.on(RoomEvent.ParticipantAttributesChanged, onParticipantChange);
+      r.on(RoomEvent.Reconnecting, onReconnecting);
+      r.on(RoomEvent.Reconnected, onReconnected);
+      r.on(RoomEvent.Disconnected, onDisconnected);
+      emit({ type: "connection", state: "connecting", byUser: false });
+      const onAbort = (): void => void r.disconnect().catch(() => undefined);
+      signal.addEventListener("abort", onAbort);
+      try {
+        await r.connect(creds.livekitUrl, creds.token);
+        if (signal.aborted) throw signal.reason;
+        if (phase !== "connecting") throw new Error("voice transport was disconnected while connecting");
+      } catch (err) {
+        stop();
+        if (!disconnectPromise) await r.disconnect().catch(() => undefined);
+        throw signal.aborted ? signal.reason : err;
+      } finally {
+        signal.removeEventListener("abort", onAbort);
+      }
+      phase = "connected";
+      emit({ type: "connection", state: "connected", byUser: false });
+      refreshAgent();
+      const held = heldEvents;
+      heldEvents = [];
+      for (const e of held) emit(e);
+    },
+
+    async setMicrophone(enabled) {
+      const r = connectedRoom();
+      try {
+        await r.localParticipant.setMicrophoneEnabled(enabled);
+        emit({ type: "mic", enabled });
+      } catch (err) {
+        emit({ type: "mic", enabled: !enabled, error: err instanceof Error ? err.message : String(err) });
+      }
+    },
+
+    async sendText(text) {
+      await connectedRoom().localParticipant.sendText(text, { topic: TOPICS.chat });
+    },
+
+    async sendControl(msg: VipControlMessage) {
+      await connectedRoom().localParticipant.sendText(JSON.stringify(msg), { topic: TOPICS.control });
+    },
+
+    disconnect() {
+      disconnectPromise ??= (async () => {
+        const announced = phase === "connecting" || phase === "connected";
+        if (announced) emit({ type: "connection", state: "disconnected", byUser: true });
+        stop();
+        await room?.disconnect();
+      })();
+      return disconnectPromise;
+    },
+  };
+}
