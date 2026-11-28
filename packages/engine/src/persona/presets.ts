@@ -30,7 +30,7 @@ export interface StylePreset {
    * every calm persona sound the same polite way.
    */
   restingTone: string;
-  /** Speaker prompt lines for this style (before disclosure-policy lines and persona `rules.do`). */
+  /** Speaker prompt lines for this style (before disclosure-policy lines; persona `rules.do` is printed separately under Habits). */
   rules: string[];
 }
 

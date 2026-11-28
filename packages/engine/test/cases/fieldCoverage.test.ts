@@ -2,6 +2,7 @@
  * Guard for issue #91: every leaf field of the case schema must be declared in `CASE_FIELD_USAGE` with its
  * consumers (or as an `unused` gap with an issue), so a new case field cannot be added without saying who reads it.
  */
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -64,5 +65,12 @@ describe("case field coverage (#91)", () => {
   it("Level-2 type-only fields are not in the schema (else move them into CASE_FIELD_USAGE)", () => {
     const known = new Set(CASE_SCHEMA_PATHS);
     expect(LEVEL2_TYPE_ONLY_FIELDS.filter((p) => known.has(p))).toEqual([]);
+  });
+
+  it("docs/build/case-field-coverage.md is regenerated after fieldUsage.ts changes (#124)", () => {
+    // Throws (non-zero exit) when the generated doc is stale; run `npx tsx scripts/case-field-coverage.ts`.
+    expect(() =>
+      execFileSync("npx", ["tsx", "scripts/case-field-coverage.ts", "--check"], { cwd: REPO, stdio: "pipe" }),
+    ).not.toThrow();
   });
 });

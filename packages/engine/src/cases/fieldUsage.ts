@@ -267,7 +267,7 @@ export const CASE_FIELD_USAGE: Readonly<Record<string, FieldUsage>> = {
   "personas[].personality.ocean.E": OCEAN_USED,
   "personas[].personality.ocean.A": OCEAN_USED,
   "personas[].personality.ocean.N": OCEAN_USED,
-  "personas[].personality.rules.do[]": used("yes", [c("persona-factory", "engine/src/persona/personaFactory.ts:personaFactory"), c("speaker-prompt", "engine/src/engine/context.ts:buildSpeakerContext")]),
+  "personas[].personality.rules.do[]": used("yes", [c("speaker-prompt", "engine/src/engine/context.ts:buildSpeakerContext")]),
   "personas[].personality.rules.never[]": used("yes", [c("speaker-prompt", "engine/src/engine/context.ts:buildSpeakerContext")], "Not shown to the brain."),
   "personas[].personality.rules.examplePhrases[]": used("yes", [c("speaker-prompt", "engine/src/speaker/prompt.ts:personaRuleLines"), c("speaker-prompt", "engine/src/engine/context.ts:buildSpeakerContext")]),
   "personas[].personality.voice.ttsVoiceId": used("yes", [c("voice", "agent/src/providers/openai.ts:parseOpenAiVoice"), c("voice", "agent/src/pipelines/realtime/voices.ts:realtimeVoiceFor"), c("persona-factory", "engine/src/persona/personaFactory.ts:personaFactory")]),

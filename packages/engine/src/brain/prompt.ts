@@ -45,9 +45,9 @@ import {
 /**
  * Upper bound for the system prefix of any shipped case (tested); keeps the per-turn input small. 10 000 until #91,
  * whose closed-world / gate index and rules took the largest prefix (angina worrier) to ~10 100 characters (~2.5k
- * tokens; the prefix is byte-stable, so the provider caches it). 10 700 since the demographics line and bias rules (#101); 11 000 since the ICE rule line (#115); 11 100 since #121 (ICE id rule, deflection rule, reason-last); 10 400 since #124 (no keywords, category or Does line; largest prefix ~10 290).
+ * tokens; the prefix is byte-stable, so the provider caches it). 10 700 since the demographics line and bias rules (#101); 11 000 since the ICE rule line (#115); 11 100 since #121 (ICE id rule, deflection rule, reason-last); 10 400 since #124 (no keywords, category or Does line; largest prefix ~10 290); 11 000 since #124 headroom for the angina facts and pertinent negatives (largest then ~10.9k).
  */
-export const BRAIN_PREFIX_MAX_CHARS = 10_400;
+export const BRAIN_PREFIX_MAX_CHARS = 11_000;
 
 /**
  * Keys of a BrainDecision in the order the model writes them (matches BrainDecisionSchema). `appraisal` and `reason`
