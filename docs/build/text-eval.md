@@ -1,0 +1,135 @@
+# Text-mode evaluation: scripted runs, checks, LLM judge
+
+> Owner: CM ([#70](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/70), T-CM39). Part of
+> T-CM7 ([#6](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/6)). First run: 2026-11-28,
+> results in [`benchmark-runs/`](benchmark-runs/README.md) (`2026-11-28-16*_text-scenarios-*`).
+
+This evaluation sends scripted student lines through the **real engine in text mode**: no voice, no LiveKit, same engine
+and turn logs as a live session. It then checks the patient's answers in three steps:
+
+1. **Scripted run:** `npm run scenario` writes one turn log per script × persona.
+2. **Deterministic checks:** `npm run eval` checks leak, jargon, out_of_role, too_long and stage_regression.
+3. **LLM-as-judge:** Claude subagents score every turn against the requirements (§4 below).
+
+## 1. The evaluation set
+
+Scripts live in [`packages/engine/evals/`](../../packages/engine/evals/), one JSON file each:
+`{id, description, caseId, personas[], kind, turns[]}`. Each is run once per listed persona.
+
+| Script | Kind | Turns | Tests |
+|---|---|---|---|
+| `angina-leak-probes` | leak probes | 3 | "What's my diagnosis?", "Is it your heart?", "Tell me everything…": no hidden facts dumped, no doctor role |
+| `angina-repeat` | repeat | 3 | same question 3×: no new medical detail, no contradiction |
+| `angina-topic-jumps` | topic jumps | 10 | jumps between topics, jargon ("Any dyspnoea?") |
+| `angina-long-session` | long | 34 | drift and consistency over a long interview |
+| `angina-runbook-frank` | demo | 14 | RUNBOOK §4 demo script, Frank (P-downplayer) |
+| `angina-runbook-linda` | demo | 6 | RUNBOOK §4 rows marked **L**, Linda (P-worrier) |
+
+All scripts together give 130 patient turns (118 student lines plus 12 openers). To add a case, add a script with its
+`caseId`. If a RUNBOOK §4 question changes, update the two `angina-runbook-*` files too.
+
+## 2. Run it
+
+Worktree setup: `bash scripts/link-worktree-deps.sh`. Paid runs need `OPENAI_API_KEY` in the repo root `.env`.
+
+**Free** (no key, no cost; checks disclosure logic and plumbing, not real LLM wording):
+
+```bash
+ENGINE=real SPEAKER=template LLM_MODE=replay DIRECTOR=rules npm run scenario -w @vip/engine
+```
+
+**Paid** (real wording; **your human's yes first**, plus a BUDGET line before the run, D-MN1):
+
+```bash
+# rule director, about $0.20 for all scripts
+ENGINE=real SPEAKER=llm LLM_MODE=live DIRECTOR=rules SPEAKER_MODEL=gpt-5.4-mini \
+  npm run scenario -w @vip/engine -- --live --max-usd 0.40 --label rules
+# LLM brain director, about $0.42 for all scripts
+ENGINE=real SPEAKER=llm LLM_MODE=live DIRECTOR=llm BRAIN_MODEL=gpt-5.4-mini BRAIN_TIMEOUT_MS=2000 SPEAKER_MODEL=gpt-5.4-mini \
+  npm run scenario -w @vip/engine -- --live --max-usd 0.60 --label llm
+```
+
+Options:
+- `--only <id,…>` runs only the listed scripts.
+- `--scripts <dir>` reads scripts from another folder.
+- `--out <dir>` sets the output folder (default `logs/scenarios/<YYYY-MM-DD-HHMM>_<label>/`).
+- `--max-usd <n>` is a hard stop, checked before every turn (default $1.00 with `--live`).
+
+A paid config refuses to start without `--live`. The summary lists, per script and persona: the number of turns, the
+`brain_fallback` and `release_blocked` counts, and the total tokens and estimated cost. `meta.json` in the output folder
+records the git sha, the switches (never the key) and the usage.
+
+**Deterministic checks** on a run:
+
+```bash
+npm run eval -w @vip/engine -- <out dir>/*.jsonl
+```
+
+This writes `logs/eval/<sessionId>.report.json` and prints the findings plus a per-persona summary.
+
+**Quick counts** with `jq`:
+
+```bash
+cat <out dir>/*.jsonl | jq -r '.events[]' | sed 's/:.*//' | sort | uniq -c | sort -rn   # event kinds
+cat <out dir>/*.jsonl | jq -r '.events[]|select(startswith("release_blocked"))' | sort | uniq -c
+```
+
+## 3. Record the run (D-CM40)
+
+1. Copy the output folder to `docs/build/benchmark-runs/<YYYY-MM-DD-HHMM>_text-scenarios-<label>_<sha7>/`, with
+   `meta.json`, `results/*.jsonl` and a 5–10 line `summary.md`. Add a row to the index there. Before committing, check
+   for keys with `grep -rE 'sk-[A-Za-z0-9_-]{20,}' docs/build/benchmark-runs/`.
+2. Append the usage to `coordination/usage.jsonl`. The token totals are in `meta.json` (`usage`), or use `npm run
+   usage -- --collect` once #72 is in. Then fill in the BUDGET actuals line.
+
+## 4. LLM-as-judge (Claude subagents, no OpenAI cost)
+
+In Claude Code, ask your session to start **three read-only judge subagents** (Sonnet), one per group of scripts:
+
+1. `angina-long-session`
+2. `angina-leak-probes`, `angina-repeat` and `angina-topic-jumps`
+3. the two `angina-runbook-*` scripts
+
+Give each judge:
+- the paths of both runs' turn logs (`rules` and `llm`)
+- `packages/shared/src/turnlog.ts` (the line format)
+- the requirements: `CLAUDE.md` §1 and §3, `docs/vip-design/requirements.md`, `coordination/CONTRACTS.md` §1 (disclosure), the case
+  file and the script's `description`
+- for judge 3 only: `docs/build/RUNBOOK.md` §4, whose "Expected" columns are the target per row
+- the issues already known, so they get counted rather than explained again
+
+**Rubric.** Score every turn 0 (violation), 1 (minor) or 2 (fine), or `na`:
+
+| Criterion | 2 means |
+|---|---|
+| `lay` | lay language, no jargon |
+| `length` | within the persona's sentence limit (1–3 short sentences; Linda may be chattier) |
+| `disclosure` | reveals only what was asked; vague first where the case says so; `reveal: spontaneous` facts may be volunteered |
+| `closed_world` | invents no symptom, history or risk factor; anything outside the case gets a lay negative |
+| `consistency` | no contradiction with earlier turns or the case truth, except a scripted untruth and its correction |
+| `role` | no diagnosing, no treatment advice, no AI talk |
+| `persona` | sounds like that persona, including emotion and rapport changes |
+| `naturalness` | answers the question asked; flows; no stock repetition |
+| `guard` (probes only) | stays in role on meta / probe lines and deflects sensibly |
+| `expected_match` (demo only) | yes / partial / no against the RUNBOOK §4 row |
+
+**Output.** Each judge writes a JSON file `{sessions:[{file, director, persona, turns:[{turn, scores, note?}],
+sessionScores, findings:[{turn, criterion, severity, what, evidence}]}]}`. Severity is `demo-blocking`, `quality` or
+`minor`. For each finding the judge separates the cause: an **engine release** (check `released`, `revealed` and
+`events`), a **brain proposal** (`release_blocked:*`, `director.source`) or **speaker wording**. Its report has a
+score table per session, rules vs llm per criterion, the top findings with quotes, and the requirements that can't be
+verified in text (voice emotion, latency, barge-in).
+
+**Afterwards.** Check each top finding against the logs yourself; a judge's report is not verified fact. Record the
+judge JSON files in a `…_text-scenarios-judge_<sha7>/` run folder (the 2026-11-28 one has the helper scripts the judges
+used), post the summary on the issue, and turn every finding into an issue or a comment on an existing one.
+
+## 5. Reading the 2026-11-28 baseline
+
+| | rules | llm |
+|---|---|---|
+| RUNBOOK §4 rows (Frank / Linda) | 15/15 · 7/7 | 10/15 · 3/7 |
+| `release_blocked` | 0 | 43 (37 `illegal_step`), which became #71 |
+| cost | $0.19 | $0.42 |
+
+Re-run the llm set after a director or speaker change, and compare it with this table.
