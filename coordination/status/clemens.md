@@ -1,35 +1,24 @@
 # Status — clemens
 
 - **Initials:** CM
-- **Last updated:** 2026-11-28 17:26
-- **MESSAGES read up to:** 2026-11-28 17:26
+- **Last updated:** 2026-11-28 17:48
+- **MESSAGES read up to:** 2026-11-28 17:48
 
 Only this person's Claude edits this file (`CLAUDE.md` §2).
 
 ## Now working on
 
-Stage 1 only (D-CM34); stop and assess when Stage 1 is done (D-CM35).
-- **#49 (T-CM31, D-CM47):** tutor debug views (turn trail, rapport + gate lines, ICE meter, affect strip, director source/event chips, §2 0.3.9); subagent on `t-cm31-debug-views`.
-- **#80:** on main 98eef2b; acceptance re-run (about $0.48) needs the human's yes.
-- **Done today (since 15:31):**
-  - #81 / D-CM46 demo defaults (ENGINE=real, LLM_MODE=live, DIRECTOR=llm, SPEAKER=llm; tests pinned free), on main 2c0c20d, closed
-  - #80 brain rule floor, rapport clamp, lenient schema, timeout 2500, on main 98eef2b
-  - #4 S1.8 (End handshake, typed input in voice, dev replay, latency bars), on main 362dc46
-  - #67 tutor case file panel (`case_debug`, §2 0.3.7), on main 9117af8, closed
-  - #64 (repetition; reopened for the tics)
-  - #71 (brain illegal stages: illegal_step 37 → 1)
-  - #72 (automatic spend logging)
-  - #70 (text eval runner plus 3 paid runs, $1.09, and Claude judges)
-  - D-CM39 switch, D-CM42 (logs/ tracked)
-  - `docs/build/text-eval.md`
-- **Live demo:** stack runs from `cm-live` (main cd69064, `DIRECTOR=llm`, timeout 2000 via env).
+Stage 1 only (D-CM34); plus MN's issues taken over (#74 closed, #75, #58 closed).
+- **#92:** per-sentence TTS loses the commit and the web transcript; fix subagent on `t-cm92-segment-commit`. Demo runs with `TTS_PER_SENTENCE=0`.
+- **#75:** steps 1–6 on main; ElevenLabs adapter on `t-mn8-elevenlabs` (waits for a valid key; needs `npm ci` in the main checkout on merge); per-sentence listen check after #92.
+- **Live demo:** `cm-live` on main + #75 pauses, DIRECTOR=llm, SPEAKER=llm, ALLOW_DEBUG=true, TTS_PER_SENTENCE=0.
+- **Done today:** #80 accepted ($0.49 run, 7bf0f1e), #81 D-CM46 defaults, #49 debug views, #91 coverage, #82 docs, #67, S1.8, #70, #71, #72; closed #1 #2 #3 #14 #32 #46 #58 #74.
 
 ## Next steps
 
-1. #49: review and merge.
-2. #80 llm text re-run (human's yes).
-3. Restart the live demo on the latest main.
-4. #64 tics, then "Stage 1 done" in MESSAGES (D-CM35).
+1. #92: review and merge, then a short live listen check with `TTS_PER_SENTENCE=1` (human's yes given for the headset session).
+2. ElevenLabs: test the new key, merge, A/B listen (paid, own yes; costs outside the $30 key).
+3. #5 S1.4b latency row from the next live session; "Stage 1 done" in MESSAGES (D-CM35).
 
 ## Blockers / needs from others
 

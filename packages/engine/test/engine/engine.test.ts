@@ -315,7 +315,7 @@ describe("PatientEngine (real, fake director)", () => {
     expect(e.snapshot().facts["F-headache"]?.stage).toBe("hidden");
     fail = false;
     const r = await e.open();
-    expect(r.speakerPrompt).toBe("PROMPT");
+    expect(r.speakerPrompt).toMatch(/^PROMPT\n\nHow you sound this turn: /);
     expect((e as unknown as { pending: Map<string, unknown> }).pending.size).toBe(1);
   });
 

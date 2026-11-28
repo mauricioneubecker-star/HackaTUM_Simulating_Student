@@ -100,3 +100,38 @@ describe("markupParser", () => {
     });
   }
 });
+
+describe("#75 natural pauses: ellipses and dashes", () => {
+  /** Sentence texts of a clean string. */
+  const sents = (t: string): string[] => {
+    const p = createMarkupParser(ALLOWED);
+    p.push(t);
+    p.end();
+    return p.sentences().map((s) => s.text);
+  };
+
+  it("keeps … and — inside one sentence", () => {
+    expect(sents("Well… it's — it comes and goes. Yes.")).toEqual(["Well… it's — it comes and goes.", "Yes."]);
+    expect(sents("Hm… and then — nothing.")).toEqual(["Hm… and then — nothing."]);
+  });
+
+  it("does not leave a lone fragment before a capitalised continuation", () => {
+    expect(sents("Well... Then it started.")).toEqual(["Well... Then it started."]);
+    expect(sents("I… I don't know. It hurts.")).toEqual(["I… I don't know.", "It hurts."]);
+  });
+
+  it("still splits a full sentence that ends in an ellipsis from the next one", () => {
+    expect(sents("It was Tuesday, I think, maybe... It hurts a lot.")).toEqual(["It was Tuesday, I think, maybe...", "It hurts a lot."]);
+  });
+
+  it("is independent of delta splits", () => {
+    const text = "Well… it's — it comes and goes.{F-a} Yes.";
+    const whole = createMarkupParser(ALLOWED);
+    whole.push(text);
+    whole.end();
+    const chars = createMarkupParser(ALLOWED);
+    for (const c of text) chars.push(c);
+    chars.end();
+    expect(chars.sentences()).toEqual(whole.sentences());
+  });
+});
