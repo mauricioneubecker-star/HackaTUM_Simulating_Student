@@ -106,3 +106,33 @@ describe("engine-built persona anchors over ten student turns (test director, te
     }
   });
 });
+
+describe("unclearTerms from the engine (#184, D-CM81)", () => {
+  it("the SpeakerContext names the unexplained abbreviations of the student's turn; none for a spelled-out one", async () => {
+    const seen: SpeakerContext[] = [];
+    const template = new TemplateSpeaker();
+    const recording: Speaker = {
+      stream(ctx, signal) {
+        seen.push(structuredClone(ctx));
+        return template.stream(ctx, signal);
+      },
+    };
+    const engine = createEngineFactory({
+      ...fakeDirectorDeps,
+      speakers: { ...defaultDeps().speakers, template: () => recording },
+    }).create({
+      caseFile: CASE,
+      personaId: CASE.personas[0]!.id,
+      llm: scriptedLlm([]),
+      config: { director: "rules", speaker: "template", speakerModel: "none" },
+      sessionId: "unclear-terms",
+    });
+    for (const text of ["PMH? DH and NKDA?", "PMH (past medical history)?"]) {
+      const reply = await engine.respond(text);
+      const heard = await collectText(reply);
+      engine.commit(reply.replyId, { heardText: heard, interrupted: false });
+    }
+    expect(seen[0]!.unclearTerms).toEqual(["PMH", "DH", "NKDA"]);
+    expect(seen[1]!.unclearTerms).toBeUndefined();
+  });
+});

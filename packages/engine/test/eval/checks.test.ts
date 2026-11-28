@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { TurnLogLine } from "@vip/shared";
 import { loadRepoCase } from "@vip/shared/testing/contract";
 import { checkSession, checkTurn, contextFromCase } from "../../src/eval/checks.js";
-import { countSentences, findJargon, JARGON_TERMS } from "../../src/eval/lexicon.js";
+import { countSentences, findAbbreviations, findJargon, JARGON_TERMS } from "../../src/eval/lexicon.js";
 import type { CheckContext } from "../../src/eval/types.js";
 import { makeLine } from "./fixtures.js";
 
@@ -235,5 +235,18 @@ describe("ref_unknown and opener (#117)", () => {
     const long = "Hello there. I am here. My chest hurts. I came today. It is odd. Well then.";
     expect(kinds(makeLine({ turn: 0, personaId: "P-downplayer", patientHeard: long, patientRaw: long, released: [] }))).not.toContain("too_long");
     expect(kinds(makeLine({ turn: 1, personaId: "P-downplayer", patientHeard: long, patientRaw: long, released: [] }))).toContain("too_long");
+  });
+});
+
+describe("findAbbreviations (#184)", () => {
+  it.each([
+    ["PMH? Any lung problems? DH and NKDA?", ["PMH", "DH", "NKDA"]],
+    ["How are your ADLs?", ["ADLs"]],
+    ["Do you use a LAMA or SABA?", ["LAMA", "SABA"]],
+    ["PMH (past medical history)?", []],
+    ["Any COPD, ECG, BP or GP visits?", []],
+    ["Is there a pe or a cap on it?", []],
+  ])("%j gives %j", (text, expected) => {
+    expect(findAbbreviations(text)).toEqual(expected);
   });
 });

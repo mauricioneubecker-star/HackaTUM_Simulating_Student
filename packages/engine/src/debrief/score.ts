@@ -10,7 +10,7 @@ import { buildDebrief, shortQuote } from "./buildDebrief.js";
 import { evaluateObjectives, hasStructuredObjectives } from "./objectives.js";
 import type { DebriefItem } from "./types.js";
 import { negativeAsked } from "./negativeMatch.js";
-import { findJargon } from "../eval/lexicon.js";
+import { findAbbreviations, findJargon } from "../eval/lexicon.js";
 
 /** Fewest scored student turns for a score card with numbers. */
 export const MIN_TURNS = 5;
@@ -133,7 +133,7 @@ export function buildScoreCard(lines: TurnLogLine[], caseFile: MvpCaseFile, pers
   const greets = (l: TurnLogLine): boolean => has(l, "greeting") || GREETING_RE.test(l.student) || INTRO_RE.test(l.student);
   const empathic = (l: TurnLogLine): boolean => has(l, "empathy_statement") || has(l, "reassurance") || EMPATHY_RE.test(l.student);
   const summarises = (l: TurnLogLine): boolean => has(l, "summary") || SUMMARY_RE.test(l.student);
-  const jargonIn = (l: TurnLogLine): string[] => (has(l, "jargon") ? ["medical term"] : []).concat(findJargon(l.student));
+  const jargonIn = (l: TurnLogLine): string[] => (has(l, "jargon") ? ["medical term"] : []).concat(findJargon(l.student), findAbbreviations(l.student));
   const turns = all.filter(isScored);
   const base = {
     caseId: caseFile.caseId,

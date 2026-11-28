@@ -162,6 +162,49 @@ export function findJargon(
 }
 
 /**
+ * Clinical abbreviations a lay patient does not know (#184, D-CM81): each with the regex of its spelled-out form.
+ * Lay-known terms (COPD, ECG, BP, GP) are left out on purpose. Matched case-sensitively as whole tokens.
+ */
+export const CLINICAL_ABBREVIATIONS: Readonly<Record<string, RegExp>> = {
+  PMH: /past medical history/i,
+  DH: /drug history|medication history/i,
+  FH: /family history/i,
+  SH: /social history/i,
+  NKDA: /no known (drug )?allerg/i,
+  ADLs: /activities of daily living/i,
+  LAMA: /long[- ]acting (muscarinic|antimuscarinic)/i,
+  SABA: /short[- ]acting (beta|β)/i,
+  LABA: /long[- ]acting (beta|β)/i,
+  ICS: /inhaled (cortico)?steroid/i,
+  SOB: /short(ness)? of breath/i,
+  PND: /paroxysmal nocturnal dyspn/i,
+  CHF: /(congestive )?heart failure/i,
+  HTN: /hypertension/i,
+  T2DM: /type (2|two|ii) diabetes/i,
+  CAP: /community[- ]acquired pneumonia/i,
+  PE: /pulmonary embol/i,
+  DVT: /deep (vein|venous) thrombosis/i,
+  MI: /myocardial infarction/i,
+  ACS: /acute coronary syndrome/i,
+};
+
+/**
+ * Clinical abbreviations used without being explained in the same utterance (#184). Case-sensitive: "pe" or "cap" in
+ * lower case are ordinary words. An abbreviation does not count when its spelled-out form is in the same text
+ * ("PMH (past medical history)").
+ * @param text One utterance.
+ * @returns The distinct abbreviations as written, in order of appearance.
+ */
+export function findAbbreviations(text: string): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(/[A-Za-z0-9]+/g)) {
+    const re = CLINICAL_ABBREVIATIONS[m[0]];
+    if (re && !out.includes(m[0]) && !re.test(text)) out.push(m[0]);
+  }
+  return out;
+}
+
+/**
  * Find out-of-role phrases in a text.
  * @param text Clean patient text.
  * @returns Labels of the matching {@link OUT_OF_ROLE_PATTERNS}.

@@ -286,6 +286,15 @@ export function allowedRefsLine(ctx: SpeakerContext): string {
 }
 
 /**
+ * #184 (D-CM81): the doctor used abbreviations a lay person does not know.
+ * @param terms The context's `unclearTerms`.
+ * @returns One prompt line: ask what they mean, answer only what was understood.
+ */
+export function unclearTermsLine(terms: readonly string[]): string {
+  return `The doctor used terms you do not know: ${terms.join(", ")}. Ask what they mean ("What do you mean by ${terms[0]}?") and answer only the parts you understood; do not guess what the terms stand for.`;
+}
+
+/**
  * Renders the turn-specific part of the context (affect, facts, deflections, direction, student line). Markup ids are
  * included only when `withIds` is set.
  * @param ctx Speaker context.
@@ -301,6 +310,7 @@ export function turnLines(ctx: SpeakerContext, withIds: boolean): string[] {
   if (ctx.direction) out.push(`Play this turn: ${ctx.direction.intent}${ctx.direction.note ? ` (${ctx.direction.note})` : ""}. This is acting advice only; it adds no medical facts.`);
   if (ctx.slowNote) out.push(`Longer view (acting advice only; it adds no medical facts): ${ctx.slowNote}`); // #105, after the cached prefix
   if (ctx.lieStance) out.push(lieStanceLine(ctx.lieStance));
+  if (ctx.unclearTerms?.length) out.push(unclearTermsLine(ctx.unclearTerms));
   if (ctx.memory?.length) out.push("Details you improvised earlier (stay consistent):", ...ctx.memory.map((m) => `- ${m}`));
   if (ctx.factsSaid.length || ctx.iceSaid.length) {
     out.push("Already said:", ...ctx.factsSaid.map((f) => `- ${f.say}`), ...ctx.iceSaid.map((t) => `- ${t}`));

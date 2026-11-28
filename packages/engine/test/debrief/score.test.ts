@@ -356,3 +356,12 @@ describe("closing detection (#182)", () => {
     expect(structure(acted)?.evidence.some((e) => e.note === "closing")).toBe(true);
   });
 });
+
+describe("abbreviations count as jargon on the score card (#184)", () => {
+  it("an unexplained 'PMH' is listed under lay language", () => {
+    const lines = [line(1, "Hello, I'm Alex. What brings you in?", "Chest.", { acts: ["greeting", "open_question"] }), line(2, "PMH? Any lung problems?", "No.", { acts: ["closed_question"] }), ...filler(3, 5)];
+    const lay = item(lines, "lay_language");
+    expect(lay?.points).toBe(1);
+    expect(lay?.evidence[0]?.note).toContain("PMH");
+  });
+});

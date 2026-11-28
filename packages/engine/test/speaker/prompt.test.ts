@@ -329,3 +329,17 @@ describe("allowed ref ids (#117)", () => {
     expect(turnLines(downplayerMidTurn, false).join("\n")).not.toContain("Allowed ids");
   });
 });
+
+describe("unclearTerms line (#184, D-CM81)", () => {
+  it("names the terms, tells the patient to ask what they mean and to answer only what was understood", () => {
+    const lines = turnLines({ ...downplayerMidTurn, unclearTerms: ["PMH", "NKDA"] }, false);
+    const line = lines.find((l) => l.includes("PMH, NKDA"));
+    expect(line).toBeDefined();
+    expect(line).toMatch(/Ask what they mean/);
+    expect(line).toMatch(/answer only the parts you understood/);
+  });
+
+  it("no line without unclear terms", () => {
+    expect(turnLines(downplayerMidTurn, false).join("\n")).not.toMatch(/terms you do not know/);
+  });
+});
