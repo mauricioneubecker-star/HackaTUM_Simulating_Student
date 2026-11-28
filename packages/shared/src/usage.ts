@@ -1,5 +1,5 @@
 /**
- * Usage recording seam (CONTRACTS §5 0.1.23, T-CM41, #72): every paid call reports what it used, whichever path ran it.
+ * Usage recording seam (CONTRACTS §5 0.1.24, T-CM41, #72): every paid call reports what it used, whichever path ran it.
  * Types only; the file-backed implementation is `createUsageRecorder` in `@vip/engine`. Prices: `pricing.ts`.
  */
 

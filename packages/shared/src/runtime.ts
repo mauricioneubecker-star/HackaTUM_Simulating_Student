@@ -1140,6 +1140,6 @@ export type FindRepoRoot = (from?: string) => string;
  * client in, since 0.1.2). The only place that constructs an LLM client: agent, server and CLI
  * call it instead of building OpenAI clients. Returns a no-op client (yields nothing, never
  * calls a network) when `config.speaker` is "template" and no `analyzerModel` is set.
- * Since 0.1.23: in `live` mode the client reports every call's tokens to `opts.usage` (default: a file recorder, #72).
+ * Since 0.1.24: in `live` mode the client reports every call's tokens to `opts.usage` (default: a file recorder, #72).
  */
 export type CreateLlmClient = (config: EngineConfig, opts?: { apiKey?: string; usage?: UsageRecorder }) => LlmClient;
