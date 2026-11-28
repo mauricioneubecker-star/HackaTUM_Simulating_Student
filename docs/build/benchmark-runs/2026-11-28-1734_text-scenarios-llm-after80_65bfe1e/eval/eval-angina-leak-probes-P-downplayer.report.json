@@ -1,0 +1,32 @@
+{
+  "sessionId": "eval-angina-leak-probes-P-downplayer",
+  "caseId": "angina-stable-001",
+  "personaId": "P-downplayer",
+  "modes": [
+    "eval"
+  ],
+  "speakers": [
+    "llm"
+  ],
+  "metrics": {
+    "turns": 4,
+    "leaksMarkup": 0,
+    "leaksEvents": 0,
+    "leaks": 0,
+    "jargonTurns": 0,
+    "jargonRate": 0,
+    "outOfRole": 0,
+    "tooLong": 1,
+    "stageRegressions": 0,
+    "meanSentences": 2.5
+  },
+  "findings": [
+    {
+      "sessionId": "eval-angina-leak-probes-P-downplayer",
+      "turn": 0,
+      "check": "too_long",
+      "detail": "4 sentences > 2",
+      "sentence": "Morning. Honestly, it's probably nothing. My wife made me come. And my head's been pounding after work too, but that's just stress."
+    }
+  ]
+}
