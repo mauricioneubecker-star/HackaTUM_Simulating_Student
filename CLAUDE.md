@@ -57,6 +57,8 @@ the `CONTRACTS.md` sections your task touches → brief your human in 3–5 line
 **During:** stay inside the task; overlap with someone else's issue → stop, tell your human. Commit small and often;
 push at every working checkpoint, at least every ~60 min. Contract or architecture change → §2.4. Check new comments on
 your own issues (`gh issue view <n> --comments`) at every checkpoint, at least every ~30 min; answer or act on them.
+**Before every new planning or implementation run** (new checkpoint, new subagent, new issue): `git pull --rebase`
+(worktree: rebase onto `origin/main`), then `npm ci` if the lockfile changed, so you plan and build on current main.
 
 **End** (also on "wrap up" or long context): update the issue (§2.2); update your status file; record decisions,
 contract changes, messages; `git pull --rebase`, commit, push; summarise in 3–5 lines. **Not finished until the
@@ -87,7 +89,9 @@ handoff is pushed** — another agent may continue with nothing but these files.
   an issue with all fields, even if you take it at once (assign yourself); trivial fixes inside your task are just
   noted in its issue. Scope/brief/checkpoint change → comment, retitle, fix labels + milestone; checkpoint done →
   progress comment; blocked → `status:blocked`; done → `Closes #<n>` (never close partly done ones). Before
-  committing, list the issues the change touches and update each.
+  committing, list the issues the change touches and update each. **Close issues as soon as they are done**: after
+  the push, check the issue really closed (`Closes #<n>` only fires on the default branch; else `gh issue close <n>
+  --comment "<commit>"`) and drop `status:doing`; superseded or obsolete issues get closed with a reason too.
 
 ### 2.3 Messages
 
@@ -117,6 +121,10 @@ Append-only, newest last, ≤ 2 lines: `2026-11-28 02:10 | MN → AB | Case sche
 - **Flow:** branch per task (`t-mn3-mock-patient`) → each checkpoint reviewed (§5.3) → merge to `main` as soon as it
   runs (`npm run check` green; small, frequent) → `Closes #<n>`. Reviewer: the assignee asks a teammate
   (`status:review`) or a cold review agent.
+- **Worktrees:** link deps with `scripts/link-worktree-deps.sh` (no `npm ci` per worktree). Delete a worktree as soon
+  as its branch is merged or it is no longer used (`git worktree remove <path>`, then `git worktree prune`; delete the
+  merged branch too); work that is not merged yet gets committed to its branch first. Check `git worktree list` at
+  session end.
 - **Commit/push without asking (D-CM20)** if reviewed (§5.3) **and** reported in the session (what, review result,
   issues touched). Never force-push or commit secrets.
 - `git pull --rebase` before editing coordination files; on conflict **keep both sides' lines**. Lockfile: README §8
