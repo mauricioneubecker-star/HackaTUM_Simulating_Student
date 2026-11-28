@@ -1,8 +1,8 @@
 # Status — clemens
 
 - **Initials:** CM
-- **Last updated:** 2026-11-28 15:13
-- **MESSAGES read up to:** 2026-11-28 15:13 (incl. MN 15:09, RM 15:02, redistribution 15:05)
+- **Last updated:** 2026-11-28 15:31
+- **MESSAGES read up to:** 2026-11-28 15:31
 
 Only this person's Claude edits this file (`CLAUDE.md` §2).
 
@@ -11,12 +11,12 @@ Only this person's Claude edits this file (`CLAUDE.md` §2).
 Stage 1 only (D-CM34); stop and assess when Stage 1 is done (D-CM35).
 - **Live voice test (#3, #32, #5 latency baseline):** postponed by CM until the brain (#15 / #57 probe, D-CM26) and the web voice UI (#4 S1.7b/S1.8) are in. Watching main. The ~$0.03 P1 actuals are in BUDGET.
 - **Done today:** #1 engine wired (fe16ee1); #49 engine side (0f6de2d, nits 27cbfa4); #3 abort crash fixed (d5ca234, follow-ups 667f269); #31 and #16 closed; #46 Stage-1 part done.
-- **Reviews:** LM's PR #52 (changes requested, waiting for LM's update).
+- **Reviews:** none open. PR #52 merged (2026-11-28 15:31, 2b7ac42; #47 closed).
 
 ## Next steps
 
 1. When brain and UI are in: tell CM, then the live run (P1 re-run, RM's small probe set, real-engine Frank session incl. 12b), then the latency baseline rows (#5 S1.4b) and #32 results.
-2. Re-review PR #52 after LM's update.
+2. Live run once the human is ready (P1 re-run, RM probe set, real-engine Frank incl. 12b); brain flip per D-CM39 is LM's #15 S1.5, not on main yet.
 3. "Stage 1 done" in MESSAGES when #3, #5 and #49 are finished; then stop (D-CM35).
 
 ## Blockers / needs from others
