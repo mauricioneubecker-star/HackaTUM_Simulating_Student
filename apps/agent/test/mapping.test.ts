@@ -22,8 +22,28 @@ describe("pickEngineCall", () => {
       kind: "turn",
       text: "Do you smoke?",
       itemId: "u1",
+      itemIds: ["u1"],
       studentInterrupted: false,
     });
+  });
+
+  it("re-review #3: quick turns send unanswered messages that never reached the engine together with the last", () => {
+    const items = [user("u0", "Hi"), bot("a0", "Hello"), user("u1", "Do you smoke?"), user("u2", "Any chest pain?")];
+    // u0 answered, u1's call was aborted before it reached the engine.
+    expect(pickEngineCall(items, "u0", true, new Set(["u0"]))).toMatchObject({
+      kind: "turn",
+      text: "Do you smoke? Any chest pain?",
+      itemId: "u2",
+      itemIds: ["u1", "u2"],
+    });
+    // u1 reached the engine (its reply was aborted): only the last message is sent.
+    expect(pickEngineCall(items, "u0", true, new Set(["u0", "u1"]))).toMatchObject({
+      text: "Any chest pain?",
+      itemIds: ["u2"],
+    });
+    // Nothing answered yet: everything before the last that never reached the engine; empty messages are skipped.
+    const fresh = [user("u1", "Do you smoke?"), user("ux", "  "), user("u2", "Any chest pain?")];
+    expect(pickEngineCall(fresh, undefined, true)).toMatchObject({ text: "Do you smoke? Any chest pain?", itemIds: ["u1", "u2"] });
   });
 
   it("skips the same id twice", () => {
@@ -80,6 +100,17 @@ describe("takeAwaitingReply", () => {
     ];
     expect(takeAwaitingReply(q, "well twenty A")).toMatchObject({ reply: { replyId: "r2" }, fallback: false });
     expect(normaliseForMatch(" Hi,\n  THERE! ")).toBe("hithere");
+  });
+
+  it("re-review #3: matches newest-first, so a stale entry with a short shared prefix does not take the commit", () => {
+    const q = [
+      { replyId: "r1", text: "Well, now and then." },
+      { replyId: "r2", text: "Well, twenty a day." },
+    ];
+    const r = takeAwaitingReply(q, "Well,");
+    expect(r).toMatchObject({ reply: { replyId: "r2" }, fallback: false });
+    expect(r?.dropped.map((d) => d.replyId)).toEqual(["r1"]);
+    expect(q).toEqual([]);
   });
 
   it("keeps newer replies queued when an older one matches", () => {

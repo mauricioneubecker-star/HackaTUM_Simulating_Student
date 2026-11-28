@@ -71,6 +71,7 @@ export const cascadePipeline: VoicePipelineImpl = {
       encounter: ctx.encounter,
       profile,
       tts: providers.tts,
+      publish: ctx.publish,
       onTtsError: (e) => ctx.publish({ type: "error", message: "The patient's voice had a problem.", recoverable: e.recoverable }),
     });
     const v = profile.voice;
