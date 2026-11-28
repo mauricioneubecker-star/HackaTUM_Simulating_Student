@@ -9,7 +9,7 @@
  * (`DiagnosticResult.image.url`, checked by the parser), never from the web bundle. CC BY-SA images are not rendered
  * until the web has the general "Image credits" page (CONTRACTS §2 Images / Credits); they show the placeholder.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { DiagnosticMethod, DiagnosticResult, ImagingRegion, LabValue } from "@vip/shared";
 import { IMAGING_REGIONS, ORDER_METHODS } from "../protocol/parse.js";
 import type { State } from "../state/session.js";
@@ -132,9 +132,10 @@ function ResultBody({ result }: { result: DiagnosticResult }) {
  * @returns Figure or placeholder.
  */
 function ResultImage({ result }: { result: DiagnosticResult }) {
-  const [failed, setFailed] = useState<string | null>(null);
+  // Keyed to the result object, not the url: a new order of the same region (same url) tries the image again.
+  const [failed, setFailed] = useState<DiagnosticResult | null>(null);
   const image = result.image;
-  if (!image || !canRenderImage(image.attribution) || failed === image.url) {
+  if (!image || !canRenderImage(image.attribution) || failed === result) {
     return <p className="orders__note">{IMAGE_NOT_AVAILABLE}</p>;
   }
   return (
@@ -144,7 +145,7 @@ function ResultImage({ result }: { result: DiagnosticResult }) {
         alt={`${orderLabel(result.method)} image${result.region ? `, ${regionLabel(result.region).toLowerCase()}` : ""}`}
         loading="lazy"
         decoding="async"
-        onError={() => setFailed(image.url)}
+        onError={() => setFailed(result)}
       />
       <figcaption className="orders__credit">Image: {image.attribution}</figcaption>
     </figure>
@@ -196,6 +197,18 @@ export function OrdersPanel({ results, onOrder, disabled }: OrdersPanelProps) {
     orderButtons.current[method]?.focus();
   };
 
+  /**
+   * Escape closes an open picker, from its own order button or from inside the picker. The event stops here, so an
+   * outer Escape handler (the call look's drawer, CallLook.tsx) does not also close the panel around it.
+   * @param e The key event.
+   */
+  const onPickerEscape = (e: KeyboardEvent<HTMLElement>): void => {
+    if (e.key !== "Escape" || !picking) return;
+    e.stopPropagation();
+    e.preventDefault();
+    closePicker(picking);
+  };
+
   return (
     <section className="orders" aria-labelledby="orders-title">
       <h3 className="orders__title" id="orders-title">
@@ -212,7 +225,10 @@ export function OrdersPanel({ results, onOrder, disabled }: OrdersPanelProps) {
               orderButtons.current[method] = el;
             }}
             {...(isImaging(method)
-              ? { "aria-expanded": picking === method, ...(picking === method ? { "aria-controls": "orders-regions" } : {}) }
+              ? {
+                  "aria-expanded": picking === method,
+                  ...(picking === method ? { "aria-controls": "orders-regions", onKeyDown: onPickerEscape } : {}),
+                }
               : {})}
             onClick={() => {
               if (isImaging(method)) setPicking((p) => (p === method ? null : method));
@@ -232,9 +248,7 @@ export function OrdersPanel({ results, onOrder, disabled }: OrdersPanelProps) {
           id="orders-regions"
           role="group"
           aria-label={`${orderLabel(picking)}: choose a region`}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") closePicker(picking);
-          }}
+          onKeyDown={onPickerEscape}
         >
           <span className="orders__regions-label">{orderLabel(picking)} of:</span>
           {IMAGING_REGIONS.map((region) => (

@@ -228,6 +228,27 @@ describe("OrdersPanel", () => {
       expect(document.activeElement).toBe(mri);
     });
 
+    it("Escape works from the order button too, and never reaches an outer Escape handler (call-look drawer)", () => {
+      const outer = vi.fn();
+      document.addEventListener("keydown", outer);
+      try {
+        render(<OrdersPanel results={{}} onOrder={() => true} disabled={false} />);
+        const xray = screen.getByRole("button", { name: "Order X-ray" });
+        fireEvent.click(xray);
+        fireEvent.keyDown(xray, { key: "Escape" });
+        expect(screen.queryByRole("group")).toBeNull();
+        fireEvent.click(xray);
+        fireEvent.keyDown(screen.getByRole("button", { name: "Hand" }), { key: "Escape" });
+        expect(screen.queryByRole("group")).toBeNull();
+        expect(outer).not.toHaveBeenCalled();
+        // With no picker open, Escape is not ours: it reaches the outer handler.
+        fireEvent.keyDown(xray, { key: "Escape" });
+        expect(outer).toHaveBeenCalledTimes(1);
+      } finally {
+        document.removeEventListener("keydown", outer);
+      }
+    });
+
     it("a CC BY-SA image is not rendered until the image credits page exists (CONTRACTS §2): placeholder instead", () => {
       expect(canRenderImage("Mikael Häggström, CC0")).toBe(true);
       expect(canRenderImage("Someone, CC BY 4.0")).toBe(true);
@@ -243,12 +264,15 @@ describe("OrdersPanel", () => {
       expect(within(section).getByText(IMAGE_NOT_AVAILABLE)).toBeTruthy();
     });
 
-    it("an image that fails to load falls back to the placeholder", () => {
-      render(<OrdersPanel results={{ xray: FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE }} onOrder={() => true} disabled={false} />);
+    it("an image that fails to load falls back to the placeholder; a new order of the same image tries again", () => {
+      const { rerender } = render(<OrdersPanel results={{ xray: FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE }} onOrder={() => true} disabled={false} />);
       const section = screen.getByRole("region", { name: "X-ray · Hand result" });
       fireEvent.error(within(section).getByRole("img"));
       expect(within(section).queryByRole("img")).toBeNull();
       expect(within(section).getByText(IMAGE_NOT_AVAILABLE)).toBeTruthy();
+      const again: DiagnosticResult = { ...FIXTURE_DIAGNOSTIC_RESULT_WITH_IMAGE };
+      rerender(<OrdersPanel results={{ xray: again }} onOrder={() => true} disabled={false} />);
+      expect(within(screen.getByRole("region", { name: "X-ray · Hand result" })).getByRole("img")).toBeTruthy();
     });
 
     it("a result with an image shows it with the credit line and no placeholder; the title names the region", () => {
