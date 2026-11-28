@@ -110,6 +110,26 @@ describe.each(["P-downplayer", "P-worrier"] as const)("vip.state with ALLOW_DEBU
   });
 });
 
+describe("case_debug (#67, CONTRACTS §2 0.3.7)", () => {
+  it.each([false, true])("ALLOW_DEBUG=false, debug requested=%s, then set_debug: no case_debug on the wire", async (debug) => {
+    const caseFile = await new FileCaseRepository(`${findRepoRoot(import.meta.dirname)}/cases`).get("angina-stable-001");
+    if (!caseFile) throw new Error("case missing");
+    const published = await publishFor(caseFile, "P-downplayer", false, debug);
+    expect(published.some((e) => e.type === "case_debug")).toBe(false);
+    expect(JSON.stringify(published)).not.toContain("case_debug");
+  });
+
+  it("ALLOW_DEBUG=true + debug: exactly one case_debug, with all facts", async () => {
+    const caseFile = await new FileCaseRepository(`${findRepoRoot(import.meta.dirname)}/cases`).get("angina-stable-001");
+    if (!caseFile) throw new Error("case missing");
+    const published = await publishFor(caseFile, "P-downplayer", true, true);
+    const sent = published.filter((e) => e.type === "case_debug");
+    expect(sent).toHaveLength(1);
+    const dbg = sent[0]!.type === "case_debug" ? sent[0]!.case : undefined;
+    expect(dbg?.facts.map((f) => f.id)).toEqual(caseFile.medical.facts.map((f) => f.id));
+  });
+});
+
 describe("positive control", () => {
   it("ALLOW_DEBUG=true + debug: turn_debug with fact ids is published", async () => {
     const caseFile = await new FileCaseRepository(`${findRepoRoot(import.meta.dirname)}/cases`).get("angina-stable-001");

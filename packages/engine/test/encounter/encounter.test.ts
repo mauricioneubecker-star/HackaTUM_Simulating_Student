@@ -713,7 +713,9 @@ describe("Encounter: patient_body (T-LM1 #47, CONTRACTS §2 0.3.5 / §5 0.1.20)"
   it("tutor mode: the other events keep their order, patient_body follows turn_debug", async () => {
     const { enc, states } = setup({ debug: true, allowDebug: true });
     await hear(enc, await enc.open());
-    expect(states().map((e) => e.type)).toEqual([...fixtureStateTypes(FIXTURE_TEXT_OPEN_TURN), "turn_debug"]);
+    const [started, ...rest] = fixtureStateTypes(FIXTURE_TEXT_OPEN_TURN);
+    // case_debug (§2 0.3.7, #67) follows session_started in tutor mode
+    expect(states().map((e) => e.type)).toEqual([started, "case_debug", ...rest, "turn_debug"]);
     const before = states().length;
     await hear(enc, await enc.turn("Do you get chest pain?"));
     expect(states().slice(before).map((e) => e.type)).toEqual(["patient_emotion", "turn_debug", "patient_body"]);

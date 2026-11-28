@@ -2,3 +2,4 @@
 export { createEncounter } from "./createEncounter.js";
 export { buildTurnLogLine } from "./buildTurnLogLine.js";
 export { assembleTurnLatency, hasCompleteSentence, type AssembleLatencyInput, type StreamTimes } from "./latency.js";
+export { buildCaseDebug } from "./caseDebug.js";

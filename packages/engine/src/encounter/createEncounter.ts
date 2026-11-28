@@ -34,6 +34,7 @@ import type {
 import { DEFAULT_PENDING_COMMIT_WAIT_MS } from "@vip/shared";
 import { effectiveFacts } from "../director/caseView.js";
 import { buildBodyPoints } from "./bodyPoints.js";
+import { buildCaseDebug } from "./caseDebug.js";
 import { buildTurnLogLine } from "./buildTurnLogLine.js";
 import { assembleTurnLatency, hasCompleteSentence, type StreamTimes } from "./latency.js";
 import { turnGuards } from "./turnGuards.js";
@@ -157,6 +158,10 @@ class EncounterImpl implements Encounter {
   private readonly bodyFacts: MvpFact[];
   /** Last `patient_body` list sent (JSON), so an unchanged list is not re-sent; "[]" = nothing shown yet. */
   private lastBody = "[]";
+  /** True once `case_debug` was sent (once per session, T-CM38 #67). */
+  private caseDebugSent = false;
+  /** True once `open()` emitted `session_started` (a `set_debug` before it is covered by `open()`). */
+  private opened = false;
 
   /** @param opts Encounter options (engine, case, logger, mode, debug flags, models). */
   constructor(private readonly opts: EncounterOptions) {
@@ -190,6 +195,7 @@ class EncounterImpl implements Encounter {
   async open(opts: EncounterTurnOptions = {}): Promise<EncounterReply> {
     if (this.endedFlag) throw new Error(`Encounter ${this.sessionId} has ended`);
     const t0 = opts.t0 ?? this.now();
+    this.opened = true;
     const { engine, caseFile } = this.opts;
     const persona = caseFile.personas.find((p) => p.id === engine.personaId);
     this.emitState({
@@ -200,6 +206,7 @@ class EncounterImpl implements Encounter {
       personaName: persona?.person.name ?? engine.personaId,
       doorNote: caseFile.medical.scenario.doorNote,
     });
+    this.maybeSendCaseDebug();
     const brainStart = this.now();
     const reply = await engine.open(opts.signal);
     return this.start(reply, "", t0, brainStart, opts.signal);
@@ -247,7 +254,22 @@ class EncounterImpl implements Encounter {
    */
   control(msg: VipControlMessage): void {
     if (msg.type === "end_session") this.end("user");
-    else if (msg.type === "set_debug" && this.opts.allowDebug) this.debugOn = msg.debug;
+    else if (msg.type === "set_debug" && this.opts.allowDebug) {
+      this.debugOn = msg.debug;
+      if (this.opened) this.maybeSendCaseDebug();
+    }
+  }
+
+  /**
+   * Send the tutor-only `case_debug` once, when debug is effective (same gate as `turn_debug`) and the persona
+   * exists. Never in student mode.
+   * @returns Nothing.
+   */
+  private maybeSendCaseDebug(): void {
+    const { caseFile, engine } = this.opts;
+    if (!this.debugOn || this.caseDebugSent || !caseFile.personas.some((p) => p.id === engine.personaId)) return;
+    this.caseDebugSent = true;
+    this.emitState({ type: "case_debug", case: buildCaseDebug(caseFile, engine.personaId) });
   }
 
   /**
