@@ -299,7 +299,7 @@ The **MVP** column refers to §6 (M = must for Sunday demo, S = should, P = pitc
 | Vendor checks (research 11) | ElevenLabs tag passthrough with a custom LLM is **undocumented → test first**. `eleven_v3` fails on LiveKit's multi-context WebSocket; check that the plugin accepts v4 Turbo. Privacy for the demo (F9): team voices or scripted speech, EU STT endpoint (Deepgram EU or AssemblyAI Dublin) with training opt-out, nothing stored. Later product: EU LiveKit, EU STT, LLM via EU Bedrock/Vertex, ElevenLabs Enterprise EU + zero retention. |
 | Anti-failure settings | Headset or echo cancellation; VAD stop time ~0.5–0.8 s plus semantic turn detection so a hesitant student isn't cut off; prompt rule "never ask the doctor about symptoms" (the role-confusion failure seen with Nova Sonic, 06). |
 | Requirements | C1, A1, A3, A5, F2, F6 |
-| MVP | M (cascade; ElevenLabs Agents fallback S; text-chat fallback mode M; patient backchannels S) |
+| MVP | M (cascade; ElevenLabs Agents fallback S; text-chat fallback mode M; patient backchannels S) *→ Stage 1: [T-CM23 voice robustness probes, #32](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/32); Stage 2: [T-CM25 backchannels / talk-over, #34](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/34).* |
 
 ### K7 · Director: disclosure gate and state tracker (runtime)
 
@@ -317,7 +317,7 @@ The **MVP** column refers to §6 (M = must for Sunday demo, S = should, P = pitc
 | Technology (OD-2) | Options: (a) fast LLM with structured output mapping the question to the case's own small fact list (open-vocabulary tagging against a short list is reliable, 04); (b) embedding similarity + rules, LLM only when unsure; (c) run speculatively on partial STT transcripts to hide latency. *→ prototype: see [Prototype deviations](#0b-prototype-deviations-2026-11-28) (P1).* |
 | Inputs / outputs | in: student text, case file, visit snapshot, state, exam events → out: `turn_plan {allowed_facts[], lie_overrides[], emotion, rapport, tangent_ok, end_scene?}` + events |
 | Requirements | C3, A2, A6, B5, D2, Q-X1 |
-| MVP | M (this is the core differentiator) |
+| MVP | M (this is the core differentiator) *→ Stage 1 additions: [T-CM21 lie under challenge, #30](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/30), [T-CM22 rapport cap, #31](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/31).* |
 
 ### K8 · Speaker: role-play model (runtime)
 
@@ -340,7 +340,7 @@ The **MVP** column refers to §6 (M = must for Sunday demo, S = should, P = pitc
 | Modes | **Online, async:** after each turn, flags go into the event log and a dev overlay; not blocking (latency). Option of a blocking guard is OD-7. **Offline:** used by K15 on replayed dialogues. *→ prototype: P5 (T-CM7, Stage 2); runs on `replay` mode and the labelled `cases/student-lines/` sets (D-CM21, P12); research 16 adds log-only `invention_suspect` / `out_of_role` events in Stage 1.* |
 | Model | Small fast model online (Gemini Flash was closest to physician agreement as a grader in MedQADE, 05); stronger model offline. |
 | Requirements | C4, A2, A6, G1, Q-X1 |
-| MVP | M offline (gives the "x% entailed" number), S online overlay |
+| MVP | M offline (gives the "x% entailed" number), S online overlay *→ Stage 1: [T-CM22 actor-text monitor, #31](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/31); Stage 2: [T-CM26 online checker, #35](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/35).* |
 
 ### K10 · Exam body map and diagnostics (results server)
 
@@ -352,7 +352,7 @@ The **MVP** column refers to §6 (M = must for Sunday demo, S = should, P = pitc
 | Diagnostics | Labs: panel values with reference ranges from the case file (hand-curated shifts + bounded variation, 04). ECG: a matching **PTB-XL** record (CC BY 4.0) rendered in the browser (04). Radiology: report text generated offline by K3 from structured findings; images optional. Other methods: open (Q-B2). Earlier joint timing/cost question (kept): Q-B1 decides instant results; simulated cost remains later and undecided. No race-based reference values (07). |
 | Inputs / outputs | in: click / order, case file, visit snapshot → out: result + `exam` / `order` / `result` events |
 | Requirements | B1, B2, B3, B4, B5 |
-| MVP | M: body map with ~6–10 regions, one lab panel, one ECG; radiology text S. *→ prototype: P4 (not in stage 1); Stage 2: [T-CM13, #21](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/21).* |
+| MVP | M: body map with ~6–10 regions, one lab panel, one ECG; radiology text S. *→ prototype: P4 (not in stage 1); Stage 2: [T-CM13, #21](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/21).* *Images + radiology report: Stage 3, do not start (D-CM27), [T-CM29, #38](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/38).* |
 
 ### K11 · Visit / progression engine
 
@@ -401,11 +401,11 @@ The **MVP** column refers to §6 (M = must for Sunday demo, S = should, P = pitc
 | Tests | 1. **Consistency regression:** scripted student conversations, including leak probes ("what is my diagnosis?"), leading questions, off-topic prompts, replayed (text mode) against each version; K9 labels each sentence; report % entailed / contradicted, fact coverage, leaks (01, 05). 2. **Personality distinctness:** same case, N personas; blind LLM judge and 2–3 humans guess the persona; above chance = distinct (01). PersonaEval warns that LLM judges are weak at this, so use humans too (02). 3. **Drift test:** 30–40-turn scripted interview, inside the documented drift window (02). 4. **Turing-style A/B** vs. human transcripts: **PriMock57** (CC BY 4.0) first, then Fareez (CC0) (research 12). 5. **MaSP authenticity items 1–10**, labelled "adapted, not validated for AI" (01). *→ prototype: scripted lines = `cases/student-lines/`, deterministic `replay` LLM mode (D-CM21, P12); live runs only behind `VIP_LIVE` with the human's yes.* |
 | Who / against what | Open (Q-G1, Q-G2): mentors, med students, the Münster SP contact (Q-G5). |
 | Requirements | G1, G2, A2, C4 |
-| MVP | S (test 1 is needed for the pitch numbers; 2 and 5 are cheap if time allows) |
+| MVP | S (test 1 is needed for the pitch numbers; 2 and 5 are cheap if time allows) *→ Stage 2: [T-CM27 human-rated evaluation, #36](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/36).* |
 
 ### K16 · Frontend (supporting)
 
-Case setup (specialty, level, persona sliders, representation boost, bias-test toggle, difficulty bars), encounter view (mic state, optional transcript, body map, order panel, results), debrief view (checklist with quotes, caught lies, "intended contradiction" badges), dev overlay (Director state, checker flags) for the judges. Requirements: C-1, C-8, B4, D3, Q-X1.
+Case setup (specialty, level, persona sliders, representation boost, bias-test toggle, difficulty bars), encounter view (mic state, optional transcript, body map, order panel, results), debrief view (checklist with quotes, caught lies, "intended contradiction" badges), dev overlay (Director state, checker flags) for the judges. Requirements: C-1, C-8, B4, D3, Q-X1. *→ Stage 1: [T-CM24 leak test + scripted-lie badge, #33](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/33); case setup UI: Stage 3, do not start (D-CM27), [T-CM28, #37](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/37).*
 
 ---
 
@@ -1047,6 +1047,8 @@ Automatic generation for arbitrary seeds at scale · full multi-visit progressio
 **→ prototype:** the prototype focuses on (a) persona realism and (b) patient-history realism with lies caught live; see [Prototype deviations](#0b-prototype-deviations-2026-11-28).
 
 ## 7. Open architectural decisions
+
+*→ Tracking list of what is still open vs. settled elsewhere: [T-CM30, #39](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/39).*
 
 *Numbering: `OD-#` here differs from `coordination/DECISIONS.md` (merge note above). Mapping: DECISIONS OD-1 ≈ OD-1, OD-5 (disclosure strategy) ≈ OD-2/OD-3 (decided D-CM15/16/18), OD-6 (embodiment) ≈ OD-21, OD-8 (evaluation) ≈ OD-20.*
 
