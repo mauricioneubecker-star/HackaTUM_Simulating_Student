@@ -410,6 +410,67 @@ describe("validateCase: body (T-LM1 #47, CONTRACTS §1 0.2.7)", () => {
   });
 });
 
+describe("validateCase: learning objectives (#140, R13 / W7, CONTRACTS §1 0.3.5)", () => {
+  /**
+   * A structured objective for the t2dm case.
+   * @param over Fields to override.
+   * @returns The objective.
+   */
+  const obj = (over: J = {}): J => ({ id: "obj-x", text: "screen for complications", kind: "history", evidence: { facts: ["F-vision"] }, ...over });
+
+  it("#140 both forms parse: plain strings and structured objectives, mixed, and are kept as they are", () => {
+    const r = broken((c) => (c.medical.scenario.learningObjectives = ["explore the diet", obj({ cites: ["G-1"] }), obj({ id: "obj-r", kind: "reasoning", evidence: {} })]));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const los = r.caseFile.medical.scenario.learningObjectives!;
+    expect(los[0]).toBe("explore the diet");
+    expect(los[1]).toMatchObject({ id: "obj-x", kind: "history", evidence: { facts: ["F-vision"] }, cites: ["G-1"] });
+  });
+  it("#140 every evidence kind resolves: facts, ICE, exact negatives, comm criteria", () => {
+    const evidence = { facts: ["F-thirst"], ice: ["I-concern"], negatives: ["no tingling in feet"], comm: ["emotional_cues"] };
+    expect(broken((c) => (c.medical.scenario.learningObjectives = [obj({ kind: "communication", evidence })])).ok).toBe(true);
+  });
+  it("#140 shape: id must be obj-<word>, kind from the list, comm a known criterion, text non-blank", () => {
+    expectRules(broken((c) => (c.medical.scenario.learningObjectives = [obj({ id: "socrates" })])), ["shape"]);
+    expectRules(broken((c) => (c.medical.scenario.learningObjectives = [obj({ kind: "exam" })])), ["shape"]);
+    expectRules(broken((c) => (c.medical.scenario.learningObjectives = [obj({ evidence: { comm: ["empathy"] } })])), ["shape"]);
+    expectRules(broken((c) => (c.medical.scenario.learningObjectives = [obj({ text: "  " })])), ["shape"]);
+  });
+  it("#140 R13 duplicate ids, also against the obj-<n> id of a plain string", () => {
+    expectRules(broken((c) => (c.medical.scenario.learningObjectives = [obj(), obj()])), ["R13"]);
+    const errors = expectRules(broken((c) => (c.medical.scenario.learningObjectives = ["plain", obj({ id: "obj-1" })])), ["R13"]);
+    expect(errors[0]!.message).toMatch(/obj-1 is used twice/);
+  });
+  it("#140 R13 dangling evidence ids: fact, ICE, negative (not an exact entry)", () => {
+    const e1 = expectRules(broken((c) => (c.medical.scenario.learningObjectives = [obj({ evidence: { facts: ["F-nope"] } })])), ["R13"]);
+    expect(e1[0]!.path).toBe("medical.scenario.learningObjectives[0].evidence.facts[0]");
+    expectRules(broken((c) => (c.medical.scenario.learningObjectives = [obj({ evidence: { ice: ["I-nope"] } })])), ["R13"]);
+    expectRules(broken((c) => (c.medical.scenario.learningObjectives = [obj({ evidence: { negatives: ["no tingling"] } })])), ["R13"]);
+  });
+  it("#140 R13 a cited red-herring fact is an error", () => {
+    const e = expectRules(broken((c) => (c.medical.scenario.learningObjectives = [obj({ evidence: { facts: ["F-knee"] } })])), ["R13"]);
+    expect(e[0]!.message).toMatch(/red herring/);
+  });
+  it("#140 R13 a history or communication objective needs evidence; a reasoning one may have none", () => {
+    expectRules(broken((c) => (c.medical.scenario.learningObjectives = [obj({ evidence: {} })])), ["R13"]);
+    expectRules(broken((c) => (c.medical.scenario.learningObjectives = [obj({ kind: "communication", evidence: { facts: [] } })])), ["R13"]);
+    expect(broken((c) => (c.medical.scenario.learningObjectives = [obj({ kind: "reasoning", evidence: {} })])).ok).toBe(true);
+  });
+  it("#140 W7 a key fact cited by no structured objective warns (never fatal); plain strings only: no W7", () => {
+    const r = broken((c) => (c.medical.scenario.learningObjectives = [obj()]));
+    expect(r.ok).toBe(true);
+    const w7 = r.warnings.filter((w) => w.rule === "W7").map((w) => w.message);
+    expect(w7.some((m) => m.includes("F-thirst"))).toBe(true);
+    expect(w7.some((m) => m.includes("F-vision"))).toBe(false);
+    expect(broken((c) => (c.medical.scenario.learningObjectives = ["a", "b"])).warnings.some((w) => w.rule === "W7")).toBe(false);
+  });
+  it("#140 referencePathRef is optional (deprecated) and still accepted when present", () => {
+    expect(broken((c) => delete c.medical.referencePathRef).ok).toBe(true);
+    expect(broken((c) => (c.medical.referencePathRef = "refpath-x")).ok).toBe(true);
+    expectRules(broken((c) => (c.medical.referencePathRef = 3)), ["shape"]);
+  });
+});
+
 describe("validateCase: lint warnings (never fatal)", () => {
   /**
    * Warnings of a mutated copy that must stay valid.

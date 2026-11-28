@@ -5,15 +5,16 @@
  * R11 (order indications: a region only on xray / mri and required there, no duplicate (method, region), every
  * `must` imaging indication has a case entry for its region, every `must` labs / ecg indication has a result; #132)
  * and R12 (an imaging entry's `imageBankId` exists in the image bank, has the entry's modality and region, and the
- * entry's report / impression are the ones written from that image; #133).
- * Pure, never throws.
+ * entry's report / impression are the ones written from that image; #133), R13 (learning objectives, #140: unique
+ * ids, evidence ids resolve, no red-herring fact, history / communication objectives need evidence) and warning W7 (a
+ * key fact no structured objective cites). Pure, never throws.
  *
- * Rule ids: `shape` (Zod), `R1`..`R6`, `R8` (+ `R8-reveal`), `R9`, `R10`, `R11`, `R12`, warnings `W1`..`W6`.
+ * Rule ids: `shape` (Zod), `R1`..`R6`, `R8` (+ `R8-reveal`), `R9`, `R10`, `R11`, `R12`, `R13`, warnings `W1`..`W7`.
  * Rule 7 (Claude-drafted cases are "unreviewed") is a process rule, not checkable from the file; it is covered
  * by `packages/shared/test/cases.test.ts` (no draft may claim "reviewed" without a reviewer).
  */
 import { BODY_FELT_MAX_CHARS, EMOTION_TAGS } from "@vip/shared";
-import type { MvpCaseFile, MvpFact, MvpPersona, Trigger, Untruth } from "@vip/shared";
+import type { LearningObjective, MvpCaseFile, MvpFact, MvpPersona, Trigger, Untruth } from "@vip/shared";
 import { imageBankEntry } from "../diagnostics/imageBank.js";
 import { caseSchema } from "./schema.js";
 
@@ -325,6 +326,42 @@ function semanticIssues(c: MvpCaseFile): { errors: CaseIssue[]; warnings: CaseIs
       err("R12", path, `report / impression differ from the report written from image ${bank.id} (copy both from the image bank entry, or drop imageBankId)`);
     }
   });
+
+  // R13 (#140): learning objectives. Plain strings take the generated ids obj-<n> (1-based), so a structured id may
+  // not reuse one of those. W7: a key fact that no structured objective cites (only when the case has any).
+  const objectives = m.scenario.learningObjectives ?? [];
+  const objectiveIds = new Set<string>();
+  const factById = new Map(m.facts.map((f) => [f.id as string, f]));
+  const iceIds = new Set(c.personas.flatMap((p) => p.ice.map((i) => i.id as string)));
+  const negatives = new Set(m.pertinentNegatives);
+  const cited = new Set<string>();
+  objectives.forEach((o, i) => {
+    const path = `medical.scenario.learningObjectives[${i}]`;
+    const oid = typeof o === "string" ? `obj-${i + 1}` : o.id;
+    if (objectiveIds.has(oid)) err("R13", typeof o === "string" ? path : `${path}.id`, `objective id ${oid} is used twice`);
+    objectiveIds.add(oid);
+    if (typeof o === "string") return;
+    const ev: LearningObjective["evidence"] = o.evidence;
+    (ev.facts ?? []).forEach((fid, k) => {
+      const f = factById.get(fid);
+      if (!f) err("R13", `${path}.evidence.facts[${k}]`, `${fid} is not a fact of the case`);
+      else if (f.relevance === "red_herring") err("R13", `${path}.evidence.facts[${k}]`, `${fid} is a red herring; an objective must not cite it`);
+      cited.add(fid);
+    });
+    (ev.ice ?? []).forEach((iid, k) => {
+      if (!iceIds.has(iid)) err("R13", `${path}.evidence.ice[${k}]`, `${iid} is not an ICE item of any persona`);
+    });
+    (ev.negatives ?? []).forEach((n, k) => {
+      if (!negatives.has(n)) err("R13", `${path}.evidence.negatives[${k}]`, `"${n}" is not an exact pertinentNegatives entry`);
+    });
+    const count = (ev.facts?.length ?? 0) + (ev.ice?.length ?? 0) + (ev.negatives?.length ?? 0) + (ev.comm?.length ?? 0);
+    if (count === 0 && o.kind !== "reasoning") err("R13", `${path}.evidence`, `a ${o.kind} objective needs at least one evidence id`);
+  });
+  if (objectives.some((o) => typeof o !== "string")) {
+    m.facts.forEach((f, i) => {
+      if (f.relevance === "key" && !cited.has(f.id)) warn("W7", `medical.facts[${i}]`, `key fact ${f.id} is cited by no learning objective`);
+    });
+  }
 
   // W1: persona text mentions a keyword of a non-spontaneous fact (leak risk).
   c.personas.forEach((p, pi) => {

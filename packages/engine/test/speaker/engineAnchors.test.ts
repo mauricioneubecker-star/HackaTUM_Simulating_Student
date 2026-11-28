@@ -95,6 +95,11 @@ describe("engine-built persona anchors over ten student turns (test director, te
         for (const anchor of [...other.personality.rules.examplePhrases!, other.innerMonologue!]) {
           expect(rendered).not.toContain(anchor);
         }
+        // #140: learning objectives are post-session only, never in a Speaker prompt.
+        for (const o of CASE.medical.scenario.learningObjectives ?? []) {
+          expect(rendered).not.toContain(typeof o === "string" ? o : o.text);
+          expect(messages[0]!.content).not.toContain(typeof o === "string" ? o : o.text);
+        }
       }
       for (const anchor of examples) expect(prefix.content).toContain(anchor);
       expect(prefix.content).not.toContain(persona.innerMonologue!);

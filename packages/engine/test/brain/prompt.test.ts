@@ -390,8 +390,32 @@ describe("buildBrainMessages: prefix content", () => {
           expect(prefix).not.toContain(img.report);
           if (img.impression) expect(prefix).not.toContain(img.impression);
         }
-        for (const o of c.medical.scenario.learningObjectives ?? []) expect(prefix).not.toContain(o);
+        for (const o of c.medical.scenario.learningObjectives ?? []) expect(prefix).not.toContain(typeof o === "string" ? o : o.text);
         expect(prefix).not.toContain(c.medical.scenario.doorNote);
+      }
+    }
+  });
+});
+
+describe("#140: learning objectives never reach the brain", () => {
+  it("no objective text or id in the prefix or the tail of any persona, and both are byte-identical without them", () => {
+    for (const c of CASES) {
+      const objectives = c.medical.scenario.learningObjectives ?? [];
+      expect(objectives.length).toBeGreaterThan(0);
+      for (const p of c.personas) {
+        const { prefix, tail } = split(buildBrainMessages(brainInput(c, p.id)));
+        for (const o of objectives) {
+          const text = typeof o === "string" ? o : o.text;
+          expect(prefix).not.toContain(text);
+          expect(tail).not.toContain(text);
+          if (typeof o !== "string") {
+            expect(prefix).not.toContain(o.id);
+            expect(tail).not.toContain(o.id);
+          }
+        }
+        // B1 dropped (CM, Q1): objectives change nothing in the brain, not even the [TP] marks of key facts.
+        const without: MvpCaseFile = { ...c, medical: { ...c.medical, scenario: { ...c.medical.scenario, learningObjectives: [] } } };
+        expect(split(buildBrainMessages(brainInput(without, p.id)))).toEqual({ prefix, tail });
       }
     }
   });

@@ -292,4 +292,4 @@ Difficulty levels are presets across these axes.
 - New topics: vision, feet/skin, confusion (today folded into `associated_symptoms`).
 - Derive `disclosurePolicy` / `verbosity` defaults from `style` (fewer required behaviour fields).
 - Lint: W1 extended to `biography`; new W5 for keywords shared between facts or too generic ("work", "chest", "history").
-- Make `chiefComplaint`, `referencePathRef`, `exam`, `diagnostics` optional (a case without exam / labs).
+- Make `chiefComplaint`, `referencePathRef`, `exam`, `diagnostics` optional (a case without exam / labs). *(`referencePathRef` done: optional and deprecated since §1 0.3.5, #140 / D-CM56; removal after submission.)*

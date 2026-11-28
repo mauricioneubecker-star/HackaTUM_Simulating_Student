@@ -340,7 +340,52 @@ export interface MvpScenario {
   doorNote: string;
   /** Why the patient came, in plain words (wording of the opener is per persona). */
   chiefComplaint: string;
-  learningObjectives?: string[];
+  /**
+   * What the case trains. Since §1 0.3.5 (#140) an entry may be a structured `LearningObjective` whose evidence
+   * points at existing ids; a plain string stays valid (normalised to `{id: "obj-<n>", kind: "history", evidence: {}}`,
+   * not auto-scored). Shown only after the session (score card) and in the tutor view; never in the door note, the
+   * brain or the Speaker prompt.
+   */
+  learningObjectives?: (string | LearningObjective)[];
+}
+
+/** Since §1 0.3.5 (#140): what a learning objective trains. `reasoning` objectives are never auto-scored. */
+export const OBJECTIVE_KINDS = ["history", "communication", "reasoning"] as const;
+export type ObjectiveKind = (typeof OBJECTIVE_KINDS)[number];
+
+/** Since §1 0.3.5 (#140): score card communication criteria an objective may link (= `CommunicationItem.id`, §2). */
+export const COMM_CRITERIA = ["opening", "question_style", "emotional_cues", "lay_language", "structure"] as const;
+export type CommCriterion = (typeof COMM_CRITERIA)[number];
+
+/**
+ * Since §1 0.3.5 (#140): what shows that an objective was met. Every id must resolve in the case (validator R13).
+ * A fact with an untruth counts once corrected (= lie caught).
+ */
+export interface ObjectiveEvidence {
+  /** Fact ids (`F-…`); never a `red_herring` fact. */
+  facts?: FactId[];
+  /** ICE ids (`I-…`), present in at least one persona. */
+  ice?: IceId[];
+  /** Exact `medical.pertinentNegatives` entries. */
+  negatives?: string[];
+  /** Score card communication criteria. */
+  comm?: CommCriterion[];
+}
+
+/**
+ * Since §1 0.3.5 (#140): one structured learning objective. It groups and labels the existing checklist and score
+ * card items; it adds no points. Status is computed deterministically from the turn log (`buildScoreCard`).
+ */
+export interface LearningObjective {
+  /** Unique per case, e.g. "obj-socrates". */
+  id: string;
+  /** Student-facing text, shown only after the session and in the tutor view. */
+  text: string;
+  kind: ObjectiveKind;
+  /** May be empty only for `reasoning` objectives (validator R13). */
+  evidence: ObjectiveEvidence;
+  /** Guideline excerpt ids (case factory), provenance only. */
+  cites?: string[];
 }
 
 /** Which personas fit this medical case (checked when combining). */
@@ -359,8 +404,11 @@ export interface MvpMedicalCase {
   pertinentNegatives: string[];
   exam: MvpExamFinding[];
   diagnostics: MvpDiagnostics;
-  /** [system] Reference diagnostic path for the debrief. */
-  referencePathRef: string;
+  /**
+   * [system] Reference diagnostic path for the debrief. **Deprecated, optional since §1 0.3.5 (#140):** nothing reads
+   * it, the debrief derives the path from the facts (`debrief/referencePath.ts`); removed at the next breaking §1 bump.
+   */
+  referencePathRef?: string;
 }
 
 /**

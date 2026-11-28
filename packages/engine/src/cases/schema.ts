@@ -9,10 +9,10 @@
  */
 import { z } from "zod";
 import {
-  BODY_REGIONS, BUNDESLAENDER, DIAGNOSTIC_METHODS, EDUCATION_LEVELS, EMPLOYMENT_STATUSES, HOUSEHOLD_TYPES, HOUSING_TENURES, IMAGING_MODALITIES,
-  IMAGING_REGIONS, INDICATION_LEVELS, INDUSTRIES, JOB_POSITIONS, MARITAL_STATUSES, MIGRATION_BACKGROUNDS,
+  BODY_REGIONS, BUNDESLAENDER, COMM_CRITERIA, DIAGNOSTIC_METHODS, EDUCATION_LEVELS, EMPLOYMENT_STATUSES, HOUSEHOLD_TYPES, HOUSING_TENURES, IMAGING_MODALITIES,
+  IMAGING_REGIONS, INDICATION_LEVELS, INDUSTRIES, JOB_POSITIONS, MARITAL_STATUSES, MIGRATION_BACKGROUNDS, OBJECTIVE_KINDS,
 } from "@vip/shared";
-import type { FactCategory, FactCategoryRoot, MvpCaseFile, QuestionTopic, Trigger } from "@vip/shared";
+import type { CommCriterion, CommunicationItem, FactCategory, FactCategoryRoot, MvpCaseFile, QuestionTopic, Trigger } from "@vip/shared";
 
 /** Runtime copy of `QuestionTopic` (case.ts has only the type); a compile-time check below keeps both in sync. */
 export const QUESTION_TOPICS = [
@@ -127,13 +127,31 @@ const ExamSchema = z.looseObject({
   reaction: z.string(),
 });
 
+/**
+ * Structured learning objective (CONTRACTS §1 0.3.5, #140). Shape only; ids resolving, uniqueness, no red herring
+ * and "evidence required" for history / communication objectives are rule R13 in `validate.ts`.
+ */
+const LearningObjectiveSchema = z.looseObject({
+  id: z.string().regex(/^obj-[\w-]{1,40}$/u, 'objective id must match "obj-<word>"'),
+  text: z.string().regex(/\S/, "text must not be blank"),
+  kind: z.enum(OBJECTIVE_KINDS),
+  evidence: z.looseObject({
+    facts: z.array(itemId("F-")).optional(),
+    ice: z.array(itemId("I-")).optional(),
+    negatives: z.array(z.string()).optional(),
+    comm: z.array(z.enum(COMM_CRITERIA)).optional(),
+  }),
+  cites: z.array(z.string()).optional(),
+});
+
 const MedicalSchema = z.looseObject({
   scenario: z.looseObject({
     setting: z.enum(["GP", "ED", "hospital"]),
     task: z.enum(["history_taking", "breaking_bad_news"]),
     doorNote: z.string(),
     chiefComplaint: z.string(),
-    learningObjectives: TextList.optional(),
+    // #140: a plain string (legacy, not auto-scored) or a structured objective.
+    learningObjectives: z.array(z.union([z.string(), LearningObjectiveSchema])).optional(),
   }),
   constraints: z.looseObject({
     sex: z.array(z.enum(["male", "female", "intersex"])).optional(),
@@ -162,7 +180,8 @@ const MedicalSchema = z.looseObject({
       .array(z.looseObject({ method: z.enum(DIAGNOSTIC_METHODS), region: z.enum(IMAGING_REGIONS).optional(), level: z.enum(INDICATION_LEVELS) }))
       .optional(),
   }),
-  referencePathRef: z.string(),
+  // Deprecated, optional since §1 0.3.5 (#140); nothing reads it.
+  referencePathRef: z.string().optional(),
 });
 
 const OverrideSchema = z.looseObject({
@@ -244,6 +263,8 @@ export type _TopicsInSync = Assert<Same<(typeof QUESTION_TOPICS)[number], Questi
 export type _PlainTriggersInSync = Assert<Same<(typeof PLAIN_TRIGGERS)[number], Exclude<Trigger, `${string}:${string}` | `rapport>=${number}`>>>;
 /** Category roots in `FACT_CATEGORY_ROOTS` equal `FactCategoryRoot`. */
 export type _CategoryRootsInSync = Assert<Same<(typeof FACT_CATEGORY_ROOTS)[number], FactCategoryRoot>>;
+/** Objective comm links name exactly the score card's communication items (#140). */
+export type _CommCriteriaInSync = Assert<Same<CommCriterion, CommunicationItem["id"]>>;
 /** Drops the open index signatures that `looseObject` adds, so the declared keys can be compared exactly. */
 type Strip<T> = T extends readonly unknown[]
   ? { [I in keyof T]: Strip<T[I]> }

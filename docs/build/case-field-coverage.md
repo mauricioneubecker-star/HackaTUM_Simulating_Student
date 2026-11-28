@@ -11,7 +11,7 @@ realtime prompt, SpeakerContext), persona-factory (derived PersonaProfile), voic
 debrief, monitor (leak checks), validation (validate.ts only). Reaches patient: yes = shapes what the patient
 says or does; indirect = only via a brain/director decision or a leak check; no = UI, validation or debrief only.
 
-Totals: 113 schema leaf fields, 7 GAP (read by nothing), 35 more that never reach the patient.
+Totals: 121 schema leaf fields, 6 GAP (read by nothing), 44 more that never reach the patient.
 
 | Field | Consumed by | Reaches patient | Note / gap |
 | --- | --- | --- | --- |
@@ -62,10 +62,18 @@ Totals: 113 schema leaf fields, 7 GAP (read by nothing), 35 more that never reac
 | `medical.facts[].untruth.statements[]` | rules-director: `engine/src/director/policy.ts:wordingFor`<br>brain-prompt: `engine/src/brain/prompt.ts:untruthText` | yes |  |
 | `medical.facts[].vague` | speaker-prompt: `engine/src/engine/session.ts:wordingOf`<br>rules-director: `engine/src/director/policy.ts:wordingFor` | yes |  |
 | `medical.pertinentNegatives[]` | speaker-prompt: `engine/src/engine/context.ts:buildSpeakerContext`<br>brain-prompt: `engine/src/brain/prompt.ts:caseLines`<br>debrief: `engine/src/debrief/referencePath.ts:deriveReferencePath` | yes |  |
-| `medical.referencePathRef` | **GAP** (none) | no | Ignored on purpose in v1 (debrief/referencePath.ts derives the path from facts). Fix: drop the field or implement the lookup. Owner: packages/engine/src/debrief/referencePath.ts. (#91) |
+| `medical.referencePathRef` | **GAP** (none) | no | Deprecated, optional since §1 0.3.5 (#140): the debrief derives the path from facts (debrief/referencePath.ts); removed at the next breaking §1 bump. Owner: packages/engine/src/debrief/referencePath.ts. (#91) |
 | `medical.scenario.chiefComplaint` | brain-prompt: `engine/src/brain/prompt.ts:caseLines`<br>ui: `engine/src/encounter/caseDebug.ts:buildCaseDebug` | indirect | Not in the speaker prompt; the patient's wording comes from the persona opener. |
 | `medical.scenario.doorNote` | ui: `engine/src/cases/summary.ts:toCaseSummary` | no | Task card for the student. |
-| `medical.scenario.learningObjectives[]` | **GAP** (none) | no | No code reads it (not UI, debrief or prompts). Matters: debrief could grade against the objectives. Fix: show in debrief/door note or drop from the schema. Owner: packages/engine/src/debrief. (#91) |
+| `medical.scenario.learningObjectives[]` | validation: `engine/src/cases/validate.ts:semanticIssues` | no | Plain-string objective (legacy, #140): normalised to obj-<n>, not auto-scored. Never in the door note, brain or Speaker prompt. |
+| `medical.scenario.learningObjectives[].cites[]` | validation: `engine/src/cases/schema.ts:caseSchema` | no | Only shape-checked by cases/schema.ts: guideline excerpt ids (case factory provenance, #140). |
+| `medical.scenario.learningObjectives[].evidence.comm[]` | validation: `engine/src/cases/schema.ts:caseSchema` | no | Only shape-checked by cases/schema.ts (#140). |
+| `medical.scenario.learningObjectives[].evidence.facts[]` | validation: `engine/src/cases/validate.ts:semanticIssues` | no | R13: resolves to a fact, never a red herring; W7: every key fact cited (#140). |
+| `medical.scenario.learningObjectives[].evidence.ice[]` | validation: `engine/src/cases/validate.ts:semanticIssues` | no | R13: resolves to an ICE item of some persona (#140). |
+| `medical.scenario.learningObjectives[].evidence.negatives[]` | validation: `engine/src/cases/validate.ts:semanticIssues` | no | R13: an exact pertinentNegatives entry (#140). |
+| `medical.scenario.learningObjectives[].id` | validation: `engine/src/cases/validate.ts:semanticIssues` | no | R13: unique per case (#140). |
+| `medical.scenario.learningObjectives[].kind` | validation: `engine/src/cases/validate.ts:semanticIssues` | no | R13: history / communication need evidence; reasoning is never auto-scored (#140). |
+| `medical.scenario.learningObjectives[].text` | validation: `engine/src/cases/validate.ts:semanticIssues` | no | Shape only so far (#140); post-session and tutor view, never in a prompt. |
 | `medical.scenario.setting` | ui: `engine/src/cases/summary.ts:toCaseSummary` | no | Door note / picker only; the patient is not told the setting. |
 | `medical.scenario.task` | ui: `engine/src/cases/summary.ts:toCaseSummary` | no | Door note only; no code branches on breaking_bad_news vs history_taking. |
 | `personas[].endTriggers[].exitLine` | rules-director: `engine/src/director/policy.ts:RuleDisclosurePolicy` | yes |  |
@@ -136,8 +144,7 @@ Totals: 113 schema leaf fields, 7 GAP (read by nothing), 35 more that never reac
 - `medical.exam[].manoeuvre`: Never read (see exam[].region).
 - `medical.exam[].reaction`: Never read (see exam[].region); the patient reaction to an exam is never voiced.
 - `medical.exam[].region`: Never read. There is no physical-exam interaction, so the patient never reacts to being examined. Fix: exam-lookup in the engine (student action -> finding + reaction) or drop exam from the case schema. Owner: packages/engine/src/director + engine.
-- `medical.referencePathRef`: Ignored on purpose in v1 (debrief/referencePath.ts derives the path from facts). Fix: drop the field or implement the lookup. Owner: packages/engine/src/debrief/referencePath.ts.
-- `medical.scenario.learningObjectives[]`: No code reads it (not UI, debrief or prompts). Matters: debrief could grade against the objectives. Fix: show in debrief/door note or drop from the schema. Owner: packages/engine/src/debrief.
+- `medical.referencePathRef`: Deprecated, optional since §1 0.3.5 (#140): the debrief derives the path from facts (debrief/referencePath.ts); removed at the next breaking §1 bump. Owner: packages/engine/src/debrief/referencePath.ts.
 
 ## Declared in `shared/src/case.ts` but not in the runtime schema
 
