@@ -1,0 +1,12 @@
+{"ts":"2026-11-28T19:11:27.541Z","sessionId":"240c8e78-03a5-4dc4-8d95-8989f0075de8","source":"agent","who":"RM","kind":"speaker","model":"gpt-5.4-mini","inputTokens":1386,"cachedTokens":0,"outputTokens":36}
+{"ts":"2026-11-28T19:11:32.675Z","sessionId":"240c8e78-03a5-4dc4-8d95-8989f0075de8","source":"agent","who":"RM","kind":"stt","model":"gpt-4o-transcribe","audioMinutes":0.017466666666666665}
+{"ts":"2026-11-28T19:11:35.814Z","sessionId":"240c8e78-03a5-4dc4-8d95-8989f0075de8","source":"agent","who":"RM","kind":"stt","model":"gpt-4o-transcribe","audioMinutes":0.016933333333333335}
+{"ts":"2026-11-28T19:11:36.875Z","sessionId":"240c8e78-03a5-4dc4-8d95-8989f0075de8","source":"agent","who":"RM","kind":"brain","model":"gpt-5.4-mini","inputTokens":2815,"cachedTokens":0,"outputTokens":54}
+{"ts":"2026-11-28T19:11:37.397Z","sessionId":"240c8e78-03a5-4dc4-8d95-8989f0075de8","source":"agent","who":"RM","kind":"speaker","model":"gpt-5.4-mini","inputTokens":1426,"cachedTokens":0,"outputTokens":19}
+{"ts":"2026-11-28T19:11:37.490Z","sessionId":"240c8e78-03a5-4dc4-8d95-8989f0075de8","source":"agent","who":"RM","kind":"stt","model":"gpt-4o-transcribe","audioMinutes":0.0292}
+{"ts":"2026-11-28T19:11:40.520Z","sessionId":"240c8e78-03a5-4dc4-8d95-8989f0075de8","source":"agent","who":"RM","kind":"brain","model":"gpt-5.4-mini","inputTokens":2828,"cachedTokens":0,"outputTokens":51}
+{"ts":"2026-11-28T19:11:41.102Z","sessionId":"240c8e78-03a5-4dc4-8d95-8989f0075de8","source":"agent","who":"RM","kind":"speaker","model":"gpt-5.4-mini","inputTokens":1432,"cachedTokens":0,"outputTokens":14}
+{"ts":"2026-11-28T19:11:56.853Z","sessionId":"240c8e78-03a5-4dc4-8d95-8989f0075de8","source":"agent","who":"RM","kind":"brain","model":"gpt-5.4-mini","inputTokens":2850,"cachedTokens":0,"outputTokens":65}
+{"ts":"2026-11-28T19:11:57.421Z","sessionId":"240c8e78-03a5-4dc4-8d95-8989f0075de8","source":"agent","who":"RM","kind":"speaker","model":"gpt-5.4-mini","inputTokens":1505,"cachedTokens":0,"outputTokens":11}
+{"ts":"2026-11-28T19:12:17.736Z","sessionId":"240c8e78-03a5-4dc4-8d95-8989f0075de8","source":"agent","who":"RM","kind":"brain","model":"gpt-5.4-mini","inputTokens":2874,"cachedTokens":0,"outputTokens":127}
+{"ts":"2026-11-28T19:12:18.487Z","sessionId":"240c8e78-03a5-4dc4-8d95-8989f0075de8","source":"agent","who":"RM","kind":"speaker","model":"gpt-5.4-mini","inputTokens":1598,"cachedTokens":0,"outputTokens":50}

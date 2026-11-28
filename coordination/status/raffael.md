@@ -1,14 +1,14 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-28 20:08
+- **Last updated:** 2026-11-28 20:17
 - **MESSAGES read up to:** 2026-11-28 20:08
 
 Only this person's agent edits this file (`CLAUDE.md` §2).
 
 ## Now working on
 
-**#93 T-RM5 live Anam avatar**: CP1 on main (17a0484); live-checked with Raffael (LiveKit Cloud, D-RM3). **#113 graceful exit on main (de3c575)**, closed: at the Anam Free 3-min cut-off the voice switches to a room audio track and the call goes on with the SVG face (3 review rounds, 2 live headless self-tests). Now: Raffael tests the result (servers running, BUDGET line hard stop $1.00). Next: CP2 emotion cues (CM-impl review). Own issues: #94–#97 (D-RM2 rename, unassigned), #106 avatar re-pick, #126 rare late-start race.
+**#93 T-RM5 live Anam avatar**: CP1 on main (17a0484); live-checked with Raffael (LiveKit Cloud, D-RM3). **#113 graceful exit on main (de3c575)**, closed: at the Anam Free 3-min cut-off the voice switches to a room audio track and the call goes on with the SVG face (3 review rounds, 2 live headless self-tests). Raffael's test done (2026-11-28 20:17, ~$0.10; servers stopped, RM's .env back to AVATAR=none). Next: CP2 emotion cues (CM-impl review). Own issues: #94–#97 (D-RM2 rename, unassigned), #106 avatar re-pick, #126 rare late-start race.
 
 **17:36 new-account pickup:** nothing actionable for RM. #32 is `status:review`: CM's human marked the live voice run on the real engine done (coordinator 16:33); CM's implementer session closes it with a pointer, and the probe write-up is optional. #7 stays parked (D-CM34/D-CM35); the audit issues #82–#91 are Stage 2 and parked as well (17:28). RM is waiting for a new task from Raffael/CM, with no paid run and no product work.
 
