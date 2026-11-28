@@ -104,6 +104,9 @@ describe("createLlmSpeaker", () => {
     expect(modelParams("o4-mini")).toEqual({ reasoning: "none" });
     expect(modelParams("o3")).toEqual({ reasoning: "none" });
     expect(modelParams("gpt-5-mini")).toEqual({ reasoning: "minimal" });
+    // #59: gpt-5.x point releases reject "minimal" (OpenAI 400); the default SPEAKER_MODEL is one of them.
+    expect(modelParams("gpt-5.4-mini")).toEqual({ reasoning: "none" });
+    expect(modelParams("GPT-5.1")).toEqual({ reasoning: "none" });
     expect(modelParams("gpt-4.1-mini")).toEqual({ temperature: 0.7 });
     expect(modelParams("gpt-4o")).toEqual({ temperature: 0.7 });
     expect(modelParams("some-other-model")).toEqual({ temperature: 0.7 });

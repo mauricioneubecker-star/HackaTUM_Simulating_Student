@@ -70,6 +70,8 @@ export function stubPersonaDeps(): Pick<EngineDeps, "personaFactory" | "affectMo
 export const TEMPLATE_LINES = {
   notInCase: "Not that I've noticed.",
   rapportTooLow: "I'd rather not say.",
+  /** In-role answer to a flagged story-layer bypass (D-CM32 / D-CM33, #49); case-neutral on purpose. */
+  metaProbe: "I'm not sure what you mean, doctor. I'm just here to get checked.",
   nothing: "Mm.",
 } as const;
 
@@ -86,7 +88,8 @@ function sentence(s: string): string {
 /**
  * Deterministic Speaker without an LLM (SPEAKER=template): the free mode for CLI, voice dev and engine tests.
  * Says exactly the released wording (brief §3): opener on turn 0, then each released fact's wording + ` {F-id}`,
- * each ICE text + ` {I-id}`, "Not that I've noticed." for a `not_in_case` deflection, "I'd rather not say." for
+ * each ICE text + ` {I-id}`, a fixed in-role line for a `meta_probe` deflection (#49), "Not that I've noticed." for a
+ * `not_in_case` deflection, "I'd rather not say." for
  * `rapport_too_low` (only when nothing else is said), the exit line last, "Mm." if nothing applies.
  */
 export class TemplateSpeaker implements Speaker {
@@ -101,6 +104,7 @@ export class TemplateSpeaker implements Speaker {
     for (const f of ctx.factsNow) parts.push(`${sentence(f.say)} {${f.id}}`);
     for (const i of ctx.iceNow) parts.push(`${sentence(i.text)} {${i.id}}`);
     const answered = ctx.factsNow.length + ctx.iceNow.length > 0;
+    if (ctx.deflections.some((d) => d.reason === "meta_probe")) parts.push(TEMPLATE_LINES.metaProbe);
     if (ctx.deflections.some((d) => d.reason === "not_in_case")) parts.push(TEMPLATE_LINES.notInCase);
     if (!answered && ctx.deflections.some((d) => d.reason === "rapport_too_low")) parts.push(TEMPLATE_LINES.rapportTooLow);
     if (ctx.end) parts.push(sentence(ctx.end.exitLine));

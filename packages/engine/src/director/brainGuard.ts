@@ -48,7 +48,7 @@ import type {
   TurnPlan,
   Unit,
 } from "@vip/shared";
-import { buildActorMonitorView, checkActorText } from "../speaker/actorMonitor.js";
+import { ACTOR_EVENT, buildActorMonitorView, checkActorText } from "../speaker/actorMonitor.js";
 import type { ActorMonitorView } from "../speaker/actorMonitor.js";
 import {
   isQuestionTopic,
@@ -569,7 +569,10 @@ export class BrainGuard {
     const settled = (id: string): boolean => stages[id] === "full" || stages[id] === "corrected";
     if (this.factLeaks.some((src) => !settled(src.id) && shares(src))) return true;
     if (this.iceLeaks.some((src) => !iceOut(src.id) && shares(src))) return true;
-    if (checkActorText(note, this.monitor, { released: stages }).some((e) => !e.startsWith("out_of_role"))) return true;
+    // D-CM38 topic mentions are observation only; preserve every existing violation check.
+    if (checkActorText(note, this.monitor, { released: stages }).some((e) =>
+      !e.startsWith(ACTOR_EVENT.OUT_OF_ROLE) && !e.startsWith(ACTOR_EVENT.SOCIAL_HISTORY_TOPIC),
+    )) return true;
     const words = contentWords(note);
     return [...this.iceStems].some(([id, ice]) => !iceOut(id) && overlap(words, ice) >= 2);
   }

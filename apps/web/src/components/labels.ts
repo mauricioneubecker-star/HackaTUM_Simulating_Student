@@ -1,11 +1,25 @@
 /** Display texts shared by several components. */
-import type { Setting, Sex } from "@vip/shared";
+import type { Setting, Sex, VoicePipeline } from "@vip/shared";
 
 const SETTING_LABELS: Record<Setting, string> = {
   GP: "GP practice",
   ED: "Emergency department",
   hospital: "Hospital ward",
 };
+
+const PIPELINE_LABELS: Record<VoicePipeline, string> = {
+  cascade: "Cascade",
+  realtime: "Realtime",
+};
+
+/**
+ * Name of a voice pipeline as the tutor view shows it.
+ * @param pipeline The pipeline asked for; null or undefined = the server's default.
+ * @returns The label, e.g. "Realtime" or "Server default".
+ */
+export function pipelineLabel(pipeline: VoicePipeline | null | undefined): string {
+  return pipeline ? PIPELINE_LABELS[pipeline] : "Server default";
+}
 
 /**
  * Human-readable name of a care setting.

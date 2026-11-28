@@ -1,7 +1,9 @@
 /**
  * Session state machine (brief §5), one pure reducer:
- * idle → loadingCases → picking → connecting → active{listening|thinking|streaming} → ending → ended,
- * with error (Retry / Back) from loading and from the encounter.
+ * idle → loadingCases → picking → connecting → active{listening|thinking|streaming|speaking} → ending → ended,
+ * with error (Retry / Back, in voice also "Continue in text mode") from loading and from the encounter.
+ * Text and voice share it: voice sessions are `active` once the room is connected and the patient
+ * agent joined; the agent state drives `activity` and live subtitles are upserted into the transcript.
  * Student mode never holds tutor data: `turn_debug` events are dropped unless the session runs with
  * debug, and `session_ended.snapshot` / the end response are never stored. `patient_body` is student-safe
  * (felt wordings only, CONTRACTS §2 0.3.5) and kept in both modes.
@@ -16,7 +18,9 @@ import type {
   Setting,
   TextTurnEvent,
   VipStateEvent,
+  VoicePipeline,
 } from "@vip/shared";
+import type { AgentActivity, TranscriptSegment, VoiceTransportEvent } from "../voice/transport.js";
 import { defaultMode } from "./mode.js";
 
 export type Phase = "idle" | "loadingCases" | "picking" | "connecting" | "active" | "ending" | "ended" | "error";
@@ -27,12 +31,26 @@ export type Phase = "idle" | "loadingCases" | "picking" | "connecting" | "active
  */
 export type Activity = "listening" | "thinking" | "streaming" | "speaking" | "joining";
 
+/** Microphone of a voice session: on, off (muted), pending (being switched) or blocked (refused). */
+export type MicState = "on" | "off" | "pending" | "blocked";
+
+/** Connection details of a running voice session (null in text mode). */
+export interface VoiceState {
+  connection: "connecting" | "connected" | "reconnecting";
+  /** The patient agent is in the room. */
+  agentJoined: boolean;
+  mic: MicState;
+}
+
 export type TurnDebugEvent = Extract<VipStateEvent, { type: "turn_debug" }>;
 export type EndReason = Extract<VipStateEvent, { type: "session_ended" }>["reason"];
 
 /** One line of the conversation as shown in the transcript. */
 export interface TranscriptLine {
-  /** `s-<index>` / `p-<index>`: derived from the transcript length, so a reducer run twice gives the same id. */
+  /**
+   * `s-<index>` / `p-<index>`: derived from the transcript length, so a reducer run twice gives the
+   * same id. Voice subtitles use `seg:<segment id>` and are updated in place.
+   */
   id: string;
   role: "student" | "patient";
   text: string;
@@ -53,6 +71,10 @@ export interface SessionInfo {
   setting?: Setting;
   /** Tutor view for this session, fixed at Start (toggle on and allowed by the server). */
   debug: boolean;
+  /** Text or voice, fixed at Start. */
+  mode: SessionMode;
+  /** Voice pipeline asked for (tutor view only); unset = the server's default. */
+  pipeline?: VoicePipeline;
 }
 
 export interface State {
@@ -66,7 +88,11 @@ export interface State {
   debugPref: boolean;
   /** Interview mode chosen in the picker; preset by defaultMode when the cases arrive. */
   mode: SessionMode;
+  /** Voice pipeline chosen in the tutor view's picker; null = the server's default. */
+  pipelinePref: VoicePipeline | null;
   session: SessionInfo | null;
+  /** Connection, agent and microphone of a voice session; null in text mode. */
+  voice: VoiceState | null;
   transcript: TranscriptLine[];
   /** Latest `patient_emotion`: the only input of PatientView. */
   emotion: { label: EmotionLabel; intensity: number } | null;
@@ -77,7 +103,7 @@ export interface State {
   endReason: EndReason | null;
   /** Short hint that does not stop the encounter (e.g. "Please wait for the patient."). */
   notice: string | null;
-  /** `offerTextMode` is false in text mode; voice mode sets it (S1.7). */
+  /** `offerTextMode` is true for errors of a voice session: the error view offers "Continue in text mode". */
   error: { message: string; offerTextMode: boolean } | null;
 }
 
@@ -87,11 +113,20 @@ export type Action =
   | { type: "cases_failed"; message: string }
   | { type: "debug_toggled"; debug: boolean }
   | { type: "mode_selected"; mode: SessionMode }
-  | { type: "start_requested"; caseId: string; personaId: PersonaId }
+  | { type: "pipeline_selected"; pipeline: VoicePipeline | null }
+  /**
+   * Start an interview. `mode` defaults to the picker's mode; `mode: "text"` also replaces a live
+   * voice session (the text-mode way out).
+   */
+  | { type: "start_requested"; caseId: string; personaId: PersonaId; mode?: SessionMode }
   | { type: "session_created"; sessionId: string }
   | { type: "student_sent"; text: string; at?: number }
   | { type: "turn_event"; event: TextTurnEvent; at?: number }
   | { type: "turn_closed" }
+  /** A voice transport event (its `state` events arrive as `turn_event` like in text mode). */
+  | { type: "voice_event"; event: Exclude<VoiceTransportEvent, { type: "state" }>; at?: number }
+  /** The microphone is being switched. */
+  | { type: "mic_requested" }
   | { type: "failed"; message: string; code?: string }
   | { type: "end_requested" }
   | { type: "end_done" }
@@ -117,6 +152,7 @@ const NO_ENCOUNTER = {
   activity: "listening",
   turnOpen: false,
   session: null,
+  voice: null,
   transcript: [],
   emotion: null,
   debugEvents: [],
@@ -139,6 +175,7 @@ export function createInitialState(debugPref: boolean): State {
     health: null,
     debugPref,
     mode: "text",
+    pipelinePref: null,
     transcript: [],
     debugEvents: [],
     bodyPoints: [],
@@ -164,23 +201,84 @@ export function effectiveDebug(state: State): boolean {
 }
 
 /**
- * Whether the student may send a message now (text mode).
+ * Whether the student may send a message now. Text mode waits for the open turn; typed input in
+ * voice mode never waits for the patient (it interrupts).
  * @param state Current state.
- * @returns True when the encounter is active and no turn is in flight.
+ * @returns True when the encounter is active and, in text mode, no turn is in flight.
  */
 export function canSend(state: State): boolean {
-  return state.phase === "active" && !state.turnOpen;
+  return state.phase === "active" && (state.session?.mode === "voice" || !state.turnOpen);
 }
 
 /**
- * Mark a still-streaming last patient line as final (its partial text stays).
+ * Map the agent's `lk.agent.state` to the session activity.
+ * @param s Agent state.
+ * @returns listening for listening and idle, joining for initializing, else the same state.
+ */
+export function toActivity(s: AgentActivity): Activity {
+  switch (s) {
+    case "initializing":
+      return "joining";
+    case "thinking":
+      return "thinking";
+    case "speaking":
+      return "speaking";
+    default:
+      return "listening";
+  }
+}
+
+/**
+ * Whether the patient is talking right now (voice audio plays or a text reply streams).
+ * @param state Current state.
+ * @returns True for the activities speaking and streaming.
+ */
+export function isPatientSpeaking(state: State): boolean {
+  return state.activity === "speaking" || state.activity === "streaming";
+}
+
+/**
+ * Mark every still-open line as final (their partial text stays): the streaming patient line of a
+ * text turn, or the open subtitles of a voice session.
  * @param transcript The transcript.
- * @returns The same array if nothing was open, else a copy with the line finalised.
+ * @returns The same array if nothing was open, else a copy with the lines finalised.
  */
 function finaliseOpenLine(transcript: TranscriptLine[]): TranscriptLine[] {
-  const last = transcript.at(-1);
-  if (!last || last.role !== "patient" || last.final) return transcript;
-  return [...transcript.slice(0, -1), { ...last, final: true }];
+  if (transcript.every((l) => l.final)) return transcript;
+  return transcript.map((l) => (l.final ? l : { ...l, final: true }));
+}
+
+/**
+ * Mark every still-open student line (a voice interim that never got its final) as final.
+ * @param transcript The transcript.
+ * @returns The same array if nothing was open, else a copy.
+ */
+function finaliseStudentInterims(transcript: TranscriptLine[]): TranscriptLine[] {
+  if (!transcript.some((l) => l.role === "student" && !l.final)) return transcript;
+  return transcript.map((l) => (l.role === "student" && !l.final ? { ...l, final: true } : l));
+}
+
+/**
+ * Insert or update the line of one live subtitle segment (id `seg:<segment id>`). A new patient
+ * segment first finalises open student interims; a final line stays final.
+ * @param transcript The transcript.
+ * @param segment The segment with its full text so far.
+ * @param at Arrival time (epoch ms), used for a new line.
+ * @returns The new transcript (the same array when nothing changed).
+ */
+function upsertSegment(transcript: TranscriptLine[], segment: TranscriptSegment, at: number | undefined): TranscriptLine[] {
+  const id = `seg:${segment.id}`;
+  const index = transcript.findIndex((l) => l.id === id);
+  if (index >= 0) {
+    const old = transcript[index]!;
+    const final = old.final || segment.final;
+    if (old.text === segment.text && old.final === final) return transcript;
+    return transcript.map((l, i) => (i === index ? { ...l, text: segment.text, final } : l));
+  }
+  const base = segment.role === "patient" ? finaliseStudentInterims(transcript) : transcript;
+  const line: TranscriptLine = { id, role: segment.role, text: segment.text, final: segment.final };
+  if (at !== undefined) line.at = at;
+  return [...base, line];
 }
 
 /**
@@ -238,13 +336,71 @@ function applyStateEvent(state: State, event: VipStateEvent): State {
           phase: "error",
           turnOpen: false,
           transcript: finaliseOpenLine(state.transcript),
-          error: { message: event.message, offerTextMode: false },
+          error: { message: event.message, offerTextMode: state.session?.mode === "voice" },
         };
       }
-      return { ...state, activity: "listening", notice: NOTICE_TURN_ERROR, transcript: finaliseOpenLine(state.transcript) };
+      return {
+        ...state,
+        // In voice the agent state drives the activity.
+        activity: state.session?.mode === "voice" ? state.activity : "listening",
+        notice: NOTICE_TURN_ERROR,
+        transcript: finaliseOpenLine(state.transcript),
+      };
     default:
       return state;
   }
+}
+
+/**
+ * Apply one voice transport event.
+ * @param state Current state (phase connecting or active, voice session).
+ * @param event The event.
+ * @param at Arrival time (epoch ms), if known.
+ * @returns The next state.
+ */
+function applyVoiceEvent(
+  state: State,
+  event: Exclude<VoiceTransportEvent, { type: "state" }>,
+  at: number | undefined,
+): State {
+  const voice = state.voice;
+  if (!voice) return state;
+  switch (event.type) {
+    case "connection": {
+      if (event.state === "disconnected") return state; // the controller decides: end screen or error
+      return joinedCheck({ ...state, voice: { ...voice, connection: event.state } });
+    }
+    case "agent":
+      return joinedCheck({ ...state, voice: { ...voice, agentJoined: event.joined } });
+    case "agent_state": {
+      const activity = toActivity(event.state);
+      const transcript =
+        activity === "thinking" || activity === "speaking" ? finaliseStudentInterims(state.transcript) : state.transcript;
+      return { ...state, activity, transcript };
+    }
+    case "transcription": {
+      const transcript = upsertSegment(state.transcript, event.segment, at);
+      return transcript === state.transcript ? state : { ...state, transcript };
+    }
+    case "mic": {
+      const mic: MicState = event.error !== undefined && !event.enabled ? "blocked" : event.enabled ? "on" : "off";
+      return { ...state, voice: { ...voice, mic } };
+    }
+    default:
+      return state;
+  }
+}
+
+/**
+ * Move a connecting voice session to active once the room is connected and the agent joined; the
+ * patient then listens until its agent state says otherwise.
+ * @param state State after a connection or agent change.
+ * @returns The state, active if both conditions hold.
+ */
+function joinedCheck(state: State): State {
+  const voice = state.voice;
+  if (state.phase !== "connecting" || !voice || voice.connection !== "connected" || !voice.agentJoined) return state;
+  return { ...state, phase: "active", activity: state.activity === "joining" ? "listening" : state.activity };
 }
 
 /**
@@ -317,32 +473,51 @@ export function sessionReducer(state: State, action: Action): State {
       return { ...state, debugPref: action.debug };
     case "mode_selected":
       return { ...state, mode: action.mode };
+    case "pipeline_selected":
+      return { ...state, pipelinePref: action.pipeline };
     case "start_requested": {
-      if (state.phase !== "picking" && state.phase !== "error") return state;
+      const mode = action.mode ?? state.mode;
+      const toText = mode === "text" && isLive(state.phase) && state.session?.mode === "voice";
+      if (state.phase !== "picking" && state.phase !== "error" && !toText) return state;
       const summary = state.cases.find((c) => c.caseId === action.caseId);
       const persona = summary?.personas.find((p) => p.personaId === action.personaId);
       if (!summary || !persona) return state;
+      const debug = effectiveDebug(state);
+      const session: SessionInfo = {
+        sessionId: null,
+        caseId: summary.caseId,
+        personaId: persona.personaId,
+        personaName: persona.name,
+        doorNote: summary.doorNote,
+        setting: summary.setting,
+        debug,
+        mode,
+      };
+      if (mode === "voice" && debug && state.pipelinePref) session.pipeline = state.pipelinePref;
       return {
         ...state,
         ...NO_ENCOUNTER,
         phase: "connecting",
-        activity: "thinking",
-        session: {
-          sessionId: null,
-          caseId: summary.caseId,
-          personaId: persona.personaId,
-          personaName: persona.name,
-          doorNote: summary.doorNote,
-          setting: summary.setting,
-          debug: effectiveDebug(state),
-        },
+        mode,
+        activity: mode === "voice" ? "joining" : "thinking",
+        voice: mode === "voice" ? { connection: "connecting", agentJoined: false, mic: "pending" } : null,
+        session,
       };
     }
     case "session_created":
       if (state.phase !== "connecting" || !state.session || state.session.sessionId !== null) return state;
-      return { ...state, turnOpen: true, session: { ...state.session, sessionId: action.sessionId } };
+      return {
+        ...state,
+        // Text mode opens the first turn with the request; in voice the agent speaks on its own.
+        turnOpen: state.session.mode === "text",
+        session: { ...state.session, sessionId: action.sessionId },
+      };
     case "student_sent":
       if (!canSend(state)) return state;
+      if (state.session?.mode === "voice") {
+        // Typed input in a call: the agent does not echo it; agent state and turns stay agent-driven.
+        return { ...state, notice: null, transcript: appendLine(state.transcript, "student", action.text, true, action.at) };
+      }
       return {
         ...state,
         activity: "thinking",
@@ -352,7 +527,18 @@ export function sessionReducer(state: State, action: Action): State {
       };
     case "turn_event":
       if (!isLive(state.phase)) return state;
-      return applyTurnEvent({ ...state, phase: "active" }, action.event, action.at);
+      // A voice session becomes active only through connection + agent join.
+      return applyTurnEvent(
+        state.session?.mode === "voice" ? state : { ...state, phase: "active" },
+        action.event,
+        action.at,
+      );
+    case "voice_event":
+      if (!isLive(state.phase)) return state;
+      return applyVoiceEvent(state, action.event, action.at);
+    case "mic_requested":
+      if (!isLive(state.phase) || !state.voice) return state;
+      return { ...state, voice: { ...state.voice, mic: "pending" } };
     case "turn_closed":
       if (!isLive(state.phase)) return state;
       return {
@@ -384,7 +570,7 @@ export function sessionReducer(state: State, action: Action): State {
         phase: "error",
         turnOpen: false,
         transcript,
-        error: { message: action.message, offerTextMode: false },
+        error: { message: action.message, offerTextMode: state.session?.mode === "voice" },
       };
     }
     case "end_requested":

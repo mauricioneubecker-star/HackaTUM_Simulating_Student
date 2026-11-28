@@ -17,6 +17,13 @@ fall back to 500 ms instead of preventing session startup. These bounds are a co
 measured optimum. Longer persona delays remain longer. The 34 timing tests pass, including all seven style presets
 and six case personas, valid/invalid overrides, preserved interruption settings and a coherent maximum.
 
+**Noise-robust interruptions (#58, MN, 2026-11-28):** after the live P1 session (room noise words cut the patient off),
+the mapper also sets `interruption.minWords` (default 2, `INTERRUPTION_MIN_WORDS` integer 0–5, invalid → warn + 2)
+and states the false-interruption resume explicitly (`falseInterruptionTimeout` 2000 ms, `resumeFalseInterruption`
+true; LiveKit 1.11 defaults). In 1.11 `minWords` applies only with STT on: audio-activity interruption waits for that
+many interim-transcript words, and a shorter user turn while the patient speaks is skipped. Live confirmation is
+pending (next #32 probe set).
+
 ## SDK verification
 
 Checked against the installed `@livekit/agents` and `@livekit/agents-plugin-openai` **1.11.0**:

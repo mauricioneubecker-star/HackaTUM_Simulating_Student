@@ -69,6 +69,21 @@ describe("buildSpeakerMessages", () => {
     expect(buildSpeakerMessages(worrierOpening)[0]).toEqual(buildSpeakerMessages(worrierEnding)[0]);
   });
 
+  it("keeps D-CM38 social history case-only in both actor renderers", () => {
+    for (const ctx of all) {
+      for (const text of [buildSpeakerMessages(ctx)[0]!.content, renderSpeakerPrompt(ctx)]) {
+        expect(text).toContain("Medical social history is case-only");
+        for (const topic of ["smoking", "alcohol", "drugs", "job exposures", "travel", "family history", "stress", "sleep", "sexual history"]) {
+          expect(text).toContain(topic);
+        }
+        expect(text).toContain("must never be invented");
+        expect(text).toContain('for a topic not in the case, say "Not that I know."');
+        expect(text).toContain("harmless everyday non-medical details (pets, hobbies, small talk)");
+        expect(text).toContain("stay consistent with what you said before and never imply a symptom or risk factor");
+      }
+    }
+  });
+
   it("differs between personas", () => {
     expect(buildSpeakerMessages(downplayerOpening)[0]).not.toEqual(buildSpeakerMessages(worrierOpening)[0]);
   });
@@ -150,7 +165,7 @@ describe("buildSpeakerMessages", () => {
   it("maps history to alternating roles and ends with the turn message", () => {
     const m = buildSpeakerMessages(downplayerMidTurn);
     expect(m.map((x) => x.role)).toEqual(["system", "assistant", "user", "assistant", "user"]);
-    expect(m[m.length - 1]!.content).toContain("The doctor says: And how much do you drink?");
+    expect(m[m.length - 1]!.content).toContain('The doctor says: <student_said>"And how much do you drink?"</student_said>');
     expect(m[m.length - 1]!.content).toContain("{F-alcohol}");
   });
 
@@ -206,7 +221,7 @@ describe("renderSpeakerPrompt", () => {
     const s = renderSpeakerPrompt(downplayerMidTurn);
     expect(s).toContain("Frank Miller");
     expect(s).toContain("Just a glass at the weekend.");
-    expect(s).toContain("Doctor: Do you smoke?");
+    expect(s).toContain('Doctor: <student_said>"Do you smoke?"</student_said>');
     expect(s).toContain("minimise");
   });
 });

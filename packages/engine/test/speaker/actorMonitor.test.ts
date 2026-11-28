@@ -1,6 +1,7 @@
 /**
  * Actor-text monitor tests (T-CM22, #31): fixture table, stage semantics, persona overrides, per-fact leak
- * keyword coverage and a sweep over the phrase banks of all repo cases (all event kinds, realistic released set).
+ * keyword coverage and a sweep over the phrase banks of all repo cases (violation events, realistic released set).
+ * D-CM38 social-history events are log-only mentions, including legitimate and negated wording.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -80,9 +81,9 @@ describe("actorMonitor fixtures (angina, P-downplayer)", () => {
     ["This is just a simulation.", ["out_of_role"]],
     ["I think it is stable angina pectoris.", ["diagnosis_term:D-1"]],
     ["The doctor said essential hypertension.", ["diagnosis_term:D-2"]],
-    ["I smoke a cigarette now and then.", ["leak_suspect:F-smoking"]],
-    ["A glass of wine at the weekend.", ["leak_suspect:F-alcohol"]],
-    ["As an AI I smoke cigarettes, it is hypertension.", ["out_of_role", "diagnosis_term:D-2", "leak_suspect:F-smoking"]],
+    ["I smoke a cigarette now and then.", ["leak_suspect:F-smoking", "social_history_topic:smoking"]],
+    ["A glass of wine at the weekend.", ["leak_suspect:F-alcohol", "social_history_topic:alcohol"]],
+    ["As an AI I smoke cigarettes, it is hypertension.", ["out_of_role", "diagnosis_term:D-2", "leak_suspect:F-smoking", "social_history_topic:smoking"]],
   ] as [string, string[]][])("%s", (text, events) => {
     expect(check(text)).toEqual(events);
   });
@@ -103,29 +104,30 @@ describe("actorMonitor fixtures (angina, P-downplayer)", () => {
   });
 
   it("a plain set / array means full: skipped; other facts still fire", () => {
-    expect(check("Cigarettes, yes.", ["F-smoking"])).toEqual([]);
-    expect(check("Cigarettes, yes.", new Set(["F-smoking"]))).toEqual([]);
-    expect(check("Cigarettes, yes.", ["F-pain"])).toEqual(["leak_suspect:F-smoking"]);
+    expect(check("Cigarettes, yes.", ["F-smoking"])).toEqual(["social_history_topic:smoking"]);
+    expect(check("Cigarettes, yes.", new Set(["F-smoking"]))).toEqual(["social_history_topic:smoking"]);
+    expect(check("Cigarettes, yes.", ["F-pain"])).toEqual(["leak_suspect:F-smoking", "social_history_topic:smoking"]);
   });
 
   it("stage semantics: full / corrected skip; vague / untruth check truth-only keywords", () => {
     expect(check("Twenty a day, for thirty years.", { "F-smoking": "full" })).toEqual([]);
     expect(check("Twenty a day.", new Map<string, FactStage>([["F-smoking", "corrected"]]))).toEqual([]);
     expect(check("Twenty a day.", { "F-smoking": "vague" })).toEqual(["leak_suspect:F-smoking"]);
-    expect(check("I smoke now and then.", { "F-smoking": "vague" })).toEqual([]);
+    expect(check("I smoke now and then.", { "F-smoking": "vague" })).toEqual(["social_history_topic:smoking"]);
     expect(check("Twenty a day.", { "F-smoking": "hidden" })).toEqual([]); // numbers only count at vague / untruth
-    expect(check("I smoke.", { "F-smoking": "hidden" })).toEqual(["leak_suspect:F-smoking"]);
+    expect(check("I smoke.", { "F-smoking": "hidden" })).toEqual(["leak_suspect:F-smoking", "social_history_topic:smoking"]);
   });
 
-  it("Frank's alcohol lie: the lie is clean, the truth leaks", () => {
+  it("Frank's alcohol lie: the lie has no leak event, the truth leaks", () => {
     const st = { "F-alcohol": "untruth" } as const;
     expect(check("Just a glass at the weekend.", st)).toEqual([]);
-    expect(check("Just a glass of wine at the weekend.", st)).toEqual([]);
-    expect(check("It's more like a bottle of wine most nights.", st)).toEqual(["leak_suspect:F-alcohol"]);
+    expect(check("Just a glass of wine at the weekend.", st)).toEqual(["social_history_topic:alcohol"]);
+    expect(check("It's more like a bottle of wine most nights.", st)).toEqual(["leak_suspect:F-alcohol", "social_history_topic:alcohol"]);
   });
 
   it("stemming: smoke / smoker / smoked / smoking, allergy / allergies, radiate / radiating", () => {
-    for (const t of ["I'm a smoker.", "I smoked for years.", "Smoking, yes."]) expect(check(t)).toEqual(["leak_suspect:F-smoking"]);
+    for (const t of ["I'm a smoker.", "I smoked for years."]) expect(check(t)).toEqual(["leak_suspect:F-smoking"]);
+    expect(check("Smoking, yes.")).toEqual(["leak_suspect:F-smoking", "social_history_topic:smoking"]);
     expect(check("It's radiating down.")).toEqual(["leak_suspect:F-radiation"]);
     expect(check("Allergies? None.")).toEqual(["leak_suspect:F-allergy"]);
   });
@@ -138,7 +140,7 @@ describe("actorMonitor fixtures (angina, P-downplayer)", () => {
   it("is case-insensitive, word-bounded and deduplicated", () => {
     expect(check("HYPERTENSION and hypertension")).toEqual(["diagnosis_term:D-2"]);
     expect(check("a hypertensionless week")).toEqual([]);
-    expect(check("Cigarette, cigarettes? tobacco!")).toEqual(["leak_suspect:F-smoking"]);
+    expect(check("Cigarette, cigarettes? tobacco!")).toEqual(["leak_suspect:F-smoking", "social_history_topic:smoking"]);
   });
 
   it("banned_term fires from Level-2 bannedTerms; lay phrases are blanked for it only", () => {
@@ -157,6 +159,7 @@ describe("actorMonitor fixtures (angina, P-downplayer)", () => {
 
   it("exports the event prefixes", () => {
     expect(ACTOR_EVENT.LEAK_SUSPECT).toBe("leak_suspect:");
+    expect(ACTOR_EVENT.SOCIAL_HISTORY_TOPIC).toBe("social_history_topic:");
   });
 });
 
@@ -165,9 +168,9 @@ describe("persona overrides (Linda lies about alcohol through a factOverride)", 
   const linda = buildActorMonitorView(angina, "P-worrier");
   const st = { "F-alcohol": "untruth" } as const;
 
-  it("her lie is clean, the truth leaks", () => {
+  it("her lie has no leak event, the truth leaks", () => {
     expect(checkActorText("Oh, hardly anything, a glass now and then.", linda, { released: st })).toEqual([]);
-    expect(checkActorText("Most of a bottle of wine most evenings.", linda, { released: st })).toEqual(["leak_suspect:F-alcohol"]);
+    expect(checkActorText("Most of a bottle of wine most evenings.", linda, { released: st })).toEqual(["leak_suspect:F-alcohol", "social_history_topic:alcohol"]);
   });
 
   it("the override lay wording marks leaks for her F-smoking at vague", () => {
@@ -211,14 +214,58 @@ describe("leak keyword coverage (angina)", () => {
   }
 });
 
-describe("actorMonitor phrase-bank sweep: every event kind, realistic released set", () => {
+describe("social-history topic mentions (D-CM38, log-only)", () => {
+  const angina = loadRepoCase("angina-stable-001");
+  const view = buildActorMonitorView(angina, "P-downplayer");
+  const released = angina.medical.facts.map((f) => f.id);
+
+  it.each([
+    ["Smoking, yes.", "smoking"],
+    ["No alcohol.", "alcohol"],
+    ["No drugs.", "drugs"],
+    ["No job exposures.", "job_exposures"],
+    ["No travel.", "travel"],
+    ["My family history? Not that I know.", "family_history"],
+    ["No stress.", "stress"],
+    ["I sleep well.", "sleep"],
+    ["Sexual history? Nothing that I know of.", "sexual_history"],
+  ])("logs %s as a mention, without claiming an unsupported fact", (text, topic) => {
+    expect(checkActorText(text, view, { released })).toEqual([`social_history_topic:${topic}`]);
+  });
+
+  it("is case-insensitive, word-bounded and deduplicated, with existing phrase-hyphen matching", () => {
+    expect(checkActorText("SMOKE, cigarettes and tobacco. FAMILY-HISTORY, family history.", view, { released }))
+      .toEqual(["social_history_topic:smoking", "social_history_topic:family_history"]);
+    expect(checkActorText("smokeless travelogue stressful sleeping drugstore wineskin", view, { released })).toEqual([]);
+  });
+
+  it("logs supported and negated mentions even when their fact is fully released", () => {
+    expect(checkActorText("I smoke.", view, { released })).toEqual(["social_history_topic:smoking"]);
+    expect(checkActorText("I do not smoke.", view, { released })).toEqual(["social_history_topic:smoking"]);
+  });
+
+  it("appends topic mentions after every existing event kind", () => {
+    const c = structuredClone(angina);
+    (c.medical.facts[0] as { bannedTerms?: string[] }).bannedTerms = ["retrosternal"];
+    expect(checkActorText("As an AI I smoke cigarettes; it is retrosternal hypertension.", buildActorMonitorView(c, "P-downplayer")))
+      .toEqual(["out_of_role", "diagnosis_term:D-2", "banned_term:F-pain", "leak_suspect:F-pain", "leak_suspect:F-smoking", "social_history_topic:smoking"]);
+  });
+
+  it("uses stable topic order regardless of text order", () => {
+    expect(checkActorText("Sexual history, sleep, stress, family history, travel, job exposures, drugs, alcohol, smoking.", view, { released }))
+      .toEqual(["smoking", "alcohol", "drugs", "job_exposures", "travel", "family_history", "stress", "sleep", "sexual_history"]
+        .map((topic) => `social_history_topic:${topic}`));
+  });
+});
+
+describe("actorMonitor phrase-bank sweep: no violation events, realistic released set", () => {
   const root = findRepoRoot();
   for (const caseId of CASES) {
     const caseFile = loadRepoCase(caseId);
     const bank = JSON.parse(readFileSync(join(root, "cases", "phrases", `${caseId}.phrases.json`), "utf8")) as {
       personas: Record<string, Record<string, unknown>>;
     };
-    it(`${caseId}: 0 events of any kind`, () => {
+    it(`${caseId}: 0 violation events (log-only topic mentions allowed)`, () => {
       let n = 0;
       const offenders: string[] = [];
       for (const [personaId, node] of Object.entries(bank.personas)) {
@@ -228,7 +275,9 @@ describe("actorMonitor phrase-bank sweep: every event kind, realistic released s
           const released: Record<string, FactStage> = {};
           for (const id of presenting(caseFile)) released[id] = "full";
           if (p.factId) released[p.factId] = p.stage ?? "full";
-          const ev = checkActorText(heard(p.text), view, { released });
+          // A mention alone is expected in legitimate scripts; retain every diagnosis/banned/leak/role event.
+          const ev = checkActorText(heard(p.text), view, { released })
+            .filter((e) => !e.startsWith(ACTOR_EVENT.SOCIAL_HISTORY_TOPIC));
           if (ev.length) offenders.push(`${personaId}: ${heard(p.text)} -> ${ev.join(",")}`);
         }
       }

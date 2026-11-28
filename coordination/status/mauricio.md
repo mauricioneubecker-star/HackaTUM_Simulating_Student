@@ -1,8 +1,8 @@
 # Status — mauricio
 
 - **Initials:** MN
-- **Last updated:** 2026-11-28 15:55
-- **MESSAGES read up to:** 2026-11-28 14:36 (CM → MN, appended late)
+- **Last updated:** 2026-11-28 15:17
+- **MESSAGES read up to:** 2026-11-28 15:08
 
 Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress live in the GitHub issue, not here.
 
@@ -10,9 +10,11 @@ Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress l
 
 1. #1 is continued by CM's session (handover 13:08); MN no longer works on `t-cm2-engine`.
 2. Done: #30 (e0837e0), #33 (f325e9a, 6280b30), #11 (D-S11, e5472e0).
-3. Now (CM's suggestion 14:33/14:36, no other handoff): (a) review the merged engine on #1, findings as one comment
-   there, no edits to CM's files without OK; (b) with LM, brain latency probe for D-CM26 (`scripts/latency-probe/brain.ts`,
-   split proposed on #15; paid run only after Mauricio's yes + BUDGET line).
+3. Done: engine review on #1 (5 low findings), #56 leak check in npm run check (a10d99a), #59 modelParams
+   gpt-5.x → reasoning none (fde6de0).
+4. Done: #57 brain probe (results in docs/build/latency-baseline.md "P1 brain", numbers on #15).
+5. #58 code on main (73ea9eb), status:review until the next live run (#32 probe set) confirms it.
+6. Done: #8 case schema §1 AGREED (009c571, D-MN2). No open Stage-1 issue left for MN except #58 (live check).
 
 ## Blockers / needs from others
 

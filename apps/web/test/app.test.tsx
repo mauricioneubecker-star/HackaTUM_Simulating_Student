@@ -11,6 +11,8 @@ import type { HealthResponse, TextTurnEvent } from "@vip/shared";
 import { FIXTURE_CASES, FIXTURE_TEXT_OPEN_TURN, FIXTURE_TEXT_STUDENT_TURN } from "@vip/shared/testing";
 import { App } from "../src/App.js";
 import { ApiRequestError, type ApiClient } from "../src/api/client.js";
+import { createLiveKitTransport } from "../src/voice/livekitTransport.js";
+import { createFakeRoom } from "./support/fakeRoom.js";
 
 const HEALTH: HealthResponse = { ok: true, engine: "fake", voice: false, debugAllowed: false };
 const HEALTH_TUTOR: HealthResponse = { ...HEALTH, debugAllowed: true };
@@ -65,9 +67,11 @@ function fakeApi(overrides: Partial<ApiClient> = {}, health: HealthResponse = HE
  * @returns Nothing.
  */
 async function renderApp(api: ApiClient): Promise<void> {
+  // Voice sessions (only where a test chooses voice) run on the scripted fake room.
+  const createVoiceTransport = () => createLiveKitTransport({ createRoom: () => createFakeRoom().room, warn: vi.fn() });
   render(
     <StrictMode>
-      <App api={api} />
+      <App api={api} voice={{ createVoiceTransport }} />
     </StrictMode>,
   );
   await screen.findByRole("radio", { name: /Frank Miller/ });
@@ -361,12 +365,22 @@ describe("App", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("mode default: with the voice UI off a voice-capable server still gets a text session and no mode choice", async () => {
-    const api = fakeApi({}, { ...HEALTH, voice: true });
+  it("mode default: without voice on the server the interview runs in text, with one hint line", async () => {
+    const api = fakeApi();
     await renderApp(api);
     expect(screen.queryByRole("radio", { name: "Voice" })).toBeNull();
-    expect(screen.queryByRole("radio", { name: "Text" })).toBeNull();
-    expect(screen.queryByText(/voice is not available/i)).toBeNull();
+    expect(screen.getAllByText(/voice is not available/i)).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
+    expect(await screen.findByText(OPENER)).toBeTruthy();
+    expect(vi.mocked(api.createSession).mock.calls[0]?.[0]).toMatchObject({ mode: "text" });
+  });
+
+  it("mode default: a voice-capable server preselects Voice; choosing Text runs a text interview", async () => {
+    const api = fakeApi({}, { ...HEALTH, voice: true });
+    await renderApp(api);
+    expect((screen.getByRole("radio", { name: "Voice" }) as HTMLInputElement).checked).toBe(true);
+    await userEvent.click(screen.getByRole("radio", { name: "Text" }));
+    expect((screen.getByRole("radio", { name: "Text" }) as HTMLInputElement).checked).toBe(true);
     await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
     expect(await screen.findByText(OPENER)).toBeTruthy();
     expect(vi.mocked(api.createSession).mock.calls[0]?.[0]).toMatchObject({ mode: "text" });
@@ -374,5 +388,46 @@ describe("App", () => {
     expect(screen.queryByRole("button", { name: "Use text instead" })).toBeNull();
     const input = screen.getByRole("textbox", { name: "Message to the patient" }) as HTMLInputElement;
     expect(input.placeholder).toBe("Type your question …");
+  });
+
+  it("Retry keeps the mode: a failed text start retries in text on a voice-capable server", async () => {
+    let calls = 0;
+    const api = fakeApi(
+      {
+        createSession: vi.fn(async () => {
+          calls += 1;
+          if (calls === 1) throw new ApiRequestError(502, "Server not reachable (502)");
+          return { mode: "text" as const, sessionId: "fixture-session" };
+        }),
+      },
+      { ...HEALTH, voice: true },
+    );
+    await renderApp(api);
+    await userEvent.click(screen.getByRole("radio", { name: "Text" }));
+    await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
+    await screen.findByRole("alert");
+    // A text error offers no text-mode way out.
+    expect(screen.queryByRole("button", { name: "Continue in text mode" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /retry/i }));
+    expect(await screen.findByText(OPENER)).toBeTruthy();
+    expect(vi.mocked(api.createSession).mock.calls.map((c) => c[0].mode)).toEqual(["text", "text"]);
+  });
+
+  it("Retry keeps the mode: a failed voice start retries in voice", async () => {
+    const api = fakeApi(
+      {
+        createSession: vi.fn(async () => {
+          throw new ApiRequestError(503, "voice_unavailable", "voice_unavailable");
+        }),
+      },
+      { ...HEALTH, voice: true },
+    );
+    await renderApp(api);
+    await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Voice is not available.");
+    await userEvent.click(screen.getByRole("button", { name: /retry/i }));
+    await screen.findByRole("alert");
+    expect(vi.mocked(api.createSession).mock.calls.map((c) => c[0].mode)).toEqual(["voice", "voice"]);
+    expect(api.endSession).not.toHaveBeenCalled();
   });
 });

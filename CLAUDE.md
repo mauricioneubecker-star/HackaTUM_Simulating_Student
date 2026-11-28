@@ -184,6 +184,10 @@ data. Training tool, not medical advice.
   changing this?" No → fix the seam first.
 - **Libraries first:** check existing deps, then npm (maintained, typed, recent) before writing a module; state the
   choice in plan/commit, record it in `docs/reference-links.md`, use docs for the pinned version (README §8).
+- **Fetch API docs, never code from memory:** before using an external API or library option (model ids, request
+  parameters and their allowed values, SDK/LiveKit options), fetch its current docs for the pinned version or the
+  model you call, check `docs/reference-links.md` first and add the URL there. Memory is often outdated (e.g. #59:
+  `reasoning: "minimal"` rejected by gpt-5.4-mini).
 - **Tests:** vitest in each package's `test/`; `npm test` never calls paid APIs (fakes: `@vip/shared/testing`); live
   tests `describe.skipIf(!process.env.VIP_LIVE)` via `npm run test:live` only after your human's yes. `npm run check`
   before every push. **Repo layout:** D-CM5 + README §3.

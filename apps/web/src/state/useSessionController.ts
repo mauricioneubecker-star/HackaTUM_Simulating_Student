@@ -1,31 +1,56 @@
 /**
  * The only place with side effects around the session reducer: loads cases + health on mount (and
- * on Retry), remembers the debug toggle, and runs the text encounter (create session, open turn,
- * student turns, End). A session starts only from the Start click handler, never from an effect:
- * StrictMode runs effects twice and would open two sessions.
+ * on Retry), remembers the debug toggle, and runs the encounter. Text: create session, open turn,
+ * student turns, End. Voice: create the transport and unlock audio inside the Start click, create
+ * the voice session, connect, switch the microphone on, feed transport events into the reducer and
+ * watch for the patient not joining, leaving or the connection dropping. A session starts only from
+ * a click handler, never from an effect: StrictMode runs effects twice and would open two sessions.
  */
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
-import type { PersonaId, SessionMode, TextTurnRequest } from "@vip/shared";
+import type { Room } from "livekit-client";
+import type { PersonaId, SessionMode, TextTurnRequest, VipStateEvent, VoicePipeline } from "@vip/shared";
 import { ApiRequestError, type ApiClient } from "../api/client.js";
+import { createLazyTransport } from "../voice/lazyTransport.js";
+import type { VoiceTransport, VoiceTransportEvent, VoiceTransportFactory } from "../voice/transport.js";
 import { loadDebugPref, saveDebugPref } from "./prefs.js";
 import { canSend, createInitialState, effectiveDebug, sessionReducer, type Action, type State } from "./session.js";
 
 export interface SessionController {
   state: State;
-  /** Start a text interview with the chosen case and persona (call from a click handler). */
-  start(caseId: string, personaId: PersonaId): void;
+  /**
+   * Start an interview with the chosen case and persona (call from a click handler).
+   * `mode` defaults to the picker's mode.
+   */
+  start(caseId: string, personaId: PersonaId, mode?: SessionMode): void;
   /** Send the student's message; returns false (nothing sent) while a turn is open or no session runs. */
   send(text: string): boolean;
-  /** End the interview: stops a running turn and tells the server. */
+  /** End the interview: stops a running turn or leaves the call, and tells the server (text). */
   end(): void;
   /** Leave the end screen or an error for the picker. */
   newSession(): void;
   /** Turn the tutor/debug toggle on or off (remembered). */
   setDebug(on: boolean): void;
-  /** Choose the interview mode in the picker (sessions still run in text until the voice transport lands). */
+  /** Choose the interview mode in the picker. */
   setMode(mode: SessionMode): void;
-  /** After an error: start the same interview again, or reload the cases if none was running. */
+  /** Choose the voice pipeline (tutor view); null = the server's default. */
+  setPipeline(pipeline: VoicePipeline | null): void;
+  /** Mute or unmute the microphone of a voice session; a blocked one is asked for again. */
+  toggleMic(): void;
+  /** Leave the voice session (running or failed, not ending) and start a text interview with the same case and persona. */
+  switchToText(): void;
+  /** After an error: start the same interview again (same mode), or reload the cases if none was running. */
   retry(): void;
+  /** The LiveKit room of the current voice transport, for audio playback; undefined otherwise. */
+  voiceRoom: Room | undefined;
+}
+
+export interface SessionControllerOptions {
+  /** Creates the voice transport of a session (default: LiveKit, its code loaded on demand). */
+  createVoiceTransport?: VoiceTransportFactory;
+  /** How long after connecting the patient agent may take to join (default 15 s). */
+  joinTimeoutMs?: number;
+  /** How long after the agent left a late `session_ended` may still arrive (default 1.5 s). */
+  agentLeftGraceMs?: number;
 }
 
 /** Readable texts for the server's error codes (ApiError.error) that can stop an interview. */
@@ -36,6 +61,11 @@ const ERROR_TEXT: Record<string, string> = {
   session_not_found: "The interview has expired on the server. Please start a new one.",
   internal: "The server had a problem. Please try again.",
 };
+
+const VOICE_UNAVAILABLE = "Voice is not available.";
+const VOICE_NOT_JOINED = "The patient did not join.";
+const VOICE_AGENT_LEFT = "The patient left the call.";
+const VOICE_CONNECTION_LOST = "The voice connection was lost.";
 
 /**
  * Turn a rejection into a `failed` action.
@@ -53,9 +83,23 @@ function failedAction(error: unknown): Action {
 }
 
 /**
+ * Turn a failed voice start (session request, connect) into a `failed` action. A 503
+ * `voice_unavailable` and every connect failure read "Voice is not available."; other API errors
+ * keep their text.
+ * @param error What the call rejected with.
+ * @returns The action.
+ */
+function failedVoiceAction(error: unknown): Action {
+  if (error instanceof ApiRequestError && error.code !== "voice_unavailable") return failedAction(error);
+  const action: Action = { type: "failed", message: VOICE_UNAVAILABLE };
+  if (error instanceof ApiRequestError && error.code !== undefined) action.code = error.code;
+  return action;
+}
+
+/**
  * End a server session in the background; a failure is only logged (the server expires it on its own).
  * @param api API client.
- * @param sessionId Server session.
+ * @param sessionId Server session (text mode only: the server ends voice sessions through the room).
  * @returns Promise that always resolves.
  */
 function endQuietly(api: ApiClient, sessionId: string): Promise<void> {
@@ -64,19 +108,50 @@ function endQuietly(api: ApiClient, sessionId: string): Promise<void> {
     .catch((error: unknown) => console.warn("[vip] ending the session on the server failed", error));
 }
 
+/** The voice transport of the running session and what belongs to it. */
+interface VoiceRun {
+  transport: VoiceTransport;
+  /** Encounter generation the transport belongs to. */
+  epoch: number;
+  /** Removes the controller's transport listener. */
+  unsubscribe: () => void;
+  /** Aborts a pending connect. */
+  abort: AbortController;
+  agentJoined: boolean;
+  /** `session_ended` from the agent, held until the agent or the connection is gone (end flows: S1.8). */
+  pendingEnd: Extract<VipStateEvent, { type: "session_ended" }> | null;
+  /** Message of the last recoverable `error` event, shown if the agent then leaves. */
+  lastRecoverableError: string | null;
+  joinTimer: ReturnType<typeof setTimeout> | undefined;
+  leftTimer: ReturnType<typeof setTimeout> | undefined;
+}
+
+/**
+ * Create the default transport: LiveKit, with its code loaded on demand.
+ * @returns A new transport.
+ */
+const defaultVoiceTransport: VoiceTransportFactory = () => createLazyTransport();
+
 /**
  * Drive the session reducer.
  * @param api API client.
+ * @param opts Voice transport factory and timeouts (tests shorten or fake them).
  * @returns State and commands.
  */
-export function useSessionController(api: ApiClient): SessionController {
+export function useSessionController(api: ApiClient, opts: SessionControllerOptions = {}): SessionController {
+  const createVoiceTransport = opts.createVoiceTransport ?? defaultVoiceTransport;
+  const joinTimeoutMs = opts.joinTimeoutMs ?? 15_000;
+  const agentLeftGraceMs = opts.agentLeftGraceMs ?? 1_500;
   const [state, dispatch] = useReducer(sessionReducer, undefined, () => createInitialState(loadDebugPref()));
   const [loadRequest, setLoadRequest] = useState(0);
+  const [voiceRoom, setVoiceRoom] = useState<Room | undefined>(undefined);
   const stateRef = useRef(state);
   /** Bumped by start / end / newSession: results of an older encounter are dropped. */
   const epochRef = useRef(0);
+  /** Text sessions only: voice session ids never reach api.endSession (the server refuses them). */
   const sessionIdRef = useRef<string | null>(null);
   const streamRef = useRef<AbortController | null>(null);
+  const voiceRef = useRef<VoiceRun | null>(null);
 
   // Synced during the commit, before paint: a click on a just-enabled button must see the new state.
   useLayoutEffect(() => {
@@ -97,8 +172,33 @@ export function useSessionController(api: ApiClient): SessionController {
     return () => controller.abort();
   }, [api, loadRequest]);
 
-  // A running turn stream is stopped when the app unmounts.
-  useEffect(() => () => streamRef.current?.abort(), []);
+  /**
+   * Leave the voice room of the running session, if any: stop listening, cancel its timers and a
+   * pending connect, disconnect. The audio room stays mounted until the disconnect finished.
+   * @returns Resolves once disconnected.
+   */
+  const releaseVoice = useCallback((): Promise<void> => {
+    const run = voiceRef.current;
+    if (!run) return Promise.resolve();
+    voiceRef.current = null;
+    clearTimeout(run.joinTimer);
+    clearTimeout(run.leftTimer);
+    run.unsubscribe();
+    run.abort.abort();
+    return run.transport
+      .disconnect()
+      .catch((error: unknown) => console.warn("[vip] leaving the voice room failed", error))
+      .finally(() => setVoiceRoom((room) => (room === run.transport.audioRoom ? undefined : room)));
+  }, []);
+
+  // A running turn stream and a voice call are stopped when the app unmounts.
+  useEffect(
+    () => () => {
+      streamRef.current?.abort();
+      void releaseVoice();
+    },
+    [releaseVoice],
+  );
 
   /**
    * Run one turn request and feed its events into the reducer.
@@ -124,7 +224,7 @@ export function useSessionController(api: ApiClient): SessionController {
   );
 
   /**
-   * Forget the current server session; one that may still run on the server (not ended by it or by
+   * Forget the current text session; one that may still run on the server (not ended by it or by
    * End) is ended in the background.
    * @returns Nothing.
    */
@@ -134,13 +234,164 @@ export function useSessionController(api: ApiClient): SessionController {
     if (sessionId && stateRef.current.phase !== "ended") void endQuietly(api, sessionId);
   }, [api]);
 
+  /**
+   * Stop the voice session with an error (the error view offers text mode).
+   * @param run The voice run that failed; ignored if it is no longer the current one.
+   * @param action The `failed` action.
+   * @returns Nothing.
+   */
+  const failVoice = useCallback(
+    (run: VoiceRun, action: Action): void => {
+      if (voiceRef.current !== run) return;
+      void releaseVoice();
+      dispatch(action);
+    },
+    [releaseVoice],
+  );
+
+  /**
+   * The agent ended the session and is gone (or the room closed): show the end screen.
+   * @param run The voice run.
+   * @param event The held `session_ended`.
+   * @returns Nothing.
+   */
+  const finishVoice = useCallback(
+    (run: VoiceRun, event: Extract<VipStateEvent, { type: "session_ended" }>): void => {
+      if (voiceRef.current !== run) return;
+      void releaseVoice();
+      dispatch({ type: "turn_event", event: { type: "state", event }, at: Date.now() });
+    },
+    [releaseVoice],
+  );
+
+  /**
+   * Handle one transport event of a voice run.
+   * @param run The voice run the event belongs to.
+   * @param e The event.
+   * @returns Nothing.
+   */
+  const onVoiceEvent = useCallback(
+    (run: VoiceRun, e: VoiceTransportEvent): void => {
+      if (voiceRef.current !== run || run.epoch !== epochRef.current) return;
+      const at = Date.now();
+      switch (e.type) {
+        case "connection":
+          if (e.state === "disconnected") {
+            if (e.byUser) return;
+            if (run.pendingEnd) finishVoice(run, run.pendingEnd);
+            else failVoice(run, { type: "failed", message: VOICE_CONNECTION_LOST });
+            return;
+          }
+          dispatch({ type: "voice_event", event: e, at });
+          if (e.state === "connected" && !run.agentJoined && run.joinTimer === undefined) {
+            run.joinTimer = setTimeout(() => failVoice(run, { type: "failed", message: VOICE_NOT_JOINED }), joinTimeoutMs);
+          }
+          return;
+        case "agent":
+          run.agentJoined = e.joined;
+          if (e.joined) {
+            clearTimeout(run.joinTimer);
+            clearTimeout(run.leftTimer);
+            run.leftTimer = undefined;
+          } else if (run.pendingEnd) {
+            finishVoice(run, run.pendingEnd);
+            return;
+          } else {
+            // The agent publishes session_ended without awaiting it: give a late one a moment.
+            run.leftTimer = setTimeout(
+              () => failVoice(run, { type: "failed", message: run.lastRecoverableError ?? VOICE_AGENT_LEFT }),
+              agentLeftGraceMs,
+            );
+          }
+          dispatch({ type: "voice_event", event: e, at });
+          return;
+        case "state": {
+          const event = e.event;
+          if (event.type === "session_ended") {
+            run.pendingEnd = event;
+            if (!run.agentJoined && run.leftTimer !== undefined) finishVoice(run, event);
+            return;
+          }
+          if (event.type === "error" && event.recoverable) run.lastRecoverableError = event.message;
+          dispatch({ type: "turn_event", event: { type: "state", event }, at });
+          if (event.type === "error" && !event.recoverable) void releaseVoice();
+          return;
+        }
+        default:
+          dispatch({ type: "voice_event", event: e, at });
+      }
+    },
+    [failVoice, finishVoice, releaseVoice, joinTimeoutMs, agentLeftGraceMs],
+  );
+
+  /**
+   * Start a voice session: transport and audio unlock synchronously (inside the click), then the
+   * session request, connect and microphone.
+   * @param caseId Case.
+   * @param personaId Persona.
+   * @param epoch Encounter generation.
+   * @returns Nothing.
+   */
+  const startVoice = useCallback(
+    (caseId: string, personaId: PersonaId, epoch: number): void => {
+      const before = stateRef.current;
+      const debug = effectiveDebug(before);
+      const pipeline = debug ? before.pipelinePref : null;
+      dispatch({ type: "start_requested", caseId, personaId, mode: "voice" });
+      let transport: VoiceTransport;
+      try {
+        transport = createVoiceTransport();
+        transport.unlockAudio();
+      } catch (error) {
+        dispatch(failedVoiceAction(error));
+        return;
+      }
+      const run: VoiceRun = {
+        transport,
+        epoch,
+        unsubscribe: () => undefined,
+        abort: new AbortController(),
+        agentJoined: false,
+        pendingEnd: null,
+        lastRecoverableError: null,
+        joinTimer: undefined,
+        leftTimer: undefined,
+      };
+      run.unsubscribe = transport.on((e) => onVoiceEvent(run, e));
+      voiceRef.current = run;
+      setVoiceRoom(transport.audioRoom);
+      api
+        .createSession({ caseId, personaId, mode: "voice", debug, ...(pipeline ? { pipeline } : {}) })
+        .then(async (created) => {
+          if (voiceRef.current !== run) return;
+          if (created.mode !== "voice") {
+            void endQuietly(api, created.sessionId);
+            throw new Error(VOICE_UNAVAILABLE);
+          }
+          dispatch({ type: "session_created", sessionId: created.sessionId });
+          await transport.connect({ livekitUrl: created.livekitUrl, token: created.token }, run.abort.signal);
+          if (voiceRef.current !== run) return;
+          // The room exists by now even if the LiveKit code was still loading at the click.
+          setVoiceRoom(transport.audioRoom);
+          await transport.setMicrophone(true);
+        })
+        .catch((error: unknown) => failVoice(run, failedVoiceAction(error)));
+    },
+    [api, createVoiceTransport, onVoiceEvent, failVoice],
+  );
+
   const start = useCallback(
-    (caseId: string, personaId: PersonaId) => {
+    (caseId: string, personaId: PersonaId, mode: SessionMode = stateRef.current.mode) => {
       const epoch = ++epochRef.current;
       streamRef.current?.abort();
       releaseSession();
+      void releaseVoice();
+      if (mode === "voice") {
+        startVoice(caseId, personaId, epoch);
+        return;
+      }
       const debug = effectiveDebug(stateRef.current);
-      dispatch({ type: "start_requested", caseId, personaId });
+      dispatch({ type: "start_requested", caseId, personaId, mode: "text" });
       api
         .createSession({ caseId, personaId, mode: "text", debug })
         .then(({ sessionId }) => {
@@ -155,12 +406,14 @@ export function useSessionController(api: ApiClient): SessionController {
         })
         .catch((error: unknown) => epoch === epochRef.current && dispatch(failedAction(error)));
     },
-    [api, runTurn, releaseSession],
+    [api, runTurn, releaseSession, releaseVoice, startVoice],
   );
 
   const send = useCallback(
     (text: string) => {
       const sessionId = sessionIdRef.current;
+      // Typed input in a voice call arrives with S1.8 (lk.chat).
+      if (voiceRef.current) return false;
       // streamRef guards two sends before the next commit updates stateRef.
       if (!sessionId || streamRef.current || !canSend(stateRef.current)) return false;
       dispatch({ type: "student_sent", text, at: Date.now() });
@@ -176,20 +429,26 @@ export function useSessionController(api: ApiClient): SessionController {
     streamRef.current?.abort();
     sessionIdRef.current = null;
     dispatch({ type: "end_requested" });
+    if (voiceRef.current) {
+      // S1.8 adds the handshake (vip.control end_session, wait for session_ended); now: leave the room.
+      void releaseVoice().then(() => dispatch({ type: "end_done" }));
+      return;
+    }
     if (!sessionId) {
       dispatch({ type: "end_done" });
       return;
     }
     // The session ends here even if the server call fails.
     void endQuietly(api, sessionId).then(() => dispatch({ type: "end_done" }));
-  }, [api]);
+  }, [api, releaseVoice]);
 
   const newSession = useCallback(() => {
     epochRef.current += 1;
     streamRef.current?.abort();
     releaseSession();
+    void releaseVoice();
     dispatch({ type: "new_session" });
-  }, [releaseSession]);
+  }, [releaseSession, releaseVoice]);
 
   const setDebug = useCallback((on: boolean) => {
     saveDebugPref(on);
@@ -198,11 +457,53 @@ export function useSessionController(api: ApiClient): SessionController {
 
   const setMode = useCallback((mode: SessionMode) => dispatch({ type: "mode_selected", mode }), []);
 
+  const setPipeline = useCallback(
+    (pipeline: VoicePipeline | null) => dispatch({ type: "pipeline_selected", pipeline }),
+    [],
+  );
+
+  const toggleMic = useCallback(() => {
+    const run = voiceRef.current;
+    const mic = stateRef.current.voice?.mic;
+    if (!run || mic === undefined || mic === "pending") return;
+    // A blocked microphone is asked for again: the student may have allowed it in the browser.
+    const enable = mic !== "on";
+    dispatch({ type: "mic_requested" });
+    // A refusal arrives as a mic event; a rejection means the room is gone: the old state stays.
+    run.transport.setMicrophone(enable).catch((error: unknown) => {
+      console.warn("[vip] switching the microphone failed", error);
+      if (voiceRef.current !== run) return;
+      const event: VoiceTransportEvent =
+        mic === "blocked" ? { type: "mic", enabled: false, error: String(error) } : { type: "mic", enabled: mic === "on" };
+      dispatch({ type: "voice_event", event });
+    });
+  }, []);
+
+  const switchToText = useCallback(() => {
+    const { phase, session } = stateRef.current;
+    // Only from a running call or its error: while ending, the end flow owns the session.
+    if (!session || !(phase === "connecting" || phase === "active" || phase === "error")) return;
+    start(session.caseId, session.personaId, "text");
+  }, [start]);
+
   const retry = useCallback(() => {
     const { phase, session } = stateRef.current;
-    if (phase === "error" && session) start(session.caseId, session.personaId);
+    if (phase === "error" && session) start(session.caseId, session.personaId, session.mode);
     else setLoadRequest((n) => n + 1);
   }, [start]);
 
-  return { state, start, send, end, newSession, setDebug, setMode, retry };
+  return {
+    state,
+    start,
+    send,
+    end,
+    newSession,
+    setDebug,
+    setMode,
+    setPipeline,
+    toggleMic,
+    switchToText,
+    retry,
+    voiceRoom,
+  };
 }

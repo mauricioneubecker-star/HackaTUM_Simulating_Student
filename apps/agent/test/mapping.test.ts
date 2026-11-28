@@ -93,6 +93,19 @@ describe("takeAwaitingReply", () => {
     expect(takeAwaitingReply([], "x")).toBeUndefined();
   });
 
+  it("#3 review: no fallback when the heard text belongs to a reply already committed as unspoken", () => {
+    const q = [{ replyId: "r2", text: "Twenty a day." }];
+    expect(takeAwaitingReply(q, "Not that I", ["Not that I've noticed."])).toBeUndefined();
+    expect(q).toHaveLength(1); // the waiting reply stays for its own item
+    // A waiting reply that matches still wins; unrelated text still falls back; empty heard text is not skipped.
+    expect(takeAwaitingReply([{ replyId: "r3", text: "Not that I know." }], "Not that I", ["Not that I've noticed."])).toMatchObject({
+      reply: { replyId: "r3" },
+      fallback: false,
+    });
+    expect(takeAwaitingReply([{ replyId: "r4", text: "Hm." }], "Something else", ["Not that I've noticed."])).toMatchObject({ fallback: true });
+    expect(takeAwaitingReply([{ replyId: "r5", text: "Hm." }], "", ["Not that I've noticed."])).toMatchObject({ fallback: true });
+  });
+
   it("review #3: matches after normalising case, punctuation and whitespace runs", () => {
     const q = [
       { replyId: "r1", text: "Now and then." },

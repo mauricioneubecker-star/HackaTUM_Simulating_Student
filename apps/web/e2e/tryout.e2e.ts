@@ -2,8 +2,10 @@
  * UI loop try-out (docs/build/T-CM5-frontend.md §7.1): picker (student and tutor view), the text
  * interview scenario (S1.4: Start → "Hello, what brings you in?" → "Do you smoke?" → a typed
  * follow-up → End → end screen, with tutor view off and on) and the dev-only look previews,
- * including the voice layout per agent state (V0: `?preview=encounter&call=…`) and the picker's
- * Voice / Text choice (`?preview=picker&voice=…`).
+ * including the voice layout per agent state (V0: `?preview=encounter&call=…`), the picker's
+ * Voice / Text choice (`?preview=picker&voice=…`) and the voice error screens
+ * (`?preview=error&voice=…`, S1.7). Voice previews also check that the newest subtitle line is
+ * never cut off, including after the subtitle area shrinks.
  * Screenshots: logs/ui-loop/<UI_LOOP_CHECKPOINT>/cycle-<UI_LOOP_CYCLE>/<project>-<screen>.png.
  * Every test fails on browser console errors, page errors, failed requests and HTTP status ≥ 400.
  * TRYOUT_MOCK_API=1 answers the whole API in the browser (no server needed): health, cases, and a
@@ -297,6 +299,31 @@ async function expectInside(inner: Locator, outer: Locator): Promise<void> {
   expect(a.y + a.height).toBeLessThanOrEqual(b.y + b.height + 1);
 }
 
+/**
+ * Fail if the newest transcript line is not fully visible inside the subtitle area (cut off at the
+ * bottom or scrolled away).
+ * @param page The page.
+ * @returns Promise resolved after the check.
+ */
+async function expectNewestLineVisible(page: Page): Promise<void> {
+  await expectInside(page.locator(".transcript .bubble-row").last(), page.locator(".transcript"));
+}
+
+/**
+ * Fail if the subtitle area is not scrolled to its end: the bottom of the newest line must lie
+ * inside the area (its top may scroll away when the line is taller than the area).
+ * @param page The page.
+ * @returns Promise resolved after the check.
+ */
+async function expectPinnedToEnd(page: Page): Promise<void> {
+  const last = await page.locator(".transcript .bubble-row").last().boundingBox();
+  const area = await page.locator(".transcript").boundingBox();
+  expect(last && area, "both elements rendered").toBeTruthy();
+  if (!last || !area) return;
+  expect(last.y + last.height).toBeLessThanOrEqual(area.y + area.height + 1);
+  expect(last.y + last.height).toBeGreaterThan(area.y + area.height - 40);
+}
+
 test.describe("picker", () => {
   test("student view", async ({ page }) => {
     if (MOCK_API) await mockApi(page, { ok: true, engine: "fake", voice: false, debugAllowed: false });
@@ -327,6 +354,24 @@ test.describe("picker", () => {
     await expect(page.getByRole("button", { name: /start interview/i })).toBeInViewport();
     await expectNoHorizontalOverflow(page, [".panel", ".picker__cases", ".case-card"]);
     await shoot(page, "picker-tutor");
+  });
+
+  test("voice server: Voice preselected, pipeline select in tutor view", async ({ page }) => {
+    test.skip(!MOCK_API, "needs the mocked health with voice: true");
+    await mockApi(page, { ok: true, engine: "fake", voice: true, debugAllowed: true });
+    await page.goto("/");
+    await expect(page.getByRole("radio", { name: "Voice" })).toBeChecked();
+    await expect(page.getByRole("combobox", { name: "Voice pipeline" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /start interview/i })).toBeInViewport();
+    await shoot(page, "picker-voice");
+    await page.getByRole("checkbox", { name: /tutor view/i }).check({ force: true });
+    await expect(page.getByRole("combobox", { name: "Voice pipeline" })).toBeVisible();
+    await page.getByRole("radio", { name: "Text" }).check({ force: true });
+    await expect(page.getByRole("combobox", { name: "Voice pipeline" })).toHaveCount(0);
+    await page.getByRole("radio", { name: "Voice" }).check({ force: true });
+    await expect(page.getByRole("button", { name: /start interview/i })).toBeInViewport();
+    await expectNoHorizontalOverflow(page, [".panel", ".picker__cases", ".picker__foot"]);
+    await shoot(page, "picker-voice-tutor");
   });
 });
 
@@ -395,7 +440,10 @@ test.describe("look previews (dev only)", () => {
         expect(c.y).toBeGreaterThanOrEqual(t.y + t.height);
         expect(c.height, "typed input is secondary: lower than the call bar").toBeLessThan(b.height);
       }
-      if (state !== "joining") await expect(page.locator(".bubble--current")).toBeInViewport();
+      if (state !== "joining") {
+        await expect(page.locator(".bubble--current")).toBeInViewport();
+        await expectNewestLineVisible(page);
+      }
       await expectInside(page.locator(".encounter__composer"), interview);
       await expectInside(bar, interview);
       await expectNoHorizontalOverflow(page, [".panel", ".transcript", ".encounter__transcript", ".call-bar__row"]);
@@ -405,11 +453,36 @@ test.describe("look previews (dev only)", () => {
 
   test("voice layout: microphone blocked", async ({ page }) => {
     await page.goto("/?preview=encounter&call=listening&mic=blocked");
-    await expect(page.getByText(/allow it in the browser, or type below/)).toBeVisible();
+    await expect(page.getByText(/allow it in the browser and click the mic, or use text instead/)).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Message to the patient" })).toBeInViewport();
+    await expectNewestLineVisible(page);
     await expectNoHorizontalOverflow(page, [".panel", ".call-bar__row"]);
     await shoot(page, "voice-mic-blocked");
   });
+
+  test("voice layout: a long newest subtitle stays fully visible, also after the area shrinks", async ({ page }) => {
+    await page.goto("/?preview=encounter&call=speaking&mic=blocked&long=1");
+    await expect(page.locator(".bubble--current")).toContainText("walked the dog");
+    await expectNewestLineVisible(page);
+    await shoot(page, "voice-long-line");
+    // The window gets lower (e.g. a browser bar appears): the subtitles stay pinned to their end.
+    const size = page.viewportSize();
+    expect(size).toBeTruthy();
+    if (size) await page.setViewportSize({ width: size.width, height: size.height - 80 });
+    await expect(async () => expectPinnedToEnd(page)).toPass({ timeout: 2_000 });
+  });
+
+  for (const kind of ["join", "unavailable"] as const) {
+    test(`voice error: ${kind}`, async ({ page }) => {
+      await page.goto(`/?preview=error&voice=${kind}`);
+      await expect(page.getByRole("alert")).toContainText(kind === "join" ? "The patient did not join." : "Voice is not available.");
+      await expect(page.getByRole("button", { name: "Continue in text mode" })).toBeInViewport();
+      await expect(page.getByRole("button", { name: /retry/i })).toBeInViewport();
+      await expect(page.getByRole("button", { name: /back/i })).toBeInViewport();
+      await expectNoHorizontalOverflow(page, [".panel"]);
+      await shoot(page, `voice-error-${kind}`);
+    });
+  }
 
   for (const offer of ["available", "unavailable"] as const) {
     test(`picker mode choice: voice ${offer}`, async ({ page }) => {

@@ -1,4 +1,4 @@
-/** Session reducer (src/state/session.ts): picker part and text-mode encounter. Pure, no DOM, no network. */
+/** Session reducer (src/state/session.ts): picker part, text-mode and voice-mode encounter. Pure, no DOM, no network. */
 import { describe, expect, it } from "vitest";
 import {
   FIXTURE_CASES,
@@ -12,12 +12,15 @@ import {
   createInitialState,
   effectiveDebug,
   isDebugAllowed,
+  isPatientSpeaking,
   revealedSoFar,
   sessionReducer,
+  toActivity,
   type Action,
   type State,
   type TurnDebugEvent,
 } from "../src/state/session.js";
+import type { AgentActivity, TranscriptSegment } from "../src/voice/transport.js";
 
 const HEALTH: HealthResponse = { ok: true, engine: "fake", voice: false, debugAllowed: true };
 
@@ -416,6 +419,237 @@ describe("sessionReducer (text encounter)", () => {
       turnOpen: false,
       debugPref: true,
     });
+  });
+});
+
+describe("sessionReducer (voice encounter)", () => {
+  const VOICE_HEALTH: HealthResponse = { ...HEALTH, voice: true };
+  const START: Action = { type: "start_requested", caseId: "angina-stable-001", personaId: "P-downplayer" };
+
+  /**
+   * Picker with voice available and chosen.
+   * @param debugPref Tutor toggle.
+   * @returns The state.
+   */
+  function voicePicking(debugPref = false): State {
+    return run(createInitialState(debugPref), [
+      { type: "cases_requested" },
+      { type: "cases_loaded", cases: FIXTURE_CASES, health: VOICE_HEALTH },
+      { type: "mode_selected", mode: "voice" },
+    ]);
+  }
+
+  /**
+   * A transcription action.
+   * @param segment Segment fields.
+   * @param at Arrival time.
+   * @returns The action.
+   */
+  function seg(segment: TranscriptSegment, at = 1000): Action {
+    return { type: "voice_event", event: { type: "transcription", segment }, at };
+  }
+
+  /**
+   * An agent-state action.
+   * @param state Agent state.
+   * @returns The action.
+   */
+  function agentState(state: AgentActivity): Action {
+    return { type: "voice_event", event: { type: "agent_state", state } };
+  }
+
+  /**
+   * A voice session that is connected, with the agent in the room and listening.
+   * @param debugPref Tutor toggle.
+   * @returns The state.
+   */
+  function joined(debugPref = false): State {
+    return run(voicePicking(debugPref), [
+      START,
+      { type: "session_created", sessionId: "voice-session" },
+      { type: "voice_event", event: { type: "connection", state: "connected", byUser: false } },
+      { type: "voice_event", event: { type: "agent", joined: true } },
+      agentState("listening"),
+    ]);
+  }
+
+  it("Start in voice: connecting, the patient is joining, nothing to send; no open turn after creation", () => {
+    let state = sessionReducer(voicePicking(), START);
+    expect(state).toMatchObject({
+      phase: "connecting",
+      activity: "joining",
+      voice: { connection: "connecting", agentJoined: false, mic: "pending" },
+    });
+    expect(state.session?.mode).toBe("voice");
+    state = sessionReducer(state, { type: "session_created", sessionId: "voice-session" });
+    expect(state.turnOpen).toBe(false);
+    expect(canSend(state)).toBe(false);
+  });
+
+  it("becomes active only when the room is connected and the agent joined", () => {
+    let state = run(voicePicking(), [START, { type: "session_created", sessionId: "voice-session" }]);
+    state = sessionReducer(state, { type: "voice_event", event: { type: "connection", state: "connected", byUser: false } });
+    expect(state.phase).toBe("connecting");
+    state = sessionReducer(state, { type: "voice_event", event: { type: "agent", joined: true } });
+    expect(state).toMatchObject({ phase: "active", activity: "listening" });
+    expect(canSend(state)).toBe(true);
+  });
+
+  it("a state event before the agent joined does not make the session active", () => {
+    const state = run(voicePicking(), [
+      START,
+      { type: "turn_event", event: { type: "state", event: FIXTURE_VOICE_TURN[0]! } },
+    ]);
+    expect(state.phase).toBe("connecting");
+    expect(state.emotion).toEqual({ label: "anxious", intensity: 0.35 });
+  });
+
+  it("student_sent in voice appends the line and leaves turn and activity to the agent", () => {
+    const state = sessionReducer(joined(), { type: "student_sent", text: "Any allergies?", at: 5 });
+    expect(state.transcript.at(-1)).toMatchObject({ role: "student", text: "Any allergies?", final: true });
+    expect(state).toMatchObject({ turnOpen: false, activity: "listening" });
+    expect(canSend(state)).toBe(true);
+  });
+
+  it("toActivity maps every agent state", () => {
+    const table: Record<AgentActivity, string> = {
+      initializing: "joining",
+      idle: "listening",
+      listening: "listening",
+      thinking: "thinking",
+      speaking: "speaking",
+    };
+    for (const [agent, activity] of Object.entries(table)) expect(toActivity(agent as AgentActivity)).toBe(activity);
+  });
+
+  it("the agent state drives the activity; speaking counts as the patient talking", () => {
+    let state = sessionReducer(joined(), agentState("thinking"));
+    expect(state.activity).toBe("thinking");
+    expect(isPatientSpeaking(state)).toBe(false);
+    state = sessionReducer(state, agentState("speaking"));
+    expect(isPatientSpeaking(state)).toBe(true);
+    state = sessionReducer(state, agentState("idle"));
+    expect(state.activity).toBe("listening");
+  });
+
+  it("subtitle segments upsert one line in place by segment id; a final line stays final", () => {
+    let state = run(joined(), [
+      seg({ id: "SG_1", role: "student", text: "Do you", final: false }, 10),
+      seg({ id: "SG_1", role: "student", text: "Do you smoke?", final: true }, 20),
+    ]);
+    expect(state.transcript).toEqual([{ id: "seg:SG_1", role: "student", text: "Do you smoke?", final: true, at: 10 }]);
+    state = run(state, [
+      seg({ id: "SG_p1", role: "patient", text: "Now", final: false }),
+      seg({ id: "SG_p1", role: "patient", text: "Now and then.", final: false }),
+      seg({ id: "SG_p1", role: "patient", text: "Now and then.", final: true }),
+    ]);
+    expect(state.transcript.map((l) => [l.id, l.text, l.final])).toEqual([
+      ["seg:SG_1", "Do you smoke?", true],
+      ["seg:SG_p1", "Now and then.", true],
+    ]);
+    const same = sessionReducer(state, seg({ id: "SG_p1", role: "patient", text: "Now and then.", final: false }));
+    expect(same).toBe(state);
+  });
+
+  it("an open student interim is finalised when a patient segment starts", () => {
+    const state = run(joined(), [
+      seg({ id: "SG_1", role: "student", text: "Do you smo", final: false }),
+      seg({ id: "SG_p1", role: "patient", text: "Now", final: false }),
+    ]);
+    expect(state.transcript.map((l) => [l.role, l.final])).toEqual([
+      ["student", true],
+      ["patient", false],
+    ]);
+  });
+
+  it("an open student interim is finalised when the patient starts thinking or speaking", () => {
+    for (const next of ["thinking", "speaking"] as const) {
+      const state = run(joined(), [seg({ id: "SG_1", role: "student", text: "Do you smo", final: false }), agentState(next)]);
+      expect(state.transcript[0]?.final).toBe(true);
+    }
+    const listening = run(joined(), [seg({ id: "SG_1", role: "student", text: "Do", final: false }), agentState("listening")]);
+    expect(listening.transcript[0]?.final).toBe(false);
+  });
+
+  it("a recoverable error is a notice that keeps the agent-driven activity", () => {
+    const state = run(joined(), [
+      agentState("speaking"),
+      { type: "turn_event", event: { type: "state", event: { type: "error", message: "slow", recoverable: true } } },
+    ]);
+    expect(state).toMatchObject({ phase: "active", activity: "speaking" });
+    expect(state.notice).toBeTruthy();
+  });
+
+  it("errors of a voice session offer text mode", () => {
+    const failed = sessionReducer(joined(), { type: "failed", message: "The patient did not join." });
+    expect(failed.error).toEqual({ message: "The patient did not join.", offerTextMode: true });
+    const fatal = sessionReducer(joined(), {
+      type: "turn_event",
+      event: { type: "state", event: { type: "error", message: "agent down", recoverable: false } },
+    });
+    expect(fatal.error).toEqual({ message: "agent down", offerTextMode: true });
+    const early = run(voicePicking(), [START, { type: "failed", message: "Voice is not available.", code: "voice_unavailable" }]);
+    expect(early.error?.offerTextMode).toBe(true);
+  });
+
+  it("turn_debug from vip.state is kept only in tutor view", () => {
+    const voiceEvents: Action[] = FIXTURE_VOICE_TURN.slice(0, 2).map((event) => ({ type: "turn_event", event: { type: "state", event } }));
+    expect(run(joined(false), voiceEvents).debugEvents).toEqual([]);
+    expect(JSON.stringify(run(joined(false), voiceEvents))).not.toContain("F-smoking");
+    expect(run(joined(true), voiceEvents).debugEvents).toHaveLength(1);
+  });
+
+  it("tracks the microphone: pending while switching, on, off, blocked on a refusal", () => {
+    let state = sessionReducer(joined(), { type: "voice_event", event: { type: "mic", enabled: true } });
+    expect(state.voice?.mic).toBe("on");
+    state = sessionReducer(state, { type: "mic_requested" });
+    expect(state.voice?.mic).toBe("pending");
+    state = sessionReducer(state, { type: "voice_event", event: { type: "mic", enabled: false } });
+    expect(state.voice?.mic).toBe("off");
+    state = sessionReducer(state, { type: "voice_event", event: { type: "mic", enabled: false, error: "Permission denied" } });
+    expect(state.voice?.mic).toBe("blocked");
+    expect(state.phase).toBe("active");
+  });
+
+  it("follows reconnecting and back", () => {
+    let state = sessionReducer(joined(), { type: "voice_event", event: { type: "connection", state: "reconnecting", byUser: false } });
+    expect(state.voice?.connection).toBe("reconnecting");
+    state = sessionReducer(state, { type: "voice_event", event: { type: "connection", state: "connected", byUser: false } });
+    expect(state).toMatchObject({ phase: "active", voice: { connection: "connected" } });
+  });
+
+  it("asks for the chosen pipeline only in tutor view", () => {
+    const tutor = run(voicePicking(true), [{ type: "pipeline_selected", pipeline: "realtime" }, START]);
+    expect(tutor.session?.pipeline).toBe("realtime");
+    const student = run(voicePicking(false), [{ type: "pipeline_selected", pipeline: "realtime" }, START]);
+    expect(student.session?.pipeline).toBeUndefined();
+    const text = run(voicePicking(true), [{ type: "pipeline_selected", pipeline: "realtime" }, { type: "mode_selected", mode: "text" }, START]);
+    expect(text.session?.pipeline).toBeUndefined();
+  });
+
+  it("start_requested with mode text replaces a live voice session (and only a voice one)", () => {
+    const state = sessionReducer(joined(), { ...START, mode: "text" } as Action);
+    expect(state).toMatchObject({ phase: "connecting", mode: "text", voice: null, transcript: [] });
+    expect(state.session?.mode).toBe("text");
+    expect(sessionReducer(opened(), { ...START, mode: "text" } as Action)).toEqual(opened());
+  });
+
+  it("New session clears the voice state and keeps the mode and pipeline choice", () => {
+    const state = run(joined(true), [
+      { type: "pipeline_selected", pipeline: "cascade" },
+      { type: "end_requested" },
+      { type: "end_done" },
+      { type: "new_session" },
+    ]);
+    expect(state).toMatchObject({ phase: "picking", voice: null, mode: "voice", pipelinePref: "cascade", session: null });
+  });
+
+  it("End finalises open subtitles", () => {
+    const state = run(joined(), [
+      seg({ id: "SG_1", role: "student", text: "Do", final: false }),
+      { type: "end_requested" },
+    ]);
+    expect(state.transcript[0]?.final).toBe(true);
   });
 });
 

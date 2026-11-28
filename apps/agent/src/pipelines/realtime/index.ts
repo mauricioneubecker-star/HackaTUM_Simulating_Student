@@ -11,6 +11,7 @@ import { voice } from "@livekit/agents";
 import { openaiRealtimeModel, realtimeModelId } from "../../providers/openaiRealtime.js";
 import { makeTurnDetector, timingToTurnHandling } from "../../turnHandling.js";
 import { endReasonOfClose } from "../cascade/index.js";
+import { handleSessionError } from "../sessionErrors.js";
 import type { PipelineContext, VoicePipelineImpl } from "../types.js";
 import { RealtimePatientAgent } from "./RealtimePatientAgent.js";
 import { realtimeVoiceFor } from "./voices.js";
@@ -47,12 +48,7 @@ export function wireSessionEvents(session: voice.AgentSession, agent: RealtimePa
     agent.noteFalseInterruption();
     console.warn("[vip] agent_false_interruption");
   });
-  session.on(E.Error, (ev) => {
-    const recoverable = ev.error.recoverable !== false;
-    console.warn(`[vip] session error (recoverable=${recoverable}): ${String((ev.error as { error?: unknown }).error ?? ev.error)}`);
-    ctx.publish({ type: "error", message: "A voice component had a problem.", recoverable });
-    if (!recoverable) ctx.encounter.end("error");
-  });
+  session.on(E.Error, (ev) => handleSessionError(ev, ctx));
   session.on(E.Close, (ev) => ctx.encounter.end(endReasonOfClose(ev)));
 }
 

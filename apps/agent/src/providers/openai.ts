@@ -28,6 +28,9 @@ export function parseOpenAiVoice(voice: string): (typeof OPENAI_VOICES)[number] 
 /**
  * OpenAI TTS adapter: one instance per (voice, instructions, speed) because the plugin only reads
  * `instructions` at construction. Wrapped in a `StreamAdapter` since OpenAI TTS is non-streaming.
+ * An interrupted reply aborts its request; the SDK rejects with `APIUserAbortError` (name "Error"), which the plugin
+ * 1.11.0 does not recognise as an abort, so LiveKit emits it as a non-recoverable `tts_error`. `createVoiceProviders`
+ * filters that for every provider (`quietAborts.ts`, #3).
  * @param env Environment (`OPENAI_API_KEY`).
  * @param model TTS model name.
  * @returns The adapter.

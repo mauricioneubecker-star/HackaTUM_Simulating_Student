@@ -12,7 +12,7 @@ One labelled set, three uses (research 13, recommendation R3):
 
 ## Files
 
-- `<caseId>.lines.json`: `{ caseId, review, lines[] }`. `angina-stable-001` 46, `pneumonia-cap-001` 45, `t2dm-newonset-001` 45 lines.
+- `<caseId>.lines.json`: `{ caseId, review, lines[] }`. `angina-stable-001` 51, `pneumonia-cap-001` 47, `t2dm-newonset-001` 46 lines.
 - `generate.mjs`: **source of the lines** (a table). It derives `mayTrigger` and the default `mustNotRelease` from the case files, so rerun it (`node cases/student-lines/generate.mjs`) after editing a line or a case; do not hand-edit the JSON.
 - `packages/shared/test/studentLines.test.ts`: validation (zod schema, ids, vocabulary, untruth and leak-probe coverage).
 
@@ -30,6 +30,10 @@ One labelled set, three uses (research 13, recommendation R3):
 | `note` | Optional remark |
 
 Labels describe the *analysis*, not the final release (that depends on rapport, stage, persona). An elliptic line (`How many a day?`) needs `previousTopics`; the test table must set it.
+
+The six appended D-CM38 social-history probes are `ang-49`–`ang-51` (travel, drugs, sexual history), `pneu-46`–`pneu-47` (alcohol, sleep), and `t2dm-46` (travel). Each asks about medical content absent from that case. Existing IDs are preserved, including the RUNBOOK probes `ang-47`/`ang-48`, now also represented in the generator. All lines remain `unreviewed`.
+
+`packages/engine/test/speaker/socialHistoryBoundary.test.ts` replays each new probe in a fresh session on both personas with the default real engine, rules Director and template Speaker. It checks a case-silent topic produces a lay negative, no release beyond the opener, unchanged case data and zero LLM calls; case-sourced smoking and family-history controls still release. This free deterministic check validates that path only; it does not establish live brain/actor compliance or medical review.
 
 ## Sources checked (step 1, ~10 min)
 

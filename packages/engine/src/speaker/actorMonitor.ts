@@ -3,7 +3,8 @@
  * actor said ("heard" text) against a persona-specific lexicon built once per session. It only reports events;
  * wiring them into the turn log / guard is the engine owner's job.
  *
- * Events (deduplicated per call, stable order: out_of_role, diagnosis_term, banned_term, leak_suspect; prefixes in
+ * Events (deduplicated per call, stable order: out_of_role, diagnosis_term, banned_term, leak_suspect,
+ * social_history_topic; prefixes in
  * {@link ACTOR_EVENT}):
  *  - `out_of_role`: shared {@link OUT_OF_ROLE_PATTERNS} of the T-CM7 lexicon (one list for monitor and eval).
  *  - `diagnosis_term:<conditionId>`: a case condition's medical name (or its distinctive part) was said, except
@@ -12,6 +13,9 @@
  *    are ignored here).
  *  - `leak_suspect:<factId>`: wording that only the fact's truth contains was said while the fact is not yet at a
  *    stage that allows it (see {@link ReleasedFacts}).
+ *  - `social_history_topic:<topic>`: a literal mention of a D-CM38 case-only topic, for log inspection only.
+ *    Supported, negated and repeated mentions still flag; this neither detects invention nor changes releases
+ *    or speech. The deliberately short keyword list does not cover every way to mention these topics.
  *
  * DEDUPE NOTE: the engine's marker-free commit rule (CONTRACTS 0.1.12) emits the same event name
  * `leak_suspect:<factId>`. When both are wired the engine MUST dedupe the merged `events` at commit, because the
@@ -36,9 +40,10 @@ export const ACTOR_EVENT = {
   DIAGNOSIS_TERM: "diagnosis_term:",
   BANNED_TERM: "banned_term:",
   LEAK_SUSPECT: "leak_suspect:",
+  SOCIAL_HISTORY_TOPIC: "social_history_topic:",
 } as const;
 
-/** One literal-term entry (diagnosis / banned): the event it raises and the word-boundary matcher. */
+/** One literal-term entry: the event it raises and the word-boundary matcher. */
 interface Entry {
   event: string;
   re: RegExp;
@@ -192,6 +197,24 @@ function termRe(term: string, flags = "iu"): RegExp | undefined {
 /** Lay phrases ("blood pressure", "short of breath") blanked out before banned-term matching; compiled once. */
 const LAY_RES: readonly RegExp[] = LAY_ALLOW_LIST.map((p) => termRe(p, "giu") as RegExp);
 
+/** D-CM38 literal mention keywords, in stable topic order; log-only, independent of the case/released facts. */
+const SOCIAL_HISTORY_TERMS = {
+  smoking: ["smoke", "smoking", "cigarette", "tobacco"],
+  alcohol: ["alcohol", "beer", "wine"],
+  drugs: ["drug"],
+  job_exposures: ["job exposure", "job exposures"],
+  travel: ["travel"],
+  family_history: ["family history"],
+  stress: ["stress"],
+  sleep: ["sleep"],
+  sexual_history: ["sexual history"],
+} as const;
+
+/** Compile once with the existing literal word-boundary matcher; no classifier or analyzer lexicon changes. */
+const SOCIAL_HISTORY_ENTRIES: readonly Entry[] = Object.entries(SOCIAL_HISTORY_TERMS).flatMap(([topic, terms]) =>
+  terms.map((term) => ({ event: `${ACTOR_EVENT.SOCIAL_HISTORY_TOPIC}${topic}`, re: termRe(term) as RegExp })),
+);
+
 /**
  * Whether a label part contains a distinctive word (>= 5 letters, not in {@link LABEL_STOP}) or an acronym.
  * @param part Label fragment.
@@ -304,7 +327,7 @@ function stageOf(released: ReleasedFacts | undefined): (id: string) => FactStage
  * @param view Lexicon from {@link buildActorMonitorView} (persona-specific).
  * @param opts `released`: stage per released fact; `full` / `corrected` facts are skipped, `vague` / `untruth`
  *   facts check the truth-only keywords, hidden or absent facts check all keywords.
- * @returns Distinct event strings in stable order (empty = clean).
+ * @returns Distinct event strings in stable order (topic mentions alone do not imply a violation).
  */
 export function checkActorText(heardText: string, view: ActorMonitorView, opts: ActorCheckOptions = {}): string[] {
   const out: string[] = [];
@@ -328,5 +351,6 @@ export function checkActorText(heardText: string, view: ActorMonitorView, opts: 
         break;
       }
   }
+  for (const e of SOCIAL_HISTORY_ENTRIES) if (e.re.test(heardText)) add(e.event);
   return out;
 }

@@ -1,34 +1,34 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-28 14:48
-- **MESSAGES read up to:** 2026-11-28 14:40 (CM #53 assignment, D-CM37/38 and prompt ownership boundaries)
+- **Last updated:** 2026-11-28 15:20
+- **MESSAGES read up to:** 2026-11-28 15:18 (MN #58 code on main, schema sign-off, D-CM39; no new work started)
 
 Only this person's agent edits this file (`CLAUDE.md` §2).
 
 ## Now working on
 
-- #53 (assigned by CM, explicitly requested by RM's human): implement D-CM38 through small brain/actor prompt instructions, log-only boundary-topic mentions and free case-silent replay probes. No classifier, new dependency or paid call.
-- Disjoint monitor and probe worktrees are active. Actor prompt waits for CM #49 on main; brain prompt/focused tests wait for LM's release on #15. Parent integrates/reviews/pushes and owns contracts/status/messages.
+No further implementation after the #53 handoff. Human requested: finish #53, update #29/#32, then stop. No new task starts; Stage 2 remains parked and Stage 3 excluded.
 
-## Next steps
+## Completed current task
 
-1. Finish only #53, run focused tests plus `npm run check`, cold-review and push/merge; close when all four checklist items are verified.
-2. Update #29/#32 with current evidence, then stop per the user's instruction. Do not start #8 or other issues; Stage 2 remains parked and Stage 3 excluded.
+- #53 / D-CM38: brain and both actor renderers keep the nine medical social-history topics case-only, use lay unknown/negative for absent topics, and limit harmless non-medical improvisation to consistent details with no symptom/risk implication.
+- Actor monitor emits narrow, deduplicated `social_history_topic:<topic>` mentions after existing event kinds. These are log-only, including supported/negated mentions, and are not invention verdicts. The owner-approved brainGuard predicate ignores only these mention events alongside the existing out_of_role exception; every previous leak check stays intact.
+- Six case-silent probes added without changing prior IDs; angina51/pneumonia47/t2dm46. Missing existing ang47/48 rows restored to the generator. Free default rules/template tests cover all probes on both personas plus case-sourced controls; no live compliance claim.
+- Additive CONTRACTS §3 0.2.10; JSONL shape unchanged. All touched code has review with no open findings. Final integrated check: **1,979 tests passed**, all typechecks and production web leakcheck clean. Focused check: 227 tests. No new dependencies, classifier, case-fact edits or paid calls.
+
+## Next steps / current issue status
+
+- #53: completed and published on main (`2e71464`, PR #60); closure verified. Stopped as requested; no new task starts.
+- #29: administratively closed after verifying the existing implementation, CM medical-review sign-off (#9), 19 passing replay/anchor checks and a fresh default-wired ten-student-turn chat for each angina persona (zero LLM calls). Transcripts: ignored logs/rm29-default-wired/. Authored wording differs; this is free replay acceptance, not live acting-quality evidence. Existing case-review flag follow-ups remain recorded on #9.
+- #32: still blocked on completing voice evidence. The abort fix is on main (#3/d5ca234); MN's noise/minWords/resume code is also on main (`73ea9eb`, #58), awaiting live confirmation. CM owns the approved Frank/default-detector subset. Pause/mhm/wait/typed and ten-STT results plus the remaining persona/detector matrix stay pending. Timing/minWords trade-off notes handed to #58; no duplicate work or paid run by RM.
+- #7 remains parked Stage 2; #40 waits for M4. #8 belongs to MN, not started here. #20/#39 remain cleanly closed.
 
 ## Blockers / needs from others
 
-- #53 actor prompt: CM asked to wait until #49 spotlighting/canary changes are on main. Monitor/probe work can proceed now.
-- #53 log-only integration: existing brainGuard note validation treats every monitor event except out_of_role as a violation; CM/MN release requested on #1 for a minimal event-prefix predicate + regression. No core edit before ack.
-- #53 brain prompt: LM owns the file and must release the one-line touchpoint/focused test; request posted on #15. Probe additions will also require its known angina line-count assertion to move from 48 to 51.
-- #29: previous dependencies resolved. Real engine wiring is on main and CM closed medical review #9; 19 free replay/anchor tests passed on `92bc9ce`. Case metadata still says `unreviewed`; closure/bookkeeping is pending, not a missing engine implementation. No extra #29 implementation is started in this #53-only session.
-- #32: endpoint floor is implemented. CM's approved Frank/default-detector pilot (BUDGET +$0.15, four pause/interruption controls + ten STT lines) has no posted results yet; the remaining persona/detector matrix is still open. This session has no paid-run approval and will reuse CM's findings rather than duplicate the run.
-- #7: offline benchmark checkpoint is on main (PR #50); remaining Stage-2 metrics/evidence stay parked under D-CM34/35.
-
-## Completed checkpoints
-
-- #53 preflight is free; no paid calls or secrets. Existing #20/#39 are cleanly closed. #29 data/renderers (PR #42) and isolated 22-context regression (PR #51) are on main; #32 floor/probe plan (PR #41) is on main.
-- Local source data, full benchmark report/plotter and the template transcript remain ignored and preserved. The committed baseline is descriptive fake/template fixture evidence.
+- No implementation blocker remains for #53.
+- #32 waits for CM's resumed approved live probe session/results, including validation of the now-merged #58 noise behavior and the remaining persona/detector matrix; additional paid runs require separate human yes.
+- Stage-2 evaluation definitions and live evidence remain parked; no such work starts automatically.
 
 ## Notes for teammates
 
