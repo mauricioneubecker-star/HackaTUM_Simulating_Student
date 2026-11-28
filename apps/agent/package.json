@@ -7,7 +7,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run --passWithNoTests",
-    "dev": "tsx src/main.ts dev"
+    "dev": "tsx src/main.ts dev",
+    "token": "tsx scripts/token.ts"
   },
   "dependencies": {
     "@livekit/agents": "^1.11.0",
