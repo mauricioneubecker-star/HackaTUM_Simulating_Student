@@ -3,6 +3,7 @@
  * Kept local to `@vip/engine` (no shared-contract change).
  */
 import type { MvpCaseFile } from "@vip/shared";
+import type { BrainUsage } from "./brainUsage.js";
 
 /** Deterministic checks of T-CM7 v1. */
 export const CHECK_KINDS = ["leak", "jargon", "out_of_role", "too_long", "stage_regression"] as const;
@@ -75,12 +76,16 @@ export interface SessionReport {
   findings: Finding[];
   /** Present when the check ran degraded (e.g. case file missing: `too_long`, banned terms, ICE ids not checked). */
   warnings?: string[];
+  /** Since #102: counts of the brain's optional parts; only when the session has llm turns. */
+  brain?: BrainUsage;
 }
 
 /** Per-persona summary over many session reports (counts are sums). */
 export interface PersonaSummary extends SessionMetrics {
   personaId: string;
   sessions: number;
+  /** Since #102: summed brain counts; only when some session has llm turns. */
+  brain?: BrainUsage;
 }
 
 /** The part of a case file the context builder reads. */

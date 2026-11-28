@@ -5,6 +5,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { TurnLogLine } from "@vip/shared";
+import { addBrainUsage, emptyBrainUsage, renderBrainUsage } from "./brainUsage.js";
 import { checkSession, contextFromCase } from "./checks.js";
 import type { CaseForContext, CheckContext, PersonaSummary, SessionReport } from "./types.js";
 
@@ -46,6 +47,7 @@ export function parseTurnLog(text: string, source = "log"): TurnLogLine[] {
     }
     if (!obj || typeof obj !== "object" || (obj as { v?: unknown }).v !== "0.2")
       throw new Error(`${source}:${i + 1}: not a TurnLogLine v0.2`);
+    if ((obj as { kind?: unknown }).kind !== undefined) return; // order lines (§3 0.2.13) are not turns
     out.push(obj as TurnLogLine);
   });
   return out;
@@ -63,7 +65,12 @@ export function summarizeByPersona(reports: SessionReport[]): PersonaSummary[] {
     const sum = (f: (r: SessionReport) => number): number => rs.reduce((s, r) => s + f(r), 0);
     const turns = sum((r) => r.metrics.turns);
     const jargonTurns = sum((r) => r.metrics.jargonTurns);
+    const withBrain = rs.filter((r) => r.brain);
+    const brain = withBrain.length
+      ? withBrain.reduce((acc, r) => addBrainUsage(acc, r.brain!), emptyBrainUsage())
+      : undefined;
     return {
+      ...(brain ? { brain } : {}),
       personaId,
       sessions: rs.length,
       turns,
@@ -114,6 +121,11 @@ export function renderMarkdown(reports: SessionReport[], summaries: PersonaSumma
       `| ${s.personaId} | ${s.sessions} | ${s.turns} | ${s.leaks} (${s.leaksMarkup}+${s.leaksEvents}) | ` +
         `${(s.jargonRate * 100).toFixed(1)}% | ${s.outOfRole} | ${s.tooLong} | ${s.stageRegressions} | ${s.meanSentences.toFixed(2)} |`,
     );
+  const brainRows = summaries.filter((s) => s.brain);
+  if (brainRows.length) {
+    lines.push("", "## Brain output (llm turns)", "");
+    for (const s of brainRows) lines.push(`- ${s.personaId}: ${renderBrainUsage(s.brain!)}`);
+  }
   const warnings = [...new Set(reports.flatMap((r) => r.warnings ?? []))];
   if (warnings.length) lines.push("", ...warnings.map((w) => `WARNING: ${w}`));
   const origin =[...new Set(reports.flatMap((r) => r.speakers.map((sp) => `${sp}`)))].join(", ");

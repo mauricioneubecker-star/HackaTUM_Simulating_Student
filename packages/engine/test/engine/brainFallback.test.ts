@@ -120,7 +120,16 @@ describe("brain path (director: llm)", () => {
     const { reply, result } = await ask(e, "Does anything run in your family?");
     expect(reply.plan.releases.map((r) => r.id)).toEqual(["F-family"]);
     expect(reply.plan.analysis.source).toBe("llm");
-    expect(result.director).toEqual({ source: "llm", appraisal: { anxiety: 0.1 } });
+    expect(result.director).toEqual({
+      source: "llm",
+      appraisal: { anxiety: 0.1 },
+      brain: {
+        parts: ["appraisal", "direction"],
+        appraisalRaw: { anxiety: 0.1 },
+        direction: { intent: "worry", kept: true },
+        reason: "test",
+      },
+    });
     expect(result.events).toEqual(["topic_dropped_no_evidence:travel", "release_blocked:F-pain:no_trigger"]);
     expect(seen.at(-1)!.direction).toEqual({ intent: "worry", note: "sounds a bit tense" });
     expect(inputs[0]!.utterance).toBe("Does anything run in your family?");

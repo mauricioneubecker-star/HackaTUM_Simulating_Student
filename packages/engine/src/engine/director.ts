@@ -34,6 +34,7 @@ import type {
   Unit,
 } from "@vip/shared";
 import { flagEvents, withFlags, type TurnFlag, type TurnFlagger } from "../director/flags.js";
+import { buildBrainLog } from "../director/brainLog.js";
 import { nextGateRapport } from "../director/releaseAllowed.js";
 import { recentHistory } from "./context.js";
 import type { BrainGuard } from "./types.js";
@@ -294,7 +295,11 @@ export async function runDirector(parts: DirectorParts, turn: DirectorTurn): Pro
         ...(phase2.direction ? { direction: phase2.direction } : {}),
         flags,
         events: [...flagEv, ...parseEventsOf(decision), ...phase1.events, ...phase2.events],
-        director: { source: "llm", ...(appraisal && Object.keys(appraisal).length ? { appraisal: { ...appraisal } } : {}) },
+        director: {
+          source: "llm",
+          brain: buildBrainLog(decision, { directionKept: !!phase2.direction, endHonoured: !!phase2.plan.end }),
+          ...(appraisal && Object.keys(appraisal).length ? { appraisal: { ...appraisal } } : {}),
+        },
         ...(gated.gateRapport !== undefined ? { gateRapport: gated.gateRapport } : {}),
         timings: {
           analyzeMs,

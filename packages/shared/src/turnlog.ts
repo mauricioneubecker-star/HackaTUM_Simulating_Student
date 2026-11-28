@@ -10,6 +10,8 @@
 import type { DiagnosticMethod, FactId, IceId, PersonaId, QuestionTopic } from "./case.js";
 import type {
   AffectState,
+  LieAction,
+  StageIntent,
   CommitResult,
   Deflection,
   FactStage,
@@ -20,6 +22,35 @@ import type {
   StudentAct,
 } from "./runtime.js";
 import type { SessionMode, TurnLatency, VoicePipeline } from "./protocol.js";
+
+/** Optional parts of a `BrainDecision` that `BrainLog.parts` can name (since §3 0.2.16, #102). */
+export type BrainPart = "appraisal" | "direction" | "lie" | "end" | "deflections" | "iceReleases";
+
+/**
+ * What the LLM brain actually proposed this turn and what the guard did with it (since §3 0.2.16, #102), for
+ * evaluating whether the model uses its optional output fields. Log / tutor only: nothing here reaches the
+ * SpeakerContext or the actor.
+ */
+export interface BrainLog {
+  /**
+   * Optional parts the model sent, after the parser's leniency and before the guard. `deflections` and
+   * `iceReleases` only when non-empty; `end` when the model sent the key (true or false).
+   */
+  parts: BrainPart[];
+  /** Appraisal deltas as proposed, before clamping (`director.appraisal` holds the applied ones). */
+  appraisalRaw?: Partial<Record<"anxiety" | "irritation" | "sadness" | "pain" | "embarrassment" | "rapport", number>>;
+  /** The proposed stage direction; `kept` is false when the guard dropped it (e.g. event `direction_dropped_leak`). */
+  direction?: { intent: StageIntent; kept: boolean };
+  /**
+   * The proposed handling of an untruth. `applied` = the engine acted on it; the engine does not consume
+   * `BrainDecision.lie` yet (the lie stance comes from the challenge rules), so this is `false` until it does.
+   */
+  lie?: { factId: FactId; action: LieAction; applied: boolean };
+  /** `proposed` = the model said the encounter ends; `honoured` = an end trigger also fired and the plan ends. */
+  end?: { proposed: boolean; honoured: boolean };
+  /** The brain's reason cut to 160 characters. Log / tutor only, never sent to the actor. */
+  reason?: string;
+}
 
 export interface TurnLogLine {
   v: "0.2";
@@ -56,6 +87,8 @@ export interface TurnLogLine {
      * Director used (event `brain_fallback`).
      */
     source?: "llm" | "rules" | "fallback";
+    /** Since §3 0.2.16 (#102), only with `source: "llm"`: what the brain proposed and what the guard did with it. */
+    brain?: BrainLog;
     /** Appraisal deltas actually applied (after clamping). */
     appraisal?: Partial<Record<"anxiety" | "irritation" | "sadness" | "pain" | "embarrassment" | "rapport", number>>;
     /** The student challenged this untruth fact (after the engine's check). */

@@ -2,6 +2,7 @@
  * Deterministic consistency checks (T-CM7 v1): pure functions over `TurnLogLine`s. No LLM, no I/O.
  * Checks: leak, jargon, out_of_role, too_long (per turn) and stage_regression (across turns).
  */
+import { summariseBrain } from "./brainUsage.js";
 import type { FactStage, TurnLogLine } from "@vip/shared";
 import { MAX_SENTENCES } from "../persona/presets.js";
 import { countSentences, findJargon, findOutOfRole } from "./lexicon.js";
@@ -124,6 +125,7 @@ export function checkSession(lines: TurnLogLine[], ctx: CheckContext): SessionRe
     }
   }
   const first = sorted[0];
+  const brain = summariseBrain(sorted);
   const count = (k: Finding["check"]): number => findings.filter((f) => f.check === k).length;
   const turns = sorted.length;
   const jargonTurns = new Set(findings.filter((f) => f.check === "jargon").map((f) => f.turn)).size;
@@ -148,6 +150,7 @@ export function checkSession(lines: TurnLogLine[], ctx: CheckContext): SessionRe
     speakers: [...new Set(sorted.map((l) => l.models.speaker))],
     metrics,
     findings,
+    ...(brain.llmTurns ? { brain } : {}),
     ...(ctx.warnings?.length ? { warnings: [...ctx.warnings] } : {}),
   };
 }
