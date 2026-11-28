@@ -35,7 +35,7 @@
 | `ENGINE` | `fake` (keyword mock, **not** the demo engine; try-out and offline CI only) | `real` (default, D-CM46; the demo engine; with the defaults `SPEAKER=llm` + `LLM_MODE=live` it spends; free: `SPEAKER=template LLM_MODE=replay`) |
 | `SPEAKER` | `template` (free; tests pin it) | `llm` (default, D-CM46) |
 | `LLM_MODE` | `replay` (free phrase bank; tests pin it), `fake` | `live` (default, D-CM46; paid, needs `OPENAI_API_KEY`) |
-| `DIRECTOR` | `rules` | `llm` |
+| `DIRECTOR` | `rules` (free; tests pin it) | `llm` (default, D-CM46; `BRAIN_MODEL` defaults to `gpt-5.4-mini`) |
 | Voice session (STT/TTS) | none | any session with real audio |
 
   Real engine: `ENGINE=real SPEAKER=llm npm run demo` (`real` is the default; make sure `.env` does not set `ENGINE=fake`).

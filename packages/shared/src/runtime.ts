@@ -816,10 +816,10 @@ export const DEFAULT_LLM_MODE: LlmMode = "live";
 
 export type DirectorMode = "rules" | "llm" | "hybrid";
 /**
- * Used when EngineConfig.director is unset: no LLM calls by accident. The demo default (`llm`?) is decided after
- * the paid latency probe (human yes, D-CM16); this type default stays `rules`.
+ * Used when EngineConfig.director is unset: `llm` (D-CM39 / D-CM46, #81; brain model default `gpt-5.4-mini`, paid with
+ * `llmMode: "live"`). Tests and free scripts pin `rules`.
  */
-export const DEFAULT_DIRECTOR_MODE: DirectorMode = "rules";
+export const DEFAULT_DIRECTOR_MODE: DirectorMode = "llm";
 
 export interface EngineConfig {
   /** Since §5 0.1.4 (D-CM15): Director mode; unset = DEFAULT_DIRECTOR_MODE. Env `DIRECTOR`. */

@@ -52,7 +52,8 @@ describe("loadEngineConfig", () => {
       speaker: "llm", // D-CM46
       speakerModel: "gpt-5.4-mini",
       llmMode: "live", // D-CM46
-      director: "rules",
+      director: "llm", // D-CM46 / #81
+      brainModel: "gpt-5.4-mini",
       brainTimeoutMs: DEFAULT_BRAIN_TIMEOUT_MS,
       analyzerTimeoutMs: 350,
       historyTurns: 40,
@@ -134,7 +135,7 @@ describe("loadEngineConfig", () => {
     expect(cfg.brainTimeoutMs).toBe(DEFAULT_BRAIN_TIMEOUT_MS);
     expect(cfg.llmMode).toBe("live"); // D-CM46 default
     expect(cfg.casesDir).toBe(join(ROOT, "cases"));
-    expect(cfg.brainModel).toBeUndefined();
+    expect(cfg.brainModel).toBe("gpt-5.4-mini"); // DIRECTOR unset = llm: default brain model (#81)
   });
 
   it.each([
@@ -156,7 +157,7 @@ describe("loadEngineConfig", () => {
 
 describe("createLlmClient (S1.0: no-op until T-CM3 wires its clients)", () => {
   it("yields nothing with the free config (template speaker, rules director)", async () => {
-    const cfg = loadEngineConfig({ SPEAKER: "template", LLM_MODE: "replay" }, { repoRoot: ROOT });
+    const cfg = loadEngineConfig({ SPEAKER: "template", LLM_MODE: "replay", DIRECTOR: "rules" }, { repoRoot: ROOT });
     expect(await drain(cfg)).toEqual([]);
   });
 
@@ -185,5 +186,16 @@ describe("default config without a key (#81, D-CM46)", () => {
   it("fails the first live request with a clear no-key error", async () => {
     const cfg = loadEngineConfig({}, { repoRoot: ROOT });
     await expect(drain(cfg)).rejects.toThrow(/no API key/);
+  });
+});
+
+describe("director and brain defaults (#81)", () => {
+  /** Unset DIRECTOR resolves to llm with the default brain model; DIRECTOR=rules needs no brain model (free config). */
+  it("resolves unset DIRECTOR/BRAIN_MODEL to llm / gpt-5.4-mini, and rules to no brain model", () => {
+    const cfg = loadEngineConfig({}, { repoRoot: ROOT });
+    expect(cfg.director).toBe("llm");
+    expect(cfg.brainModel).toBe("gpt-5.4-mini");
+    expect(loadEngineConfig({ DIRECTOR: "rules" }, { repoRoot: ROOT }).brainModel).toBeUndefined();
+    expect(loadEngineConfig({ BRAIN_MODEL: "m-2" }, { repoRoot: ROOT }).brainModel).toBe("m-2");
   });
 });

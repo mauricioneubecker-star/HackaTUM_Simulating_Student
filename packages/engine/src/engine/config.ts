@@ -22,6 +22,8 @@ export const DEFAULT_HISTORY_TURNS = 40;
 export const DEFAULT_ANALYZER_TIMEOUT_MS = 350;
 /** Speaker model for SPEAKER=llm (docs/build/README.md §6; the T-CM3 latency probe may change it). */
 export const DEFAULT_SPEAKER_MODEL = "gpt-5.4-mini";
+/** Brain model used when DIRECTOR=llm and BRAIN_MODEL is unset (D-CM39, probe P1 #57; #81). */
+export const DEFAULT_BRAIN_MODEL = "gpt-5.4-mini";
 
 /**
  * Walk up from `from` to the first folder whose package.json has a `"workspaces"` field.
@@ -86,7 +88,7 @@ function pickSetValues(env: Record<string, string | undefined>): Partial<Record<
  * Read the engine's env vars (README §6), fill defaults and resolve paths against the repo root.
  * Reads SPEAKER, SPEAKER_MODEL, LLM_MODE, DIRECTOR, BRAIN_MODEL, BRAIN_TIMEOUT_MS, ANALYZER_MODEL,
  * ANALYZER_TIMEOUT_MS, REFLECTOR_MODEL, CASES_DIR, VIP_LOG_DIR, ALLOW_DEBUG; everything else is ignored.
- * Defaults (D-CM46): speaker `llm`, llmMode `live` (paid, needs OPENAI_API_KEY), director `rules`; tests pin `replay`/`template`.
+ * Defaults (D-CM46): speaker `llm`, llmMode `live` (paid, needs OPENAI_API_KEY), director `llm` (brain `gpt-5.4-mini`); tests pin `replay`/`template`.
  * @param env Usually `process.env` after dotenv has loaded `<root>/.env`.
  * @param opts repoRoot: absolute repo root; default `findRepoRoot()` from the cwd.
  * @returns Config with `speaker` always set and absolute `casesDir` / `logDir`.
@@ -101,6 +103,7 @@ export const loadEngineConfig: LoadEngineConfig = (env, opts = {}) => {
   }
   const e = parsed.data;
   const repoRoot = resolve(opts.repoRoot ?? findRepoRoot());
+  const brainModel = e.BRAIN_MODEL ?? (e.DIRECTOR === "llm" ? DEFAULT_BRAIN_MODEL : undefined);
   const absolute = (p: string): string => (isAbsolute(p) ? p : join(repoRoot, p));
   return {
     speaker: e.SPEAKER,
@@ -108,7 +111,8 @@ export const loadEngineConfig: LoadEngineConfig = (env, opts = {}) => {
     llmMode: e.LLM_MODE,
     director: e.DIRECTOR,
     // Unset models are left out (not `undefined`), so `{ brainModel: "x", ...cfg }` keeps "x".
-    ...(e.BRAIN_MODEL ? { brainModel: e.BRAIN_MODEL } : {}),
+    // Only DIRECTOR=llm gets the default brain model, so a free rules config still needs no LLM (#81).
+    ...(brainModel ? { brainModel } : {}),
     brainTimeoutMs: e.BRAIN_TIMEOUT_MS,
     ...(e.ANALYZER_MODEL ? { analyzerModel: e.ANALYZER_MODEL } : {}),
     analyzerTimeoutMs: e.ANALYZER_TIMEOUT_MS,
