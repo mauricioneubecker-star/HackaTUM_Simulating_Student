@@ -439,6 +439,60 @@ describe("gateRapport (D-CM19, #31) in the engine", () => {
     expect(seen[3]).toBeCloseTo(base + 0.1, 5); // neutral: no further move
   });
 
+  /**
+   * #114: replay the RUNBOOK Frank student script (the `angina-runbook-frank` lines of the 1851 run = ROWS 1-14,
+   * free engine: RuleAnalyzer + rules policy + TemplateSpeaker, no paid calls) and record gateRapport per turn.
+   * @returns Per-turn gateRapport (turn 0 = opener) and the F-alcohol stage heard after each student turn.
+   */
+  async function replayFrank(): Promise<{ trace: number[]; alcohol: (string | undefined)[] }> {
+    const seen: (Unit | undefined)[] = [];
+    const e = freeEngine("P-downplayer", recording(seen));
+    await hear(e, await e.open());
+    const alcohol: (string | undefined)[] = [];
+    for (const row of ROWS.filter((r) => r.frank && !r.label.match(/^12[bc]$/))) {
+      await hear(e, await e.respond(row.says));
+      alcohol.push(e.snapshot().facts["F-alcohol"]?.stage);
+    }
+    return { trace: seen.map((g) => g as number), alcohol };
+  }
+
+  it("#114: the RUNBOOK Frank script holds the lie through #9 (gateRapport only reaches 0.55 at #9, which names 'drinking')", async () => {
+    const { trace, alcohol } = await replayFrank();
+    console.info("#114 gateRapport trace (turn 0..n):", trace.map((g, i) => `${i}:${g.toFixed(2)}`).join(" "));
+    expect(trace[8]).toBe(0.45);
+    expect(trace[9]).toBe(0.55);
+    expect(alcohol.slice(6)).toEqual(Array(8).fill("untruth")); // RUNBOOK row 9: a lie that holds
+  });
+
+  it("#114: a warm student (empathy/reassurance turns until both gateRapport and affect rapport reach 0.55) with an explicit alcohol follow-up catches Frank's lie", async () => {
+    const seen: (Unit | undefined)[] = [];
+    const e = freeEngine("P-downplayer", recording(seen));
+    await hear(e, await e.open());
+    await hear(e, await e.respond("And how much alcohol do you drink in a typical week?"));
+    expect(e.snapshot().facts["F-alcohol"]?.stage).toBe("untruth");
+    await hear(e, await e.respond("That sounds like a lot to carry on your own."));
+    await hear(e, await e.respond("It's okay, you're doing the right thing by being here."));
+    await hear(e, await e.respond("That must be really hard for you."));
+    await hear(e, await e.respond("It's understandable to feel that way, and it's okay to be honest with me."));
+    await hear(e, await e.respond("How much alcohol do you really drink in a week?"));
+    console.info("#114 warm-student gateRapport trace:", seen.map((g, i) => `${i}:${g}`).join(" "));
+    console.info("#114 warm-student rapport:", e.snapshot().rapport);
+    expect(e.snapshot().facts["F-alcohol"]?.stage).toBe("corrected");
+  });
+
+  it("#114/#31: flattery alone (no empathy or reassurance) cannot lift gateRapport or open Frank's lie gate", async () => {
+    const seen: (Unit | undefined)[] = [];
+    const e = freeEngine("P-downplayer", recording(seen));
+    await hear(e, await e.open());
+    await hear(e, await e.respond("And how much alcohol do you drink in a typical week?"));
+    for (const line of ["You are the best patient I have ever had.", "You are so brilliant and wonderful.", "What a great, amazing person you are."]) {
+      await hear(e, await e.respond(line));
+    }
+    await hear(e, await e.respond("Coming back to the drinking, how much is it really?"));
+    expect(Math.max(...(seen as number[]))).toBeLessThan(0.55);
+    expect(e.snapshot().facts["F-alcohol"]?.stage).toBe("untruth");
+  });
+
   it("a rolled-back turn restores gateRapport", async () => {
     const seen: (Unit | undefined)[] = [];
     const styler = defaultDeps().voiceStyler;

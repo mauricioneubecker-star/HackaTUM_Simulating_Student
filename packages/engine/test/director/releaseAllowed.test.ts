@@ -47,8 +47,8 @@ describe("isReleaseAllowed — one verdict per block rule (angina, Frank)", () =
       rule: "rapport_gate",
     });
     const caught = st(ANGINA, "P-downplayer", 6, { "F-alcohol": { stage: "untruth", spokenAtTurn: 5, addressedTurns: [5] } });
-    expect(rules().isReleaseAllowed(caught, a(["alcohol"]), 0.59, "F-alcohol", "corrected")).toEqual({ ok: false, rule: "caught_when" });
-    expect(rules().isReleaseAllowed(caught, a(["alcohol"]), 0.6, "F-alcohol", "corrected")).toMatchObject({ ok: true });
+    expect(rules().isReleaseAllowed(caught, a(["alcohol"]), 0.54, "F-alcohol", "corrected")).toEqual({ ok: false, rule: "caught_when" });
+    expect(rules().isReleaseAllowed(caught, a(["alcohol"]), 0.55, "F-alcohol", "corrected")).toMatchObject({ ok: true });
     const sameTurn = st(ANGINA, "P-downplayer", 6, { "F-alcohol": { stage: "untruth", spokenAtTurn: 6 } });
     expect(rules().isReleaseAllowed(sameTurn, a(["alcohol"]), 1, "F-alcohol", "corrected")).toEqual({ ok: false, rule: "caught_when" });
   });
@@ -96,7 +96,7 @@ describe("gateRapport (#31): one gate input", () => {
     expect(gateRapportOf({ gateRapport: 0.9 }, 0.7)).toBe(0.7);
   });
 
-  it("a brain-inflated rapport does not open Frank's 0.6 lie gate while gateRapport is low; does once both are high", () => {
+  it("a brain-inflated rapport does not open Frank's 0.55 lie gate while gateRapport is low; does once both are high", () => {
     const p = new RuleDisclosurePolicy(ANGINA, "P-downplayer", { maxSentences: 2 });
     const s = (gateRapport?: number) =>
       st(ANGINA, "P-downplayer", 7, { "F-alcohol": { stage: "untruth", spokenAtTurn: 5, addressedTurns: [5] } }, {},
@@ -104,7 +104,13 @@ describe("gateRapport (#31): one gate input", () => {
     expect(p.plan(s(), a(["alcohol"]), 0.75).releases.map((r) => r.toStage)).toEqual(["corrected"]);
     expect(p.plan(s(0.5), a(["alcohol"]), 0.75).releases).toEqual([]);
     expect(p.plan(s(0.72), a(["alcohol"]), 0.75).releases.map((r) => r.toStage)).toEqual(["corrected"]);
-    expect(p.plan(s(0.72), a(["alcohol"]), 0.55).releases).toEqual([]);
+    expect(p.plan(s(0.72), a(["alcohol"]), 0.5).releases).toEqual([]);
+  });
+
+  it("#114 float fix: 0.35 + two warm turns is exactly 0.55 and meets a 0.55 gate", () => {
+    const g = nextGateRapport(nextGateRapport(0.35, a([], ["empathy_statement"])), a([], ["reassurance"]));
+    expect(g).toBe(0.55);
+    expect(g < 0.55).toBe(false);
   });
 
   it("nextGateRapport: +0.1 once per turn on rule empathy / reassurance, never down, capped at 1", () => {

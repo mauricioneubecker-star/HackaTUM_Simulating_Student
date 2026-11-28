@@ -99,10 +99,12 @@ export const GATE_RAPPORT_STEP = 0.1;
  * exists yet), never from the brain, capped at 1. Start value: persona `rapportStart` (= profile.baselineRapport).
  * @param prev gateRapport after the previous turn.
  * @param ruleAnalysis The RuleAnalyzer's result for this turn (never the guarded brain analysis).
+ * The result is rounded to 2 decimals (#114 float fix: 0.35 + 0.1 + 0.1 is 0.5499999999999999 in IEEE doubles and
+ * would never meet a 0.55 gate).
  * @returns New gateRapport.
  */
 export function nextGateRapport(prev: Unit, ruleAnalysis: Pick<TurnAnalysis, "acts">): Unit {
-  return isRuleWarm(ruleAnalysis) ? Math.min(1, prev + GATE_RAPPORT_STEP) : prev;
+  return isRuleWarm(ruleAnalysis) ? Math.round(Math.min(1, prev + GATE_RAPPORT_STEP) * 100) / 100 : prev;
 }
 
 /**

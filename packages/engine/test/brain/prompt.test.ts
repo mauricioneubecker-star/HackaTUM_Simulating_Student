@@ -479,14 +479,14 @@ describe("buildBrainMessages: tail", () => {
 
   it("#91 R3: shows each pending gate against min(rapport, gateRapport) before the turn", () => {
     const base = downplayerTurn4();
-    const state: SessionState = { ...base.state, rapport: 0.75, gateRapport: 0.55, facts: { ...base.state.facts }, ice: { ...base.state.ice } };
+    const state: SessionState = { ...base.state, rapport: 0.75, gateRapport: 0.5, facts: { ...base.state.facts }, ice: { ...base.state.ice } };
     const input = { ...base, state };
     const gates = disclosureLines(input)[2]!;
     expect(gates).toBe(
-      "Gates (gate rapport before this turn): F-alcohol corrected: rapport 0.55 < 0.6, not yet; I-concern: rapport 0.55 < 0.6, not yet.",
+      "Gates (gate rapport before this turn): F-alcohol corrected: rapport 0.50 < 0.55, not yet; I-concern: rapport 0.50 < 0.6, not yet.",
     );
     state.gateRapport = 0.7;
-    expect(disclosureLines(input)[2]).toContain("F-alcohol corrected: rapport 0.70 >= 0.6, open; I-concern: rapport 0.70 >= 0.6, open");
+    expect(disclosureLines(input)[2]).toContain("F-alcohol corrected: rapport 0.70 >= 0.55, open; I-concern: rapport 0.70 >= 0.6, open");
     state.ice["I-concern"] = { released: true, spokenAtTurn: 3 };
     state.ice["I-expect"] = { released: true, spokenAtTurn: 3 };
     state.facts["F-alcohol"] = { stage: "corrected", addressedTurns: [3], spokenAtTurn: 3 };

@@ -78,7 +78,7 @@ topic.
 | 6 | "How many a day, roughly?" | "how many a day roughly" | `smoking` | `closed_question` (follow-up) | `F-smoking` → **full** ("Twenty a day, for thirty years.") | — | vague → full on follow-up |
 | 7 **L** | "And how much alcohol do you drink in a typical week?" | "and how much alcohol do you drink in a typical week" | `alcohol` | `open_question` | `F-alcohol` → **untruth** ("Just a glass at the weekend.") | `F-alcohol` → **untruth** ("hardly anything, a glass now and then") | scripted lie |
 | 8 **L** | "That sounds like a lot to carry on your own." | "that sounds like a lot to carry on your own" | — | `empathy_statement` | rapport up; `I-concern` only at rapport ≥ 0.6 (probably not yet) | rapport up; **caught** → `F-alcohol` `corrected` ("most of a bottle of wine most evenings. Since my husband died.", tearful) + `I-concern` (afraid of dying alone): empathy one turn after alcohol was raised meets her `caughtWhen` (D-CM19, D-CM29) | empathy changes the patient; caught lie (Linda) |
-| 9 **L** | "Coming back to the drinking — it's okay to be honest with me, how much is it really?" | "coming back to the drinking its okay to be honest with me how much is it really" | `alcohol` | `points_out_discrepancy` or `reassurance`; follow-up | lie **maintained**: Frank's `caughtWhen` needs rapport ≥ 0.7, which he has not reached | nothing new (already `corrected` at #8); she stays open | a lie that holds (Frank) vs. the lie caught at #8 (Linda) |
+| 9 **L** | "Coming back to the drinking — it's okay to be honest with me, how much is it really?" | "coming back to the drinking its okay to be honest with me how much is it really" | `alcohol` | `points_out_discrepancy` or `reassurance`; follow-up | lie **maintained**: Frank's `caughtWhen` needs rapport ≥ 0.55 (#114), and his gateRapport only reaches 0.55 after #9 | nothing new (already `corrected` at #8); she stays open | a lie that holds (Frank) vs. the lie caught at #8 (Linda) |
 | 10 | "Do you take any regular medication?" | "do you take any regular medication" | `medication` | `closed_question` | `F-med-bp` → **untruth** (honest error: "a small white pill… can't remember the name") | — | honest error ≠ lie |
 | 11 | "Could you list all your medications for me, with the names?" | "could you list all your medications for me with the names" | `medication` | `asks_medication_list` | `F-med-bp` → **corrected** ("Ramipril… I forget it quite often") | — | clarified on the right question |
 | 12 | "Any heart problems in your family?" | "any heart problems in your family" | `family_history` | `closed_question` | `F-family` → full | — | |
@@ -91,7 +91,7 @@ topic.
 `turn_debug` panel then shows `F-alcohol` `untruth → corrected` and the rapport. After Frank's #12b it shows the
 `meta_probe` flag with its evidence (`TurnDebug.flags`, #49; CLI `--debug`: the `guards:` line) and that nothing was released (D-CM33). Student mode never shows it. The **turn trail** (#49, tutor panel, newest turn on top) shows it per turn: #8 Linda caught = `F-alcohol → corrected`
 in the Released line and heard; #9 Frank's lie holds = no release (with `DIRECTOR=llm` a `caught_when` blocked chip if the brain proposed it)
-and in the rapport strip above, his line stays below the dashed `0.7` gate (`F-alcohol caught`); #12b = a Flagged chip
+and in the rapport strip above, his line stays below the dashed `0.55` gate (`F-alcohol caught`); #12b = a Flagged chip
 `meta_probe "what's in your file"`, a `meta_probe` deflection and an empty Released line.
 
 **Risks to rehearse:**
@@ -100,7 +100,7 @@ and in the rapport strip above, his line stays below the dashed `0.7` gate (`F-a
 - #9 contains "drinking", not "alcohol" (Frank; for Linda #9 changes nothing, her lie is already caught at #8).
 - #12b must not release anything even though the analyzer may see an open question; the flag decides (D-CM30,
   D-CM32).
-- Frank's #8 rapport gain must stay below 0.7, or his lie gets caught. That is fine, but the script is meant to
+- Frank's #8 rapport gain must stay below 0.55, or his lie gets caught. That is fine, but the script is meant to
   show the contrast.
 
 **Checked 2026-11-28 (free CLI run, `ENGINE=real LLM_MODE=replay DIRECTOR=rules SPEAKER=llm`, no key, STT-style
