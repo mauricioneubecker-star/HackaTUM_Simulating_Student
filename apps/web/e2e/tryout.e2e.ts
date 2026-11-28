@@ -422,6 +422,30 @@ test.describe("look previews (dev only)", () => {
     });
   }
 
+  test("faces (S1.6)", async ({ page }) => {
+    await page.goto("/?preview=faces");
+    await expect(page.locator("svg.face")).toHaveCount(8 * 3 + 1);
+    await page.screenshot({
+      path: `${OUT_DIR}${test.info().project.name}-faces.png`,
+      fullPage: true,
+      animations: "disabled",
+    });
+    // Talking mouth mid-animation (animations stay on for this one).
+    await page.locator('[data-face="speaking"]').screenshot({
+      path: `${OUT_DIR}${test.info().project.name}-face-speaking.png`,
+    });
+    for (const [label, intensity] of [
+      ["anxious", "1"],
+      ["in_pain", "0.6"],
+    ] as const) {
+      await page.goto(`/?preview=encounter&emotion=${label}&intensity=${intensity}&speaking=1`);
+      await checkEncounter(page);
+      await expect(page.locator(".patient-view")).toHaveAttribute("data-emotion", label);
+      await expect(page.locator("svg.face")).toHaveClass(/is-speaking/);
+      await shoot(page, `encounter-${label}`);
+    }
+  });
+
   test("end screen", async ({ page }) => {
     await page.goto("/?preview=end");
     await expect(page.getByRole("heading", { name: "Session ended" })).toBeVisible();

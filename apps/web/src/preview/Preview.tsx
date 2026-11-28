@@ -3,9 +3,11 @@
  * `?preview=encounter`, `?preview=encounter&pain=1`, the voice layout
  * `?preview=encounter&call=joining|listening|thinking|speaking[&mic=on|off|pending|blocked]`,
  * the picker's mode choice `?preview=picker&voice=available|unavailable` and `?preview=end`.
- * Sample content only.
+ * Face: `?preview=faces` (all emotions at intensity 0, 0.5 and 1) and
+ * `?preview=encounter&emotion=<label>&intensity=<0..1>&speaking=1` (combinable with `pain`,
+ * `call` and `mic`). Sample content only.
  */
-import type { ReactNode } from "react";
+import { Fragment, type CSSProperties, type ReactNode } from "react";
 import type { CaseSummary, SessionMode } from "@vip/shared";
 import { BodyView, type BodyPoint } from "../components/BodyView.js";
 import { CallBar, type MicState } from "../components/CallBar.js";
@@ -13,11 +15,12 @@ import { Composer } from "../components/Composer.js";
 import { DoorNote } from "../components/DoorNote.js";
 import { EndScreen } from "../components/EndScreen.js";
 import { InterviewHeader } from "../components/InterviewHeader.js";
-import { PatientView } from "../components/PatientView.js";
+import { PatientView, type PatientViewProps } from "../components/PatientView.js";
 import { Picker } from "../components/Picker.js";
 import { Transcript } from "../components/Transcript.js";
 import { AppShell } from "../components/layout/AppShell.js";
 import { EncounterLayout } from "../components/layout/EncounterLayout.js";
+import { EMOTION_LABELS } from "../protocol/parse.js";
 import type { VoiceOffer } from "../state/mode.js";
 import type { Activity, TranscriptLine } from "../state/session.js";
 
@@ -81,14 +84,82 @@ const SAMPLE_CASES: CaseSummary[] = [
  */
 function noop(): void {}
 
+/** Face props of a preview. */
+type FaceProps = Pick<PatientViewProps, "emotion" | "speaking">;
+
+/**
+ * Face props from the query string (`emotion`, `intensity`, `speaking`).
+ * @param params URL query parameters.
+ * @returns Emotion (null for a missing or unknown label; intensity defaults to 1) and speaking.
+ */
+function faceFromParams(params: URLSearchParams): FaceProps {
+  const label = EMOTION_LABELS.find((l) => l === params.get("emotion"));
+  const intensity = Number(params.get("intensity") ?? "1");
+  return { emotion: label ? { label, intensity } : null, speaking: params.get("speaking") === "1" };
+}
+
+/** Sheet styles (dev preview only, so they stay out of the production stylesheets). */
+const SHEET = {
+  page: { minHeight: "100vh", padding: 24, background: "var(--c-panel)", color: "var(--c-ink)", fontFamily: "var(--font-sans)" },
+  grid: { display: "grid", gridTemplateColumns: "120px repeat(3, minmax(0, 1fr))", gap: 12, alignItems: "center" },
+  frame: { position: "relative", aspectRatio: "16 / 9", borderRadius: "var(--r-card)", overflow: "hidden" },
+  head: { fontWeight: 700, fontSize: "var(--text-md)" },
+} satisfies Record<string, CSSProperties>;
+
+/**
+ * All emotion labels at intensity 0, 0.5 and 1, plus a speaking example, for the face review.
+ * @returns The preview screen.
+ */
+function FaceSheet() {
+  const levels = [0, 0.5, 1];
+  return (
+    <main style={SHEET.page}>
+      <div style={SHEET.grid}>
+        <span />
+        {levels.map((i) => (
+          <span key={i} style={SHEET.head}>
+            intensity {i}
+          </span>
+        ))}
+        {EMOTION_LABELS.map((label) => (
+          <Fragment key={label}>
+            <span style={SHEET.head}>{label}</span>
+            {levels.map((intensity) => (
+              <div key={intensity} style={SHEET.frame} data-face={`${label}-${intensity}`}>
+                <PatientView emotion={{ label, intensity }} speaking={false} />
+              </div>
+            ))}
+          </Fragment>
+        ))}
+        <span style={SHEET.head}>speaking</span>
+        <div style={SHEET.frame} data-face="speaking">
+          <PatientView emotion={null} speaking />
+        </div>
+      </div>
+    </main>
+  );
+}
+
 /**
  * Encounter screen with sample content: the text layout, or the voice layout with the call bar.
  * @param props.pain Show the sample pain point.
  * @param props.call Agent state of the voice layout, or null for the text layout.
  * @param props.mic Microphone state of the voice layout.
+ * @param props.face Emotion and speaking state of the patient; in the voice layout the patient
+ *   also speaks while the call state is "speaking".
  * @returns The preview screen.
  */
-function EncounterPreview({ pain, call, mic }: { pain: boolean; call: CallPreview | null; mic: MicState }) {
+function EncounterPreview({
+  pain,
+  call,
+  mic,
+  face,
+}: {
+  pain: boolean;
+  call: CallPreview | null;
+  mic: MicState;
+  face: FaceProps;
+}) {
   const activity: Activity = call ?? "listening";
   const lines = call ? CALL_LINES[call] : LINES.slice(1);
   return (
@@ -104,7 +175,7 @@ function EncounterPreview({ pain, call, mic }: { pain: boolean; call: CallPrevie
         header={
           <InterviewHeader status={call === "joining" ? "Connecting …" : "In progress · History-taking"} onEnd={noop} />
         }
-        patient={<PatientView emotion={null} speaking={call === "speaking"} />}
+        patient={<PatientView emotion={face.emotion} speaking={face.speaking || call === "speaking"} />}
         {...(call ? { call: <CallBar activity={activity} mic={mic} onToggleMic={noop} onUseText={noop} /> } : {})}
         transcript={<Transcript lines={lines} patientName={NAME} />}
         composer={<Composer disabled={call === "joining"} onSend={() => true} variant={call ? "fallback" : "primary"} />}
@@ -156,10 +227,14 @@ export function renderPreview(params: URLSearchParams): ReactNode | null {
     case "encounter": {
       const call = oneOf(params.get("call"), CALL_PREVIEWS);
       const mic = oneOf(params.get("mic"), MIC_PREVIEWS) ?? (call === "joining" ? "pending" : "on");
-      return <EncounterPreview pain={params.get("pain") === "1"} call={call} mic={mic} />;
+      return (
+        <EncounterPreview pain={params.get("pain") === "1"} call={call} mic={mic} face={faceFromParams(params)} />
+      );
     }
     case "picker":
       return <PickerPreview offer={oneOf(params.get("voice"), ["available", "unavailable"] as const) ?? "hidden"} />;
+    case "faces":
+      return <FaceSheet />;
     case "end":
       return (
         <AppShell active="cases" interviewEnabled={false}>
