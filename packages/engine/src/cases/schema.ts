@@ -4,9 +4,11 @@
  * Unknown keys are kept (`looseObject`): CONTRACTS §1 says a Level-2 `CaseFile` is always a valid `MvpCaseFile`
  * and the runtime "may use Level-2 fields if present", so Level-2 / Level-3 fields (socrates, ocean, meta ...) pass
  * through untouched. Only `innerMonologue` and `examplePhrases` are validated explicitly (RM #29, CONTRACTS §1 0.2.4).
+ * `MvpFact.body` (CONTRACTS §1 0.2.7) is an MVP field: region from `BODY_REGIONS`, `felt` a non-blank string.
  * Semantic rules (uniqueness, references, rule 8 ...) live in `validate.ts`.
  */
 import { z } from "zod";
+import { BODY_REGIONS } from "@vip/shared";
 import type { FactCategory, FactCategoryRoot, MvpCaseFile, QuestionTopic, Trigger } from "@vip/shared";
 
 /** Runtime copy of `QuestionTopic` (case.ts has only the type); a compile-time check below keeps both in sync. */
@@ -104,6 +106,8 @@ const FactSchema = z.looseObject({
   triggers: z.array(TriggerSchema).optional(),
   keywords: TextList.optional(),
   untruth: UntruthSchema.optional(),
+  // Length limit of felt is rule R9 in validate.ts.
+  body: z.looseObject({ region: z.enum(BODY_REGIONS), felt: z.string().regex(/\S/, "felt must not be blank") }).optional(),
 });
 
 const ConditionSchema = z.looseObject({

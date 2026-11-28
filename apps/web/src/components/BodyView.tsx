@@ -2,23 +2,13 @@
  * Simple neutral body figure (flat front view, gender-neutral) with optional pain points: a soft
  * pulsing dot on the region and a small callout card (title + bullet items) joined by a line.
  * Front view: the patient's left side is on the viewer's right.
+ * Encounter data comes from `patient_body` (CONTRACTS §2 0.3.5) via `markersFromPoints`.
  */
 import { useId, type CSSProperties } from "react";
-
-export type BodyRegion =
-  | "head"
-  | "neck"
-  | "chest"
-  | "abdomen"
-  | "pelvis"
-  | "back"
-  | "left_arm"
-  | "right_arm"
-  | "left_leg"
-  | "right_leg";
+import type { BodyPoint, BodyRegion } from "@vip/shared";
 
 /** One finding shown on the figure. */
-export interface BodyPoint {
+export interface BodyMarker {
   id: string;
   region: BodyRegion;
   label: string;
@@ -59,7 +49,7 @@ const ARM_LEFT =
  * @param points The points shown.
  * @returns "right" (callouts left), "left" (callouts right) or "center".
  */
-function figureAlign(points: BodyPoint[]): "left" | "right" | "center" {
+function figureAlign(points: BodyMarker[]): "left" | "right" | "center" {
   const sides = new Set(points.map((p) => ANCHORS[p.region].side));
   if (sides.size !== 1) return "center";
   return sides.has("left") ? "right" : "left";
@@ -79,11 +69,24 @@ const REGION_TEXT: Record<BodyRegion, string> = {
 };
 
 /**
+ * Turn the `patient_body` points into markers: one callout per region, titled with the region, listing the
+ * patient's felt wordings. The marker id is the region (a `patient_body` list has one point per region).
+ * @param points Points of the latest `patient_body` event.
+ * @returns Markers for BodyView.
+ */
+export function markersFromPoints(points: readonly BodyPoint[]): BodyMarker[] {
+  return points.map((p) => {
+    const text = REGION_TEXT[p.region];
+    return { id: p.region, region: p.region, label: text.charAt(0).toUpperCase() + text.slice(1), items: p.felt };
+  });
+}
+
+/**
  * Render the body figure with its points.
  * @param props.points Findings to show; empty shows the figure with a hint line.
  * @returns The figure.
  */
-export function BodyView({ points }: { points: BodyPoint[] }) {
+export function BodyView({ points }: { points: BodyMarker[] }) {
   const gradient = `${useId().replace(/[^A-Za-z0-9_-]/g, "")}-body`;
   const align = figureAlign(points);
   const aspect = { left: "xMinYMid meet", right: "xMaxYMid meet", center: "xMidYMid meet" }[align];

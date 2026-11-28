@@ -23,7 +23,8 @@
         "lay": "It's like a tight band round my chest when I take the stairs. Goes away if I stand still for a few minutes.",
         "reveal": "open_question",
         "triggers": ["specific_question:chief_complaint", "specific_question:pain_site", "specific_question:pain_character"],
-        "keywords": ["chest", "pain", "tight", "pressure", "hurt"]
+        "keywords": ["chest", "pain", "tight", "pressure", "hurt"],
+        "body": { "region": "chest", "felt": "Like a tight band round my chest when I take the stairs" }
       },
       {
         "id": "F-radiation", "category": "symptom.radiation", "relevance": "key",
@@ -31,7 +32,8 @@
         "lay": "Sometimes it goes down into my left arm.",
         "reveal": "specific_question",
         "triggers": ["specific_question:pain_radiation"],
-        "keywords": ["spread", "arm", "radiate", "move"]
+        "keywords": ["spread", "arm", "radiate", "move"],
+        "body": { "region": "left_arm", "felt": "Sometimes it goes down into my left arm" }
       },
       {
         "id": "F-onset", "category": "symptom.onset", "relevance": "key",
@@ -114,7 +116,8 @@
         "lay": "And my head's been pounding after work too, but that's just stress.",
         "reveal": "spontaneous",
         "triggers": ["specific_question:associated_symptoms"],
-        "keywords": ["head", "headache"]
+        "keywords": ["head", "headache"],
+        "body": { "region": "head", "felt": "My head's been pounding after work" }
       },
       {
         "id": "F-work", "category": "social", "relevance": "background",

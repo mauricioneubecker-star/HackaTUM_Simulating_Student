@@ -100,6 +100,19 @@ export const FIXTURE_TEXT_STUDENT_TURN: TextTurnEvent[] = [
   },
 ];
 
+/**
+ * A `patient_body` event (CONTRACTS §2 0.3.5) after turn 2, once chest pain and its spread into the arm were heard in
+ * full: the `felt` wordings of the angina case's F-pain and F-radiation. Student-safe: no ids, stages or truth.
+ */
+export const FIXTURE_PATIENT_BODY: Extract<VipStateEvent, { type: "patient_body" }> = {
+  type: "patient_body",
+  turn: 2,
+  points: [
+    { region: "chest", felt: ["Like a tight band round my chest when I take the stairs"] },
+    { region: "left_arm", felt: ["Sometimes it goes down into my left arm"] },
+  ],
+};
+
 /** `vip.state` messages of one voice turn (tutor mode), then the session end in student mode. */
 export const FIXTURE_VOICE_TURN: VipStateEvent[] = [
   { type: "patient_emotion", turn: 1, emotion: "anxious", intensity: 0.35, at: 1764300012000 },

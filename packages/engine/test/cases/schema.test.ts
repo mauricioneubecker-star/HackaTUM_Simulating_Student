@@ -207,6 +207,48 @@ describe("validateCase: semantic rules (errors)", () => {
   });
 });
 
+describe("validateCase: body (T-LM1 #47, CONTRACTS §1 0.2.7)", () => {
+  it("accepts an optional body on a fact and keeps it", () => {
+    const body = { region: "abdomen", felt: "I've lost weight" };
+    const r = broken((c) => (fact(c, "F-weight").body = body));
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.caseFile.medical.facts.find((f) => f.id === "F-weight")?.body).toEqual(body);
+  });
+  it("shape: region must be one of BODY_REGIONS, felt a non-blank string", () => {
+    const errors = expectRules(broken((c) => (fact(c, "F-weight").body = { region: "foot", felt: "x" })), ["shape"]);
+    expect(errors[0]?.path).toBe("medical.facts[3].body.region");
+    expectRules(broken((c) => (fact(c, "F-weight").body = { region: "abdomen", felt: "" })), ["shape"]);
+    expectRules(broken((c) => (fact(c, "F-weight").body = { region: "abdomen", felt: "   " })), ["shape"]);
+    expectRules(broken((c) => (fact(c, "F-weight").body = { region: "abdomen" })), ["shape"]);
+    expectRules(broken((c) => (fact(c, "F-weight").body = "abdomen")), ["shape"]);
+  });
+  it("R9 felt is at most 80 characters", () => {
+    const errors = expectRules(broken((c) => (fact(c, "F-weight").body = { region: "abdomen", felt: "x".repeat(81) })), ["R9"]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.path).toBe("medical.facts[3].body.felt");
+    expect(errors[0]?.message).toContain("F-weight");
+    expect(broken((c) => (fact(c, "F-weight").body = { region: "abdomen", felt: "x".repeat(80) })).ok).toBe(true);
+  });
+  it("R9 no persona overrides lay on a fact that has a body (the figure would show wording that persona never said)", () => {
+    const withBody = (c: J): void => {
+      fact(c, "F-weight").body = { region: "abdomen", felt: "I've lost weight" };
+    };
+    const errors = expectRules(
+      broken((c) => {
+        withBody(c);
+        c.personas[1].factOverrides = { ...c.personas[1].factOverrides, "F-weight": { lay: "My trousers are loose." } };
+      }),
+      ["R9"],
+    );
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.path).toBe("personas[1].factOverrides.F-weight.lay");
+    expect(errors[0]?.message).toContain("F-weight");
+    // other override fields on a fact with a body, and a lay override on a fact without one, stay valid
+    expect(broken((c) => { withBody(c); c.personas[1].factOverrides = { ...c.personas[1].factOverrides, "F-weight": { vague: "A bit, maybe." } }; }).ok).toBe(true);
+    expect(broken((c) => (c.personas[1].factOverrides = { ...c.personas[1].factOverrides, "F-weight": { lay: "My trousers are loose." } })).ok).toBe(true);
+  });
+});
+
 describe("validateCase: lint warnings (never fatal)", () => {
   /**
    * Warnings of a mutated copy that must stay valid.

@@ -1,13 +1,13 @@
 /**
- * The running interview: body panel (door note, body figure; tutor view adds "Revealed so far"
- * and the raw turn data) and the interview panel (header with End Session, the patient, in voice
+ * The running interview: body panel (door note, body figure fed by `patient_body`; tutor view adds "Revealed
+ * so far" and the raw turn data) and the interview panel (header with End Session, the patient, in voice
  * the call bar, the conversation or live subtitles, the composer). The patient is drawn only by
  * PatientView, fed only by `patient_emotion` and whether the patient is talking.
  */
 import { useMemo } from "react";
 import type { Room } from "livekit-client";
 import { canSend, isPatientSpeaking, revealedSoFar, type State } from "../state/session.js";
-import { BodyView } from "./BodyView.js";
+import { BodyView, markersFromPoints } from "./BodyView.js";
 import { CallBar } from "./CallBar.js";
 import { Composer } from "./Composer.js";
 import { DebugPanel } from "./DebugPanel.js";
@@ -63,6 +63,7 @@ export function Encounter({ state, onSend, onEnd, onToggleMic, onUseText, room }
   const voice = session?.mode === "voice" ? state.voice : null;
   const tutor = session?.debug === true;
   const revealed = useMemo(() => (tutor ? revealedSoFar(state.debugEvents) : []), [tutor, state.debugEvents]);
+  const markers = useMemo(() => markersFromPoints(state.bodyPoints), [state.bodyPoints]);
   if (!session) return null;
 
   return (
@@ -71,8 +72,8 @@ export function Encounter({ state, onSend, onEnd, onToggleMic, onUseText, room }
         <>
           <h2 className="panel__title panel__title--small">Patient information</h2>
           <DoorNote doorNote={session.doorNote} setting={session.setting} />
-          {/* No points yet: a student-safe findings event needs a contract change first. */}
-          <BodyView points={[]} />
+          {/* Points come only from patient_body: felt wordings of facts the student has heard in full. */}
+          <BodyView points={markers} />
           {tutor && (
             <div className="tutor-block">
               {/* Labels A/B runs (brief §5); only the tutor view knows which pipeline was asked for. */}

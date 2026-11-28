@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { MvpCaseFile } from "../src/case.js";
+import { BODY_FELT_MAX_CHARS, BODY_REGIONS, type MvpCaseFile } from "../src/case.js";
 
 const CASES_DIR = join(import.meta.dirname, "../../../cases");
 const files = readdirSync(CASES_DIR).filter((f) => f.endsWith(".case.json"));
@@ -18,6 +18,19 @@ const files = readdirSync(CASES_DIR).filter((f) => f.endsWith(".case.json"));
  */
 function load(file: string): MvpCaseFile {
   return JSON.parse(readFileSync(join(CASES_DIR, file), "utf8")) as MvpCaseFile;
+}
+
+/**
+ * Normalise a wording for containment checks: lower case, punctuation removed, runs of whitespace collapsed.
+ * @param text Wording.
+ * @returns The normalised wording.
+ */
+function normaliseWording(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 describe("test cases in cases/", () => {
@@ -102,6 +115,35 @@ describe("test cases in cases/", () => {
         }
       });
     }
+
+    it("body (T-LM1): region in BODY_REGIONS, felt non-blank, at most 80 characters, on facts only", () => {
+      for (const f of m.facts) {
+        if (!f.body) continue;
+        expect(BODY_REGIONS, f.id).toContain(f.body.region);
+        expect(f.body.felt.trim().length, f.id).toBeGreaterThan(0);
+        expect([...f.body.felt].length, f.id).toBeLessThanOrEqual(BODY_FELT_MAX_CHARS);
+      }
+    });
+
+    // `body` cannot be overridden per persona, so a persona rewording `lay` would put base wording on the figure
+    // that this persona never said.
+    it("body (T-LM1): no persona overrides `lay` of a fact that has a body point", () => {
+      for (const p of c.personas) {
+        for (const f of m.facts) {
+          if (!f.body) continue;
+          expect(p.factOverrides?.[f.id]?.lay, `${p.id} ${f.id}`).toBeUndefined();
+        }
+      }
+    });
+
+    // `felt` says nothing `lay` does not say (§1 0.2.7): compared after lower-casing and dropping punctuation and
+    // extra spaces, so "head's" / "heads" and a dropped comma do not matter.
+    it("body (T-LM1): the normalised felt is contained in the normalised lay of its fact", () => {
+      for (const f of m.facts) {
+        if (!f.body) continue;
+        expect(normaliseWording(f.lay), f.id).toContain(normaliseWording(f.body.felt));
+      }
+    });
 
     it("D-CM19: persona.never is deprecated; cases keep case-specific items in rules.never", () => {
       for (const p of c.personas) expect(p.never ?? [], p.id).toEqual([]);

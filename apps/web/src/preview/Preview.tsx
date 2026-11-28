@@ -11,7 +11,7 @@
  */
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import type { CaseSummary, SessionMode } from "@vip/shared";
-import { BodyView, type BodyPoint } from "../components/BodyView.js";
+import { BodyView, type BodyMarker } from "../components/BodyView.js";
 import { CallBar, type MicState } from "../components/CallBar.js";
 import { Composer } from "../components/Composer.js";
 import { DoorNote } from "../components/DoorNote.js";
@@ -45,7 +45,7 @@ const LINES: TranscriptLine[] = [
 const LONG_LINE =
   "Well, it started maybe six weeks ago. At first only on the stairs at work, then also when I carry the shopping home, and last Sunday even when I walked the dog up the hill behind our house.";
 
-const PAIN: BodyPoint[] = [
+const PAIN: BodyMarker[] = [
   { id: "sample-chest", region: "chest", label: "Chest", items: ["Tightness", "Since six weeks", "Comes on with exertion"] },
 ];
 

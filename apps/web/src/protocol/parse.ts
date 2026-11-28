@@ -4,7 +4,7 @@
  * returns `undefined` and is logged once per kind. Only the discriminant and the fields the UI
  * reads are checked; extra fields pass through unchanged.
  */
-import type { EmotionLabel, TextTurnEvent, VipStateEvent } from "@vip/shared";
+import type { BodyPoint, BodyRegion, EmotionLabel, TextTurnEvent, VipStateEvent } from "@vip/shared";
 
 /** Sink for parser warnings; `key` identifies the kind of problem (used to log each kind once). */
 export type WarnFn = (key: string, detail?: unknown) => void;
@@ -26,6 +26,27 @@ const EMOTION_LABELS_COMPLETE: [Exclude<EmotionLabel, (typeof EMOTION_LABELS)[nu
   ? true
   : false = true;
 void EMOTION_LABELS_COMPLETE;
+
+/**
+ * Every BodyRegion of @vip/shared (case.ts `BODY_REGIONS`), as a local runtime list: the web app imports only
+ * types from @vip/shared.
+ */
+export const BODY_REGIONS = [
+  "head",
+  "neck",
+  "chest",
+  "abdomen",
+  "pelvis",
+  "back",
+  "left_arm",
+  "right_arm",
+  "left_leg",
+  "right_leg",
+] as const satisfies readonly BodyRegion[];
+
+// Compile-time check: BodyRegion has no member missing from BODY_REGIONS.
+const BODY_REGIONS_COMPLETE: [Exclude<BodyRegion, (typeof BODY_REGIONS)[number]>] extends [never] ? true : false = true;
+void BODY_REGIONS_COMPLETE;
 
 /**
  * Wrap a warning sink so each key is forwarded only once.
@@ -101,6 +122,37 @@ function isTurnDebug(value: Json): boolean {
 }
 
 /**
+ * Check one point of a `patient_body` event.
+ * @param value One entry of `points`.
+ * @returns True if the region is known and `felt` is an array of strings.
+ */
+function isBodyPoint(value: unknown): value is BodyPoint {
+  return (
+    isObject(value) &&
+    (BODY_REGIONS as readonly unknown[]).includes(value.region) &&
+    Array.isArray(value.felt) &&
+    value.felt.every((f) => typeof f === "string")
+  );
+}
+
+/**
+ * Validate a `patient_body` event: `points` must be an array; points with an unknown region or a malformed
+ * `felt` list are dropped (warned once), the rest is kept.
+ * @param value The event object.
+ * @param warn Warning sink.
+ * @returns The event with only valid points, or undefined if `turn` or `points` is malformed.
+ */
+function toBodyEvent(value: Json, warn: WarnFn): VipStateEvent | undefined {
+  if (!hasFields(value, { turn: "number" }) || !Array.isArray(value.points)) {
+    warn("invalid_state:patient_body", value);
+    return undefined;
+  }
+  const points = value.points.filter(isBodyPoint);
+  if (points.length !== value.points.length) warn("invalid_body_point", value.points);
+  return { ...value, points } as VipStateEvent;
+}
+
+/**
  * Validate a parsed `VipStateEvent` (voice: one `vip.state` message; text: the `event` of a `state` SSE event).
  * A `patient_emotion` with an unknown label is dropped (the face keeps its last state); its intensity is clamped to 0..1.
  * @param value Parsed JSON value.
@@ -132,6 +184,8 @@ export function toStateEvent(value: unknown, warn: WarnFn = defaultWarn): VipSta
     }
     case "turn_debug":
       return isTurnDebug(value) ? (value as VipStateEvent) : invalid();
+    case "patient_body":
+      return toBodyEvent(value, warn);
     case "session_ended":
       return hasFields(value, { reason: "string" }) ? (value as VipStateEvent) : invalid();
     case "error":

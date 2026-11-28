@@ -2,8 +2,9 @@
  * `createEncounter` (T-CM6 S1.0): transport-free session orchestration around one PatientEngine.
  * Contract and rules: packages/shared/src/encounter.ts (CONTRACTS §5 0.1.2+), brief docs/build/T-CM6-demo-integration.md §3.0.
  *
- * Owns: VipStateEvent construction, the debug-gating / leak rule, per-turn latency assembly (S1.0b, ./latency.ts),
- * TurnLogLine writing (./buildTurnLogLine.ts) and the pending-commit rule. Agent, server and CLI only adapt it.
+ * Owns: VipStateEvent construction (incl. the student-safe `patient_body`, ./bodyPoints.ts), the debug-gating /
+ * leak rule, per-turn latency assembly (S1.0b, ./latency.ts), TurnLogLine writing (./buildTurnLogLine.ts) and the
+ * pending-commit rule. Agent, server and CLI only adapt it.
  *
  * Edge cases (cold review 2026-11-28):
  *   - `late_commit` has no line of its own; it is attached to the next written line (lost if none follows).
@@ -21,14 +22,18 @@ import type {
   EncounterOptions,
   EncounterReply,
   EncounterTurnOptions,
+  MvpFact,
   PatientReply,
   ReplyResult,
+  SessionSnapshot,
   SpokenReport,
   TurnLatency,
   VipControlMessage,
   VipStateEvent,
 } from "@vip/shared";
 import { DEFAULT_PENDING_COMMIT_WAIT_MS } from "@vip/shared";
+import { effectiveFacts } from "../director/caseView.js";
+import { buildBodyPoints } from "./bodyPoints.js";
 import { buildTurnLogLine } from "./buildTurnLogLine.js";
 import { assembleTurnLatency, hasCompleteSentence, type StreamTimes } from "./latency.js";
 import { turnGuards } from "./turnGuards.js";
@@ -148,12 +153,20 @@ class EncounterImpl implements Encounter {
   private carryEvents: string[] = [];
   private readonly listeners = new Set<(e: EncounterEvent) => void>();
   private readonly now: () => number;
+  /** The persona's effective facts that carry a body point, in case-file order. */
+  private readonly bodyFacts: MvpFact[];
+  /** Last `patient_body` list sent (JSON), so an unchanged list is not re-sent; "[]" = nothing shown yet. */
+  private lastBody = "[]";
 
   /** @param opts Encounter options (engine, case, logger, mode, debug flags, models). */
   constructor(private readonly opts: EncounterOptions) {
     this.sessionId = opts.engine.sessionId;
     this.debugOn = opts.debug && opts.allowDebug;
     this.now = opts.now ?? Date.now;
+    const { caseFile, engine } = opts;
+    // effectiveFacts throws for an unknown persona; open() tolerates one too, so this must not throw either.
+    const hasPersona = caseFile.personas.some((p) => p.id === engine.personaId);
+    this.bodyFacts = hasPersona ? effectiveFacts(caseFile, engine.personaId).filter((f) => f.body) : [];
   }
 
   /** @returns Effective debug flag. */
@@ -411,6 +424,7 @@ class EncounterImpl implements Encounter {
           latency,
           snapshot,
         });
+      this.emitBody(plan.turn, snapshot);
       logger.write(line);
       this.emit({ kind: "turn_logged", line });
       if (plan.end) this.finish("end_trigger");
@@ -419,6 +433,21 @@ class EncounterImpl implements Encounter {
       if (this.committing === p) this.committing = undefined;
       p.markSettled();
     }
+  }
+
+  /**
+   * Emit `patient_body` (student and tutor mode) if the body-figure list changed since the last one sent.
+   * @param turn The committed turn.
+   * @param snapshot Engine state after the commit.
+   * @returns Nothing.
+   */
+  private emitBody(turn: number, snapshot: SessionSnapshot): void {
+    if (this.bodyFacts.length === 0) return;
+    const points = buildBodyPoints(this.bodyFacts, snapshot.facts);
+    const json = JSON.stringify(points);
+    if (json === this.lastBody) return;
+    this.lastBody = json;
+    this.emitState({ type: "patient_body", turn, points });
   }
 
   /**

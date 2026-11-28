@@ -1,5 +1,5 @@
 /**
- * VIP case schema v0.2.4 (DRAFT; files keep schemaVersion "0.2"): normative types for CONTRACTS.md §1.
+ * VIP case schema v0.2.7 (DRAFT; files keep schemaVersion "0.2"): normative types for CONTRACTS.md §1.
  *
  * Runtime validation: Zod schemas in packages/engine (task T-CM2) must accept
  * exactly this shape and enforce the validation rules in CONTRACTS.md §1.
@@ -138,6 +138,32 @@ export interface Contradiction {
 }
 export type Untruth = Lie | HonestError | Contradiction;
 
+/**
+ * Coarse body regions for the student's body figure (front view; `left_*` / `right_*` = the patient's own side).
+ * Runtime list (since 0.2.7) so validators and receivers can check a region; `BodyRegion` is derived from it.
+ */
+export const BODY_REGIONS = [
+  "head", "neck", "chest", "abdomen", "pelvis", "back", "left_arm", "right_arm", "left_leg", "right_leg",
+] as const;
+export type BodyRegion = (typeof BODY_REGIONS)[number];
+
+/** Max length of `FactBody.felt` (validator rule R9). */
+export const BODY_FELT_MAX_CHARS = 80;
+
+/**
+ * Where on the body the patient feels a fact, as the patient would point to it (since 0.2.7, D-LM3 / D-CM31).
+ * Shown to the student on the body figure only once the fact was heard in full (stage `full` or `corrected`,
+ * `patient_body` in CONTRACTS §2).
+ */
+export interface FactBody {
+  region: BodyRegion;
+  /**
+   * The patient's own short lay wording, at most 80 characters (`BODY_FELT_MAX_CHARS`). Says nothing the fact's
+   * `lay` text does not say (it is shown once that text was heard), so it fits every persona's wording of the fact.
+   */
+  felt: string;
+}
+
 /** Pain details so "where / how / does it spread" is answered consistently. */
 export interface Socrates {
   site?: string;
@@ -201,6 +227,8 @@ export interface MvpFact {
   /** Words for the keyword mock patient (T-S6). */
   keywords?: string[];
   untruth?: Untruth;
+  /** Place on the student's body figure, revealed with the fact in full (since 0.2.7, see `FactBody`). Optional. */
+  body?: FactBody;
 }
 
 /** [director] Body-map lookup: region × manoeuvre → finding and reaction. */

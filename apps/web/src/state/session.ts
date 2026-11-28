@@ -5,9 +5,11 @@
  * Text and voice share it: voice sessions are `active` once the room is connected and the patient
  * agent joined; the agent state drives `activity` and live subtitles are upserted into the transcript.
  * Student mode never holds tutor data: `turn_debug` events are dropped unless the session runs with
- * debug, and `session_ended.snapshot` / the end response are never stored.
+ * debug, and `session_ended.snapshot` / the end response are never stored. `patient_body` is student-safe
+ * (felt wordings only, CONTRACTS §2 0.3.5) and kept in both modes.
  */
 import type {
+  BodyPoint,
   CaseSummary,
   EmotionLabel,
   HealthResponse,
@@ -96,6 +98,8 @@ export interface State {
   emotion: { label: EmotionLabel; intensity: number } | null;
   /** Raw `turn_debug` events; filled only when `session.debug`. */
   debugEvents: TurnDebugEvent[];
+  /** Latest `patient_body` list (where the patient said it hurts): the only input of the body figure's points. */
+  bodyPoints: BodyPoint[];
   endReason: EndReason | null;
   /** Short hint that does not stop the encounter (e.g. "Please wait for the patient."). */
   notice: string | null;
@@ -152,6 +156,7 @@ const NO_ENCOUNTER = {
   transcript: [],
   emotion: null,
   debugEvents: [],
+  bodyPoints: [],
   endReason: null,
   notice: null,
   error: null,
@@ -173,6 +178,7 @@ export function createInitialState(debugPref: boolean): State {
     pipelinePref: null,
     transcript: [],
     debugEvents: [],
+    bodyPoints: [],
   };
 }
 
@@ -312,6 +318,8 @@ function applyStateEvent(state: State, event: VipStateEvent): State {
       return { ...state, emotion: { label: event.emotion, intensity: event.intensity } };
     case "turn_debug":
       return state.session?.debug ? { ...state, debugEvents: [...state.debugEvents, event] } : state;
+    case "patient_body":
+      return { ...state, bodyPoints: event.points };
     case "session_ended":
       return {
         ...state,

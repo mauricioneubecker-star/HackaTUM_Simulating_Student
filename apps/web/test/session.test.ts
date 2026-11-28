@@ -213,6 +213,46 @@ describe("sessionReducer (text encounter)", () => {
     expect(state.emotion).toEqual({ label: "anxious", intensity: 0.35 });
   });
 
+  it("patient_body sets bodyPoints in student and tutor mode; a later event replaces the list", () => {
+    const first: TextTurnEvent = {
+      type: "state",
+      event: { type: "patient_body", turn: 1, points: [{ region: "chest", felt: ["Like a tight band"] }] },
+    };
+    const second: TextTurnEvent = {
+      type: "state",
+      event: {
+        type: "patient_body",
+        turn: 2,
+        points: [
+          { region: "chest", felt: ["Like a tight band"] },
+          { region: "left_arm", felt: ["Down into my left arm"] },
+        ],
+      },
+    };
+    for (const tutor of [false, true]) {
+      let state = run(opened(tutor), [{ type: "student_sent", text: "Where does it hurt?" }, ...events([first])]);
+      expect(state.bodyPoints).toEqual([{ region: "chest", felt: ["Like a tight band"] }]);
+      state = run(state, [{ type: "turn_closed" }, { type: "student_sent", text: "Does it spread?" }, ...events([second])]);
+      expect(state.bodyPoints.map((p) => p.region)).toEqual(["chest", "left_arm"]);
+    }
+  });
+
+  it("bodyPoints are empty at first and cleared by New session and by a new Start", () => {
+    expect(createInitialState(false).bodyPoints).toEqual([]);
+    const body: TextTurnEvent = {
+      type: "state",
+      event: { type: "patient_body", turn: 1, points: [{ region: "chest", felt: ["Tight"] }] },
+    };
+    const withBody = run(opened(), events([body]));
+    expect(withBody.bodyPoints).toHaveLength(1);
+    const ended = run(withBody, [{ type: "end_requested" }, { type: "end_done" }]);
+    expect(sessionReducer(ended, { type: "new_session" }).bodyPoints).toEqual([]);
+    const failed = sessionReducer(withBody, { type: "failed", message: "boom" });
+    expect(failed.phase).toBe("error");
+    const restarted = sessionReducer(failed, { type: "start_requested", caseId: "angina-stable-001", personaId: "P-downplayer" });
+    expect(restarted.bodyPoints).toEqual([]);
+  });
+
   it("tutor debug is fixed at Start: toggling later changes nothing for the running session", () => {
     let state = sessionReducer(opened(false), { type: "debug_toggled", debug: true });
     state = run(state, [{ type: "student_sent", text: "Do you smoke?" }, ...events(FIXTURE_TEXT_STUDENT_TURN)]);

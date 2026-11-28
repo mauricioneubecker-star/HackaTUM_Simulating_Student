@@ -5,7 +5,9 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import type {
+  BodyPoint,
   EncounterEvent,
+  MvpCaseFile,
   EncounterOptions,
   EncounterReply,
   LatencyMarkName,
@@ -44,8 +46,8 @@ class MemoryLogger implements TurnLogger {
  */
 function setup(over: Partial<EncounterOptions> = {}) {
   let t = 1_764_300_000_000;
-  const engine = fakeEngineFactory.create({
-    caseFile: CASE,
+  const engine = over.engine ?? fakeEngineFactory.create({
+    caseFile: over.caseFile ?? CASE,
     personaId: "P-downplayer",
     llm: {} as LlmClient,
     config: { speakerModel: "none" },
@@ -565,5 +567,180 @@ describe("external speaker (T-CM10, §5 0.1.14)", () => {
     const r = await enc.open();
     expect(r.speakerPrompt).toBe("Say exactly: hello");
     for await (const _ of r.text);
+  });
+});
+
+describe("Encounter: patient_body (T-LM1 #47, CONTRACTS §2 0.3.5 / §5 0.1.20)", () => {
+  const PAIN_FELT = CASE.medical.facts.find((f) => f.id === "F-pain")?.body?.felt;
+  const ARM_FELT = CASE.medical.facts.find((f) => f.id === "F-radiation")?.body?.felt;
+  /** Every stage name; none may appear in a student-facing body event. */
+  const STAGE_NAMES = ["hidden", "vague", "full", "untruth", "corrected"];
+
+  /**
+   * The angina case with extra `body` annotations for test-only facts (F-smoking has a vague stage, F-rest
+   * shares the chest region with F-pain).
+   * @returns A deep copy with the annotations.
+   */
+  function annotated(): MvpCaseFile {
+    const c = structuredClone(CASE) as MvpCaseFile;
+    const smoking = c.medical.facts.find((f) => f.id === "F-smoking")!;
+    smoking.body = { region: "neck", felt: "I smoke" };
+    const rest = c.medical.facts.find((f) => f.id === "F-rest")!;
+    rest.body = { region: "chest", felt: "Only when I'm moving" };
+    return c;
+  }
+
+  /**
+   * The patient_body events emitted so far.
+   * @param states State events of the session.
+   * @returns Only the patient_body events.
+   */
+  const bodies = (states: VipStateEvent[]) =>
+    states.flatMap((e) => (e.type === "patient_body" ? [e] : []));
+
+  it("the repo case annotates F-pain (chest) and F-radiation (left_arm)", () => {
+    expect(PAIN_FELT).toBeTruthy();
+    expect(ARM_FELT).toBeTruthy();
+  });
+
+  it("a hidden fact never appears: no patient_body for the opener or an unrelated turn", async () => {
+    const { enc, states } = setup();
+    await hear(enc, await enc.open());
+    await hear(enc, await enc.turn("Do you have any allergies?"));
+    expect(bodies(states())).toEqual([]);
+  });
+
+  it("a fact revealed in full appears with exactly its felt text, in student mode (debug off)", async () => {
+    const { enc, states } = setup();
+    expect(enc.debug).toBe(false);
+    await hear(enc, await enc.open());
+    await hear(enc, await enc.turn("Do you get chest pain?"));
+    const points: BodyPoint[] = [{ region: "chest", felt: [PAIN_FELT!] }];
+    expect(bodies(states())).toEqual([{ type: "patient_body", turn: 1, points }]);
+    expect(states().some((e) => e.type === "turn_debug")).toBe(false);
+  });
+
+  it("an unchanged list is not re-sent; a new region extends the full list", async () => {
+    const { enc, states } = setup();
+    await hear(enc, await enc.open());
+    await hear(enc, await enc.turn("Do you get chest pain?"));
+    await hear(enc, await enc.turn("Do you smoke?"));
+    await hear(enc, await enc.turn("Do you get chest pain?"));
+    expect(bodies(states())).toHaveLength(1);
+    await hear(enc, await enc.turn("Does it go into your arm?"));
+    expect(bodies(states())).toHaveLength(2);
+    expect(bodies(states())[1]).toEqual({
+      type: "patient_body",
+      turn: 4,
+      points: [
+        { region: "chest", felt: [PAIN_FELT!] },
+        { region: "left_arm", felt: [ARM_FELT!] },
+      ],
+    });
+  });
+
+  it("a fact at stage vague does not appear; it appears once heard in full", async () => {
+    const { enc, engine, states } = setup({ caseFile: annotated() });
+    await hear(enc, await enc.open());
+    await hear(enc, await enc.turn("Do you smoke?"));
+    expect(engine.snapshot().facts["F-smoking"]?.stage).toBe("vague");
+    expect(bodies(states())).toEqual([]);
+    await hear(enc, await enc.turn("Do you smoke?"));
+    expect(engine.snapshot().facts["F-smoking"]?.stage).toBe("full");
+    expect(bodies(states())).toEqual([{ type: "patient_body", turn: 2, points: [{ region: "neck", felt: ["I smoke"] }] }]);
+  });
+
+  it("one point per region, felt texts in case-file order", async () => {
+    const { enc, states } = setup({ caseFile: annotated() });
+    await hear(enc, await enc.open());
+    await hear(enc, await enc.turn("Does it happen at rest?"));
+    await hear(enc, await enc.turn("Do you get chest pain?"));
+    expect(bodies(states()).at(-1)?.points).toEqual([{ region: "chest", felt: [PAIN_FELT!, "Only when I'm moving"] }]);
+  });
+
+  it("an interrupted reply whose fact was not heard adds nothing", async () => {
+    const { enc, engine, states } = setup();
+    await hear(enc, await enc.open());
+    const ac = new AbortController();
+    const r = await enc.turn("Do you get chest pain?", { signal: ac.signal });
+    let heard = "";
+    for await (const d of r.text) {
+      heard += d;
+      ac.abort();
+    }
+    await enc.commit(r.replyId, { heardText: heard, interrupted: true });
+    expect(engine.snapshot().facts["F-pain"]?.stage).toBe("hidden");
+    expect(bodies(states())).toEqual([]);
+  });
+
+  it("a fact at stage untruth does not appear; it appears once corrected", async () => {
+    const c = annotated();
+    c.medical.facts.find((f) => f.id === "F-alcohol")!.body = { region: "abdomen", felt: "A bottle most evenings" };
+    const { enc, engine, states } = setup({ caseFile: c });
+    await hear(enc, await enc.open());
+    await hear(enc, await enc.turn("Do you drink alcohol?"));
+    expect(engine.snapshot().facts["F-alcohol"]?.stage).toBe("untruth");
+    expect(bodies(states())).toEqual([]);
+    await hear(enc, await enc.turn("Do you drink alcohol?"));
+    expect(engine.snapshot().facts["F-alcohol"]?.stage).toBe("corrected");
+    expect(bodies(states())).toEqual([
+      { type: "patient_body", turn: 2, points: [{ region: "abdomen", felt: ["A bottle most evenings"] }] },
+    ]);
+  });
+
+  it("a forced commit (no commit reported) adds nothing", async () => {
+    const { enc, engine, states } = setup({ pendingCommitWaitMs: 5 });
+    await hear(enc, await enc.open());
+    await read(await enc.turn("Do you get chest pain?"));
+    // no commit: the next turn forces it as interrupted with unknown heard text
+    await hear(enc, await enc.turn("Any allergies?"));
+    expect(engine.snapshot().facts["F-pain"]?.stage).toBe("hidden");
+    expect(bodies(states())).toEqual([]);
+  });
+
+  it("the serialised event carries no fact id, stage name or truth text", async () => {
+    const { enc, states } = setup();
+    await hear(enc, await enc.open());
+    await hear(enc, await enc.turn("Do you get chest pain?"));
+    await hear(enc, await enc.turn("Does it go into your arm?"));
+    const json = JSON.stringify(bodies(states()));
+    expect(json).not.toBe("[]");
+    expect(json).not.toContain("F-");
+    for (const stage of STAGE_NAMES) expect(json).not.toContain(stage);
+    for (const f of CASE.medical.facts) expect(json).not.toContain(f.truth);
+  });
+
+  it("tutor mode: the other events keep their order, patient_body follows turn_debug", async () => {
+    const { enc, states } = setup({ debug: true, allowDebug: true });
+    await hear(enc, await enc.open());
+    expect(states().map((e) => e.type)).toEqual([...fixtureStateTypes(FIXTURE_TEXT_OPEN_TURN), "turn_debug"]);
+    const before = states().length;
+    await hear(enc, await enc.turn("Do you get chest pain?"));
+    expect(states().slice(before).map((e) => e.type)).toEqual(["patient_emotion", "turn_debug", "patient_body"]);
+  });
+
+  it("a case without the engine's persona does not break createEncounter (no body points then)", async () => {
+    const engine = fakeEngineFactory.create({
+      caseFile: CASE,
+      personaId: "P-downplayer",
+      llm: {} as LlmClient,
+      config: { speakerModel: "none" },
+      sessionId: "lone",
+    });
+    const other = { ...structuredClone(CASE), personas: [structuredClone(CASE.personas[1]!)] } as MvpCaseFile;
+    const { enc, states } = setup({ engine, caseFile: other });
+    await hear(enc, await enc.open());
+    await hear(enc, await enc.turn("Do you get chest pain?"));
+    expect(engine.snapshot().facts["F-pain"]?.stage).toBe("full");
+    expect(bodies(states())).toEqual([]);
+  });
+
+  it("an end-trigger turn emits session_ended last", async () => {
+    const { enc, states } = setup();
+    await hear(enc, await enc.open());
+    await hear(enc, await enc.turn("Do you get chest pain?"));
+    await hear(enc, await enc.turn("Thank you, that's all"));
+    expect(states().at(-1)?.type).toBe("session_ended");
+    expect(bodies(states())).toHaveLength(1);
   });
 });
