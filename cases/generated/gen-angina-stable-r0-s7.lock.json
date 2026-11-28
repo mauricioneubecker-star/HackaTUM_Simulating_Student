@@ -5,9 +5,15 @@
   "seed": 7,
   "model": "gpt-5.4-mini",
   "promptVersions": {
-    "persona-enrich": "persona-enrich@1",
-    "binding": "binding-draft@1",
-    "audit": "case-audit@3"
+    "persona-enrich": "persona-enrich@2",
+    "behaviour-map": "behaviour-map@1",
+    "lie-rule": "lie-rule@1",
+    "binding": "binding-draft@2",
+    "audit": "case-audit@4"
+  },
+  "lieDecision": {
+    "rule": "lie-rule@1",
+    "p": 0.02
   },
   "models": {
     "persona-enrich": "gpt-5.4-mini",
@@ -44,11 +50,11 @@
     }
   ],
   "cacheKeys": [
-    "749d1cfc058d78df0a8ec72ae55267fffc76b0ab16ad42ee949b114736f0400a",
-    "8a60a2eabf2c7b53c589b882762c7f0094c42d8fd250850457e15ce83081af8f",
-    "a55da184e49166fec68c524cc884f632d33d96c3ece486e562626ab7f97c7cd3",
-    "8effae46a60ce823bf47eb2a66113738773859c7f20fd9ba5e5d997731669587"
+    "8c893b60360fb641acef98331e7541e9327678561c7b733507b947ef385349bf",
+    "ab1715ca6407aacf1664478ff498a4074fe0c7841ef525f400e0058a71211590",
+    "9fab6dc60867e5240ccd01ab29306f4afdb694ff910d13d232bfa78d6a9d7e96",
+    "b968d746be9ee0067ab796a3cc6dfcb15befe2f29a96ec1479ff6c9475a92da0"
   ],
   "caseId": "gen-angina-stable-r0-s7",
-  "output": "481dd731f17771d0796458126fbcc802c7c0cca70fad79c2b9d474f8f5a506bb"
+  "output": "ccf60271cf6fa76b28ac77ee87cea0aad4aa6d7a98b5322bf92a67aefde7e41c"
 }

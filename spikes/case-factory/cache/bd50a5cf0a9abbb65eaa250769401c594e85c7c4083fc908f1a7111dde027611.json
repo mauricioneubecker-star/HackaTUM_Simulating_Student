@@ -1,0 +1,31 @@
+{
+  "key": "bd50a5cf0a9abbb65eaa250769401c594e85c7c4083fc908f1a7111dde027611",
+  "stage": "persona-enrich",
+  "promptVersion": "persona-enrich@2",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 369,
+    "cachedTokens": 0,
+    "outputTokens": 224
+  },
+  "output": {
+    "biography": "Angelika Schmitt is a 71-year-old retired woman living with her husband in their own home in Warendorf, North Rhine-Westphalia. She has a university degree and is used to a structured, independent daily routine. Since retiring, she has had more time for the quieter parts of life: managing the household, keeping in touch with friends and relatives, and enjoying the familiar rhythm of life in a couple without children at home. She appreciates order and planning, but also likes being active socially and staying engaged in local community life.",
+    "yearsInCurrentJob": 0,
+    "children": [],
+    "partnerLivesWithPerson": true,
+    "family": "Married and living together with her husband in a childless household; they own their home in Warendorf, North Rhine-Westphalia.",
+    "hobbies": [
+      "reading",
+      "walking",
+      "gardening",
+      "meeting friends for coffee",
+      "cooking and baking",
+      "following local news"
+    ],
+    "speechStyle": "Clear, friendly, and moderately lively; she tends to speak in an organized way, with thoughtful phrasing and a pleasant, outgoing tone."
+  }
+}

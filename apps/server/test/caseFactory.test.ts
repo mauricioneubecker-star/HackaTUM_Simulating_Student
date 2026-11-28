@@ -33,7 +33,7 @@ const LAB_ROUTES: [string, "GET" | "POST", object?][] = [
  * persona-enrich@2): the cached calls no longer match, so tests that need a cache hit are skipped until a paid regenerate
  * is approved and committed. Set to false then.
  */
-const REPLAY_CACHE_STALE = true;
+const REPLAY_CACHE_STALE = false;
 
 let app: FastifyInstance | undefined;
 let tmp: string | undefined;

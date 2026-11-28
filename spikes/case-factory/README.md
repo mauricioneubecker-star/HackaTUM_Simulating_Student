@@ -106,9 +106,10 @@ medical teammate signs off; the author-judgement constraint weights are marked `
 - The shipped case history is stable by construction; the production `cases/angina-stable-001.case.json` still has the "6 weeks, more
   frequent" onset that contradicts stable disease (tracked in #138, not edited here).
 
-## Stale generated cases (#146, #147)
+## Regenerated cases (#146, #147, #148)
 
-The committed `cases/generated/gen-angina-stable-r{0,2}-s7.*` and the cached calls under `cache/` **predate** the change to
-persona streams (keyed on seed and row), names drawn in code, behaviour derived from OCEAN (`behaviour-map@1`) and the
-`persona-enrich@2` prompt/schema, and the lie rule (#148: `lie-rule@1`, `binding-draft@2`, `case-audit@4`). Replay now misses on the persona enrichment (and so on the binding and audit calls that depend on
-it); the Case lab (#142) answers 409 for those rows until a paid regenerate is approved and run. Do not edit the cache by hand.
+The committed `cases/generated/gen-angina-stable-r{0,2}-s7.*` and their cache entries were regenerated live on 2026-11-28 (gpt-5.4-mini, $0.028; BUDGET line "case-factory regenerate"). They include the persona streams per seed and row, names drawn in code, behaviour from OCEAN (`behaviour-map@1`, `persona-enrich@2`), and the lie rule (`lie-rule@1`, `binding-draft@2`, `case-audit@4`). Both passed the audit in one round with 0 findings:
+- **Row 0:** Detlef Huber, 58, no lie (p 0.02).
+- **Row 2:** Angelika Schmitt, 71, lies about F-smoking (p 0.42, gate `rapport>=0.65`).
+
+Replay is byte-identical again, so the Case lab (#142) serves both rows. Older cache files from before these changes stay in `cache/` unused. Do not edit the cache by hand.

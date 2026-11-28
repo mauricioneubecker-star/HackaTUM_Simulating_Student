@@ -1,0 +1,41 @@
+{
+  "key": "8c893b60360fb641acef98331e7541e9327678561c7b733507b947ef385349bf",
+  "stage": "persona-enrich",
+  "promptVersion": "persona-enrich@2",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 373,
+    "cachedTokens": 0,
+    "outputTokens": 325
+  },
+  "output": {
+    "biography": "Detlef Huber is 58 and lives with his family in Warendorf, North Rhine-Westphalia, in a home he and his wife own. After completing a technical college diploma, he built a steady career as a Warendisponent in the transport and warehousing sector, where he has become known for being reliable, organized, and calm under pressure. His workdays are typically structured around planning, coordinating, and keeping operations running smoothly, and he prefers practical routines that make the day efficient. At home, he values a familiar, well-kept household and likes having things in order, while still leaving room for family time and his own interests. Over the years, he has developed a straightforward, dependable way of handling both work and family responsibilities.",
+    "yearsInCurrentJob": 25,
+    "children": [
+      {
+        "firstName": "Lukas",
+        "age": 20,
+        "livesWithPerson": true
+      },
+      {
+        "firstName": "Nina",
+        "age": 16,
+        "livesWithPerson": true
+      }
+    ],
+    "partnerLivesWithPerson": true,
+    "family": "Married, living with his wife and two children in an owner-occupied home in Warendorf. Family life is steady and practical, with shared routines, clear responsibilities, and an emphasis on reliability and mutual support.",
+    "hobbies": [
+      "cycling",
+      "DIY and small home repairs",
+      "gardening",
+      "reading newspapers and local news",
+      "planning family outings"
+    ],
+    "speechStyle": "Speaks in a clear, practical, and polite way. He tends to be structured and concise, but remains warm and cooperative, with a calm, matter-of-fact tone."
+  }
+}

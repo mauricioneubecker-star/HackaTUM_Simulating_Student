@@ -5,9 +5,16 @@
   "seed": 7,
   "model": "gpt-5.4-mini",
   "promptVersions": {
-    "persona-enrich": "persona-enrich@1",
-    "binding": "binding-draft@1",
-    "audit": "case-audit@3"
+    "persona-enrich": "persona-enrich@2",
+    "behaviour-map": "behaviour-map@1",
+    "lie-rule": "lie-rule@1",
+    "binding": "binding-draft@2",
+    "audit": "case-audit@4"
+  },
+  "lieDecision": {
+    "rule": "lie-rule@1",
+    "p": 0.42,
+    "factId": "F-smoking"
   },
   "models": {
     "persona-enrich": "gpt-5.4-mini",
@@ -44,11 +51,11 @@
     }
   ],
   "cacheKeys": [
-    "4bfc1718c55b0fdc775a240ba321f11bfcdcef792099b8165c5a07109cc9b756",
-    "48ffab31d73f6cb29a07e76e33c82a31aee31478e3022d1c574041376fab8a7a",
-    "0b5fa56af1d4e72159d2196ab338d3a0269833e0fd0dda50f736f327191e7b4e",
-    "0adebcb737c954ada25eae8ceb06455c4e74bc2586bdc5f7a099bfe175389f86"
+    "bd50a5cf0a9abbb65eaa250769401c594e85c7c4083fc908f1a7111dde027611",
+    "dd0e8af63e401b68cf4f6cea2c285f8a4072e4eed557fb087740de73368556ff",
+    "80b6a34299443ea8a7f01a51f0bb09681551e07f1450ee40cd6201efa297aa3b",
+    "8a865a811cea33ca8e463e29a3fec36c32c862c54e256fdec7dc5338e86d5cf1"
   ],
   "caseId": "gen-angina-stable-r2-s7",
-  "output": "031bbfd1abbae381990422701dc91a883739156e85f6768f3ae3eebee76dbaf8"
+  "output": "8f9c88a498959e8b3a0063b4a10ab4ccec85688f09e6bda5eaf7537c5eb1aeb3"
 }

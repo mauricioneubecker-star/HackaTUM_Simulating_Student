@@ -1,0 +1,110 @@
+{
+  "key": "9fab6dc60867e5240ccd01ab29306f4afdb694ff910d13d232bfa78d6a9d7e96",
+  "stage": "binding",
+  "promptVersion": "binding-draft@2",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 2468,
+    "cachedTokens": 1536,
+    "outputTokens": 527
+  },
+  "output": {
+    "opener": "Good day. I get this tight pressure in my chest when I climb stairs or hurry, and I wanted to get it checked.",
+    "mood": "calm, practical, slightly concerned",
+    "innerMonologue": "I try not to make a fuss, but this feels important enough to sort out. I wonder if it could be my heart, and I want to know if I need to change anything or if it can be treated.",
+    "exitLine": "Thank you. I just want to know what this is and what I should do about it.",
+    "ice": [
+      {
+        "type": "idea",
+        "text": "I wondered if it could be my heart, to be honest.",
+        "reveal": "spontaneous",
+        "unlockTopics": [
+          "ideas"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      },
+      {
+        "type": "concern",
+        "text": "I am worried it might be something serious if it keeps happening with effort.",
+        "reveal": "open_question",
+        "unlockTopics": [
+          "concerns"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      },
+      {
+        "type": "expectation",
+        "text": "I would like to know what is causing it and what I should do next.",
+        "reveal": "open_question",
+        "unlockTopics": [
+          "expectations"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      }
+    ],
+    "factOverrides": [
+      {
+        "factId": "F-relief-on-rest",
+        "lay": "It goes away if I stand still for a bit.",
+        "vague": null
+      },
+      {
+        "factId": "F-not-at-rest",
+        "lay": "No, only when I am moving. Never sitting down or at night.",
+        "vague": null
+      },
+      {
+        "factId": "F-mild-breathlessness",
+        "lay": "I get a bit out of puff with it, yes.",
+        "vague": null
+      },
+      {
+        "factId": "F-heart-worry",
+        "lay": "I wondered if it could be my heart, to be honest.",
+        "vague": null
+      },
+      {
+        "factId": "F-duration",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-severity",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-onset",
+        "lay": "For several months now. Always the same, only when I am on the stairs or hurrying.",
+        "vague": null
+      },
+      {
+        "factId": "F-smoking",
+        "lay": null,
+        "vague": "Now and then."
+      },
+      {
+        "factId": "F-alcohol",
+        "lay": "Okay... it's more like a bottle most evenings.",
+        "vague": null
+      },
+      {
+        "factId": "F-bp-history",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-allergy",
+        "lay": "No allergies that I know of.",
+        "vague": null
+      }
+    ]
+  }
+}

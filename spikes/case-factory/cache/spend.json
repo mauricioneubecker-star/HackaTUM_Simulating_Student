@@ -1,5 +1,5 @@
 {
-  "totalUsd": 0.04024335,
+  "totalUsd": 0.0680541,
   "calls": [
     {
       "stage": "persona-enrich",
@@ -78,6 +78,54 @@
       "model": "gpt-5.4-mini",
       "key": "0adebcb737c954ada25eae8ceb06455c4e74bc2586bdc5f7a099bfe175389f86",
       "usd": 0.004947
+    },
+    {
+      "stage": "persona-enrich",
+      "model": "gpt-5.4-mini",
+      "key": "8c893b60360fb641acef98331e7541e9327678561c7b733507b947ef385349bf",
+      "usd": 0.00174225
+    },
+    {
+      "stage": "binding",
+      "model": "gpt-5.4-mini",
+      "key": "ab1715ca6407aacf1664478ff498a4074fe0c7841ef525f400e0058a71211590",
+      "usd": 0.00380325
+    },
+    {
+      "stage": "binding",
+      "model": "gpt-5.4-mini",
+      "key": "9fab6dc60867e5240ccd01ab29306f4afdb694ff910d13d232bfa78d6a9d7e96",
+      "usd": 0.0031856999999999996
+    },
+    {
+      "stage": "audit",
+      "model": "gpt-5.4-mini",
+      "key": "b968d746be9ee0067ab796a3cc6dfcb15befe2f29a96ec1479ff6c9475a92da0",
+      "usd": 0.0054135
+    },
+    {
+      "stage": "persona-enrich",
+      "model": "gpt-5.4-mini",
+      "key": "bd50a5cf0a9abbb65eaa250769401c594e85c7c4083fc908f1a7111dde027611",
+      "usd": 0.00128475
+    },
+    {
+      "stage": "binding",
+      "model": "gpt-5.4-mini",
+      "key": "dd0e8af63e401b68cf4f6cea2c285f8a4072e4eed557fb087740de73368556ff",
+      "usd": 0.00389025
+    },
+    {
+      "stage": "binding",
+      "model": "gpt-5.4-mini",
+      "key": "80b6a34299443ea8a7f01a51f0bb09681551e07f1450ee40cd6201efa297aa3b",
+      "usd": 0.0030678000000000003
+    },
+    {
+      "stage": "audit",
+      "model": "gpt-5.4-mini",
+      "key": "8a865a811cea33ca8e463e29a3fec36c32c862c54e256fdec7dc5338e86d5cf1",
+      "usd": 0.00542325
     }
   ]
 }
