@@ -1,5 +1,5 @@
 /**
- * VIP client ↔ backend protocol (DRAFT): CONTRACTS.md §2 LiveKit room protocol v0.3.4
+ * VIP client ↔ backend protocol (DRAFT): CONTRACTS.md §2 LiveKit room protocol v0.3.5
  * and §4 HTTP API v0.2.2.
  *
  * The frontend (apps/web, T-CM5) only knows these types. It never sees a
@@ -25,6 +25,7 @@ import type {
   EmotionLabel,
   SessionSnapshot,
   StudentAct,
+  TurnFlagInfo,
   TurnPlan,
 } from "./runtime.js";
 import type { QuestionTopic } from "./case.js";
@@ -169,6 +170,24 @@ export interface TurnDebug {
   released: TurnPlan["releases"];
   iceReleased: TurnPlan["iceReleases"];
   deflections: TurnPlan["deflections"];
+  /**
+   * Since §2 0.3.5 (D-CM33, #49): the TurnFlagger's story-layer bypass flags of this turn (`kind` + the flagged
+   * span of the utterance). Absent when the turn was not flagged. Tutor/debug only, like the whole `turn_debug`.
+   */
+  flags?: TurnFlagInfo[];
+  /**
+   * Since §2 0.3.5 (D-CM33, #49): brain-proposed releases the hard case rules blocked this turn, from the turn's
+   * `release_blocked:<id>:<rule>` events (`factId` = fact or ICE id, `"?"` for a malformed id; `rule` e.g.
+   * `rapport_gate`, `caught_when`, `illegal_step`, `no_trigger`, `cap`, `unknown_id`). Only `DIRECTOR=llm` emits
+   * them; absent when nothing was blocked. Tutor/debug only.
+   */
+  blocked?: TurnBlockedRelease[];
+}
+
+/** Since §2 0.3.5 (#49): one release the brain guard blocked (`TurnDebug.blocked`). */
+export interface TurnBlockedRelease {
+  factId: string;
+  rule: string;
 }
 
 /**

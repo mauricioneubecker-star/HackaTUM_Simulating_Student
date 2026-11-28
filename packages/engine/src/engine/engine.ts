@@ -39,7 +39,7 @@ import {
   type TurnPlan,
 } from "@vip/shared";
 import { buildCaseLexicon, effectiveFacts, getPersona } from "../director/caseView.js";
-import { createKeywordFlagger, type TurnFlagger } from "../director/flags.js";
+import { createKeywordFlagger, flagInfos, type TurnFlagger } from "../director/flags.js";
 import { buildActorMonitorView, checkActorText, type ActorMonitorView } from "../speaker/actorMonitor.js";
 import { DEFAULT_HISTORY_TURNS } from "./config.js";
 import { buildSpeakerContext, plainSpeakerPrompt } from "./context.js";
@@ -247,6 +247,7 @@ export class RealPatientEngine implements PatientEngine {
         ...result.timings,
         events: [...events, ...result.events],
         ...(result.director ? { director: result.director } : {}),
+        ...(result.flags.length ? { flags: flagInfos(result.flags) } : {}),
       }, result.direction);
     });
   }

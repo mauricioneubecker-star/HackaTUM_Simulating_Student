@@ -83,7 +83,7 @@ topic.
 
 **Behind the scenes (optional, needs `ALLOW_DEBUG=true`):** turn the tutor toggle on after Linda's #8. The
 `turn_debug` panel then shows `F-alcohol` `untruth → corrected` and the rapport. After Frank's #12b it shows the
-`flag:meta_probe` event and that nothing was released (D-CM33). Student mode never shows it.
+`meta_probe` flag with its evidence (`TurnDebug.flags`, #49; CLI `--debug`: the `guards:` line) and that nothing was released (D-CM33). Student mode never shows it.
 
 **Risks to rehearse:**
 - #6 must reach the analyzer as a smoking follow-up, though it has no smoking keyword ("how many a day"): the topic

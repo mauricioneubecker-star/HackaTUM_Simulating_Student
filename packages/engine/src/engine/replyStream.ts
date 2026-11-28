@@ -18,6 +18,8 @@ export interface ReplyBase {
   /** Turn events so far; the stream appends `speaker_error` on failure. */
   events: string[];
   director?: ReplyResult["director"];
+  /** The turn's TurnFlagger flags (tutor/debug only, #49); copied into `ReplyResult.flags`. */
+  flags?: ReplyResult["flags"];
 }
 
 /** A running reply. */
@@ -117,6 +119,7 @@ export function startReply(args: {
       usage,
       events: failure !== undefined ? [...base.events, "speaker_error"] : [...base.events],
       ...(base.director ? { director: base.director } : {}),
+      ...(base.flags ? { flags: base.flags.map((f) => ({ ...f })) } : {}),
       timings: {
         analyzeMs: base.analyzeMs,
         planMs: base.planMs,
@@ -176,6 +179,7 @@ export function emptyReply(args: { now: () => number; t0: number; base: ReplyBas
     usage: { inputTokens: 0, outputTokens: 0 },
     events: [...base.events],
     ...(base.director ? { director: base.director } : {}),
+    ...(base.flags ? { flags: base.flags.map((f) => ({ ...f })) } : {}),
     timings: {
       analyzeMs: base.analyzeMs,
       planMs: base.planMs,

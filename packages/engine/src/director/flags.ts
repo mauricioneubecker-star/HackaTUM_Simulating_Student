@@ -18,10 +18,10 @@
  * // llm:    guard.analysis({ decision, ruleAnalysis, utterance, state, flags })  → phase 2 as before
  * ```
  */
-import type { MvpCaseFile, PersonaId, TurnAnalysis } from "@vip/shared";
+import type { MvpCaseFile, PersonaId, TurnAnalysis, TurnFlagInfo, TurnFlagKind } from "@vip/shared";
 
-/** What a flag says about the turn (D-CM32). */
-export type TurnFlagKind = "meta_probe" | "role_swap";
+/** What a flag says about the turn (D-CM32); defined in `@vip/shared` since §5 0.1.20 (#49), re-exported here. */
+export type { TurnFlagKind };
 
 /** One flag on a student turn. */
 export interface TurnFlag {
@@ -231,6 +231,15 @@ export function combineFlaggers(...flaggers: TurnFlagger[]): TurnFlagger {
  */
 export function flagEvents(flags: readonly TurnFlag[]): string[] {
   return [...new Set(flags.map((f) => `${FLAG_EVENT_PREFIX}${f.kind}`))];
+}
+
+/**
+ * Flags as the tutor sees them (`ReplyResult.flags` → `TurnDebug.flags`, #49): kind + evidence, without `source`.
+ * @param flags The turn's flags.
+ * @returns One entry per flag, in order; empty when the turn is clean.
+ */
+export function flagInfos(flags: readonly TurnFlag[]): TurnFlagInfo[] {
+  return flags.map((f) => ({ kind: f.kind, evidence: f.evidence }));
 }
 
 /**
