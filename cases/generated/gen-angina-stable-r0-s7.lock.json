@@ -8,7 +8,9 @@
     "assembly": "assembly@2",
     "persona-enrich": "persona-enrich@3",
     "behaviour-map": "behaviour-map@1",
+    "names": "names@2",
     "lie-rule": "lie-rule@1",
+    "ice-gates": "ice-gates@2",
     "binding": "binding-draft@2",
     "audit": "case-audit@4"
   },

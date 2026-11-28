@@ -2,7 +2,7 @@
  * Case-level lints run by the writer on the assembled case file (last line of defence behind the stage checks):
  * B7 persona purity (no medical vocabulary in the persona's biography), B3 (no digits in LLM-written persona text) and
  * the lie-field form (#148, D-CM55: `doNotAdd` holds content items, `maintainStance` is no spoken line, a rapport gate
- * lies above `rapportStart`).
+ * lies above `rapportStart`) and ICE rapport gates above `rapportStart` (#163).
  */
 import type { MvpCaseFile } from "@vip/shared";
 import { purityLint } from "./persona/purity.js";
@@ -149,5 +149,27 @@ export const germanLeakCaseLint: CaseLint = (c) => {
   return out;
 };
 
-/** Lints the CLI passes to the writer. */
-export const defaultLints: CaseLint[] = [purityCaseLint, numberCaseLint, lieFieldsCaseLint, germanLeakCaseLint];
+/**
+ * ICE rapport gates (#163): every `rapport>=x` in an ICE item's `unlock` must be above the persona's `rapportStart`,
+ * else the gate is always open. Code maps the drafter's coarse gates relative to the start (`ice-gates@2`), so this
+ * only fires on hand edits or a mapping bug. Hand-written cases pass.
+ * @param c Case file.
+ * @returns Error findings.
+ */
+export const iceGateCaseLint: CaseLint = (c) => {
+  const file = c as MvpCaseFile;
+  const out: AuditFinding[] = [];
+  (file.personas ?? []).forEach((p, i) => {
+    const rapportStart = p.personality?.behaviour?.rapportStart;
+    if (rapportStart === undefined) return;
+    (p.ice ?? []).forEach((item, n) => {
+      for (const g of lieGateProblems(item.unlock ?? [], rapportStart)) {
+        out.push({ id: "L-ice-gate", source: "lint", severity: "error", path: `personas[${i}].ice[${n}].unlock`, message: `rapport gate ${g} is not above rapportStart ${rapportStart}, so it is always open` });
+      }
+    });
+  });
+  return out;
+};
+
+/** Lints the CLI and the Case lab pass to the writer (errors block the write, warnings are reported). */
+export const defaultLints: CaseLint[] = [purityCaseLint, numberCaseLint, lieFieldsCaseLint, germanLeakCaseLint, iceGateCaseLint];
