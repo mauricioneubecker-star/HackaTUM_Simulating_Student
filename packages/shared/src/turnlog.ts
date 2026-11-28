@@ -1,5 +1,5 @@
 /**
- * Turn log line v0.2 (DRAFT; contract section 0.2.3): CONTRACTS.md §3.
+ * Turn log line v0.2 (DRAFT; contract section 0.2.4): CONTRACTS.md §3.
  *
  * One JSON object per patient turn, JSON Lines, one file per session:
  * logs/<YYYY-MM-DD>/<sessionId>.jsonl (gitignored). Written by whoever runs
@@ -47,6 +47,12 @@ export interface TurnLogLine {
    * start (after guards), for eval and debrief. Absent with `director: "rules"`.
    */
   director?: {
+    /**
+     * Since §3 0.2.4 (D-CM16, Stage 1), optional: who produced this turn's plan. `llm` = brain decision (guarded),
+     * `rules` = rule Director by choice (`director: "rules"`), `fallback` = brain timeout / invalid JSON, rule
+     * Director used (event `brain_fallback`).
+     */
+    source?: "llm" | "rules" | "fallback";
     /** Appraisal deltas actually applied (after clamping). */
     appraisal?: Partial<Record<"anxiety" | "irritation" | "sadness" | "pain" | "embarrassment" | "rapport", number>>;
     /** The student challenged this untruth fact (after the engine's check). */
@@ -74,7 +80,11 @@ export interface TurnLogLine {
   tokens: { speakerIn: number; speakerOut: number; speakerCached?: number; analyzerIn?: number; analyzerOut?: number };
   /**
    * Free-form events, e.g. "analyzer_timeout", "autocommit", "stt_empty"; since 0.2.3 also
-   * "direction_dropped_leak", "memory_dropped_leak", "reflection_skipped" (not ready), "reflection_failed".
+   * "direction_dropped_leak", "memory_dropped_leak", "reflection_skipped" (not ready), "reflection_failed"
+   * (the reflection events are Stage 2 since D-CM16); since 0.2.4 (D-CM16, Stage 1) also "brain_fallback" (brain
+   * timeout / invalid JSON, rule Director used) and "release_blocked:<factId>:<rule>" (a brain-proposed release
+   * the hard case rules blocked; `<rule>` names the rule, e.g. "no_trigger", "rapport_gate", "illegal_step",
+   * "cap", "unknown_id", "caught_when", "not_in_case"), "topic_dropped_no_evidence:<topic>".
    */
   events: string[];
 }

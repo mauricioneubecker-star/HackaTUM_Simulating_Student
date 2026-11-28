@@ -4,7 +4,7 @@
 > Encounter layer, repo-root paths, forward-compatible parsers, `createLlmClient`, TTS seam, lockfile guard,
 > `ALLOW_DEBUG`; CONTRACTS §2 0.3.1, §3 0.2.2, §4 0.2.1, §5 0.1.2). Status: DRAFT.
 > Contracts: [`coordination/CONTRACTS.md`](../../coordination/CONTRACTS.md) §1–§5 · normative types: [`packages/shared/src/`](../../packages/shared/src/).
-> Task briefs: [T-CM2 engine core](T-CM2-engine-core.md) · [T-CM3 persona, emotion & Speaker](T-CM3-persona-emotion-speaker.md) · [T-CM4 voice agent](T-CM4-voice-backend.md) · [T-CM5 server + web](T-CM5-frontend.md) · [T-CM6 demo runbook + integration](T-CM6-demo-integration.md) · Stage 2: [T-CM7 consistency check v1](T-CM7-consistency-check.md) · [T-CM8 conversation benchmark](T-CM8-conversation-benchmark.md) · [T-CM9 ElevenLabs TTS adapter](T-CM9-elevenlabs-tts.md) · Experimental (Stage 1, parallel): [T-CM10 voice pipeline A — OpenAI Realtime](T-CM10-realtime-pipeline.md) · Stage 1, after M2, never blocks M4 (D-CM15): [T-CM11 Reflector, slow brain of the hybrid Director](T-CM11-reflector.md).
+> Task briefs: [T-CM2 engine core](T-CM2-engine-core.md) · [T-CM3 persona, emotion & Speaker](T-CM3-persona-emotion-speaker.md) · [T-CM4 voice agent](T-CM4-voice-backend.md) · [T-CM5 server + web](T-CM5-frontend.md) · [T-CM6 demo runbook + integration](T-CM6-demo-integration.md) · Stage 2: [T-CM7 consistency check v1](T-CM7-consistency-check.md) · [T-CM8 conversation benchmark](T-CM8-conversation-benchmark.md) · [T-CM9 ElevenLabs TTS adapter](T-CM9-elevenlabs-tts.md) · Experimental (Stage 1, parallel): [T-CM10 voice pipeline A — OpenAI Realtime](T-CM10-realtime-pipeline.md) · Stage 1 (brain, D-CM16; never blocks M4) + Stage 2 (Reflector): [T-CM11 LLM brain + Reflector](T-CM11-llm-brain.md).
 
 ## 1. Goal and scope
 
@@ -18,8 +18,8 @@ own ✔ — and **Stage 2 (after the demo works)** — a list nobody starts befo
 
 | Stage 1 (Sunday demo) | Stage 2 (only after M4) | Out of scope |
 |---|---|---|
-| Engine: Zod case load (rules 1–4, 8), rule analyzer (lexicon + case keywords + follow-up cue + fuse.js), **hybrid fast brain (`LlmAnalyzer` + `HybridAnalyzer`, `challenge` / `appraisal`, D-CM15; was Stage 2)**, release policy (spontaneous, open, specific, vague_then_full, rapport gate, lie — `honest_error` handled like a lie, not_in_case, caps, end), respond/commit, TemplateSpeaker, CLI, `findRepoRoot` / `loadEngineConfig` / `createLlmClient` | ~~LlmAnalyzer~~ (moved to Stage 1, D-CM15), speculative LLM analysis on interim STT transcripts, compromise lemmatisation, lint W1–W3, OCEAN / Level-2 fields, `contradiction` kind, scenario runner, property tests, `FileCaseRepository.reload()` | Case creator, generated cases |
-| Persona: style presets (baseline, maxSentences, voice, speed, timing), simple affect model (decay + ~5 signals + labels + clamped appraisal / moodTarget from the hybrid Director), VoiceStyler, LlmSpeaker prompt (history 40 turns), markup parser (split-delta tests), OpenAI LlmClient, one paid model latency probe (human yes); **T-CM11 Reflector (slow brain: mood, stage direction, lie stance, improvisation memory, guarded; `DIRECTOR=hybrid`, after M2, never blocks M4)** + a paid analyzer latency probe (human yes) | per-sentence tags/styling (`PatientReply.segments`), `guarded` / `relieved` labels, improvisation memory beyond the Reflector's `memory` (OD-18) | Lip-sync, 3D avatar, voice cloning |
+| Engine: Zod case load (rules 1–4, 8), rule analyzer (lexicon + case keywords + follow-up cue + fuse.js), **Stage-1 Director (D-CM16): brain guard = hard case rules over the T-CM11 `BrainDecision`, rule Director as fallback / `DIRECTOR=rules`** (~~hybrid fast brain `LlmAnalyzer` + `HybridAnalyzer`, D-CM15; moved to Stage 2 by D-CM16~~), release policy (spontaneous, open, specific, vague_then_full, rapport gate, lie — `honest_error` handled like a lie, not_in_case, caps, end), respond/commit, TemplateSpeaker, CLI, `findRepoRoot` / `loadEngineConfig` / `createLlmClient` | **`LlmAnalyzer` + `HybridAnalyzer` (`DIRECTOR=hybrid`, D-CM15, back in Stage 2 by D-CM16)**, speculative LLM analysis on interim STT transcripts, compromise lemmatisation, lint W1–W3, OCEAN / Level-2 fields, `contradiction` kind, scenario runner, property tests, `FileCaseRepository.reload()` | Case creator, generated cases |
+| Persona: style presets (baseline, maxSentences, voice, speed, timing), simple affect model (decay + ~5 signals + labels + clamped appraisal from the brain, `direction` in the prompt; Reflection `moodTarget` is Stage 2), VoiceStyler, LlmSpeaker prompt (history 40 turns), markup parser (split-delta tests), OpenAI LlmClient, one paid model latency probe (human yes); **T-CM11 Stage 1: LLM brain (`LlmDirector`, one structured-output call per turn, `DIRECTOR=llm`, never blocks M4)** + a paid brain latency probe (human yes) | per-sentence tags/styling (`PatientReply.segments`), `guarded` / `relieved` labels, **T-CM11 Stage 2: Reflector (slow brain: mood, stage direction, lie stance, improvisation memory, guarded; `DIRECTOR=hybrid`)**, improvisation memory beyond the Reflector's `memory` (OD-18) | Lip-sync, 3D avatar, voice cloning |
 | Agent: fake engine first, then real; LiveKit adapter of the Encounter; per-reply TTS instructions; persona timing; firstAudioMs measured; `lk.chat` handled (pending-commit rule); **STT/TTS only via the provider module** (`TtsAdapter`, `TTS_PROVIDER=openai`, §9); **pipeline seam** (`VoicePipelineImpl`, cascade = B); **T-CM10: pipeline A (OpenAI Realtime, gated by the Director) + A/B report** (experimental, does not block the demo) | exact interruption commit, p50/p95 report, git SHA in logs; **T-CM9 ElevenLabs TTS adapter** (switch by env, A/B vs. OpenAI) | Exam, labs, ECG, imaging |
 | Server (T-CM5): health, cases, voice token, text SSE (HTTP adapter of the Encounter), end, `ALLOW_DEBUG` | reconnect | Login, persistence, deployment |
 | Web: picker, voice mode, subtitles, simple SVG face, text fallback, End button, raw-JSON debug toggle | full tutor panel (sparklines, chips), end-screen stages, Safari | Evaluation, scoring, debrief |
@@ -90,6 +90,35 @@ CLI (no server, no LiveKit): `npm run chat -w @vip/engine -- --case angina-stabl
 
 ### Who decides what, when
 
+#### Stage 1 (D-CM16): one brain + hard case rules, plus the actor
+
+Stage 1 has exactly **two LLMs per turn: one brain, one actor** (D-CM16, amends D-CM15). Same principle: **the LLM proposes; deterministic
+rules decide what may be revealed.** The brain (`LlmDirector`, T-CM11) is one structured-output call before the actor and
+may know everything (full case incl. truth); the **guard = hard case rules** (T-CM2) allows or blocks every part of its
+proposal. **What to reveal: the brain proposes, the hard case rules decide (allow / block).** The actor only ever gets
+released wording (`SpeakerContext`, closed world, unchanged).
+
+| Moment of a turn | Decides | Rules vs LLM | May see | Outputs |
+|---|---|---|---|---|
+| 1. Student speaks → transcript | STT / realtime input transcription | model | student audio | final transcript text |
+| 2. Brain (hot path, before the actor) | `LlmDirector.decide` (`BRAIN_MODEL`), within `BRAIN_TIMEOUT_MS` (1500, tune after the latency probe); `RuleAnalyzer` runs in parallel (cheap) | LLM proposes | full case, `SessionState` (stages = what was heard), rapport + affect, heard history, utterance, turn | `BrainDecision`: `analysis` (topics + `evidence` span, acts), `releases`, `iceReleases`, `deflections`, `lie?`, `appraisal?`, `direction?`, `end?`, `reason` |
+| 3. Guard + disclosure decision | engine guard over the `BrainDecision`; the same predicate as the rule policy ("is this release allowed now?") | **rules only, always** | guarded analysis, `SessionState`, engine-tracked rapport, case triggers / gates / untruths | `TurnPlan`; blocked proposals → `release_blocked:<id>:<rule>`; topics without evidence dropped (union with rule topics allowed); `direction.note` leak-checked; appraisal clamped ±0.2 |
+| 3b. Fallback | brain timeout or invalid JSON → rule Director (`RuleAnalyzer` + `RuleDisclosurePolicy`) for this turn | rules | as the rule Director | `TurnPlan`, event `brain_fallback`; `DIRECTOR=rules` = this path only (free, tests / CI) |
+| 4. Affect | `AffectModel` | rules; brain deltas applied clamped (±0.2 per dimension per turn) | analysis (incl. `appraisal`), releases | rapport + `AffectState` |
+| 5. Actor speaks | Speaker (cascade) or Realtime model (pipeline A) | LLM | `SpeakerContext` only: persona, released wording, affect, guarded `direction`, history, negatives, deflections | the words; tone via VoiceStyler |
+| 6. Commit after playback | engine `commit` | rules | heard text, interruption | fact / ICE stages advance (what the next turn's brain input and plan read) |
+
+Rules enforced by the guard: ids exist; legal stage steps only (hidden → vague → full per `reveal`; untruth stated →
+corrected); caps per turn (CONTRACTS §1); a release needs its case trigger to fire from the guarded analysis (`specific_question:x`
+/ `follow_up:x` topic, `open_question` act, spontaneous rules); `rapport>=x` gates against the engine-tracked rapport;
+`untruth` → `corrected` only when `caughtWhen` is satisfied (the brain's `lie.action: "correct"` alone is not enough; default
+stance maintain, research 13 R4); `not_in_case` → deflection. **Latency:** the brain call is on the hot path and the actor
+waits for its full JSON: roughly **+0.4–0.8 s (unverified; research 05 / 13)**. Keep the JSON small (ids, enums, short
+strings), a small fast model, no reasoning. A paid latency probe (a few cents, human yes) must come before `DIRECTOR=llm`
+becomes the demo default (§10). Stage 2 options: the hybrid fast path below, speculative start on interim transcripts.
+
+#### Stage 2 variant (D-CM15, moved to Stage 2 by D-CM16, kept): hybrid two-speed Director + slow brain
+
 One principle (D-CM15): **the LLM understands and proposes; deterministic rules decide what may be revealed and guard
 everything that reaches the actor.** Brain (Director) and actor (Speaker / Realtime model) are separate components in one
 process; one model never does both. **What to reveal = `DisclosurePolicy` (rules)**, planned at the start of each turn from
@@ -115,9 +144,9 @@ Worst-case latency cost of `hybrid`: +350 ms on the hot path (analyzer timeout),
 | Path | Task | Implements | Consumes |
 |---|---|---|---|
 | `packages/shared` | CM (additive changes: any owner, D-CM9) | all contracts (types only), `EngineDeps`, `TurnLogger`, `Encounter` (`encounter.ts`); `@vip/shared/testing` (fake engine, fixtures), `@vip/shared/testing/contract` (contract suite) | — |
-| `packages/engine/src/{cases,director,engine,log,cli}` + `src/index.ts` | **T-CM2** | `FileCaseRepository`, `RuleAnalyzer`, `LlmAnalyzer`, `HybridAnalyzer`, `RuleDisclosurePolicy`, Reflection guards (`applyReflection`), `PatientEngine(Factory)`, `TemplateSpeaker`, turn-log file writer, CLI, `findRepoRoot`, `loadEngineConfig`, `createLlmClient` | T-CM3 parts via `EngineDeps`; T-CM11 `reflector` via `EngineDeps.reflector` |
+| `packages/engine/src/{cases,director,engine,log,cli}` + `src/index.ts` | **T-CM2** | `FileCaseRepository`, `RuleAnalyzer`, `RuleDisclosurePolicy` (+ the shared `isReleaseAllowed` predicate), **brain guard (`guardBrainDecision`, topic evidence, fallback, events; Stage 1, D-CM16)**; Stage 2: `LlmAnalyzer`, `HybridAnalyzer`, Reflection guards (`applyReflection`), `PatientEngine(Factory)`, `TemplateSpeaker`, turn-log file writer, CLI, `findRepoRoot`, `loadEngineConfig`, `createLlmClient` | T-CM3 parts via `EngineDeps`; T-CM11 `brain` via `EngineDeps.brain` (Stage 1), `reflector` via `EngineDeps.reflector` (Stage 2) |
 | `packages/engine/src/{persona,affect,speaker,llm,scenarios}` + `packages/engine/scenarios/` | **T-CM3** | `PersonaProfileFactory`, `AffectModel`, `VoiceStyler`, `LlmSpeaker`, `MarkupParser`, `LlmClient` (OpenAI + fake), `personaDeps()` | `SpeakerContext` (built by T-CM2) |
-| `packages/engine/src/brain/`, `packages/engine/test/brain/` | **T-CM11** (Stage 1, D-CM15) | `createReflector` (slow brain), prompt, zod `ReflectionSchema` / `parseReflection` | `Reflector` / `Reflection` types (§5 0.1.4), `LlmClient` (T-CM3), engine hook + guards (T-CM2 S1.4c) |
+| `packages/engine/src/brain/`, `packages/engine/test/brain/` | **T-CM11** (Stage 1 brain, D-CM16; Stage 2 Reflector, D-CM15) | Stage 1: `createBrain` (`LlmDirector`), prompt, zod `BrainDecisionSchema` / `parseBrainDecision`; Stage 2: `createReflector`, `ReflectionSchema` / `parseReflection` | `LlmDirector` / `BrainDecision` types (§5 0.1.5; Stage 2: `Reflector` / `Reflection`, §5 0.1.4), `LlmClient` (T-CM3), brain guard (T-CM2 S1.2c; Stage 2: engine hook + guards S1.4c) |
 | `apps/agent` | **T-CM4** | LiveKit worker = LiveKit adapter of the Encounter, token script for the slice | `createEncounter`, `PatientEngineFactory`, `CaseRepository`, `TurnLogger` |
 | `apps/server`, `apps/web` | **T-CM5** | HTTP API (§4) = HTTP/SSE adapter of the Encounter, room protocol receiver side (§2), UI | `@vip/engine` (server only), `protocol.ts` types (web only) |
 | `packages/engine/src/encounter/` | **T-CM6** (S1.0) | `createEncounter`, `buildTurnLogLine` | `PatientEngine`, `TurnLogger`, `protocol.ts` |
@@ -150,7 +179,8 @@ T-CM3 persona/affect/speaker ── own tests + inline fakes ──▶ personaDe
 T-CM6 demo ── install script + runbook ──▶ npm run demo once server/agent/web start ──▶ M4/M5 checks, backup video
 T-CM7 consistency check (Stage 2) ── after M4: turn logs + replays through createEngineFactory ──▶ pitch numbers
 T-CM8 conversation benchmark (Stage 2) ── after M4: PriMock57/Fareez + VIP logs, T-CM7 helpers ──▶ "VIP vs. human SP" chart
-T-CM11 Reflector (Stage 1, D-CM15) ── after M2 + T-CM2 S1.4c (engine hook, guards) ── own tests with FakeLlmClient ──▶ DIRECTOR=hybrid (never blocks M4; DIRECTOR=rules is the fallback)
+T-CM11 LLM brain (Stage 1, D-CM16) ── schema + prompt + createBrain with FakeLlmClient ──▶ T-CM2 S1.2c brain guard ──▶ DIRECTOR=llm (never blocks M4; DIRECTOR=rules is the fallback)
+T-CM11 Reflector (Stage 2, D-CM15) ── after M4 + T-CM2 Stage-2 Reflection guards ──▶ DIRECTOR=hybrid
 T-CM10 pipeline A (experimental) ── spike after T-CM4 S1.1 ──▶ seam after T-CM4 S1.3 ──▶ real engine after T-CM2 S1.5b + T-CM3 S1.4b ──▶ A/B report
 T-CM9 ElevenLabs TTS (Stage 2) ── after M4: T-CM4's provider module + budget/account ──▶ TTS_PROVIDER=elevenlabs, A/B latency + voice quality
 ```
@@ -165,7 +195,8 @@ T-CM9 ElevenLabs TTS (Stage 2) ── after M4: T-CM4's provider module + budget
 | T-CM7 (Stage 2) | after M4 | stable `TurnLogLine` (§3) + markup (§5), T-CM2's engine | `npm run eval -w @vip/engine`, report + summary numbers |
 | T-CM8 (Stage 2) | after M4 | stable `TurnLogLine` (§3), T-CM7's metric helpers (jargon list, sentence count) | `npm run benchmark -w @vip/engine`, report + pitch chart |
 | T-CM10 (Stage 1, experimental) | spike with the fake engine (`externalSpeaker`) once T-CM4 S1.1 runs | T-CM4 S1.3 seam; T-CM2 S1.5b; T-CM3 S1.4b; budget (human) | `pipeline: "realtime"` per session, A/B report → demo choice |
-| T-CM11 (Stage 1, after M2) | schema + parser + prompt with fakes once the shared types exist (already merged) | M2 (real engine in the CLI); T-CM2 S1.4c (hook + guards); T-CM3 `FakeLlmClient`; a human yes for the paid scenario check | `createReflector` in `defaultDeps()`; `DIRECTOR=hybrid` works; proposed `REFLECTOR_MODEL` |
+| T-CM11 Stage 1 (brain, after M2) | schema + parser + prompt with fakes once the shared types exist (§5 0.1.5, merged) | M2 (real engine in the CLI); T-CM2 S1.2c (brain guard + fallback); T-CM3 `FakeLlmClient`; a human yes for the paid latency / scenario probe | `createBrain` in `defaultDeps()`; `DIRECTOR=llm` works; proposed `BRAIN_MODEL`, `BRAIN_TIMEOUT_MS` |
+| T-CM11 Stage 2 (Reflector, D-CM15) | after M4 | T-CM2 Stage-2 Reflection guards; T-CM3 `FakeLlmClient`; a human yes for the paid check | `createReflector`; `DIRECTOR=hybrid` works; proposed `REFLECTOR_MODEL` |
 | T-CM9 (Stage 2) | after M4 | T-CM4's provider module (`TtsAdapter`), an ElevenLabs account + key + budget (human), voice choice per persona | `TTS_PROVIDER=elevenlabs` works; A/B note (latency, quality, cost) |
 
 ## 5. Milestones
@@ -201,9 +232,10 @@ agent, server and CLI load the env with `dotenv.config({ path: join(findRepoRoot
 | `ENGINE` | agent, server | `fake` \| `real` (default `fake` until M2) |
 | `SPEAKER` | engine (`loadEngineConfig` → `EngineConfig.speaker`) | `template` (default, free) \| `llm` |
 | `SPEAKER_MODEL` | engine | `gpt-5.4-mini` (candidates: `gpt-5.4-nano`, `gpt-4.1-mini`; T-CM3 probe decides) |
-| `DIRECTOR` | engine (`loadEngineConfig` → `EngineConfig.director`) | `rules` (default, no LLM in the Director) \| `hybrid` (D-CM15; becomes the demo default only after the analyzer latency probe, §10) |
-| `ANALYZER_MODEL` · `ANALYZER_TIMEOUT_MS` | engine (`DIRECTOR=hybrid`; Stage 1 since D-CM15) | small fast model, set after the probe (§10; unset with `hybrid` = rules only) · `350` |
-| `REFLECTOR_MODEL` | engine, `DIRECTOR=hybrid` (T-CM11) | bigger model, proposed by T-CM11's check (unset = no Reflector) |
+| `DIRECTOR` | engine (`loadEngineConfig` → `EngineConfig.director`) | `rules` (type default, no LLM in the Director; also the brain fallback) \| `llm` (**Stage 1**, D-CM16: brain + hard case rules; demo default only after the brain latency probe, human yes, §10) \| `hybrid` (**Stage 2**, D-CM15) |
+| `BRAIN_MODEL` · `BRAIN_TIMEOUT_MS` | engine, `DIRECTOR=llm` (T-CM11, Stage 1) | small fast model, set after the probe (§10) · `1500` (provisional, tune after the latency probe; timeout → rule Director for the turn) |
+| `ANALYZER_MODEL` · `ANALYZER_TIMEOUT_MS` | engine (`DIRECTOR=hybrid`; **Stage 2 since D-CM16**, was Stage 1 under D-CM15) | small fast model, set after the probe (§10; unset with `hybrid` = rules only) · `350` |
+| `REFLECTOR_MODEL` | engine, `DIRECTOR=hybrid` (T-CM11 Stage 2) | bigger model, proposed by T-CM11's check (unset = no Reflector) |
 | `VOICE_PIPELINE` | agent (default when the token has no `pipeline`) | `cascade` (B) \| `realtime` (A, T-CM10) |
 | `REALTIME_MODEL` · `REALTIME_GATING` | agent, pipeline A | `gpt-realtime` (plugin default) · `gated` \| `open` (comparison only) |
 | `STT_PROVIDER` · `TTS_PROVIDER` | agent (`createVoiceProviders`, §9) | `openai` · `openai` (Stage 2: `elevenlabs`, T-CM9) |
@@ -343,8 +375,9 @@ engine side neutral):
   stream directly, non-streaming ones (OpenAI) sentence by sentence, so the first sentence stays ≤ 8 words (T-CM3).
   `firstAudioMs` is logged per turn with `models.tts`, so every provider is measured against the same ~1.3 s target
   (H-10).
-- **`TurnAnalyzer`:** `RuleAnalyzer` (default) or `HybridAnalyzer` = rules ∥ `LlmAnalyzer` with timeout (D-CM15, `DIRECTOR=hybrid`), same interface; its client from `createLlmClient`. Stage 2: start the LLM analyzer speculatively on interim STT transcripts.
-- **`Reflector` (D-CM15, T-CM11):** the slow brain behind `EngineDeps.reflector`; swap the model by `REFLECTOR_MODEL`, a different brain (another vendor, a rule-based stub, a replay for eval) = another `Reflector`. Its output passes the engine guards; it never decides releases.
+- **`LlmDirector` (D-CM16, T-CM11, Stage 1):** the brain behind `EngineDeps.brain`; swap the model by `BRAIN_MODEL`, a different brain (another vendor, a rule-based stub, a recorded replay for eval) = another `LlmDirector`. Its output passes the engine guard (hard case rules); it never decides releases alone.
+- **`TurnAnalyzer`:** `RuleAnalyzer` (default; fallback + topic-union floor with `DIRECTOR=llm`) or, **Stage 2 since D-CM16**, `HybridAnalyzer` = rules ∥ `LlmAnalyzer` with timeout (D-CM15, `DIRECTOR=hybrid`), same interface; its client from `createLlmClient`. Stage 2: start the LLM analyzer speculatively on interim STT transcripts.
+- **`Reflector` (D-CM15, T-CM11; Stage 2 since D-CM16):** the slow brain behind `EngineDeps.reflector`; swap the model by `REFLECTOR_MODEL`, a different brain (another vendor, a rule-based stub, a replay for eval) = another `Reflector`. Its output passes the engine guards; it never decides releases.
 - **`Speaker`:** `template` / `llm` via `EngineConfig.speaker` and `EngineDeps.speakers`; more modes = one more entry.
 - **`CaseRepository`:** files now → generated cases from a case factory later (stage 2: `FileCaseRepository.reload()`
   or a second `CaseRepository` implementation; callers don't change).
@@ -355,7 +388,7 @@ engine side neutral):
   (additive, not added yet), so palpation pain can feed the Director (`exam:X` triggers).
 - **Debrief / feedback (K13):** consumes `TurnLogLine` (§3) after the session, or live via Encounter `turn_logged` events
   (server-side only); no hook in the hot path. **Consistency checker (T-CM7), benchmark (T-CM8):** consume `TurnLogLine` offline.
-- **Improvisation memory (OD-18):** Stage 1 keeps 40 turns of history in the Speaker context; with `DIRECTOR=hybrid` the Reflector's guarded `memory` (D-CM15) carries improvised non-medical details into `SpeakerContext.memory`. Stage 2: rule-based recording of improvised details in state.
+- **Improvisation memory (OD-18):** Stage 1 keeps 40 turns of history in the Speaker context; with `DIRECTOR=hybrid` (Stage 2 since D-CM16) the Reflector's guarded `memory` (D-CM15) carries improvised non-medical details into `SpeakerContext.memory`. Stage 2: rule-based recording of improvised details in state.
 
 ## 10. Answered questions and what is still open
 
@@ -370,5 +403,6 @@ Still open:
 1. **Speaker model:** needs one short paid latency probe (first-token time, ~10 calls per model, a few cents) — T-CM3 asks its human for the yes and runs it.
 2. **Tutor view in the pitch:** Stage 1 has only a raw-JSON debug toggle; the full tutor panel is Stage 2. Whether the
    demo laptop runs with `ALLOW_DEBUG=true` for that moment: T-CM6 runbook.
-3. **Analyzer / Reflector latency and cost (D-CM15):** one short paid latency probe of the `ANALYZER_MODEL` candidates (first-token and total time for the structured JSON, ~10 calls per model, a few cents) decides the model and whether 350 ms is reachable; T-CM11 S1.5 does the same for `REFLECTOR_MODEL`. Human yes before any run; `DIRECTOR=hybrid` is the demo default only after the probe.
+3. **Brain latency and cost (D-CM16, Stage 1):** one short paid latency probe of the `BRAIN_MODEL` candidates (first-token and total time for the small JSON, ~10 calls per model, a few cents; T-CM11 S1.5) decides the model, whether `BRAIN_TIMEOUT_MS` = 1500 is right, and whether the +0.4–0.8 s estimate (unverified) holds. Human yes before any run; `DIRECTOR=llm` becomes the demo default only after the probe.
+3b. *(D-CM15, Stage 2 since D-CM16, kept)* **Analyzer / Reflector latency and cost:** one short paid latency probe of the `ANALYZER_MODEL` candidates (first-token and total time for the structured JSON, ~10 calls per model, a few cents) decides the model and whether 350 ms is reachable; T-CM11 S1.5 does the same for `REFLECTOR_MODEL`. Human yes before any run; `DIRECTOR=hybrid` is the demo default only after the probe.
 4. **Voice-dev budget** (STT/TTS for T-CM4's live runs and the M4/M5 checks): **`<to be filled in by the human: $___>`** — no amount decided yet.

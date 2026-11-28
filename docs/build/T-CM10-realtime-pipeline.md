@@ -3,7 +3,7 @@
 > Self-contained brief. **Stage 1, experimental track:** runs in parallel, never blocks M4/M5 (the demo falls back to
 > the cascade, B). Read first: `CLAUDE.md`, [`docs/build/README.md`](README.md) (§2 one turn, §9 voice pipelines),
 > [T-CM4](T-CM4-voice-backend.md) (§3 pipeline seam, §4, §9 gotchas — the same LiveKit worker), `coordination/DECISIONS.md`
-> OD-1 / D-CM14, CONTRACTS §2 0.3.2, §5 0.1.3 (`externalSpeaker`, `speakerPrompt`, commit rule) and §5 0.1.4 (hybrid Director, `direction` / `memory`, D-CM15),
+> OD-1 / D-CM14, CONTRACTS §2 0.3.2, §5 0.1.3 (`externalSpeaker`, `speakerPrompt`, commit rule) and §5 0.1.4 (hybrid Director, `direction` / `memory`, D-CM15; Stage 2 since D-CM16) and §5 0.1.5 (Stage-1 brain, D-CM16),
 > `docs/vip-design/research/06-voice-emotion-avatar.md` (S2S findings: role confusion, oversharing).
 > Branch: `t-cm10-realtime` · Issue: [#14](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/14) (`T-CM10`) · Area: `voice`.
 
@@ -55,7 +55,8 @@ is supported; audio leaves through `realtimeAudioOutputNode` → `session.output
   persona's timing (same `timingToTurnHandling` as T-CM4); on the final student transcript → `encounter.turn` →
   inject `reply.speakerPrompt` → one realtime response. Typed `lk.chat` input must reach the same path (the default text
   callback bypasses it — custom `textInputCallback`).
-- **Direction and memory (D-CM15, `director: "hybrid"`):** `speakerPrompt` (from T-CM3's `renderSpeakerPrompt`) now also carries the guarded stage direction (`intent` + `note`) and the improvised-details memory of `SpeakerContext` v0.3.1. Nothing to build here beyond injecting the string as before; the pipeline never sees the Reflector, the analyzer or any case data. The hybrid analyzer adds at most `ANALYZER_TIMEOUT_MS` (350 ms) to the gated path before the prompt is injected: measure it in the A/B run (`DIRECTOR=rules` vs `hybrid`, both pipelines), since A's latency advantage is already thin in gated mode.
+- **D-CM16 (Stage 1): the prompt carries the brain's direction; nothing else.** With `DIRECTOR=llm` `speakerPrompt` includes the guarded stage direction (`intent` + `note`) from the brain; `memory` is Stage 2 (Reflector) and unset. The brain call adds up to `BRAIN_TIMEOUT_MS` (1500, provisional; typically +0.4–0.8 s, unverified) to the gated path before the prompt is injected: measure it in the A/B run (`DIRECTOR=rules` vs `llm`, both pipelines). Original D-CM15 text, kept (Stage 2 variant):
+- **Direction and memory (D-CM15, `director: "hybrid"`, Stage 2 since D-CM16):** `speakerPrompt` (from T-CM3's `renderSpeakerPrompt`) now also carries the guarded stage direction (`intent` + `note`) and the improvised-details memory of `SpeakerContext` v0.3.1. Nothing to build here beyond injecting the string as before; the pipeline never sees the Reflector, the analyzer or any case data. The hybrid analyzer adds at most `ANALYZER_TIMEOUT_MS` (350 ms) to the gated path before the prompt is injected: measure it in the A/B run (`DIRECTOR=rules` vs `hybrid`, both pipelines), since A's latency advantage is already thin in gated mode.
 - **Open mode (optional, `REALTIME_GATING=open`, comparison only):** server VAD auto-replies, one session prompt with
   persona + disclosure rules; no per-turn gating. Shows what gating buys (leak count). Never the default; never in the demo.
 - **Emotion:** the voice is fixed per session (realtime voice list ≠ TTS voice list → per-provider voice map, like
