@@ -3,7 +3,8 @@ import { loadRepoCase } from "@vip/shared/testing/contract";
 import { personaFactory } from "@vip/engine";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { STYLE_PRESETS } from "../../../packages/engine/src/persona/presets.js";
-import { pickTurnDetectorKind, timingToTurnHandling } from "../src/turnHandling.js";
+import { InferenceRunner } from "@livekit/agents";
+import { dropUnusedTurnRunners, pickTurnDetectorKind, timingToTurnHandling } from "../src/turnHandling.js";
 
 const timings: Record<string, TurnTimingProfile> = {
   impatient: { minInterruptionMs: 300, minEndpointingMs: 300, maxEndpointingMs: 1500 },
@@ -113,4 +114,32 @@ describe("pickTurnDetectorKind", () => {
   it("defaults to text", () => expect(pickTurnDetectorKind({})).toBe("text"));
   it("accepts audio", () => expect(pickTurnDetectorKind({ TURN_DETECTOR: "audio" })).toBe("audio"));
   it("rejects unknown values", () => expect(() => pickTurnDetectorKind({ TURN_DETECTOR: "x" })).toThrow(/TURN_DETECTOR/));
+});
+
+describe("dropUnusedTurnRunners (#164)", () => {
+  /**
+   * #164: with the tokenizer check answered from disk, the en runner could get the multilingual tokenizer
+   * (transformers 4.2.0 dedupes in-flight loads by repo::filename); only the runner the agent uses stays.
+   */
+  it("removes only the multilingual text EOU runner, keeps en and other plugins' runners", () => {
+    const registry = {
+      lk_end_of_utterance_en: "file:///en.js",
+      lk_end_of_utterance_multilingual: "file:///multilingual.js",
+      other_plugin: "file:///other.js",
+    };
+    expect(dropUnusedTurnRunners(registry)).toEqual(["lk_end_of_utterance_multilingual"]);
+    expect(Object.keys(registry)).toEqual(["lk_end_of_utterance_en", "other_plugin"]);
+    expect(dropUnusedTurnRunners(registry)).toEqual([]);
+  });
+
+  /** #164: the method names come from the installed plugin, which registers both runners on import. */
+  it("matches the runners the installed plugin registers", () => {
+    const registry = { ...InferenceRunner.registeredRunners };
+    expect(Object.keys(registry)).toEqual(
+      expect.arrayContaining(["lk_end_of_utterance_en", "lk_end_of_utterance_multilingual"]),
+    );
+    dropUnusedTurnRunners(registry);
+    expect(registry).toHaveProperty("lk_end_of_utterance_en");
+    expect(registry).not.toHaveProperty("lk_end_of_utterance_multilingual");
+  });
 });

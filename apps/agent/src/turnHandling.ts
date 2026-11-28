@@ -1,4 +1,4 @@
-import { inference, type voice } from "@livekit/agents";
+import { InferenceRunner, inference, type voice } from "@livekit/agents";
 import * as livekit from "@livekit/agents-plugin-livekit";
 import type { TurnTimingProfile } from "@vip/shared";
 
@@ -97,4 +97,24 @@ export function makeTurnDetector(
   return pickTurnDetectorKind(env) === "audio"
     ? new inference.TurnDetector({ version: "v1-mini" })
     : new livekit.turnDetector.EnglishModel();
+}
+
+/**
+ * Unregister the text EOU runner the agent never uses (multilingual; `makeTurnDetector` builds `EnglishModel`), #164.
+ * Importing the plugin registers both runners and the inference process initialises both at worker start. In one
+ * process, transformers.js 4.2.0 dedupes in-flight file loads by `repo::filename` without the revision, so the
+ * runners can share one tokenizer load and the en runner gets the multilingual tokenizer (every EOU inference then
+ * fails: `Gather ... idx=151644`); reproduced once the tokenizer check is answered from disk (#164). Dropping the
+ * unused runner removes the race and a ~0.4 GB model load. Switch to `MultilingualModel` → stop calling this.
+ * Other plugins' runners are kept.
+ * @param registry Runner registry (default `InferenceRunner.registeredRunners` of `@livekit/agents`).
+ * @returns The removed inference method names.
+ */
+export function dropUnusedTurnRunners(
+  registry: Record<string, string> = InferenceRunner.registeredRunners,
+): string[] {
+  const unused = livekit.turnDetector.MultilingualModel.prototype.inferenceMethod();
+  if (!(unused in registry)) return [];
+  delete registry[unused];
+  return [unused];
 }

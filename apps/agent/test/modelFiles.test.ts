@@ -1,16 +1,19 @@
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   HUB_FILES,
   MODELS_HINT,
   TOKENIZER_FILES,
   TURN_DETECTOR_REPO,
   TURN_DETECTOR_REVISIONS,
+  TOKENIZER_PROBE_FILE,
   defaultModelDirs,
+  ensureOfflineTokenizerProbe,
   missingTurnDetectorFiles,
   needsModelCheck,
+  tokenizerProbePath,
   turnDetectorModelError,
   type FileProbe,
   type ModelDirs,
@@ -135,5 +138,68 @@ describe("pinned constants match the installed plugin (#155)", () => {
     expect(d.hubCache).toBe(join("/home/u", ".cache", "huggingface", "hub"));
     expect(d.transformersCacheDir).toMatch(/@huggingface[/\\]transformers[/\\]\.cache$/);
     expect(d.transformersLocalModelPath).toMatch(/@huggingface[/\\]transformers[/\\]models$/);
+  });
+});
+
+describe("ensureOfflineTokenizerProbe (#164)", () => {
+  const dirs = (): ModelDirs => DIRS;
+  const probePath = join(DIRS.transformersCacheDir, TURN_DETECTOR_REPO, TOKENIZER_PROBE_FILE);
+
+  /**
+   * Fake filesystem that records copies.
+   * @param files Existing paths → content.
+   * @returns probe + copy fake + the list of copies made.
+   */
+  function recordingFs(files: Record<string, string>) {
+    const copies: Array<[string, string]> = [];
+    return {
+      probe: fakeFs(files),
+      copy: (from: string, to: string) => {
+        copies.push([from, to]);
+        files[to] = files[from]!;
+      },
+      copies,
+    };
+  }
+
+  /** #164: transformers' revision-less check looks for `<cacheDir>/<repo>/tokenizer_config.json`. */
+  it("puts the probe at the revision-less cache key", () => {
+    expect(tokenizerProbePath(DIRS)).toBe(probePath);
+  });
+
+  /** #164: a worker start with all files present creates the probe from a revision's config, once. */
+  it("creates the probe from a revision's tokenizer_config.json, then reports it present", () => {
+    const fs = recordingFs(fullInstall());
+    expect(ensureOfflineTokenizerProbe(["n", "main.ts", "dev"], {}, { ...fs, dirs })).toBe("created");
+    expect(fs.copies).toEqual([
+      [join(DIRS.transformersCacheDir, TURN_DETECTOR_REPO, TURN_DETECTOR_REVISIONS[0], TOKENIZER_PROBE_FILE), probePath],
+    ]);
+    expect(ensureOfflineTokenizerProbe(["n", "main.ts", "dev"], {}, { ...fs, dirs })).toBe("present");
+    expect(fs.copies).toHaveLength(1);
+  });
+
+  /** #164: opt-out, TURN_MODEL_CHECK=off, non-worker commands and a missing tokenizer write nothing. */
+  it("skips without writing: TURN_MODEL_OFFLINE=off, TURN_MODEL_CHECK=off, download-files, no tokenizer", () => {
+    const fs = recordingFs(fullInstall());
+    const dev = ["n", "main.ts", "dev"];
+    expect(ensureOfflineTokenizerProbe(dev, { TURN_MODEL_OFFLINE: "off" }, { ...fs, dirs })).toBe("skipped");
+    expect(ensureOfflineTokenizerProbe(dev, { TURN_MODEL_CHECK: "off" }, { ...fs, dirs })).toBe("skipped");
+    expect(ensureOfflineTokenizerProbe(["n", "main.ts", "download-files"], {}, { ...fs, dirs })).toBe("skipped");
+    const empty = recordingFs({});
+    expect(ensureOfflineTokenizerProbe(dev, {}, { ...empty, dirs })).toBe("skipped");
+    expect([...fs.copies, ...empty.copies]).toEqual([]);
+  });
+
+  /** #164: a failed write (read-only node_modules) warns and never blocks the start. */
+  it("warns and returns skipped when the copy fails", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const copy = () => {
+      throw new Error("EACCES");
+    };
+    expect(ensureOfflineTokenizerProbe(["n", "main.ts", "start"], {}, { probe: fakeFs(fullInstall()), dirs, copy })).toBe(
+      "skipped",
+    );
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("EACCES"));
+    warn.mockRestore();
   });
 });
