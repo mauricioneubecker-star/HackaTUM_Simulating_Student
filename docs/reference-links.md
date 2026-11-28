@@ -38,8 +38,8 @@ lockfile for Stage 1.
 | pure-rand | stage 2 (8.x), only if needed | engine (seeded choice) | https://github.com/dubzzz/pure-rand |
 | fast-check | stage 2, property tests | engine | https://fast-check.dev |
 | react / react-dom | 19.3.1 | web | https://react.dev |
-| @huggingface/transformers | 4.3.2 (**stage 2**, flagger embedder, research 17; npm version checked 2026-11-28; Node backend unverified) | engine (local embeddings / classifier) | https://github.com/huggingface/transformers.js · models: https://huggingface.co/Xenova/all-MiniLM-L6-v2 · https://huggingface.co/Xenova/multilingual-e5-small |
-| onnxruntime-node | 1.31.1 (**stage 2, only if used directly**; npm version checked 2026-11-28) | engine | https://onnxruntime.ai/docs/get-started/with-javascript/node-js.html (page not read) |
+| @huggingface/transformers | 4.3.2 (**stage 2**, flagger embedder, research 17; npm version checked 2026-11-28; Node backend unverified; note #61: lockfile has 4.2.0 installed transitively, not a direct dep) | engine (local embeddings / classifier) | https://github.com/huggingface/transformers.js · models: https://huggingface.co/Xenova/all-MiniLM-L6-v2 · https://huggingface.co/Xenova/multilingual-e5-small |
+| onnxruntime-node | 1.31.1 (**stage 2, only if used directly**; npm version checked 2026-11-28; note #61: lockfile has 1.24.3 installed transitively) | engine | https://onnxruntime.ai/docs/get-started/with-javascript/node-js.html (page not read) |
 | Llama Prompt Guard 2 (22M/86M) | **stage 2 option** (Llama 4 Community licence, gated) | flagger `jailbreak` signal | https://huggingface.co/meta-llama/Llama-Prompt-Guard-2-22M |
 | @types/react / @types/react-dom | 19.3.3 / 19.3.0 | web | https://www.npmjs.com/package/@types/react |
 | vite | 8.4.0 | web | https://vite.dev/guide/ (proxy: https://vite.dev/config/server-options#server-proxy) |
@@ -50,7 +50,7 @@ lockfile for Stage 1.
 | @microsoft/fetch-event-source | 2.0.1 (exact) | web (SSE over POST, text mode) | https://github.com/Azure/fetch-event-source#readme (`fetchEventSource(url, {method:'POST', body, signal, onmessage, openWhenHidden: true})`) |
 | eventsource-parser | not used | — | alternative to fetch-event-source |
 | jsdom | 29.1.1 (exact, devDep of @vip/web) | web component tests (`// @vitest-environment jsdom`) | https://github.com/jsdom/jsdom/tree/29.1.1 (31.x needs Node ≥ 24.15; 29.x runs on Node ^22.13 / ≥ 24) |
-| @testing-library/react · /dom · /user-event | 16.3.3 · 10.4.2 · 14.6.13 (exact, devDeps of @vip/web) | web component tests | https://testing-library.com/docs/react-testing-library/intro · https://testing-library.com/docs/user-event/intro |
+| @testing-library/react · /dom · /user-event | 16.3.3 · 10.4.2 · 14.6.13 (exact, devDeps of @vip/web) | web component tests | https://testing-library.com/docs/react-testing-library/intro · https://testing-library.com/docs/dom-testing-library/intro (`@testing-library/dom`, peer of /react) · https://testing-library.com/docs/user-event/intro (`@testing-library/user-event`) |
 | concurrently | 10.0.7 (exact, root devDep) | `npm run demo` one-laptop start (T-CM6) | https://github.com/open-cli-tools/concurrently#readme (`concurrently -n server,agent,web -c auto "…" "…"`, `--kill-others-on-fail`) |
 | npm 12 (via `npx npm@12.2.3`) | 12.2.3, lockfile edits only | adding/updating deps (README §8) | https://docs.npmjs.com/cli/v12/commands/npm-install — npm 11.6 drops the platform entries of `rolldown`/`lightningcss` from the lockfile on any `npm install`, which breaks vitest and vite ("Cannot find native binding") |
 | Intl.Segmenter | built in (Node 22, browsers) | engine (sentences) | https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Segmenter |

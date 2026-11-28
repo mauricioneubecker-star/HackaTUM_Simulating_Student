@@ -7,7 +7,7 @@ Design documents built on these: [requirements](../requirements.md) · [architec
 
 ## Key findings and consequences
 
-Full reports and a critical review: [`research/`](research/README.md). Sources are marked there as verified or unverified.
+Full reports and a critical review: [`research/`](#reports) (link fixed, #61: was `research/README.md`, i.e. this file). Sources are marked there as verified or unverified.
 
 | Area | Key finding | Consequence |
 |---|---|---|
