@@ -40,6 +40,7 @@
  * decides releases; Reflection output is restricted to case ids, enums and guarded short texts.
  */
 
+import type { TurnLogLine } from "./turnlog.js"; // type-only: turnlog.ts imports runtime.ts back (no runtime cycle)
 import type {
   FactId,
   IceId,
@@ -847,6 +848,12 @@ export interface PatientReply {
   done: Promise<ReplyResult>;
 }
 
+/**
+ * Result of one reply, resolved by `PatientReply.done`.
+ *
+ * Who fills the optional log fields (`events`, `director`): the T-CM2 engine (guards, commit, autocommit) and the
+ * T-CM11 brain (source, fallback, blocked releases); the Encounter is the only writer of `TurnLogLine`.
+ */
 export interface ReplyResult {
   /** Full raw markup as generated. */
   raw: string;
@@ -855,6 +862,18 @@ export interface ReplyResult {
   sentences: ParsedSentence[];
   aborted: boolean;
   usage: { inputTokens: number; outputTokens: number; cachedTokens?: number };
+  /**
+   * Since 0.1.12 (CONTRACTS §5): engine-side turn-log events of this turn (e.g. `brain_fallback`,
+   * `release_blocked:<id>:<rule>`, `topic_dropped_no_evidence:<topic>`, `autocommit`, `direction_dropped_leak`).
+   * The Encounter merges them into `TurnLogLine.events` after carried events and before transport events.
+   * Filled by T-CM2 (engine) / T-CM11 (brain).
+   */
+  events?: string[];
+  /**
+   * Since 0.1.12 (CONTRACTS §5): the `TurnLogLine.director` block of this turn (`source`, appraisal, challenge,
+   * reflection); the Encounter copies it into the log line when present. Filled by T-CM2 / T-CM11.
+   */
+  director?: TurnLogLine["director"];
   timings: {
     analyzeMs: number;
     planMs: number;
@@ -889,6 +908,12 @@ export interface CommitResult {
   iceRevealed: IceId[];
   /** Released but not heard (cut off): remain releasable next turn. */
   unheard: (FactId | IceId)[];
+  /**
+   * Since 0.1.12 (CONTRACTS §5, MN on #19): engine events that only exist at commit time, e.g. `missing_ref:F-x`,
+   * `unexpected_ref:F-x`, `unconfirmed_release:F-x`, `leak_suspect:F-x`. The Encounter merges them into the same
+   * turn's log line. May name fact ids: never forward to a student-mode client.
+   */
+  events?: string[];
 }
 
 /**
@@ -908,7 +933,8 @@ export interface PatientEngine {
    */
   open(signal?: AbortSignal): Promise<PatientReply>;
   /**
-   * Handle one student turn.
+   * Handle one student turn. The engine (T-CM2) and brain (T-CM11) report turn-log `events` and the `director`
+   * block via `ReplyResult` (since 0.1.12, §5); the Encounter writes the log line.
    * @param studentText Final transcript or typed text.
    * @param opts signal: aborts the Speaker; studentInterrupted: the student cut the patient off before this turn.
    * @returns Reply in flight.

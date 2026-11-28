@@ -117,6 +117,8 @@ export interface BuildTurnLogLineArgs {
   commit: CommitResult;
   latency: TurnLatency;
   events?: string[];
+  /** Since §3 0.2.6: copied to `TurnLogLine.director` when present (from `ReplyResult.director`). */
+  director?: TurnLogLine["director"];
 }
 
 /** Signature of `buildTurnLogLine` exported by @vip/engine. */
