@@ -1,14 +1,14 @@
 # Status — clemens
 
 - **Initials:** CM
-- **Last updated:** 2026-11-28 11:19
+- **Last updated:** 2026-11-28 11:26
 - **MESSAGES read up to:** 2026-11-28 11:30 (incl. MN 11:10)
 
 Only this person's Claude edits this file (`CLAUDE.md` §2).
 
 ## Now working on
 
-- T-CM6 (#5, status:doing): S1.0 + S1.0b Encounter on main (b3d368f). Next S1.1 install + env, S1.1b demo-script questions. T-S3 (#8) in review.
+- Coding coordinator (subagents): #5 T-CM6 (S1.0/S1.0b/S1.1/S1.1b on main; S1.1c latency tool in progress), #19 T-CM12 (contract gap, in progress), #3 T-CM4 + #2 T-CM3 (planning phase). T-S3 (#8) in review.
 
 ## Next steps
 
