@@ -108,12 +108,15 @@ export const cascadePipeline: VoicePipelineImpl = {
         },
       },
     });
-    // The agent's audio goes to the avatar: if it leaves mid-session the patient would be silent, so end the call
-    // (the web offers text mode). A seamless switch back to the audio track is a follow-up.
-    avatar.afterSessionStart(() => {
-      if (ctx.encounter.ended) return;
-      ctx.publish({ type: "error", message: "The patient's video connection ended.", recoverable: false });
-      ctx.encounter.end("error");
+    // #113: if the avatar leaves mid-session, the voice switches to a normal room audio track and the session goes on
+    // (the web shows the SVG face again). Only if that switch fails is the call ended (the web offers text mode).
+    avatar.afterSessionStart({
+      active: () => !ctx.encounter.ended,
+      onFailed: () => {
+        if (ctx.encounter.ended) return;
+        ctx.publish({ type: "error", message: "The patient's voice connection ended.", recoverable: false });
+        ctx.encounter.end("error");
+      },
     });
     return session;
   },

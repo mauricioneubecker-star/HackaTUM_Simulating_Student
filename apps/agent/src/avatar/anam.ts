@@ -9,10 +9,11 @@
  * Docs: https://docs.livekit.io/agents/models/avatar/plugins/anam/ · https://anam.ai/docs/integrations/livekit/configuration
  */
 import * as anam from "@livekit/agents-plugin-anam";
-import type { voice } from "@livekit/agents";
-import { RoomEvent, type RemoteParticipant, type Room } from "@livekit/rtc-node";
+import { voice } from "@livekit/agents";
+import { RoomEvent, TrackPublishOptions, TrackSource, type RemoteParticipant, type Room } from "@livekit/rtc-node";
 import { RoomServiceClient } from "livekit-server-sdk";
 import { ANAM_AVATARS } from "./anamAvatars.js";
+import { FailoverAudioOutput } from "./failoverAudio.js";
 
 /** Avatar model when `ANAM_AVATAR_MODEL` is unset: Cara 4, the model Director Notes need (Anam's recommendation). */
 export const DEFAULT_ANAM_AVATAR_MODEL = "cara-4.1-express";
@@ -123,6 +124,8 @@ export interface StartAvatarDeps {
   removeParticipant(room: Room, identity: string): Promise<void>;
   /** Whether a participant is in the room now. */
   isInRoom(room: Room, identity: string): boolean;
+  /** Create and start the room audio track the voice switches to when the avatar leaves (#113). */
+  createFallbackAudio(room: Room): Promise<voice.AudioOutput>;
   warn(line: string): void;
   info(line: string): void;
 }
@@ -143,6 +146,17 @@ const defaultDeps: StartAvatarDeps = {
     await new RoomServiceClient(LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET).removeParticipant(room.name, identity);
   },
   isInRoom: (room, identity) => room.remoteParticipants.has(identity),
+  createFallbackAudio: async (room) => {
+    // What RoomIO publishes without an avatar (DEFAULT_ROOM_OUTPUT_OPTIONS of @livekit/agents 1.11.0).
+    const out = new voice.ParticipantAudioOutput(room, {
+      sampleRate: 24_000,
+      numChannels: 1,
+      trackPublishOptions: new TrackPublishOptions({ source: TrackSource.SOURCE_MICROPHONE }),
+      queueSizeMs: 200,
+    });
+    await out.start(new AbortController().signal);
+    return out;
+  },
   warn: (l) => console.warn(`[vip] ${l}`),
   info: (l) => console.log(`[vip] ${l}`),
 };
@@ -152,11 +166,13 @@ export interface AvatarHandle {
   /** True when the avatar joined and the agent's audio goes to it. */
   readonly active: boolean;
   /**
-   * Call right after `session.start`. Active: `onLeave` fires once if the avatar leaves mid-session (the agent's audio
-   * still goes to it, so the caller must end the voice session instead of leaving a silent patient). Abandoned start:
-   * remembers RoomIO's audio output so a start that lands late can hand it back.
+   * Call right after `session.start`. Active: if the avatar leaves mid-session (Anam Free: 3-minute sessions), the
+   * voice switches to a normal room audio track and the session keeps running (#113; the web shows the SVG face
+   * again); `onFailed` fires only if that switch fails, and the caller must end the session then (else the patient is
+   * silent). `active()` false (session already ending) skips the switch. Abandoned start: remembers RoomIO's audio
+   * output so a start that lands late can hand it back.
    */
-  afterSessionStart(onLeave: () => void): void;
+  afterSessionStart(opts: { active(): boolean; onFailed(): void }): void;
 }
 
 const INACTIVE: AvatarHandle = { active: false, afterSessionStart: () => undefined };
@@ -212,6 +228,7 @@ export async function startAvatar(
     return INACTIVE;
   }
   let abandoned = false;
+  let failover: FailoverAudioOutput | undefined;
   /** RoomIO's audio output once the session started (undefined before): what a late start must hand back. */
   let roomIoOutput: voice.AgentSession["output"]["audio"] | undefined;
   const started = avatar.start(session, room).then(() => {
@@ -225,6 +242,10 @@ export async function startAvatar(
     // The DataStream audio output waits for the avatar's video track: without a joined avatar the patient would stay
     // silent, so wait here (before session.start) and fall back on a timeout.
     await avatar.waitForJoin({ timeout: timeouts.join });
+    const primary = session.output.audio;
+    if (!primary) throw new Error("the avatar set no audio output");
+    failover = new FailoverAudioOutput(primary, () => deps.createFallbackAudio(room));
+    session.output.audio = failover; // RoomIO wraps this one at session.start; only its target changes later
   } catch (e) {
     abandoned = true;
     started.catch(() => undefined); // a late rejection is expected and handled here
@@ -248,13 +269,21 @@ export async function startAvatar(
     };
   }
   deps.info(`avatar on: anam ${plan.name} (${plan.avatarId}, ${plan.avatarModel})`);
+  const output = failover as FailoverAudioOutput;
   return {
     active: true,
-    afterSessionStart: (onLeave) => {
+    afterSessionStart: ({ active, onFailed }) => {
       const stop = deps.onParticipant(room, "left", avatar.avatarIdentity, () => {
         stop();
-        deps.warn("avatar left mid-session (e.g. Anam plan session limit); ending the voice session");
-        onLeave();
+        if (!active()) return;
+        deps.warn("avatar left mid-session (e.g. Anam plan session limit); voice switches to the room audio track");
+        output.failover().then(
+          () => deps.info("avatar off: voice continues on the room audio track (SVG face in the web)"),
+          (err: unknown) => {
+            deps.warn(`avatar off: room audio track failed (${err instanceof Error ? err.message : String(err)}); ending the voice session`);
+            onFailed();
+          },
+        );
       });
     },
   };

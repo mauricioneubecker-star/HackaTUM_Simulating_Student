@@ -1,6 +1,6 @@
 import { loadRepoCase } from "@vip/shared/testing/contract";
-import { describe, expect, it, vi } from "vitest";
-import type { voice } from "@livekit/agents";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { initializeLogger, voice } from "@livekit/agents";
 import type { Room } from "@livekit/rtc-node";
 import {
   DEFAULT_ANAM_AVATAR_MODEL,
@@ -12,6 +12,15 @@ import {
   type StartAvatarDeps,
 } from "../src/avatar/anam.js";
 import { ANAM_AVATARS } from "../src/avatar/anamAvatars.js";
+import { FailoverAudioOutput } from "../src/avatar/failoverAudio.js";
+
+/** Minimal sink standing in for the plugin's DataStreamAudioOutput / RoomIO's ParticipantAudioOutput. */
+class SinkOut extends voice.AudioOutput {
+  constructor(readonly label: string) {
+    super(24_000, undefined, { pause: false });
+  }
+  override clearBuffer(): void {}
+}
 
 const CLOUD = "wss://example-project.livekit.cloud";
 const anamEnv = { AVATAR: "anam", ANAM_API_KEY: "test-key", LIVEKIT_URL: CLOUD };
@@ -99,15 +108,19 @@ const FAST = { start: 50, join: 50, lateJoin: 1_000 };
  * @param behaviour What the fake's start / waitForJoin do.
  * @returns Deps, the recorded constructor options, the fake and a trigger for room participant events.
  */
-function fakeDeps(behaviour: { start?: () => Promise<void>; join?: () => Promise<void>; inRoom?: boolean } = {}) {
+function fakeDeps(
+  behaviour: { start?: () => Promise<void>; join?: () => Promise<void>; inRoom?: boolean; fallbackFails?: boolean } = {},
+) {
   const created: AnamSessionOptions[] = [];
+  const datastream = new SinkOut("datastream");
+  const roomTrack = new SinkOut("room-track");
   const watchers: { kind: "joined" | "left"; identity: string; cb: () => void; active: boolean }[] = [];
   const avatar: AvatarSessionLike = {
     avatarIdentity: "anam-avatar-agent",
     start: vi.fn(async (session: voice.AgentSession) => {
       await (behaviour.start?.() ?? Promise.resolve());
       // The real plugin sets the DataStream output only after Anam accepted the session.
-      (session.output as { audio: unknown }).audio = { kind: "datastream" };
+      (session.output as { audio: unknown }).audio = datastream;
     }),
     waitForJoin: vi.fn(async () => behaviour.join?.() ?? Promise.resolve()),
     aclose: vi.fn(async () => undefined),
@@ -124,6 +137,10 @@ function fakeDeps(behaviour: { start?: () => Promise<void>; join?: () => Promise
     }),
     removeParticipant: vi.fn(async () => undefined),
     isInRoom: vi.fn(() => behaviour.inRoom ?? false),
+    createFallbackAudio: vi.fn(async () => {
+      if (behaviour.fallbackFails) throw new Error("publish failed");
+      return roomTrack;
+    }),
     warn: vi.fn(),
     info: vi.fn(),
   };
@@ -135,16 +152,24 @@ function fakeDeps(behaviour: { start?: () => Promise<void>; join?: () => Promise
   const fire = (kind: "joined" | "left", identity: string): void => {
     for (const w of [...watchers]) if (w.active && w.kind === kind && w.identity === identity) w.cb();
   };
-  return { deps, created, avatar, watchers, fire };
+  return { deps, created, avatar, watchers, fire, datastream, roomTrack };
 }
 
+/**
+ * Let pending promise callbacks run.
+ * @returns Resolves on the next macrotask.
+ */
+const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+
 describe("startAvatar", () => {
+  beforeAll(() => initializeLogger({ pretty: false, level: "silent" }));
+
   it("does nothing for AVATAR=none (session untouched, no log)", async () => {
     const session = fakeSession();
     const { deps, created } = fakeDeps();
     const handle = await startAvatar(session, room, { kind: "none" }, deps, FAST);
     expect(handle.active).toBe(false);
-    handle.afterSessionStart(() => undefined);
+    handle.afterSessionStart({ active: () => true, onFailed: () => undefined });
     expect(created).toEqual([]);
     expect(session.output.audio).toBeNull();
     expect(deps.warn).not.toHaveBeenCalled();
@@ -159,9 +184,9 @@ describe("startAvatar", () => {
     expect(deps.warn).toHaveBeenCalledWith("avatar off: why");
   });
 
-  it("starts the Anam session with the plan's persona config and waits for the join", async () => {
+  it("starts the Anam session with the plan's persona config, waits for the join and wraps its audio output", async () => {
     const session = fakeSession();
-    const { deps, created, avatar } = fakeDeps();
+    const { deps, created, avatar, datastream } = fakeDeps();
     const handle = await startAvatar(session, room, planAvatar(anamEnv, "P-downplayer"), deps, FAST);
     expect(handle.active).toBe(true);
     expect(created).toEqual([
@@ -173,7 +198,9 @@ describe("startAvatar", () => {
     ]);
     expect(avatar.start).toHaveBeenCalledWith(session, room);
     expect(avatar.waitForJoin).toHaveBeenCalledWith({ timeout: FAST.join });
-    expect(session.output.audio).toEqual({ kind: "datastream" });
+    expect(session.output.audio).toBeInstanceOf(FailoverAudioOutput);
+    expect((session.output.audio as FailoverAudioOutput).switched).toBe(false);
+    expect(session.output.audio).not.toBe(datastream);
     expect(avatar.aclose).not.toHaveBeenCalled();
   });
 
@@ -183,17 +210,43 @@ describe("startAvatar", () => {
     expect(avatar.waitForJoin).toHaveBeenCalledWith({ timeout: 20_000 });
   });
 
-  it("calls onLeave once when the avatar leaves mid-session (the patient must not go silent)", async () => {
+  it("#113: switches the voice to the room audio track when the avatar leaves mid-session; the session goes on", async () => {
+    const session = fakeSession();
+    const { deps, fire } = fakeDeps();
+    const handle = await startAvatar(session, room, planAvatar(anamEnv, "P-chatty"), deps, FAST);
+    const onFailed = vi.fn();
+    handle.afterSessionStart({ active: () => true, onFailed });
+    const output = session.output.audio as FailoverAudioOutput;
+    fire("left", "someone-else");
+    expect(output.switched).toBe(false);
+    fire("left", "anam-avatar-agent");
+    fire("left", "anam-avatar-agent"); // watcher removed after the first leave
+    await tick();
+    expect(output.switched).toBe(true);
+    expect(session.output.audio).toBe(output); // RoomIO's wrapper stays bound to the same output
+    expect(deps.createFallbackAudio).toHaveBeenCalledOnce();
+    expect(onFailed).not.toHaveBeenCalled();
+    expect(deps.warn).toHaveBeenCalledWith(expect.stringMatching(/left mid-session/));
+    expect(deps.info).toHaveBeenCalledWith(expect.stringMatching(/voice continues on the room audio track/));
+  });
+
+  it("#113: ends via onFailed only when the room audio track cannot be created", async () => {
+    const { deps, fire } = fakeDeps({ fallbackFails: true });
+    const handle = await startAvatar(fakeSession(), room, planAvatar(anamEnv, "P-chatty"), deps, FAST);
+    const onFailed = vi.fn();
+    handle.afterSessionStart({ active: () => true, onFailed });
+    fire("left", "anam-avatar-agent");
+    await tick();
+    expect(onFailed).toHaveBeenCalledOnce();
+  });
+
+  it("#113: does not switch when the session is already ending (avatar removed at shutdown)", async () => {
     const { deps, fire } = fakeDeps();
     const handle = await startAvatar(fakeSession(), room, planAvatar(anamEnv, "P-chatty"), deps, FAST);
-    const onLeave = vi.fn();
-    handle.afterSessionStart(onLeave);
-    fire("left", "someone-else");
-    expect(onLeave).not.toHaveBeenCalled();
+    handle.afterSessionStart({ active: () => false, onFailed: vi.fn() });
     fire("left", "anam-avatar-agent");
-    fire("left", "anam-avatar-agent");
-    expect(onLeave).toHaveBeenCalledOnce();
-    expect(deps.warn).toHaveBeenCalledWith(expect.stringMatching(/left mid-session/));
+    await tick();
+    expect(deps.createFallbackAudio).not.toHaveBeenCalled();
   });
 
   it("falls back without throwing when Anam refuses the session, and removes a worker that joins late", async () => {
@@ -235,7 +288,7 @@ describe("startAvatar", () => {
     // session.start: RoomIO installs its own audio output, then the pipeline calls afterSessionStart.
     const roomIo = { kind: "roomio" };
     (session.output as { audio: unknown }).audio = roomIo;
-    handle.afterSessionStart(() => undefined);
+    handle.afterSessionStart({ active: () => true, onFailed: () => undefined });
     land(); // the plugin now overwrites the output with its DataStream output …
     await new Promise((r) => setTimeout(r, 0));
     expect(session.output.audio).toBe(roomIo); // … and gets it handed back
