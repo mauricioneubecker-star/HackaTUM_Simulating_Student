@@ -1,0 +1,124 @@
+/*
+ * Design tokens of the chosen look (LM's team draft, apps/web/design/erstentwurf_ui.jpeg).
+ * Every look-specific value lives here as a custom property.
+ */
+:root {
+  /* ground + sidebar */
+  --c-ground-1: #121d38;
+  --c-ground-2: #1b2b52;
+  --c-ground-3: #2a3f72;
+  --c-sidebar-ink: #c9d4ec;
+  --c-sidebar-ink-strong: #ffffff;
+  --c-nav-active-bg: rgba(110, 145, 255, 0.24);
+  --c-nav-active-border: rgba(150, 178, 255, 0.45);
+  --c-nav-hover-bg: rgba(255, 255, 255, 0.07);
+
+  /* panels */
+  --c-panel: #f6f8fd;
+  --c-card: #ffffff;
+  --c-line: #e1e6f2;
+  --c-line-strong: #c3cbe0;
+  --c-ink: #141d36;
+  --c-ink-2: #3d4865;
+  --c-ink-3: #56617e;
+
+  /* accent */
+  --c-accent: #3456d1;
+  --c-accent-hover: #2a48b8;
+  --c-accent-soft: #e0e7fc;
+  --c-accent-ink: #253f9e;
+  --c-on-accent: #ffffff;
+  --c-focus: #5b7cff;
+  --c-brand-1: #5b7cff;
+  --c-white: #ffffff;
+
+  /* status + chips */
+  --c-ok: #22a874;
+  --c-ok-soft: rgba(34, 168, 116, 0.18);
+  --c-end-bg: #fde4e4;
+  --c-end-ink: #b3261e;
+  --c-end-bg-hover: #fbd2d2;
+  --c-review-bg: #fff0d1;
+  --c-review-ink: #7a4a00;
+  --c-tutor-bg: #ece8fb;
+  --c-tutor-ink: #4a3a99;
+  --c-setting-bg: #e7ecf7;
+  --c-setting-ink: #33415f;
+  --c-error-bg: #fdecec;
+  --c-error-ink: #8f1d17;
+
+  /* chat */
+  --c-bubble-student: #dfe7fc;
+  --c-bubble-student-ink: #15224a;
+  --c-bubble-patient: #ffffff;
+  --c-bubble-patient-border: #e1e6f2;
+  --c-avatar-bg: #c7d2ea;
+  --c-avatar-ink: #24335a;
+
+  /* body figure */
+  --c-body-top: #c2cde0;
+  --c-body-bottom: #a9b8d0;
+  --c-body-stage-1: #eef2fa;
+  --c-body-stage-2: #e2e8f4;
+  --c-pain: #e5484d;
+  --c-pain-soft: rgba(229, 72, 77, 0.22);
+
+  /* patient frame backdrop (consultation room) */
+  --c-room-wall-1: #e9eef6;
+  --c-room-wall-2: #d7dfeb;
+  --c-room-floor: #c4cedd;
+  --c-room-window: rgba(255, 255, 255, 0.85);
+  --c-room-window-glow: rgba(255, 255, 255, 0.35);
+  --c-room-cabinet: #c9d3e2;
+
+  /* face */
+  --face-skin: #ebc3a4;
+  --face-skin-shade: #d9a587;
+  --face-hair: #b4ada6;
+  --face-brow: #5c5550;
+  --face-sclera: #fbf7f1;
+  --face-iris: #3b2f29;
+  --face-lash: #4a3830;
+  --face-lip: #8e4b44;
+  --face-mouth: #5a2b28;
+  --face-shirt: #5f7fa8;
+  --face-collar: #f4efe6;
+
+  /* type */
+  --font-sans: system-ui, -apple-system, "Segoe UI", "Noto Sans", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --text-xs: 13px;
+  --text-sm: 14px;
+  --text-md: 16px;
+  --text-lg: 18px;
+  --text-xl: 22px;
+  --text-2xl: 26px;
+  --text-bubble: 20px;
+  --text-bubble-current: 22px;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* shape */
+  --r-panel: 18px;
+  --r-card: 14px;
+  --r-bubble: 16px;
+  --r-pill: 999px;
+  --r-control: 12px;
+  --shadow-panel: 0 10px 30px rgba(6, 12, 32, 0.28), 0 2px 6px rgba(6, 12, 32, 0.18);
+  --shadow-float: 0 6px 18px rgba(20, 29, 54, 0.16);
+  --shadow-knob: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-card: 0 1px 2px rgba(20, 29, 54, 0.06), 0 4px 14px rgba(20, 29, 54, 0.06);
+
+  /* spacing */
+  --gap: 16px;
+  --pad-panel: 20px;
+  --sidebar-w: 196px;
+  --body-share: 3fr;
+  --interview-share: 7fr;
+  --frame-max-vh: 42vh;
+  /* max width share of the body figure: centred (idle) and while callouts sit beside it; length + plain number */
+  --body-fig-share-idle: 80%;
+  --body-fig-share-idle-n: 0.8;
+  --body-fig-share: 70%;
+  --body-fig-share-n: 0.7;
+}
