@@ -1,0 +1,530 @@
+/**
+ * VIP case schema v0.2 (DRAFT): reference types for CONTRACTS.md §1.
+ *
+ * Not an implementation decision: the runtime format and validation library
+ * are open (OD-7, depends on OD-4). These types describe the data precisely;
+ * any implementation (Zod, Pydantic, JSON Schema) must accept the same shape
+ * and enforce the validation rules listed in CONTRACTS.md §1.
+ *
+ * Structure
+ *   CaseFile = shared medical truth (MedicalCase) + one or more Personas.
+ *   One case, several personas → "same disease, different feel" without
+ *   copying the medical part (T-S5). Persona-specific wording of a fact
+ *   (lay answer, vague answer, lie) lives in Persona.factOverrides.
+ *
+ * Levels (each block follows Mvp* → * → Full*)
+ *   MvpCaseFile   what the Sunday demo needs
+ *   CaseFile      current full design (adds Big Five, turn-taking, pain details …)
+ *   FullCaseFile  later: provenance, difficulty, bias test, multi-visit …
+ *   A FullCaseFile is always a valid CaseFile, a CaseFile a valid MvpCaseFile.
+ *
+ * Visibility
+ *   The Speaker (role-play model) never receives a CaseFile. It receives a
+ *   SpeakerContext (bottom of file), built per turn by the Director. The
+ *   compiler therefore prevents leaking truth, evaluation or hidden facts.
+ *
+ * Conventions: property names camelCase; enum values and trigger strings
+ * snake_case. Based on the GMA Rollenskript-Template v3.4 (Peters et al. 2026,
+ * CC BY 4.0) and the team's v0.1 draft.
+ */
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Shared vocabulary
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Number between 0 and 1. */
+export type Unit = number;
+
+/** Big Five T-score, 20–80 (mean 50, SD 10). */
+export type TScore = number;
+
+export type ConditionId = `D-${string}`;
+export type FactId = `F-${string}`;
+export type IceId = `I-${string}`;
+export type ExamId = `X-${string}`;
+export type PersonaId = `P-${string}`;
+
+export type Setting = "GP" | "ED" | "hospital";
+export type Task = "history_taking" | "breaking_bad_news";
+export type Sex = "male" | "female" | "intersex";
+
+/**
+ * When a fact may be said (team vocabulary, CLAUDE.md §3).
+ * GMA speaking-motivation equivalents: spontaneous = 1, open_question and
+ * specific_question = 2, vague_then_full = 3, rapport = 4.
+ */
+export type Reveal = "spontaneous" | "open_question" | "specific_question" | "vague_then_full" | "rapport";
+
+/**
+ * Fixed list of question topics. The Director maps each student utterance to
+ * one or more topics; triggers refer to them. Extend the list, don't free-type.
+ */
+export type QuestionTopic =
+  | "chief_complaint" | "pain_site" | "pain_character" | "pain_radiation" | "pain_severity"
+  | "onset" | "timing" | "triggers" | "relief" | "associated_symptoms"
+  | "breathing" | "cough" | "fever" | "weight" | "appetite" | "bowel" | "urination" | "sleep"
+  | "medication" | "allergies" | "past_history" | "surgery" | "family_history"
+  | "smoking" | "alcohol" | "drugs" | "diet" | "exercise"
+  | "occupation" | "living_situation" | "travel" | "sexual_history" | "stress"
+  | "feelings" | "ideas" | "concerns" | "expectations";
+
+/** Trigger that makes something sayable or resolves an untruth. */
+export type Trigger =
+  | "open_question"
+  | "empathy_statement"
+  | "summary"
+  | "asks_medication_list"
+  | "points_out_discrepancy"
+  | `specific_question:${QuestionTopic}`
+  | `follow_up:${QuestionTopic}`
+  | `rapport>=${number}`
+  | `exam:${ExamId}`;
+
+/** Fact categories; a sub-topic may follow after a dot, e.g. "social.alcohol". */
+export type FactCategoryRoot =
+  | "symptom" | "history" | "medication" | "allergy" | "family_history" | "social" | "other";
+export type FactCategory = FactCategoryRoot | `${FactCategoryRoot}.${string}`;
+
+/**
+ * Scripted untruth (A6a). Intended, so checker and debrief label it instead of
+ * flagging a bug. All three kinds are valid at every level; the MVP demo
+ * content uses one `lie`.
+ */
+export interface Lie {
+  kind: "lie";
+  /** What the patient claims instead of the truth. */
+  stated: string;
+  /** Any one of these makes the patient admit the truth. */
+  caughtWhen: Trigger[];
+  /** Reaction when caught, e.g. "embarrassed admission". */
+  onCaught?: string;
+}
+export interface HonestError {
+  kind: "honest_error";
+  /** What the patient sincerely says. */
+  stated: string;
+  /** Any one of these lets the patient correct it. */
+  clarifiedWhen: Trigger[];
+}
+export interface Contradiction {
+  kind: "contradiction";
+  /** Conflicting statements, in the order they are said. */
+  statements: [string, string, ...string[]];
+  resolvedWhen: Trigger[];
+}
+export type Untruth = Lie | HonestError | Contradiction;
+
+/** Pain details so "where / how / does it spread" is answered consistently. */
+export interface Socrates {
+  site?: string;
+  onset?: string;
+  character?: string;
+  radiation?: string;
+  associations?: string[];
+  timing?: string;
+  exacerbating?: string;
+  relieving?: string;
+  /** 0–10. */
+  severity?: number;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Level 1: MVP
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** [director] One of the patient's illnesses (shared by all personas). */
+export interface MvpCondition {
+  id: ConditionId;
+  /** Medical name; never said by the patient. */
+  label: string;
+  /**
+   * presenting = why they came · comorbidity = other existing illness ·
+   * red_herring = harmless unrelated condition · symptom_only = complaint without disease ·
+   * hidden_primary = a second illness that is the real diagnosis.
+   */
+  role: "presenting" | "comorbidity" | "red_herring" | "symptom_only" | "hidden_primary";
+}
+
+/**
+ * [director] One medical truth, shared by all personas. Everything medical the
+ * patient may say is a fact; anything else gets a lay "not that I've noticed".
+ */
+export interface MvpFact {
+  id: FactId;
+  category: FactCategory;
+  /** key = needed for the diagnosis; drives the debrief. */
+  relevance: "key" | "risk_factor" | "background" | "red_herring";
+  /** Clinical truth; never spoken as is. */
+  truth: string;
+  /** Default lay answer once revealed ("Twenty a day, for thirty years."). */
+  lay: string;
+  /** First, vague answer when reveal = vague_then_full ("Now and then."). */
+  vague?: string;
+  reveal: Reveal;
+  /** Extra or more specific conditions; default derives from `reveal`. */
+  triggers?: Trigger[];
+  /** Words for the keyword mock patient (T-S6). */
+  keywords?: string[];
+  untruth?: Untruth;
+}
+
+/** [director] Body-map lookup: region × manoeuvre → finding and reaction. */
+export interface MvpExamFinding {
+  id: ExamId;
+  region: string;
+  manoeuvre:
+    | "inspect" | "palpate" | "percuss" | "auscultate"
+    | "blood_pressure" | "pulse" | "temperature" | "oxygen_saturation" | "other";
+  /** What the student observes. */
+  finding: string;
+  /** Patient reaction, e.g. "none" or "winces". */
+  reaction: string;
+}
+
+/** One lab value; set by rules, never by an LLM. Never race-adjusted. */
+export interface LabValue {
+  name: string;
+  value: number | string;
+  unit: string;
+  ref: string;
+}
+
+/** ECG: a real PTB-XL record plus a short report. */
+export interface MvpEcg {
+  record: string;
+  report: string;
+}
+
+/** [director] Results the student can order; looked up, never generated live. */
+export interface MvpDiagnostics {
+  labs: LabValue[];
+  ecg?: MvpEcg;
+}
+
+/** [system] Context; `doorNote` is the task card the student sees. */
+export interface MvpScenario {
+  setting: Setting;
+  task: Task;
+  /** Short task card shown before the encounter. */
+  doorNote: string;
+  /** Why the patient came, in plain words (wording of the opener is per persona). */
+  chiefComplaint: string;
+  learningObjectives?: string[];
+}
+
+/** Which personas fit this medical case (checked when combining). */
+export interface PersonaConstraints {
+  sex?: Sex[];
+  ageRange?: [number, number];
+}
+
+/** [director] Shared medical truth of the case. */
+export interface MvpMedicalCase {
+  scenario: MvpScenario;
+  constraints?: PersonaConstraints;
+  conditions: MvpCondition[];
+  facts: MvpFact[];
+  /** Symptoms the patient explicitly does not have. */
+  pertinentNegatives: string[];
+  exam: MvpExamFinding[];
+  diagnostics: MvpDiagnostics;
+  /** [system] Reference diagnostic path for the debrief. */
+  referencePathRef: string;
+}
+
+/** [speaker] Who the patient is. Demographics never drive behaviour. */
+export interface MvpPerson {
+  name: string;
+  age: number;
+  sex: Sex;
+  /** Short life story; keep it brief. */
+  biography: string;
+}
+
+/** Concrete behaviour that drives the patient. */
+export interface MvpBehaviour {
+  style: "neutral" | "anxious" | "distrustful" | "impatient" | "stoic_minimiser" | "verbose" | "withdrawn";
+  verbosity: "terse" | "average" | "chatty";
+  disclosurePolicy: "open" | "guarded" | "minimising" | "concealing";
+  /** Trust at the start (0–1). */
+  rapportStart: Unit;
+}
+
+/** Behaviour in words; LLMs follow descriptions better than numbers. */
+export interface MvpBehaviourRules {
+  do: string[];
+  never: string[];
+}
+
+export interface MvpVoice {
+  /** Chosen neutrally, not from origin. */
+  ttsVoiceId: string;
+  /** Emotion tags the Speaker may emit, e.g. "sighs". */
+  allowedTags: string[];
+}
+
+export interface MvpPersonality {
+  behaviour: MvpBehaviour;
+  rules: MvpBehaviourRules;
+  voice: MvpVoice;
+}
+
+/** [director] Idea, concern or expectation. The `idea` is the patient's lay theory. */
+export interface MvpIce {
+  id: IceId;
+  type: "idea" | "concern" | "expectation";
+  text: string;
+  reveal: Reveal;
+  /** e.g. "empathy_statement". */
+  unlock?: Trigger[];
+}
+
+/** Persona-specific wording or disclosure of a shared fact. */
+export interface FactOverride {
+  lay?: string;
+  vague?: string;
+  reveal?: Reveal;
+  triggers?: Trigger[];
+  untruth?: Untruth;
+}
+
+/** How a scene ends. */
+export interface EndTrigger {
+  if: Trigger;
+  exitLine: string;
+}
+
+/** One way of being this patient. */
+export interface MvpPersona {
+  id: PersonaId;
+  person: MvpPerson;
+  personality: MvpPersonality;
+  /** First sentence, in lay language. */
+  opener: string;
+  /** Current physical and emotional state. */
+  mood: string;
+  ice: MvpIce[];
+  /** Only for facts this persona phrases or discloses differently. */
+  factOverrides?: Partial<Record<FactId, FactOverride>>;
+  endTriggers: EndTrigger[];
+  /** Case-specific prohibitions, e.g. "name the diagnosis". */
+  never?: string[];
+}
+
+/** Level 1: everything the Sunday demo needs. */
+export interface MvpCaseFile {
+  caseId: string;
+  schemaVersion: "0.2";
+  /** Claude-drafted cases stay "unreviewed" until the medical teammate approves. */
+  review: "unreviewed" | "reviewed";
+  medical: MvpMedicalCase;
+  personas: [MvpPersona, ...MvpPersona[]];
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Level 2: current full design
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface Condition extends MvpCondition {
+  knownToPatient: boolean;
+}
+
+export interface Fact extends MvpFact {
+  condition?: ConditionId;
+  socrates?: Socrates;
+  /** Medical terms the patient must not use for this fact. */
+  bannedTerms?: string[];
+  /** Alternative lay phrasings. */
+  layAlternatives?: string[];
+}
+
+export interface ExamFinding extends MvpExamFinding {
+  /** Fact that becomes sayable after this exam (pain on palpation). */
+  painFact?: FactId;
+}
+
+export interface Imaging {
+  modality: string;
+  /** Hand-checked image-bank entry; omit for report only. */
+  imageBankId?: string;
+  report: string;
+}
+
+export interface Diagnostics extends MvpDiagnostics {
+  imaging?: Imaging[];
+}
+
+export interface DifferentialItem {
+  dx: string;
+  mustConsider: boolean;
+}
+
+export interface Scenario extends MvpScenario {
+  specialty: string;
+}
+
+export interface MedicalCase extends MvpMedicalCase {
+  scenario: Scenario;
+  conditions: Condition[];
+  facts: Fact[];
+  exam: ExamFinding[];
+  diagnostics: Diagnostics;
+  differential: DifferentialItem[];
+}
+
+export interface Person extends MvpPerson {
+  occupation?: string;
+  /** Unrelated topics the patient drifts into; never medical. */
+  tangentTopics: string[];
+  /** Non-medical areas where the patient may invent details. */
+  improvisationScope?: string[];
+}
+
+/** Big Five T-scores, sampled independently of demographics; never sent to the Speaker. */
+export interface Ocean {
+  O: TScore;
+  C: TScore;
+  E: TScore;
+  A: TScore;
+  N: TScore;
+}
+
+export interface Behaviour extends MvpBehaviour {
+  tangentRate: Unit;
+  /** Low recall causes honest errors. */
+  recall: "high" | "low";
+  healthLiteracy: "low" | "mid" | "high";
+}
+
+export interface BehaviourRules extends MvpBehaviourRules {
+  examplePhrases?: string[];
+}
+
+export interface TurnTaking {
+  /** Pause filling, "mhm". */
+  talkativeness: Unit;
+  /** How hard to interrupt. */
+  assertiveness: Unit;
+  /** Fillers, pauses, sighs. */
+  hesitancy: Unit;
+}
+
+export interface Personality extends MvpPersonality {
+  ocean: Ocean;
+  /** Where the OCEAN values came from. */
+  oceanSource: "preset" | "sliders" | "sampled";
+  /** Preset name if oceanSource = "preset". */
+  preset?: "neutral" | "overanxious" | "distrustful" | "stoic_minimiser" | "chatty" | "impatient" | "withdrawn";
+  behaviour: Behaviour;
+  rules: BehaviourRules;
+  turnTaking: TurnTaking;
+}
+
+export interface Persona extends MvpPersona {
+  person: Person;
+  personality: Personality;
+  /** First-person mood primer; never spoken directly. */
+  innerMonologue?: string;
+  /** Lines for questions the patient can't answer. */
+  deflections?: string[];
+}
+
+/** Level 2: current full design. */
+export interface CaseFile extends MvpCaseFile {
+  medical: MedicalCase;
+  personas: [Persona, ...Persona[]];
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Level 3: later (provenance, difficulty, bias test, multi-visit …)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface Meta {
+  generator?: string;
+  reviewer?: string;
+  reviewedBy?: string;
+  guidelines?: { id: string; title: string; section?: string; url?: string }[];
+  personaSource?: string;
+  statsSources?: string[];
+  samplingTrace?: { seed?: number; layers?: string[] };
+  attribution?: string[];
+}
+
+export interface FullScenario extends Scenario {
+  level: string;
+  difficulty: { diagnostic: 0 | 1 | 2 | 3; communicative: 0 | 1 | 2 | 3; informationDepth: 0 | 1 | 2 | 3 };
+  biasTest?: { on: boolean; target?: string };
+}
+
+export interface FullFact extends Fact {
+  sensitivity?: "low" | "medium" | "high";
+  source?: { guideline: string; section?: string; quote?: string };
+}
+
+export interface Visit {
+  n: number;
+  afterDays?: number;
+  overrides?: Record<string, unknown>;
+  transitions?: { if: string; then: Record<string, unknown> }[];
+}
+
+export interface FullMedicalCase extends MedicalCase {
+  scenario: FullScenario;
+  facts: FullFact[];
+  visits?: Visit[];
+  biasLinks?: { link: string; mechanism: "anatomical" | "physiological" | "genetic" | "exposure" | "social" | "age"; source?: string }[];
+}
+
+export interface FullPerson extends Person {
+  genderIdentity?: string;
+  education?: string;
+  region?: string;
+  deprivationQuintile?: 1 | 2 | 3 | 4 | 5;
+  /** Phase-2 avatar. */
+  appearance?: string;
+}
+
+export interface FullPersona extends Persona {
+  person: FullPerson;
+  companion?: string;
+  attitudes?: { topic: string; stance: string; canChangeIf?: string }[];
+}
+
+/** Level 3: later. */
+export interface FullCaseFile extends CaseFile {
+  meta: Meta;
+  medical: FullMedicalCase;
+  personas: [FullPersona, ...FullPersona[]];
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// What the Speaker (role-play model) receives per turn
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** A fact as the Speaker may say it this turn: wording only, never the truth. */
+export interface SpeakableFact {
+  id: FactId;
+  /** Exactly what the patient says (lay, vague or the untruth's stated value). */
+  say: string;
+  alternatives?: string[];
+}
+
+/**
+ * Built by the Director each turn. Contains no truth, evaluation, diagnosis or
+ * unreleased facts, so the Speaker cannot leak them.
+ */
+export interface SpeakerContext {
+  person: MvpPerson & Partial<Pick<Person, "tangentTopics" | "improvisationScope">>;
+  behaviour: MvpBehaviour;
+  rules: MvpBehaviourRules;
+  allowedTags: string[];
+  opener: string;
+  mood: string;
+  /** Facts released for this turn. */
+  facts: SpeakableFact[];
+  /** ICE items released so far (text only). */
+  ice: string[];
+  /** Current rapport 0–1 (from Director state). */
+  rapport: Unit;
+  never: string[];
+}

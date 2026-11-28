@@ -10,53 +10,56 @@ and post `→ all` in `MESSAGES.md`.
 
 ## §1 Case schema
 
-- **Version:** 0.1 · **Status:** DRAFT · **Owner:** —
-- Format (JSON vs. YAML, validation) depends on OD-7. Field names below are a starting point.
+- **Version:** 0.2 · **Status:** DRAFT · **Owner:** CM (clemens)
+- **Types (normative):** [`docs/vip-design/case-schema.v0.2.ts`](../docs/vip-design/case-schema.v0.2.ts) · **Example:** [`docs/vip-design/examples/angina-001.case.json`](../docs/vip-design/examples/angina-001.case.json) (type-checks)
+- Format: JSON files, camelCase keys. Runtime validation library: OD-7 (recommendation: Zod, since the backend is TypeScript, D-CM1).
+- Background and rationale: [`docs/vip-design/requirements.md`](../docs/vip-design/requirements.md), [`ideas-backlog.md`](../docs/vip-design/ideas-backlog.md), [`research-results.md`](../docs/vip-design/research-results.md).
 
-```json
-{
-  "id": "angina-downplayer",
-  "review": "unreviewed",
-  "door_note": "58-year-old man, chest discomfort. Take a focused history. 8 minutes.",
-  "patient": { "name": "Frank Miller", "age": 58, "occupation": "truck driver at a depot", "lives_with": "wife" },
-  "persona": {
-    "traits": ["downplays everything", "dry humour"],
-    "speech": "short sentences, deflects with jokes, never uses medical terms",
-    "baseline_mood": "calm, slightly annoyed to be here"
-  },
-  "opening_line": "Honestly, it's probably nothing. My wife made me come.",
-  "facts": [
-    {
-      "id": "smoking",
-      "category": "risk.smoking",
-      "importance": "high",
-      "truth": "20 cigarettes/day for 30 years",
-      "reveal": "vague_then_full",
-      "trigger": "full answer only if asked how much or how long",
-      "vague": "Now and then.",
-      "lay": "Twenty a day, for thirty years.",
-      "keywords": ["smoke", "cigarette", "tobacco"]
-    }
-  ],
-  "pertinent_negatives": ["no fever", "no cough", "no leg swelling"],
-  "unknown_policy": "Anything not listed: answer like a layperson ('Not that I've noticed'). Never invent new symptoms.",
-  "learning_objectives": ["pain history", "cardiovascular risk factors", "medication adherence"]
-}
+**Structure.** One case file = shared medical truth + one or more personas, so a second persona (T-S5) doesn't copy the medical part.
+
+```text
+CaseFile
+├── caseId, schemaVersion "0.2", review "unreviewed" | "reviewed"
+├── medical                      [director]  shared by all personas
+│   ├── scenario                 setting, task, doorNote, chiefComplaint, learningObjectives, specialty
+│   ├── constraints              which personas fit (sex, ageRange)
+│   ├── conditions[]             presenting / comorbidity / red_herring / symptom_only / hidden_primary
+│   ├── facts[]                  truth, lay, vague, reveal, triggers, keywords, untruth, socrates, bannedTerms
+│   ├── pertinentNegatives[]     symptoms the patient explicitly doesn't have
+│   ├── exam[]                   region × manoeuvre → finding, reaction, painFact
+│   ├── diagnostics              labs, ecg (PTB-XL), imaging (image bank)
+│   └── differential[], referencePathRef     [system] debrief only
+└── personas[]                   [speaker]
+    ├── person                   name, age, sex, biography, tangentTopics, improvisationScope
+    ├── personality              behaviour, rules (do/never/examplePhrases), voice (incl. allowedTags), turnTaking, ocean
+    ├── opener, mood, innerMonologue, deflections
+    ├── ice[]                    idea (= lay theory), concern, expectation, each with reveal/unlock
+    ├── factOverrides            persona-specific lay/vague/reveal/untruth for a shared fact
+    └── endTriggers[], never[]
 ```
 
-| Field | Meaning |
-|---|---|
-| `review` | `unreviewed` until our medical teammate approves the case |
-| `facts[].reveal` | `spontaneous` · `open_question` · `specific_question` · `vague_then_full` · `rapport` |
-| `facts[].truth` | Clinical truth — never spoken as is |
-| `facts[].lay` / `vague` | What the patient actually says |
-| `facts[].category` | Grouping for tracker, feedback and eval |
-| `facts[].keywords` | For mock patients and fast keyword matching |
-| `pertinent_negatives` | Symptoms the patient explicitly does not have |
+**Levels.** Each block is typed `Mvp*` → `*` → `Full*`. `MvpCaseFile` is what the Sunday demo needs; `CaseFile` adds Big Five, turn-taking, pain details, imaging, differential; `FullCaseFile` (later) adds provenance, difficulty, bias test, multi-visit.
 
-Possible extensions once OD-6 is decided: `appearance` (avatar, voice), `pain[]` (body region, intensity, radiation, gesture), `difficulty`.
+**Disclosure.** `reveal` uses the team vocabulary `spontaneous · open_question · specific_question · vague_then_full · rapport` (GMA speaking motivation 1 · 2 · 2 · 3 · 4). `triggers` refine it with typed expressions: `open_question`, `empathy_statement`, `summary`, `asks_medication_list`, `points_out_discrepancy`, `specific_question:<topic>`, `follow_up:<topic>`, `rapport>=<0..1>`, `exam:<X-id>`. Topics are a fixed list (`QuestionTopic` in the types).
 
-**Changelog:** 0.1 — first draft.
+**Untruths (scripted, intended).** `lie` {stated, caughtWhen, onCaught} · `honest_error` {stated, clarifiedWhen} · `contradiction` {statements, resolvedWhen}. Checker and debrief label them as intended, not as bugs.
+
+**What the role-play model gets.** Never the case file. The Director builds a `SpeakerContext` per turn (persona, behaviour, rules, mood, released facts as wording only, released ICE, rapport). Truth, diagnosis, differential and unreleased facts are not in that type, so they can't leak.
+
+**General rules live in the Speaker prompt template, not in each case:** lay language, short answers, closed world for medical content ("Not that I've noticed"), may improvise only non-medical details and keep them consistent, never the clinician role, never say it's an AI, no dialect or accent markers.
+
+**Validation rules (any implementation must enforce):**
+1. IDs unique across conditions, facts, ice, exam; prefixes `D-`, `F-`, `I-`, `X-`, `P-`.
+2. `fact.condition`, `exam.painFact` and `factOverrides` keys point to existing IDs.
+3. Exactly one condition with role `presenting` or `symptom_only`.
+4. `reveal = "vague_then_full"` requires `vague`.
+5. Each persona satisfies `medical.constraints` (sex, age range).
+6. OCEAN T-scores 20–80; units 0–1.
+7. Claude-drafted cases have `review: "unreviewed"`.
+
+**Breaking changes from 0.1:** snake_case → camelCase · `id` → `caseId` · `door_note` → `medical.scenario.doorNote` · `patient` + `persona` → `personas[]` (`person`, `personality`) · `opening_line` → `persona.opener` · `facts[].importance` → `relevance` · `facts[].trigger` (free text) → `triggers` (typed) · `unknown_policy` → Speaker prompt template · `learning_objectives` → `medical.scenario.learningObjectives`. Kept: `review`, `truth`, `lay`, `vague`, `reveal` values, `keywords`, `pertinentNegatives`.
+
+**Changelog:** 0.1 — first draft. 0.2 — medical/persona split, levels, typed triggers, scripted untruths, ICE, exam, diagnostics, SpeakerContext, validation rules (CM, T-S3).
 
 ---
 
