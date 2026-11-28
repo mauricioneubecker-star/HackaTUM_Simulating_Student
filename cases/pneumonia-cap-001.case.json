@@ -35,7 +35,7 @@
       {
         "id": "F-onset", "category": "symptom.onset", "relevance": "key",
         "truth": "started 3 days ago (Wednesday), after a cold the week before",
-        "lay": "It started Wednesday. I had a bit of a cold the week before.",
+        "lay": "It started Wednesday, after a bit of a cold the week before.",
         "reveal": "specific_question",
         "triggers": ["specific_question:onset", "specific_question:timing"],
         "untruth": { "kind": "contradiction", "statements": ["Since yesterday, I think.", "Well, since Wednesday really."], "resolvedWhen": ["points_out_discrepancy", "follow_up:onset"] },
@@ -61,7 +61,7 @@
       {
         "id": "F-confusion", "category": "symptom", "relevance": "key",
         "truth": "no confusion; oriented",
-        "lay": "No, my head's clear. Just tired.",
+        "lay": "My head's clear, just tired.",
         "reveal": "specific_question",
         "triggers": ["specific_question:associated_symptoms"],
         "keywords": ["confused", "muddled", "memory"]
@@ -175,7 +175,7 @@
         "ocean": { "O": 55, "C": 48, "E": 68, "A": 66, "N": 45 },
         "behaviour": { "style": "verbose", "verbosity": "chatty", "disclosurePolicy": "open", "rapportStart": 0.6 },
         "rules": {
-          "do": ["drift into stories about the grandchildren or the choir", "apologise for rambling", "be warm and thank the student", "cough between sentences"],
+          "do": ["drift into stories about the grandchildren or the choir", "apologise for rambling", "be warm and thank the student", "mention your cough when it interrupts you"],
           "never": ["be rude", "keep talking after the doctor redirects you"],
           "examplePhrases": ["Oh, that reminds me of something.", "Sorry, I've gone off on a tangent.", "You're very kind to listen."]
         },
@@ -214,7 +214,7 @@
         "ocean": { "O": 40, "C": 55, "E": 30, "A": 45, "N": 62 },
         "behaviour": { "style": "withdrawn", "verbosity": "terse", "disclosurePolicy": "guarded", "rapportStart": 0.3 },
         "rules": {
-          "do": ["answer in a few words", "pause before answering", "only open up a little when the student is patient and kind", "say you just want to go home"],
+          "do": ["answer in a few words", "pause before answering", "only open up a little when the student is patient and kind"],
           "never": ["make small talk on your own", "fill a quiet moment with an unrelated story"],
           "examplePhrases": ["Let me think.", "I'd rather keep this brief.", "Give me a moment."]
         },
@@ -225,7 +225,7 @@
       "innerMonologue": "I feel reserved and need time before I answer.",
       "ice": [
         { "id": "I-idea", "type": "idea", "text": "thinks it's a bad cold that will pass", "reveal": "open_question" },
-        { "id": "I-concern", "type": "concern", "text": "afraid of being admitted, because his brother died in hospital", "reveal": "rapport", "unlock": ["empathy_statement", "rapport>=0.55"] },
+        { "id": "I-concern", "type": "concern", "text": "afraid of being admitted, because his brother died in hospital", "reveal": "rapport", "unlock": ["empathy_statement", "rapport>=0.5"] },
         { "id": "I-expect", "type": "expectation", "text": "wants tablets and to go home", "reveal": "specific_question", "unlock": ["specific_question:expectations"] }
       ],
       "factOverrides": {

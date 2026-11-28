@@ -19,14 +19,14 @@
       {
         "id": "F-fatigue", "category": "symptom", "relevance": "key",
         "truth": "fatigue for about 3 months, worse in the afternoon",
-        "lay": "I'm just exhausted all the time. Since the summer, really.",
+        "lay": "I'm just exhausted all the time, since the summer really.",
         "reveal": "spontaneous",
         "keywords": ["tired", "energy", "exhausted"]
       },
       {
         "id": "F-thirst", "category": "symptom", "relevance": "key",
         "truth": "polydipsia, drinks 4-5 litres a day",
-        "lay": "I'm always thirsty. I drink loads, four or five litres a day.",
+        "lay": "I'm always thirsty, I drink four or five litres a day.",
         "reveal": "open_question",
         "triggers": ["specific_question:associated_symptoms", "specific_question:appetite", "specific_question:diet"],
         "keywords": ["thirsty", "drink", "water"]
@@ -34,7 +34,7 @@
       {
         "id": "F-urine", "category": "symptom", "relevance": "key",
         "truth": "polyuria and nocturia 2-3 times a night",
-        "lay": "And I'm on the toilet constantly. Two or three times every night.",
+        "lay": "I'm on the toilet constantly, two or three times every night.",
         "reveal": "specific_question",
         "triggers": ["specific_question:urination", "specific_question:sleep"],
         "keywords": ["toilet", "wee", "urine", "pee", "night"]
@@ -50,7 +50,7 @@
       {
         "id": "F-vision", "category": "symptom", "relevance": "key",
         "truth": "intermittent blurred vision for a few weeks",
-        "lay": "My eyes go a bit blurry sometimes. I thought I needed new glasses.",
+        "lay": "My eyes go a bit blurry sometimes, I thought I needed new glasses.",
         "reveal": "specific_question",
         "triggers": ["specific_question:associated_symptoms"],
         "keywords": ["eyes", "vision", "blurry", "see"],
@@ -186,7 +186,7 @@
         },
         "voice": { "ttsVoiceId": "ash", "allowedTags": ["sighs", "clears_throat", "hesitates"] }
       },
-      "opener": "Hi. Look, I've got about ten minutes. I'm just tired all the time, that's it.",
+      "opener": "Hi. Look, I've got about ten minutes, so let's be quick.",
       "mood": "rushed, irritable, underneath a bit uneasy",
       "innerMonologue": "I want a clear question and a brisk conversation.",
       "ice": [
@@ -225,16 +225,16 @@
         },
         "voice": { "ttsVoiceId": "sage", "allowedTags": ["sighs", "hesitates", "clears_throat"] }
       },
-      "opener": "My partner booked this, not me. I'm tired, that's all. Why does everyone make such a fuss.",
+      "opener": "My partner booked this, not me. Why does everyone make such a fuss.",
       "mood": "guarded, tired, defensive",
       "innerMonologue": "I want to understand the question before I decide how much to say.",
       "ice": [
         { "id": "I-idea", "type": "idea", "text": "thinks it's the menopause and stress", "reveal": "open_question" },
-        { "id": "I-concern", "type": "concern", "text": "afraid of ending up like her mother, who was diagnosed too late", "reveal": "rapport", "unlock": ["empathy_statement", "rapport>=0.65"] },
+        { "id": "I-concern", "type": "concern", "text": "afraid of ending up like her mother, who was diagnosed too late", "reveal": "rapport", "unlock": ["empathy_statement", "rapport>=0.45"] },
         { "id": "I-expect", "type": "expectation", "text": "wants to be told it's nothing serious, no medication if possible", "reveal": "specific_question", "unlock": ["specific_question:expectations"] }
       ],
       "factOverrides": {
-        "F-family": { "lay": "My mother had diabetes. They found it far too late.", "reveal": "rapport", "triggers": ["specific_question:family_history", "rapport>=0.5"] },
+        "F-family": { "lay": "My mother had diabetes. They found it far too late.", "reveal": "rapport", "triggers": ["specific_question:family_history", "rapport>=0.45"] },
         "F-work": { "lay": "I manage a restaurant. Long days." },
         "F-diet": { "untruth": { "kind": "lie", "stated": "I eat normally. Why does that matter?", "caughtWhen": ["follow_up:diet", "empathy_statement"], "onCaught": "reluctant admission", "maintainStance": "Distrustful: asks why that matters and gives nothing more", "doNotAdd": ["exact foods", "sweets or soft drinks", "portion sizes"] } }
       },

@@ -143,7 +143,7 @@ describe("rapport gates (fail closed)", () => {
     const eff = effectiveFactMap(t2dm, persona.id).get("F-family") as MvpFact;
     expect(isTeachingPoint(base)).toBe(false);
     expect(isTeachingPoint(eff)).toBe(true);
-    expect(rapportGateOfFact(eff)).toBe(0.5);
+    expect(rapportGateOfFact(eff)).toBe(0.45);
   });
 
   it("replaces a whole untruth from an override (P-worrier F-alcohol caughtWhen)", () => {
