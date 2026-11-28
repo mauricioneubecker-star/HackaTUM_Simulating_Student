@@ -91,10 +91,10 @@ describe("createBrain: failures reject with a BrainError", () => {
   });
 
   it("#80: a schema rejection carries the failing path", async () => {
-    const llm = new FakeLlmClient([validDecisionJson({ analysis: { topics: [] } })]);
+    const llm = new FakeLlmClient([validDecisionJson({ analysis: { acts: [] } })]);
     const err = await rejection(createBrain(ANGINA, CONFIG, llm).decide(input(), new AbortController().signal));
     expect(err.code).toBe("schema");
-    expect(err.path).toBe("analysis.acts");
+    expect(err.path).toBe("analysis.topics"); // T-LM13: a missing acts list is coerced leniently now
   });
 
   it("#91 R4: a bad release enum drops that release leniently instead of rejecting", async () => {

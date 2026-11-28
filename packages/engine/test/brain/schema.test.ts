@@ -83,7 +83,7 @@ describe("parseBrainDecision: rejects", () => {
     ["string JSON", '"hello"', "schema"],
     ["null JSON", "null", "schema"],
     ["missing analysis", validDecisionJson({ analysis: undefined }), "schema"],
-    ["missing analysis.acts", validDecisionJson({ analysis: { topics: [] } }), "schema"],
+    ["missing analysis.topics", validDecisionJson({ analysis: { acts: [] } }), "schema"],
     ["releases not an array", validDecisionJson({ releases: {} }), "schema"],
   ])("%s → %s", (_label, raw, code) => {
     const err = parseError(raw);
@@ -102,7 +102,7 @@ describe("parseBrainDecision: rejects", () => {
 
   /** #80 (T-CM42): the engine logs `brain_error:schema:<path>`, so the error carries the first failing path. */
   it.each<[string, string, string]>([
-    ["missing analysis.acts", validDecisionJson({ analysis: { topics: [] } }), "analysis.acts"],
+    ["missing analysis.topics", validDecisionJson({ analysis: { acts: [] } }), "analysis.topics"],
     ["releases not an array", validDecisionJson({ releases: {} }), "releases"],
     ["iceReleases not an array", validDecisionJson({ iceReleases: 3 }), "iceReleases"],
     ["array JSON", "[]", "root"],
@@ -120,9 +120,9 @@ describe("parseBrainDecision: rejects", () => {
   });
 
   it("keeps the cause and names the failing path", () => {
-    const err = parseError(validDecisionJson({ analysis: { topics: [] } }));
+    const err = parseError(validDecisionJson({ analysis: { acts: [] } }));
     expect(err.cause).toBeDefined();
-    expect(err.message).toContain("acts");
+    expect(err.message).toContain("topics");
     const json = parseError("not json");
     expect(json.cause).toBeInstanceOf(SyntaxError);
   });
@@ -175,6 +175,47 @@ describe("parseBrainDecision: lenient (#80)", () => {
 
   it("#80: a clean decision has no events key", () => {
     expect("events" in parseBrainDecision(validDecisionJson())).toBe(false);
+  });
+});
+
+/**
+ * T-LM13 (#135 follow-up): live log `brain_error:schema:analysis.acts` ("Hi, let's do a x-ray.") rejected the whole
+ * decision, so the order was lost. `analysis.acts` is coerced instead, with `brain_lenient:analysis.acts`.
+ */
+describe("parseBrainDecision: lenient analysis.acts (T-LM13)", () => {
+  /** A decision with an order and the given acts value (`undefined` = key missing). */
+  const withActs = (acts: unknown): string =>
+    validDecisionJson({
+      analysis: acts === undefined ? { topics: [] } : { topics: [], acts },
+      orders: [{ method: "xray", evidence: "let's do a x-ray" }],
+    });
+
+  it.each<[string, unknown, string[]]>([
+    ["missing", undefined, []],
+    ["null", null, []],
+    ["a single label as a string", "greeting", ["greeting"]],
+    ["several labels in one string", "greeting, small_talk", ["greeting", "small_talk"]],
+    ["an unknown label as a string", "order_test", []],
+    ["a number", 3, []],
+    ["an object", { greeting: true }, []],
+    ["object items", [{ act: "greeting" }, { label: "closed_question" }, { type: "Small talk" }], ["greeting", "closed_question", "small_talk"]],
+  ])("%s → kept as a list, the order survives", (_label, acts, want) => {
+    const d = parseBrainDecision(withActs(acts));
+    expect(d.analysis.acts).toEqual(want);
+    expect(d.orders).toEqual([{ method: "xray", evidence: "let's do a x-ray" }]);
+    expect(d.events).toContain("brain_lenient:analysis.acts");
+  });
+
+  it("labels in another case or with spaces are normalised silently; unknown ones are dropped", () => {
+    const d = parseBrainDecision(validDecisionJson({ analysis: { topics: [], acts: ["Greeting", "closed question", "order"] } }));
+    expect(d.analysis.acts).toEqual(["greeting", "closed_question"]);
+    expect(d.events).toBeUndefined();
+  });
+
+  it("a mix of a bad object item and a good one: the bad one is dropped by the lenient pass", () => {
+    const d = parseBrainDecision(validDecisionJson({ analysis: { topics: [], acts: [{ act: "greeting" }, { x: 1 }] } }));
+    expect(d.analysis.acts).toEqual(["greeting"]);
+    expect(d.events).toEqual(["brain_lenient:analysis.acts", "brain_lenient:analysis.acts.1"]);
   });
 });
 
