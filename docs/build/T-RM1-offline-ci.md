@@ -10,7 +10,7 @@ and manual dispatch. It installs the committed lockfile with `npm ci` on Ubuntu 
 `npm run check` (all workspace typechecks and free tests). No browser, LiveKit server or downloaded voice models
 are required by this check. A failing run is visible in the repository's Actions tab and commit checks.
 
-The job sets `ENGINE=fake`, `LLM_MODE=replay`, `DIRECTOR=rules`, `SPEAKER=template`, and empty `VIP_LIVE` /
+The job sets `ENGINE=fake` (the product default is `real`, D-CM46), `LLM_MODE=replay`, `DIRECTOR=rules`, `SPEAKER=template`, and empty `VIP_LIVE` /
 `OPENAI_API_KEY`. It receives no API secrets and never invokes `test:live`. Keep `VIP_LIVE` empty: `"0"` is truthy
 for the test guard. This verifies offline integration; M1v/M4 still need their separately authorized voice checks.
 

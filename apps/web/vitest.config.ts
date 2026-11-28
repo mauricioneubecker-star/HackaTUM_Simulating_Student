@@ -5,6 +5,7 @@
  */
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
+import { pinnedTestEnv } from "../../vitest.pin";
 
 export default defineConfig({
   resolve: {
@@ -16,5 +17,6 @@ export default defineConfig({
     name: "@vip/web",
     include: ["test/**/*.test.{ts,tsx}"],
     environment: "node",
+    env: pinnedTestEnv(), // #81: free test env, see vitest.pin.ts
   },
 });

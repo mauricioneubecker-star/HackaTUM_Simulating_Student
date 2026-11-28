@@ -3,7 +3,7 @@ import { z } from "zod";
 import { DEFAULT_VOICE_PIPELINE, type VoicePipeline } from "@vip/shared";
 
 const envSchema = z.object({
-  ENGINE: z.enum(["fake", "real"]).default("fake"),
+  ENGINE: z.enum(["fake", "real"]).default("real"),
   VOICE_PIPELINE: z.enum(["cascade", "realtime"]).optional(),
 });
 
@@ -17,7 +17,7 @@ export interface AgentEnv {
 /**
  * Read and validate the agent's own env vars.
  * @param env Environment (usually process.env).
- * @returns Validated values with defaults (`fake`, `cascade`).
+ * @returns Validated values with defaults (`real` per D-CM46, `cascade`).
  * @throws If a value is not one of the allowed options.
  */
 export function readAgentEnv(env: Record<string, string | undefined>): AgentEnv {

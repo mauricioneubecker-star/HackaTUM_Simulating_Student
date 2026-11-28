@@ -799,8 +799,8 @@ export interface LlmDirector {
  * build a Speaker themselves. `loadEngineConfig` maps env `SPEAKER` onto it.
  */
 export type SpeakerMode = "llm" | "template";
-/** Used when EngineConfig.speaker is unset: never spend tokens by accident. */
-export const DEFAULT_SPEAKER_MODE: SpeakerMode = "template";
+/** Used when EngineConfig.speaker is unset: `llm` (D-CM46; tests and free scripts pin `template`). */
+export const DEFAULT_SPEAKER_MODE: SpeakerMode = "llm";
 
 /**
  * Which Director the engine runs (since 0.1.4, D-CM15; `llm` since 0.1.5, D-CM16). `rules` = RuleAnalyzer + rule
@@ -811,8 +811,8 @@ export const DEFAULT_SPEAKER_MODE: SpeakerMode = "template";
  */
 /** LLM source (since 0.1.9, D-CM21): see `EngineConfig.llmMode`. */
 export type LlmMode = "live" | "replay" | "fake";
-/** Used when `EngineConfig.llmMode` is unset: free and offline until API keys exist (D-CM21). */
-export const DEFAULT_LLM_MODE: LlmMode = "replay";
+/** Used when `EngineConfig.llmMode` is unset: `live` (paid, needs OPENAI_API_KEY; D-CM46). Tests and free scripts pin `replay`. */
+export const DEFAULT_LLM_MODE: LlmMode = "live";
 
 export type DirectorMode = "rules" | "llm" | "hybrid";
 /**

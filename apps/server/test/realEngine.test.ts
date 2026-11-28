@@ -229,7 +229,7 @@ describe("real engine: tutor mode", () => {
 
 describe("speakerLabel", () => {
   it("is the speaker mode for template and the model name for llm", () => {
-    expect(speakerLabel(loadEngineConfig({}, { repoRoot: REPO_ROOT }))).toBe("template");
+    expect(speakerLabel(loadEngineConfig({ SPEAKER: "template" }, { repoRoot: REPO_ROOT }))).toBe("template");
     expect(speakerLabel(loadEngineConfig({ SPEAKER: "llm", SPEAKER_MODEL: "m-1" }, { repoRoot: REPO_ROOT }))).toBe("m-1");
   });
 });

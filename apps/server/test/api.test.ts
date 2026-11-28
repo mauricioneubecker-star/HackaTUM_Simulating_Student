@@ -190,11 +190,17 @@ describe("CORS", () => {
 describe("loadServerConfig", () => {
   it("treats blank values as unset and fills defaults", () => {
     expect(loadServerConfig({ ENGINE: "", PORT: " " })).toEqual({
-      engine: "fake",
+      engine: "real",
       port: 8787,
       webOrigin: "http://localhost:5173",
       livekit: undefined,
     });
+  });
+
+  /** #81 / D-CM46: an unset ENGINE defaults to the real engine. */
+  it("defaults an unset ENGINE to real (#81)", () => {
+    expect(loadServerConfig({}).engine).toBe("real");
+    expect(loadServerConfig({ ENGINE: "fake" }).engine).toBe("fake");
   });
 
   it("reads every value and LiveKit only when all three vars are set", () => {

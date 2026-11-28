@@ -86,7 +86,7 @@ function pickSetValues(env: Record<string, string | undefined>): Partial<Record<
  * Read the engine's env vars (README §6), fill defaults and resolve paths against the repo root.
  * Reads SPEAKER, SPEAKER_MODEL, LLM_MODE, DIRECTOR, BRAIN_MODEL, BRAIN_TIMEOUT_MS, ANALYZER_MODEL,
  * ANALYZER_TIMEOUT_MS, REFLECTOR_MODEL, CASES_DIR, VIP_LOG_DIR, ALLOW_DEBUG; everything else is ignored.
- * Defaults are free and offline: speaker `template`, llmMode `replay`, director `rules`.
+ * Defaults (D-CM46): speaker `llm`, llmMode `live` (paid, needs OPENAI_API_KEY), director `rules`; tests pin `replay`/`template`.
  * @param env Usually `process.env` after dotenv has loaded `<root>/.env`.
  * @param opts repoRoot: absolute repo root; default `findRepoRoot()` from the cwd.
  * @returns Config with `speaker` always set and absolute `casesDir` / `logDir`.

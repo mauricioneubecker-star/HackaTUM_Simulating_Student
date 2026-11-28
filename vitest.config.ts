@@ -4,6 +4,7 @@
  * `describe.skipIf(!process.env.VIP_LIVE)` and run with `npm run test:live`.
  */
 import { defineConfig } from "vitest/config";
+import { pinnedTestEnv } from "./vitest.pin";
 
 export default defineConfig({
   test: {
@@ -11,7 +12,7 @@ export default defineConfig({
       "packages/*",
       "apps/*",
       // Root scripts (preinstall guard etc., T-CM6): plain .mjs tests next to the script.
-      { test: { name: "scripts", include: ["scripts/**/*.test.mjs", "scripts/**/*.test.ts"] } },
+      { test: { name: "scripts", include: ["scripts/**/*.test.mjs", "scripts/**/*.test.ts"], env: pinnedTestEnv() } },
     ],
     passWithNoTests: true,
   },

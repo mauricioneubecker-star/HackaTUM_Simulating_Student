@@ -11,7 +11,7 @@
  * TRYOUT_MOCK_API=1 answers the whole API in the browser (no server needed): health, cases, and a
  * scripted text session whose SSE bodies are built from literal events in the fixtures' order; its first
  * student turn also carries a `patient_body` event (CONTRACTS §2 0.3.5), so the pain marker is checked.
- * Without it the spec runs against the real server (ENGINE=fake) and only checks reply shapes.
+ * Without it the spec runs against a running server (it must run with ENGINE=fake, the default is real since D-CM46) and only checks reply shapes.
  */
 import { fileURLToPath } from "node:url";
 import { expect, test as base, type APIRequestContext, type Locator, type Page } from "@playwright/test";

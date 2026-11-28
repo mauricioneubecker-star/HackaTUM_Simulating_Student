@@ -29,7 +29,7 @@ export default defineConfig({
             name: "server",
             command: "npm run dev -w @vip/server",
             cwd: "../..",
-            env: { ...process.env, ENGINE: "fake", ALLOW_DEBUG: "true" } as Record<string, string>,
+            env: { ...process.env, ENGINE: "fake", SPEAKER: "template", LLM_MODE: "replay", DIRECTOR: "rules", OPENAI_API_KEY: "", ALLOW_DEBUG: "true" } as Record<string, string>,
             url: "http://localhost:8787/api/health",
             reuseExistingServer: true,
             timeout: 30_000,

@@ -49,9 +49,9 @@ describe("loadEngineConfig", () => {
   it("fills every default for an empty env", () => {
     const cfg = loadEngineConfig({}, { repoRoot: ROOT });
     expect(cfg).toMatchObject({
-      speaker: "template",
+      speaker: "llm", // D-CM46
       speakerModel: "gpt-5.4-mini",
-      llmMode: "replay",
+      llmMode: "live", // D-CM46
       director: "rules",
       brainTimeoutMs: DEFAULT_BRAIN_TIMEOUT_MS,
       analyzerTimeoutMs: 350,
@@ -130,9 +130,9 @@ describe("loadEngineConfig", () => {
       { SPEAKER: "", BRAIN_TIMEOUT_MS: "  ", LLM_MODE: "", CASES_DIR: "", BRAIN_MODEL: "" },
       { repoRoot: ROOT },
     );
-    expect(cfg.speaker).toBe("template");
+    expect(cfg.speaker).toBe("llm"); // D-CM46 default
     expect(cfg.brainTimeoutMs).toBe(DEFAULT_BRAIN_TIMEOUT_MS);
-    expect(cfg.llmMode).toBe("replay");
+    expect(cfg.llmMode).toBe("live"); // D-CM46 default
     expect(cfg.casesDir).toBe(join(ROOT, "cases"));
     expect(cfg.brainModel).toBeUndefined();
   });
@@ -155,8 +155,8 @@ describe("loadEngineConfig", () => {
 });
 
 describe("createLlmClient (S1.0: no-op until T-CM3 wires its clients)", () => {
-  it("yields nothing with the defaults (template speaker, rules director)", async () => {
-    const cfg = loadEngineConfig({}, { repoRoot: ROOT });
+  it("yields nothing with the free config (template speaker, rules director)", async () => {
+    const cfg = loadEngineConfig({ SPEAKER: "template", LLM_MODE: "replay" }, { repoRoot: ROOT });
     expect(await drain(cfg)).toEqual([]);
   });
 
@@ -168,5 +168,22 @@ describe("createLlmClient (S1.0: no-op until T-CM3 wires its clients)", () => {
   it("still returns a client for an unvalidated, unknown llmMode", () => {
     const client = createLlmClient({ speakerModel: "none", llmMode: "bogus" as LlmMode });
     expect(typeof client.stream).toBe("function");
+  });
+});
+
+describe("product defaults (#81, D-CM46)", () => {
+  /** Unset env resolves to the paid real-demo defaults; tests pin replay/template via vitest.pin.ts. */
+  it("resolves an empty env to speaker llm and llmMode live", () => {
+    const cfg = loadEngineConfig({});
+    expect(cfg.speaker).toBe("llm");
+    expect(cfg.llmMode).toBe("live");
+  });
+});
+
+describe("default config without a key (#81, D-CM46)", () => {
+  /** LLM_MODE=live with no OPENAI_API_KEY must fail fast with a clear error, never hang or fall back silently. */
+  it("fails the first live request with a clear no-key error", async () => {
+    const cfg = loadEngineConfig({}, { repoRoot: ROOT });
+    await expect(drain(cfg)).rejects.toThrow(/no API key/);
   });
 });

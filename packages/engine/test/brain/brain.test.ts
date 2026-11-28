@@ -266,11 +266,11 @@ describe("createBrain: replay client", () => {
     expect(err.code).toBe("replay_miss");
   });
 
-  it("treats llmMode unset as replay (DEFAULT_LLM_MODE)", async () => {
-    const brainIn = brainInput(ANGINA, "P-downplayer", { utterance: "zzz an unlabelled line" });
+  it("treats llmMode unset as live (DEFAULT_LLM_MODE, D-CM46): a replay_miss decision passes through", async () => {
+    const miss = JSON.stringify({ analysis: { topics: [], acts: [] }, reason: "replay_miss" });
     const unset: EngineConfig = { speakerModel: "none", brainModel: "replay" };
-    const err = await rejection(createBrain(ANGINA, unset, replay).decide(brainIn, new AbortController().signal));
-    expect(err.code).toBe("replay_miss");
+    const d = await createBrain(ANGINA, unset, new FakeLlmClient([miss])).decide(input(), new AbortController().signal);
+    expect(d.reason).toBe("replay_miss");
   });
 
   it("passes a decision with reason replay_miss through in live mode", async () => {

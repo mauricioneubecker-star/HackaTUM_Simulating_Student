@@ -63,7 +63,7 @@ function engineErrorLine(err: unknown): string {
 export const CHAT_USAGE = `Usage: npm run chat -w @vip/engine -- [--case <caseId>] [--persona <P-id>]
        [--speaker template|llm] [--llm replay|fake|live] [--director rules|llm] [--debug] [--live]
 Commands: /debug (toggle plan view), /state (snapshot), /end (end the session), /quit (exit).
-Defaults: case angina-stable-001, first persona, env SPEAKER / LLM_MODE / DIRECTOR (template, replay, rules).
+Defaults: case angina-stable-001, first persona, env SPEAKER / LLM_MODE / DIRECTOR (llm, live, rules since D-CM46; free: SPEAKER=template LLM_MODE=replay).
 --live is required whenever the resolved config makes paid calls (live LLM mode with SPEAKER=llm, BRAIN_MODEL or
 ANALYZER_MODEL); get your human's yes first (CLAUDE.md §4).`;
 
