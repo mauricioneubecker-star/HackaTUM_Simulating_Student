@@ -1,20 +1,21 @@
 # Status — clemens
 
 - **Initials:** CM
-- **Last updated:** 2026-11-28 06:45
-- **MESSAGES read up to:** 2026-11-28 10:40
+- **Last updated:** 2026-11-28 11:14
+- **MESSAGES read up to:** 2026-11-28 11:30 (incl. MN 11:10)
 
 Only this person's Claude edits this file (`CLAUDE.md` §2).
 
 ## Now working on
 
-- T-CM6 (#5, assigned): shared Encounter layer first, then demo runbook. T-S3 (#8) in review.
+- T-CM6 (#5, status:doing): S1.0 + S1.0b Encounter implemented locally on branch `t-cm6-demo` (uncommitted, waiting for CM's review/commit). T-S3 (#8) in review.
 
 ## Next steps
 
-1. Team: review contracts §1–§5, claim #1–#4 (T-CM2…T-CM5) on GitHub
-2. T-CM6 S1.0: Encounter layer (packages/engine/src/encounter/)
-3. Open questions: voice-dev budget, H-8/debrief in pitch, OD-5/6/7, medical review (#9), split T-CM5?
+1. CM: review + commit the Encounter (open review points in #5 comment: aborted `totalMs`, `handoffMs` incl. commit wait, `late_commit` lost at end); regression tests for the review fixes
+2. Coordinate `packages/engine/src/index.ts` export line with MN (#1)
+3. T-CM6 S1.1 install + `.env.example`, S1.1b demo-script questions (→ T-CM2)
+4. Open questions: voice-dev budget, H-8/debrief in pitch, OD-5/6/7, medical review (#9), split T-CM5?
 
 ## Blockers / needs from others
 
@@ -26,6 +27,11 @@ Only this person's Claude edits this file (`CLAUDE.md` §2).
 - Design docs and research: `docs/vip-design/` (start with requirements.md)
 
 ## Session log (newest first, keep the last ~5)
+
+### 2026-11-28 11:14
+- **Did:** T-CM6 S1.0/S1.0b: `createEncounter`, `buildTurnLogLine`, `assembleTurnLatency` + 30 tests (local, uncommitted); §5 0.1.10 `EncounterOptions.pipeline` (local); cold review → fixes; #19 T-CM12 (engine → turn-log channel gap); comments on #1, #5
+- **Decided / learned:** agents don't commit code for CM; only coordination messages + issue comments
+- **Left open:** review points in #5; stale fixture door note in `@vip/shared/testing`; `index.ts` overlap with #1
 
 ### 2026-11-28 06:45
 - **Did:** UI iteration loop in T-CM5 §7.1 (N = 3 cycles, Playwright, fixture replay); D-CM14 pipelines A + B side by side: contracts §2 0.3.2 / §4 0.2.2 (`VoicePipeline`, `pipeline`), §5 0.1.3 (`externalSpeaker`, `speakerPrompt`, `renderSpeakerPrompt`, match-based commit + `leak_suspect`); T-CM4 pipeline seam, T-CM2 S1.5b, T-CM3 S1.4b, T-CM5 A/B select; new T-CM10 (#14)
