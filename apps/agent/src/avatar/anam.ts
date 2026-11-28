@@ -121,6 +121,8 @@ export interface StartAvatarDeps {
   onParticipant(room: Room, kind: "joined" | "left", identity: string, cb: () => void): () => void;
   /** Remove a participant from the room (server API). */
   removeParticipant(room: Room, identity: string): Promise<void>;
+  /** Whether a participant is in the room now. */
+  isInRoom(room: Room, identity: string): boolean;
   warn(line: string): void;
   info(line: string): void;
 }
@@ -140,6 +142,7 @@ const defaultDeps: StartAvatarDeps = {
     if (!LIVEKIT_URL || !LIVEKIT_API_KEY || !LIVEKIT_API_SECRET || !room.name) return;
     await new RoomServiceClient(LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET).removeParticipant(room.name, identity);
   },
+  isInRoom: (room, identity) => room.remoteParticipants.has(identity),
   warn: (l) => console.warn(`[vip] ${l}`),
   info: (l) => console.log(`[vip] ${l}`),
 };
@@ -228,12 +231,15 @@ export async function startAvatar(
     // Never log the key: the plugin's own errors carry only status and response body.
     deps.warn(`avatar off: Anam start failed: ${e instanceof Error ? e.message : String(e)}`);
     session.output.audio = null; // back to RoomIO's normal audio track (created in session.start)
-    await avatar.aclose().catch(() => undefined);
+    // A slow worker may still join (also while aclose runs): watch first, then close, then check once.
     const identity = avatar.avatarIdentity;
-    const stopWatch = deps.onParticipant(room, "joined", identity, () => {
+    const remove = (): void => {
       deps.removeParticipant(room, identity).catch((err: unknown) => deps.warn(`late avatar not removed: ${String(err)}`));
-    });
+    };
+    const stopWatch = deps.onParticipant(room, "joined", identity, remove);
     setTimeout(stopWatch, timeouts.lateJoin).unref?.();
+    await avatar.aclose().catch(() => undefined);
+    if (deps.isInRoom(room, identity)) remove();
     return {
       active: false,
       afterSessionStart: () => {

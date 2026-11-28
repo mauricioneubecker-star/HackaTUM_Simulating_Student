@@ -99,7 +99,7 @@ const FAST = { start: 50, join: 50, lateJoin: 1_000 };
  * @param behaviour What the fake's start / waitForJoin do.
  * @returns Deps, the recorded constructor options, the fake and a trigger for room participant events.
  */
-function fakeDeps(behaviour: { start?: () => Promise<void>; join?: () => Promise<void> } = {}) {
+function fakeDeps(behaviour: { start?: () => Promise<void>; join?: () => Promise<void>; inRoom?: boolean } = {}) {
   const created: AnamSessionOptions[] = [];
   const watchers: { kind: "joined" | "left"; identity: string; cb: () => void; active: boolean }[] = [];
   const avatar: AvatarSessionLike = {
@@ -123,6 +123,7 @@ function fakeDeps(behaviour: { start?: () => Promise<void>; join?: () => Promise
       return () => void (w.active = false);
     }),
     removeParticipant: vi.fn(async () => undefined),
+    isInRoom: vi.fn(() => behaviour.inRoom ?? false),
     warn: vi.fn(),
     info: vi.fn(),
   };
@@ -204,6 +205,13 @@ describe("startAvatar", () => {
     expect(avatar.aclose).toHaveBeenCalled();
     expect(deps.warn).toHaveBeenCalledWith(expect.stringMatching(/Anam start failed: .*400/));
     fire("joined", "anam-avatar-agent");
+    expect(deps.removeParticipant).toHaveBeenCalledWith(room, "anam-avatar-agent");
+  });
+
+  it("removes a worker that joined while giving up (already in the room after aclose)", async () => {
+    const { deps } = fakeDeps({ join: () => Promise.reject(new Error("timed out")), inRoom: true });
+    await startAvatar(fakeSession(), room, planAvatar(anamEnv, "P-worrier"), deps, FAST);
+    expect(deps.onParticipant).toHaveBeenCalledWith(room, "joined", "anam-avatar-agent", expect.any(Function));
     expect(deps.removeParticipant).toHaveBeenCalledWith(room, "anam-avatar-agent");
   });
 
