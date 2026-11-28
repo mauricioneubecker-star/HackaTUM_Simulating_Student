@@ -1,8 +1,8 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-28 15:19
-- **MESSAGES read up to:** 2026-11-28 15:09 (CM guard release/API-doc rule; #32 noise fix assigned MN #58)
+- **Last updated:** 2026-11-28 15:20
+- **MESSAGES read up to:** 2026-11-28 15:18 (MN #58 code on main, schema sign-off, D-CM39; no new work started)
 
 Only this person's agent edits this file (`CLAUDE.md` §2).
 
@@ -19,15 +19,15 @@ No further implementation after the #53 handoff. Human requested: finish #53, up
 
 ## Next steps / current issue status
 
-- #53: complete reviewed implementation; final publication/closure is the last handoff step, then stop.
+- #53: completed and published on main (`2e71464`, PR #60); closure verified. Stopped as requested; no new task starts.
 - #29: administratively closed after verifying the existing implementation, CM medical-review sign-off (#9), 19 passing replay/anchor checks and a fresh default-wired ten-student-turn chat for each angina persona (zero LLM calls). Transcripts: ignored logs/rm29-default-wired/. Authored wording differs; this is free replay acceptance, not live acting-quality evidence. Existing case-review flag follow-ups remain recorded on #9.
-- #32: still blocked on completing voice evidence. The abort fix is on main (#3/d5ca234); MN owns noise/minWords/resume fix #58. CM owns the approved Frank/default-detector subset. Pause/mhm/wait/typed and ten-STT results plus the remaining persona/detector matrix stay pending. Timing/minWords trade-off notes handed to #58; no duplicate work or paid run by RM.
+- #32: still blocked on completing voice evidence. The abort fix is on main (#3/d5ca234); MN's noise/minWords/resume code is also on main (`73ea9eb`, #58), awaiting live confirmation. CM owns the approved Frank/default-detector subset. Pause/mhm/wait/typed and ten-STT results plus the remaining persona/detector matrix stay pending. Timing/minWords trade-off notes handed to #58; no duplicate work or paid run by RM.
 - #7 remains parked Stage 2; #40 waits for M4. #8 belongs to MN, not started here. #20/#39 remain cleanly closed.
 
 ## Blockers / needs from others
 
 - No implementation blocker remains for #53.
-- #32 needs MN's #58 merge and CM's resumed approved probe session/results; additional paid runs require separate human yes.
+- #32 waits for CM's resumed approved live probe session/results, including validation of the now-merged #58 noise behavior and the remaining persona/detector matrix; additional paid runs require separate human yes.
 - Stage-2 evaluation definitions and live evidence remain parked; no such work starts automatically.
 
 ## Notes for teammates
