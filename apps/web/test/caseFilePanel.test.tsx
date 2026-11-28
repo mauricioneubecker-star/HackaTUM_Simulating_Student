@@ -71,4 +71,24 @@ describe("parse case_debug", () => {
     expect(toStateEvent({ type: "case_debug", case: CASE }, warn)).toMatchObject({ type: "case_debug" });
     expect(toStateEvent({ type: "case_debug", case: { facts: 1 } }, warn)).toBeUndefined();
   });
+
+  it("#140: shows each learning objective with its linked ids and fact text; none without objectives", () => {
+    const withObjectives: CaseDebug = {
+      ...CASE,
+      objectives: [
+        { id: "obj-cv", text: "cardiovascular risk factors", kind: "history", evidence: { facts: ["F-alcohol"], negatives: ["No fever"] } },
+        { id: "obj-ice", text: "explore ICE", kind: "communication", evidence: { ice: ["I-idea"], comm: ["emotional_cues"] } },
+        { id: "obj-1", text: "plain objective", kind: "history", evidence: {} },
+      ],
+    };
+    render(<CaseFilePanel caseDebug={withObjectives} events={[]} />);
+    const cv = screen.getByTestId("objective-obj-cv").textContent ?? "";
+    for (const s of ["obj-cv", "history", "cardiovascular risk factors", "F-alcohol", "30 units a week", "No fever"]) expect(cv).toContain(s);
+    const ice = screen.getByTestId("objective-obj-ice").textContent ?? "";
+    for (const s of ["communication", "I-idea", "emotional_cues"]) expect(ice).toContain(s);
+    expect(screen.getByTestId("objective-obj-1").textContent).toContain("Not auto-scored");
+    cleanup();
+    render(<CaseFilePanel caseDebug={CASE} events={[]} />);
+    expect(screen.queryByText("Learning objectives")).toBeNull();
+  });
 });

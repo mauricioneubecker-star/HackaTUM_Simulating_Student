@@ -81,4 +81,39 @@ describe("ScoreCardPanel", () => {
     expect(screen.getByText("1 of 2 items")).toBeTruthy(); // the checklist is still there
     expect(screen.queryByText("n/a")).toBeNull();
   });
+
+  it("#140: lists the learning objectives with status, reasons and quotes", async () => {
+    const card: ScoreCard = {
+      ...CARD,
+      objectives: [
+        {
+          id: "obj-socrates", text: "explore chest pain (SOCRATES)", kind: "history", status: "partly", itemIds: ["F-b", "F-a"], turns: [2],
+          evidence: [{ turn: 2, student: "Any pain?", patient: "A bit.", note: "Chest pain" }],
+          reasons: [{ itemId: "F-a", label: "Smoking history", reason: "asked_not_released", turn: 3, detail: "Only a vague answer at turn 3; follow up." }],
+        },
+        {
+          id: "obj-cv", text: "cardiovascular risk factors", kind: "history", status: "missed", itemIds: ["lie:F-c"], turns: [], evidence: [],
+          reasons: [{ itemId: "lie:F-c", label: "Alcohol", reason: "lie_not_caught", turn: 4 }],
+        },
+        { id: "obj-dd", text: "weigh the differentials", kind: "reasoning", status: "not_assessable", itemIds: [], turns: [], evidence: [] },
+      ],
+    };
+    render(<ScoreCardPanel api={client({ card })} sessionId="s" />);
+    expect(await screen.findByText("Learning objectives")).toBeTruthy();
+    const socrates = screen.getByTestId("objective-obj-socrates");
+    expect(socrates.textContent).toContain("explore chest pain (SOCRATES)");
+    expect(socrates.textContent).toContain("partly met");
+    expect(socrates.textContent).toContain("Smoking history: asked, not released. Only a vague answer at turn 3; follow up.");
+    expect(socrates.textContent).toContain('turn 2: you: "Any pain?" → patient: "A bit.", Chest pain');
+    expect(screen.getByTestId("objective-obj-cv").textContent).toContain("Alcohol: lie not caught");
+    expect(screen.getByTestId("objective-obj-dd").textContent).toContain("not checked automatically");
+    expect(screen.getByText("1 of 2 items")).toBeTruthy(); // the history numbers are unchanged
+  });
+
+  it("#140: without objectives the card shows no objectives block (old view)", async () => {
+    render(<ScoreCardPanel api={client({ card: CARD })} sessionId="s" />);
+    expect(await screen.findByText("1 of 2 items")).toBeTruthy();
+    expect(screen.queryByText("Learning objectives")).toBeNull();
+    expect(screen.queryByTestId(/^objective-/)).toBeNull();
+  });
 });

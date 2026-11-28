@@ -606,5 +606,8 @@ describe("FileCaseRepository with validation", () => {
     }
     expect(json).not.toContain("referencePathRef");
     expect(json).not.toContain("conditions");
+    // #140 (D-CM56 Q2): objectives are post-session only, never in the picker / door note summary.
+    expect(json).not.toContain("learningObjectives");
+    for (const o of raw.medical.scenario.learningObjectives) expect(json).not.toContain(typeof o === "string" ? o : o.text);
   });
 });

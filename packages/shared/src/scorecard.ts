@@ -59,20 +59,20 @@ export interface MedicalScore {
 }
 
 /**
- * Since §2 0.4.1 (#140, D-CM56): status of one learning objective. `met` = every linked item covered, `partly` = some,
+ * Since §2 0.4.3 (#140, D-CM56): status of one learning objective. `met` = every linked item covered, `partly` = some,
  * `missed` = none; `not_assessable` = a `reasoning` objective, a plain-string objective (no evidence) or no linked item
  * that applies to this session (e.g. only a communication criterion that did not come up).
  */
 export type ObjectiveStatus = "met" | "partly" | "missed" | "not_assessable";
 
 /**
- * Since §2 0.4.1 (#140): why a linked item was missed. `asked_not_released` = its topic was asked but the patient held
+ * Since §2 0.4.3 (#140): why a linked item was missed. `asked_not_released` = its topic was asked but the patient held
  * the fact back, deflected or gave only a vague answer; `lie_not_caught` = the patient's untruth was said but never
  * corrected; `not_asked` = nothing pointed at it.
  */
 export type ObjectiveMissReason = "asked_not_released" | "lie_not_caught" | "not_asked";
 
-/** Since §2 0.4.1 (#140): one missed item of an objective with the reason. */
+/** Since §2 0.4.3 (#140): one missed item of an objective with the reason. */
 export interface ObjectiveReason {
   /** Checklist item id (fact id, ICE id, `lie:<factId>`, `pn:<n>`). */
   itemId: string;
@@ -85,7 +85,7 @@ export interface ObjectiveReason {
   detail?: string;
 }
 
-/** Since §2 0.4.1 (#140): one learning objective on the score card. Adds no points; both scores are unchanged. */
+/** Since §2 0.4.3 (#140): one learning objective on the score card. Adds no points; both scores are unchanged. */
 export interface ObjectiveResult {
   id: string;
   /** Student-facing text; shown after the session only. */
@@ -124,6 +124,11 @@ export interface ScoreCard {
     /** Since §2 0.3.12: one or two plain sentences: what went well, what was partly there, what was missing. */
     summary?: string;
   } | null;
+  /**
+   * Since §2 0.4.3 (#140): the case's learning objectives with status, reasons and quotes, in case order. Present only
+   * when the case has at least one structured objective; absent = the card looks as before.
+   */
+  objectives?: ObjectiveResult[];
   /** Context only, never scored: the patient's trust at the end (0..1). */
   rapportEnd?: number;
   note: string;

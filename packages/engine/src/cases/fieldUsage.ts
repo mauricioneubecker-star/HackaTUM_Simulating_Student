@@ -190,7 +190,7 @@ export const CASE_FIELD_USAGE: Readonly<Record<string, FieldUsage>> = {
   "medical.scenario.chiefComplaint": used("indirect", [c("brain-prompt", "engine/src/brain/prompt.ts:caseLines"), c("ui", "engine/src/encounter/caseDebug.ts:buildCaseDebug")], "Not in the speaker prompt; the patient's wording comes from the persona opener."),
   "medical.scenario.learningObjectives[]": used("no", [OBJ_NORM, VALID], "Plain-string objective (legacy, #140): normalised to obj-<n>, not auto-scored (not_assessable). Never in the door note, brain or Speaker prompt."),
   "medical.scenario.learningObjectives[].id": used("no", [OBJ_NORM, VALID], "R13: unique per case; ObjectiveResult.id on the score card (#140)."),
-  "medical.scenario.learningObjectives[].text": used("no", [OBJ_NORM, c("debrief", "engine/src/debrief/renderMarkdown.ts:renderByObjective")], "Checklist heading and score card text after the session; never in a prompt or the door note (#140)."),
+  "medical.scenario.learningObjectives[].text": used("no", [OBJ_NORM, c("debrief", "engine/src/debrief/renderMarkdown.ts:renderByObjective"), c("ui", "engine/src/encounter/caseDebug.ts:objectivesOf")], "Checklist heading, score card (end screen) and tutor case file; never in a prompt or the door note (#140)."),
   "medical.scenario.learningObjectives[].kind": used("no", [OBJ_EVAL, VALID], "reasoning => not_assessable; R13: history / communication need evidence (#140)."),
   "medical.scenario.learningObjectives[].evidence.facts[]": used("no", [OBJ_LINK, VALID], "Links checklist fact items; R13: never a red herring; W7: every key fact cited (#140)."),
   "medical.scenario.learningObjectives[].evidence.ice[]": used("no", [OBJ_LINK, VALID], "Links checklist ICE items of the persona (#140)."),

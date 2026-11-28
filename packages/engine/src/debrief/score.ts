@@ -7,6 +7,7 @@
  */
 import type { CommunicationItem, MedicalScore, MvpCaseFile, PersonaId, ScoreCard, ScoreEvidence, StudentAct, TurnLogLine } from "@vip/shared";
 import { buildDebrief, shortQuote } from "./buildDebrief.js";
+import { evaluateObjectives, hasStructuredObjectives } from "./objectives.js";
 import type { DebriefItem } from "./types.js";
 import { findJargon } from "../eval/lexicon.js";
 
@@ -165,6 +166,14 @@ export function buildScoreCard(lines: TurnLogLine[], caseFile: MvpCaseFile, pers
   const rapportEnd = last ? { rapportEnd: last.rapport } : {};
   // Medical history: weighted coverage without opening / closing.
   const medItems = historyItems(lines, caseFile, personaId);
+  /**
+   * #140: the learning objectives (only with a structured one, else the card is unchanged). They read the same items
+   * and criteria as the two scores and change neither.
+   * @param comm The communication items, or null when communication is not rated.
+   * @returns `{objectives}` or `{}`.
+   */
+  const objectivesFor = (comm: CommunicationItem[] | null): Pick<ScoreCard, "objectives"> =>
+    hasStructuredObjectives(caseFile) ? { objectives: evaluateObjectives(caseFile, personaId, medItems, all, comm) } : {};
   const total = medItems.reduce((s, i) => s + i.weight, 0);
   const got = medItems.filter((i) => i.status === "covered").reduce((s, i) => s + i.weight, 0);
   const missedKey = medItems.filter((i) => i.status === "missed" && i.kind === "key_fact");
@@ -185,6 +194,7 @@ export function buildScoreCard(lines: TurnLogLine[], caseFile: MvpCaseFile, pers
       message: `Too short to rate the communication (${turns.length} of ${MIN_TURNS} questions).`,
       medical,
       communication: null,
+      ...objectivesFor(null),
       ...rapportEnd,
     };
   }
@@ -296,6 +306,7 @@ export function buildScoreCard(lines: TurnLogLine[], caseFile: MvpCaseFile, pers
     enough: true,
     medical,
     communication: { score: commScore, items, ...communicationVerdict(commScore, items) },
+    ...objectivesFor(items),
     ...rapportEnd,
   };
 }

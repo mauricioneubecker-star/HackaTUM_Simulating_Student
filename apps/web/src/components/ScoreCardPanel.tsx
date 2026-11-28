@@ -1,11 +1,13 @@
 /**
  * End-screen score card (#119, D-MN4): two separate numbers (medical history, communication), what was missed and
  * the evidence. Fetched at runtime from GET /api/sessions/:id/score; polls while the turn log is still being written
- * (voice agent). Plain wording, no praise.
+ * (voice agent). Plain wording, no praise. Since #140 the card's learning objectives (status, why a linked item was
+ * missed, quotes) show when the card has them; without `objectives` the card looks as before. End screen only, so the
+ * student never sees the objectives during the encounter.
  */
 import { useEffect, useState } from "react";
 import type { ApiClient } from "../api/client.js";
-import type { CommunicationItem, ScoreCard, ScoreEvidence, ScoreItem } from "@vip/shared";
+import type { CommunicationItem, ObjectiveResult, ScoreCard, ScoreEvidence, ScoreItem } from "@vip/shared";
 
 /** Poll interval and tries while the server answers `pending`. */
 const POLL_MS = 1000;
@@ -112,6 +114,61 @@ function CommItem({ item }: { item: CommunicationItem }) {
   );
 }
 
+/** #140: level, mark and words per objective status. */
+const OBJECTIVE_STATUS: Readonly<Record<ObjectiveResult["status"], { level: Level; text: string }>> = {
+  met: { level: "good", text: "met" },
+  partly: { level: "mid", text: "partly met" },
+  missed: { level: "bad", text: "missed" },
+  not_assessable: { level: "na", text: "not checked automatically" },
+};
+
+/** #140: words per miss reason (CM's Q1: say why a linked item was missed). */
+const MISS_REASON: Readonly<Record<NonNullable<ObjectiveResult["reasons"]>[number]["reason"], string>> = {
+  asked_not_released: "asked, not released",
+  lie_not_caught: "lie not caught",
+  not_asked: "not asked",
+};
+
+/**
+ * #140: one learning objective with its status, the reason per missed item and the quotes.
+ * @param props.objective The objective result.
+ * @returns Its row.
+ */
+function ObjectiveItem({ objective }: { objective: ObjectiveResult }) {
+  const st = OBJECTIVE_STATUS[objective.status];
+  return (
+    <li className={`score__comm score--${st.level}`} data-testid={`objective-${objective.id}`}>
+      <span className="score__mark" aria-label={st.text}>
+        {MARK[st.level]}
+      </span>
+      <div className="score__comm-body">
+        <strong>{objective.text}</strong>
+        <span className="score__hint"> {st.text}</span>
+        {objective.reasons && objective.reasons.length > 0 ? (
+          <ul className="score__quotes">
+            {objective.reasons.map((r) => (
+              <li key={r.itemId}>
+                {r.label}: <em>{MISS_REASON[r.reason]}</em>
+                {r.detail ? `. ${r.detail}` : ""}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {objective.evidence.length > 0 ? (
+          <details className="score__more">
+            <summary>Quotes ({objective.evidence.length})</summary>
+            <ul className="score__quotes">
+              {objective.evidence.map((e, i) => (
+                <li key={i}>{evidenceText(e)}</li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
 /**
  * @param props See ScoreCardPanelProps.
  * @returns The score card, a loading line, or "Score not available".
@@ -183,6 +240,16 @@ export function ScoreCardPanel({ api, sessionId, pollMs = POLL_MS, maxTries = MA
         {card.rapportEnd !== undefined ? `How the patient felt about you (not scored): ${Math.round(card.rapportEnd * 100)}%. ` : ""}
         {card.note}
       </p>
+      {card.objectives && card.objectives.length > 0 ? (
+        <div className="score__block" aria-label="Learning objectives">
+          <h3 className="score__h">Learning objectives</h3>
+          <ul className="score__list">
+            {card.objectives.map((o) => (
+              <ObjectiveItem key={o.id} objective={o} />
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {comm ? (
         <details className="score__more">
           <summary>Communication details</summary>

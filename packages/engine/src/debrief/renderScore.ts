@@ -1,4 +1,5 @@
 /** T-MN9 (#119): render a score card as compact markdown. No praise wording: it states evidence only. */
+import type { ObjectiveResult } from "@vip/shared";
 import type { ScoreCard, ScoreEvidence } from "./score.js";
 
 /**
@@ -8,6 +9,35 @@ import type { ScoreCard, ScoreEvidence } from "./score.js";
 function evidenceLine(e: ScoreEvidence): string {
   const parts = [e.student !== undefined && e.student !== "" ? `you: "${e.student}"` : "", e.patient ? `patient: "${e.patient}"` : ""];
   return `  - turn ${e.turn}${e.note ? ` (${e.note})` : ""}: ${parts.filter(Boolean).join(" → ")}`;
+}
+
+/** Words per objective status (#140). */
+export const OBJECTIVE_STATUS_TEXT: Readonly<Record<ObjectiveResult["status"], string>> = {
+  met: "met",
+  partly: "partly met",
+  missed: "missed",
+  not_assessable: "not checked automatically",
+};
+
+/** Words per miss reason (#140, CM's Q1 answer). */
+export const MISS_REASON_TEXT: Readonly<Record<NonNullable<ObjectiveResult["reasons"]>[number]["reason"], string>> = {
+  asked_not_released: "asked, not released",
+  lie_not_caught: "lie not caught",
+  not_asked: "not asked",
+};
+
+/**
+ * #140: the learning objectives section of the card.
+ * @param objectives The card's objectives.
+ * @returns Markdown lines.
+ */
+function objectiveLines(objectives: readonly ObjectiveResult[]): string[] {
+  const out = ["## Learning objectives"];
+  for (const o of objectives) {
+    out.push(`- ${o.text}: ${OBJECTIVE_STATUS_TEXT[o.status]}${o.turns.length ? ` (turns ${o.turns.join(", ")})` : ""}`);
+    for (const r of o.reasons ?? []) out.push(`  - ${r.label}: ${MISS_REASON_TEXT[r.reason]}${r.detail ? `. ${r.detail}` : ""}`);
+  }
+  return out;
 }
 
 /**
@@ -32,6 +62,7 @@ export function renderScoreMarkdown(card: ScoreCard): string {
   else out.push(`Communication: ${card.message ?? "not rated"}`);
   if (card.rapportEnd !== undefined) out.push(`How the patient felt about you (not scored): ${Math.round(card.rapportEnd * 100)}%`);
   out.push("", card.note, "");
+  if (card.objectives) out.push(...objectiveLines(card.objectives), "");
   out.push("## Medical history");
   if (card.medical.lieCaught) out.push(`- ${card.medical.lieCaught}`);
   const keys = card.medical.missed.filter((i) => i.kind === "key_fact");

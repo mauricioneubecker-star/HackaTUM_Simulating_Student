@@ -6,9 +6,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { MvpCaseFile, PersonaId, SessionEndLine, SessionLogLine, SessionStartLine, TurnLogLine } from "@vip/shared";
 import { validateCase } from "../cases/validate.js";
-import { evaluateObjectives, hasStructuredObjectives, objectiveCoverage } from "../debrief/objectives.js";
+import { hasStructuredObjectives, objectiveCoverage } from "../debrief/objectives.js";
 import type { ObjectiveCoverage } from "../debrief/objectives.js";
-import { buildScoreCard, historyItems } from "../debrief/score.js";
+import { buildScoreCard } from "../debrief/score.js";
 import { addBrainUsage, emptyBrainUsage, renderBrainUsage } from "./brainUsage.js";
 import { checkSession, contextFromCase } from "./checks.js";
 import { appendSummaryRows, buildSummaryRow, renderBySource, type SummaryRow } from "./summary.js";
@@ -127,8 +127,8 @@ export function summarizeByPersona(reports: SessionReport[]): PersonaSummary[] {
 export function sessionObjectives(lines: TurnLogLine[], caseFile: MvpCaseFile): ObjectiveCoverage | undefined {
   const personaId = lines[0]?.personaId as PersonaId | undefined;
   if (!personaId || !hasStructuredObjectives(caseFile) || !caseFile.personas.some((p) => p.id === personaId)) return undefined;
-  const comm = buildScoreCard(lines, caseFile, personaId).communication?.items ?? null;
-  return objectiveCoverage(evaluateObjectives(caseFile, personaId, historyItems(lines, caseFile, personaId), lines, comm));
+  const card = buildScoreCard(lines, caseFile, personaId);
+  return card.objectives ? objectiveCoverage(card.objectives) : undefined;
 }
 
 /** Objective counts summed over sessions of one case and persona (#140). */

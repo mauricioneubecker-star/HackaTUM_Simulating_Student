@@ -127,7 +127,7 @@ Prompts: the brain prompt gets one English "Life context" line (German values ma
 
 ## §2 LiveKit room protocol
 
-- **Version:** 0.4.2 · **Status:** DRAFT · **Owner:** CM (clemens)
+- **Version:** 0.4.3 · **Status:** DRAFT · **Owner:** CM (clemens)
 - **Types (normative):** [`packages/shared/src/protocol.ts`](../packages/shared/src/protocol.ts) (section "LiveKit room protocol") · Implemented by T-CM4 (agent, sender; events built by the Encounter, §5) and T-CM5 (web, receiver). Golden example events: `FIXTURE_VOICE_TURN` in [`@vip/shared/testing`](../packages/shared/src/testing/fixtures.ts). Supersedes the v0.1 provider table.
 
 - Voice = cascade on LiveKit Agents for Node (D-CM2): browser ⇄ WebRTC ⇄ LiveKit ⇄ agent worker. Text mode does not use LiveKit (§4).
@@ -159,6 +159,8 @@ Prompts: the brain prompt gets one English "Life context" line (German values ma
 **0.3.12 (additive, MN, #119, 2026-11-28):** `ScoreCard.communication` gets optional `rating` (`solid` ≥ 70 / `mixed` ≥ 40 / `needs_work`) and `summary` ("Done: …. Partly: …. Missing: …."). The card shows the history as a checklist ("N of M items, key facts a of b") and communication as that verdict; the 0–100 numbers stay in the data but are no longer shown (Mauricio: "out of 100 says little").
 
 **0.4.0 (BREAKING, RM, #94, D-RM2 / D-CM51, 2026-11-28):** the `emotion` of `patient_emotion` and `patient_done` uses the new §5 0.2.0 `EmotionLabel`: `neutral · happy · warm · playful · curious · supportive · concerned · sad · surprised · angry · distressed · laughter` (was `calm · anxious · irritated · sad · in_pain · embarrassed · relieved · guarded`). Event shapes unchanged. Web parsers drop an unknown label as before (warn once); the web's runtime list (`apps/web/src/protocol/parse.ts` `EMOTION_LABELS`) is compile-checked against the type.
+
+**0.4.3 (additive, CM, #140 / D-CM56, 2026-11-28):** learning objectives on the score card and in the tutor view. `scorecard.ts`: `ObjectiveStatus` (`met` · `partly` · `missed` · `not_assessable`), `ObjectiveMissReason` (`asked_not_released` · `lie_not_caught` · `not_asked`), `ObjectiveReason {itemId, label, reason, turn?, detail?}`, `ObjectiveResult {id, text, kind, status, itemIds, turns, evidence, reasons?}` and optional `ScoreCard.objectives` (only when the case has a structured objective, §1 0.3.5; absent = the card is unchanged; `medical` and `communication` are numerically unchanged). `protocol.ts`: `CaseDebugObjective {id, text, kind, evidence}` and optional `CaseDebug.objectives` (tutor only, like the rest of `case_debug`). Students see objectives only on the end screen, never in `session_started` / the door note.
 
 ---
 

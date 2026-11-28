@@ -29,6 +29,7 @@ import type {
 } from "./runtime.js";
 import type { QuestionTopic } from "./case.js";
 import type { FactBody, FactCategory, FactId, IceId, MvpFact, Reveal, Trigger } from "./case.js"; // §2 0.3.7 CaseDebug (#67)
+import type { ObjectiveEvidence, ObjectiveKind } from "./case.js"; // §2 0.4.3 CaseDebug.objectives (#140)
 import type { TurnFlagInfo } from "./runtime.js"; // §2 0.3.6 TurnDebug guards (#49); own line to keep merges mechanical
 import type { DiagnosticMethod, ImagingRegion, LabValue } from "./case.js"; // §2 / §4 diagnostic orders (OD-10, #77)
 import type { ScoreCard } from "./scorecard.js"; // §2 0.3.11 ScoreCardResponse (#119)
@@ -540,6 +541,15 @@ export interface CaseDebugPersona {
   mood: string;
 }
 
+/** Since §2 0.4.3 (#140): one learning objective with its linked ids, as the tutor sees it. */
+export interface CaseDebugObjective {
+  id: string;
+  text: string;
+  kind: ObjectiveKind;
+  /** Linked fact / ICE ids, pertinent negatives and communication criteria (empty for plain strings). */
+  evidence: ObjectiveEvidence;
+}
+
 /** Since §2 0.3.7 (#67); tutor-only, sent once per session when debug is effective. */
 export interface CaseDebug {
   caseId: string;
@@ -549,6 +559,8 @@ export interface CaseDebug {
   facts: CaseDebugFact[];
   ice: CaseDebugIce[];
   pertinentNegatives: string[];
+  /** Since §2 0.4.3 (#140): the case's learning objectives (plain strings normalised to `obj-<n>`); absent when none. */
+  objectives?: CaseDebugObjective[];
 }
 
 /**

@@ -5,6 +5,7 @@
  */
 import type { CaseDebug, CaseDebugFact, MvpCaseFile, MvpFact, PersonaId, Untruth } from "@vip/shared";
 import { effectiveFacts, getPersona } from "../director/caseView.js";
+import { normalizeObjectives } from "../debrief/objectives.js";
 
 /**
  * Flatten an untruth to what the tutor needs (statement and the triggers that resolve it).
@@ -73,5 +74,17 @@ export function buildCaseDebug(caseFile: MvpCaseFile, personaId: PersonaId): Cas
       ...(i.unlock ? { unlock: [...i.unlock] } : {}),
     })),
     pertinentNegatives: [...caseFile.medical.pertinentNegatives],
+    ...objectivesOf(caseFile),
   };
+}
+
+/**
+ * #140: the learning objectives for the tutor view (deep copies), or nothing when the case has none.
+ * @param caseFile Case.
+ * @returns `{objectives}` or `{}`.
+ */
+function objectivesOf(caseFile: MvpCaseFile): Pick<CaseDebug, "objectives"> {
+  const list = normalizeObjectives(caseFile);
+  if (list.length === 0) return {};
+  return { objectives: list.map((o) => ({ id: o.id, text: o.text, kind: o.kind, evidence: structuredClone(o.evidence) })) };
 }

@@ -19,7 +19,7 @@ import type {
   WithheldEntry,
 } from "@vip/shared";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { buildDebrief, FileCaseRepository, renderDebriefMarkdown, runEval } from "../../src/index.js";
+import { buildDebrief, FileCaseRepository, renderDebriefMarkdown, renderScoreMarkdown, runEval } from "../../src/index.js";
 import { evaluateObjectives, normalizeObjectives, objectiveCoverage } from "../../src/debrief/objectives.js";
 import { buildScoreCard, historyItems } from "../../src/debrief/score.js";
 import { deriveReferencePath } from "../../src/debrief/referencePath.js";
@@ -380,5 +380,57 @@ describe("#140 A4: objectiveCoverage eval metric", () => {
     expect(none.reports[0]!.objectives).toBeUndefined();
     expect(none.rows[0]!.objectiveCoverage).toBeUndefined();
     expect(none.markdown).not.toContain("Learning objectives");
+  });
+});
+
+describe("#140 A3: score card objectives", () => {
+  /**
+   * @param c Case.
+   * @param lo Objectives to put in.
+   * @returns A copy of the case with other learning objectives.
+   */
+  const withObjectives = (c: MvpCaseFile, lo: MvpCaseFile["medical"]["scenario"]["learningObjectives"]): MvpCaseFile => ({
+    ...c,
+    medical: { ...c.medical, scenario: { ...c.medical.scenario, learningObjectives: lo } },
+  });
+
+  it.each(PERSONAS)("%s / %s: medical and communication scores are identical with and without objectives", (caseId, personaId) => {
+    const c = cases[caseId]!;
+    for (const log of [strongLog(c, personaId), weakLog(c, personaId), strongLog(c, personaId).slice(0, 4)]) {
+      const card = buildScoreCard(log, c, personaId);
+      const { objectives, ...rest } = card;
+      expect(objectives?.length).toBe(normalizeObjectives(c).length);
+      for (const plainOrNone of [undefined, ["take a history"]]) {
+        const old = buildScoreCard(log, withObjectives(c, plainOrNone), personaId);
+        expect(old.objectives).toBeUndefined();
+        expect(rest).toEqual(old);
+      }
+    }
+  });
+
+  it("the card carries the same statuses as evaluateObjectives, also when too short to rate communication", () => {
+    const c = cases["angina-stable-001"]!;
+    const P: PersonaId = "P-downplayer";
+    const log = strongLog(c, P);
+    expect(buildScoreCard(log, c, P).objectives).toEqual(objectivesOf(c, P, log));
+    const short = buildScoreCard(log.slice(0, 3), c, P);
+    expect(short.enough).toBe(false);
+    expect(short.objectives?.find((o) => o.id === "obj-ice")?.itemIds.some((id) => id.startsWith("comm:"))).toBe(false);
+  });
+
+  it("renderScoreMarkdown lists the objectives with status and reasons; without objectives no section", () => {
+    const c = cases["angina-stable-001"]!;
+    const P: PersonaId = "P-downplayer";
+    const lines = [
+      line(c, P, 1, "Hi, what brings you in?", "My chest.", { acts: ["greeting", "open_question"], revealed: [rev("F-pain", "full")] }),
+      line(c, P, 2, "Do you drink?", "A glass with dinner.", { topics: ["alcohol"], revealed: [rev("F-alcohol", "untruth")] }),
+    ];
+    const md = renderScoreMarkdown(buildScoreCard(lines, c, P));
+    expect(md).toContain("## Learning objectives");
+    expect(md).toMatch(/- explore chest pain \(SOCRATES\): partly met \(turns 1\)/);
+    expect(md).toMatch(/Caught the patient's untruth: about one bottle of wine most evenings: lie not caught\. The patient's untruth at turn 2/);
+    expect(md).toContain(": not asked. Next time:");
+    expect(md.indexOf("## Learning objectives")).toBeLessThan(md.indexOf("## Medical history"));
+    expect(renderScoreMarkdown(buildScoreCard(lines, withObjectives(c, undefined), P))).not.toContain("Learning objectives");
   });
 });

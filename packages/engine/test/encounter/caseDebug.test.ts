@@ -71,6 +71,19 @@ describe("buildCaseDebug", () => {
   it("throws for an unknown persona", () => {
     expect(() => buildCaseDebug(CASE, "P-nobody")).toThrow();
   });
+
+  it("#140: carries the learning objectives with their linked ids (tutor view), as copies", () => {
+    const dbg = buildCaseDebug(CASE, "P-downplayer");
+    expect(dbg.objectives?.map((o) => o.id)).toEqual(["obj-socrates", "obj-cv-risk", "obj-adherence", "obj-ice"]);
+    expect(dbg.objectives?.[0]).toMatchObject({ kind: "history", evidence: { negatives: ["no pain in jaw or neck"] } });
+    expect(dbg.objectives?.[0]!.evidence.facts).toContain("F-pain");
+    dbg.objectives![0]!.evidence.facts!.push("F-x");
+    expect(buildCaseDebug(CASE, "P-downplayer").objectives?.[0]!.evidence.facts).not.toContain("F-x");
+    const plain = { ...CASE, medical: { ...CASE.medical, scenario: { ...CASE.medical.scenario, learningObjectives: ["take a history"] } } };
+    expect(buildCaseDebug(plain, "P-downplayer").objectives).toEqual([{ id: "obj-1", text: "take a history", kind: "history", evidence: {} }]);
+    const none = { ...CASE, medical: { ...CASE.medical, scenario: { ...CASE.medical.scenario, learningObjectives: undefined } } };
+    expect(buildCaseDebug(none, "P-downplayer").objectives).toBeUndefined();
+  });
 });
 
 describe("Encounter case_debug emit", () => {
@@ -97,6 +110,18 @@ describe("Encounter case_debug emit", () => {
     await enc.open();
     enc.control({ type: "set_debug", debug: true });
     expect(caseDebugs()).toHaveLength(0);
+  });
+
+  it("#140 (D-CM56 Q2): no learning objective reaches a student-mode client (not in session_started / the door note)", async () => {
+    const { enc, states } = setup({ debug: false, allowDebug: true });
+    await enc.open();
+    const sent = JSON.stringify(states);
+    expect(sent).toContain("session_started");
+    for (const o of CASE.medical.scenario.learningObjectives ?? []) {
+      const text = typeof o === "string" ? o : o.text;
+      expect(sent).not.toContain(text);
+      expect(CASE.medical.scenario.doorNote).not.toContain(text);
+    }
   });
 
   it("is sent on a mid-session set_debug on-switch if not sent yet", async () => {

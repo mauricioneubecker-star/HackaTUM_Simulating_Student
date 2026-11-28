@@ -1,11 +1,12 @@
 /**
  * Tutor view only (T-CM38, #67): the case file as the patient plays it (persona-effective facts, ICE, persona
- * card, pertinent negatives, door note), collapsible like DebugPanel. Pure render of `case_debug`; each fact's live
+ * card, pertinent negatives, door note, and since #140 the learning objectives with their linked ids), collapsible
+ * like DebugPanel. Pure render of `case_debug`; each fact's live
  * stage chip comes from the latest `turn_debug` snapshot. Never rendered in student mode (the reducer drops
  * `case_debug` there). Loaded lazily (CaseFilePanelLazy) because it names hidden data fields; the leak check
  * allows that word only in this chunk.
  */
-import type { CaseDebug, CaseDebugFact } from "@vip/shared";
+import type { CaseDebug, CaseDebugFact, CaseDebugObjective } from "@vip/shared";
 import type { TurnDebugEvent } from "../state/session.js";
 
 /**
@@ -71,6 +72,41 @@ function FactItem({ fact, stage }: { fact: CaseDebugFact; stage: string }) {
 }
 
 /**
+ * #140: one learning objective with its linked ids (facts with their truth, so the tutor can check the mapping).
+ * @param props.objective The objective.
+ * @param props.facts The case's facts, to name each linked fact.
+ * @returns The list item.
+ */
+function ObjectiveRow({ objective, facts }: { objective: CaseDebugObjective; facts: readonly CaseDebugFact[] }) {
+  const ev = objective.evidence;
+  const factIds = ev.facts ?? [];
+  return (
+    <li className="casefile__item" data-testid={`objective-${objective.id}`}>
+      <p className="casefile__head">
+        <span className="revealed__id">{objective.id}</span>
+        <span className="chip chip--tutor">{objective.kind}</span>
+      </p>
+      <p className="casefile__line">{objective.text}</p>
+      {factIds.length > 0 && (
+        <ul className="casefile__plain">
+          {factIds.map((id) => (
+            <li key={id}>
+              <span className="revealed__id">{id}</span> {facts.find((f) => f.id === id)?.truth ?? ""}
+            </li>
+          ))}
+        </ul>
+      )}
+      <Line label="ICE" items={ev.ice} />
+      <Line label="Negatives" items={ev.negatives} />
+      <Line label="Communication" items={ev.comm} />
+      {factIds.length + (ev.ice?.length ?? 0) + (ev.negatives?.length ?? 0) + (ev.comm?.length ?? 0) === 0 && (
+        <p className="casefile__line">Not auto-scored (no linked ids).</p>
+      )}
+    </li>
+  );
+}
+
+/**
  * Render the tutor case file.
  * @param props.caseDebug The `case_debug` payload, or null while it has not arrived.
  * @param props.events The session's `turn_debug` events, oldest first (the last one gives the stages).
@@ -91,6 +127,16 @@ export function CaseFilePanel({ caseDebug, events }: { caseDebug: CaseDebug | nu
           <p className="casefile__line">
             <span className="casefile__label">Chief complaint</span> {caseDebug.chiefComplaint}
           </p>
+          {caseDebug.objectives && caseDebug.objectives.length > 0 && (
+            <>
+              <h4 className="casefile__title">Learning objectives</h4>
+              <ul className="casefile__list">
+                {caseDebug.objectives.map((o) => (
+                  <ObjectiveRow key={o.id} objective={o} facts={caseDebug.facts} />
+                ))}
+              </ul>
+            </>
+          )}
           <h4 className="casefile__title">Persona</h4>
           <p className="casefile__line">
             {caseDebug.persona.name}, {caseDebug.persona.age}, {caseDebug.persona.sex} ({caseDebug.persona.personaId})

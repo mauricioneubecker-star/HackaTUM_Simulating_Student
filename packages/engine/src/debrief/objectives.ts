@@ -134,7 +134,7 @@ export function missReason(item: DebriefItem, all: readonly TurnLogLine[], ice: 
       return { ...base, reason: "asked_not_released", turn: asked.turn, detail };
     }
   }
-  return { ...base, reason: "not_asked", ...(item.hint ? { detail: `Not asked. Next time: ${item.hint}.` } : {}) };
+  return { ...base, reason: "not_asked", ...(item.hint ? { detail: `Next time: ${item.hint}.` } : {}) };
 }
 
 /**
