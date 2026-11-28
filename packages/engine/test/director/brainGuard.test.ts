@@ -362,7 +362,7 @@ describe("releases (step 2) — angina, Frank", () => {
       rapport: 0.4,
     });
     expect(ids(r.releases)).toEqual(["F-allergy", "F-work", "F-family"]);
-    expect(r.events).toEqual(["release_blocked:F-bp-history:cap"]);
+    expect(r.events).toEqual(["release_blocked:F-bp-history:cap", "rule_floor:I-idea"]); // #115: open-question ICE floor
   });
 
   it("regression (review of ec29873, LOW 6): a pick on an open question whose topic was not asked counts as an open pick, whatever its addressedBy", () => {
@@ -382,7 +382,7 @@ describe("releases (step 2) — angina, Frank", () => {
       rapport: 0.4,
     });
     expect(ids(r.releases)).toEqual(["F-allergy", "F-work"]);
-    expect(r.events).toEqual(["release_blocked:F-family:cap"]);
+    expect(r.events).toEqual(["release_blocked:F-family:cap", "rule_floor:I-idea"]);
   });
 });
 
@@ -605,7 +605,7 @@ describe("stage coercion (#71)", () => {
       rapport: 0.37,
     });
     expect(r.releases).toEqual([expect.objectContaining({ id: "F-pain", toStage: "full" })]);
-    expect(r.events).toEqual(["stage_coerced:F-pain:vague>full"]);
+    expect(r.events).toEqual(["stage_coerced:F-pain:vague>full", "rule_floor:I-idea"]);
     expect(r.deflections).toEqual([]);
   });
 
@@ -715,8 +715,8 @@ describe("deflections, end, direction (step 3)", () => {
       { topic: "concerns", reason: "rapport_too_low" },
     ]);
     expect(r.events).toEqual([
-      "deflection_dropped:alcohol:not_in_case",
-      "deflection_dropped:fever:not_in_case",
+      "deflection_redundant:alcohol:not_in_case", // #116: a real topic, already answered by the engine
+      "deflection_redundant:fever:not_in_case",
       "deflection_dropped:alcohol:rapport_too_low",
     ]);
     expect(getPersona(ANGINA, "P-downplayer" as PersonaId).ice.some((i) => i.type === "concern" && rapportGateOfIce(i) !== undefined)).toBe(true);
@@ -1186,5 +1186,77 @@ describe("#91 R2: gated topics come from the shared helper (no behaviour change)
         }
       }
     }
+  });
+});
+
+/**
+ * #116 (T-CM50): "Any fever or cough?" maps to associated_symptoms; the rule floor must not release F-breath for
+ * pertinent negatives only. #115 (T-CM49): the floor also releases open_question / specific_question ICE.
+ */
+describe("rule floor: pertinent negatives (#116) and ICE (#115)", () => {
+  const frank = (utterance: string, d: BrainDecision, turn = 13) =>
+    guardFor(ANGINA, "P-downplayer").guard({
+      flags: [],
+      state: st(ANGINA, "P-downplayer", turn),
+      decision: d,
+      ruleAnalysis: a(),
+      utterance,
+      rapport: 0.58,
+    });
+
+  it("#116: 'Any fever or cough?' releases no F-breath (evidence names only pertinent negatives)", () => {
+    const r = frank("Any fever or cough lately?", dec({ analysis: brainAnalysis([["associated_symptoms", "fever or cough"]], ["closed_question"]) }));
+    expect(ids(r.releases)).not.toContain("F-breath");
+    expect(r.events.filter((e) => e.startsWith("rule_floor:"))).toEqual([]);
+  });
+
+  it("#116: asking for breathlessness or other symptoms still releases F-breath via the floor", () => {
+    const direct = frank("Any breathlessness or cough?", dec({ analysis: brainAnalysis([["associated_symptoms", "breathlessness or cough"]], ["closed_question"]) }));
+    expect(ids(direct.releases)).toEqual(["F-breath"]);
+    const generic = frank("Any other symptoms with it?", dec({ analysis: brainAnalysis([["associated_symptoms", "other symptoms"]], ["closed_question"]) }));
+    expect(ids(generic.releases)).toEqual(["F-breath"]);
+  });
+
+  it("#116: a redundant not_in_case deflection is logged as deflection_redundant, a real invalid one stays dropped", () => {
+    const r = frank(
+      "Any fever or cough lately?",
+      dec({
+        analysis: brainAnalysis([["associated_symptoms", "fever or cough"]], ["closed_question"]),
+        deflections: [
+          { topic: "fever", reason: "not_in_case" },
+          { topic: "bogus" as QuestionTopic, reason: "not_in_case" },
+          { topic: "associated_symptoms", reason: "rapport_too_low" },
+        ],
+      }),
+    );
+    expect(r.events).toContain("deflection_redundant:fever:not_in_case");
+    expect(r.events).toContain("deflection_dropped:bogus:not_in_case");
+    expect(r.events).toContain("deflection_dropped:associated_symptoms:rapport_too_low");
+    expect(r.events).not.toContain("deflection_dropped:fever:not_in_case");
+  });
+
+  it("#115: the floor releases Frank's open_question I-idea when the brain omits it on an open question", () => {
+    const r = guardFor(ANGINA, "P-downplayer").guard({
+      flags: [],
+      state: st(ANGINA, "P-downplayer", 3),
+      decision: dec({ analysis: brainAnalysis([], ["open_question"]) }),
+      ruleAnalysis: a(),
+      utterance: "What do you make of it yourself?",
+      rapport: 0.4,
+    });
+    expect(ids(r.iceReleases)).toEqual(["I-idea"]);
+    expect(r.events).toContain("rule_floor:I-idea");
+  });
+
+  it("#115: the floor releases a specific_question I-expect when expectations are asked", () => {
+    const r = guardFor(ANGINA, "P-downplayer").guard({
+      flags: [],
+      state: st(ANGINA, "P-downplayer", 5, {}, { "I-idea": { released: true, spokenAtTurn: 2 } }),
+      decision: dec({ analysis: brainAnalysis([["expectations", "hoping for"]], ["closed_question"]) }),
+      ruleAnalysis: a(),
+      utterance: "What are you hoping for today?",
+      rapport: 0.4,
+    });
+    expect(ids(r.iceReleases)).toEqual(["I-expect"]);
   });
 });

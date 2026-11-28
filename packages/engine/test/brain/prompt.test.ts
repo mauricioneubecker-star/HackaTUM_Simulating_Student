@@ -168,7 +168,7 @@ describe("buildBrainMessages: stable prefix", () => {
   });
 
   it(`stays within ${BRAIN_PREFIX_MAX_CHARS} characters for every case and persona`, () => {
-    expect(BRAIN_PREFIX_MAX_CHARS).toBe(10_700);
+    expect(BRAIN_PREFIX_MAX_CHARS).toBe(11_000);
     for (const c of CASES) {
       for (const p of c.personas) expect(prefixOf(c, p.id).length).toBeLessThanOrEqual(BRAIN_PREFIX_MAX_CHARS);
     }
@@ -488,8 +488,19 @@ describe("buildBrainMessages: tail", () => {
     state.gateRapport = 0.7;
     expect(disclosureLines(input)[2]).toContain("F-alcohol corrected: rapport 0.70 >= 0.7, open; I-concern: rapport 0.70 >= 0.6, open");
     state.ice["I-concern"] = { released: true, spokenAtTurn: 3 };
+    state.ice["I-expect"] = { released: true, spokenAtTurn: 3 };
     state.facts["F-alcohol"] = { stage: "corrected", addressedTurns: [3], spokenAtTurn: 3 };
-    expect(disclosureLines(input)).toHaveLength(2); // nothing pending: no gates line
+    expect(disclosureLines(input)).toHaveLength(2); // nothing pending: no gates line, no ICE line
+  });
+
+  it("#115: lists the not yet voiced ICE items with type, reveal mode and gate; released ones drop out", () => {
+    const input = downplayerTurn4();
+    const ice = disclosureLines(input).find((l) => l.startsWith("Not yet voiced ICE"))!;
+    expect(ice).toContain("I-concern concern (reveal rapport, gate rapport>=0.6)");
+    expect(ice).toContain("I-expect expectation (reveal specific_question)");
+    expect(ice).not.toContain("I-idea"); // already voiced in this fixture
+    expect(split(buildBrainMessages(input)).tail).toContain(ice);
+    expect(split(buildBrainMessages(input)).prefix).toContain("Not yet voiced ICE line");
   });
 
   it("#91 R3: a gated hidden fact shows its own gate; a malformed one shows closed", () => {

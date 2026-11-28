@@ -45,9 +45,9 @@ import {
 /**
  * Upper bound for the system prefix of any shipped case (tested); keeps the per-turn input small. 10 000 until #91,
  * whose closed-world / gate index and rules took the largest prefix (angina worrier) to ~10 100 characters (~2.5k
- * tokens; the prefix is byte-stable, so the provider caches it). 10 700 since the demographics line and bias rules (#101).
+ * tokens; the prefix is byte-stable, so the provider caches it). 10 700 since the demographics line and bias rules (#101); 11 000 since the ICE rule line (#115).
  */
-export const BRAIN_PREFIX_MAX_CHARS = 10_700;
+export const BRAIN_PREFIX_MAX_CHARS = 11_000;
 
 /**
  * Keys of a BrainDecision in the order the model writes them (matches BrainDecisionSchema). `appraisal` and `reason`
@@ -152,6 +152,7 @@ const RULE_LINES = [
   "- Evidence: a contiguous run of the student's words, copied exactly; it never contains \u2039 or \u203a (quote the words before or after them).",
   "- Any fact or ICE item with a printed gate needs rapport at or above it.",
   "- A [TP] release needs one of its topics in your analysis.topics this turn (or one of its also-acts in analysis.acts); open questions release only [TP]s with reveal open_question and no gate or untruth; reveal spontaneous [TP]s also on turn 1. Never volunteered.",
+  "- ICE: propose an iceReleases id from the Not yet voiced ICE line when its reveal fits: open_question on an open question, specific_question when the student asks that topic, rapport when its gate is open and the student is warm; at most one per turn.",
   "- Legal stage steps: hidden -> vague -> full; hidden -> untruth -> corrected. Propose exactly the stage the Next stage if asked line gives.",
   "- When every fact of the asked topic is already told, propose no release and no deflection; direction intent neutral (irritated after many repeats).",
   "- Lies: a stage change needs a release (toStage untruth or corrected); lie.action only labels it. The default is maintain: keep the stated version. Use correct (toStage corrected) only when this utterance meets the fact's caught-when, clarified-when or resolved-when condition.",
@@ -346,7 +347,7 @@ function historyLines(history: readonly DialogueTurn[], turn: number): string[] 
  *    before this turn; left out when nothing is pending.
  * The word for a finished fact is never printed: the brain copied it into `toStage` (#91).
  * @param input Brain input; reads caseFile, personaId and state.{facts, ice, rapport, gateRapport}.
- * @returns Two or three lines.
+ * @returns Three or four lines (the last, `Not yet voiced ICE`, lists the unreleased ICE items, #115; left out when none).
  */
 export function disclosureLines(input: Pick<BrainInput, "caseFile" | "personaId" | "state">): string[] {
   const { state } = input;
@@ -355,6 +356,7 @@ export function disclosureLines(input: Pick<BrainInput, "caseFile" | "personaId"
   const releasable: string[] = [];
   const told: string[] = [];
   const gates: string[] = [];
+  const unvoiced: string[] = [];
   const gateItem = (label: string, gate: number): void => {
     if (!Number.isFinite(gate)) gates.push(`${label}: gate closed`);
     else gates.push(`${label}: rapport ${gateNow.toFixed(2)} ${gateNow >= gate ? `>= ${gate}, open` : `< ${gate}, not yet`}`);
@@ -377,6 +379,7 @@ export function disclosureLines(input: Pick<BrainInput, "caseFile" | "personaId"
     else {
       const gate = rapportGateOfIce(item);
       if (gate !== undefined) gateItem(item.id, gate);
+      unvoiced.push(`${item.id} ${item.type} (reveal ${item.reveal}${gate === undefined ? "" : `, gate rapport>=${thresholdText(gate)}`})`);
     }
   }
   return [
@@ -385,6 +388,7 @@ export function disclosureLines(input: Pick<BrainInput, "caseFile" | "personaId"
       ? `Already told: ${told.join(", ")} (repeat question: propose no release and no deflection).`
       : "Already told: none.",
     ...(gates.length ? [`Gates (gate rapport before this turn): ${gates.join("; ")}.`] : []),
+    ...(unvoiced.length ? [`Not yet voiced ICE (propose in iceReleases when its reveal fits this utterance): ${unvoiced.join("; ")}.`] : []),
   ];
 }
 

@@ -539,11 +539,11 @@ describe("the structural guard blocks what it checks, with its own event (f)", (
     expect(reply.plan.end?.exitLine).toBe(CASE.personas.find((p) => p.id === PERSONA)!.endTriggers[0]!.exitLine);
   });
 
-  it("a deflection the guard cannot verify is dropped (deflection_dropped:<topic>:<reason>)", async () => {
+  it("a deflection the guard cannot verify is dropped (deflection_redundant / deflection_dropped:<topic>:<reason>)", async () => {
     const { reply, result } = await once(
       decision({ ...SCRIPT["do you smoke"], deflections: [{ topic: "smoking", reason: "not_in_case" }] }),
     );
-    expect(result.events).toContain("deflection_dropped:smoking:not_in_case");
+    expect(result.events).toContain("deflection_redundant:smoking:not_in_case");
     expect(reply.plan.deflections).toEqual([]);
   });
 

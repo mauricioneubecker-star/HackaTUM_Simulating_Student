@@ -41,6 +41,7 @@ import type {
   IceId,
   IceRelease,
   MvpCaseFile,
+  MvpFact,
   PersonaId,
   PersonaProfile,
   QuestionTopic,
@@ -99,6 +100,8 @@ export const GUARD_EVENT = {
   /** `stage_coerced:<id>:<proposed>><next>` (#71): a valid but out-of-order stage replaced by the one legal next stage. */
   STAGE_COERCED: "stage_coerced:",
   DEFLECTION_DROPPED: "deflection_dropped:",
+  /** `deflection_redundant:<topic>:not_in_case` (#116): a `not_in_case` for a real topic the engine already covers (facts, pertinent negatives), not a real miss. */
+  DEFLECTION_REDUNDANT: "deflection_redundant:",
   DIRECTION_LEAK: "direction_dropped_leak",
   DIRECTION_REF_DROPPED: "direction_ref_dropped:",
   END_IGNORED: "end_ignored_no_trigger",
@@ -354,6 +357,8 @@ export class BrainGuard {
   private readonly factKeywords: ReadonlyMap<FactId, readonly string[]>;
   private readonly gatedTopics: ReadonlyMap<QuestionTopic, number>;
   private readonly ruleFloor: boolean;
+  /** Normalised symptom terms of the case's pertinent negatives ("no fever" -> "fever"), #116. */
+  private readonly negativeTerms: readonly string[];
 
   /**
    * Build the guard.
@@ -383,6 +388,9 @@ export class BrainGuard {
           .filter((k) => k.length >= 3 && !NON_DISCRIMINATING_KEYWORDS.has(k) && !NOTE_GENERIC_KEYWORDS.has(k)),
       ]),
     );
+    this.negativeTerms = caseFile.medical.pertinentNegatives
+      .map((n) => normaliseText(n).replace(/^(no|not|without|denies)\s+/u, ""))
+      .filter((t) => t.length >= 3);
     this.gatedTopics = this.policy.rules.gatedTopics; // shared with the brain prompt's index (#91 R2)
   }
 
@@ -553,7 +561,10 @@ export class BrainGuard {
           ? this.gatedTopics.has(topic)
           : d.reason === "not_in_case" && rules.unknownTopics([topic]).length === 1);
       if (!valid) {
-        events.push(`${GUARD_EVENT.DEFLECTION_DROPPED}${safeToken(topic)}:${safeToken(d?.reason)}`);
+        // #116: a `not_in_case` for a real topic is redundant, not a miss: the engine answers it from the case
+        // (facts of a covered topic, the pertinent negatives for symptoms the case lacks).
+        const redundant = !metaProbe && d?.reason === "not_in_case" && typeof topic === "string" && isQuestionTopic(topic);
+        events.push(`${redundant ? GUARD_EVENT.DEFLECTION_REDUNDANT : GUARD_EVENT.DEFLECTION_DROPPED}${safeToken(topic)}:${safeToken(d?.reason)}`);
         continue;
       }
       if (!deflections.some((x) => x.topic === topic)) deflections.push({ topic, reason: d.reason });
@@ -610,6 +621,7 @@ export class BrainGuard {
       if (out.releases.length >= this.policy.maxReleases) break;
       const fact = rules.fact(r.id);
       if (!fact || !isTeachingPoint(fact) || proposed.has(r.id) || out.releases.some((x) => x.id === r.id)) continue;
+      if (this.askedOnlyNegatives(fact, r.because, decision)) continue; // #116
       const openPick = analysis.acts.includes("open_question") && !topicsOfFact(fact).some((t) => analysis.topics.includes(t));
       if (openPick && openPicks >= MAX_OPEN_QUESTION_PICKS) continue;
       if (openPick) openPicks += 1;
@@ -619,10 +631,34 @@ export class BrainGuard {
     for (const r of floor.iceReleases) {
       if (out.iceReleases.length >= MAX_BRAIN_ICE_PER_TURN) break;
       const item = rules.iceItem(r.id);
-      if (!item || !isTeachingIce(item) || proposed.has(r.id) || out.iceReleases.some((x) => x.id === r.id)) continue;
+      // #115: also ICE the student can ask for directly (open_question / specific_question), not only gated ones.
+      const floorable = !!item && (isTeachingIce(item) || item.reveal === "open_question" || item.reveal === "specific_question");
+      if (!item || !floorable || proposed.has(r.id) || out.iceReleases.some((x) => x.id === r.id)) continue;
       out.iceReleases.push({ ...r, because: `rule_floor|${r.because}` });
       events.push(`${RULE_FLOOR_EVENT}${r.id}`);
     }
+  }
+
+  /**
+   * #116: did the student, for a topic-addressed rule-floor release, only name symptoms from the case's pertinent
+   * negatives ("Any fever or cough?")? Then the topic match (`associated_symptoms`) is no evidence that the fact was
+   * asked for: the topic evidence spans name a pertinent negative and none of the fact's keywords. Act-routed and
+   * open-question releases, and facts without a topic evidence span, are never blocked here.
+   * @param fact The fact the floor would release.
+   * @param because The rule policy's reason (`addressed:<topic>` for a topic match).
+   * @param decision Brain decision (its topic evidence spans).
+   * @returns True when the floor must not release the fact.
+   */
+  private askedOnlyNegatives(fact: MvpFact, because: string, decision: BrainDecision): boolean {
+    if (!because.startsWith("addressed:")) return false;
+    const topics: readonly string[] = topicsOfFact(fact);
+    const spans = decision.analysis.topics
+      .filter((t) => typeof t?.topic === "string" && topics.includes(t.topic) && typeof t.evidence === "string")
+      .map((t) => ` ${normaliseText(t.evidence)} `);
+    if (spans.length === 0) return false;
+    const keywords = (fact.keywords ?? []).map((k) => normaliseText(k)).filter((k) => k.length >= 3);
+    if (spans.some((sp) => keywords.some((k) => sp.includes(` ${k}`)))) return false;
+    return spans.some((sp) => this.negativeTerms.some((t) => sp.includes(` ${t}`)));
   }
 
   /**
