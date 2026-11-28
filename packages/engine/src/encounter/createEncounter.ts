@@ -4,7 +4,7 @@
  *
  * Owns: VipStateEvent construction (incl. the student-safe `patient_body`, ./bodyPoints.ts), the debug-gating /
  * leak rule, per-turn latency assembly (S1.0b, ./latency.ts), TurnLogLine writing (./buildTurnLogLine.ts) and the
- * pending-commit rule; since §5 0.1.30 also diagnostic orders (`order()`, OD-10 #77: lookup, `diagnostic_result`,
+ * pending-commit rule; since §5 0.1.31 also diagnostic orders (`order()`, OD-10 #77: lookup, `diagnostic_result`,
  * OrderLogLine; never touches the engine). Agent, server and CLI only adapt it.
  *
  * Edge cases (cold review 2026-11-28):

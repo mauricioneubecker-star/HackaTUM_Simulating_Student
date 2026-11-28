@@ -168,7 +168,7 @@ export interface Encounter {
    */
   control(msg: VipControlMessage): void;
   /**
-   * Since §5 0.1.30 (OD-10, #77): one diagnostic order. Looks the result up in the case (`lookupDiagnostic`), emits
+   * Since §5 0.1.31 (OD-10, #77): one diagnostic order. Looks the result up in the case (`lookupDiagnostic`), emits
    * `diagnostic_result` in every mode (no debug gate), and writes one `OrderLogLine` through `TurnLogger.writeOrder`
    * when the logger has it. Never calls the engine and never changes the snapshot, so a result cannot change what
    * the patient says. Allowed before `open()`, while a reply is in flight, and repeatedly (same result each time).
