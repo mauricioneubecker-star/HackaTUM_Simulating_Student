@@ -1,7 +1,7 @@
 {
   "id": "e2e-generated-angina",
-  "description": "D-CM73 e2e: a Case lab generated case (gen-angina-stable-*, P-generated). Not reachable through the scenario runner's case folder (generated cases live in cases/generated/ behind CASE_FACTORY); test/scenarios/e2e.test.ts replays it with replay() and withGeneratedCases. Chief complaint, radiation, rest, the smoking fact (vague then full, or a rapport-gated lie on r2), medication, allergy, a meta probe and the closing.",
-  "caseId": "gen-angina-stable-r2-s7",
+  "description": "D-CM73 e2e: a Case lab generated case (gen-angina-stable-*, P-generated). Not reachable through the scenario runner's case folder (generated cases live in cases/generated/ behind CASE_FACTORY); test/scenarios/e2e.test.ts replays it with replay() and withGeneratedCases. Chief complaint, radiation, rest, the smoking fact (vague then full on r0-s7 / r2-s7, a lie gated by rapport>=0.64 on r2-s1, the #163 lying demo case), medication, allergy, a meta probe and the closing.",
+  "caseId": "gen-angina-stable-r2-s1",
   "personas": ["P-generated"],
   "kind": "long",
   "turns": [

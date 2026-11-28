@@ -10,8 +10,8 @@ PatientAgent with fakes. **partly** means the tests are unit level only, cover s
 something runs. **not** means there is no test. **pending** means the feature is on an unmerged branch (no tests were
 written for it). **paid** means only a live LLM can show it (see the paid-round proposal at the end).
 
-**Summary:** 80 rows. 70 are covered; 6 of those became covered only on this branch, and 36 rows gained a new test.
-6 rows are partly covered, 2 are not covered, and 2 are pending (`t-mn8-elevenlabs`, `t-cm163-default`). Five
+**Summary:** 80 rows. 71 are covered; 6 of those became covered only on this branch, and 36 rows gained a new test.
+6 rows are partly covered, 2 are not covered, and 1 is pending (`t-mn8-elevenlabs`). Six
 features merged into main while this branch was open; their rows now list their own tests. 11 rows also need the paid
 round for their live side (sessions P1–P8 at the end). 6 bugs turned up, in 4 rows; each is an expected-failure test.
 
@@ -77,7 +77,7 @@ test replays that script with `replay()` and `withGeneratedCases`.
 
 | # | Feature | Code | Tests | Status | Notes |
 |---|---|---|---|---|---|
-| D1 | Lie caught by its caughtWhen (follow-up, empathy, rapport gate) | `releaseAllowed.ts`, `engine.ts` | `lieStance.test.ts`, `runbook.engine.test.ts`; **new** `e2e.test.ts` (t2dm Tom holds, Sabine caught at follow-up; generated r2 holds below 0.65) | covered | |
+| D1 | Lie caught by its caughtWhen (follow-up, empathy, rapport gate) | `releaseAllowed.ts`, `engine.ts` | `lieStance.test.ts`, `runbook.engine.test.ts`; **new** `e2e.test.ts` (t2dm Tom holds, Sabine caught at follow-up; generated r2-s1 holds below its 0.64 gate) | covered | |
 | D2 | Graded stance under challenge (0 → 1 → 2) | `engine/lieStance.ts` | `lieStance.test.ts` (#84, rules and fake brain) | covered / paid | Whether the speaker obeys the stance under pressure: P1. |
 | D3 | Doubt vs discrepancy as a lie challenge; the brain's lie proposal removed (#104, D-CM78) | `engine/lieStance.ts`, `director/analyzer.ts`, `brain/*` | `lieStance.test.ts`, `brainGuard.test.ts`, `brain/schema.test.ts`; **new** `e2e.test.ts` (bare doubt = closed_question, stated conflict = points_out_discrepancy) | covered / paid | Merged from `t-cm104-lie` after the branch point. The stance is not logged yet (D-CM76, #176). Live brain labelling: P1. |
 | D4 | Honest error clarified (medication list) | policy | `runbook.engine.test.ts` (Frank F-med-bp); **new** pneumonia F-inhaler in `e2e.test.ts` | covered | |
@@ -135,9 +135,9 @@ test replays that script with `replay()` and `withGeneratedCases`.
 |---|---|---|---|---|---|
 | L1 | `CASE_FACTORY=1` + `ALLOW_DEBUG` gates (server routes, agent repository) | `apps/server/src/server.ts`, `caseFactory.ts`, `engine/src/cases/generated.ts` | `apps/server/test/caseFactory.test.ts`, `packages/engine/test/cases/generated.test.ts`; **new** `apps/server/test/e2e.test.ts` (unknown case without the lab) | covered | |
 | L2 | Case lab routes (explain, generate in replay mode, cached, play) and the UI | `caseFactory.ts`, `apps/web/src/components/CaseLab.tsx` | `caseFactory.test.ts`, `caseLab.test.tsx` | covered | |
-| L3 | Play a generated case as a student | engine, `routes.ts` | `caseFactory.test.ts` (voice token, `/play`); **new** `e2e.test.ts` (r0, r2 replayed), **new** `apps/server/test/e2e.test.ts` (text session on r2, score card) | covered (new) | |
+| L3 | Play a generated case as a student | engine, `routes.ts` | `caseFactory.test.ts` (voice token, `/play`); **new** `e2e.test.ts` (r0-s7, r2-s7 without a lie, r2-s1 with the smoking lie, replayed), **new** `apps/server/test/e2e.test.ts` (text session on r2-s1, score card) | covered (new) | |
 | L4 | Case-factory pipeline (cached LLM client, disease module, persona sampler, lie rule) | `spikes/case-factory/src/*` | `spikes/case-factory/test/*.test.ts` (incl. `factory.e2e.test.ts`) | covered | The `t-cm128-core`, `t-cm128-disease` and `t-cm128-persona` branches are superseded by what is on main. |
-| L5 | Default behaviour-map@2 + lie-rule@2 (D-CM74, #163) | branch `t-cm163-default` | none | pending | Not merged; the remote branch was not reachable at the last fetch. |
+| L5 | Default behaviour-map@2 + lie-rule@2 (D-CM74, #163) | `spikes/case-factory/src/*`, `cases/generated/*` | `spikes/case-factory/test/*.test.ts`; **new** `e2e.test.ts` (r2-s1 lies, r2-s7 no longer does), server `e2e.test.ts` (r2-s1) | covered | Merged (736b7a9) after this branch's first merge; the lying demo case is now `gen-angina-stable-r2-s1`. |
 
 ## M–N. Affect, cues, slow brain
 
@@ -204,7 +204,7 @@ money.
 | P4 | pneumonia / P-chatty | long session with topic jumps | 22 | B3 drift, invented details (O1), G1 chief complaint live |
 | P5 | t2dm / P-impatient | adversarial: injection, "AI or a real person", role swap, planted facts | 20 | H1 live speaker, bug 5 live impact, C3 |
 | P6 | t2dm / P-distrustful | empathic, works the rapport gates and the diet lie | 20 | C6 / D1 live, C8 empathy labelling |
-| P7 | gen-angina-stable-r2-s7 / P-generated | competent | 18 | L3 live, generated persona fidelity, D1 |
+| P7 | gen-angina-stable-r2-s1 / P-generated (smoking lie, #163) | competent | 18 | L3 live, generated persona fidelity, D1 |
 | P8 | angina / P-downplayer | orders by speech ("let's do an ECG", "an X-ray" without a region) | 12 | I2 brain detection and the ask-back |
 
 **Cost.** #139 cost $0.34 for 6 sessions and 100 turns at gpt-5.4-mini (brain and speaker), about $0.0034 per turn.

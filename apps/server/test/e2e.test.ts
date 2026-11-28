@@ -174,11 +174,11 @@ describe("text sessions end to end on the real engine", () => {
 describe("play a Case lab generated case as a student (CASE_FACTORY=1 + ALLOW_DEBUG)", () => {
   const LINES = ["Hello, I'm Alex, a medical student. What brings you in today?", "Do you smoke?", "So how much do you smoke, honestly?", "Thank you, that's all for now."];
 
-  it("a text session on gen-angina-stable-r2-s7: the smoking lie is told, no debug on the wire, the card scores it", async () => {
+  it("a text session on gen-angina-stable-r2-s1: the smoking lie is told, no debug on the wire, the card scores it", async () => {
     const a = await start({ ALLOW_DEBUG: "true" }, true);
-    const p = await play(a, "gen-angina-stable-r2-s7", "P-generated", LINES);
+    const p = await play(a, "gen-angina-stable-r2-s1", "P-generated", LINES);
     expect(said(p.turns[1]!)).toMatch(/tight band/);
-    expect(said(p.turns[2]!)).toBe("I hardly smoke at all now, just the odd one here and there.");
+    expect(said(p.turns[2]!)).toBe("Not really. I used to smoke a bit, but not for long.");
     expect(p.turns.at(-1)!.some((e) => e.type === "state" && e.event.type === "session_ended")).toBe(true);
     const wire = p.wire.join("\n");
     expect(wire.match(ID_PATTERN)?.[0]).toBeUndefined();
@@ -187,13 +187,13 @@ describe("play a Case lab generated case as a student (CASE_FACTORY=1 + ALLOW_DE
     await a.inject({ method: "POST", url: `/api/sessions/${p.sessionId}/end` });
     const body = (await a.inject({ method: "GET", url: `/api/sessions/${p.sessionId}/score` })).json<ScoreCardResponse>();
     if (!("card" in body)) throw new Error("expected a card");
-    expect(body.card.caseId).toBe("gen-angina-stable-r2-s7");
+    expect(body.card.caseId).toBe("gen-angina-stable-r2-s1");
     expect(body.card.medical!.missed.find((i) => i.factId === "F-smoking")?.note).toMatch(/untruth held/);
   });
 
   it("without the Case lab the generated case is unknown (400 unknown_case)", async () => {
     const a = await start({ ALLOW_DEBUG: "true" }, false);
-    const res = await a.inject({ method: "POST", url: "/api/sessions", payload: { caseId: "gen-angina-stable-r2-s7", personaId: "P-generated", mode: "text" } });
+    const res = await a.inject({ method: "POST", url: "/api/sessions", payload: { caseId: "gen-angina-stable-r2-s1", personaId: "P-generated", mode: "text" } });
     expect(res.statusCode).toBe(400);
     expect(res.json()).toMatchObject({ error: "unknown_case" });
   });

@@ -489,13 +489,22 @@ describe("Case lab generated cases (gen-angina-stable-*), played as a student", 
     expect(inventedDetails(lines, caseFile)).toEqual([]);
   });
 
-  it("r2 (smoking lie, caughtWhen gated by rapport>=0.65): the lie is told and holds below the gate", async () => {
-    const { lines, caseFile } = await play("gen-angina-stable-r2-s7");
+  it("r2-s1 (smoking lie, caughtWhen gated by rapport>=0.64, #163 default): the lie is told and holds below the gate", async () => {
+    const { lines, caseFile } = await play("gen-angina-stable-r2-s1");
+    const gate = caseFile.personas[0]!.factOverrides?.["F-smoking"]?.untruth as { caughtWhen?: string[] } | undefined;
+    expect(gate?.caughtWhen).toContain("rapport>=0.64");
     expect(rel(lines.find((l) => l.turn === 4)!)).toEqual(["F-smoking>untruth"]);
     expect(lines.some((l) => l.released.some((r) => r.id === "F-smoking" && r.toStage === "corrected"))).toBe(false);
-    expect(Math.max(...lines.map((l) => l.rapport))).toBeLessThan(0.65);
+    expect(Math.max(...lines.map((l) => l.rapport))).toBeLessThan(0.64);
     const card = buildScoreCard(lines, caseFile, "P-generated" as PersonaId);
     expect(card.enough).toBe(true);
     expect(card.medical!.missed.find((i) => i.factId === "F-smoking")?.note).toMatch(/untruth held/);
+  });
+
+  it("r2-s7 (no lie since #163's behaviour-map@2): smoking is vague first, full on the follow-up, never an untruth", async () => {
+    const { lines } = await play("gen-angina-stable-r2-s7");
+    expect(rel(lines.find((l) => l.turn === 4)!)).toEqual(["F-smoking>vague"]);
+    expect(rel(lines.find((l) => l.turn === 5)!)).toEqual(["F-smoking>full"]);
+    expect(lines.some((l) => l.released.some((r) => r.toStage === "untruth"))).toBe(false);
   });
 });
