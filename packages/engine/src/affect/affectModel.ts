@@ -2,7 +2,7 @@
  * AffectModel (T-CM3 S1.2, brief §4.2 + S1.4c appraisal). Explicit, deterministic, no LLM, no randomness.
  * All values stay in [0,1].
  */
-import { APPRAISAL_MAX_DELTA } from "@vip/shared";
+import { APPRAISAL_MAX_DELTA, APPRAISAL_RAPPORT_MAX_DELTA } from "@vip/shared";
 import type {
   AffectModel,
   AffectSnapshot,
@@ -114,12 +114,12 @@ export function createAffectModel(profile: PersonaProfile): AffectModel {
         delta.rapport -= 0.04;
       }
       if (acts.has("summary") || acts.has("closing")) delta.anxiety -= 0.05;
-      // 3. appraisal (clamped per dimension), then total per-turn move clamped
+      // 3. appraisal (clamped per dimension; rapport tighter, T-CM22), then total per-turn move clamped
       const deltas = analysis.appraisal?.deltas;
       if (deltas) {
         for (const k of [...DIMS, "rapport"] as Key[]) {
           const v = deltas[k];
-          if (v !== undefined) delta[k] += bound(v, APPRAISAL_MAX_DELTA);
+          if (v !== undefined) delta[k] += bound(v, k === "rapport" ? APPRAISAL_RAPPORT_MAX_DELTA : APPRAISAL_MAX_DELTA);
         }
       }
       for (const k of DIMS) dims[k] += bound(delta[k], APPRAISAL_MAX_DELTA);

@@ -22,6 +22,7 @@ export { createAffectModel, voiceStyler } from "./affect/index.js";
 export { createMarkupParser } from "./speaker/markupParser.js";
 export { createLlmSpeaker } from "./speaker/llmSpeaker.js";
 export { renderSpeakerPrompt } from "./speaker/renderSpeakerPrompt.js";
+export { buildActorMonitorView, checkActorText } from "./speaker/actorMonitor.js";
 export { createOpenAiLlmClient, FakeLlmClient, createReplayLlmClient, createLlmClientFor, modelParams } from "./llm/index.js";
 // ── T-CM11 (#15): createBrain ──
 
