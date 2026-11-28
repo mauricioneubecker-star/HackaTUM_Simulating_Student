@@ -8,6 +8,7 @@ import { Room, RoomEvent, type TextStreamHandler, type TextStreamInfo } from "li
 import { PARTICIPANT_ROLES, TOPICS } from "@vip/shared";
 import type { VipControlMessage } from "@vip/shared";
 import { createWarnOnce, parseStateEvent, type WarnFn } from "../protocol/parse.js";
+import { micCaptureOptions } from "./micCapture.js";
 import type { AgentActivity, TranscriptSegment, VoiceTransport, VoiceTransportEvent } from "./transport.js";
 
 /** The part of a livekit-client Room the transport uses; `dev/fakeRoom.ts` implements it for tests and replay. */
@@ -328,7 +329,8 @@ export function createLiveKitTransport(opts: { createRoom?: () => RoomLike; warn
     async setMicrophone(enabled) {
       const r = connectedRoom();
       try {
-        await r.localParticipant.setMicrophoneEnabled(enabled);
+        // #98: echo cancellation, noise suppression, auto gain (+ voice isolation where supported) on the mic track.
+        await r.localParticipant.setMicrophoneEnabled(enabled, enabled ? micCaptureOptions() : undefined);
         emit({ type: "mic", enabled });
       } catch (err) {
         emit({ type: "mic", enabled: !enabled, error: err instanceof Error ? err.message : String(err) });

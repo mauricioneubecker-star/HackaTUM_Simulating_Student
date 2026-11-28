@@ -66,6 +66,11 @@ at least every ~30 min; answer or act on them.
 **Status file (D-CM37):** update `coordination/status/<name>.md` at every pushed checkpoint and whenever your plan,
 blockers or claimed issues change: "Now working on", "Next steps", "Blockers", "MESSAGES read up to", and
 "Last updated" (from `date`, never estimated). Push it with the checkpoint, so teammates never act on a stale file.
+**Idle (nothing in progress, or waiting on a human / a run):** check the unassigned open issues
+(`gh issue list --search "no:assignee" --state open --json number,title,labels`) and suggest to your human the 2–3
+that are fastest to finish and most useful now: stage label first (`stage-1`, then a human-approved exception), then
+`priority:*`, size and file overlap with work in progress; skip `stage-3`, blocked and human-only ones. Never claim one
+without your human's OK.
 **Before every new planning or implementation run** (new checkpoint, new subagent, new issue): `git pull --rebase`
 (worktree: rebase onto `origin/main`), then `npm ci` if the lockfile changed, so you plan and build on current main.
 

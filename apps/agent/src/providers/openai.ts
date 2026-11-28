@@ -2,6 +2,7 @@ import { tts as lkTts } from "@livekit/agents";
 import * as openai from "@livekit/agents-plugin-openai";
 import type { PatientReply, VoiceProfile } from "@vip/shared";
 import { z } from "zod";
+import { readNumberEnv } from "../vadOptions.js";
 import type { SttFactory, TtsAdapter } from "./types.js";
 
 /**
@@ -77,14 +78,61 @@ export function openaiTts(env: Record<string, string | undefined>, model: string
   };
 }
 
+/** Options of `openai.STT` this agent sets from the environment. */
+type PluginSttOptions = NonNullable<ConstructorParameters<typeof openai.STT>[0]>;
+
+/** Default transcription prompt: the setting and history-taking words (gpt-4o-transcribe takes free text, #98). */
+export const DEFAULT_STT_PROMPT =
+  "A medical student takes a patient's history in a doctor's office: chest pain, cough, fever, breathing, " +
+  "medication, allergies, smoking, alcohol, family history, work, sleep, diet.";
+
+/**
+ * The plugin's own server-VAD settings for non-realtime-only models (`DEFAULT_REALTIME_TURN_DETECTION` in
+ * @livekit/agents-plugin-openai 1.11.0 `dist/stt.js`, not exported). Passing `turnDetection` replaces them whole, so
+ * an override of the threshold keeps the other two.
+ */
+const PLUGIN_SERVER_VAD = { threshold: 0.5, prefix_padding_ms: 600, silence_duration_ms: 350 } as const;
+
+/**
+ * STT options from the environment (#98): language "en", input noise reduction, a short domain prompt and the OpenAI
+ * server-VAD threshold (decides which audio gets transcribed; higher = louder audio needed, helps in noisy rooms).
+ * Invalid values warn and use the default, so a typo never stops a session.
+ * @param env Environment: `STT_NOISE_REDUCTION` = `near_field` (default, headset / close mic) | `far_field` (laptop or
+ *   room mic) | `off`; `STT_PROMPT` = custom text, `off` = none, unset = {@link DEFAULT_STT_PROMPT};
+ *   `STT_VAD_THRESHOLD` = 0.0–1.0 (unset = the plugin's server VAD, threshold 0.5).
+ * @param model STT model name (no prompt for `gpt-realtime-whisper`, which rejects one).
+ * @returns Options to spread into `new openai.STT(...)`.
+ */
+export function openaiSttOptions(
+  env: Record<string, string | undefined>,
+  model = "gpt-4o-transcribe",
+): Pick<PluginSttOptions, "language" | "noiseReductionType" | "prompt" | "turnDetection"> {
+  const opts: Pick<PluginSttOptions, "language" | "noiseReductionType" | "prompt" | "turnDetection"> = { language: "en" };
+  const nr = env.STT_NOISE_REDUCTION?.trim().toLowerCase() || "near_field";
+  if (nr === "near_field" || nr === "far_field") opts.noiseReductionType = nr;
+  else if (nr !== "off") {
+    console.warn("Invalid STT_NOISE_REDUCTION; expected near_field, far_field or off. Using default near_field.");
+    opts.noiseReductionType = "near_field";
+  }
+  const prompt = env.STT_PROMPT?.trim();
+  if (prompt?.toLowerCase() !== "off" && !model.startsWith("gpt-realtime-whisper")) opts.prompt = prompt || DEFAULT_STT_PROMPT;
+  if (env.STT_VAD_THRESHOLD?.trim()) {
+    const threshold = readNumberEnv(env, "STT_VAD_THRESHOLD", { def: PLUGIN_SERVER_VAD.threshold, min: 0, max: 1 });
+    opts.turnDetection = { type: "server_vad", ...PLUGIN_SERVER_VAD, threshold };
+  }
+  return opts;
+}
+
 /**
  * OpenAI STT factory.
- * @param env Environment (`OPENAI_API_KEY`).
+ * @param env Environment (`OPENAI_API_KEY`; `STT_NOISE_REDUCTION`, `STT_PROMPT`, `STT_VAD_THRESHOLD`, see
+ *   {@link openaiSttOptions}).
  * @param model STT model name.
  * @returns A factory creating a new `openai.STT` per call.
  */
 export function openaiStt(env: Record<string, string | undefined>, model: string): SttFactory {
-  return () => new openai.STT({ model, apiKey: env.OPENAI_API_KEY });
+  const opts = openaiSttOptions(env, model);
+  return () => new openai.STT({ model, apiKey: env.OPENAI_API_KEY, ...opts });
 }
 
 /**

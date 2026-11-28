@@ -252,6 +252,11 @@ agent, server and CLI load the env with `dotenv.config({ path: join(findRepoRoot
 | `TTS_PER_SENTENCE` | agent (#75) | `0` (`1` = cascade synthesizes every sentence with its own request and tag-aware instructions from `PatientReply.segments`, prefetched, frames in order, each sentence's first frame carries its text as a LiveKit timed transcript for the web transcript and commit (#92); off until a live listen check confirms it) |
 | `STT_PROVIDER` · `TTS_PROVIDER` | agent (`createVoiceProviders`, §9) | `openai` · `openai` (Stage 2: `elevenlabs`, T-CM9) |
 | `STT_MODEL` · `TTS_MODEL` | agent | `gpt-4o-transcribe` · `gpt-4o-mini-tts` (model of the selected provider) |
+| `STT_JUNK_FILTER` | agent, cascade (#98) | `1` (drop junk final transcripts before the engine: no letters/digits `");`, no Latin letters, code-like, only noise sounds "Uh"/"Phew", subtitle outros "Thanks for watching"; logs `stt_dropped:<reason>` in the agent log and on the next turn log line; typed `lk.chat` never filtered; `0` = off; invalid warns, stays on) |
+| `STT_NOISE_REDUCTION` | agent, OpenAI STT (#98) | `near_field` (OpenAI input noise reduction; headset / close mic) \| `far_field` (laptop or room mic) \| `off`; invalid warns and uses `near_field` |
+| `STT_PROMPT` | agent, OpenAI STT (#98) | unset = short history-taking prompt (`DEFAULT_STT_PROMPT`, `providers/openai.ts`); text = custom prompt; `off` = none (never sent for `gpt-realtime-whisper`) |
+| `STT_VAD_THRESHOLD` | agent, OpenAI STT (#98) | unset (plugin server VAD: threshold 0.5, prefix 600 ms, silence 350 ms); 0.0–1.0 replaces only the threshold; higher = louder speech needed before audio is transcribed; invalid warns, 0.5 |
+| `VAD_ACTIVATION_THRESHOLD` · `VAD_MIN_SPEECH_MS` · `VAD_MIN_SILENCE_MS` | agent, Silero VAD (#98, all pipelines) | `0.5` (0.1–0.95) · `50` (0–1000 ms) · `550` (100–3000 ms): the plugin defaults; barge-in and turn start/end, not what the STT transcribes; invalid warns and uses the default |
 | `ELEVEN_API_KEY` | agent, only with `TTS_PROVIDER=elevenlabs` (Stage 2) | — (name read by the LiveKit plugin) |
 | `CASES_DIR` · `VIP_LOG_DIR` | engine, server, agent | `cases` · `logs` (relative = to the repo root) |
 | `PORT` · `WEB_ORIGIN` | server | `8787` · `http://localhost:5173` |

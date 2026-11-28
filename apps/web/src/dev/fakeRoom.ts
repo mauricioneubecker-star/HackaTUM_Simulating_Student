@@ -6,7 +6,7 @@
  * participants already in the room at connect time appear without a `participantConnected` event,
  * and `disconnect()` during a pending connect rejects that connect.
  */
-import type { TextStreamHandler, TextStreamInfo } from "livekit-client";
+import type { AudioCaptureOptions, TextStreamHandler, TextStreamInfo } from "livekit-client";
 import type { RoomLike } from "../voice/livekitTransport.js";
 
 /** A remote participant as the transport sees it. */
@@ -85,6 +85,8 @@ export interface FakeRoom {
   audioStarts: number;
   /** Last microphone state set successfully. */
   micEnabled: boolean;
+  /** Capture options of the last successful `setMicrophoneEnabled` call (#98). */
+  micOptions?: AudioCaptureOptions | undefined;
   /** When set, `connect` rejects with this error. */
   failConnect?: Error;
   /** When set, `setMicrophoneEnabled` rejects with this error. */
@@ -178,9 +180,10 @@ export function createFakeRoom(localIdentity = "student"): FakeRoom {
         fake.sent.push({ topic: options?.topic ?? "", text });
         return { id: `sent-${fake.sent.length}`, topic: options?.topic ?? "" };
       },
-      async setMicrophoneEnabled(enabled: boolean) {
+      async setMicrophoneEnabled(enabled: boolean, options?: AudioCaptureOptions) {
         if (fake.failMic) throw fake.failMic;
         fake.micEnabled = enabled;
+        fake.micOptions = options;
         return undefined;
       },
     },
