@@ -91,6 +91,7 @@ All installed: `@livekit/agents` 1.11.0 + `@livekit/agents-plugin-openai` 1.11.0
 
 - Switching is per session (`pipeline` in the request/token) or per env (`VOICE_PIPELINE`); B keeps working unchanged.
 - In gated mode the realtime model never receives anything outside `SpeakerContext` (prompt snapshot test, also with `direction` / `memory` set).
+  **D-CM25:** this holds for the instructions only. The student's audio and the model's earlier replies stay in the realtime conversation (accepted, documented risk; the spike measures it).
 - What was heard is committed every turn; the next plan reads it (log).
 - `npm run check` green; default tests make no network calls.
 
