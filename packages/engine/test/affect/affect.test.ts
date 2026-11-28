@@ -196,13 +196,13 @@ describe("voiceStyler", () => {
   const LABELS: EmotionLabel[] = ["calm", "anxious", "irritated", "sad", "in_pain", "embarrassed", "relieved", "guarded"];
   const p = profile("angina-stable-001", "P-worrier");
 
-  it("covers every label x band within 400 chars and is deterministic", () => {
+  it("covers every label x band within MAX_INSTRUCTION_CHARS (900, #75) and is deterministic", () => {
     const seen = new Set<string>();
     for (const label of LABELS) {
       for (const intensity of [0.1, 0.5, 0.9]) {
         const aff = { ...p.baselineAffect, label, intensity, pain: intensity };
         const text = voiceStyler.instructions(p.voice, aff, ["sighs", "voice_shaky"]);
-        expect(text.length).toBeLessThanOrEqual(400);
+        expect(text.length).toBeLessThanOrEqual(900);
         expect(text).toBe(voiceStyler.instructions(p.voice, aff, ["sighs", "voice_shaky"]));
         expect(text).not.toMatch(/origin|accent:/i);
         seen.add(text);
@@ -218,8 +218,32 @@ describe("voiceStyler", () => {
     }
   });
 
-  it("truncates an overlong base line to 400 chars", () => {
+  it("truncates an overlong base line to 900 chars", () => {
     const long = { ...p.voice, baseInstructions: "Speak slowly. ".repeat(100) };
-    expect(voiceStyler.instructions(long, p.baselineAffect).length).toBeLessThanOrEqual(400);
+    expect(voiceStyler.instructions(long, p.baselineAffect).length).toBeLessThanOrEqual(900);
+  });
+
+  it("#75: always asks for natural, non-monotone delivery and adds a strong secondary dimension as undertone", () => {
+    const calm = voiceStyler.instructions(p.voice, { ...p.baselineAffect, label: "calm", intensity: 0.5, anxiety: 0.1, pain: 0 });
+    expect(calm).toContain("Never monotone");
+    expect(calm).not.toContain("Underneath");
+    const worriedInPain = voiceStyler.instructions(p.voice, { ...p.baselineAffect, label: "anxious", intensity: 0.5, anxiety: 0.8, pain: 0.6, sadness: 0.5 });
+    expect(worriedInPain).toContain("Underneath, a hint of physical discomfort and sadness.");
+    expect(worriedInPain).not.toMatch(/hint of worry/);
+  });
+
+  it("#75: speed follows the affect within 0.85-1.2 and stays at the base speed when calm", () => {
+    const at = (label: EmotionLabel, intensity: number, speed = 1.0) =>
+      voiceStyler.speed!({ ...p.voice, speed }, { ...p.baselineAffect, label, intensity, pain: 0.5 });
+    expect(at("calm", 0.9)).toBe(1);
+    expect(at("anxious", 0.9)).toBeGreaterThan(1);
+    expect(at("irritated", 0.5)).toBeGreaterThan(1);
+    expect(at("sad", 0.9)).toBeLessThan(1);
+    expect(at("in_pain", 0.9)).toBeLessThan(1);
+    expect(at("anxious", 1, 1.18)).toBe(1.2);
+    expect(at("sad", 1, 0.86)).toBe(0.85);
+    expect(voiceStyler.speed!(p.voice, { ...p.baselineAffect, label: "in_pain", intensity: 1, pain: 0 })).toBe(
+      Math.round(Math.min(1.2, Math.max(0.85, p.voice.speed)) * 100) / 100,
+    );
   });
 });

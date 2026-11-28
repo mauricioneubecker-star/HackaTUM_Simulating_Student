@@ -1,11 +1,20 @@
 /**
- * VoiceStyler (T-CM3 S1.2): affect to OpenAI TTS `instructions`. Deterministic, at most 400 characters,
- * no origin, no accent beyond the persona's "no accent" base line.
+ * VoiceStyler (T-CM3 S1.2; expressive delivery #75): affect to OpenAI TTS `instructions` and an affect-driven
+ * `speed`. Deterministic, at most MAX_INSTRUCTION_CHARS, no origin, no accent beyond the persona's "no accent" line.
+ *
+ * #75: the voice sounded robotic (one short tone + pace line per reply, constant speed). The instructions now carry a
+ * fixed "talk like a real person" line (pitch and rhythm variation, natural pauses, breath), richer tone / pace lines
+ * per label × band, an undertone from strong secondary affect dimensions, and tag hints; `speed()` shifts the
+ * persona's base speed with the emotion (anxious / irritated faster, sad / in pain slower).
  */
 import type { AffectState, EmotionLabel, EmotionTag, VoiceProfile, VoiceStyler } from "@vip/shared";
 
-/** Hard length cap of the instruction text. */
-export const MAX_INSTRUCTION_CHARS = 400;
+/** Hard length cap of the instruction text (#75: was 400; the API allows 4096). */
+export const MAX_INSTRUCTION_CHARS = 900;
+
+/** Speed range the styler may choose (OpenAI TTS accepts 0.25–4.0; outside this range speech sounds unnatural). */
+export const MIN_SPEED = 0.85;
+export const MAX_SPEED = 1.2;
 
 /** Intensity band. */
 export type Band = "low" | "mid" | "high";
@@ -19,65 +28,94 @@ export function bandOf(intensity: number): Band {
   return intensity < 0.34 ? "low" : intensity < 0.67 ? "mid" : "high";
 }
 
+/** Always-on delivery line (#75): a person talking, not a narrator reading. */
+export const NATURAL_DELIVERY =
+  "Talk like a real person in a doctor's office, not like a narrator reading aloud: let pitch and rhythm vary " +
+  "between phrases, take small natural pauses at commas and dashes, and a light breath before a longer answer. " +
+  "Never monotone.";
+
 /** Tone line per label and band. */
 export const TONE: Readonly<Record<EmotionLabel, Record<Band, string>>> = {
   calm: {
-    low: "Sound relaxed and even.",
-    mid: "Sound calm and steady.",
-    high: "Sound very calm, almost flat.",
+    low: "Sound relaxed and even, with a friendly, easy warmth.",
+    mid: "Sound calm and steady, unhurried, matter-of-fact.",
+    high: "Sound very calm and composed, low and even.",
   },
   anxious: {
-    low: "Sound slightly worried.",
-    mid: "Sound clearly worried, a little tense.",
-    high: "Sound very anxious, breathy and unsteady.",
+    low: "Sound slightly worried; a little tension creeps into the voice now and then.",
+    mid: "Sound clearly worried: a tense, slightly higher voice that rises at the end of phrases.",
+    high: "Sound very anxious: breathy, unsteady, the voice catching and rising, close to pleading.",
   },
   irritated: {
-    low: "Sound a little annoyed.",
-    mid: "Sound visibly irritated, clipped.",
-    high: "Sound openly angry and curt.",
+    low: "Sound a little annoyed, with a dry edge.",
+    mid: "Sound visibly irritated: clipped words, a flat, hard tone, stressing single words.",
+    high: "Sound openly angry and curt: sharp, louder, biting off the ends of words.",
   },
   sad: {
-    low: "Sound a bit low.",
-    mid: "Sound sad and subdued.",
-    high: "Sound heavy-hearted, close to tears.",
+    low: "Sound a bit low, the energy slightly down.",
+    mid: "Sound sad and subdued: softer, lower pitch, falling at the end of phrases.",
+    high: "Sound heavy-hearted, close to tears: a thin, wavering voice that almost breaks.",
   },
   in_pain: {
-    low: "Sound slightly uncomfortable.",
-    mid: "Sound pained, with short strained breaths.",
-    high: "Sound in considerable pain, strained and halting.",
+    low: "Sound slightly uncomfortable, a small strain under the words.",
+    mid: "Sound pained: strained voice, a short sharp breath in before speaking.",
+    high: "Sound in considerable pain: tight, strained and halting, wincing between words.",
   },
   embarrassed: {
-    low: "Sound a little sheepish.",
-    mid: "Sound embarrassed, hesitant, quieter.",
-    high: "Sound deeply ashamed, mumbling and halting.",
+    low: "Sound a little sheepish, with a small awkward laugh in the voice.",
+    mid: "Sound embarrassed: quieter, hesitant, looking for words.",
+    high: "Sound deeply ashamed: mumbling, very quiet, words trailing away.",
   },
   relieved: {
-    low: "Sound a touch lighter.",
-    mid: "Sound relieved, easing up.",
-    high: "Sound very relieved, exhaling.",
+    low: "Sound a touch lighter, the tension easing.",
+    mid: "Sound relieved: softer, a warm exhale in the voice.",
+    high: "Sound very relieved: a long exhale, warm and almost laughing.",
   },
   guarded: {
-    low: "Sound a little reserved.",
-    mid: "Sound guarded and wary.",
-    high: "Sound closed off and distrustful.",
+    low: "Sound a little reserved and polite.",
+    mid: "Sound guarded and wary: cool, careful, giving little away.",
+    high: "Sound closed off and distrustful: cold, flat and short.",
   },
 };
 
-/** Pacing line per label and band (short pauses etc.). */
+/** Pacing line per label and band (pauses, tempo changes). */
 const PACE: Readonly<Record<EmotionLabel, Record<Band, string>>> = {
-  calm: { low: "Even pace.", mid: "Even pace.", high: "Slow, even pace." },
-  anxious: { low: "Slightly quick.", mid: "Quick, with small pauses.", high: "Rushed, with shaky pauses." },
-  irritated: { low: "Brisk.", mid: "Brisk, short sentences.", high: "Sharp and fast." },
-  sad: { low: "Slightly slow.", mid: "Slow, soft.", high: "Very slow, soft, long pauses." },
-  in_pain: { low: "Occasional pauses.", mid: "Short pauses to breathe.", high: "Frequent pauses to breathe." },
-  embarrassed: { low: "Small hesitations.", mid: "Hesitant, trailing off.", high: "Halting, trailing off." },
-  relieved: { low: "Natural pace.", mid: "Slightly slower, softer.", high: "Slow, soft, exhaling." },
-  guarded: { low: "Measured.", mid: "Measured, minimal.", high: "Terse, minimal." },
+  calm: { low: "Natural, easy pace.", mid: "Even pace, relaxed pauses.", high: "Slow, even pace." },
+  anxious: {
+    low: "Slightly quicker than normal.",
+    mid: "Quick, words tumbling out, then small pauses to think.",
+    high: "Rushed and uneven: fast bursts, then shaky pauses.",
+  },
+  irritated: { low: "Brisk.", mid: "Brisk, short sentences, no pauses for niceties.", high: "Sharp and fast, cutting sentences short." },
+  sad: { low: "A little slower than normal.", mid: "Slow and soft, pausing before hard words.", high: "Very slow, long pauses, sentences trailing off." },
+  in_pain: { low: "Occasional small pauses.", mid: "Short pauses to breathe through the discomfort.", high: "Frequent pauses to breathe, words pushed out." },
+  embarrassed: { low: "Small hesitations.", mid: "Hesitant, restarting a phrase, trailing off.", high: "Halting, long hesitations, trailing off." },
+  relieved: { low: "Natural pace.", mid: "Slightly slower and softer.", high: "Slow, soft, unhurried." },
+  guarded: { low: "Measured.", mid: "Measured and minimal, a short pause before answering.", high: "Terse, minimal, clipped answers." },
 };
+
+/** Undertone per secondary dimension (#75), used when it is strong but not the label. */
+const UNDERTONE: Readonly<Record<"anxiety" | "irritation" | "sadness" | "pain" | "embarrassment", string>> = {
+  anxiety: "worry",
+  irritation: "impatience",
+  sadness: "sadness",
+  pain: "physical discomfort",
+  embarrassment: "embarrassment",
+};
+/** Label each undertone dimension belongs to (no undertone of the label's own dimension). */
+const DIMENSION_LABEL: Readonly<Record<keyof typeof UNDERTONE, EmotionLabel>> = {
+  anxiety: "anxious",
+  irritation: "irritated",
+  sadness: "sad",
+  pain: "in_pain",
+  embarrassment: "embarrassed",
+};
+/** A secondary dimension at or above this value colours the voice. */
+export const UNDERTONE_MIN = 0.45;
 
 /** Hint per emotion tag. */
 const TAG_HINT: Readonly<Record<EmotionTag, string>> = {
-  sighs: "a sigh",
+  sighs: "an audible sigh",
   hesitates: "a hesitation",
   laughs: "a short laugh",
   laughs_nervously: "a nervous laugh",
@@ -86,7 +124,19 @@ const TAG_HINT: Readonly<Record<EmotionTag, string>> = {
   winces: "a wince of pain",
   breath: "an audible breath",
   voice_shaky: "a shaky voice",
-  pause: "a pause",
+  pause: "a noticeable pause",
+};
+
+/** Speed shift per label at intensity 1 (scaled by intensity; #75). */
+export const SPEED_SHIFT: Readonly<Record<EmotionLabel, number>> = {
+  calm: 0,
+  anxious: 0.1,
+  irritated: 0.1,
+  sad: -0.1,
+  in_pain: -0.08,
+  embarrassed: -0.05,
+  relieved: -0.04,
+  guarded: -0.03,
 };
 
 /**
@@ -102,23 +152,57 @@ function fit(s: string, max: number): string {
   return stop > 0 ? cut.slice(0, stop + 1) : cut.slice(0, cut.lastIndexOf(" ")).trimEnd();
 }
 
-/** Builds TTS instructions from persona voice and current affect. */
+/**
+ * The label actually voiced: never sound pained without any pain (review #2, finding 2).
+ * @param affect Current affect.
+ * @returns Label.
+ */
+function voicedLabel(affect: AffectState): EmotionLabel {
+  return affect.label === "in_pain" && !(affect.pain > 0) ? "calm" : affect.label;
+}
+
+/**
+ * Undertone sentence from strong secondary dimensions, strongest first (at most two).
+ * @param affect Current affect.
+ * @param label Voiced label.
+ * @returns e.g. "Underneath, a hint of worry and physical discomfort." or "".
+ */
+function undertone(affect: AffectState, label: EmotionLabel): string {
+  const dims = (Object.keys(UNDERTONE) as (keyof typeof UNDERTONE)[])
+    .filter((d) => DIMENSION_LABEL[d] !== label && affect[d] >= UNDERTONE_MIN)
+    .sort((a, b) => affect[b] - affect[a] || a.localeCompare(b))
+    .slice(0, 2);
+  return dims.length ? `Underneath, a hint of ${dims.map((d) => UNDERTONE[d]).join(" and ")}.` : "";
+}
+
+/** Builds TTS instructions and speed from persona voice and current affect. */
 export const voiceStyler: VoiceStyler = {
   /**
    * @param voice Persona voice profile.
    * @param affect Current affect.
    * @param tags Optional tags of the current sentence.
-   * @returns At most 400 characters: base line, tone, pacing, optional tag hint.
+   * @returns At most MAX_INSTRUCTION_CHARS: base line, natural delivery, tone, pacing, undertone, tag hint.
    */
   instructions(voice: VoiceProfile, affect: AffectState, tags: EmotionTag[] = []): string {
     const band = bandOf(affect.intensity);
-    // Review #2 (finding 2): never sound pained without any pain.
-    const label: EmotionLabel = affect.label === "in_pain" && !(affect.pain > 0) ? "calm" : affect.label;
-    const parts = [TONE[label][band], PACE[label][band]];
+    const label = voicedLabel(affect);
+    const parts = [NATURAL_DELIVERY, TONE[label][band], PACE[label][band], undertone(affect, label)].filter(Boolean);
     const hints = [...new Set(tags)].map((t) => TAG_HINT[t]).filter(Boolean);
     if (hints.length) parts.push(`Include ${hints.join(" and ")}.`);
     const tail = parts.join(" ");
     const base = fit(voice.baseInstructions.trim(), MAX_INSTRUCTION_CHARS - tail.length - 1);
     return fit(`${base} ${tail}`.trim(), MAX_INSTRUCTION_CHARS);
+  },
+
+  /**
+   * Affect-driven speed (#75): persona base speed shifted by the voiced label × intensity, clamped to
+   * [MIN_SPEED, MAX_SPEED], two decimals (stable cache keys in the TTS adapter).
+   * @param voice Persona voice profile (`speed` = base).
+   * @param affect Current affect.
+   * @returns Speed for this reply.
+   */
+  speed(voice: VoiceProfile, affect: AffectState): number {
+    const shifted = voice.speed + SPEED_SHIFT[voicedLabel(affect)] * affect.intensity;
+    return Math.round(Math.min(MAX_SPEED, Math.max(MIN_SPEED, shifted)) * 100) / 100;
   },
 };

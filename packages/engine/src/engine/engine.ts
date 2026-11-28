@@ -479,7 +479,7 @@ export class RealPatientEngine implements PatientEngine {
     const tts = {
       voice: profile.voice.ttsVoice,
       instructions: deps.voiceStyler.instructions(profile.voice, plan.affect),
-      speed: profile.voice.speed,
+      speed: deps.voiceStyler.speed?.(profile.voice, plan.affect) ?? profile.voice.speed, // #75: speed follows affect
     };
     const speakerPrompt = external ? (deps.renderSpeakerPrompt ?? plainSpeakerPrompt)(ctx) : undefined;
     // Canary cut on the reply stream (D-CM33 b, #49): a sentence holding the marker never reaches the transport.
