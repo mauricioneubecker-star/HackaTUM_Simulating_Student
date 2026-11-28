@@ -4,6 +4,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import {
+  FIXTURE_PATIENT_BODY,
   FIXTURE_TEXT_OPEN_TURN,
   FIXTURE_TEXT_STUDENT_TURN,
   FIXTURE_VOICE_TURN,
@@ -102,14 +103,7 @@ describe("parseStateEvent / toStateEvent", () => {
   });
 
   it("accepts a patient_body event (voice and text) and keeps its points", () => {
-    const event = {
-      type: "patient_body",
-      turn: 2,
-      points: [
-        { region: "chest", felt: ["Like a tight band round my chest", "Only when I'm moving"] },
-        { region: "left_arm", felt: ["Sometimes it goes down into my left arm"] },
-      ],
-    };
+    const event = FIXTURE_PATIENT_BODY;
     expect(parseStateEvent(JSON.stringify(event), vi.fn())).toEqual(event);
     expect(parseTextTurnEvent(JSON.stringify({ type: "state", event }), vi.fn())).toEqual({ type: "state", event });
     expect(toStateEvent({ type: "patient_body", turn: 3, points: [] }, vi.fn())).toEqual({ type: "patient_body", turn: 3, points: [] });

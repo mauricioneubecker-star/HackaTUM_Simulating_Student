@@ -229,6 +229,24 @@ describe("validateCase: body (T-LM1 #47, CONTRACTS §1 0.2.7)", () => {
     expect(errors[0]?.message).toContain("F-weight");
     expect(broken((c) => (fact(c, "F-weight").body = { region: "abdomen", felt: "x".repeat(80) })).ok).toBe(true);
   });
+  it("R9 no persona overrides lay on a fact that has a body (the figure would show wording that persona never said)", () => {
+    const withBody = (c: J): void => {
+      fact(c, "F-weight").body = { region: "abdomen", felt: "I've lost weight" };
+    };
+    const errors = expectRules(
+      broken((c) => {
+        withBody(c);
+        c.personas[1].factOverrides = { ...c.personas[1].factOverrides, "F-weight": { lay: "My trousers are loose." } };
+      }),
+      ["R9"],
+    );
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.path).toBe("personas[1].factOverrides.F-weight.lay");
+    expect(errors[0]?.message).toContain("F-weight");
+    // other override fields on a fact with a body, and a lay override on a fact without one, stay valid
+    expect(broken((c) => { withBody(c); c.personas[1].factOverrides = { ...c.personas[1].factOverrides, "F-weight": { vague: "A bit, maybe." } }; }).ok).toBe(true);
+    expect(broken((c) => (c.personas[1].factOverrides = { ...c.personas[1].factOverrides, "F-weight": { lay: "My trousers are loose." } })).ok).toBe(true);
+  });
 });
 
 describe("validateCase: lint warnings (never fatal)", () => {

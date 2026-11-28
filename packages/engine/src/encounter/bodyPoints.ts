@@ -12,7 +12,8 @@ const SHOWN_STAGES: ReadonlySet<FactStage> = new Set<FactStage>(["full", "correc
  * Build the current body-figure list.
  * @param facts The persona's effective facts in case-file order (only those with `body` matter).
  * @param stages Fact stages after the commit (`SessionSnapshot.facts`).
- * @returns One point per region, regions in the order of their first shown fact, felt texts in case-file order.
+ * @returns One point per region. Regions are ordered by the case-file position of their first shown fact (not by
+ *   the turn in which a fact was shown); felt texts within a region are in case-file order.
  */
 export function buildBodyPoints(facts: readonly MvpFact[], stages: SessionSnapshot["facts"]): BodyPoint[] {
   const points: BodyPoint[] = [];

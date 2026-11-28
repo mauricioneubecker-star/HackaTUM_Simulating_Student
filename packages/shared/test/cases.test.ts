@@ -20,6 +20,19 @@ function load(file: string): MvpCaseFile {
   return JSON.parse(readFileSync(join(CASES_DIR, file), "utf8")) as MvpCaseFile;
 }
 
+/**
+ * Normalise a wording for containment checks: lower case, punctuation removed, runs of whitespace collapsed.
+ * @param text Wording.
+ * @returns The normalised wording.
+ */
+function normaliseWording(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 describe("test cases in cases/", () => {
   it("has at least three cases with two personas each", () => {
     expect(files.length).toBeGreaterThanOrEqual(3);
@@ -120,6 +133,15 @@ describe("test cases in cases/", () => {
           if (!f.body) continue;
           expect(p.factOverrides?.[f.id]?.lay, `${p.id} ${f.id}`).toBeUndefined();
         }
+      }
+    });
+
+    // `felt` says nothing `lay` does not say (§1 0.2.7): compared after lower-casing and dropping punctuation and
+    // extra spaces, so "head's" / "heads" and a dropped comma do not matter.
+    it("body (T-LM1): the normalised felt is contained in the normalised lay of its fact", () => {
+      for (const f of m.facts) {
+        if (!f.body) continue;
+        expect(normaliseWording(f.lay), f.id).toContain(normaliseWording(f.body.felt));
       }
     });
 

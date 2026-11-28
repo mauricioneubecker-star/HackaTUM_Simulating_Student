@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { TextTurnEvent } from "@vip/shared";
 import {
   FIXTURE_CASES,
+  FIXTURE_PATIENT_BODY,
   FIXTURE_TEXT_OPEN_TURN,
   FIXTURE_TEXT_STUDENT_TURN,
   FIXTURE_VOICE_TURN,
@@ -37,5 +38,11 @@ describe("protocol fixtures", () => {
     const json = JSON.stringify(student);
     expect(json).not.toMatch(/"F-|"snapshot"|"turn_debug"/);
     expect(JSON.stringify(FIXTURE_CASES)).not.toMatch(/truth|"facts"|conditions/);
+  });
+
+  it("patient_body sample: one point per region, no ids or stage names", () => {
+    const regions = FIXTURE_PATIENT_BODY.points.map((p) => p.region);
+    expect(new Set(regions).size).toBe(regions.length);
+    expect(JSON.stringify(FIXTURE_PATIENT_BODY)).not.toMatch(/F-|hidden|vague|full|untruth|corrected/);
   });
 });

@@ -2,11 +2,12 @@
  * #33 (T-CM24): voice-path leak test. The real engine (TemplateSpeaker, rule Director, free) runs the RUNBOOK §4
  * script through createEncounter; everything the agent would publish on `vip.state` (forwardStateEvents) is
  * collected. With ALLOW_DEBUG=false — even when the dispatch asks for debug and the browser sends set_debug —
- * only session_started / patient_emotion / session_ended (no snapshot) may go out, with no hidden case data.
+ * only session_started / patient_emotion / patient_body / session_ended (no snapshot) may go out, with no hidden case data;
+ * every patient_body felt text belongs to a fact the patient has said in full (stage full or corrected) at that moment.
  */
 import { describe, expect, it } from "vitest";
 import { createEncounter, createEngineFactory, FileCaseRepository, findRepoRoot } from "@vip/engine";
-import type { EncounterReply, MvpCaseFile, TurnLogger, VipStateEvent } from "@vip/shared";
+import type { EncounterReply, MvpCaseFile, SessionSnapshot, TurnLogger, VipStateEvent } from "@vip/shared";
 import { forwardStateEvents, handleControlText } from "../src/control.js";
 
 const SCRIPT = [
@@ -23,6 +24,8 @@ const SCRIPT = [
 ];
 const NULL_LOGGER: TurnLogger = { write: () => {}, close: async () => {} };
 const ID_PATTERN = /\b[FI]-[a-z][\w-]*/;
+/** Fact stages at which a fact's felt text may appear on the body figure (CONTRACTS §2 patient_body). */
+const SHOWN_STAGES: readonly string[] = ["full", "corrected"];
 
 /**
  * @param reply Reply in flight.
@@ -40,9 +43,16 @@ async function textOf(reply: EncounterReply): Promise<string> {
  * @param personaId Persona.
  * @param allowDebug Agent env ALLOW_DEBUG.
  * @param debug Debug requested by the dispatch metadata.
+ * @param onPublish Called for every published event with the engine's snapshot at that moment.
  * @returns Published vip.state events.
  */
-async function publishFor(caseFile: MvpCaseFile, personaId: `P-${string}`, allowDebug: boolean, debug: boolean): Promise<VipStateEvent[]> {
+async function publishFor(
+  caseFile: MvpCaseFile,
+  personaId: `P-${string}`,
+  allowDebug: boolean,
+  debug: boolean,
+  onPublish?: (e: VipStateEvent, snapshot: SessionSnapshot) => void,
+): Promise<VipStateEvent[]> {
   const engine = createEngineFactory().create({
     caseFile,
     personaId,
@@ -51,7 +61,12 @@ async function publishFor(caseFile: MvpCaseFile, personaId: `P-${string}`, allow
   });
   const encounter = createEncounter({ engine, caseFile, logger: NULL_LOGGER, mode: "voice", debug, allowDebug, models: { speaker: "template" } });
   const published: VipStateEvent[] = [];
-  encounter.on(forwardStateEvents((e) => published.push(structuredClone(e))));
+  encounter.on(
+    forwardStateEvents((e) => {
+      published.push(structuredClone(e));
+      onPublish?.(e, engine.snapshot());
+    }),
+  );
   handleControlText(JSON.stringify({ type: "set_debug", debug: true }), encounter);
   const first = await encounter.open();
   await encounter.commit(first.replyId, { heardText: await textOf(first), interrupted: false });
@@ -68,7 +83,11 @@ describe.each(["P-downplayer", "P-worrier"] as const)("vip.state with ALLOW_DEBU
   it.each([false, true])("debug requested=%s: only student-safe events, no hidden data", async (debug) => {
     const caseFile = await new FileCaseRepository(`${findRepoRoot(import.meta.dirname)}/cases`).get("angina-stable-001");
     if (!caseFile) throw new Error("case missing");
-    const published = await publishFor(caseFile, personaId, false, debug);
+    const bodyChecks: { felt: string; region: string; stages: SessionSnapshot["facts"] }[] = [];
+    const published = await publishFor(caseFile, personaId, false, debug, (e, snapshot) => {
+      if (e.type !== "patient_body") return;
+      for (const p of e.points) for (const felt of p.felt) bodyChecks.push({ felt, region: p.region, stages: snapshot.facts });
+    });
     const types = new Set(published.map((e) => e.type));
     expect([...types].every((t) => ["session_started", "patient_emotion", "patient_body", "session_ended"].includes(t))).toBe(true);
     expect(types.has("patient_emotion")).toBe(true);
@@ -76,6 +95,18 @@ describe.each(["P-downplayer", "P-worrier"] as const)("vip.state with ALLOW_DEBU
     expect(wire).not.toMatch(/"snapshot"/);
     expect(wire.match(ID_PATTERN)?.[0], "fact/ICE id leaked").toBeUndefined();
     for (const f of caseFile.medical.facts) expect(wire).not.toContain(f.truth);
+    // Every felt text on the body figure belongs to a fact of the case that is at stage full or corrected at that moment
+    // (CONTRACTS §2 patient_body); hidden and vague facts must not appear. The set is spelled out here, not imported, so
+    // a change to the engine's own stage set fails this test.
+    expect(bodyChecks.length, "the script places at least one body point").toBeGreaterThan(0);
+    for (const { felt, region, stages } of bodyChecks) {
+      const owners = caseFile.medical.facts.filter((f) => f.body?.felt === felt && f.body.region === region);
+      expect(owners.length, `felt "${felt}" belongs to no fact`).toBeGreaterThan(0);
+      expect(
+        owners.some((f) => SHOWN_STAGES.includes(stages[f.id]?.stage ?? "hidden")),
+        `felt "${felt}" shown before heard in full`,
+      ).toBe(true);
+    }
   });
 });
 

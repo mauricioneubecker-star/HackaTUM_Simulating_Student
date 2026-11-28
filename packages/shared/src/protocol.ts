@@ -273,8 +273,10 @@ export type VipStateEvent =
    * Where the patient has said it hurts, for the student's body figure (since §2 0.3.5, D-LM3 / D-CM31). Student-safe
    * by construction, so sent in student and tutor mode alike: only the `felt` wordings of facts whose stage after the
    * commit is `full` or `corrected` (never hidden, vague or untruth); no fact ids, stages or truth. Always the full
-   * current list (idempotent, one `BodyPoint` per region), sent after a committed turn when it changed; never sent
-   * while it is empty and was never non-empty. `turn` = the committed turn.
+   * current list (idempotent, one `BodyPoint` per region, regions in the case-file order of their first shown fact),
+   * sent after a committed turn when it changed; never sent while it is empty and was never non-empty. `turn` = the
+   * committed turn. A fact can count as revealed without proof it was spoken (`missing_ref`, `unconfirmed_release`,
+   * CONTRACTS §2 0.3.5), so a `felt` may show that the student did not hear; hidden facts never appear.
    */
   | { type: "patient_body"; turn: number; points: BodyPoint[] }
   /** After each committed turn; only when DispatchMetadata.debug. */

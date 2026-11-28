@@ -1,6 +1,7 @@
 /**
  * Case validation (T-CM2 S1.1a): Zod shape check (`schema.ts`) plus the semantic rules of CONTRACTS §1
- * (rules 1-6 and 8, lint warnings W1-W4 and two extra warnings) and R9 (body felt length). Pure, never throws.
+ * (rules 1-6 and 8, lint warnings W1-W4 and two extra warnings) and R9 (body felt length; no persona rewords `lay` of a
+ * fact with a body). Pure, never throws.
  *
  * Rule ids: `shape` (Zod), `R1`..`R6`, `R8` (+ `R8-reveal`), `R9`, warnings `W1`..`W6`.
  * Rule 7 (Claude-drafted cases are "unreviewed") is a process rule, not checkable from the file; it is covered
@@ -253,11 +254,18 @@ function semanticIssues(c: MvpCaseFile): { errors: CaseIssue[]; warnings: CaseIs
   });
 
   // R9: body.felt (the student-visible wording on the body figure) is at most BODY_FELT_MAX_CHARS characters
-  // (CONTRACTS §1 0.2.7); the region enum is part of the shape check.
+  // (CONTRACTS §1 0.2.7); the region enum is part of the shape check. `body` cannot be overridden per persona, so a
+  // persona that rewords `lay` of such a fact would put base wording on the figure that this persona never said.
   m.facts.forEach((f, i) => {
     const felt = f.body?.felt;
     if (felt !== undefined && [...felt].length > BODY_FELT_MAX_CHARS) {
       err("R9", `medical.facts[${i}].body.felt`, `${f.id}: felt has ${[...felt].length} characters, at most ${BODY_FELT_MAX_CHARS} allowed`);
+    }
+  });
+  c.personas.forEach((p, pi) => {
+    for (const [key, o] of Object.entries(p.factOverrides ?? {})) {
+      if (o?.lay === undefined || !m.facts.some((f) => f.id === key && f.body)) continue;
+      err("R9", `personas[${pi}].factOverrides.${key}.lay`, `${key}: a persona may not override lay of a fact that has a body point`);
     }
   });
 
