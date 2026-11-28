@@ -8,7 +8,18 @@
       "task": "history_taking",
       "doorNote": "Older adult with fever and cough, brought in by family. Take a focused history. 8 minutes.",
       "chiefComplaint": "fever and cough for a few days",
-      "learningObjectives": ["respiratory history", "severity signs (confusion, breathlessness)", "past respiratory disease and inhaler use"]
+      "learningObjectives": [
+        { "id": "obj-resp-history", "text": "respiratory history", "kind": "history",
+          "evidence": { "facts": ["F-cough", "F-fever", "F-onset", "F-chestpain"], "negatives": ["no coughing up blood"] } },
+        { "id": "obj-severity", "text": "severity signs (confusion, breathlessness)", "kind": "history",
+          "evidence": { "facts": ["F-confusion", "F-breath"] } },
+        { "id": "obj-resp-disease", "text": "past respiratory disease and inhaler use", "kind": "history",
+          "evidence": { "facts": ["F-copd", "F-inhaler", "F-smoking", "F-vaccine"] } },
+        { "id": "obj-allergy", "text": "ask about allergies before antibiotics", "kind": "history",
+          "evidence": { "facts": ["F-allergy"] } },
+        { "id": "obj-ice", "text": "explore the patient's ideas, concerns and expectations, and respond to their worry", "kind": "communication",
+          "evidence": { "ice": ["I-idea", "I-concern", "I-expect"], "comm": ["emotional_cues"] } }
+      ]
     },
     "constraints": { "sex": ["male", "female"], "ageRange": [62, 78] },
     "conditions": [

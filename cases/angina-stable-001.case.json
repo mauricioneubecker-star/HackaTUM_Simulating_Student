@@ -8,7 +8,16 @@
       "task": "history_taking",
       "doorNote": "Patient with chest discomfort. Take a focused history. 8 minutes.",
       "chiefComplaint": "chest tightness when climbing stairs",
-      "learningObjectives": ["explore chest pain (SOCRATES)", "cardiovascular risk factors", "medication adherence"]
+      "learningObjectives": [
+        { "id": "obj-socrates", "text": "explore chest pain (SOCRATES)", "kind": "history",
+          "evidence": { "facts": ["F-pain", "F-onset", "F-radiation", "F-duration", "F-severity", "F-relief", "F-rest", "F-breath"], "negatives": ["no pain in jaw or neck"] } },
+        { "id": "obj-cv-risk", "text": "cardiovascular risk factors", "kind": "history",
+          "evidence": { "facts": ["F-smoking", "F-bp-history", "F-family", "F-alcohol"] } },
+        { "id": "obj-adherence", "text": "medication adherence", "kind": "history",
+          "evidence": { "facts": ["F-med-bp"] } },
+        { "id": "obj-ice", "text": "explore the patient's ideas, concerns and expectations, and respond to their worry", "kind": "communication",
+          "evidence": { "ice": ["I-idea", "I-concern", "I-expect"], "comm": ["emotional_cues"] } }
+      ]
     },
     "constraints": { "sex": ["male", "female"], "ageRange": [50, 70] },
     "conditions": [

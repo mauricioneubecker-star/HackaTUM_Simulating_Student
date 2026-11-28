@@ -8,7 +8,16 @@
       "task": "history_taking",
       "doorNote": "Adult in their early 50s, tired for weeks. Take a focused history. 8 minutes.",
       "chiefComplaint": "always tired and thirsty",
-      "learningObjectives": ["recognise classic hyperglycaemia symptoms", "explore diet and family history", "screen for complications"]
+      "learningObjectives": [
+        { "id": "obj-hyperglycaemia", "text": "recognise classic hyperglycaemia symptoms", "kind": "history",
+          "evidence": { "facts": ["F-thirst", "F-urine", "F-weight", "F-fatigue"] } },
+        { "id": "obj-diet-family", "text": "explore diet and family history", "kind": "history",
+          "evidence": { "facts": ["F-diet", "F-family", "F-exercise"] } },
+        { "id": "obj-complications", "text": "screen for complications", "kind": "history",
+          "evidence": { "facts": ["F-vision", "F-wound"], "negatives": ["no tingling in feet"] } },
+        { "id": "obj-ice", "text": "explore the patient's ideas, concerns and expectations, and respond to their worry", "kind": "communication",
+          "evidence": { "ice": ["I-idea", "I-concern", "I-expect"], "comm": ["emotional_cues"] } }
+      ]
     },
     "constraints": { "sex": ["male", "female"], "ageRange": [45, 60] },
     "conditions": [

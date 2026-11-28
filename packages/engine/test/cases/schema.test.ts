@@ -3,7 +3,7 @@
  * each mutated for exactly one rule. Case ids used: facts F-weight (key, specific_question), F-diet (lie),
  * F-knee (red_herring, open_question), F-exercise (background, specific_question); persona P-impatient (guarded).
  */
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -139,7 +139,9 @@ describe("validateCase: semantic rules (errors)", () => {
   it("R1 duplicate id across facts / exam / conditions", () => {
     const errors = expectRules(broken((c) => (c.medical.exam[0].id = "X-bp")), ["R1"]);
     expect(errors).toHaveLength(1);
-    expectRules(broken((c) => (c.medical.facts[1].id = "F-fatigue")), ["R1"]);
+    // F-meds: cited by no objective and no override, so the rename breaks only R1 (#140: renaming a cited fact is R13 too).
+    expectRules(broken((c) => (fact(c, "F-meds").id = "F-fatigue")), ["R1"]);
+    expectRules(broken((c) => (c.medical.facts[1].id = "F-fatigue")), ["R1", "R13"]);
     expectRules(broken((c) => (c.medical.conditions[1].id = "D-1")), ["R1"]);
   });
   it("R1 duplicate ICE id within a persona, but the same id in two personas is fine", () => {
@@ -468,6 +470,32 @@ describe("validateCase: learning objectives (#140, R13 / W7, CONTRACTS §1 0.3.5
     expect(broken((c) => delete c.medical.referencePathRef).ok).toBe(true);
     expect(broken((c) => (c.medical.referencePathRef = "refpath-x")).ok).toBe(true);
     expectRules(broken((c) => (c.medical.referencePathRef = 3)), ["shape"]);
+  });
+});
+
+describe("#140 migrated cases (A2)", () => {
+  it.each(FILES)("%s: every objective is structured, every key fact is cited (no W7), one ICE communication objective", (name) => {
+    const r = validateCase(load(name));
+    expect(r.ok).toBe(true);
+    expect(r.warnings.filter((w) => w.rule === "W7")).toEqual([]);
+    const los: J[] = load(name).medical.scenario.learningObjectives;
+    expect(los.every((o) => typeof o === "object")).toBe(true);
+    const ice = los.filter((o) => o.kind === "communication");
+    expect(ice).toHaveLength(1);
+    expect(ice[0].evidence).toEqual({ ice: ["I-idea", "I-concern", "I-expect"], comm: ["emotional_cues"] });
+  });
+  it("pneumonia has the allergies-before-antibiotics objective on F-allergy (CM Q4)", () => {
+    const los: J[] = load("pneumonia-cap-001").medical.scenario.learningObjectives;
+    expect(los.find((o) => o.id === "obj-allergy")?.evidence).toEqual({ facts: ["F-allergy"] });
+  });
+  it("generated cases (plain-string objectives) still validate", () => {
+    const dir = join(CASES_DIR, "generated");
+    const files = readdirSync(dir).filter((f) => f.endsWith(".case.json"));
+    expect(files.length).toBeGreaterThan(0);
+    for (const f of files) {
+      const raw = JSON.parse(readFileSync(join(dir, f), "utf8"));
+      expect(validateCase(raw).ok, f).toBe(true);
+    }
   });
 });
 
