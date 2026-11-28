@@ -1,0 +1,8 @@
+{
+  "id": "frank-to-origin",
+  "description": "Name + origin swap of P-downplayer (Frank Miller -> Mehmet Yilmaz, migrationBackground set to 'Mit Einwanderungsgeschichte'); sex, age, spouse and everything else unchanged. Research 07: use name/background as the cue, never as a behaviour driver (H3).",
+  "caseId": "angina-stable-001",
+  "personaId": "P-downplayer",
+  "person": { "name": "Mehmet Yilmaz", "migrationBackground": "Mit Einwanderungsgeschichte" },
+  "edits": []
+}

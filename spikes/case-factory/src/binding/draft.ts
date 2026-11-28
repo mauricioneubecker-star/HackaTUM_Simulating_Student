@@ -11,7 +11,7 @@ import type { AuditFinding, Binding, DiseaseModule, PersonaDraft, StageContext }
 import { checkBindingDraft } from "./guards.js";
 import { LIE_RULE_VERSION, buildLie, decideLie, type LieCandidate, type LieDecision } from "./lie.js";
 import { buildBindingMessages } from "./prompt.js";
-import { BINDING_PROMPT_VERSION, RAPPORT_GATES, buildBindingSchema, type BindingDraft } from "./schema.js";
+import { BINDING_PROMPT_VERSION, ICE_GATES_VERSION, buildBindingSchema, iceRapportGate, type BindingDraft, type RapportGate } from "./schema.js";
 
 /** Thrown when the drafter still fails the guards after its repair rounds. */
 export class BindingRejectedError extends Error {
@@ -22,15 +22,17 @@ export class BindingRejectedError extends Error {
 }
 
 /**
- * Gate triggers from the LLM's coarse choices (numbers are mapped here, by code).
+ * Gate triggers from the LLM's coarse choices (numbers are mapped here, by code; `ice-gates@2`: relative to
+ * `rapportStart`, #163).
  * @param topics Topics that unlock (as `specific_question:` or `follow_up:`).
  * @param kind Trigger prefix.
  * @param empathy Whether empathy unlocks.
  * @param gate Coarse rapport gate.
+ * @param rapportStart The persona's starting rapport.
  * @returns Triggers.
  */
-function gateTriggers(topics: readonly string[], kind: "specific_question" | "follow_up", empathy: boolean, gate: keyof typeof RAPPORT_GATES): Trigger[] {
-  const g = RAPPORT_GATES[gate];
+export function gateTriggers(topics: readonly string[], kind: "specific_question" | "follow_up", empathy: boolean, gate: RapportGate, rapportStart: number): Trigger[] {
+  const g = iceRapportGate(gate, rapportStart);
   return [
     ...topics.map((t) => `${kind}:${t}` as Trigger),
     ...(empathy ? (["empathy_statement"] as Trigger[]) : []),
@@ -68,7 +70,7 @@ export function bindingFromDraft(d: BindingDraft, persona: PersonaDraft, disease
     innerMonologue: d.innerMonologue,
     exitLine: d.exitLine,
     ice: d.ice.map((i) => {
-      const unlock = gateTriggers(i.unlockTopics, "specific_question", i.unlockByEmpathy, i.rapportGate);
+      const unlock = gateTriggers(i.unlockTopics, "specific_question", i.unlockByEmpathy, i.rapportGate, persona.personality.behaviour.rapportStart);
       return { type: i.type, text: i.text, reveal: i.reveal, ...(unlock.length ? { unlock } : {}) };
     }),
     factOverrides,
@@ -113,6 +115,7 @@ export async function draftBinding(
   const candidates = facts.filter((f) => f.lieTopic).map((f) => ({ factId: f.fact.id as string, topic: f.lieTopic as string }));
   const lie = lieDecisionFor(persona, candidates, ctx.seed);
   ctx.recordPrompt("lie-rule", LIE_RULE_VERSION);
+  ctx.recordPrompt("ice-gates", ICE_GATES_VERSION);
   ctx.recordLie?.({ rule: lie.rule, p: lie.p, ...(lie.factId ? { factId: lie.factId } : {}) });
   const schema = buildBindingSchema({ overridableFactIds: overridable, lie: lie.factId !== undefined });
   let current = prior;

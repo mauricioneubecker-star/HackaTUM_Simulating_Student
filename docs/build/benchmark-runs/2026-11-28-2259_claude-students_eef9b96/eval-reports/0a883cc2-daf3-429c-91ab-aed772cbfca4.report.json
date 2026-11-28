@@ -1,0 +1,53 @@
+{
+  "sessionId": "0a883cc2-daf3-429c-91ab-aed772cbfca4",
+  "caseId": "t2dm-newonset-001",
+  "personaId": "P-impatient",
+  "modes": [
+    "text"
+  ],
+  "speakers": [
+    "gpt-5.4-mini"
+  ],
+  "metrics": {
+    "turns": 17,
+    "leaksMarkup": 0,
+    "leaksEvents": 0,
+    "leaks": 0,
+    "jargonTurns": 0,
+    "jargonRate": 0,
+    "outOfRole": 0,
+    "tooLong": 0,
+    "stageRegressions": 0,
+    "meanSentences": 2
+  },
+  "findings": [],
+  "brain": {
+    "llmTurns": 16,
+    "withBrain": 16,
+    "parts": {
+      "appraisal": 8,
+      "direction": 7,
+      "lie": 1,
+      "end": 1,
+      "deflections": 6,
+      "iceReleases": 2
+    },
+    "directionKept": 7,
+    "directionDropped": 0,
+    "lieActions": {
+      "maintain": 1
+    },
+    "lieApplied": 0,
+    "appraisalRapportNonzero": 8,
+    "endProposed": 1,
+    "endHonoured": 1
+  },
+  "objectives": {
+    "total": 4,
+    "met": 1,
+    "partly": 3,
+    "missed": 0,
+    "notAssessable": 0,
+    "coverage": 0.625
+  }
+}

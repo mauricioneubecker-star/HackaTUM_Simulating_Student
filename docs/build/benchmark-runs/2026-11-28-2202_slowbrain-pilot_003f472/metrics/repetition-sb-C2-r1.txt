@@ -1,0 +1,12 @@
+session                       persona       engine       replies  sameOpen  rep4gram
+eval-angina-detail-recall-P-  P-downplayer  engine@eval  17       0%        12%     
+eval-angina-detail-recall-P-  P-worrier     engine@eval  17       6%        29%     
+eval-angina-long-session-P-d  P-downplayer  engine@eval  34       3%        12%     
+eval-angina-long-session-P-w  P-worrier     engine@eval  34       3%        24%     
+TOTAL                                                    102      3%        19%     
+
+top repeated 4-grams:
+eval-angina-detail-recall-P-: "a bit of football" x2, "allotment and a bit" x2, "and a bit of" x2
+eval-angina-detail-recall-P-: "about six weeks ago" x2, "ago and it's been" x2, "and it's been coming" x2
+eval-angina-long-session-P-d: "daughter's wedding is coming" x2, "for the blood pressure" x2, "into my left arm" x2
+eval-angina-long-session-P-w: "about twenty a day" x3, "a bottle of wine" x2, "a day for thirty" x2

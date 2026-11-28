@@ -6,7 +6,7 @@
     "source": "case-factory",
     "llmDrafted": true,
     "generator": "case-factory",
-    "assembly": "assembly@1"
+    "assembly": "assembly@2"
   },
   "medical": {
     "scenario": {
@@ -188,8 +188,8 @@
         "id": "F-smoking",
         "category": "social.smoking",
         "relevance": "risk_factor",
-        "truth": "20 cigarettes/day for 30 years (30 pack-years)",
-        "lay": "Twenty a day, for 30 years.",
+        "truth": "20 cigarettes/day for 42 years (42 pack-years)",
+        "lay": "Twenty a day, for 42 years.",
         "vague": "Now and then.",
         "reveal": "vague_then_full",
         "triggers": [
@@ -257,6 +257,25 @@
           "allergy",
           "allergic"
         ]
+      },
+      {
+        "id": "F-med-bp",
+        "category": "medication",
+        "relevance": "background",
+        "truth": "ramipril 5 mg once daily for hypertension, taken irregularly",
+        "lay": "A tablet for the blood pressure, in the morning. I forget it quite often, to be honest.",
+        "reveal": "specific_question",
+        "triggers": [
+          "specific_question:medication",
+          "asks_medication_list"
+        ],
+        "keywords": [
+          "medication",
+          "tablets",
+          "pills",
+          "medicine",
+          "tablet"
+        ]
       }
     ],
     "pertinentNegatives": [
@@ -264,7 +283,8 @@
       "no cough, no fever, no feeling generally unwell",
       "no relation to meals or swallowing, no heartburn, no relief from antacids",
       "no palpitations, sweating attacks or dizziness episodes",
-      "no fainting or collapse, no cold sweat, no breathlessness at rest"
+      "no fainting or collapse, no cold sweat, no breathlessness at rest",
+      "no difficulty swallowing, no unexplained weight loss, no bleeding and no signs of anaemia"
     ],
     "exam": [
       {
@@ -345,7 +365,7 @@
         "name": "Detlef Huber",
         "age": 58,
         "sex": "male",
-        "biography": "Detlef Huber is 58 and lives with his family in Warendorf, North Rhine-Westphalia, in a home he and his wife own. After completing a technical college diploma, he built a steady career as a Warendisponent in the transport and warehousing sector, where he has become known for being reliable, organized, and calm under pressure. His workdays are typically structured around planning, coordinating, and keeping operations running smoothly, and he prefers practical routines that make the day efficient. At home, he values a familiar, well-kept household and likes having things in order, while still leaving room for family time and his own interests. Over the years, he has developed a straightforward, dependable way of handling both work and family responsibilities.",
+        "biography": "Detlef Huber is 58 and has spent much of his working life in logistics, where he is known for keeping things orderly and reliable. As a goods dispatcher and warehouse and logistics planner in the transport and warehousing industry, he likes work that is practical, structured, and easy to coordinate with others. He lives in North Rhine-Westphalia, in the Warendorf district, with his wife and children in a home they own. He values routines that make family life run smoothly, and he tends to be the person who remembers what needs doing next and makes sure it gets done. Outside work, he prefers activities that are useful, hands-on, or quietly rewarding, and he appreciates a calm, straightforward way of getting through the day.",
         "maritalStatus": "Verheiratet",
         "migrationBackground": "Ohne Einwanderungsgeschichte",
         "householdType": "Paare mit Kind(ern)",
@@ -354,7 +374,7 @@
         "employmentStatus": "Erwerbstätig",
         "jobPosition": "Angestellte/Arbeiter/-innen",
         "industry": "Verkehr und Lagerei",
-        "occupation": "Warendisponent",
+        "occupation": "goods dispatcher (warehouse and logistics planner)",
         "kreis": "Warendorf",
         "region": "Nordrhein-Westfalen",
         "country": "Deutschland",
@@ -380,7 +400,7 @@
         },
         "rules": {
           "do": [
-            "Speaks in a clear, practical, and polite way. He tends to be structured and concise, but remains warm and cooperative, with a calm, matter-of-fact tone."
+            "Calm, clear, and matter-of-fact. He speaks in a composed way, with a practical focus and a cooperative tone. He is polite without being overly formal, and he tends to be precise when talking about plans or responsibilities."
           ],
           "never": [
             "use medical terms",
@@ -397,9 +417,9 @@
           ]
         }
       },
-      "opener": "Good day. I get this tight pressure in my chest when I climb stairs or hurry, and I wanted to get it checked.",
-      "mood": "calm, practical, slightly concerned",
-      "innerMonologue": "I try not to make a fuss, but this feels important enough to sort out. I wonder if it could be my heart, and I want to know if I need to change anything or if it can be treated.",
+      "opener": "Good day. I’ve been getting a tight feeling in my chest when I climb stairs.",
+      "mood": "calm, a bit concerned",
+      "innerMonologue": "I keep thinking it’s probably something with the heart. I want to explain it clearly and not waste anyone’s time.",
       "ice": [
         {
           "id": "I-idea",
@@ -413,8 +433,8 @@
         {
           "id": "I-concern",
           "type": "concern",
-          "text": "I am worried it might be something serious if it keeps happening with effort.",
-          "reveal": "open_question",
+          "text": "I’m worried it could be something serious if it keeps happening like this.",
+          "reveal": "specific_question",
           "unlock": [
             "specific_question:concerns"
           ]
@@ -422,8 +442,8 @@
         {
           "id": "I-expectation",
           "type": "expectation",
-          "text": "I would like to know what is causing it and what I should do next.",
-          "reveal": "open_question",
+          "text": "I’d like to know what this means and what I should do about it.",
+          "reveal": "specific_question",
           "unlock": [
             "specific_question:expectations"
           ]
@@ -431,34 +451,31 @@
       ],
       "factOverrides": {
         "F-relief-on-rest": {
-          "lay": "It goes away if I stand still for a bit."
+          "lay": "It settles down after I stop and rest for a bit."
         },
         "F-not-at-rest": {
-          "lay": "No, only when I am moving. Never sitting down or at night."
-        },
-        "F-mild-breathlessness": {
-          "lay": "I get a bit out of puff with it, yes."
-        },
-        "F-heart-worry": {
-          "lay": "I wondered if it could be my heart, to be honest."
+          "lay": "No, only when I’m moving. Not when I’m sitting still or in bed."
         },
         "F-onset": {
-          "lay": "For several months now. Always the same, only when I am on the stairs or hurrying."
+          "lay": "It’s been like this for several months now, always the same pattern."
         },
         "F-smoking": {
           "vague": "Now and then."
         },
         "F-alcohol": {
-          "lay": "Okay... it's more like a bottle most evenings."
+          "lay": "I drink quite a bit on most evenings."
         },
         "F-allergy": {
-          "lay": "No allergies that I know of."
+          "lay": "I don’t know of any allergies."
+        },
+        "F-med-bp": {
+          "lay": "I take a tablet for my blood pressure in the morning, but I do forget it fairly often."
         }
       },
       "endTriggers": [
         {
           "if": "closing",
-          "exitLine": "Thank you. I just want to know what this is and what I should do about it."
+          "exitLine": "Right, thank you. I’ll answer whatever else you need."
         }
       ]
     }

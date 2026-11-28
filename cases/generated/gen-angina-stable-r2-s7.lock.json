@@ -5,9 +5,12 @@
   "seed": 7,
   "model": "gpt-5.4-mini",
   "promptVersions": {
-    "persona-enrich": "persona-enrich@2",
+    "assembly": "assembly@2",
+    "persona-enrich": "persona-enrich@3",
     "behaviour-map": "behaviour-map@1",
+    "names": "names@2",
     "lie-rule": "lie-rule@1",
+    "ice-gates": "ice-gates@2",
     "binding": "binding-draft@2",
     "audit": "case-audit@4"
   },
@@ -38,6 +41,10 @@
       "sha256": "ed27fd286a3241716a2d5b10d9795186829c94c2ee7f16cde7aeb3af9f089e50"
     },
     {
+      "id": "registry/diseases/angina-stable.assembly-v2.json",
+      "sha256": "9f992221b7170cdff31344d412b0b69e626ce437a95790bf6d0f9f1801c093cc"
+    },
+    {
       "id": "registry/diseases/angina-stable.assembly.json",
       "sha256": "ea7b0db514ec9b6cf5c0747593b901897b4e3284d26280f8c95ad01a88d7bd86"
     },
@@ -48,14 +55,18 @@
     {
       "id": "dataset-row:2",
       "sha256": "863e947168b76f956ca257ed7f284bbad715a685aeffff943a67813761d63788"
+    },
+    {
+      "id": "dataset-occupation-de:Nicht zutreffend",
+      "sha256": "522857a2f06a96faa0831f1f8b8eebaad0ec32283bcbe14ba5319d2687bb0024"
     }
   ],
   "cacheKeys": [
-    "bd50a5cf0a9abbb65eaa250769401c594e85c7c4083fc908f1a7111dde027611",
-    "dd0e8af63e401b68cf4f6cea2c285f8a4072e4eed557fb087740de73368556ff",
-    "80b6a34299443ea8a7f01a51f0bb09681551e07f1450ee40cd6201efa297aa3b",
-    "8a865a811cea33ca8e463e29a3fec36c32c862c54e256fdec7dc5338e86d5cf1"
+    "d813308c88df7a223f5bf9cd7857f5ecea0c7020924336e44c29fba797e15ea2",
+    "096c3d9bf4e4ae88511ebd9725f0d097df8c9fb38c5450b8630f82fdf190eceb",
+    "10fc8cb247097c385210919cbce4221363726d16ff4a7383033a174e0105c872",
+    "bf214bb56693f2f77fb533581ef7a27b537cb58d9136e972072f7c2fd45eea6d"
   ],
   "caseId": "gen-angina-stable-r2-s7",
-  "output": "71ea990637a6592fff15588e8c738b4676c7f397e01ebfbbf7cedac2240d951f"
+  "output": "414cb858b116f87030cf9c72a122e2374cd3e13e035db2b456ba1989bfbbcf00"
 }

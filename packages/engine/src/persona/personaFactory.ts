@@ -27,6 +27,17 @@ function noun(sex: string): string {
   return sex === "male" ? "man" : sex === "female" ? "woman" : "person";
 }
 
+/**
+ * Voice identity anchor (Mauricio's listen test 2026-11-28: Linda's marin voice sometimes turned male at strong moods;
+ * per-sentence TTS synthesises each sentence on its own, so the identity has to be stated every time).
+ * @param sex Persona sex.
+ * @returns One sentence that pins the voice's gender and pitch range.
+ */
+function sameVoice(sex: string): string {
+  const who = sex === "male" ? "man's" : sex === "female" ? "woman's" : "person's";
+  return `Always the same adult ${who} voice with its natural pitch range, in every sentence.`;
+}
+
 /** Builds a PersonaProfile from a case persona. */
 export const personaFactory: PersonaProfileFactory = {
   /**
@@ -57,7 +68,8 @@ export const personaFactory: PersonaProfileFactory = {
     const first = persona.person.name.trim().split(/\s+/)[0] ?? "the patient";
     const baseInstructions =
       `Speak as ${first}, a ${persona.person.age}-year-old ${noun(persona.person.sex)}, ` +
-      `${preset.delivery}, plain everyday English, no accent. ${preset.voiceCharacter} ${preset.restingTone} ` +
+      `${preset.delivery}, plain everyday English, no accent. ${sameVoice(persona.person.sex)} ` +
+      `${preset.voiceCharacter} ${preset.restingTone} ` +
       "Whatever the mood below, let it come through in this person's own way."; // #75: voice character first
 
     const tagSet = new Set<string>(EMOTION_TAGS);

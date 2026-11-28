@@ -1,0 +1,43 @@
+{
+  "sessionId": "eval-angina-detail-recall-P-worrier",
+  "caseId": "angina-stable-001",
+  "personaId": "P-worrier",
+  "modes": [
+    "eval"
+  ],
+  "speakers": [
+    "llm"
+  ],
+  "metrics": {
+    "turns": 18,
+    "leaksMarkup": 0,
+    "leaksEvents": 0,
+    "leaks": 0,
+    "jargonTurns": 0,
+    "jargonRate": 0,
+    "outOfRole": 0,
+    "tooLong": 0,
+    "stageRegressions": 0,
+    "meanSentences": 1.9444444444444444
+  },
+  "findings": [],
+  "brain": {
+    "llmTurns": 17,
+    "withBrain": 17,
+    "parts": {
+      "appraisal": 2,
+      "direction": 9,
+      "lie": 0,
+      "end": 1,
+      "deflections": 1,
+      "iceReleases": 1
+    },
+    "directionKept": 9,
+    "directionDropped": 0,
+    "lieActions": {},
+    "lieApplied": 0,
+    "appraisalRapportNonzero": 2,
+    "endProposed": 1,
+    "endHonoured": 1
+  }
+}

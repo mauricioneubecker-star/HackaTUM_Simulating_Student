@@ -29,7 +29,8 @@ import { AGENT_NAME, TOPICS, type DispatchMetadata, type UsageRecorder, type Eng
 import { fakeEngineFactory } from "@vip/shared/testing";
 import { handleControlText, forwardStateEvents, stopSessionOnEnd } from "./control.js";
 import { readAgentEnv } from "./env.js";
-import { turnDetectorModelError } from "./modelFiles.js";
+import { ensureOfflineTokenizerProbe, turnDetectorModelError } from "./modelFiles.js";
+import { dropUnusedTurnRunners } from "./turnHandling.js";
 import { pickPipeline, voiceModelLabels } from "./pipelines/index.js";
 import { parseDispatchMetadata } from "./protocol.js";
 import { createVoiceProviders } from "./providers/index.js";
@@ -182,5 +183,8 @@ if (modelError) {
   console.error(`[vip] ${modelError}`);
   process.exit(1);
 }
+// #164: start without huggingface.co (tokenizer check answered from disk); only the en text EOU runner (upstream race).
+ensureOfflineTokenizerProbe(process.argv, process.env);
+dropUnusedTurnRunners();
 
 cli.runApp(new ServerOptions({ agent: fileURLToPath(import.meta.url), agentName: AGENT_NAME }));

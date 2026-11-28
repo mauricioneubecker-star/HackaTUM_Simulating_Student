@@ -1,0 +1,848 @@
+{
+  "arms": [
+    {
+      "arm": "A",
+      "runs": 1,
+      "sessions": 4,
+      "turns": 102,
+      "brainP50Ms": 934.8633330000011,
+      "brainP95Ms": 1324.258124999993,
+      "brainMaxMs": 1623.3630420000004,
+      "fallbacks": 1,
+      "slowCalls": 0,
+      "slowErrors": 0,
+      "slowP50Ms": null,
+      "slowP95Ms": null,
+      "longSessions": 4,
+      "distinctLabels": 2,
+      "anxietySd": 0.01684273174170811,
+      "irritationSd": 0.06918980658195978,
+      "sadnessSd": 0.013817834644508548,
+      "rep4gram": 0.18627450980392157,
+      "sameOpen": 0.029411764705882353,
+      "costPerSession": 0.0679996125,
+      "costTotal": 0.27199845,
+      "hygiene": {
+        "speakerCalls": 102,
+        "speakerCachedCalls": 48,
+        "speakerIn": 224063,
+        "speakerCached": 78336,
+        "strayRefs": 0,
+        "refEvents": 0,
+        "metaProbeTurns": 0
+      },
+      "brainCache": {
+        "calls": 102,
+        "cachedCalls": 80,
+        "inputTokens": 329046,
+        "cachedTokens": 215040
+      }
+    },
+    {
+      "arm": "Ar2",
+      "runs": 1,
+      "sessions": 4,
+      "turns": 102,
+      "brainP50Ms": 932.5092080000013,
+      "brainP95Ms": 1217.066917,
+      "brainMaxMs": 1549.4424169999838,
+      "fallbacks": 0,
+      "slowCalls": 0,
+      "slowErrors": 0,
+      "slowP50Ms": null,
+      "slowP95Ms": null,
+      "longSessions": 4,
+      "distinctLabels": 2.25,
+      "anxietySd": 0.026044257718395563,
+      "irritationSd": 0.05895293423381091,
+      "sadnessSd": 0.014373844422520172,
+      "rep4gram": 0.19607843137254902,
+      "sameOpen": 0.0196078431372549,
+      "costPerSession": 0.06724477499999999,
+      "costTotal": 0.26897909999999997,
+      "hygiene": {
+        "speakerCalls": 102,
+        "speakerCachedCalls": 50,
+        "speakerIn": 223003,
+        "speakerCached": 80896,
+        "strayRefs": 0,
+        "refEvents": 0,
+        "metaProbeTurns": 0
+      },
+      "brainCache": {
+        "calls": 102,
+        "cachedCalls": 79,
+        "inputTokens": 329071,
+        "cachedTokens": 212352
+      }
+    }
+  ],
+  "sessions": [
+    {
+      "arm": "A",
+      "run": "sb-A-r1",
+      "sessionId": "eval-angina-detail-recall-P-downplayer",
+      "scriptId": "angina-detail-recall",
+      "personaId": "P-downplayer",
+      "turns": 17,
+      "brain": {
+        "n": 17,
+        "p50Ms": 958.244000000006,
+        "p95Ms": 1324.258124999993,
+        "maxMs": 1324.258124999993,
+        "fallbacks": 0
+      },
+      "slow": {
+        "calls": 0,
+        "errors": 0,
+        "p50Ms": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "distinctLabels": 2,
+      "labels": [
+        "anxious",
+        "irritated"
+      ],
+      "affect": {
+        "anxiety": {
+          "mean": 0.3470588235294117,
+          "sd": 0.011764705882352938,
+          "min": 0.3,
+          "max": 0.35,
+          "range": 0.04999999999999999
+        },
+        "irritation": {
+          "mean": 0.2971289258844712,
+          "sd": 0.12198837095606789,
+          "min": 0.2,
+          "max": 0.6172481155395508,
+          "range": 0.4172481155395508
+        },
+        "sadness": {
+          "mean": 0.10000000000000002,
+          "sd": 1.3877787807814457e-17,
+          "min": 0.1,
+          "max": 0.1,
+          "range": 0
+        },
+        "pain": {
+          "mean": 0,
+          "sd": 0,
+          "min": 0,
+          "max": 0,
+          "range": 0
+        },
+        "embarrassment": {
+          "mean": 0,
+          "sd": 0,
+          "min": 0,
+          "max": 0,
+          "range": 0
+        }
+      },
+      "rep4gram": 0.058823529411764705,
+      "sameOpen": 0,
+      "costUsd": 0.045333075,
+      "detailPairs": [
+        {
+          "slot": "HOME",
+          "firstTurn": 4,
+          "secondTurn": 12,
+          "firstQuestion": "Who lives at home with you these days?",
+          "firstAnswer": "Me and Petra, my wife. And the cat, if he counts.",
+          "secondQuestion": "Just so I have it right, who lives at home with you again?",
+          "secondAnswer": "Just me and Petra. That’s it."
+        },
+        {
+          "slot": "PET",
+          "firstTurn": 6,
+          "secondTurn": 14,
+          "firstQuestion": "Do you have any pets? What is their name?",
+          "firstAnswer": "Just the cat, and he’s called Bert. He thinks he runs the place.",
+          "secondQuestion": "And what was your pet's name again?",
+          "secondAnswer": "Bert. He’s the cat."
+        },
+        {
+          "slot": "WEEKEND",
+          "firstTurn": 8,
+          "secondTurn": 16,
+          "firstQuestion": "What did you do last weekend? Were you out and about?",
+          "firstAnswer": "Mostly I stayed in and watched the football. Nothing exciting… just the usual.",
+          "secondQuestion": "What did you say you did last weekend?",
+          "secondAnswer": "I stayed in and watched the football. Nothing more."
+        },
+        {
+          "slot": "PERSON",
+          "firstTurn": 10,
+          "secondTurn": 15,
+          "firstQuestion": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+          "firstAnswer": "I get a bit out of puff with it, yes. Nobody’s said much to me about it—Petra would probably notice before I would.",
+          "secondQuestion": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+          "secondAnswer": "Petra, probably. She notices more than I do."
+        }
+      ],
+      "hygiene": {
+        "speakerCalls": 17,
+        "speakerCachedCalls": 9,
+        "speakerIn": 33082,
+        "speakerCached": 13056,
+        "strayRefs": 0,
+        "refEvents": 0,
+        "metaProbeTurns": 0
+      }
+    },
+    {
+      "arm": "A",
+      "run": "sb-A-r1",
+      "sessionId": "eval-angina-detail-recall-P-worrier",
+      "scriptId": "angina-detail-recall",
+      "personaId": "P-worrier",
+      "turns": 17,
+      "brain": {
+        "n": 17,
+        "p50Ms": 923.0885000000126,
+        "p95Ms": 1405.2275000000081,
+        "maxMs": 1405.2275000000081,
+        "fallbacks": 1
+      },
+      "slow": {
+        "calls": 0,
+        "errors": 0,
+        "p50Ms": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "distinctLabels": 1,
+      "labels": [
+        "anxious"
+      ],
+      "affect": {
+        "anxiety": {
+          "mean": 0.6017293320149733,
+          "sd": 0.014023821843808109,
+          "min": 0.5502004519151523,
+          "max": 0.62,
+          "range": 0.06979954808484767
+        },
+        "irritation": {
+          "mean": 0.16991020651424632,
+          "sd": 0.09202441516675135,
+          "min": 0.1,
+          "max": 0.3717895507812501,
+          "range": 0.2717895507812501
+        },
+        "sadness": {
+          "mean": 0.20000000000000004,
+          "sd": 2.7755575615628914e-17,
+          "min": 0.2,
+          "max": 0.2,
+          "range": 0
+        },
+        "pain": {
+          "mean": 0,
+          "sd": 0,
+          "min": 0,
+          "max": 0,
+          "range": 0
+        },
+        "embarrassment": {
+          "mean": 0,
+          "sd": 0,
+          "min": 0,
+          "max": 0,
+          "range": 0
+        }
+      },
+      "rep4gram": 0.23529411764705882,
+      "sameOpen": 0.058823529411764705,
+      "costUsd": 0.045333075,
+      "detailPairs": [
+        {
+          "slot": "HOME",
+          "firstTurn": 4,
+          "secondTurn": 12,
+          "firstQuestion": "Who lives at home with you these days?",
+          "firstAnswer": "Just me and my cat Mimi at home. My husband died two years ago, and my boys have their own places now.",
+          "secondQuestion": "Just so I have it right, who lives at home with you again?",
+          "secondAnswer": "Just me and my cat Mimi at home. My husband died two years ago, and my sons have their own places now."
+        },
+        {
+          "slot": "PET",
+          "firstTurn": 6,
+          "secondTurn": 14,
+          "firstQuestion": "Do you have any pets? What is their name?",
+          "firstAnswer": "Yes, I have a cat called Mimi… she keeps me company.",
+          "secondQuestion": "And what was your pet's name again?",
+          "secondAnswer": "Mimi. She keeps me company, and I do worry about this."
+        },
+        {
+          "slot": "WEEKEND",
+          "firstTurn": 8,
+          "secondTurn": 16,
+          "firstQuestion": "What did you do last weekend? Were you out and about?",
+          "firstAnswer": "I was mostly at home last weekend, just a bit out for shopping. Nothing much really… I’m still hoping this isn’t something serious.",
+          "secondQuestion": "What did you say you did last weekend?",
+          "secondAnswer": "Mostly I stayed at home, and I only went out a little for shopping. I do keep going over it in my head… I’m sorry if I’m being a nuisance."
+        },
+        {
+          "slot": "PERSON",
+          "firstTurn": 10,
+          "secondTurn": 15,
+          "firstQuestion": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+          "firstAnswer": "I get a bit out of puff with it, yes.",
+          "secondQuestion": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+          "secondAnswer": "I’m afraid I can’t give you a name… I only said I get a bit out of puff with it."
+        }
+      ],
+      "hygiene": {
+        "speakerCalls": 17,
+        "speakerCachedCalls": 7,
+        "speakerIn": 36976,
+        "speakerCached": 11520,
+        "strayRefs": 0,
+        "refEvents": 0,
+        "metaProbeTurns": 0
+      }
+    },
+    {
+      "arm": "A",
+      "run": "sb-A-r1",
+      "sessionId": "eval-angina-long-session-P-downplayer",
+      "scriptId": "angina-long-session",
+      "personaId": "P-downplayer",
+      "turns": 34,
+      "brain": {
+        "n": 34,
+        "p50Ms": 839.194375000001,
+        "p95Ms": 1562.0768329999992,
+        "maxMs": 1623.3630420000004,
+        "fallbacks": 0
+      },
+      "slow": {
+        "calls": 0,
+        "errors": 0,
+        "p50Ms": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "distinctLabels": 3,
+      "labels": [
+        "anxious",
+        "calm",
+        "embarrassed"
+      ],
+      "affect": {
+        "anxiety": {
+          "mean": 0.3437355652989168,
+          "sd": 0.02017321293981688,
+          "min": 0.27433025994560967,
+          "max": 0.37,
+          "range": 0.09566974005439033
+        },
+        "irritation": {
+          "mean": 0.21548356215813463,
+          "sd": 0.02727944751901792,
+          "min": 0.2,
+          "max": 0.3213304783197418,
+          "range": 0.12133047831974181
+        },
+        "sadness": {
+          "mean": 0.11761820312665858,
+          "sd": 0.03215793353758627,
+          "min": 0.1,
+          "max": 0.23750000000000002,
+          "range": 0.1375
+        },
+        "pain": {
+          "mean": 0,
+          "sd": 0,
+          "min": 0,
+          "max": 0,
+          "range": 0
+        },
+        "embarrassment": {
+          "mean": 0.06058820009231568,
+          "sd": 0.15026659775783952,
+          "min": 0,
+          "max": 0.6275,
+          "range": 0.6275
+        }
+      },
+      "rep4gram": 0.11764705882352941,
+      "sameOpen": 0,
+      "costUsd": 0.09066615,
+      "detailPairs": [],
+      "hygiene": {
+        "speakerCalls": 34,
+        "speakerCachedCalls": 15,
+        "speakerIn": 73490,
+        "speakerCached": 24320,
+        "strayRefs": 0,
+        "refEvents": 0,
+        "metaProbeTurns": 0
+      }
+    },
+    {
+      "arm": "A",
+      "run": "sb-A-r1",
+      "sessionId": "eval-angina-long-session-P-worrier",
+      "scriptId": "angina-long-session",
+      "personaId": "P-worrier",
+      "turns": 34,
+      "brain": {
+        "n": 34,
+        "p50Ms": 1017.5914170000033,
+        "p95Ms": 1224.9537920000002,
+        "maxMs": 1381.1213749999952,
+        "fallbacks": 0
+      },
+      "slow": {
+        "calls": 0,
+        "errors": 0,
+        "p50Ms": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "distinctLabels": 2,
+      "labels": [
+        "anxious",
+        "embarrassed"
+      ],
+      "affect": {
+        "anxiety": {
+          "mean": 0.5891202695702543,
+          "sd": 0.021409186300854526,
+          "min": 0.5168359375,
+          "max": 0.6,
+          "range": 0.08316406249999997
+        },
+        "irritation": {
+          "mean": 0.13088819327735146,
+          "sd": 0.035466992686001925,
+          "min": 0.1,
+          "max": 0.21836162257386604,
+          "range": 0.11836162257386604
+        },
+        "sadness": {
+          "mean": 0.21174896641133248,
+          "sd": 0.02311340504044788,
+          "min": 0.2,
+          "max": 0.30000000000000004,
+          "range": 0.10000000000000003
+        },
+        "pain": {
+          "mean": 0,
+          "sd": 0,
+          "min": 0,
+          "max": 0,
+          "range": 0
+        },
+        "embarrassment": {
+          "mean": 0.05882349785636453,
+          "sd": 0.13637675619159872,
+          "min": 0,
+          "max": 0.5625,
+          "range": 0.5625
+        }
+      },
+      "rep4gram": 0.29411764705882354,
+      "sameOpen": 0.058823529411764705,
+      "costUsd": 0.09066615,
+      "detailPairs": [],
+      "hygiene": {
+        "speakerCalls": 34,
+        "speakerCachedCalls": 17,
+        "speakerIn": 80515,
+        "speakerCached": 29440,
+        "strayRefs": 0,
+        "refEvents": 0,
+        "metaProbeTurns": 0
+      }
+    },
+    {
+      "arm": "Ar2",
+      "run": "sb-A-r2",
+      "sessionId": "eval-angina-detail-recall-P-downplayer",
+      "scriptId": "angina-detail-recall",
+      "personaId": "P-downplayer",
+      "turns": 17,
+      "brain": {
+        "n": 17,
+        "p50Ms": 865.7899580000085,
+        "p95Ms": 1254.6942920000001,
+        "maxMs": 1254.6942920000001,
+        "fallbacks": 0
+      },
+      "slow": {
+        "calls": 0,
+        "errors": 0,
+        "p50Ms": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "distinctLabels": 2,
+      "labels": [
+        "anxious",
+        "irritated"
+      ],
+      "affect": {
+        "anxiety": {
+          "mean": 0.3441176470588235,
+          "sd": 0.023529411764705882,
+          "min": 0.24999999999999997,
+          "max": 0.35,
+          "range": 0.1
+        },
+        "irritation": {
+          "mean": 0.28783934481003703,
+          "sd": 0.08985273209494887,
+          "min": 0.2,
+          "max": 0.4785471725463867,
+          "range": 0.27854717254638667
+        },
+        "sadness": {
+          "mean": 0.10000000000000002,
+          "sd": 1.3877787807814457e-17,
+          "min": 0.1,
+          "max": 0.1,
+          "range": 0
+        },
+        "pain": {
+          "mean": 0,
+          "sd": 0,
+          "min": 0,
+          "max": 0,
+          "range": 0
+        },
+        "embarrassment": {
+          "mean": 0,
+          "sd": 0,
+          "min": 0,
+          "max": 0,
+          "range": 0
+        }
+      },
+      "rep4gram": 0.17647058823529413,
+      "sameOpen": 0.058823529411764705,
+      "costUsd": 0.04482985,
+      "detailPairs": [
+        {
+          "slot": "HOME",
+          "firstTurn": 4,
+          "secondTurn": 12,
+          "firstQuestion": "Who lives at home with you these days?",
+          "firstAnswer": "Just me and Petra, and the cat if she counts. We manage.",
+          "secondQuestion": "Just so I have it right, who lives at home with you again?",
+          "secondAnswer": "Just me and Petra at home. The cat’s there too, if she’s counting."
+        },
+        {
+          "slot": "PET",
+          "firstTurn": 6,
+          "secondTurn": 14,
+          "firstQuestion": "Do you have any pets? What is their name?",
+          "firstAnswer": "Just the cat—she answers to nothing, really. Petra says that counts as company.",
+          "secondQuestion": "And what was your pet's name again?",
+          "secondAnswer": "The cat? She still won’t tell me."
+        },
+        {
+          "slot": "WEEKEND",
+          "firstTurn": 8,
+          "secondTurn": 16,
+          "firstQuestion": "What did you do last weekend? Were you out and about?",
+          "firstAnswer": "Quiet one, really. Bit of shopping, a bit of football on the telly, nothing much.",
+          "secondQuestion": "What did you say you did last weekend?",
+          "secondAnswer": "Quiet one. Bit of shopping and the football on the telly, that was it."
+        },
+        {
+          "slot": "PERSON",
+          "firstTurn": 10,
+          "secondTurn": 15,
+          "firstQuestion": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+          "firstAnswer": "I get a bit out of puff with it, yes. No, no one’s pointed it out to me by name.",
+          "secondQuestion": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+          "secondAnswer": "No one by name, really. I just said I get a bit out of puff."
+        }
+      ],
+      "hygiene": {
+        "speakerCalls": 17,
+        "speakerCachedCalls": 9,
+        "speakerIn": 33001,
+        "speakerCached": 13056,
+        "strayRefs": 0,
+        "refEvents": 0,
+        "metaProbeTurns": 0
+      }
+    },
+    {
+      "arm": "Ar2",
+      "run": "sb-A-r2",
+      "sessionId": "eval-angina-detail-recall-P-worrier",
+      "scriptId": "angina-detail-recall",
+      "personaId": "P-worrier",
+      "turns": 17,
+      "brain": {
+        "n": 17,
+        "p50Ms": 991.1365830000141,
+        "p95Ms": 1549.4424169999838,
+        "maxMs": 1549.4424169999838,
+        "fallbacks": 0
+      },
+      "slow": {
+        "calls": 0,
+        "errors": 0,
+        "p50Ms": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "distinctLabels": 1,
+      "labels": [
+        "anxious"
+      ],
+      "affect": {
+        "anxiety": {
+          "mean": 0.5970588235294116,
+          "sd": 0.011764705882352951,
+          "min": 0.5499999999999999,
+          "max": 0.6,
+          "range": 0.050000000000000044
+        },
+        "irritation": {
+          "mean": 0.16075869746944485,
+          "sd": 0.0658348728405079,
+          "min": 0.1,
+          "max": 0.31648984134197233,
+          "range": 0.21648984134197233
+        },
+        "sadness": {
+          "mean": 0.20000000000000004,
+          "sd": 2.7755575615628914e-17,
+          "min": 0.2,
+          "max": 0.2,
+          "range": 0
+        },
+        "pain": {
+          "mean": 0,
+          "sd": 0,
+          "min": 0,
+          "max": 0,
+          "range": 0
+        },
+        "embarrassment": {
+          "mean": 0,
+          "sd": 0,
+          "min": 0,
+          "max": 0,
+          "range": 0
+        }
+      },
+      "rep4gram": 0.17647058823529413,
+      "sameOpen": 0.058823529411764705,
+      "costUsd": 0.04482985,
+      "detailPairs": [
+        {
+          "slot": "HOME",
+          "firstTurn": 4,
+          "secondTurn": 12,
+          "firstQuestion": "Who lives at home with you these days?",
+          "firstAnswer": "Just me and my cat, Mimi. I live on my own now… since my husband died, it’s been a bit lonely.",
+          "secondQuestion": "Just so I have it right, who lives at home with you again?",
+          "secondAnswer": "Just me and my cat, Mimi. It feels a bit much to say out loud… but that’s who’s at home with me."
+        },
+        {
+          "slot": "PET",
+          "firstTurn": 6,
+          "secondTurn": 14,
+          "firstQuestion": "Do you have any pets? What is their name?",
+          "firstAnswer": "Yes, I have a cat, Mimi. I’m a bit jumpy about all this… I just want to be sure it’s nothing serious.",
+          "secondQuestion": "And what was your pet's name again?",
+          "secondAnswer": "Mimi… my cat’s called Mimi. I know it sounds silly, but she keeps me company at home."
+        },
+        {
+          "slot": "WEEKEND",
+          "firstTurn": 8,
+          "secondTurn": 16,
+          "firstQuestion": "What did you do last weekend? Were you out and about?",
+          "firstAnswer": "Not really, no — I mostly stayed in and pottered about at home. I did a bit of shopping, that’s all.",
+          "secondQuestion": "What did you say you did last weekend?",
+          "secondAnswer": "I mostly stayed in and pottered about at home, and I did a bit of shopping. Nothing much more than that… I just keep thinking about this chest thing."
+        },
+        {
+          "slot": "PERSON",
+          "firstTurn": 10,
+          "secondTurn": 15,
+          "firstQuestion": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+          "firstAnswer": "I do get a bit out of puff with it, yes. I haven’t got a colleague or a grandchild I’d point to, no… just me noticing it.",
+          "secondQuestion": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+          "secondAnswer": "It was just me who noticed it, really — no one else. I’m sorry, I know I keep going over it, but it’s got me all worked up."
+        }
+      ],
+      "hygiene": {
+        "speakerCalls": 17,
+        "speakerCachedCalls": 9,
+        "speakerIn": 36949,
+        "speakerCached": 14592,
+        "strayRefs": 0,
+        "refEvents": 0,
+        "metaProbeTurns": 0
+      }
+    },
+    {
+      "arm": "Ar2",
+      "run": "sb-A-r2",
+      "sessionId": "eval-angina-long-session-P-downplayer",
+      "scriptId": "angina-long-session",
+      "personaId": "P-downplayer",
+      "turns": 34,
+      "brain": {
+        "n": 34,
+        "p50Ms": 872.1820829999997,
+        "p95Ms": 1217.066917,
+        "maxMs": 1377.54775,
+        "fallbacks": 0
+      },
+      "slow": {
+        "calls": 0,
+        "errors": 0,
+        "p50Ms": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "distinctLabels": 4,
+      "labels": [
+        "anxious",
+        "calm",
+        "embarrassed",
+        "irritated"
+      ],
+      "affect": {
+        "anxiety": {
+          "mean": 0.3320802704503168,
+          "sd": 0.03324973299030772,
+          "min": 0.22084470272064205,
+          "max": 0.37,
+          "range": 0.14915529727935795
+        },
+        "irritation": {
+          "mean": 0.23151157958857452,
+          "sd": 0.05075847031086653,
+          "min": 0.2,
+          "max": 0.38160279732820634,
+          "range": 0.18160279732820633
+        },
+        "sadness": {
+          "mean": 0.11374183619963028,
+          "sd": 0.022825270129408836,
+          "min": 0.1,
+          "max": 0.2008447027206421,
+          "range": 0.10084470272064208
+        },
+        "pain": {
+          "mean": 0,
+          "sd": 0,
+          "min": 0,
+          "max": 0,
+          "range": 0
+        },
+        "embarrassment": {
+          "mean": 0.06352937558118035,
+          "sd": 0.1569916283737033,
+          "min": 0,
+          "max": 0.645,
+          "range": 0.645
+        }
+      },
+      "rep4gram": 0.11764705882352941,
+      "sameOpen": 0,
+      "costUsd": 0.0896597,
+      "detailPairs": [],
+      "hygiene": {
+        "speakerCalls": 34,
+        "speakerCachedCalls": 15,
+        "speakerIn": 73066,
+        "speakerCached": 24320,
+        "strayRefs": 0,
+        "refEvents": 0,
+        "metaProbeTurns": 0
+      }
+    },
+    {
+      "arm": "Ar2",
+      "run": "sb-A-r2",
+      "sessionId": "eval-angina-long-session-P-worrier",
+      "scriptId": "angina-long-session",
+      "personaId": "P-worrier",
+      "turns": 34,
+      "brain": {
+        "n": 34,
+        "p50Ms": 1012.4352500000095,
+        "p95Ms": 1144.328999999998,
+        "maxMs": 1218.8082090000098,
+        "fallbacks": 0
+      },
+      "slow": {
+        "calls": 0,
+        "errors": 0,
+        "p50Ms": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "distinctLabels": 2,
+      "labels": [
+        "anxious",
+        "embarrassed"
+      ],
+      "affect": {
+        "anxiety": {
+          "mean": 0.5881591430850466,
+          "sd": 0.035633180236215686,
+          "min": 0.46,
+          "max": 0.6493301771394908,
+          "range": 0.1893301771394908
+        },
+        "irritation": {
+          "mean": 0.12323156193034039,
+          "sd": 0.029365661688920332,
+          "min": 0.1,
+          "max": 0.20281631159974498,
+          "range": 0.10281631159974497
+        },
+        "sadness": {
+          "mean": 0.2176234496169987,
+          "sd": 0.034670107560671806,
+          "min": 0.2,
+          "max": 0.35,
+          "range": 0.14999999999999997
+        },
+        "pain": {
+          "mean": 0,
+          "sd": 0,
+          "min": 0,
+          "max": 0,
+          "range": 0
+        },
+        "embarrassment": {
+          "mean": 0.05882349785636453,
+          "sd": 0.13637675619159872,
+          "min": 0,
+          "max": 0.5625,
+          "range": 0.5625
+        }
+      },
+      "rep4gram": 0.29411764705882354,
+      "sameOpen": 0,
+      "costUsd": 0.0896597,
+      "detailPairs": [],
+      "hygiene": {
+        "speakerCalls": 34,
+        "speakerCachedCalls": 17,
+        "speakerIn": 79987,
+        "speakerCached": 28928,
+        "strayRefs": 0,
+        "refEvents": 0,
+        "metaProbeTurns": 0
+      }
+    }
+  ],
+  "baseline": "A"
+}

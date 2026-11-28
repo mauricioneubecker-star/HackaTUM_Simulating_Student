@@ -1,0 +1,29 @@
+{
+  "key": "e8d41670d1c84f76a42c5069b18d49d206da9646a037c4f30261af8eb8d6cee2",
+  "stage": "persona-enrich",
+  "promptVersion": "persona-enrich@3",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 446,
+    "cachedTokens": 0,
+    "outputTokens": 272
+  },
+  "output": {
+    "biography": "Detlef Huber is 58 and has spent much of his working life in logistics, where he is known for keeping things orderly and reliable. As a goods dispatcher and warehouse and logistics planner in the transport and warehousing industry, he likes work that is practical, structured, and easy to coordinate with others. He lives in North Rhine-Westphalia, in the Warendorf district, with his wife and children in a home they own. He values routines that make family life run smoothly, and he tends to be the person who remembers what needs doing next and makes sure it gets done. Outside work, he prefers activities that are useful, hands-on, or quietly rewarding, and he appreciates a calm, straightforward way of getting through the day.",
+    "yearsInCurrentJob": 0,
+    "children": [],
+    "partnerLivesWithPerson": true,
+    "family": "Married, living in a couple with children in a owned home in Warendorf, North Rhine-Westphalia.",
+    "hobbies": [
+      "home maintenance",
+      "cycling",
+      "gardening",
+      "practical DIY projects"
+    ],
+    "speechStyle": "Calm, clear, and matter-of-fact. He speaks in a composed way, with a practical focus and a cooperative tone. He is polite without being overly formal, and he tends to be precise when talking about plans or responsibilities."
+  }
+}

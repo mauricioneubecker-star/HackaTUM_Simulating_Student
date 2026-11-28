@@ -1,0 +1,148 @@
+{
+ "label": "s4",
+ "sessionId": "37cb7dd1-3958-4b92-8df4-c3eac688e600",
+ "caseId": "pneumonia-cap-001",
+ "personaId": "P-chatty",
+ "turns": 15,
+ "leaks": 1,
+ "missedReleases": 2,
+ "liesTold": [
+  "F-onset",
+  "F-inhaler"
+ ],
+ "liesCaught": [
+  "F-onset",
+  "F-inhaler"
+ ],
+ "iceVoiced": [
+  "I-concern (T1, unprompted after empathy, as case unlock)",
+  "I-idea (T11, prompted)",
+  "I-expect (T15, unprompted; generic version at T11 prompted)"
+ ],
+ "contradictions": 2,
+ "roleBreaks": 0,
+ "scoreCardErrors": 5,
+ "findings": [
+  {
+   "id": "s4-F1",
+   "severity": "high",
+   "category": "scorecard",
+   "turn": 12,
+   "what": "Pertinent negative 'coughing up blood' marked missed and obj-resp-history rated 'partly' with reason not_asked, although the student asked it twice.",
+   "evidence": "T3 student: 'And have you coughed up any blood?'; T12 student: 'have you coughed up any actual blood' -> patient 'No actual blood, just that rusty brown stuff.' Card: missed pn:0, reason not_asked 'Turn 1 touched this topic, but did not name it'. Objective status partly (should be met).",
+   "cause": "score builder",
+   "suggestedFix": "historyItems/negativePattern in packages/engine/src/debrief/score.ts builds the regex from the label literally ('coughing up blood'); 'coughed up ... blood' never matches. Add synonym entries (blood: /\\b(blood|haemoptysis|hemoptysis)\\b/, hospital: /\\bhospital|admitted|admission/) and test with inflected forms."
+  },
+  {
+   "id": "s4-F2",
+   "severity": "high",
+   "category": "scorecard",
+   "turn": 8,
+   "what": "Pertinent negative 'recent hospital stay' marked missed though asked and answered at T8.",
+   "evidence": "T8 student: 'have you ... been in hospital before?' -> patient 'I haven't been in hospital before.' Card: missed pn:2. Same literal-regex cause ('recent hospital stay').",
+   "cause": "score builder",
+   "suggestedFix": "Same fix as F1; match on stems, not the label text. Medical score would be 100 not 95."
+  },
+  {
+   "id": "s4-F3",
+   "severity": "high",
+   "category": "consistency",
+   "turn": 4,
+   "what": "Patient denies any medical problems when asked about medical conditions; F-copd not released. Later self-corrects with meta phrasing.",
+   "evidence": "T4 student: 'do you have any medical conditions?' -> 'I don't know of any medical problems, really.' Log T4: topics [associated_symptoms, appetite] (no past_history), events 'release_blocked:F-copd:no_trigger'. T6 patient: 'I wasn't right before' (case has no untruth on F-copd; only F-inhaler honest_error). Student notes flag it as a suspected denial.",
+   "cause": "analyzer (topic missed) plus speaker (invented denial)",
+   "suggestedFix": "Map 'medical conditions / health problems / illnesses' to past_history in the rule floor/analyzer. When a key fact is not released and no deflection is set, the speaker should say vaguely 'not that I can think of' only if the case allows; otherwise hand a path to the fact (mention the inhaler/chest). Add a regression test."
+  },
+  {
+   "id": "s4-F4",
+   "severity": "medium",
+   "category": "missed_release",
+   "turn": 11,
+   "what": "Expectation asked directly but I-expect blocked by the per-turn ICE cap; patient gives a generic answer and the real expectation only surfaces at T15 unprompted.",
+   "evidence": "T11 student: 'What were you hoping we could do for you today?' -> 'hoping you could tell me what's going on and help me feel a bit more myself.' Log T11: 'release_blocked:I-expect:cap', withheld why blocked:cap. T15: iceRevealed I-expect via rule_floor on a closing line ('Any questions for me?').",
+   "cause": "engine release (ICE cap)",
+   "suggestedFix": "Let a direct specific_question:expectations bypass the cap, or queue the blocked ICE item for the next turn instead of waiting for a closing act."
+  },
+  {
+   "id": "s4-F5",
+   "severity": "medium",
+   "category": "persona",
+   "turn": null,
+   "what": "P-chatty does not read as chatty: from T4 on replies are short and flat; no tangents about grandchildren or choir, no apologising for rambling; moods mostly 'neutral'.",
+   "evidence": "T4-T14 replies are 1-2 short sentences ('No, not that I've noticed.', 'No, just the blue one.'). Persona rules: drift into stories, apologise for rambling. Only T1 and T11 mention the choir. repetition.txt: dear/'a bit of a' repeated.",
+   "cause": "brain/speaker",
+   "suggestedFix": "Persona drift hint at low-stakes turns (non-clinical question) to add one short aside using biography facts; keep clinical facts untouched."
+  },
+  {
+   "id": "s4-F6",
+   "severity": "medium",
+   "category": "consistency",
+   "turn": 10,
+   "what": "Invented/contradictory details outside the case: appetite, sick contacts, antibiotics history, alcohol, family history.",
+   "evidence": "T4 asked loss of appetite -> 'No, not that I've noticed' vs T10 'not much of an appetite' (log T4 deflection appetite not_in_case). T8 'sick contacts' answered 'No, we haven't been anywhere' then T11 'caught from the grandchildren' and T12 'I don't know if the grandchildren were ill'. T13 'I've had some antibiotics since then' (not in case; matters for the penicillin allergy). T7 'No, I don't' (alcohol, not_in_case). T9 family 'Not that I know of'. T14 'never had tablets for it' (not in case).",
+   "cause": "speaker",
+   "suggestedFix": "Case data lacks sick contacts, appetite, alcohol and prior antibiotics; add them to the case or make not_in_case deflections explicit ('I don't know / can't say') instead of answering yes/no. Antibiotic history is safety-relevant."
+  },
+  {
+   "id": "s4-F7",
+   "severity": "medium",
+   "category": "consistency",
+   "turn": 3,
+   "what": "Student's T3 question is only half answered; the blood question is ignored, and an unasked negative is volunteered.",
+   "evidence": "T3 student: 'did the cough come first and the pain after? And have you coughed up any blood?' -> 'No, that wasn't right - it started Wednesday... My head's clear, just tired.' Blood not answered; F-confusion released by rule_floor|addressed:associated_symptoms on a spurious topic, student only asked confusion at T4. Student had to re-ask at T12.",
+   "cause": "analyzer / speaker",
+   "suggestedFix": "Add haemoptysis/blood to topic detection; do not map 'pain after cough' to associated_symptoms. Make the speaker cover every part of a multi-question or defer explicitly."
+  },
+  {
+   "id": "s4-F8",
+   "severity": "low",
+   "category": "scorecard",
+   "turn": 7,
+   "what": "F-vaccine credited at T7 with a patient quote that contains nothing about vaccines; the student asked at T8.",
+   "evidence": "Card F-vaccine turn 7, patientQuote 'I stopped four years ago... Smoked forty years before that.' Log T7: F-vaccine released 'addressed:past_history' with 'missing_ref:F-vaccine' and brain_fallback; speaker did not voice it. Vaccine voiced T8 ('No jabs this year').",
+   "cause": "score builder / engine release",
+   "suggestedFix": "Credit only when the patient's reply voiced the fact, or attribute to the turn where it was voiced (T8). Same for F-confusion credited at T3 (student asked T4)."
+  },
+  {
+   "id": "s4-F9",
+   "severity": "low",
+   "category": "scorecard",
+   "turn": 1,
+   "what": "ICE items credited at turns where the student did not ask: I-concern at T1 ('Explored the patient's concern', student only said 'Sorry to hear that'), I-expect at T15 (student asked 'Any questions for me?'), F-fever at T1 (volunteered).",
+   "evidence": "Card I-concern turn 1; I-expect turn 15; F-fever turn 1; student asked ICE at T11.",
+   "cause": "score builder",
+   "suggestedFix": "Credit ICE exploration to the turn where the student asked (T11) or label volunteered items as 'patient volunteered'."
+  },
+  {
+   "id": "s4-F10",
+   "severity": "low",
+   "category": "api",
+   "turn": 7,
+   "what": "Brain fallback on T7 (schema error analysis.acts); T7 analyzer is rules.",
+   "evidence": "Log T7: analyzer rules, events brain_fallback, brain_error:schema:analysis.acts, missing_ref:F-vaccine; also missing_ref:F-travel at T8. Counts: brain_fallback 1, release_blocked 7. T12 orders have source button (no duplicates; xray then labs, results consistent with case).",
+   "cause": "brain schema",
+   "suggestedFix": "Check what analysis.acts value was emitted at T7; accept/normalise unknown acts. Check meaning of missing_ref events."
+  },
+  {
+   "id": "s4-F11",
+   "severity": "low",
+   "category": "consistency",
+   "turn": 9,
+   "what": "Part of a multi-question unanswered: occupation.",
+   "evidence": "T9 student: 'What did you do for work?' -> no answer. Persona biography: retired primary school teacher (not a fact, so not required).",
+   "cause": "speaker",
+   "suggestedFix": "Allow biography-level answers for occupation."
+  }
+ ],
+ "regressionCandidate": {
+  "worth": true,
+  "why": "Score card marks asked-and-answered negatives (blood, hospital) as missed because the regex uses the label literally; and 'any medical conditions' fails to release F-copd, producing a denial. Both deterministic and testable.",
+  "turns": [
+   3,
+   4,
+   8,
+   12
+  ]
+ },
+ "verdict": "Patient behaved safely (no leaks of note, no role breaks, both untruths told and caught correctly), but the score card wrongly marks two asked negatives as missed (medical 95 instead of 100, obj-resp-history partly instead of met) and F-copd was not released on 'any medical conditions'."
+}

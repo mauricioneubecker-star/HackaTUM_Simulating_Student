@@ -5,9 +5,12 @@
   "seed": 7,
   "model": "gpt-5.4-mini",
   "promptVersions": {
-    "persona-enrich": "persona-enrich@2",
+    "assembly": "assembly@2",
+    "persona-enrich": "persona-enrich@3",
     "behaviour-map": "behaviour-map@1",
+    "names": "names@2",
     "lie-rule": "lie-rule@1",
+    "ice-gates": "ice-gates@2",
     "binding": "binding-draft@2",
     "audit": "case-audit@4"
   },
@@ -37,6 +40,10 @@
       "sha256": "ed27fd286a3241716a2d5b10d9795186829c94c2ee7f16cde7aeb3af9f089e50"
     },
     {
+      "id": "registry/diseases/angina-stable.assembly-v2.json",
+      "sha256": "9f992221b7170cdff31344d412b0b69e626ce437a95790bf6d0f9f1801c093cc"
+    },
+    {
       "id": "registry/diseases/angina-stable.assembly.json",
       "sha256": "ea7b0db514ec9b6cf5c0747593b901897b4e3284d26280f8c95ad01a88d7bd86"
     },
@@ -47,14 +54,18 @@
     {
       "id": "dataset-row:0",
       "sha256": "20e1dcbc7e1f747a1e600dfe6ddbcc18cfbee532a7cbcd42ece5a489b0df443c"
+    },
+    {
+      "id": "dataset-occupation-de:Warendisponent",
+      "sha256": "beb1a413cf0b3b6a7e78062da4d2495f8afc05caa1fb463860ba39bd4ed8fcf9"
     }
   ],
   "cacheKeys": [
-    "8c893b60360fb641acef98331e7541e9327678561c7b733507b947ef385349bf",
-    "ab1715ca6407aacf1664478ff498a4074fe0c7841ef525f400e0058a71211590",
-    "9fab6dc60867e5240ccd01ab29306f4afdb694ff910d13d232bfa78d6a9d7e96",
-    "b968d746be9ee0067ab796a3cc6dfcb15befe2f29a96ec1479ff6c9475a92da0"
+    "e8d41670d1c84f76a42c5069b18d49d206da9646a037c4f30261af8eb8d6cee2",
+    "10b163d2ac3b3b4ab4e7860af86f5dd204c4399bcb586e9bee015f7f1e493bff",
+    "e77b28c9cb77e9aac587b59955d2580882a04c21fc75def407d3e18ae08c60cd",
+    "7ce4f40bc944f2b11ebbc2123e40472acd8e8a78cef70a7aa6aa342d23df9385"
   ],
   "caseId": "gen-angina-stable-r0-s7",
-  "output": "ed217118848d98dd4f5c8c80cfc9ea2ebbf2581c8d58e1903e00fcfa87cae583"
+  "output": "1780987bc0a6a658ff9662ad5551318653a9e64815f76d537d9cfab14c6bc9f3"
 }

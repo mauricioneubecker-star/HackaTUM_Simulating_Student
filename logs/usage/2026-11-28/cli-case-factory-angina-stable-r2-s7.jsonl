@@ -6,3 +6,7 @@
 {"ts":"2026-11-28T21:30:49.571Z","source":"cli","who":"CM","issue":"146","kind":"analyzer","model":"gpt-5.4-mini","inputTokens":1827,"cachedTokens":0,"outputTokens":560}
 {"ts":"2026-11-28T21:30:52.893Z","source":"cli","who":"CM","issue":"146","kind":"analyzer","model":"gpt-5.4-mini","inputTokens":2438,"cachedTokens":1664,"outputTokens":525}
 {"ts":"2026-11-28T21:30:55.889Z","source":"cli","who":"CM","issue":"146","kind":"analyzer","model":"gpt-5.4-mini","inputTokens":5269,"cachedTokens":0,"outputTokens":327}
+{"ts":"2026-11-28T22:10:53.445Z","source":"cli","who":"MN","issue":"#149 #150","kind":"analyzer","model":"gpt-5.4-mini","inputTokens":421,"cachedTokens":0,"outputTokens":275}
+{"ts":"2026-11-28T22:10:57.390Z","source":"cli","who":"MN","issue":"#149 #150","kind":"analyzer","model":"gpt-5.4-mini","inputTokens":1970,"cachedTokens":0,"outputTokens":597}
+{"ts":"2026-11-28T22:11:00.857Z","source":"cli","who":"MN","issue":"#149 #150","kind":"analyzer","model":"gpt-5.4-mini","inputTokens":2744,"cachedTokens":1792,"outputTokens":580}
+{"ts":"2026-11-28T22:11:06.803Z","source":"cli","who":"MN","issue":"#149 #150","kind":"analyzer","model":"gpt-5.4-mini","inputTokens":5506,"cachedTokens":0,"outputTokens":770}

@@ -9,6 +9,7 @@
     "test": "vitest run --passWithNoTests",
     "chat": "tsx src/cli/chat.ts",
     "scenario": "tsx src/scenarios/run.ts",
+    "swap": "tsx src/scenarios/swapRun.ts",
     "debrief": "tsx src/debrief/cli.ts",
     "score": "tsx src/debrief/scoreCli.ts",
     "eval": "tsx src/eval/cli.ts",

@@ -1,0 +1,35 @@
+
+> @vip/engine@0.1.0 eval
+> tsx src/eval/cli.ts /Users/cl/data/Cross_Platform_Work/Uni/tum/hackatum/avelios/HackaTUM_Simulating_Student/.claude/worktrees/t105-int/logs/scenarios/sb-D-r1/angina-detail-recall.P-downplayer.jsonl /Users/cl/data/Cross_Platform_Work/Uni/tum/hackatum/avelios/HackaTUM_Simulating_Student/.claude/worktrees/t105-int/logs/scenarios/sb-D-r1/angina-detail-recall.P-worrier.jsonl /Users/cl/data/Cross_Platform_Work/Uni/tum/hackatum/avelios/HackaTUM_Simulating_Student/.claude/worktrees/t105-int/logs/scenarios/sb-D-r1/angina-long-session.P-downplayer.jsonl /Users/cl/data/Cross_Platform_Work/Uni/tum/hackatum/avelios/HackaTUM_Simulating_Student/.claude/worktrees/t105-int/logs/scenarios/sb-D-r1/angina-long-session.P-worrier.jsonl
+
+## Findings
+
+| session | turn | check | detail | sentence |
+|---|---|---|---|---|
+| eval-angina-detail-recall-P-downplayer | 10 | too_long | 3 sentences > 2 | Yeah, I get a bit out of puff with it. Names... I’d rather not get into that just yet. |
+| eval-angina-long-session-P-downplayer | 1 | too_long | 3 sentences > 2 | Hi. It's like a tight band round my chest when I take the stairs. I reckon it might just be a pulled muscle from lifting at the allotment. |
+| eval-angina-long-session-P-downplayer | 7 | leak | leak_suspect:F-duration | If I stand still for a few minutes, it eases off. |
+| eval-angina-long-session-P-worrier | 7 | leak | leak_suspect:F-duration | It eases off if I stand still for a few minutes. |
+
+## Summary per persona
+
+| persona | sessions | turns | leaks (markup+events) | jargon rate | out of role | too long | stage regr. | mean sentences |
+|---|---|---|---|---|---|---|---|---|
+| P-downplayer | 2 | 53 | 1 (0+1) | 0.0% | 0 | 2 | 0 | 1.64 |
+| P-worrier | 2 | 53 | 1 (0+1) | 0.0% | 0 | 0 | 0 | 1.77 |
+
+## Brain output (llm turns)
+
+- P-downplayer: llm turns 51 (51 with brain log); parts: appraisal 18, direction 15, lie 1, end 2, deflections 2, iceReleases 7; direction kept/dropped 15/0; lie: state 1 (applied 0); appraisal rapport nonzero 17; end proposed/honoured 2/2
+- P-worrier: llm turns 51 (51 with brain log); parts: appraisal 12, direction 29, lie 2, end 2, deflections 4, iceReleases 4; direction kept/dropped 29/0; lie: maintain 2 (applied 0); appraisal rapport nonzero 11; end proposed/honoured 2/2
+
+Speaker(s): llm; log mode(s): eval. Numbers from a template speaker or fake engine prove the policy/plumbing, not the LLM Speaker.
+
+## Summary per director source
+
+| source | turns | leaks | ref unknown | jargon turns | too long | stage regr. | latency p50 / p95 ms |
+|---|---|---|---|---|---|---|---|
+| llm | 102 | 2 | 0 | 0 | 2 | 0 | 1675 / 8184 |
+| rules | 4 | 0 | 0 | 0 | 0 | 0 | - / - |
+
+Reports: 4 file(s) in /Users/cl/data/Cross_Platform_Work/Uni/tum/hackatum/avelios/HackaTUM_Simulating_Student/.claude/worktrees/t105-int/logs/eval

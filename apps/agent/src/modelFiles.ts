@@ -9,8 +9,13 @@
  *   `node_modules`, so `npm ci` wipes the tokenizer and the worker dies with a stack trace.
  * This module mirrors that lookup (no network, no library import) so `main.ts` can print one line instead.
  * Constants are pinned to plugin 1.11.0; `test/modelFiles.test.ts` compares them with the installed plugin.
+ *
+ * Offline start (#164): transformers.js 4.2.0 `get_tokenizer_files` first checks `tokenizer_config.json` WITHOUT the
+ * revision, so it misses the revision-keyed cache and asks huggingface.co; offline that yields `[]` and the runner
+ * crashes (`reading 'tokenizer_class'`), on hanging Wi-Fi it waits. `ensureOfflineTokenizerProbe` writes the one
+ * cache entry that check looks for, so a worker with all files present starts without network.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -25,6 +30,9 @@ export const HUB_FILES = ["onnx/model_q8.onnx", "languages.json"] as const;
 export const TOKENIZER_FILES = ["tokenizer.json", "tokenizer_config.json"] as const;
 /** The one line printed when files are missing. */
 export const MODELS_HINT = "turn-detector model missing: run `npm run agent:models`";
+
+/** The cache entry transformers.js' revision-less `get_tokenizer_files` check probes (`main` key = `<repo>/<file>`). */
+export const TOKENIZER_PROBE_FILE = "tokenizer_config.json";
 
 /** CLI subcommands that start a worker (and its inference process); `download-files` must never be blocked. */
 const WORKER_COMMANDS = new Set(["dev", "start", "connect", "console"]);
@@ -157,4 +165,59 @@ export function turnDetectorModelError(
     return undefined;
   }
   return missing.length ? `${MODELS_HINT} (missing: ${missing.join(", ")})` : undefined;
+}
+
+/**
+ * Path of the revision-less cache entry `get_tokenizer_files` probes (#164): `<env.cacheDir>/<repo>/tokenizer_config.json`
+ * (transformers.js 4.2.0 `buildResourcePaths`: revision `main` → cache key without the revision).
+ * @param dirs Lookup directories.
+ * @param repo HF repo (default the turn detector's).
+ * @returns Absolute path of the probe file.
+ */
+export function tokenizerProbePath(dirs: ModelDirs, repo: string = TURN_DETECTOR_REPO): string {
+  return join(dirs.transformersCacheDir, repo, TOKENIZER_PROBE_FILE);
+}
+
+/** Copy a file, creating the target directory (injectable for tests). */
+export type CopyFile = (from: string, to: string) => void;
+
+/** Real copy: `mkdir -p` + `copyFileSync`. */
+const nodeCopyFile: CopyFile = (from, to) => {
+  mkdirSync(dirname(to), { recursive: true });
+  copyFileSync(from, to);
+};
+
+/**
+ * Make the worker's tokenizer load work without network (#164): copy a revision's `tokenizer_config.json` to the
+ * revision-less cache key, so transformers.js' existence check is answered from disk (the content is never read:
+ * the runners load the tokenizer with their revision). Runs where the #155 check runs (worker commands, not with
+ * `TURN_MODEL_CHECK=off`), not with `TURN_MODEL_OFFLINE=off`. Never throws: a failure warns and the library
+ * behaves as before (needs huggingface.co at start).
+ * @param argv Process arguments.
+ * @param env Environment.
+ * @param deps Injectable probe, directory resolver, copy and repo (tests).
+ * @returns "created", "present" (already there), or "skipped" (not needed, opted out, no source file, or failed).
+ */
+export function ensureOfflineTokenizerProbe(
+  argv: readonly string[],
+  env: Record<string, string | undefined>,
+  deps: { probe?: FileProbe; dirs?: () => ModelDirs; copy?: CopyFile; repo?: string } = {},
+): "created" | "present" | "skipped" {
+  if (!needsModelCheck(argv, env) || env.TURN_MODEL_OFFLINE?.trim().toLowerCase() === "off") return "skipped";
+  const probe = deps.probe ?? nodeFileProbe;
+  const repo = deps.repo ?? TURN_DETECTOR_REPO;
+  try {
+    const dirs = (deps.dirs ?? defaultModelDirs)();
+    const target = tokenizerProbePath(dirs, repo);
+    if (probe.exists(target)) return "present";
+    const source = TURN_DETECTOR_REVISIONS.map((rev) => join(dirs.transformersCacheDir, repo, rev, TOKENIZER_PROBE_FILE)).find(
+      (p) => probe.exists(p),
+    );
+    if (!source) return "skipped";
+    (deps.copy ?? nodeCopyFile)(source, target);
+    return "created";
+  } catch (e) {
+    console.warn(`[vip] offline tokenizer probe not written (start needs huggingface.co): ${e instanceof Error ? e.message : String(e)}`);
+    return "skipped";
+  }
 }

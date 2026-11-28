@@ -16,6 +16,7 @@
  */
 import type { FactId, IceId, MvpFact, MvpIce, ParsedSentence, SpokenReport, TurnPlan } from "@vip/shared";
 import { NON_DISCRIMINATING_KEYWORDS } from "../director/caseView.js";
+import { toFirstPerson } from "./personShift.js";
 
 /** Share of a sentence's normalised characters that must be covered for it to count as heard. */
 export const HEARD_SENTENCE_COVERAGE = 0.9;
@@ -158,15 +159,29 @@ export function resolveMarked(
  * @param heardWords Words of the heard text.
  * @param heardNorm Normalised heard text.
  * @param wording Wording to look for.
+ * @param ignore Words that do not count as evidence (leak check, #151: words of the wordings released this turn).
  * @returns True on a match.
  */
-function matchesWording(heardWords: ReadonlySet<string>, heardNorm: string, wording: string): boolean {
+function matchesWording(
+  heardWords: ReadonlySet<string>,
+  heardNorm: string,
+  wording: string,
+  ignore?: ReadonlySet<string>,
+): boolean {
   const norm = normaliseChars(wording);
   if (norm.length >= 6 && heardNorm.includes(norm)) return true;
-  const content = [...new Set(wordsOf(wording).filter((w) => w.length >= 4 || /\d/.test(w)))];
-  if (content.length === 0) return false;
-  const hits = content.filter((w) => heardWords.has(w)).length;
-  return hits >= Math.min(2, content.length) && hits / content.length >= WORDING_OVERLAP;
+  const all = [...new Set(wordsOf(wording).filter((w) => w.length >= 4 || /\d/.test(w)))];
+  if (all.length === 0) return false;
+  const passes = (content: readonly string[]): boolean => {
+    const hits = content.filter((w) => heardWords.has(w)).length;
+    return hits >= Math.min(2, content.length) && hits / content.length >= WORDING_OVERLAP;
+  };
+  const distinct = ignore ? all.filter((w) => !ignore.has(w)) : all;
+  if (distinct.length >= 2 || distinct.length === all.length) return passes(distinct);
+  // Fewer than 2 distinctive words left (#151 review): never judge on a single word. With none left the unfiltered check
+  // decides; with one left that word must be heard as well as the unfiltered check passing.
+  if (distinct.length === 0) return passes(all);
+  return distinct.every((w) => heardWords.has(w)) && passes(all);
 }
 
 /**
@@ -174,13 +189,20 @@ function matchesWording(heardWords: ReadonlySet<string>, heardNorm: string, word
  * @param heardWords Words of the heard text.
  * @param heardText Lower-cased heard text (for multi-word keywords).
  * @param keywords Case keywords.
+ * @param ignore Words of this turn's released wordings: a keyword made only of them is no evidence (#151).
  * @returns Number of distinct keyword hits.
  */
-function keywordHits(heardWords: readonly string[], heardText: string, keywords: readonly string[] | undefined): number {
+function keywordHits(
+  heardWords: readonly string[],
+  heardText: string,
+  keywords: readonly string[] | undefined,
+  ignore?: ReadonlySet<string>,
+): number {
   let hits = 0;
   for (const raw of keywords ?? []) {
     const k = raw.trim().toLowerCase();
     if (!k || NON_DISCRIMINATING_KEYWORDS.has(k)) continue;
+    if (ignore && k.split(/\s+/).every((w) => ignore.has(w))) continue;
     const found = k.includes(" ")
       ? heardText.includes(k)
       : heardWords.some((w) => w === k || (k.length >= 4 && w.startsWith(k)));
@@ -226,13 +248,24 @@ export function resolveUnmarked(
   const heardIce = new Set<IceId>();
   for (const r of plan.iceReleases) {
     const text = ice.find((i) => i.id === r.id)?.text ?? r.text;
-    if (decide(r.id, matchesWording(heardWords, heardNorm, text))) heardIce.add(r.id);
+    // The template speaker says the first-person shift of the note (#158), so accept either wording.
+    const matched = matchesWording(heardWords, heardNorm, text) || matchesWording(heardWords, heardNorm, toFirstPerson(text));
+    if (decide(r.id, matched)) heardIce.add(r.id);
   }
+  // #151: words the turn legitimately released (e.g. "a few minutes", "then it eases" of F-relief) are no evidence
+  // that a different, still hidden fact (F-duration) leaked; only the distinctive overlap counts.
+  const releasedWords = new Set<string>([
+    ...plan.releases.flatMap((r) => wordsOf(r.say)),
+    ...plan.iceReleases.flatMap((r) => {
+      const t = ice.find((i) => i.id === r.id)?.text ?? r.text;
+      return [...wordsOf(t), ...wordsOf(toFirstPerson(t))];
+    }),
+  ]);
   for (const fact of hiddenUnreleased) {
     const wordings = [fact.lay, fact.vague, fact.untruth?.kind === "contradiction" ? undefined : fact.untruth?.stated];
     const leaked =
-      wordings.some((w) => w !== undefined && matchesWording(heardWords, heardNorm, w)) ||
-      keywordHits(heardWordList, heardLower, fact.keywords) >= 2;
+      wordings.some((w) => w !== undefined && matchesWording(heardWords, heardNorm, w, releasedWords)) ||
+      keywordHits(heardWordList, heardLower, fact.keywords, releasedWords) >= 2;
     if (leaked) events.push(`leak_suspect:${fact.id}`);
   }
   return { facts: heardFacts, ice: heardIce, events };

@@ -1,0 +1,12 @@
+session                       persona       engine       replies  sameOpen  rep4gram
+eval-angina-detail-recall-P-  P-downplayer  engine@eval  17       6%        6%      
+eval-angina-detail-recall-P-  P-worrier     engine@eval  17       6%        18%     
+eval-angina-long-session-P-d  P-downplayer  engine@eval  34       3%        9%      
+eval-angina-long-session-P-w  P-worrier     engine@eval  34       6%        32%     
+TOTAL                                                    102      5%        18%     
+
+top repeated 4-grams:
+eval-angina-detail-recall-P-: "just me and petra" x2
+eval-angina-detail-recall-P-: "about six weeks ago" x2, "ago and it's been" x2, "i live alone so" x2
+eval-angina-long-session-P-d: "and i'd rather not" x2, "daughter's wedding is coming" x2, "for my blood pressure" x2
+eval-angina-long-session-P-w: "about twenty a day" x3, "a bottle of wine" x2, "a day for thirty" x2

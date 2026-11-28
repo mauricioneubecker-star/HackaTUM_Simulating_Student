@@ -14,6 +14,7 @@ import type {
 } from "@vip/shared";
 import { loadRepoCase } from "@vip/shared/testing/contract";
 import { createAffectModel, deriveLabel, fineMood, voiceStyler } from "../../src/affect/index.js";
+import { MAX_INSTRUCTION_CHARS, VOICE_ANCHOR } from "../../src/affect/voiceStyler.js";
 import { personaFactory } from "../../src/persona/index.js";
 
 /**
@@ -246,9 +247,18 @@ describe("voiceStyler", () => {
     }
   });
 
-  it("truncates an overlong base line to 1400 chars", () => {
-    const long = { ...p.voice, baseInstructions: "Speak slowly. ".repeat(100) };
-    expect(voiceStyler.instructions(long, p.baselineAffect).length).toBeLessThanOrEqual(1400);
+  it("truncates an overlong base line to MAX_INSTRUCTION_CHARS and keeps the voice anchor at the end", () => {
+    const long = { ...p.voice, baseInstructions: "Speak slowly. ".repeat(200) };
+    const out = voiceStyler.instructions(long, p.baselineAffect);
+    expect(out.length).toBeLessThanOrEqual(MAX_INSTRUCTION_CHARS);
+    expect(out.endsWith(VOICE_ANCHOR)).toBe(true);
+  });
+
+  it("pins the voice: the base line names the same adult woman's / man's voice, every instruction ends with the anchor", () => {
+    expect(p.voice.baseInstructions).toMatch(/Always the same adult (woman|man)'s voice/);
+    for (const label of ["angry", "distressed", "concerned", "sad", "neutral"] as const) {
+      expect(voiceStyler.instructions(p.voice, { ...p.baselineAffect, label, intensity: 0.9 }).endsWith(VOICE_ANCHOR)).toBe(true);
+    }
   });
 
   it("#75: always asks for natural, non-monotone delivery and adds a strong secondary dimension as undertone", () => {

@@ -6,6 +6,9 @@ describe("priceUsage (#72)", () => {
   it("prices uncached, cached and output tokens per 1M", () => {
     expect(priceUsage({ model: "gpt-5.4-mini", inputTokens: 1e6, cachedTokens: 5e5, outputTokens: 1e5 })).toBeCloseTo(0.8625);
   });
+  it("prices gpt-5.4, the stronger slow-brain model (#105)", () => {
+    expect(priceUsage({ model: "gpt-5.4", inputTokens: 1e6, cachedTokens: 5e5, outputTokens: 1e5 })).toBeCloseTo(0.5 * 2.5 + 0.5 * 0.25 + 1.5);
+  });
   it("prices STT per audio minute", () => {
     expect(priceUsage({ model: "gpt-4o-transcribe", audioMinutes: 10 })).toBeCloseTo(0.06);
   });

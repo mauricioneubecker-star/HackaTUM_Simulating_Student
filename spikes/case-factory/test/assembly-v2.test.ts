@@ -37,10 +37,11 @@ const run = (assemblyVersion?: "assembly@1" | "assembly@2") => generate({
   stages: createRealStages({ ...(assemblyVersion ? { assemblyVersion } : {}) }), outDir: tmp(), lints: defaultLints,
 });
 
-describe("assembly@1 (default) is unchanged", () => {
-  it("the default version is assembly@1 and the CLI defaults to it", () => {
-    expect(DEFAULT_ASSEMBLY_VERSION).toBe("assembly@1");
-    expect(parseCliArgs(["generate", "--disease", "angina-stable", "--row", "0"]).assembly).toBe("assembly@1");
+describe("assembly@1 (selectable, the pre-#150 behaviour) is unchanged", () => {
+  it("the default version is assembly@2 since the paid regenerate (#150); the CLI defaults to it and still accepts @1", () => {
+    expect(DEFAULT_ASSEMBLY_VERSION).toBe("assembly@2");
+    expect(parseCliArgs(["generate", "--disease", "angina-stable", "--row", "0"]).assembly).toBe("assembly@2");
+    expect(parseCliArgs(["generate", "--disease", "angina-stable", "--row", "0", "--assembly", "assembly@1"]).assembly).toBe("assembly@1");
     expect(parseCliArgs(["generate", "--disease", "angina-stable", "--row", "0", "--assembly", "assembly@2"]).assembly).toBe("assembly@2");
     expect(() => parseCliArgs(["generate", "--disease", "angina-stable", "--row", "0", "--assembly", "assembly@9"])).toThrow(/--assembly/);
   });
@@ -51,8 +52,8 @@ describe("assembly@1 (default) is unchanged", () => {
     expect(resolveAssembly(base, 58).extraFacts.find((f) => f.id === "F-smoking")?.lay).toBe("Twenty a day, for 30 years.");
   });
 
-  it("the default case has the module's pertinent negatives only, the old below-threshold results and no assembly lock entry", async () => {
-    const r = await run();
+  it("an assembly@1 case has the module's pertinent negatives only, the old below-threshold results and no assembly lock entry", async () => {
+    const r = await run("assembly@1");
     const c = JSON.parse(readFileSync(r.casePath, "utf8"));
     expect(c.medical.pertinentNegatives).toEqual(module.pertinentNegatives.map((n) => n.text));
     const lock = JSON.parse(readFileSync(r.lockPath, "utf8"));
@@ -130,7 +131,7 @@ describe("assembly@2 medication fact, GI-alarm negative, symmetric constraints (
     const stages = createRealStages({ assemblyVersion: "assembly@2" });
     const lock = { recordInput() {}, recordPrompt() {}, disease: "angina-stable" } as unknown as StageContext;
     const m2 = await stages.disease(lock);
-    const m1 = await createRealStages().disease(lock);
+    const m1 = await createRealStages({ assemblyVersion: "assembly@1" }).disease(lock);
     const find = (m: typeof module, row: { index: number; age: number; sex: "male" | "female" }, id: string) => moduleConstraintResults(m, row).find((x) => x.id === id);
     const f2 = find(m2, { index: 0, age: 40, sex: "female" }, "C-female-below-threshold");
     const m2m = find(m2, { index: 0, age: 40, sex: "male" }, "C-male-below-threshold");

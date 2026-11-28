@@ -15,7 +15,13 @@ import type { AffectState, EmotionTag, VoiceProfile, VoiceStyler } from "@vip/sh
 import { fineMood, type FineMood } from "./mood.js";
 
 /** Hard length cap of the instruction text (#75: was 400; the API allows 4096). */
-export const MAX_INSTRUCTION_CHARS = 1400; // #75: 900 cut the persona character at strong moods (API limit 4096)
+export const MAX_INSTRUCTION_CHARS = 1700; // #75: 900 cut the persona character at strong moods; 1700 for the voice anchors (API limit 4096)
+/**
+ * Last line of every instruction (listen test 2026-11-28: at "angry" / "in pain" the female marin voice sometimes
+ * dropped into a male-sounding register): the mood changes the delivery, never the speaker.
+ */
+export const VOICE_ANCHOR =
+  "Whatever the mood, keep exactly the same voice, pitch range and timbre as described at the start: the feeling changes how this person speaks, never who is speaking.";
 
 /** Speed range the styler may choose (OpenAI TTS accepts 0.25–4.0; outside this range speech sounds unnatural). */
 export const MIN_SPEED = 0.8; // #75 listen check: wider range (was 0.85-1.2), emotions were hard to hear
@@ -240,7 +246,7 @@ export const voiceStyler: VoiceStyler = {
    * @param voice Persona voice profile.
    * @param affect Current affect.
    * @param tags Optional tags of the current sentence.
-   * @returns At most MAX_INSTRUCTION_CHARS: base line, natural delivery, tone, pacing, undertone, tag hint.
+   * @returns At most MAX_INSTRUCTION_CHARS: base line, natural delivery, tone, pacing, undertone, tag hint, voice anchor.
    */
   instructions(voice: VoiceProfile, affect: AffectState, tags: EmotionTag[] = []): string {
     const band = bandOf(voicedIntensity(affect.intensity));
@@ -251,6 +257,7 @@ export const voiceStyler: VoiceStyler = {
     const parts = [NATURAL_DELIVERY, ...lines, undertone(affect, mood)].filter(Boolean);
     const hints = [...new Set(tags)].map((t) => TAG_HINT[t]).filter(Boolean);
     if (hints.length) parts.push(`Include ${hints.join(" and ")}.`);
+    parts.push(VOICE_ANCHOR);
     const tail = parts.join(" ");
     const base = fit(voice.baseInstructions.trim(), MAX_INSTRUCTION_CHARS - tail.length - 1);
     return fit(`${base} ${tail}`.trim(), MAX_INSTRUCTION_CHARS);

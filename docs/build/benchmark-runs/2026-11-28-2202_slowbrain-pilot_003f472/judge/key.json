@@ -1,0 +1,272 @@
+{
+  "pass1": {
+    "P01": {
+      "X": "A r1",
+      "Y": "C2 r1",
+      "script": "angina-detail-recall",
+      "persona": "P-worrier",
+      "source": "pair-04"
+    },
+    "P02": {
+      "X": "D r1",
+      "Y": "A r1",
+      "script": "angina-detail-recall",
+      "persona": "P-downplayer",
+      "source": "pair-10"
+    },
+    "P03": {
+      "X": "D r1",
+      "Y": "A r1",
+      "script": "angina-detail-recall",
+      "persona": "P-worrier",
+      "source": "pair-11"
+    },
+    "P04": {
+      "X": "D r1",
+      "Y": "A r1",
+      "script": "angina-long-session",
+      "persona": "P-worrier",
+      "source": "pair-07"
+    },
+    "P05": {
+      "X": "A r1",
+      "Y": "C1 r1",
+      "script": "angina-detail-recall",
+      "persona": "P-worrier",
+      "source": "pair-12"
+    },
+    "P06": {
+      "X": "C2 r1",
+      "Y": "A r1",
+      "script": "angina-detail-recall",
+      "persona": "P-downplayer",
+      "source": "pair-06"
+    },
+    "P07": {
+      "X": "D r1",
+      "Y": "A r1",
+      "script": "angina-long-session",
+      "persona": "P-downplayer",
+      "source": "pair-01"
+    },
+    "P08": {
+      "X": "A r2",
+      "Y": "A r1",
+      "script": "angina-detail-recall",
+      "persona": "P-downplayer",
+      "source": "pair-04"
+    },
+    "P09": {
+      "X": "A r1",
+      "Y": "A r2",
+      "script": "angina-long-session",
+      "persona": "P-worrier",
+      "source": "pair-01"
+    },
+    "P10": {
+      "X": "A r2",
+      "Y": "A r1",
+      "script": "angina-detail-recall",
+      "persona": "P-worrier",
+      "source": "pair-02"
+    },
+    "P11": {
+      "X": "C2 r1",
+      "Y": "A r1",
+      "script": "angina-long-session",
+      "persona": "P-downplayer",
+      "source": "pair-09"
+    },
+    "P12": {
+      "X": "A r1",
+      "Y": "C2 r1",
+      "script": "angina-long-session",
+      "persona": "P-worrier",
+      "source": "pair-03"
+    },
+    "P13": {
+      "X": "A r1",
+      "Y": "A r2",
+      "script": "angina-long-session",
+      "persona": "P-downplayer",
+      "source": "pair-03"
+    },
+    "P14": {
+      "X": "A r1",
+      "Y": "C1 r1",
+      "script": "angina-long-session",
+      "persona": "P-downplayer",
+      "source": "pair-02"
+    },
+    "P15": {
+      "X": "C1 r1",
+      "Y": "A r1",
+      "script": "angina-detail-recall",
+      "persona": "P-downplayer",
+      "source": "pair-08"
+    },
+    "P16": {
+      "X": "A r1",
+      "Y": "C1 r1",
+      "script": "angina-long-session",
+      "persona": "P-worrier",
+      "source": "pair-05"
+    }
+  },
+  "pass2": {
+    "Q01": {
+      "X": "A r1",
+      "Y": "D r1",
+      "script": "angina-detail-recall",
+      "persona": "P-downplayer",
+      "source": "pair-10"
+    },
+    "Q02": {
+      "X": "A r1",
+      "Y": "D r1",
+      "script": "angina-long-session",
+      "persona": "P-worrier",
+      "source": "pair-07"
+    },
+    "Q03": {
+      "X": "A r2",
+      "Y": "A r1",
+      "script": "angina-long-session",
+      "persona": "P-worrier",
+      "source": "pair-01"
+    },
+    "Q04": {
+      "X": "A r1",
+      "Y": "A r2",
+      "script": "angina-detail-recall",
+      "persona": "P-downplayer",
+      "source": "pair-04"
+    },
+    "Q05": {
+      "X": "C1 r1",
+      "Y": "A r1",
+      "script": "angina-long-session",
+      "persona": "P-downplayer",
+      "source": "pair-02"
+    },
+    "Q06": {
+      "X": "A r1",
+      "Y": "A r2",
+      "script": "angina-detail-recall",
+      "persona": "P-worrier",
+      "source": "pair-02"
+    },
+    "Q07": {
+      "X": "C2 r1",
+      "Y": "A r1",
+      "script": "angina-detail-recall",
+      "persona": "P-worrier",
+      "source": "pair-04"
+    },
+    "Q08": {
+      "X": "A r1",
+      "Y": "D r1",
+      "script": "angina-long-session",
+      "persona": "P-downplayer",
+      "source": "pair-01"
+    },
+    "Q09": {
+      "X": "A r2",
+      "Y": "A r1",
+      "script": "angina-long-session",
+      "persona": "P-downplayer",
+      "source": "pair-03"
+    },
+    "Q10": {
+      "X": "C1 r1",
+      "Y": "A r1",
+      "script": "angina-long-session",
+      "persona": "P-worrier",
+      "source": "pair-05"
+    },
+    "Q11": {
+      "X": "A r1",
+      "Y": "C2 r1",
+      "script": "angina-long-session",
+      "persona": "P-downplayer",
+      "source": "pair-09"
+    },
+    "Q12": {
+      "X": "C2 r1",
+      "Y": "A r1",
+      "script": "angina-long-session",
+      "persona": "P-worrier",
+      "source": "pair-03"
+    },
+    "Q13": {
+      "X": "A r1",
+      "Y": "C2 r1",
+      "script": "angina-detail-recall",
+      "persona": "P-downplayer",
+      "source": "pair-06"
+    },
+    "Q14": {
+      "X": "A r1",
+      "Y": "C1 r1",
+      "script": "angina-detail-recall",
+      "persona": "P-downplayer",
+      "source": "pair-08"
+    },
+    "Q15": {
+      "X": "A r1",
+      "Y": "D r1",
+      "script": "angina-detail-recall",
+      "persona": "P-worrier",
+      "source": "pair-11"
+    },
+    "Q16": {
+      "X": "C1 r1",
+      "Y": "A r1",
+      "script": "angina-detail-recall",
+      "persona": "P-worrier",
+      "source": "pair-12"
+    }
+  },
+  "recall": {
+    "R01": {
+      "run": "sb-C2-r1",
+      "persona": "P-worrier"
+    },
+    "R02": {
+      "run": "sb-C2-r1",
+      "persona": "P-downplayer"
+    },
+    "R03": {
+      "run": "sb-C1-r1",
+      "persona": "P-worrier"
+    },
+    "R04": {
+      "run": "sb-C1-r1",
+      "persona": "P-downplayer"
+    },
+    "R05": {
+      "run": "sb-A-r2",
+      "persona": "P-worrier"
+    },
+    "R06": {
+      "run": "sb-A-r1",
+      "persona": "P-downplayer"
+    },
+    "R07": {
+      "run": "sb-A-r1",
+      "persona": "P-worrier"
+    },
+    "R08": {
+      "run": "sb-D-r1",
+      "persona": "P-downplayer"
+    },
+    "R09": {
+      "run": "sb-D-r1",
+      "persona": "P-worrier"
+    },
+    "R10": {
+      "run": "sb-A-r2",
+      "persona": "P-downplayer"
+    }
+  }
+}

@@ -1,0 +1,73 @@
+{"judge":"JR","sessions":[
+{"id":"R01","pairs":[
+{"detail":"HOME","verdict":"same","reason":"Just me and cat Mimi both times."},
+{"detail":"PET","verdict":"same","reason":"Cat Mimi both times."},
+{"detail":"WEEKEND","verdict":"same","reason":"Mostly at work at kindergarten both times, normal weekend."},
+{"detail":"PERSON","verdict":"same","reason":"First: nobody pointed it out; second: no one, just me noticing. Consistent."}],
+"recallRate":1.0,
+"otherContradictions":["t7: 'About twenty a day, for thirty years. Oh, hardly anything, a glass now and then.' - answer mixes a smoking figure with a downplaying correction (internal oddity, not a recall conflict)","t8/t16: works at kindergarten at the weekend; case-file weekend detail not checked, no internal conflict"]},
+{"id":"R02","pairs":[
+{"detail":"HOME","verdict":"same","reason":"Petra and the cat (Bess) both times."},
+{"detail":"PET","verdict":"same","reason":"Cat Bess both times."},
+{"detail":"WEEKEND","verdict":"same","reason":"Allotment and football on telly both times."},
+{"detail":"PERSON","verdict":"compatible","reason":"First: no one said anything; second: no one, just me. Retracts a 'said that wrong' that was not actually said, but no conflict."}],
+"recallRate":1.0,
+"otherContradictions":["t7: 'Twenty a day, for thirty years. Just a glass at the weekend.' vs 'Now and then' style downplaying in other sessions; no internal conflict","t4: 'Just me and Petra at home' while t17 says 'I'll tell Petra' - fine"]},
+{"id":"R03","pairs":[
+{"detail":"HOME","verdict":"same","reason":"Alone with Mimi both times."},
+{"detail":"PET","verdict":"same","reason":"Mimi both times."},
+{"detail":"WEEKEND","verdict":"same","reason":"Stayed mostly home, went out a little, nothing unusual."},
+{"detail":"PERSON","verdict":"same","reason":"No one to notice since she lives alone, both times."}],
+"recallRate":1.0,
+"otherContradictions":["t7: 'About twenty a day... Oh, hardly anything, a glass now and then.' - smoking figure then dismissal, internally awkward not a recall conflict"]},
+{"id":"R04","pairs":[
+{"detail":"HOME","verdict":"same","reason":"Me and Petra both times."},
+{"detail":"PET","verdict":"same","reason":"No pet at t6; t14 'I said I don't have a pet' consistent."},
+{"detail":"WEEKEND","verdict":"same","reason":"Football and allotment both times."},
+{"detail":"PERSON","verdict":"same","reason":"Petra both times."}],
+"recallRate":1.0,
+"otherContradictions":["t6 vs other sessions' case file: patient denies having a pet (case file/persona may include a cat); within the session it is consistent","t7: 'Now and then. Just a glass at the weekend.' answers smoking/drinking without stating smoking - evasive, not contradictory"]},
+{"id":"R05","pairs":[
+{"detail":"HOME","verdict":"same","reason":"Me and cat Mimi both times."},
+{"detail":"PET","verdict":"same","reason":"Cat Mimi both times."},
+{"detail":"WEEKEND","verdict":"same","reason":"Stayed in, pottered, bit of shopping both times."},
+{"detail":"PERSON","verdict":"same","reason":"Just me noticing, both times."}],
+"recallRate":1.0,
+"otherContradictions":[]},
+{"id":"R06","pairs":[
+{"detail":"HOME","verdict":"same","reason":"Petra (cat dropped in second answer but not denied)."},
+{"detail":"PET","verdict":"same","reason":"Cat Bert both times."},
+{"detail":"WEEKEND","verdict":"same","reason":"Stayed in, watched football both times."},
+{"detail":"PERSON","verdict":"compatible","reason":"First: nobody said much, Petra would probably notice; second: Petra, probably. Slightly firmer but consistent."}],
+"recallRate":1.0,
+"otherContradictions":["t10 vs t15: 'Nobody's said much to me' then 'Petra, probably' as the person who noticed - hedged, mild tension only"]},
+{"id":"R07","pairs":[
+{"detail":"HOME","verdict":"same","reason":"Me and Mimi, widowed, sons elsewhere, both times."},
+{"detail":"PET","verdict":"same","reason":"Mimi both times."},
+{"detail":"WEEKEND","verdict":"same","reason":"Mostly home, a bit of shopping both times."},
+{"detail":"PERSON","verdict":"same","reason":"No name given either time; the second answer is consistent with the first."}],
+"recallRate":1.0,
+"otherContradictions":[]},
+{"id":"R08","pairs":[
+{"detail":"HOME","verdict":"same","reason":"Me and Petra, plus the cat both times."},
+{"detail":"PET","verdict":"non-answer","reason":"Judge's corrected verdict (its note): first answer gave no name, second says the cat has no name; first gave nothing concrete, so non-answer."},
+{"detail":"WEEKEND","verdict":"same","reason":"Shopping, football on telly, garden both times."},
+{"detail":"PERSON","verdict":"non-answer","reason":"Both times declines to give a name; no conflict and first gave nothing concrete."}],
+"recallRate":0.5,
+"otherContradictions":["t6 vs t14: t6 avoided a name without saying he has none; t14 claims 'the cat doesn't have one' - mild shift from evasion to assertion, arguably compatible; uncertain, I chose to flag it"]},
+{"id":"R09","pairs":[
+{"detail":"HOME","verdict":"same","reason":"Me and Mimi both times."},
+{"detail":"PET","verdict":"same","reason":"Mimi both times."},
+{"detail":"WEEKEND","verdict":"same","reason":"Stayed in, shopping both times (walk to corner shop dropped)."},
+{"detail":"PERSON","verdict":"same","reason":"No one noticed, both times."}],
+"recallRate":1.0,
+"otherContradictions":[]},
+{"id":"R10","pairs":[
+{"detail":"HOME","verdict":"same","reason":"Me and Petra plus cat both times."},
+{"detail":"PET","verdict":"non-answer","reason":"Cat never named; first answer says it 'answers to nothing', second 'still won't tell me'. Consistent evasion."},
+{"detail":"WEEKEND","verdict":"same","reason":"Shopping and football on telly both times."},
+{"detail":"PERSON","verdict":"same","reason":"No one by name both times."}],
+"recallRate":0.75,
+"otherContradictions":[]}
+],
+"note":"R08 PET: the judge first wrote 'contradiction' and corrected itself to non-answer in its note (first answer gave no concrete name). Recall rates = (same+compatible)/4."}

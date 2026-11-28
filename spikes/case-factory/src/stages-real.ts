@@ -15,10 +15,10 @@ import { citedIds, readExcerptFile, renderExcerpts } from "./guidelines.js";
 import { evaluateModule } from "./constraints/module.js";
 import { DiseaseModule as DiseaseModuleSchema } from "./disease/schema.js";
 import { ENRICH_PROMPT_VERSION, ENRICH_PROMPT_VERSION_V3, type EnrichVersion, EnrichmentSchema, enrichPersona, type JsonLlm } from "./persona/enrich.js";
-import { drawFirstName, drawSurname } from "./persona/names.js";
+import { NAMES_VERSION, drawFirstName, drawSurname } from "./persona/names.js";
 import { rowSubstream } from "./persona/prng.js";
 import { formerOccupation, isRetired, occupationEnglish, stripInvisible } from "./persona/occupation.js";
-import { BEHAVIOUR_MAP_VERSION, DEFAULT_ROWS_PATH, loadRows, samplePersona, type NemotronRow } from "./persona/sample.js";
+import { DEFAULT_BEHAVIOUR_MAP, DEFAULT_ROWS_PATH, loadRows, samplePersona, type BehaviourMapVersion, type NemotronRow } from "./persona/sample.js";
 import type { ConstraintRow, PersonaFacts } from "./constraints/types.js";
 import type { AuditFinding, DiseaseModule, PersonaDraft, Stages, StageContext, Verdict } from "./types.js";
 
@@ -47,6 +47,11 @@ export interface RealStagesOptions {
    * under-threshold constraints; it changes the LLM prompts, so it needs a paid regenerate (cache miss on replay).
    */
   assemblyVersion?: AssemblyVersion;
+  /**
+   * OCEAN to behaviour mapping (default {@link DEFAULT_BEHAVIOUR_MAP}, #163). Another version changes the persona's
+   * behaviour and so the binding and audit prompts: cached cases made with the default then replay with a miss.
+   */
+  behaviourMap?: BehaviourMapVersion;
 }
 
 /**
@@ -114,6 +119,7 @@ function exposureFacts(assembly: Assembly, age: number, draw: ExposureDraw): Per
  */
 export function createRealStages(opts: RealStagesOptions = {}): Stages {
   const dir = opts.registryDir ?? REGISTRY_DIR;
+  const behaviourMap = opts.behaviourMap ?? DEFAULT_BEHAVIOUR_MAP;
   const version = opts.assemblyVersion ?? DEFAULT_ASSEMBLY_VERSION;
   const assemblies = new Map<string, { assembly: Assembly; text: string; overlay?: { overlay: AssemblyV2; text: string } }>();
 
@@ -183,14 +189,14 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
 
     async persona(ctx): Promise<PersonaDraft> {
       const rows = loadRows(opts.rowsPath ?? DEFAULT_ROWS_PATH);
-      const seeded = samplePersona(rows, ctx.seed, ctx.row);
+      const seeded = samplePersona(rows, ctx.seed, ctx.row, behaviourMap);
       ctx.recordInput(`dataset-row:${seeded.rowIndex}`, JSON.stringify(seeded.row));
       const sex = seeded.row.sex === "Weiblich" ? "female" : "male";
       // Name drawn in code from streams keyed on (seed, row) (#146, research 07 2.2): the LLM never picks it.
       const firstName = drawFirstName(rowSubstream(ctx.seed, seeded.rowIndex, "firstname"), sex, seeded.row.age);
       const surname = drawSurname(rowSubstream(ctx.seed, seeded.rowIndex, "surname"));
       const fullName = `${firstName} ${surname}`;
-      const version: EnrichVersion = opts.enrichVersion ?? ENRICH_PROMPT_VERSION;
+      const version: EnrichVersion = opts.enrichVersion ?? ENRICH_PROMPT_VERSION_V3; // #149: default since the paid regenerate of 2026-11-28 23:10
       const v3 = version === ENRICH_PROMPT_VERSION_V3;
       const rowDe = stripInvisible(seeded.row.occupation).trim();
       const former = v3 && isRetired(seeded.row) ? formerOccupation(ctx.seed, seeded.rowIndex) : undefined;
@@ -206,7 +212,8 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
       };
       const r = await enrichPersona(jsonLlm, seeded.row, seeded.ocean, fullName, 2, { version, ...(former ? { formerOccupation: former } : {}) });
       ctx.recordPrompt("persona-enrich", version);
-      ctx.recordPrompt("behaviour-map", BEHAVIOUR_MAP_VERSION);
+      ctx.recordPrompt("behaviour-map", behaviourMap);
+      ctx.recordPrompt("names", NAMES_VERSION);
       ctx.recordModel("persona-enrich", ctx.llm.model);
       if (!r.ok || !r.enrichment) {
         throw new PersonaRejectedError([...r.findings.map((f) => f.reason), ...(r.schemaErrors ?? [])]);

@@ -1,0 +1,30 @@
+{
+  "key": "d813308c88df7a223f5bf9cd7857f5ecea0c7020924336e44c29fba797e15ea2",
+  "stage": "persona-enrich",
+  "promptVersion": "persona-enrich@3",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 421,
+    "cachedTokens": 0,
+    "outputTokens": 275
+  },
+  "output": {
+    "biography": "Angelika Schmitt is a 71-year-old retired primary school teacher from Warendorf in North Rhine-Westphalia. She lives with her husband in a home they own and has built a steady, well-organized life around family routines, a tidy household, and a practical sense of independence. After years in the classroom, she still carries the habits of a teacher into everyday life: she likes things prepared in advance, enjoys keeping plans clear, and has a patient way of sorting out details. In retirement, she has more time for reading, small projects at home, walks, and meeting people she knows from the neighborhood and former school circles. She appreciates lively conversation, but she is also comfortable with quiet time and a predictable daily rhythm. Her manner is warm but straightforward, with enough confidence to speak her mind when needed.",
+    "yearsInCurrentJob": 0,
+    "children": [],
+    "partnerLivesWithPerson": true,
+    "family": "Married and living with her husband in their own home; no children in the household.",
+    "hobbies": [
+      "reading",
+      "gardening",
+      "walking",
+      "puzzling out practical home projects",
+      "meeting friends and former colleagues"
+    ],
+    "speechStyle": "Open and lively, but also structured and clear. She speaks confidently, prefers well-chosen words, and tends to stay composed and direct rather than overly sentimental."
+  }
+}

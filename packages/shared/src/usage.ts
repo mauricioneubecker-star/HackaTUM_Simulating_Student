@@ -4,7 +4,7 @@
  */
 
 /** Which kind of paid call a record describes. */
-export type UsageKind = "speaker" | "brain" | "analyzer" | "stt" | "tts" | "realtime";
+export type UsageKind = "speaker" | "brain" | "slow_brain" | "analyzer" | "stt" | "tts" | "realtime";
 
 /** Which program produced the record. */
 export type UsageSource = "agent" | "server" | "cli" | "scenario" | "probe";

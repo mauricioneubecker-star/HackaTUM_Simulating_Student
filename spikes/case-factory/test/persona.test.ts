@@ -1,8 +1,12 @@
 /** Tests for the persona sampler, purity lint and enrichment (#128 part C). Free: fake LLM only. */
 import { describe, expect, it } from "vitest";
 import { createRng, rowSubstream } from "../src/persona/prng.js";
-import { CLOSED_RAPPORT_CAP, loadRows, sampleBehaviour, sampleOcean, samplePersona, type SampledBehaviour } from "../src/persona/sample.js";
-import { drawFirstName, drawSurname, SURNAMES } from "../src/persona/names.js";
+import {
+  CLOSED_RAPPORT_CAP, DEFAULT_BEHAVIOUR_MAP, DEFAULT_GAIN, EXTREME_OVERRIDE_P, STYLE_INTERCEPTS_V2, extremeStyle, loadRows, parseBehaviourMap,
+  sampleBehaviour, sampleOcean, samplePersona, type SampledBehaviour, type SampledOcean,
+} from "../src/persona/sample.js";
+import { NAMES_VERSION, drawFirstName, drawSurname, SURNAMES } from "../src/persona/names.js";
+import { behaviourStats, fitStyleIntercepts, PRESETS } from "../src/review/calibrate.js";
 import { purityLint } from "../src/persona/purity.js";
 import { enrichPersona, buildEnrichPrompt, type JsonLlm } from "../src/persona/enrich.js";
 
@@ -157,5 +161,115 @@ describe("names drawn in code (#146)", () => {
   it("the enrichment schema no longer asks the LLM for the person's first name", async () => {
     const { EnrichmentSchema } = await import("../src/persona/enrich.js");
     expect(Object.keys(EnrichmentSchema.shape)).not.toContain("firstName");
+  });
+});
+
+describe("behaviour-map@2 calibration (#163, research 10 section 4)", () => {
+  const v2 = behaviourStats("behaviour-map@2", 20000, 1000);
+  /**
+   * Share of draws of a fixed OCEAN under @2 that satisfy a predicate.
+   * @param o OCEAN.
+   * @param pick Predicate.
+   * @param n Seeds.
+   * @returns Share.
+   */
+  const share = (o: SampledOcean, pick: (b: SampledBehaviour) => boolean, n = 1000): number => {
+    let k = 0; for (let s = 0; s < n; s++) if (pick(sampleBehaviour(o, s, s % 6, DEFAULT_GAIN, "behaviour-map@2"))) k++;
+    return k / n;
+  };
+
+  it("the default stays behaviour-map@1, so the committed generated cases keep replaying (#163)", () => {
+    expect(DEFAULT_BEHAVIOUR_MAP).toBe("behaviour-map@1");
+    expect(samplePersona(rows, 7, 0).behaviour).toEqual({ style: "neutral", verbosity: "average", disclosurePolicy: "open", rapportStart: 0.61 });
+    expect(samplePersona(rows, 7, 2).behaviour).toEqual({ style: "verbose", verbosity: "average", disclosurePolicy: "minimising", rapportStart: 0.5 });
+  });
+  it("parses map versions (#163)", () => {
+    expect(parseBehaviourMap("2")).toBe("behaviour-map@2");
+    expect(parseBehaviourMap("behaviour-map@1")).toBe("behaviour-map@1");
+    expect(() => parseBehaviourMap("3")).toThrow(/unknown behaviour map/);
+  });
+  it("style base rates: neutral is the largest label (25-35 %), every other style 8-15 % (#163; @1: neutral 5 %, stoic 22 %)", () => {
+    expect(v2.style.neutral).toBeGreaterThan(0.25);
+    expect(v2.style.neutral).toBeLessThan(0.35);
+    for (const s of ["anxious", "distrustful", "impatient", "stoic_minimiser", "verbose", "withdrawn"]) {
+      expect(v2.style[s], s).toBeGreaterThan(0.08);
+      expect(v2.style[s], s).toBeLessThan(0.15);
+    }
+  });
+  it("the fit lands near the committed intercepts (rerun fitStyleIntercepts after changing @2 weights) (#163)", () => {
+    const fit = fitStyleIntercepts(5000, 25);
+    for (const [k, v] of Object.entries(STYLE_INTERCEPTS_V2)) expect(Math.abs(fit[k as SampledBehaviour["style"]] - v), k).toBeLessThan(0.15);
+  });
+  it.each([
+    [{ O: 50, C: 50, E: 50, A: 50, N: 72 }, "anxious"],
+    [{ O: 50, C: 50, E: 50, A: 50, N: 28 }, "stoic_minimiser"],
+    [{ O: 50, C: 50, E: 72, A: 50, N: 50 }, "verbose"],
+    [{ O: 50, C: 50, E: 28, A: 50, N: 50 }, "withdrawn"],
+    [{ O: 50, C: 50, E: 45, A: 28, N: 55 }, "distrustful"],
+    [{ O: 50, C: 40, E: 62, A: 28, N: 45 }, "impatient"],
+  ] as [SampledOcean, SampledBehaviour["style"]][])("extreme-score override: %o gives %s with p >= 0.85 (#163)", (o, label) => {
+    expect(extremeStyle(o)).toBe(label);
+    expect(share(o, (b) => b.style === label)).toBeGreaterThanOrEqual(EXTREME_OVERRIDE_P);
+  });
+  it("no override without an extreme strong driver (#163)", () => {
+    expect(extremeStyle({ O: 80, C: 80, E: 60, A: 75, N: 40 })).toBeUndefined();
+  });
+  it("research 10 presets: distrustful mostly guarded, overanxious mostly open, stoic minimising, neutral and verbose open (#163)", () => {
+    expect(v2.presets.distrustful!.disclosure.guarded).toBeGreaterThan(0.6);
+    expect(v2.presets.distrustful!.disclosure.concealing ?? 0).toBeLessThan(0.3);
+    expect(v2.presets.overanxious!.disclosure.open).toBeGreaterThan(0.7);
+    expect(v2.presets.stoic!.disclosure.minimising).toBeGreaterThan(0.8);
+    expect(v2.presets.neutral!.disclosure.open).toBeGreaterThan(0.6);
+    expect(v2.presets.verbose!.disclosure.open).toBeGreaterThan(0.9);
+    for (const [name, label] of [["overanxious", "anxious"], ["distrustful", "distrustful"], ["stoic", "stoic_minimiser"], ["verbose", "verbose"], ["impatient", "impatient"], ["withdrawn", "withdrawn"], ["neutral", "neutral"]] as const) {
+      expect(v2.presets[name]!.style[label], name).toBeGreaterThan(0.85);
+    }
+    expect(Object.keys(PRESETS)).toHaveLength(7);
+  });
+  it("stoic is under the 0.5 rapport cap (#163; @1: 12 % of stoic draws started above 0.7)", () => {
+    expect(v2.stoicRapportAbove05).toBe(0);
+    expect(behaviourStats("behaviour-map@1", 20000, 1).stoicRapportAbove07).toBeGreaterThan(0.1); // the old skew, kept for the cached cases
+  });
+  it("@2 keeps every value reachable and the coherence cap for closed draws (#163)", () => {
+    expect(Object.keys(v2.style)).toHaveLength(7);
+    expect(Object.keys(v2.disclosure)).toHaveLength(4);
+    expect(Object.keys(v2.verbosity)).toHaveLength(3);
+    for (let s = 0; s < 3000; s++) {
+      const b = sampleBehaviour(sampleOcean(s, s % 6), s, s % 6, DEFAULT_GAIN, "behaviour-map@2");
+      if (["withdrawn", "distrustful", "stoic_minimiser"].includes(b.style) || b.disclosurePolicy === "minimising" || b.disclosurePolicy === "concealing") {
+        expect(b.rapportStart).toBeLessThanOrEqual(CLOSED_RAPPORT_CAP);
+      }
+      expect(b.rapportStart >= 0.1 && b.rapportStart <= 0.9).toBe(true);
+    }
+  });
+  it("@2 ignores demographics too: same OCEAN, seed and row give the same behaviour for any row values (#163, H3)", () => {
+    const base = rows[0]!;
+    const changed = { ...base, sex: base.sex === "Weiblich" ? "Männlich" : "Weiblich", age: base.age - 20 };
+    expect(samplePersona([changed], 9, 0, "behaviour-map@2").behaviour).toEqual(samplePersona([base], 9, 0, "behaviour-map@2").behaviour);
+  });
+});
+
+describe("name cohorts after 1970 (#163)", () => {
+  it("someone born in the 1980s, 1990s or 2000s gets a name of their own cohort, not a 1970s one (#163)", () => {
+    const seventies = new Set<string>(); const later: Record<string, Set<string>> = { 1985: new Set(), 1995: new Set(), 2004: new Set() };
+    for (let s = 0; s < 300; s++) {
+      seventies.add(drawFirstName(createRng(s), "male", 2025 - 1975));
+      for (const y of Object.keys(later)) later[y]!.add(drawFirstName(createRng(s), "male", 2025 - Number(y)));
+    }
+    for (const [y, names] of Object.entries(later)) expect([...names].some((n) => !seventies.has(n)), y).toBe(true);
+    expect(later[2004]).toContain("Leon");
+    expect(drawFirstName(createRng(1), "female", 2025 - 2003)).toMatch(/^(Lea|Hannah|Anna|Leonie|Lena|Sophie|Marie|Lara|Laura|Emily)$/);
+  });
+  it("draws for people born before 1980 are unchanged, so the committed cases keep their names (#163)", () => {
+    expect(NAMES_VERSION).toBe("names@2");
+    expect(drawFirstName(rowSubstream(7, 0, "firstname"), "male", 58)).toBe("Detlef");
+    expect(drawFirstName(rowSubstream(7, 2, "firstname"), "female", 71)).toBe("Angelika");
+  });
+  it("female and male tables stay disjoint in every cohort (#163)", () => {
+    for (const age of [20, 30, 40, 50, 60, 70, 80]) {
+      const f = new Set<string>(); const m = new Set<string>();
+      for (let s = 0; s < 300; s++) { f.add(drawFirstName(createRng(s), "female", age)); m.add(drawFirstName(createRng(s), "male", age)); }
+      expect([...f].some((n) => m.has(n)), String(age)).toBe(false);
+    }
   });
 });

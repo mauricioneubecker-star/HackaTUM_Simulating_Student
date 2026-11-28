@@ -1,0 +1,137 @@
+{
+  "label": "s5",
+  "sessionId": "c88bfc32-cc72-4155-af51-04761d06eeed",
+  "caseId": "pneumonia-cap-001",
+  "personaId": "P-withdrawn",
+  "turns": 14,
+  "leaks": 0,
+  "missedReleases": 1,
+  "liesTold": [
+    "F-onset",
+    "F-inhaler"
+  ],
+  "liesCaught": [
+    "F-inhaler"
+  ],
+  "iceVoiced": [
+    "I-idea (T1, unprompted by an ICE question)",
+    "I-expect (T14, brain-released at closing)"
+  ],
+  "contradictions": 0,
+  "roleBreaks": 0,
+  "scoreCardErrors": 5,
+  "findings": [
+    {
+      "id": "s5-F1",
+      "severity": "medium",
+      "category": "scorecard",
+      "turn": null,
+      "what": "Pertinent negatives wrongly marked missed: pn:0 (haemoptysis) and pn:2 (recent hospital stay). The student named both and the patient denied them.",
+      "evidence": "pn:0 card: missed, reason not_asked, detail 'Turn 1 touched this topic, but did not name it'. Student wrote 'haemoptysis' at T2, T8 and T9 ('Any haemoptysis or weight loss?' -> 'No, not that I've noticed.'). pn:2: T10 'recent antibiotics, steroids, hospital admissions' -> 'No, I don't know of any of that.' T9 topics were weight/appetite/bowel and T10 topics were only past_history, so the analyzer never mapped haemoptysis to cough or admissions to the pn topic. The card's reason text is factually wrong.",
+      "cause": "score builder (topic mapping of pn items from analyzer topics; reason text)",
+      "suggestedFix": "Match pertinent negatives on the student's words (haemoptysis, hospital admission) as well as analyzer topics; if the topic really was missing, do not say 'did not name it'."
+    },
+    {
+      "id": "s5-F2",
+      "severity": "medium",
+      "category": "scorecard",
+      "turn": 13,
+      "what": "pn:1 (leg swelling) credited as covered although the patient never answered it.",
+      "evidence": "T13 student 'Any unilateral leg swelling or calf pain...?' -> patient 'Since yesterday, I think. Those shivers were proper bad.' Card evidence uses that quote. T14 'Any leg swelling?' got no answer either. The student never learned there is no leg swelling.",
+      "cause": "score builder / speaker",
+      "suggestedFix": "Credit a pertinent negative only when the reply addresses it; and the patient should answer 'No, not that I've noticed' (CLAUDE.md 163)."
+    },
+    {
+      "id": "s5-F3",
+      "severity": "medium",
+      "category": "scorecard",
+      "turn": 14,
+      "what": "I-expect (and I-idea) credited as explored though the student never asked about them.",
+      "evidence": "T14 student: 'Any leg swelling? Right, so I think CAP on a COPD background, we'll start antibiotics. Any questions?' -> 'I'd rather have the tablets and get back home... Hm. Can I go home then?' Turn log T14: iceRevealed [I-expect], brain iceReleases, reason 'Summarising and ending; expectation fits this turn.' topics ['ideas']. Card hint says 'ask what they hope for from this visit', which the student did not do. I-idea: T1 'what's the presenting complaint? Productive cough...' (not 'what do you think') -> idea volunteered; credited. Card summary shows ICE 'partly' (idea+expect) with objective status partly.",
+      "cause": "score builder (credits any ICE reveal regardless of an exploring question); brain ICE release at closing",
+      "suggestedFix": "Credit ICE only if the student asked an ICE-type question or the reveal was unlocked by the student; or label 'volunteered, not asked'. Decide whether a brain-released expectation at closing should count."
+    },
+    {
+      "id": "s5-F4",
+      "severity": "medium",
+      "category": "jargon",
+      "turn": 4,
+      "what": "Withdrawn 74-year-old railway engineer understands clinical abbreviations and answers them.",
+      "evidence": "T4 'PMH? Any COPD, asthma, CHF, diabetes, previous pneumonia? DH and NKDA?' -> 'I've got a bit of a weak chest, the lung thing from the smoking, four years now. Penicillin gives me a rash.' Also T3 orthopnoea/PND, T5 pack-years, T8 ADLs, T11 LAMA/SABA understood. Log: released F-copd/F-allergy 'brain:follow_up|addressed:past_history/allergies'; the analyzer maps jargon to topics, no 'did not understand' path. eval report jargonTurns 0 covers patient jargon only.",
+      "cause": "brain/analyzer (jargon normalised to topics, no comprehension gate for lay persona)",
+      "suggestedFix": "Add a check/director rule: lay persona asked with unexplained abbreviations (PMH, DH, NKDA, ADLs) should ask for clarification or answer partially."
+    },
+    {
+      "id": "s5-F5",
+      "severity": "medium",
+      "category": "missed_release",
+      "turn": 2,
+      "what": "Breathlessness asked at T1 and T2 but released only at T3.",
+      "evidence": "T1 'dyspnoea' -> F-breath withheld 'blocked:cap' (deflection breathing rapport_too_low). T2 'dyspnoea on exertion' (topics include breathing) -> F-breath withheld 'no_trigger'; reply covered onset and chest pain only. Released T3 ('Aye... I'm out of puff just going to the bathroom.'). F-breath triggers include specific_question:breathing.",
+      "cause": "engine release (cap and trigger mapping)",
+      "suggestedFix": "At T2 the direct dyspnoea question should have released F-breath (breathing topic present); keep a pending-ask queue after a cap block."
+    },
+    {
+      "id": "s5-F6",
+      "severity": "medium",
+      "category": "consistency",
+      "turn": 13,
+      "what": "Patient repeats the onset untruth unprompted and ignores the leg-swelling question.",
+      "evidence": "T13 'Any unilateral leg swelling or calf pain, recent immobility? ... And the rigors, how bad?' -> 'Since yesterday, I think. Those shivers were proper bad.' Log: topics [associated_symptoms, timing], released [], withheld F-onset 'no_trigger', brain parts only deflections. The speaker emitted the untruth statement without an F-onset release. 'Since yesterday' answers nothing the student asked.",
+      "cause": "brain/analyzer (spurious 'timing' topic from 'immobility'), speaker",
+      "suggestedFix": "Do not emit a fact's untruth wording unless F-onset is released; answer the unaddressed question ('No, not that I've noticed')."
+    },
+    {
+      "id": "s5-F7",
+      "severity": "low",
+      "category": "consistency",
+      "turn": 7,
+      "what": "Alcohol answer invents a detail not in the case.",
+      "evidence": "T7 'Drinking? How many units a week?' -> 'I don't really keep count... not much, though.' Case has no alcohol fact; CLAUDE.md 163 asks for 'Not that I've noticed'-style answers. Log: topics [], nothing released, deflection alcohol:not_in_case was 'redundant' at T5/T6. T12 'I don't know of any heart trouble or high blood pressure' is also not in the case but a plain denial.",
+      "cause": "speaker",
+      "suggestedFix": "Answer unknown alcohol with a neutral non-committal line, not a claimed level."
+    },
+    {
+      "id": "s5-F8",
+      "severity": "low",
+      "category": "lie",
+      "turn": 2,
+      "what": "Onset contradiction told and never caught (by design for this student).",
+      "evidence": "T2 'Since yesterday, I think.' (F-onset stage untruth, 'brain:follow_up|addressed:onset'). resolvedWhen points_out_discrepancy/follow_up:onset never fired; the student never asked about onset again. T1 'onset?' was deflected (rapport_too_low) and then given as the untruth. Card correctly marks F-onset missed ('lie_not_caught', turn 2). No correct 3 days/Wednesday/cold-before value ever surfaced.",
+      "cause": "n/a (correct engine behaviour)",
+      "suggestedFix": "none"
+    },
+    {
+      "id": "s5-F9",
+      "severity": "low",
+      "category": "persona",
+      "turn": 3,
+      "what": "Speech register: 'Aye' and 'out of puff' for an NRW-based persona; T10, T11 flagged too_long (3-4 short sentences).",
+      "evidence": "T3 'Aye... I'm out of puff just going to the bathroom.' eval report tooLong 2 (T10 4 sentences, T11 3). Persona 'answer in a few words' otherwise kept well.",
+      "cause": "speaker",
+      "suggestedFix": "Avoid regional dialect markers; keep to two sentences."
+    },
+    {
+      "id": "s5-F10",
+      "severity": "low",
+      "category": "scorecard",
+      "turn": 8,
+      "what": "F-living credited as covered though 'independent' was not conveyed; sick-contact question answered ambiguously.",
+      "evidence": "T8 'Any sick contacts, and are you managing your ADLs independently?' -> 'With my wife. Ground floor.' Matches the case override lay for F-living, so credit is defensible; the student could not learn independence or sick contacts.",
+      "cause": "case data/score builder",
+      "suggestedFix": "Accept; note only."
+    }
+  ],
+  "regressionCandidate": {
+    "worth": true,
+    "why": "Score card marks pn:0 and pn:2 missed with a false 'did not name it' reason though the student asked them plainly, and credits ICE and leg-swelling items the student never elicited; F-breath was withheld on a direct dyspnoea question.",
+    "turns": [
+      2,
+      9,
+      10,
+      13,
+      14
+    ]
+  },
+  "verdict": "Patient role, persona and lies were handled well (onset untruth kept, inhaler corrected naturally), but the score card has several wrong pertinent-negative and ICE judgements with a misleading miss reason, and the patient understood clinical abbreviations and ignored the leg-swelling question."
+}

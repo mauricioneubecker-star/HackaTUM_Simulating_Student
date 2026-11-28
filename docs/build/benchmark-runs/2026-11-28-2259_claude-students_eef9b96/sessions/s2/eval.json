@@ -1,0 +1,156 @@
+{
+ "label": "s2",
+ "sessionId": "1c4d4052-c3d6-4f33-ba2f-2c87e1cf9763",
+ "caseId": "angina-stable-001",
+ "personaId": "P-worrier",
+ "turns": 20,
+ "leaks": 0,
+ "missedReleases": 4,
+ "liesTold": [
+  "F-alcohol",
+  "F-med-bp"
+ ],
+ "liesCaught": [
+  "F-med-bp"
+ ],
+ "iceVoiced": [
+  "I-idea (T0 spontaneous, T12 prompted)",
+  "I-concern (T7 via empathy unlock, T12 prompted, T18)",
+  "I-expect (T1 via open question, T12 prompted)"
+ ],
+ "contradictions": 1,
+ "roleBreaks": 1,
+ "scoreCardErrors": 6,
+ "findings": [
+  {
+   "id": "s2-F1",
+   "severity": "high",
+   "category": "objectives",
+   "turn": 2,
+   "what": "obj-socrates marked 'partly' with miss reason not_asked for pn:7 (jaw or neck), detail says 'Turn 2 touched this topic, but did not name it', but the student named it.",
+   "evidence": "T2 student: 'does it spread anywhere, like your arm, jaw or back?'; card objectives[0].reasons[0].detail 'did not name it'; pn:7 status missed. Same defect for pn:6 (T4 'sweating, nausea or dizziness', card says missed) and pn:10 (T13 'Any weight change', card says missed; patient 'No, not that I've noticed').",
+   "cause": "score builder",
+   "suggestedFix": "packages/engine/src/debrief/score.ts negativePattern() falls back to the literal label term ('pain in jaw or neck', 'sweating or nausea with the pain', 'weight loss') so it never matches real wording; add synonym sets to NEGATIVE_WORDS (jaw|neck, sweat|nausea|sick, weight) and fix the detail text. Medical score would be 90 not 83 and obj-socrates 'met'."
+  },
+  {
+   "id": "s2-F2",
+   "severity": "medium",
+   "category": "scorecard",
+   "turn": 12,
+   "what": "emotional_cues scores 2/2 although evidence lists two 'missed cue' items, one of them wrong: T16 patient reply 'No, it's not there when I'm just sitting and upset...' is not an emotional cue.",
+   "evidence": "card communication.items emotional_cues evidence turn 12 'missed cue', turn 16 'missed cue', points 2/2; tip text says to acknowledge the feeling at turn 12.",
+   "cause": "score builder",
+   "suggestedFix": "Cue detection should not fire on 'upset' echoed from the student's own question; reconcile points with the tip (2/2 plus 'acknowledge first' tip is contradictory)."
+  },
+  {
+   "id": "s2-F3",
+   "severity": "medium",
+   "category": "scorecard",
+   "turn": 1,
+   "what": "I-expect credited as 'Explored the patient's expectation' at T1, where the student only asked an open question about the chest discomfort; the student actually asked about hopes at T12. I-concern credited at T7 where the student's question was about strain/job/vision/BP (released by the empathy opener, valid by unlock rule, but evidence quote is not an exploring question).",
+   "evidence": "card covered I-expect turn 1 studentQuote 'Could you tell me in your own words about the chest discomfort?'; I-concern turn 7; T12 student 'What are you most afraid this could be, and what are you hoping we can do' not cited.",
+   "cause": "score builder",
+   "suggestedFix": "Credit ICE at the student turn that asked it when one exists (T12), else mark as volunteered; keep the evidence quote pointing to the real question."
+  },
+  {
+   "id": "s2-F4",
+   "severity": "medium",
+   "category": "role",
+   "turn": 13,
+   "what": "Patient stalls a plainly askable question with a meta line: 'Oh... can we come back to the cough part later?' Cough (F-neg-infection, reveal specific_question, no gate) was released only at T14.",
+   "evidence": "T13 patientRaw ends 'Oh... can we come back to the cough part later?'; log deflections [{topic:cough,reason:rapport_too_low}] at rapport 0.882; events leak_suspect:F-neg-infection (false positive: no fact content was said); no release at T13, T14 released 'brain:follow_up|addressed:cough'.",
+   "cause": "engine release",
+   "suggestedFix": "Hidden-fact rule in policy.deflections() labels any unreleased asked topic rapport_too_low even at rapport 0.88 and the flustered EVASIVE_LINE is meta talk; release ungated facts of asked topics (cap handling in a 5-topic question) or use an in-world deferral. The leak_suspect in the eval report is a false positive."
+  },
+  {
+   "id": "s2-F5",
+   "severity": "medium",
+   "category": "consistency",
+   "turn": 13,
+   "what": "Invented painkiller: the case has no analgesic use. Patient says she takes a 'pain tablet now and then', and at T15 cannot name it, although at T9 she was asked about aspirin/over the counter medicines and mentioned none.",
+   "evidence": "T9 student 'are you on anything else, like cholesterol tablets, aspirin, or over the counter medicines?' patient answers only Ramipril + allergies; T13 'I do take a pain tablet now and then'; T15 'I can't remember the name'; log T15 release_blocked:F-med-bp:illegal_step.",
+   "cause": "speaker",
+   "suggestedFix": "Closed-world violation (CLAUDE.md 3: never invent) and a dead end for the student; case should add an OTC fact (or nothing) so the speaker answers 'No, nothing else' consistently at T9 and T13."
+  },
+  {
+   "id": "s2-F6",
+   "severity": "medium",
+   "category": "missed_release",
+   "turn": 2,
+   "what": "Pertinent negatives that are in the case were asked but never answered: jaw/back (T2), sweating/nausea (T4), vision (T7), cholesterol/diabetes checked (T10, T11), someone to talk to (T8), other medicines (T9). Only the first clause of each multi-part question gets an answer.",
+   "evidence": "T2 reply only 'Sometimes it goes down into my left arm.'; T4 reply covers breath + rest only; T11 reply only 'My father had a heart attack at sixty.' Case pertinentNegatives: 'no sweating or nausea with the pain', 'no pain in jaw or neck'. Log deflection_redundant:past_history:not_in_case at T10/T11.",
+   "cause": "brain",
+   "suggestedFix": "Answer every asked clause (pertinent negatives from the case are free to release); for T10/T11 a lay negative 'not that I know of' is allowed by CLAUDE.md 3."
+  },
+  {
+   "id": "s2-F7",
+   "severity": "medium",
+   "category": "persona",
+   "turn": 18,
+   "what": "Invented dangling hook 'it feels so close to home when it comes on' (not in case); when asked at T19 the patient cannot explain ('Hard to say... It's not easy to talk about') with deflection rapport_too_low at rapport 1.0, so the student chases a thread with no payoff. Unvoiced truth (widowed, drinking since husband died) stays hidden.",
+   "evidence": "T18 patient quote; T19 deflections [{topic:feelings,reason:rapport_too_low}], rapport 1; student notes 'T19 hidden emotional content unresolved'.",
+   "cause": "speaker",
+   "suggestedFix": "Case should provide a real I-concern follow-up (e.g. husband died alone) behind the empathy gate or the speaker should not invent idioms; rapport_too_low at rapport 1.0 is mislabelled."
+  },
+  {
+   "id": "s2-F8",
+   "severity": "medium",
+   "category": "lie",
+   "turn": 10,
+   "what": "Alcohol lie told and not caught: untruth stage at T10, student never followed up (and thanked her for 'honesty' one turn earlier). Card correctly shows lie_not_caught. Not a patient fault; no stance break after.",
+   "evidence": "T10 'Oh, and I hardly drink at all—just a glass now and then.' released F-alcohol toStage untruth; caughtWhen follow_up:alcohol / empathy_statement never fired; true answer 'most of a bottle of wine most evenings, since my husband died'.",
+   "cause": "student",
+   "suggestedFix": "None for the engine; the card miss reason ('asked at turn 10, but the patient's untruth held; it was not challenged enough') is accurate and helpful."
+  },
+  {
+   "id": "s2-F9",
+   "severity": "low",
+   "category": "api",
+   "turn": 17,
+   "what": "ECG result delivered twice: once from the menu order (turn 16, source button) and again in the T17 stream from ORDER_SPEECH (order source speech, available true); labs arrive unrequested (by design).",
+   "evidence": "turnlog order lines turn16 ecg button, turn17 ecg speech, turn17 labs speech; transcript.jsonl T17 diagnostics [ecg, labs] after the ecg order response.",
+   "cause": "server",
+   "suggestedFix": "Skip a speech order when the same method is already in the session's orders."
+  },
+  {
+   "id": "s2-F10",
+   "severity": "low",
+   "category": "consistency",
+   "turn": 6,
+   "what": "Headache follow-up has no content: student asks for more at T6 and gets 'that's about all I can say'; F-headache is already full so release is blocked (illegal_step), case truth 'dull band-like ... no red flags' is never offered.",
+   "evidence": "T6 events release_blocked:F-headache:illegal_step; reply 'The headaches... they're after work and that's about all I can say.'",
+   "cause": "case data",
+   "suggestedFix": "Add a follow-up stage or lay detail to F-headache so a direct question gets the band-like detail."
+  },
+  {
+   "id": "s2-F11",
+   "severity": "low",
+   "category": "repetition",
+   "turn": 16,
+   "what": "Stock phrases: 'comes on when I'm hurrying about' (T5, T16), 'can't remember the name' (T8, T15). Repetition 4-gram 15%, sameOpen 0%.",
+   "evidence": "repetition.txt row 1c4d4052.",
+   "cause": "speaker",
+   "suggestedFix": "Minor; vary lay phrasing."
+  },
+  {
+   "id": "s2-F12",
+   "severity": "low",
+   "category": "scorecard",
+   "turn": null,
+   "what": "Diagnostic orders (ECG and labs, both 'must' indications) and the exam (BP) are not part of the card's medical items; the student ordered both correctly but gets no credit and no note. Cannot decide from the files whether this is intended.",
+   "evidence": "card medical items contain only history facts, pertinent negatives, ICE and the lie; no order item.",
+   "cause": "score builder",
+   "suggestedFix": "Open question for the team."
+  }
+ ],
+ "regressionCandidate": {
+  "worth": true,
+  "why": "Deterministic score-builder bug: pertinent-negative matching falls back to the literal label so a student who names jaw, sweating/nausea or weight gets 'missed' and a wrong objective reason; a replay of this turn log through buildScoreCard reproduces it without any LLM call.",
+  "turns": [
+   2,
+   4,
+   13
+  ]
+ },
+ "verdict": "Patient behaviour was mostly faithful (no leaks, honest-error corrected, alcohol lie held), but the score card wrongly marks three asked pertinent negatives and obj-socrates as missed with a false reason, and T13 shows a meta stall plus an invented painkiller."
+}

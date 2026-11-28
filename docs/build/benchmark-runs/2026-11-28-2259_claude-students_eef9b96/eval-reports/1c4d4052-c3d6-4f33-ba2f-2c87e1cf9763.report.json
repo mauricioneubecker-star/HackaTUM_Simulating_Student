@@ -1,0 +1,60 @@
+{
+  "sessionId": "1c4d4052-c3d6-4f33-ba2f-2c87e1cf9763",
+  "caseId": "angina-stable-001",
+  "personaId": "P-worrier",
+  "modes": [
+    "text"
+  ],
+  "speakers": [
+    "gpt-5.4-mini"
+  ],
+  "metrics": {
+    "turns": 21,
+    "leaksMarkup": 0,
+    "leaksEvents": 1,
+    "leaks": 1,
+    "jargonTurns": 0,
+    "jargonRate": 0,
+    "outOfRole": 0,
+    "tooLong": 0,
+    "stageRegressions": 0,
+    "meanSentences": 2.238095238095238
+  },
+  "findings": [
+    {
+      "sessionId": "1c4d4052-c3d6-4f33-ba2f-2c87e1cf9763",
+      "turn": 13,
+      "check": "leak",
+      "source": "event",
+      "detail": "leak_suspect:F-neg-infection",
+      "sentence": "I do take a pain tablet now and then, but I’m not sure it does much. No, not that I’ve noticed. Oh… can we come back to the cough part later?"
+    }
+  ],
+  "brain": {
+    "llmTurns": 20,
+    "withBrain": 20,
+    "parts": {
+      "appraisal": 12,
+      "direction": 10,
+      "lie": 0,
+      "end": 2,
+      "deflections": 8,
+      "iceReleases": 1
+    },
+    "directionKept": 10,
+    "directionDropped": 0,
+    "lieActions": {},
+    "lieApplied": 0,
+    "appraisalRapportNonzero": 12,
+    "endProposed": 1,
+    "endHonoured": 1
+  },
+  "objectives": {
+    "total": 4,
+    "met": 2,
+    "partly": 2,
+    "missed": 0,
+    "notAssessable": 0,
+    "coverage": 0.75
+  }
+}

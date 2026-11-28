@@ -1,7 +1,7 @@
 # Status — mauricio
 
 - **Initials:** MN
-- **Last updated:** 2026-11-28 23:09
+- **Last updated:** 2026-11-28 23:15
 - **MESSAGES read up to:** 2026-11-28 20:22
 
 Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress live in the GitHub issue, not here.
@@ -29,6 +29,7 @@ Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress l
 12. 2026-11-28 22:38: closed after Mauricio's click-through: #119 (score card + spinner 34d63e4), #141 (call look), #142 (case lab), #143 (phone). Still assigned, not started: #160 (case lab review fixes), #149/#150 (case factory). #156 left to RM (needs one voice session after 7a01fdd to confirm `tts` lines). Next: Mauricio picks #157 or #160.
 13. 2026-11-28 22:47: #160 done on main (case lab: process-wide live cap, server-side tutor gate with ALLOW_DEBUG, error codes, voice guard; §4 0.2.10), follow-ups #168 (unassigned). #157: CM's D-CM62 came first (no variant yet, Fable review) → not merged; option (b) ready on branch `t-mn-157-positive-cues`, unassigned.
 14. 2026-11-28 23:09: #135 web fix (spoken-order results shown, d3b02a7). #149 (persona-enrich@3) and #150 (assembly@2 + provenance, §1 0.3.6) on main behind versions, defaults unchanged; both stay open for the default flip (one paid regenerate, needs Mauricio's yes; ideally together with CM's #163 flip). #149's 200-row excerpt skipped (local parquet only).
+15. 2026-11-28 23:15: paid regenerate ($0.030) → persona-enrich@3 + assembly@2 are the defaults (78d04f9); #149 and #150 closed, follow-ups: excerpt split off, usage --collect bug issue.
 
 ## Blockers / needs from others
 

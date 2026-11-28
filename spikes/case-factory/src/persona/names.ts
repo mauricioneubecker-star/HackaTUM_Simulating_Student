@@ -7,6 +7,12 @@
  */
 import type { Rng } from "./prng.js";
 
+/**
+ * Version of the name tables; recorded in the lock (`promptVersions.names`). @2 (#163) adds the 1980, 1990 and 2000
+ * cohorts (before, anyone born after 1979 got 1970s names); draws for people born before 1980 are unchanged.
+ */
+export const NAMES_VERSION = "names@2";
+
 /** Reference year for converting age to birth year (the dataset ages were drawn in 2025). */
 export const NAME_REFERENCE_YEAR = 2025;
 
@@ -17,12 +23,18 @@ const FIRST_NAMES: Record<"female" | "male", ReadonlyArray<{ from: number; names
     { from: 1950, names: ["Monika", "Petra", "Sabine", "Gabriele", "Karin", "Ute", "Angelika", "Birgit", "Susanne", "Heike"] },
     { from: 1960, names: ["Andrea", "Claudia", "Martina", "Sabine", "Anja", "Silke", "Katrin", "Birgit", "Susanne", "Kerstin"] },
     { from: 1970, names: ["Nicole", "Stefanie", "Sandra", "Tanja", "Jana", "Melanie", "Manuela", "Anja", "Daniela", "Nadine"] },
+    { from: 1980, names: ["Julia", "Katharina", "Sarah", "Christina", "Anna", "Lisa", "Sabrina", "Jennifer", "Kathrin", "Nina"] },
+    { from: 1990, names: ["Laura", "Lisa", "Julia", "Sarah", "Lena", "Vanessa", "Jessica", "Michelle", "Jana", "Katharina"] },
+    { from: 2000, names: ["Lea", "Hannah", "Anna", "Leonie", "Lena", "Sophie", "Marie", "Lara", "Laura", "Emily"] },
   ],
   male: [
     { from: 0, names: ["Hans", "Günter", "Klaus", "Horst", "Werner", "Karl", "Heinz", "Walter", "Gerhard", "Dieter"] },
     { from: 1950, names: ["Peter", "Wolfgang", "Jürgen", "Manfred", "Dieter", "Uwe", "Bernd", "Klaus", "Rainer", "Gerd"] },
     { from: 1960, names: ["Thomas", "Michael", "Andreas", "Frank", "Stefan", "Uwe", "Jörg", "Ralf", "Detlef", "Holger"] },
     { from: 1970, names: ["Markus", "Thorsten", "Oliver", "Jens", "Sven", "Matthias", "Christian", "Dirk", "Torsten", "Marco"] },
+    { from: 1980, names: ["Christian", "Sebastian", "Daniel", "Michael", "Tobias", "Florian", "Dennis", "Patrick", "Jan", "Stefan"] },
+    { from: 1990, names: ["Lukas", "Jan", "Tim", "Niklas", "Philipp", "Kevin", "Alexander", "Maximilian", "Marcel", "Dominik"] },
+    { from: 2000, names: ["Leon", "Lukas", "Jonas", "Finn", "Paul", "Luca", "Tim", "Felix", "Noah", "Elias"] },
   ],
 };
 
