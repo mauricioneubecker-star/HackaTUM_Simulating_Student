@@ -268,6 +268,11 @@ This is a training tool, not medical advice.
 3. **Review before committing.** Run `npm run check`, then a code review (Claude Code: `/code-review` or a review
    subagent; Codex: `/review`) and fix or list the findings. Re-read your own diff against the plan and the task
    statement: did you build what was needed, and nothing more?
+4. **Several subagents per issue can help** (Claude Code: Agent tool; Codex: parallel tasks), e.g. one researches the
+   library/API docs, one writes the tests from the plan, one implements, one reviews cold (gets the diff, not your
+   reasoning). Rules: give each a **disjoint set of files** (or its own git worktree); brief each fully (goal, files,
+   contracts, what's ruled out) — it knows only the prompt; the session that owns the issue reviews and merges their
+   results and stays responsible for the commit. Don't spawn agents for a few-line change.
 
 ---
 
