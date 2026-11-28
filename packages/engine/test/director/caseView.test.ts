@@ -64,7 +64,7 @@ describe("topics", () => {
       "smoking",
     ]);
     const facts = effectiveFactMap(ANGINA, "P-downplayer");
-    expect(topicsOfFact(facts.get("F-rest") as MvpFact)).toEqual(["triggers", "timing"]);
+    expect(topicsOfFact(facts.get("F-rest") as MvpFact)).toEqual(["triggers"]);
     expect(topicsOfFact({ ...(facts.get("F-rest") as MvpFact), triggers: undefined })).toEqual([]);
   });
 
@@ -166,7 +166,7 @@ describe("buildCaseLexicon", () => {
     const lexicon = buildCaseLexicon(ANGINA, "P-downplayer");
     expect(lexicon.smoking).toEqual(expect.arrayContaining(["smoke", "cigarette", "tobacco"]));
     expect(lexicon.pain_radiation).toEqual(expect.arrayContaining(["spread", "arm"]));
-    expect(lexicon.timing).toEqual(expect.arrayContaining(["rest"]));
+    expect(lexicon.triggers).toEqual(expect.arrayContaining(["rest"])); // F-rest has no timing topic (#107)
     expect(lexicon.travel).toBeUndefined();
     for (const words of Object.values(lexicon)) expect(new Set(words).size).toBe(words.length);
   });

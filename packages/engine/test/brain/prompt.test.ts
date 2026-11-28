@@ -483,10 +483,10 @@ describe("buildBrainMessages: tail", () => {
     const input = { ...base, state };
     const gates = disclosureLines(input)[2]!;
     expect(gates).toBe(
-      "Gates (gate rapport before this turn): F-alcohol corrected: rapport 0.55 < 0.7, not yet; I-concern: rapport 0.55 < 0.6, not yet.",
+      "Gates (gate rapport before this turn): F-alcohol corrected: rapport 0.55 < 0.6, not yet; I-concern: rapport 0.55 < 0.6, not yet.",
     );
     state.gateRapport = 0.7;
-    expect(disclosureLines(input)[2]).toContain("F-alcohol corrected: rapport 0.70 >= 0.7, open; I-concern: rapport 0.70 >= 0.6, open");
+    expect(disclosureLines(input)[2]).toContain("F-alcohol corrected: rapport 0.70 >= 0.6, open; I-concern: rapport 0.70 >= 0.6, open");
     state.ice["I-concern"] = { released: true, spokenAtTurn: 3 };
     state.ice["I-expect"] = { released: true, spokenAtTurn: 3 };
     state.facts["F-alcohol"] = { stage: "corrected", addressedTurns: [3], spokenAtTurn: 3 };

@@ -77,6 +77,12 @@ describe("createAffectModel", () => {
     expect(d.rapport - dp.baselineRapport).toBeLessThan(trace[1]! - trace[0]!);
   });
 
+  it("distrustful empathy bonus is 80 % of the neutral one (#114)", () => {
+    const dp = profile("t2dm-newonset-001", "P-distrustful");
+    const d = createAffectModel(dp).onStudentTurn(start(dp), turn(["empathy_statement"]), CTX);
+    expect(d.rapport - dp.baselineRapport).toBeCloseTo(0.08 * 0.8, 5);
+  });
+
   it("three jargon turns make the impatient persona irritated", () => {
     const p = profile("t2dm-newonset-001", "P-impatient");
     const m = createAffectModel(p);

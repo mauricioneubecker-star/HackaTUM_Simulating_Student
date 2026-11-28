@@ -525,7 +525,7 @@ describe("caughtWhen sweep — independent expectation per untruth (D-CM19 on th
    * @returns Whether `corrected` is allowed (spokenAtTurn < turn is checked by the caller).
    */
   function expectCaught(persona: string, factId: string, topics: QuestionTopic[], acts: StudentAct[], prevAddressed: boolean, gate: number): boolean {
-    if (factId === "F-alcohol" && persona === "P-downplayer") return topics.includes("alcohol") && gate >= 0.7;
+    if (factId === "F-alcohol" && persona === "P-downplayer") return topics.includes("alcohol") && gate >= 0.6;
     if (factId === "F-alcohol") return topics.includes("alcohol") || (acts.includes("empathy_statement") && (topics.includes("alcohol") || prevAddressed));
     return topics.includes("medication") || (acts.includes("asks_medication_list") && (topics.includes("medication") || prevAddressed));
   }
@@ -731,6 +731,26 @@ describe("deflections, end, direction (step 3)", () => {
     expect(ruleOnly.end).toBeUndefined();
     const brainClosing = g.guard({ flags: [], ...base(), decision: dec({ analysis: brainAnalysis([], ["closing"]) }), utterance: "Thank you, that's all." });
     expect(brainClosing.end).toEqual({ exitLine: "Right. Thanks, doctor. I'll tell Petra." });
+  });
+
+  it.each([
+    ["P-worrier", "worry"],
+    ["P-downplayer", "irritated"],
+  ])("repeat-question direction (#118): irritated for %s becomes %s", (persona, expected) => {
+    const r = guardFor(ANGINA, persona).guard({ flags: [],
+      ...base(),
+      state: st(ANGINA, persona, 5),
+      decision: dec({ direction: { intent: "irritated", note: "Asked again, answer once more.", refs: [] } }),
+      utterance: "Do you smoke?",
+    });
+    expect(r.direction?.intent).toBe(expected);
+  });
+
+  it("case data (#114, #107): Frank's alcohol lie is caught at rapport 0.6; F-rest has no timing trigger", () => {
+    const alcohol = ANGINA.medical.facts.find((f) => f.id === "F-alcohol")!.untruth;
+    expect(alcohol?.kind === "lie" ? alcohol.caughtWhen : []).toContain("rapport>=0.6");
+    const rest = ANGINA.medical.facts.find((f) => f.id === "F-rest")!;
+    expect(rest.triggers).toEqual(["specific_question:triggers"]);
   });
 
   it("direction: clean note kept, refs only to released items, truncated", () => {

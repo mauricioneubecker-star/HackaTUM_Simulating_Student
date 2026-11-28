@@ -359,6 +359,8 @@ export class BrainGuard {
   private readonly ruleFloor: boolean;
   /** Normalised symptom terms of the case's pertinent negatives ("no fever" -> "fever"), #116. */
   private readonly negativeTerms: readonly string[];
+  /** Anxious / verbose persona (case `behaviour.style`): an `irritated` direction becomes `worry` (#118). */
+  private readonly reExplainsWithWorry: boolean;
 
   /**
    * Build the guard.
@@ -375,6 +377,8 @@ export class BrainGuard {
   ) {
     this.policy = new RuleDisclosurePolicy(caseFile, personaId, profile);
     this.ruleFloor = opts.ruleFloor ?? true;
+    const style = caseFile.personas.find((p) => p.id === personaId)?.personality.behaviour.style;
+    this.reExplainsWithWorry = style === "anxious" || style === "verbose";
     this.monitor = buildActorMonitorView(caseFile, personaId);
     const { facts, ice } = this.policy.rules;
     this.iceStems = new Map(ice.map((i) => [i.id, contentWords(i.text)]));
@@ -705,7 +709,9 @@ export class BrainGuard {
       if (ok) refs.push(id as FactId | IceId);
       else events.push(`${GUARD_EVENT.DIRECTION_REF_DROPPED}${id}`);
     }
-    return { intent: raw.intent, note, refs };
+    // #118: repeats make an anxious / verbose persona re-explain with mild worry, not turn curt (intent, not label).
+    const intent: StageIntent = raw.intent === "irritated" && this.reExplainsWithWorry ? "worry" : raw.intent;
+    return { intent, note, refs };
   }
 
   /**

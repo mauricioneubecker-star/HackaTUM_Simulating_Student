@@ -89,7 +89,7 @@ export function createAffectModel(profile: PersonaProfile): AffectModel {
       };
       const acts = new Set(analysis.acts);
       if (acts.has("empathy_statement")) {
-        delta.rapport += 0.08 * (distrustful ? 0.6 : anxious ? 1.3 : 1);
+        delta.rapport += 0.08 * (distrustful ? 0.8 : anxious ? 1.3 : 1);
         delta.anxiety -= 0.08;
       }
       if (acts.has("reassurance")) {

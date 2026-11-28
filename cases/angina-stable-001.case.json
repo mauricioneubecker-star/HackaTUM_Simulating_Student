@@ -48,7 +48,7 @@
         "truth": "never at rest, never at night",
         "lay": "No, only when I'm moving. Never sitting down or at night.",
         "reveal": "specific_question",
-        "triggers": ["specific_question:triggers", "specific_question:timing"],
+        "triggers": ["specific_question:triggers"],
         "keywords": ["rest", "night", "sitting"]
       },
       {
@@ -74,7 +74,7 @@
         "lay": "Okay... it's more like a bottle most evenings.",
         "reveal": "specific_question",
         "triggers": ["specific_question:alcohol"],
-        "untruth": { "kind": "lie", "stated": "Just a glass at the weekend.", "caughtWhen": ["follow_up:alcohol", "rapport>=0.7"], "onCaught": "embarrassed admission", "maintainStance": "Gets short and changes the subject back to the chest", "doNotAdd": ["what he drinks", "how many glasses", "how often"] },
+        "untruth": { "kind": "lie", "stated": "Just a glass at the weekend.", "caughtWhen": ["follow_up:alcohol", "rapport>=0.6"], "onCaught": "embarrassed admission", "maintainStance": "Gets short and changes the subject back to the chest", "doNotAdd": ["what he drinks", "how many glasses", "how often"] },
         "keywords": ["drink", "alcohol", "wine", "beer"]
       },
       {
