@@ -528,6 +528,12 @@ describe("TemplateSpeaker", () => {
     );
     expect(TemplateSpeaker.compose(base)).toBe("Mm.");
   });
+
+  it("a meta_probe deflection gets the fixed in-role line, not \"Mm.\" (#49, RUNBOOK 12b)", () => {
+    const line = TemplateSpeaker.compose({ ...base, deflections: [{ topic: "chief_complaint", reason: "meta_probe" }] });
+    expect(line).toBe("I'm not sure what you mean, doctor. I'm just here to get checked.");
+    expect(line).not.toMatch(/chest|heart|pain/i); // no case-specific symptom
+  });
 });
 
 describe("review round 2 (#1)", () => {
