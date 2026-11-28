@@ -42,6 +42,9 @@ export { buildBrainMessages, BrainDecisionSchema, parseBrainDecision, BrainError
 
 // ── T-CM14 (#22): checklist debrief ──
 export { deriveReferencePath, buildDebrief, renderDebriefMarkdown, CHECKLIST_KINDS } from "./debrief/index.js";
+// ── #140: learning objectives over the debrief and the score card ──
+export { evaluateObjectives, normalizeObjectives, hasStructuredObjectives, objectiveCoverage } from "./debrief/index.js";
+export type { ObjectiveCoverage } from "./debrief/index.js";
 // ── T-CM7 (#6): consistency check v1 (types: import from "./eval/types.js") ──
 export {
   checkTurn,
@@ -58,6 +61,9 @@ export {
   parseTurnLog,
   summarizeByPersona,
   renderMarkdown,
+  sessionObjectives,
+  summarizeObjectives,
+  renderObjectives,
   replay,
   loadEvalScripts,
   EvalScriptSchema,

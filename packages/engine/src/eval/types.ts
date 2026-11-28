@@ -4,6 +4,7 @@
  */
 import type { MvpCaseFile } from "@vip/shared";
 import type { BrainUsage } from "./brainUsage.js";
+import type { ObjectiveCoverage } from "../debrief/objectives.js";
 
 /** Deterministic checks of T-CM7 v1. */
 export const CHECK_KINDS = ["leak", "jargon", "out_of_role", "too_long", "stage_regression", "ref_unknown"] as const;
@@ -82,6 +83,8 @@ export interface SessionReport {
   warnings?: string[];
   /** Since #102: counts of the brain's optional parts; only when the session has llm turns. */
   brain?: BrainUsage;
+  /** Since #140: learning-objective status counts and coverage; only when the case has structured objectives. */
+  objectives?: ObjectiveCoverage;
 }
 
 /** Per-persona summary over many session reports (counts are sums). */

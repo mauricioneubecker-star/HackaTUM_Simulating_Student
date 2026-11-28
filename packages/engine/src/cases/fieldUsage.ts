@@ -135,6 +135,9 @@ const used = (reachesPatient: PatientReach, consumers: [FieldConsumer, ...FieldC
 const gap = (note: string): UnusedField => ({ unused: true, consumers: [], reachesPatient: "no", issue: "#91", note });
 
 const VALID = c("validation", "engine/src/cases/validate.ts:semanticIssues");
+const OBJ_NORM = c("debrief", "engine/src/debrief/objectives.ts:normalizeObjectives");
+const OBJ_LINK = c("debrief", "engine/src/debrief/objectives.ts:linkedItems");
+const OBJ_EVAL = c("debrief", "engine/src/debrief/objectives.ts:evaluateObjectives");
 const LOOKUP = c("ui", "engine/src/diagnostics/lookup.ts:lookupDiagnostic");
 const INDICATION = c("debrief", "engine/src/diagnostics/lookup.ts:indicationFor");
 const SCHEMA_ONLY = "Only shape-checked by cases/schema.ts";
@@ -185,14 +188,14 @@ export const CASE_FIELD_USAGE: Readonly<Record<string, FieldUsage>> = {
   "medical.scenario.task": used("no", [c("ui", "engine/src/cases/summary.ts:toCaseSummary")], "Door note only; no code branches on breaking_bad_news vs history_taking."),
   "medical.scenario.doorNote": used("no", [c("ui", "engine/src/cases/summary.ts:toCaseSummary")], "Task card for the student."),
   "medical.scenario.chiefComplaint": used("indirect", [c("brain-prompt", "engine/src/brain/prompt.ts:caseLines"), c("ui", "engine/src/encounter/caseDebug.ts:buildCaseDebug")], "Not in the speaker prompt; the patient's wording comes from the persona opener."),
-  "medical.scenario.learningObjectives[]": used("no", [VALID], "Plain-string objective (legacy, #140): normalised to obj-<n>, not auto-scored. Never in the door note, brain or Speaker prompt."),
-  "medical.scenario.learningObjectives[].id": used("no", [VALID], "R13: unique per case (#140)."),
-  "medical.scenario.learningObjectives[].text": used("no", [VALID], "Shape only so far (#140); post-session and tutor view, never in a prompt."),
-  "medical.scenario.learningObjectives[].kind": used("no", [VALID], "R13: history / communication need evidence; reasoning is never auto-scored (#140)."),
-  "medical.scenario.learningObjectives[].evidence.facts[]": used("no", [VALID], "R13: resolves to a fact, never a red herring; W7: every key fact cited (#140)."),
-  "medical.scenario.learningObjectives[].evidence.ice[]": used("no", [VALID], "R13: resolves to an ICE item of some persona (#140)."),
-  "medical.scenario.learningObjectives[].evidence.negatives[]": used("no", [VALID], "R13: an exact pertinentNegatives entry (#140)."),
-  "medical.scenario.learningObjectives[].evidence.comm[]": used("no", [c("validation", "engine/src/cases/schema.ts:caseSchema")], `${SCHEMA_ONLY} (#140).`),
+  "medical.scenario.learningObjectives[]": used("no", [OBJ_NORM, VALID], "Plain-string objective (legacy, #140): normalised to obj-<n>, not auto-scored (not_assessable). Never in the door note, brain or Speaker prompt."),
+  "medical.scenario.learningObjectives[].id": used("no", [OBJ_NORM, VALID], "R13: unique per case; ObjectiveResult.id on the score card (#140)."),
+  "medical.scenario.learningObjectives[].text": used("no", [OBJ_NORM, c("debrief", "engine/src/debrief/renderMarkdown.ts:renderByObjective")], "Checklist heading and score card text after the session; never in a prompt or the door note (#140)."),
+  "medical.scenario.learningObjectives[].kind": used("no", [OBJ_EVAL, VALID], "reasoning => not_assessable; R13: history / communication need evidence (#140)."),
+  "medical.scenario.learningObjectives[].evidence.facts[]": used("no", [OBJ_LINK, VALID], "Links checklist fact items; R13: never a red herring; W7: every key fact cited (#140)."),
+  "medical.scenario.learningObjectives[].evidence.ice[]": used("no", [OBJ_LINK, VALID], "Links checklist ICE items of the persona (#140)."),
+  "medical.scenario.learningObjectives[].evidence.negatives[]": used("no", [OBJ_LINK, VALID], "Links pn:<n> checklist items by exact text (#140)."),
+  "medical.scenario.learningObjectives[].evidence.comm[]": used("no", [OBJ_EVAL], "Reads the score card's communication criterion results (#140)."),
   "medical.scenario.learningObjectives[].cites[]": used("no", [c("validation", "engine/src/cases/schema.ts:caseSchema")], `${SCHEMA_ONLY}: guideline excerpt ids (case factory provenance, #140).`),
   "medical.constraints.sex[]": used("no", [VALID], "R5: persona must satisfy it; authoring check only."),
   "medical.constraints.ageRange[]": used("no", [VALID], "R5: persona must satisfy it; authoring check only."),

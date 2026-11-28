@@ -6,6 +6,7 @@
  * opener, CONTRACTS §1); opening, closing, pertinent negatives and `studentTurns` use student turns (turn >= 1) only.
  */
 import type { MvpCaseFile, PersonaId, TurnLogLine } from "@vip/shared";
+import { hasStructuredObjectives, linkedItems, normalizeObjectives } from "./objectives.js";
 import { deriveReferencePath } from "./referencePath.js";
 import { CHECKLIST_KINDS } from "./types.js";
 import type { ChecklistItem, ChecklistKind, DebriefItem, DebriefReport, KindSummary } from "./types.js";
@@ -142,6 +143,15 @@ export function buildDebrief(lines: TurnLogLine[], caseFile: MvpCaseFile, person
     const ofKind = items.filter((i) => i.kind === kind);
     if (ofKind.length > 0) byKind[kind] = summarise(ofKind);
   }
+  // #140: objectives group the checklist; only with a structured objective, so other cases render as before.
+  const objectives = hasStructuredObjectives(caseFile)
+    ? normalizeObjectives(caseFile).map((o) => ({
+        id: o.id,
+        text: o.text,
+        kind: o.kind,
+        itemIds: linkedItems(o, items, caseFile.medical.pertinentNegatives).map((i) => i.id),
+      }))
+    : undefined;
   return {
     caseId: caseFile.caseId,
     personaId,
@@ -151,5 +161,6 @@ export function buildDebrief(lines: TurnLogLine[], caseFile: MvpCaseFile, person
     items,
     missedKeyFacts: items.filter((i) => i.kind === "key_fact" && i.status === "missed"),
     byKind,
+    ...(objectives ? { objectives } : {}),
   };
 }

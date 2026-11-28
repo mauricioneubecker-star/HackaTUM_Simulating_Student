@@ -53,6 +53,10 @@ export interface SummaryRow {
   withheld: number;
   /** Brain-part counts (#102); only for sessions with llm turns. */
   brain?: BrainUsage;
+  /** #140: met 1, partly 0.5 over assessable objectives (null: none assessable); only with structured objectives. */
+  objectiveCoverage?: number | null;
+  /** #140: objectives that could not be scored (reasoning, plain strings, nothing applied). */
+  objectivesNotAssessable?: number;
   /** Per `director.source` numbers (grouping key). */
   bySource: Partial<Record<DirectorSource, SourceStats>>;
   /** From the session lines, when the log has them. */
@@ -154,6 +158,9 @@ export function buildSummaryRow(
     deflections: lines.reduce((s, l) => s + l.deflections.length, 0),
     withheld: lines.reduce((s, l) => s + (l.withheld?.length ?? 0), 0),
     ...(report.brain ? { brain: report.brain } : {}),
+    ...(report.objectives
+      ? { objectiveCoverage: report.objectives.coverage, objectivesNotAssessable: report.objectives.notAssessable }
+      : {}),
     bySource,
     ...(opts.start ? { switches: opts.start.switches } : {}),
     ...(opts.end

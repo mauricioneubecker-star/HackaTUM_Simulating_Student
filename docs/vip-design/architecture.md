@@ -392,7 +392,7 @@ The **MVP** column refers to §6 (M = must for Sunday demo, S = should, P = pitc
 | Model | Per-item LLM judgement "was item X covered?" at temperature 0 with quotes; reasoning frontier model, async after the encounter (05). |
 | Timing | After the encounter (decided in Q-D1, D5). Earlier live-hints question is superseded; live hints remain a later idea. |
 | Requirements | D1, D3, D4, D5, A6, H4 |
-| MVP | M (simple checklist debrief screen); communication metrics S. *→ prototype: P4 (not in stage 1); Stage 2: [T-CM14, #22](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/22).* |
+| MVP | M (simple checklist debrief screen); communication metrics S. *→ prototype: P4 (not in stage 1); Stage 2: [T-CM14, #22](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/22).* *Update #140 (D-CM56): structured learning objectives group the checklist ("Other history" for the rest) and get a status (met / partly / missed / not assessable) with the reason per missed item ("asked, not released", "lie not caught", "not asked") on the score card; no points added.* |
 
 ### K14 · Bias audit
 

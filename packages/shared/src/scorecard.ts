@@ -2,7 +2,7 @@
  * Score card types (CONTRACTS §2 0.3.11, T-MN9 #119, D-MN4): the end-of-session card the server sends and the web
  * shows. Built by `buildScoreCard` in @vip/engine; types only here so the web does not import the engine.
  */
-import type { FactId, IceId, PersonaId } from "./case.js";
+import type { FactId, IceId, ObjectiveKind, PersonaId } from "./case.js";
 
 /**
  * One checklist item with its result (structural subset of the engine's `DebriefItem`, which is assignable).
@@ -56,6 +56,50 @@ export interface MedicalScore {
   covered: ScoreItem[];
   /** E.g. "lie caught at turn 9". */
   lieCaught?: string;
+}
+
+/**
+ * Since §2 0.4.1 (#140, D-CM56): status of one learning objective. `met` = every linked item covered, `partly` = some,
+ * `missed` = none; `not_assessable` = a `reasoning` objective, a plain-string objective (no evidence) or no linked item
+ * that applies to this session (e.g. only a communication criterion that did not come up).
+ */
+export type ObjectiveStatus = "met" | "partly" | "missed" | "not_assessable";
+
+/**
+ * Since §2 0.4.1 (#140): why a linked item was missed. `asked_not_released` = its topic was asked but the patient held
+ * the fact back, deflected or gave only a vague answer; `lie_not_caught` = the patient's untruth was said but never
+ * corrected; `not_asked` = nothing pointed at it.
+ */
+export type ObjectiveMissReason = "asked_not_released" | "lie_not_caught" | "not_asked";
+
+/** Since §2 0.4.1 (#140): one missed item of an objective with the reason. */
+export interface ObjectiveReason {
+  /** Checklist item id (fact id, ICE id, `lie:<factId>`, `pn:<n>`). */
+  itemId: string;
+  /** Student-facing label of the item. */
+  label: string;
+  reason: ObjectiveMissReason;
+  /** Turn the reason refers to (the question, the untruth or the vague answer), if any. */
+  turn?: number;
+  /** One plain sentence for the student. */
+  detail?: string;
+}
+
+/** Since §2 0.4.1 (#140): one learning objective on the score card. Adds no points; both scores are unchanged. */
+export interface ObjectiveResult {
+  id: string;
+  /** Student-facing text; shown after the session only. */
+  text: string;
+  kind: ObjectiveKind;
+  status: ObjectiveStatus;
+  /** Linked items that applied to this session: checklist ids, and `comm:<criterion>` for communication links. */
+  itemIds: string[];
+  /** Turns in which linked items were covered, ascending. */
+  turns: number[];
+  /** Quotes of the covered items (and of the linked communication criteria). */
+  evidence: ScoreEvidence[];
+  /** Per missed linked checklist item, why; absent when nothing was missed. */
+  reasons?: ObjectiveReason[];
 }
 
 /** The score card of one session. */

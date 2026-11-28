@@ -108,6 +108,38 @@ export function communicationVerdict(
 }
 
 /**
+ * @param l A turn line.
+ * @returns Whether it is a scored student turn (turn >= 1, not `unclear`).
+ */
+function isScored(l: TurnLogLine): boolean {
+  return l.turn >= 1 && !l.acts.includes("unclear");
+}
+
+/**
+ * The medical-history items of the card: the debrief checklist without opening / closing, with every pertinent
+ * negative re-checked against the student's own words (the debrief's topic mapping is coarse, see NEGATIVE_WORDS).
+ * Shared by the card's medical score and the objectives (#140), so both read the same items.
+ * @param lines Turn log lines of one session.
+ * @param caseFile The case the session ran on.
+ * @param personaId Persona the student talked to.
+ * @returns Evaluated items in checklist order.
+ */
+export function historyItems(lines: TurnLogLine[], caseFile: MvpCaseFile, personaId: PersonaId): DebriefItem[] {
+  const turns = [...lines].sort((a, b) => a.turn - b.turn).filter(isScored);
+  return buildDebrief(lines, caseFile, personaId)
+    .items.filter((i) => i.kind !== "opening" && i.kind !== "closing")
+    .map((i): DebriefItem => {
+      if (i.kind !== "pertinent_negative") return i;
+      const re = negativePattern(i.label);
+      const hit = turns.find((l) => re.test(l.student));
+      const { turn: _t, studentQuote: _s, patientQuote: _p, note: _n, ...rest } = i;
+      return hit
+        ? { ...rest, status: "covered", turn: hit.turn, studentQuote: shortQuote(hit.student), patientQuote: shortQuote(hit.patientHeard) }
+        : { ...rest, status: "missed" };
+    });
+}
+
+/**
  * @param lines Turn log lines of one session.
  * @param caseFile The case the session ran on.
  * @param personaId Persona the student talked to.
@@ -121,7 +153,7 @@ export function buildScoreCard(lines: TurnLogLine[], caseFile: MvpCaseFile, pers
   const summarises = (l: TurnLogLine): boolean => has(l, "summary") || SUMMARY_RE.test(l.student);
   const closes = (l: TurnLogLine): boolean => has(l, "closing") || CLOSING_RE.test(l.student);
   const jargonIn = (l: TurnLogLine): string[] => (has(l, "jargon") ? ["medical term"] : []).concat(findJargon(l.student));
-  const turns = all.filter((l) => l.turn >= 1 && !has(l, "unclear"));
+  const turns = all.filter(isScored);
   const base = {
     caseId: caseFile.caseId,
     personaId,
@@ -132,18 +164,7 @@ export function buildScoreCard(lines: TurnLogLine[], caseFile: MvpCaseFile, pers
   const last = all.at(-1);
   const rapportEnd = last ? { rapportEnd: last.rapport } : {};
   // Medical history: weighted coverage without opening / closing.
-  const debrief = buildDebrief(lines, caseFile, personaId);
-  const medItems = debrief.items
-    .filter((i) => i.kind !== "opening" && i.kind !== "closing")
-    .map((i): DebriefItem => {
-      if (i.kind !== "pertinent_negative") return i;
-      const re = negativePattern(i.label);
-      const hit = turns.find((l) => re.test(l.student));
-      const { turn: _t, studentQuote: _s, patientQuote: _p, note: _n, ...rest } = i;
-      return hit
-        ? { ...rest, status: "covered", turn: hit.turn, studentQuote: shortQuote(hit.student), patientQuote: shortQuote(hit.patientHeard) }
-        : { ...rest, status: "missed" };
-    });
+  const medItems = historyItems(lines, caseFile, personaId);
   const total = medItems.reduce((s, i) => s + i.weight, 0);
   const got = medItems.filter((i) => i.status === "covered").reduce((s, i) => s + i.weight, 0);
   const missedKey = medItems.filter((i) => i.status === "missed" && i.kind === "key_fact");

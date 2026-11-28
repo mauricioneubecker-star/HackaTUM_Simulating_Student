@@ -4,7 +4,11 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { SessionEndLine, SessionLogLine, SessionStartLine, TurnLogLine } from "@vip/shared";
+import type { MvpCaseFile, PersonaId, SessionEndLine, SessionLogLine, SessionStartLine, TurnLogLine } from "@vip/shared";
+import { validateCase } from "../cases/validate.js";
+import { evaluateObjectives, hasStructuredObjectives, objectiveCoverage } from "../debrief/objectives.js";
+import type { ObjectiveCoverage } from "../debrief/objectives.js";
+import { buildScoreCard, historyItems } from "../debrief/score.js";
 import { addBrainUsage, emptyBrainUsage, renderBrainUsage } from "./brainUsage.js";
 import { checkSession, contextFromCase } from "./checks.js";
 import { appendSummaryRows, buildSummaryRow, renderBySource, type SummaryRow } from "./summary.js";
@@ -22,6 +26,8 @@ export interface RunEvalOptions {
   runId?: string;
   /** `summary.jsonl` path (default `<outDir>/summary.jsonl`); `false` writes no summary rows. */
   summaryFile?: string | false;
+  /** Override: the validated case for a case id, for the objective metric (#140); default reads `casesDir`. */
+  caseFor?: (caseId: string) => MvpCaseFile | undefined;
 }
 
 /** Result of {@link runEval}. */
@@ -112,6 +118,71 @@ export function summarizeByPersona(reports: SessionReport[]): PersonaSummary[] {
 }
 
 /**
+ * Learning-objective metric of one session (#140): the score card's objective statuses, free and deterministic, so it
+ * runs on replayed logs.
+ * @param lines The session's turn lines.
+ * @param caseFile The validated case.
+ * @returns Counts and coverage, or undefined when the case has no structured objective or the persona is unknown.
+ */
+export function sessionObjectives(lines: TurnLogLine[], caseFile: MvpCaseFile): ObjectiveCoverage | undefined {
+  const personaId = lines[0]?.personaId as PersonaId | undefined;
+  if (!personaId || !hasStructuredObjectives(caseFile) || !caseFile.personas.some((p) => p.id === personaId)) return undefined;
+  const comm = buildScoreCard(lines, caseFile, personaId).communication?.items ?? null;
+  return objectiveCoverage(evaluateObjectives(caseFile, personaId, historyItems(lines, caseFile, personaId), lines, comm));
+}
+
+/** Objective counts summed over sessions of one case and persona (#140). */
+export interface ObjectiveSummary extends ObjectiveCoverage {
+  caseId: string;
+  personaId: string;
+  sessions: number;
+}
+
+/**
+ * Sum the objective metric per case and persona (#140). Coverage = (met + 0.5 partly) / assessable over all sessions.
+ * @param reports Session reports (those without `objectives` are skipped).
+ * @returns One row per (case, persona) that has objectives.
+ */
+export function summarizeObjectives(reports: readonly SessionReport[]): ObjectiveSummary[] {
+  const by = new Map<string, ObjectiveSummary>();
+  for (const r of reports) {
+    if (!r.objectives) continue;
+    const key = `${r.caseId}\u0000${r.personaId}`;
+    const acc = by.get(key) ?? { caseId: r.caseId, personaId: r.personaId, sessions: 0, total: 0, met: 0, partly: 0, missed: 0, notAssessable: 0, coverage: null };
+    acc.sessions += 1;
+    acc.total += r.objectives.total;
+    acc.met += r.objectives.met;
+    acc.partly += r.objectives.partly;
+    acc.missed += r.objectives.missed;
+    acc.notAssessable += r.objectives.notAssessable;
+    const assessable = acc.met + acc.partly + acc.missed;
+    acc.coverage = assessable === 0 ? null : (acc.met + 0.5 * acc.partly) / assessable;
+    by.set(key, acc);
+  }
+  return [...by.values()];
+}
+
+/**
+ * Markdown table of the objective metric (#140).
+ * @param rows Per case and persona.
+ * @returns A heading and a table, or "" without rows.
+ */
+export function renderObjectives(rows: readonly ObjectiveSummary[]): string {
+  if (rows.length === 0) return "";
+  const out = [
+    "## Learning objectives (met = 1, partly = 0.5)",
+    "",
+    "| case | persona | sessions | coverage | met | partly | missed | not assessable |",
+    "|---|---|---|---|---|---|---|---|",
+  ];
+  for (const r of rows) {
+    const cov = r.coverage === null ? "-" : `${Math.round(r.coverage * 100)}%`;
+    out.push(`| ${cell(r.caseId)} | ${cell(r.personaId)} | ${r.sessions} | ${cov} | ${r.met} | ${r.partly} | ${r.missed} | ${r.notAssessable} |`);
+  }
+  return out.join("\n");
+}
+
+/**
  * Escape a string for a markdown table cell.
  * @param s Text.
  * @returns Single-line, pipe-safe text.
@@ -193,11 +264,26 @@ export function runEval(files: string[], opts: RunEvalOptions): RunEvalResult {
       return ctx;
     });
 
+  const caseCache = new Map<string, MvpCaseFile | undefined>();
+  const caseFor =
+    opts.caseFor ??
+    ((caseId: string): MvpCaseFile | undefined => {
+      if (caseCache.has(caseId)) return caseCache.get(caseId);
+      const file = join(opts.casesDir, `${caseId}.case.json`);
+      const r = existsSync(file) ? validateCase(JSON.parse(readFileSync(file, "utf8"))) : undefined;
+      const c = r?.ok ? r.caseFile : undefined;
+      caseCache.set(caseId, c);
+      return c;
+    });
+
   mkdirSync(opts.outDir, { recursive: true });
   const reports: SessionReport[] = [];
   const written: string[] = [];
   for (const lines of bySession.values()) {
-    const report = checkSession(lines, contextFor(lines[0]!.caseId));
+    const checked = checkSession(lines, contextFor(lines[0]!.caseId));
+    const caseFile = caseFor(lines[0]!.caseId);
+    const objectives = caseFile ? sessionObjectives(lines, caseFile) : undefined;
+    const report: SessionReport = objectives ? { ...checked, objectives } : checked;
     const path = join(opts.outDir, `${report.sessionId.replace(/[^A-Za-z0-9._-]/g, "_")}.report.json`);
     writeFileSync(path, JSON.stringify(report, null, 2) + "\n");
     reports.push(report);
@@ -217,6 +303,7 @@ export function runEval(files: string[], opts: RunEvalOptions): RunEvalResult {
   });
   if (opts.summaryFile !== false) appendSummaryRows(opts.summaryFile ?? join(opts.outDir, "summary.jsonl"), rows);
   const bySource = renderBySource(rows);
-  const markdown = renderMarkdown(reports, summaries) + (bySource ? `\n\n${bySource}` : "");
+  const objectivesMd = renderObjectives(summarizeObjectives(reports));
+  const markdown = renderMarkdown(reports, summaries) + (bySource ? `\n\n${bySource}` : "") + (objectivesMd ? `\n\n${objectivesMd}` : "");
   return { reports, summaries, written, rows, markdown };
 }

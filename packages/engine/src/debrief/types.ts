@@ -2,7 +2,7 @@
  * T-CM14 (#22): types of the checklist debrief (K13). Formative only: per item covered / missed with a quote,
  * counts and weighted coverage per kind, never an overall grade.
  */
-import type { FactId, IceId, PersonaId } from "@vip/shared";
+import type { FactId, IceId, ObjectiveKind, PersonaId } from "@vip/shared";
 
 /** What a checklist item checks. */
 export type ChecklistKind = "key_fact" | "fact" | "ice" | "lie_caught" | "pertinent_negative" | "opening" | "closing";
@@ -64,6 +64,15 @@ export interface KindSummary {
   coverage: number;
 }
 
+/** #140: one learning objective as a checklist heading (the score card has its status and reasons). */
+export interface DebriefObjective {
+  id: string;
+  text: string;
+  kind: ObjectiveKind;
+  /** Checklist item ids grouped under it, in checklist order (comm links are score card only). */
+  itemIds: string[];
+}
+
 /** The debrief of one session. Deliberately has no overall score or grade (K13). */
 export interface DebriefReport {
   caseId: string;
@@ -77,4 +86,9 @@ export interface DebriefReport {
   missedKeyFacts: DebriefItem[];
   /** Per kind that has at least one item. */
   byKind: Partial<Record<ChecklistKind, KindSummary>>;
+  /**
+   * #140: the case's learning objectives as checklist groups, in case order. Only when the case has a structured
+   * objective; absent = the checklist renders by kind as before.
+   */
+  objectives?: DebriefObjective[];
 }
