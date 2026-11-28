@@ -10,9 +10,36 @@ import { QUESTION_TOPICS } from "../../../../packages/engine/src/cases/schema.js
 /** Version of the drafter prompt; part of the cache key and the lock. */
 export const BINDING_PROMPT_VERSION = "binding-draft@2";
 
-/** Coarse rapport gate; code maps it to a threshold. */
+/**
+ * Coarse rapport gate; code maps it to a threshold. `ice-gates@1` (#128) used these absolute values, which ignore
+ * `rapportStart` (a patient starting at 0.61 has its low and medium gates always open, #163). Kept for reference.
+ */
 export const RAPPORT_GATES = { none: undefined, low: 0.35, medium: 0.55, high: 0.7 } as const;
 export type RapportGate = keyof typeof RAPPORT_GATES;
+
+/** Version of the ICE gate mapping; recorded in the lock (`promptVersions["ice-gates"]`, #163). */
+export const ICE_GATES_VERSION = "ice-gates@2";
+
+/**
+ * `ice-gates@2` (#163): rapport above `rapportStart` per coarse gate, about one, two or three warm turns (the
+ * hand-written cases gate ICE at start + 0.2). Same idea as the lie gate (D-CM55).
+ */
+export const ICE_GATE_MARGINS = { low: 0.1, medium: 0.2, high: 0.3 } as const;
+/** Highest ICE rapport gate code sets. */
+export const ICE_GATE_MAX = 0.95;
+
+/**
+ * Threshold of a coarse ICE gate (`ice-gates@2`): `min(0.95, rapportStart + margin)`, rounded to two places, and only
+ * if that is above `rapportStart`; otherwise no gate (it could never be closed).
+ * @param gate Coarse gate from the drafter.
+ * @param rapportStart The persona's starting rapport.
+ * @returns The threshold, or undefined for no gate.
+ */
+export function iceRapportGate(gate: RapportGate, rapportStart: number): number | undefined {
+  if (gate === "none") return undefined;
+  const g = Math.round(Math.min(ICE_GATE_MAX, rapportStart + ICE_GATE_MARGINS[gate]) * 100) / 100;
+  return g > rapportStart ? g : undefined;
+}
 
 /**
  * Topics the case-factory LLM may pick for an ICE unlock. `cold_exposure` (D-CM71, #170) is left out on purpose: it is

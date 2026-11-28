@@ -16,13 +16,13 @@ export const TOPIC_LEXICON: Record<QuestionTopic, string[]> = {
   pain_character: ["feel like", "feels like", "sharp", "dull", "stabbing", "tight", "tightness", "squeezing", "crushing", "pressure", "what kind of pain", "type of pain"],
   pain_radiation: ["spread", "radiate", "radiating", "radiation", "go anywhere", "move to", "shoot", "travel", "down your arm", "your jaw", "anywhere else"],
   pain_severity: ["how bad", "zero to ten", "0 to 10", "out of ten", "scale", "severity", "how severe", "rate the pain", "how much ... hurt"],
-  onset: ["when did ... start", "when did ... begin", "when did ... first", "since when", "how long ... been", "how long ... going on", "first start", "first notice", "how long ago", "onset", "how many days"],
+  onset: ["when did ... start", "when did ... begin", "when did ... first", "since when", "how long ... been", "how long ... going on", "first start", "did this start", "did this all start", "did it start", "did it all start", "did this begin", "did it begin", "first notice", "how long ago", "onset", "how many days"],
   // Frequency / progression ("how often", "getting worse") is timing; the length of one episode is duration (#124).
   timing: ["more often", "how often", "how frequent", "getting worse", "worse over time", "come and go", "episodes"],
   duration: ["how long does it last", "how long does ... last", "how long do ... last", "each episode", "each attack", "lasts"],
   triggers: ["come on", "comes on", "bring it on", "brings it on", "trigger", "when ... resting", "when ... active", "exert", "doing when", "make it worse", "makes it worse", "when ... exercise", "during exercise", "on exertion"],
-  // D-CM71 (#170): cold air / weather as a trigger of the pain; not small talk about the weather ("nice weather today").
-  cold_exposure: ["the cold", "cold air", "cold weather", "cold day", "cold morning", "in winter", "winter", "frost", "frosty", "freezing", "weather ... affect", "weather ... worse", "weather ... bring", "weather ... make", "weather ... trigger", "weather ... matter"],
+  // D-CM71 (#170): cold air / weather as a trigger of the pain; not small talk about the weather ("nice weather today", "it's freezing"): bare "winter" / "frost" / "freezing" are NOT cues.
+  cold_exposure: ["cold air", "cold weather", "cold outside", "when its cold", "when it is cold", "in the cold", "the cold ... worse", "the cold ... affect", "the cold ... bring", "the cold ... make", "the cold ... trigger", "the cold ... matter", "weather ... affect", "weather ... worse", "weather ... bring", "weather ... make", "weather ... trigger", "weather ... matter", "weather do", "weather ... do to"],
   relief: ["relieve", "relief", "make it better", "makes it better", "go away", "what helps", "does rest help", "anything help", "does anything help", "ease", "settle"],
   associated_symptoms: ["headache", "thirsty", "thirst", "eyesight", "vision", "blurred", "sores", "slow to heal", "confused", "muddled", "dizzy", "nausea", "polydipsia", "other symptoms", "associated symptoms", "more than usual"],
   breathing: ["breath", "breathless", "breathe", "breathing", "wheeze", "puffed", "dyspnoea", "dyspnea", "without having to stop"],

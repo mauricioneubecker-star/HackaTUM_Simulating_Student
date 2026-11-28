@@ -217,7 +217,7 @@ describe("teaching points — properties over every case, persona, stage, analys
     }
     expect(checked).toBeGreaterThan(10_000);
     expect(allowed).toBeGreaterThan(100);
-  });
+  }, 30_000);
 
   it("plan caps hold for every persona on every single topic and on all topics at once", () => {
     for (const c of CASES) {

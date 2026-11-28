@@ -87,7 +87,7 @@
         "lay": "Cold air makes it worse. Walking to the car on a frosty morning, it comes on quicker.",
         "reveal": "specific_question",
         "triggers": ["specific_question:cold_exposure"],
-        "keywords": ["cold air", "winter", "frost", "frosty"]
+        "keywords": ["cold air", "cold weather", "cold outside"]
       },
       {
         "id": "F-breath", "category": "symptom.associated", "relevance": "key",

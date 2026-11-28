@@ -74,15 +74,23 @@ describe("#124 angina: one question, one fact (Frank)", () => {
   it.each([
     ["Does the cold or weather affect it?"],
     ["Does the cold make it worse?"],
-    ["Is it worse in winter, on frosty mornings?"],
+    ["Is it worse when it's cold outside?"],
+    ["What does the weather do to it?"],
   ] as const)("%s releases only F-cold (D-CM71, #170)", async (question) => {
     const { ids, text } = await askFrank(question);
     expect(ids).toEqual(["F-cold"]);
     expect(text).toMatch(/cold/i);
   });
 
-  it("'Nice weather today, isn't it?' is small talk: no fact is released (D-CM71)", async () => {
-    expect((await askFrank("Nice weather today, isn't it?")).ids).toEqual([]);
+  it.each([["Nice weather today, isn't it?"], ["It's freezing out there, isn't it?"], ["Lovely frosty morning, isn't it?"]])(
+    "%s is small talk: no fact is released (D-CM71)",
+    async (q) => {
+      expect((await askFrank(q)).ids).toEqual([]);
+    },
+  );
+
+  it("'Did this start in winter?' is an onset question: F-onset only, not F-cold (D-CM71)", async () => {
+    expect((await askFrank("Did this start in winter?")).ids).toEqual(["F-onset"]);
   });
 
   it("'Does anything help?' releases F-relief only", async () => {
@@ -142,5 +150,26 @@ describe("angina-stable-001 history is stable (#138, D-CM60)", () => {
     expect(text).not.toMatch(/weeks? ago|six weeks|6 weeks|more often|more frequent|worse|worsen|getting|increas|lately|couple of weeks/i);
     expect(text).toMatch(/month/i);
     expect(text).toMatch(/same|unchanged/i);
+  });
+});
+
+describe("D-CM71 (#170): cold questions in cases without a cold fact get a plain non-answer", () => {
+  it.each([
+    ["pneumonia-cap-001", "P-chatty"],
+    ["t2dm-newonset-001", "P-impatient"],
+  ] as const)("%s: 'Is it worse when it's cold outside?' releases nothing and answers in role", async (caseId, personaId) => {
+    const e = createEngineFactory({}).create({
+      caseFile: loadRepoCase(caseId),
+      personaId: personaId as PersonaId,
+      llm: { stream: async function* () {} },
+      config: { speaker: "template", speakerModel: "none", director: "rules" },
+      sessionId: `cold-${caseId}`,
+    });
+    await hear(e, await e.open());
+    const reply = await e.respond("Is it worse when it's cold outside?");
+    const text = await hear(e, reply);
+    expect(reply.plan.releases).toEqual([]);
+    expect(text.trim().length).toBeGreaterThan(0);
+    expect(text).not.toMatch(/\{F-/);
   });
 });

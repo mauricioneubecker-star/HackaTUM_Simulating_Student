@@ -106,7 +106,7 @@
       {
         "id": "F-vaccine", "category": "history", "relevance": "risk_factor",
         "truth": "no pneumococcal vaccine, no flu vaccine this year",
-        "lay": "Jabs? No, not this year, and I've never had the pneumonia jab. I never got round to it.",
+        "lay": "Jabs? No, not this year, and I've never had the pneumococcal jab. I never got round to it.",
         "reveal": "specific_question",
         "triggers": ["specific_question:past_history"],
         "keywords": ["vaccine", "jab", "flu shot", "vaccination"]
@@ -140,8 +140,8 @@
     "exam": [
       { "id": "X-temp", "region": "ear", "manoeuvre": "temperature", "finding": "38.9 °C", "reaction": "none" },
       { "id": "X-spo2", "region": "finger", "manoeuvre": "oxygen_saturation", "finding": "92 % on room air; respiratory rate 24/min", "reaction": "none" },
-      { "id": "X-lung-ausc", "region": "right lower chest", "manoeuvre": "auscultate", "finding": "coarse crackles and bronchial breathing over the right lower back, just below the scapula", "reaction": "coughs" },
-      { "id": "X-lung-perc", "region": "right lower chest", "manoeuvre": "percuss", "finding": "dull over the right lower back, just below the scapula", "reaction": "winces on deep breath" },
+      { "id": "X-lung-ausc", "region": "right lower back", "manoeuvre": "auscultate", "finding": "coarse crackles and bronchial breathing over the right lower back, just below the scapula", "reaction": "coughs" },
+      { "id": "X-lung-perc", "region": "right lower back", "manoeuvre": "percuss", "finding": "dull over the right lower back, just below the scapula", "reaction": "winces on deep breath" },
       { "id": "X-bp", "region": "arm", "manoeuvre": "blood_pressure", "finding": "118/72 mmHg", "reaction": "none" },
       { "id": "X-pulse", "region": "wrist", "manoeuvre": "pulse", "finding": "104/min, regular", "reaction": "none" }
     ],
