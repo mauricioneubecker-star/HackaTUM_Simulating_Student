@@ -1,7 +1,63 @@
 /**
- * T-CM11: shared fixtures for the brain tests (angina-stable-001 ids, no network).
+ * T-CM11: shared fixtures for the brain tests (angina-stable-001 ids, repo cases, no network).
  */
-import type { BrainDecision } from "@vip/shared";
+import type { BrainDecision, BrainInput, DialogueTurn, MvpCaseFile, PersonaId, SessionState } from "@vip/shared";
+import { personaFactory } from "../../src/persona/index.js";
+import { getPersona } from "../../src/director/caseView.js";
+
+/**
+ * Session state at the start of an encounter: every fact hidden, every ICE item of the persona unreleased,
+ * rapport = the persona's rapportStart, affect = the persona's baseline (personaFactory).
+ * @param caseFile Case.
+ * @param personaId Persona id.
+ * @returns A fresh mutable SessionState (turn 0, empty history).
+ */
+export function freshState(caseFile: MvpCaseFile, personaId: PersonaId): SessionState {
+  const profile = personaFactory.build(caseFile, personaId);
+  return {
+    sessionId: "test-session",
+    caseId: caseFile.caseId,
+    personaId,
+    turn: 0,
+    rapport: profile.baselineRapport,
+    affect: { ...profile.baselineAffect },
+    facts: Object.fromEntries(caseFile.medical.facts.map((f) => [f.id, { stage: "hidden", addressedTurns: [] }])),
+    ice: Object.fromEntries(getPersona(caseFile, personaId).ice.map((i) => [i.id, { released: false }])),
+    history: [],
+    ended: false,
+  };
+}
+
+/** Optional parts of a BrainInput for brainInput(). */
+export interface BrainInputParts {
+  /** State before the turn (default freshState). */
+  state?: SessionState;
+  /** Heard history (default: the persona's opener as patient turn 0). */
+  history?: DialogueTurn[];
+  /** Student utterance (default "What brings you in today?"). */
+  utterance?: string;
+  /** Turn number (default 1). */
+  turn?: number;
+}
+
+/**
+ * A BrainInput for one student turn.
+ * @param caseFile Case.
+ * @param personaId Persona id.
+ * @param parts State, history, utterance and turn overrides.
+ * @returns The input (state and history are the given objects, not copies).
+ */
+export function brainInput(caseFile: MvpCaseFile, personaId: PersonaId, parts: BrainInputParts = {}): BrainInput {
+  const opener: DialogueTurn = { role: "patient", text: getPersona(caseFile, personaId).opener, turn: 0 };
+  return {
+    caseFile,
+    personaId,
+    state: parts.state ?? freshState(caseFile, personaId),
+    history: parts.history ?? [opener],
+    utterance: parts.utterance ?? "What brings you in today?",
+    turn: parts.turn ?? 1,
+  };
+}
 
 /**
  * Smallest decision the parser accepts as is: only the required keys.

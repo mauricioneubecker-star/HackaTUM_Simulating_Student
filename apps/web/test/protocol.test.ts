@@ -85,6 +85,21 @@ describe("parseStateEvent / toStateEvent", () => {
     expect(parseStateEvent("]", vi.fn())).toBeUndefined();
   });
 
+  it("rejects a turn_debug without the commit or release lists the tutor view reads", () => {
+    const full = FIXTURE_TEXT_STUDENT_TURN.find((e) => e.type === "state" && e.event.type === "turn_debug");
+    if (full?.type !== "state" || full.event.type !== "turn_debug") throw new Error("fixture has no turn_debug");
+    const event = full.event;
+    expect(toStateEvent(event, vi.fn())).toEqual(event);
+
+    const warn = vi.fn();
+    const { commit: _commit, ...withoutCommit } = event;
+    expect(toStateEvent(withoutCommit, warn)).toBeUndefined();
+    expect(warn).toHaveBeenCalledWith("invalid_state:turn_debug", withoutCommit);
+    const { released: _released, ...debugWithoutReleased } = event.debug;
+    expect(toStateEvent({ ...event, debug: debugWithoutReleased }, vi.fn())).toBeUndefined();
+    expect(toStateEvent({ ...event, commit: { ...event.commit, iceRevealed: null } }, vi.fn())).toBeUndefined();
+  });
+
   it("knows all eight emotion labels", () => {
     expect([...EMOTION_LABELS].sort()).toEqual(
       ["anxious", "calm", "embarrassed", "guarded", "in_pain", "irritated", "relieved", "sad"],

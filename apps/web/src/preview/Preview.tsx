@@ -58,7 +58,7 @@ function EncounterPreview({ pain }: { pain: boolean }) {
         header={<InterviewHeader status="In progress · History-taking" onEnd={noop} />}
         patient={<PatientView emotion={null} speaking={false} />}
         transcript={<Transcript lines={LINES.slice(1)} patientName={NAME} />}
-        composer={<Composer disabled={false} onSend={noop} />}
+        composer={<Composer disabled={false} onSend={() => true} />}
       />
     </AppShell>
   );

@@ -1,8 +1,10 @@
 /**
  * Stubs for the engine's dependency bundle (T-CM2 S1.0). Each throwing stub names the checkpoint that
- * makes it real; T-CM3 replaces the persona parts with `personaDeps()` in its S1.6.
+ * makes it real; T-CM3 replaced the persona parts with `personaDeps()` in its S1.6. `TemplateSpeaker` is real
+ * since S1.4a.
  */
 import type { EngineDeps, LlmStreamItem, Speaker, SpeakerContext } from "@vip/shared";
+import type { BrainGuardFactory } from "./types.js";
 
 /**
  * Error for a part that is not built yet.
@@ -21,6 +23,11 @@ export const stubAnalyzer: EngineDeps["analyzer"] = () => {
 /** Policy factory stub; RuleDisclosurePolicy comes in S1.3a. */
 export const stubPolicy: EngineDeps["policy"] = () => {
   throw notImplemented("S1.3a");
+};
+
+/** Brain guard factory stub; `guardBrainDecision` comes in S1.2c. Built only with `director: "llm"` + a brain. */
+export const stubBrainGuard: BrainGuardFactory = () => {
+  throw notImplemented("S1.2c");
 };
 
 /**
@@ -58,19 +65,58 @@ export function stubPersonaDeps(): Pick<EngineDeps, "personaFactory" | "affectMo
   };
 }
 
+/** Lines of the TemplateSpeaker for turns without released wording (brief §3). */
+export const TEMPLATE_LINES = {
+  notInCase: "Not that I've noticed.",
+  rapportTooLow: "I'd rather not say.",
+  nothing: "Mm.",
+} as const;
+
+/**
+ * End a wording with sentence punctuation, so the MarkupParser attaches the following ref to it.
+ * @param s Wording.
+ * @returns Trimmed wording ending in `.`, `!`, `?` or `…` (a closing quote/bracket may follow).
+ */
+function sentence(s: string): string {
+  const t = s.trim();
+  return /[.!?…]["')\]]?$/.test(t) ? t : `${t}.`;
+}
+
 /**
  * Deterministic Speaker without an LLM (SPEAKER=template): the free mode for CLI, voice dev and engine tests.
- * S1.4a: opener on turn 0, then each released fact's wording + ` {F-id}`, ICE + ` {I-id}`, deflection lines,
- * the exit line last, "Mm." if nothing applies (brief §3).
+ * Says exactly the released wording (brief §3): opener on turn 0, then each released fact's wording + ` {F-id}`,
+ * each ICE text + ` {I-id}`, "Not that I've noticed." for a `not_in_case` deflection, "I'd rather not say." for
+ * `rapport_too_low` (only when nothing else is said), the exit line last, "Mm." if nothing applies.
  */
 export class TemplateSpeaker implements Speaker {
   /**
-   * @param _ctx Released facts, persona, affect, history.
-   * @param _signal Abort signal.
-   * @returns Raw markup deltas, then usage (S1.4a).
+   * The reply's raw markup, one sentence per item.
+   * @param ctx Speaker context.
+   * @returns Raw markup text.
    */
-  // eslint-disable-next-line require-yield
-  async *stream(_ctx: SpeakerContext, _signal: AbortSignal): AsyncIterable<LlmStreamItem> {
-    throw notImplemented("S1.4a");
+  static compose(ctx: SpeakerContext): string {
+    const parts: string[] = [];
+    if (ctx.isOpening && ctx.opener) parts.push(sentence(ctx.opener));
+    for (const f of ctx.factsNow) parts.push(`${sentence(f.say)} {${f.id}}`);
+    for (const i of ctx.iceNow) parts.push(`${sentence(i.text)} {${i.id}}`);
+    const answered = ctx.factsNow.length + ctx.iceNow.length > 0;
+    if (ctx.deflections.some((d) => d.reason === "not_in_case")) parts.push(TEMPLATE_LINES.notInCase);
+    if (!answered && ctx.deflections.some((d) => d.reason === "rapport_too_low")) parts.push(TEMPLATE_LINES.rapportTooLow);
+    if (ctx.end) parts.push(sentence(ctx.end.exitLine));
+    if (parts.length === 0) parts.push(TEMPLATE_LINES.nothing);
+    return parts.join(" ");
+  }
+
+  /**
+   * @param ctx Released facts, persona, affect, history.
+   * @param signal Abort signal; streaming stops at the next word.
+   * @returns Raw markup deltas word by word, then a zero usage item.
+   */
+  async *stream(ctx: SpeakerContext, signal: AbortSignal): AsyncIterable<LlmStreamItem> {
+    for (const word of TemplateSpeaker.compose(ctx).split(/(?<= )/)) {
+      if (signal.aborted) return;
+      yield { type: "delta", text: word };
+    }
+    yield { type: "usage", inputTokens: 0, outputTokens: 0 };
   }
 }

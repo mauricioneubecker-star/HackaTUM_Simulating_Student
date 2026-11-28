@@ -16,8 +16,19 @@ import {
   STUDENT_ACTS,
 } from "./vocab.js";
 
-/** Why a brain call produced no decision; logged by the engine (`brain_error:<code>`). */
-export type BrainErrorCode = "aborted" | "no_model" | "llm_error" | "empty" | "invalid_json" | "schema" | "replay_miss";
+/**
+ * Why a brain call produced no decision; logged by the engine (`brain_error:<code>`). `input`: the input could not
+ * be turned into a request (e.g. a persona id that is not in the case).
+ */
+export type BrainErrorCode =
+  | "aborted"
+  | "no_model"
+  | "input"
+  | "llm_error"
+  | "empty"
+  | "invalid_json"
+  | "schema"
+  | "replay_miss";
 
 /** A brain call that produced no usable BrainDecision; the engine then runs the rule Director. */
 export class BrainError extends Error {

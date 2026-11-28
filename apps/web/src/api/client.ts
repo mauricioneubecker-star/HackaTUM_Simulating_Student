@@ -1,8 +1,19 @@
 /**
  * HTTP client for the server API (CONTRACTS §4, base path /api; Vite proxies it in dev).
- * Picker part: health and cases. Every non-2xx answer becomes an ApiRequestError.
+ * Health, cases, text sessions and the turn stream (SSE over POST). Every non-2xx answer becomes
+ * an ApiRequestError; the turn stream never retries on its own.
  */
-import type { ApiError, CaseSummary, HealthResponse } from "@vip/shared";
+import { fetchEventSource } from "@microsoft/fetch-event-source";
+import type {
+  ApiError,
+  CaseSummary,
+  CreateSessionRequest,
+  CreateSessionResponse,
+  HealthResponse,
+  TextTurnEvent,
+  TextTurnRequest,
+} from "@vip/shared";
+import { parseTextTurnEvent } from "../protocol/parse.js";
 
 /** A failed API request. `status` 0 = the server was not reached at all. */
 export class ApiRequestError extends Error {
@@ -29,7 +40,24 @@ export interface ApiClient {
   getHealth(signal?: AbortSignal): Promise<HealthResponse>;
   /** GET /api/cases. */
   getCases(signal?: AbortSignal): Promise<CaseSummary[]>;
+  /** POST /api/sessions. */
+  createSession(req: CreateSessionRequest): Promise<CreateSessionResponse>;
+  /**
+   * POST /api/sessions/:id/turns and deliver each SSE event. Resolves when the stream ends or the
+   * signal aborts (the caller checks `signal.aborted`); rejects with ApiRequestError on a failed
+   * request or a broken stream. No automatic retries.
+   */
+  streamTurn(
+    sessionId: string,
+    req: TextTurnRequest,
+    onEvent: (event: TextTurnEvent) => void,
+    signal: AbortSignal,
+  ): Promise<void>;
+  /** POST /api/sessions/:id/end; the response (snapshot only in tutor mode) is ignored. */
+  endSession(sessionId: string): Promise<void>;
 }
+
+const JSON_POST = { "content-type": "application/json", accept: "application/json" };
 
 /**
  * Turn a non-2xx response into an ApiRequestError. A JSON `ApiError` body gives message and code;
@@ -81,6 +109,23 @@ export function createApiClient(fetchImpl?: typeof fetch, base = "/api"): ApiCli
     }
   }
 
+  /**
+   * POST JSON and return the response if it is 2xx.
+   * @param path Path below the base.
+   * @param body Request body (already serialised).
+   * @returns The response.
+   */
+  async function postJson(path: string, body: string): Promise<Response> {
+    let response: Response;
+    try {
+      response = await doFetch(`${base}${path}`, { method: "POST", headers: JSON_POST, body });
+    } catch {
+      throw new ApiRequestError(0, "Server not reachable");
+    }
+    if (!response.ok) throw await toRequestError(response);
+    return response;
+  }
+
   return {
     async getHealth(signal) {
       const body = await getJson("/health", signal);
@@ -93,6 +138,64 @@ export function createApiClient(fetchImpl?: typeof fetch, base = "/api"): ApiCli
       const body = await getJson("/cases", signal);
       if (!Array.isArray(body)) throw new ApiRequestError(200, "Unexpected response from the server");
       return body as CaseSummary[];
+    },
+
+    async createSession(req) {
+      const response = await postJson("/sessions", JSON.stringify(req));
+      const body = (await response.json().catch(() => null)) as Partial<CreateSessionResponse> | null;
+      if (typeof body?.sessionId !== "string") {
+        throw new ApiRequestError(response.status, "Unexpected response from the server");
+      }
+      return body as CreateSessionResponse;
+    },
+
+    async streamTurn(sessionId, req, onEvent, signal) {
+      // fetchEventSource never settles for a signal that is already aborted.
+      if (signal.aborted) return;
+      /**
+       * fetch for the stream: a network failure becomes ApiRequestError(0); an abort passes through.
+       * @param input Request URL.
+       * @param init Request options (carry the library's own abort signal).
+       * @returns The response.
+       */
+      const streamFetch: typeof fetch = async (input, init) => {
+        try {
+          return await doFetch(input, init);
+        } catch (error) {
+          if (error instanceof Error && error.name === "AbortError") throw error;
+          throw new ApiRequestError(0, "Server not reachable");
+        }
+      };
+      await fetchEventSource(`${base}/sessions/${encodeURIComponent(sessionId)}/turns`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(req),
+        signal,
+        openWhenHidden: true,
+        fetch: streamFetch,
+        async onopen(response) {
+          if (!response.ok) throw await toRequestError(response);
+          if (!response.headers.get("content-type")?.startsWith("text/event-stream")) {
+            throw new ApiRequestError(response.status, "Unexpected response from the server");
+          }
+        },
+        onmessage(message) {
+          // A fetch that ignores the abort may keep delivering; nothing reaches the caller after it.
+          if (signal.aborted || !message.data) return;
+          const event = parseTextTurnEvent(message.data);
+          if (event) onEvent(event);
+        },
+        onerror(error: unknown) {
+          // Throwing stops fetchEventSource's retry loop and rejects its promise.
+          if (error instanceof ApiRequestError) throw error;
+          throw new ApiRequestError(0, "Connection to the server lost", undefined, String(error));
+        },
+      });
+    },
+
+    async endSession(sessionId) {
+      const response = await postJson(`/sessions/${encodeURIComponent(sessionId)}/end`, "{}");
+      await response.body?.cancel().catch(() => undefined);
     },
   };
 }

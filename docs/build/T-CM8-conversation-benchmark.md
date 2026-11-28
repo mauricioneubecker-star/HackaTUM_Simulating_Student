@@ -176,3 +176,108 @@ patient / 2,778 clinician turns; omitting those unintelligible spans produced **
 turns**, with zero remaining annotation tags. These are ingestion counts, not a VIP comparison or recovered speech.
 37 synthetic tests cover parsing, exact role binding, overlap, annotations, complete pair ingestion, provenance,
 HTTP/licence failures, byte limits, changed-input rejection, attribution preservation and CLI arguments.
+
+## Checkpoints 2–3 — descriptive metrics and VIP inputs (#7)
+
+This supersedes the ingestion-only status recorded above; the checkpoint-1 record is retained. The comparison
+command runs offline over the hash-checked PriMock57 inputs and existing VIP turn logs. It constructs no model,
+STT or TTS client and does not make an API call.
+
+```bash
+npm run benchmark -w @vip/engine -- compare primock57 \
+  --data-dir /absolute/path/to/data \
+  --vip-kind fake \
+  --vip-log /absolute/path/to/session-1.jsonl \
+  --vip-log /absolute/path/to/session-2.jsonl \
+  --out-dir /absolute/path/to/logs/benchmark
+```
+
+Repeat `--vip-log` for each input file. A shell glob after a single flag is not the repeated-flag syntax. `compare`
+resolves relative paths against npm's initiating directory (`INIT_CWD`), and defaults to repo-root `data/` and
+`logs/benchmark/`. It refreshes normalized PriMock57 files from the pinned, hash-checked raw inputs, then writes
+`report.json` and `report.md`. Duplicate interview/session identities and repeated input paths are rejected, so a
+repeated file cannot silently increase the sample size. Invalid or decreasing VIP turn order is rejected; gaps
+and logs starting after turn zero are allowed. Symlink aliases to the same log are also rejected before loading
+human transcript data.
+
+`--vip-kind fake|replay|live` is required and labels existing log evidence; it never starts a live run. JSON records
+the caller declaration plus the actual engine/model/mode/pipeline labels. VIP text comes only from `patientHeard`,
+with a nonempty student turn before it. Empty heard text remains absent speech, never an invented denial. An
+opening with no clinician text remains a patient opening. The normalizer validates the shared `P-` persona-id
+shape while allowing Unicode suffixes; it does not invent an ASCII restriction on session/case ids.
+
+All sources pass through the same metric functions. Words use built-in English `Intl.Segmenter`; sentence and
+jargon checks import T-CM7's existing helpers unchanged. The initial jargon density is **distinct jargon hits
+per 100 patient words**, deduplicated within each turn by `findJargon`; it is not a term-occurrence rate. Corpus
+rates use total patient words, and answer distributions retain their sample counts. Median/p90 interpolate at
+`(n - 1) × q`. Disfluency/hedge counts and question-form groups are explicitly lexical heuristics, not validated
+clinical acts or emotion/realism scores. The shared `RuleAnalyzer` now exists, but its contract classifies student
+utterances using case/context inputs; it does not define a context-free patient-topic comparison. Applying it to
+patient speech with invented context would not establish volunteering, so volunteering and leak rates remain null
+with reasons. Reported negative gaps preserve real interval overlap; missing timing stays null.
+The VIP log normalizer never turns `ts`, `firstAudioMs` or other latency values into a speech timeline.
+
+Groups separate human sources and VIP case/persona/evidence kinds. Reports include denominators, input/provenance,
+source credits and caveats for differing settings, question mixes, segmentation and omitted unintelligible speech.
+No overall realism claim follows from these distributions. A static chart may be exported separately from the
+report JSON with a standard plotting tool; no plotting dependency or hand-written chart was added to this CLI.
+
+Observed free plumbing comparison (2026-11-28): 57 PriMock57 consultations / 2,666 patient turns / 33,919 patient
+words, versus eight **fake/template** angina script sessions (four per persona). Downplayer: 54 patient turns /
+471 words; worrier: 54 / 497. Answer-word median/p90: human 6 / 32, fake downplayer 6 / 23, fake worrier 6 / 23.
+Distinct-jargon density: human 0.0235856 hits per 100 words, both fake groups 0. Human response-gap sample count is
+2,649; both fake timing sample counts are 0 and their timing values are unavailable. These numbers exercise the
+analysis pipeline; they do not show the new actor anchors working or establish live-model quality. The actual
+report artifacts remain in gitignored `logs/benchmark/` with attribution.
+
+Remaining #7 work includes the requested jargon occurrence count once a shared helper defines it, a shared-analyzer
+volunteering proxy, real-engine/replay/live comparisons as authorized, a second human source (Fareez), the chart
+artifact and optional paid/human judges. The current form report does not close the full issue.
+
+## Checkpoint 5 — strict Fareez import and combined comparison (#7)
+
+This supersedes Fareez's pending status above; that earlier checkpoint record is retained. The importer accepts
+an existing local archive and makes no download or paid API call:
+
+```bash
+npm run benchmark -w @vip/engine -- normalize fareez \
+  --data-dir /absolute/path/to/data --archive-path /absolute/path/to/Data.zip
+npm run benchmark -w @vip/engine -- compare all \
+  --data-dir /absolute/path/to/data --vip-kind fake \
+  --vip-log /absolute/path/to/session-1.jsonl --out-dir /absolute/path/to/logs/benchmark
+```
+
+Without `--archive-path`, normalization expects `data/fareez/Data.zip`. `compare fareez` selects this source alone;
+`compare primock57` retains its earlier behavior; `compare all` requires both local human sources. VIP provenance
+and repeated `--vip-log` arguments work as above. No archive is downloaded automatically.
+
+The importer pins Figshare article 16550013 version 1, file 30598530, to its size, MD5 and SHA-256 before listing
+members with the installed system `unzip`. It reads only explicitly whitelisted text members to stdout, with
+byte/time limits, and extracts no audio. UTF-8 and BOM-declared UTF-16 are supported. Only canonical line-leading
+uppercase `D:` / `P:` roles (with optional horizontal whitespace before the colon) are accepted; an ambiguous
+nonblank line excludes the whole file, with line-number diagnostics. Adjacent same-role speech is merged; times
+and case/persona metadata are never inferred from filenames. Raw bytes, file hashes, accepted IDs and exclusions
+remain under gitignored `data/fareez/`, with attribution in `data/ATTRIBUTION.md`.
+
+The verified archive contains 272 text/audio pairs; the strict parser admits **228 transcripts** and excludes
+**44**, yielding **10,961 patient / 11,087 clinician turns**. Category prefixes include CAR, DER, GAS, GEN, MSK
+and RES; the loader treats them only as identifiers. This corrects the initial source table's respiratory-only
+description without assigning clinical metadata from filenames.
+
+Comparison loads only `normalized/accepted.json` IDs, checks their source-manifest membership and import counts,
+verifies admitted raw-byte hashes, and compares each normalized JSON with fresh output from the strict parser.
+Cache files are checked through opened descriptors before bounded reads; normalized JSON limits derive from the
+expected strict output size, and raw reads enforce the source byte count and remaining corpus budget.
+An edited derived file or stale unlisted transcript cannot silently enter the report. The report preserves the
+archive SHA-256, source paths and CC0 citation. Fareez's manually edited grammar/punctuation and minimized
+disfluencies are stated in the report: its filler rates do not measure raw spoken naturalness. Timing remains
+unavailable. The full issue remains open for the outstanding metrics, chart and evidence checks described above.
+
+### Offline baseline figure (2026-11-28)
+
+The reviewed [answer-length baseline](benchmark-baseline/README.md) commits aggregate counts plus PNG/SVG exports,
+with source credits, segmentation caveats and the input report hash. It compares the two human sources with
+**fake/template fixtures only**; the graph is descriptive and is not live-model or medical-consistency evidence.
+Raw transcripts, VIP turn logs, the complete report and the optional matplotlib generator remain ignored local
+artifacts. Occurrence-based jargon, validated question acts/volunteering, real-engine/live evidence and optional
+judges remain unresolved or deferred as recorded above; this checkpoint leaves #7 open.

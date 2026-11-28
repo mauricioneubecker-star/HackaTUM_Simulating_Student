@@ -1,6 +1,11 @@
-/** API client, picker part (src/api/client.ts): getHealth, getCases and error mapping. No network: fetch is injected. */
+// @vitest-environment jsdom-web
+/**
+ * API client (src/api/client.ts): health, cases, sessions, the SSE-over-POST turn stream and error
+ * mapping. No network: fetch is injected. jsdom because @microsoft/fetch-event-source uses document/window.
+ */
 import { describe, expect, it, vi } from "vitest";
-import { FIXTURE_CASES } from "@vip/shared/testing";
+import { FIXTURE_CASES, FIXTURE_TEXT_OPEN_TURN } from "@vip/shared/testing";
+import type { TextTurnEvent } from "@vip/shared";
 import { ApiRequestError, createApiClient } from "../src/api/client.js";
 
 /**
@@ -68,5 +73,178 @@ describe("createApiClient", () => {
   it("rejects a cases body that is not an array", async () => {
     const fetch = fakeFetch(JSON.stringify({ cases: [] }), { status: 200, headers: JSON_HEADERS });
     await expect(createApiClient(fetch).getCases()).rejects.toBeInstanceOf(ApiRequestError);
+  });
+});
+
+/**
+ * Encode events as a text/event-stream body (one `data:` line per event).
+ * @param events Events to send.
+ * @returns The SSE text.
+ */
+function sse(events: unknown[]): string {
+  return events.map((e) => `data: ${typeof e === "string" ? e : JSON.stringify(e)}\n\n`).join("");
+}
+
+const SSE_HEADERS = { "content-type": "text/event-stream" };
+
+/**
+ * Collect the events of one streamTurn call.
+ * @returns The list and the callback that fills it.
+ */
+function collector() {
+  const received: TextTurnEvent[] = [];
+  return { received, onEvent: (e: TextTurnEvent) => received.push(e) };
+}
+
+describe("createSession / endSession", () => {
+  it("createSession posts the request as JSON and returns the response", async () => {
+    const fetch = fakeFetch(JSON.stringify({ mode: "text", sessionId: "s1" }), { status: 201, headers: JSON_HEADERS });
+    const res = await createApiClient(fetch).createSession({
+      caseId: "angina-stable-001",
+      personaId: "P-downplayer",
+      mode: "text",
+      debug: false,
+    });
+    expect(res).toEqual({ mode: "text", sessionId: "s1" });
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(String(url)).toBe("/api/sessions");
+    expect(init?.method).toBe("POST");
+    expect(new Headers(init?.headers).get("content-type")).toBe("application/json");
+    expect(JSON.parse(String(init?.body))).toEqual({
+      caseId: "angina-stable-001",
+      personaId: "P-downplayer",
+      mode: "text",
+      debug: false,
+    });
+  });
+
+  it("createSession 400 → ApiRequestError with the ApiError code as message", async () => {
+    const fetch = fakeFetch(JSON.stringify({ error: "unknown_persona" }), { status: 400, headers: JSON_HEADERS });
+    const error = await createApiClient(fetch)
+      .createSession({ caseId: "angina-stable-001", personaId: "P-x", mode: "text" })
+      .catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 400, code: "unknown_persona", message: "unknown_persona" });
+  });
+
+  it("createSession without a sessionId in the body is rejected", async () => {
+    const fetch = fakeFetch(JSON.stringify({ mode: "text" }), { status: 201, headers: JSON_HEADERS });
+    await expect(
+      createApiClient(fetch).createSession({ caseId: "a", personaId: "P-a", mode: "text" }),
+    ).rejects.toBeInstanceOf(ApiRequestError);
+  });
+
+  it('endSession posts "{}" with a JSON content type', async () => {
+    const fetch = fakeFetch("{}", { status: 200, headers: JSON_HEADERS });
+    await createApiClient(fetch).endSession("s1");
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(String(url)).toBe("/api/sessions/s1/end");
+    expect(init?.method).toBe("POST");
+    expect(init?.body).toBe("{}");
+    expect(new Headers(init?.headers).get("content-type")).toBe("application/json");
+  });
+
+  it("endSession rejects on a non-2xx answer", async () => {
+    const fetch = fakeFetch(JSON.stringify({ error: "session_not_found" }), { status: 404, headers: JSON_HEADERS });
+    await expect(createApiClient(fetch).endSession("s1")).rejects.toMatchObject({ code: "session_not_found" });
+  });
+});
+
+describe("streamTurn", () => {
+  it("posts the turn and delivers the events in order", async () => {
+    const fetch = fakeFetch(sse(FIXTURE_TEXT_OPEN_TURN), { status: 200, headers: SSE_HEADERS });
+    const { received, onEvent } = collector();
+    await createApiClient(fetch).streamTurn("s1", { kind: "open" }, onEvent, new AbortController().signal);
+    expect(received).toEqual(FIXTURE_TEXT_OPEN_TURN);
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(String(url)).toBe("/api/sessions/s1/turns");
+    expect(init?.method).toBe("POST");
+    expect(JSON.parse(String(init?.body))).toEqual({ kind: "open" });
+    expect(new Headers(init?.headers).get("content-type")).toBe("application/json");
+  });
+
+  it("skips malformed and unknown events but keeps the rest", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const body = sse(["not json", { type: "future_event" }, { type: "patient_delta", text: "Hi" }]);
+    const fetch = fakeFetch(body, { status: 200, headers: SSE_HEADERS });
+    const { received, onEvent } = collector();
+    await createApiClient(fetch).streamTurn("s1", { kind: "open" }, onEvent, new AbortController().signal);
+    expect(received).toEqual([{ type: "patient_delta", text: "Hi" }]);
+    warn.mockRestore();
+  });
+
+  it("409 → ApiRequestError turn_in_flight with exactly one fetch call (no retry)", async () => {
+    const fetch = fakeFetch(JSON.stringify({ error: "turn_in_flight" }), { status: 409, headers: JSON_HEADERS });
+    const error = await createApiClient(fetch)
+      .streamTurn("s1", { kind: "student", text: "Hi" }, () => {}, new AbortController().signal)
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiRequestError);
+    expect(error).toMatchObject({ status: 409, code: "turn_in_flight" });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("502 text/plain with an empty body → 'Server not reachable (502)'", async () => {
+    const fetch = fakeFetch("", { status: 502, headers: { "content-type": "text/plain" } });
+    const error = await createApiClient(fetch)
+      .streamTurn("s1", { kind: "open" }, () => {}, new AbortController().signal)
+      .catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 502, code: undefined, message: "Server not reachable (502)" });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("a 200 that is not an event stream is rejected", async () => {
+    const fetch = fakeFetch("{}", { status: 200, headers: JSON_HEADERS });
+    await expect(
+      createApiClient(fetch).streamTurn("s1", { kind: "open" }, () => {}, new AbortController().signal),
+    ).rejects.toBeInstanceOf(ApiRequestError);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("a network error rejects after one call", async () => {
+    const fetch = vi.fn(async () => {
+      throw new TypeError("fetch failed");
+    });
+    const error = await createApiClient(fetch)
+      .streamTurn("s1", { kind: "open" }, () => {}, new AbortController().signal)
+      .catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 0, message: "Server not reachable" });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("abort resolves and delivers no further events", async () => {
+    const encoder = new TextEncoder();
+    let push: ((text: string) => void) | undefined;
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        push = (text) => controller.enqueue(encoder.encode(text));
+        push(sse([{ type: "patient_delta", text: "Now " }]));
+      },
+    });
+    const fetch = vi.fn(async () => new Response(body, { status: 200, headers: SSE_HEADERS }));
+    const controller = new AbortController();
+    const received: TextTurnEvent[] = [];
+    const done = createApiClient(fetch).streamTurn(
+      "s1",
+      { kind: "open" },
+      (e) => {
+        received.push(e);
+        controller.abort();
+      },
+      controller.signal,
+    );
+    await expect(done).resolves.toBeUndefined();
+    push?.(sse([{ type: "patient_delta", text: "and then." }]));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(received).toEqual([{ type: "patient_delta", text: "Now " }]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("an already aborted signal resolves without a request", async () => {
+    const fetch = fakeFetch("", { status: 200, headers: SSE_HEADERS });
+    const controller = new AbortController();
+    controller.abort();
+    await createApiClient(fetch).streamTurn("s1", { kind: "open" }, () => {}, controller.signal);
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

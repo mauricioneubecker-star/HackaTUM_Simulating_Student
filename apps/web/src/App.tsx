@@ -1,6 +1,8 @@
-/** Top-level screen switch. Picker part: loading → picker | error. */
+/** Top-level screen switch: loading → picker → encounter → end screen, and the error view. */
 import type { ApiClient } from "./api/client.js";
-import { AppShell } from "./components/layout/AppShell.js";
+import { AppShell, type View } from "./components/layout/AppShell.js";
+import { Encounter } from "./components/Encounter.js";
+import { EndScreen } from "./components/EndScreen.js";
 import { ErrorView } from "./components/ErrorView.js";
 import { Picker } from "./components/Picker.js";
 import { effectiveDebug } from "./state/session.js";
@@ -12,21 +14,43 @@ import { useSessionController } from "./state/useSessionController.js";
  * @returns The current screen inside the shell.
  */
 export function App({ api }: { api: ApiClient }) {
-  const { state, setDebug, retry } = useSessionController(api);
+  const { state, start, send, end, newSession, setDebug, retry } = useSessionController(api);
+  const { phase, session } = state;
+  const inInterview = session !== null && (phase === "connecting" || phase === "active" || phase === "ending");
+
+  /**
+   * Sidebar navigation: "Cases" leaves the end screen or a session error; a running interview is
+   * left only through End Session.
+   * @param view Chosen entry.
+   * @returns Nothing.
+   */
+  function navigate(view: View): void {
+    if (view === "cases" && (phase === "ended" || (phase === "error" && session))) newSession();
+  }
 
   let content;
-  if (state.phase === "picking") {
+  if (phase === "picking") {
     content = (
       <Picker
         cases={state.cases}
         health={state.health}
         debug={effectiveDebug(state)}
         onDebugChange={setDebug}
-        // No onStart until the interview screen exists (S1.4): Start stays disabled.
+        onStart={start}
       />
     );
-  } else if (state.phase === "error") {
-    content = <ErrorView message={state.error?.message ?? "Unknown error"} onRetry={retry} />;
+  } else if (inInterview) {
+    content = <Encounter state={state} onSend={send} onEnd={end} />;
+  } else if (phase === "ended" && session) {
+    content = <EndScreen lines={state.transcript} patientName={session.personaName} onNew={newSession} />;
+  } else if (phase === "error") {
+    content = (
+      <ErrorView
+        message={state.error?.message ?? "Unknown error"}
+        onRetry={retry}
+        {...(session ? { onBack: newSession } : {})}
+      />
+    );
   } else {
     content = (
       <section className="panel panel--center" aria-busy="true">
@@ -36,7 +60,7 @@ export function App({ api }: { api: ApiClient }) {
   }
 
   return (
-    <AppShell active="cases" interviewEnabled={false}>
+    <AppShell active={inInterview ? "interview" : "cases"} interviewEnabled={inInterview} onNavigate={navigate}>
       {content}
     </AppShell>
   );

@@ -1,66 +1,327 @@
 // @vitest-environment jsdom-web
-/** App, picker part: cases load once under StrictMode; a failed load offers Retry. Fake ApiClient, no network. */
+/**
+ * App: picker → text interview → end screen → picker, under StrictMode, with a fake ApiClient that
+ * replays the golden fixtures (no network). Student mode must show no tutor data.
+ */
 import { StrictMode } from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { HealthResponse } from "@vip/shared";
-import { FIXTURE_CASES } from "@vip/shared/testing";
+import type { HealthResponse, TextTurnEvent } from "@vip/shared";
+import { FIXTURE_CASES, FIXTURE_TEXT_OPEN_TURN, FIXTURE_TEXT_STUDENT_TURN } from "@vip/shared/testing";
 import { App } from "../src/App.js";
 import { ApiRequestError, type ApiClient } from "../src/api/client.js";
 
 const HEALTH: HealthResponse = { ok: true, engine: "fake", voice: false, debugAllowed: false };
+const HEALTH_TUTOR: HealthResponse = { ...HEALTH, debugAllowed: true };
+const OPENER = "Morning. Honestly, it's probably nothing. My wife made me come.";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
+
+/**
+ * Deliver events one per microtask, like a stream.
+ * @param events Events to deliver.
+ * @param onEvent Receiver.
+ * @param signal Stops delivery when aborted.
+ * @returns Promise resolved after the last event.
+ */
+async function replay(events: TextTurnEvent[], onEvent: (e: TextTurnEvent) => void, signal: AbortSignal) {
+  for (const event of events) {
+    await Promise.resolve();
+    if (signal.aborted) return;
+    onEvent(event);
+  }
+}
 
 /**
  * Fake ApiClient that answers from fixtures; aborted requests reject like fetch.
- * @param getCases Optional replacement for getCases.
+ * @param overrides Replacements for single calls.
  * @returns The fake client.
  */
-function fakeApi(getCases?: ApiClient["getCases"]): ApiClient {
+function fakeApi(overrides: Partial<ApiClient> = {}, health: HealthResponse = HEALTH): ApiClient {
   return {
-    getHealth: vi.fn(async () => HEALTH),
-    getCases: vi.fn(
-      getCases ??
-        (async (signal?: AbortSignal) => {
-          await Promise.resolve();
-          signal?.throwIfAborted();
-          return FIXTURE_CASES;
-        }),
+    getHealth: vi.fn(async () => health),
+    getCases: vi.fn(async (signal?: AbortSignal) => {
+      await Promise.resolve();
+      signal?.throwIfAborted();
+      return FIXTURE_CASES;
+    }),
+    createSession: vi.fn(async () => ({ mode: "text" as const, sessionId: "fixture-session" })),
+    // The fake does not strip turn_debug in student mode: the reducer must drop it.
+    streamTurn: vi.fn(async (_id, req, onEvent, signal) =>
+      replay(req.kind === "open" ? FIXTURE_TEXT_OPEN_TURN : FIXTURE_TEXT_STUDENT_TURN, onEvent, signal),
     ),
+    endSession: vi.fn(async () => {}),
+    ...overrides,
   };
+}
+
+/**
+ * Render the app under StrictMode and wait for the picker.
+ * @param api The client.
+ * @returns Nothing.
+ */
+async function renderApp(api: ApiClient): Promise<void> {
+  render(
+    <StrictMode>
+      <App api={api} />
+    </StrictMode>,
+  );
+  await screen.findByRole("radio", { name: /Frank Miller/ });
+}
+
+/**
+ * Send one message through the composer.
+ * @param text Message.
+ * @returns Nothing.
+ */
+async function ask(text: string): Promise<void> {
+  await userEvent.type(screen.getByRole("textbox", { name: "Message to the patient" }), text);
+  await userEvent.click(screen.getByRole("button", { name: "Send" }));
+}
+
+/**
+ * The Send button.
+ * @returns The button element.
+ */
+function sendButton(): HTMLButtonElement {
+  return screen.getByRole("button", { name: "Send" }) as HTMLButtonElement;
 }
 
 describe("App", () => {
   it("shows the picker after loading, without an error view (StrictMode)", async () => {
-    render(
-      <StrictMode>
-        <App api={fakeApi()} />
-      </StrictMode>,
-    );
-    expect(await screen.findByRole("radio", { name: /Frank Miller/ })).toBeTruthy();
+    const api = fakeApi();
+    await renderApp(api);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(document.body.textContent).not.toContain("angina-stable-001");
-  });
-
-  it("keeps Start disabled with a coming-soon note until the interview screen exists", async () => {
-    render(<App api={fakeApi()} />);
-    await screen.findByRole("radio", { name: /Frank Miller/ });
-    expect((screen.getByRole("button", { name: /start/i }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText("Interview coming soon")).toBeTruthy();
+    expect(screen.queryByText("Interview coming soon")).toBeNull();
   });
 
   it("shows an error with Retry when the cases cannot be loaded", async () => {
     let calls = 0;
-    const api = fakeApi(async () => {
-      calls += 1;
-      if (calls === 1) throw new ApiRequestError(502, "Server not reachable (502)");
-      return FIXTURE_CASES;
+    const api = fakeApi({
+      getCases: async () => {
+        calls += 1;
+        if (calls === 1) throw new ApiRequestError(502, "Server not reachable (502)");
+        return FIXTURE_CASES;
+      },
     });
     render(<App api={api} />);
     expect((await screen.findByRole("alert")).textContent).toContain("Server not reachable");
+    expect(screen.queryByRole("button", { name: /back/i })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: /retry/i }));
     expect(await screen.findByRole("radio", { name: /Frank Miller/ })).toBeTruthy();
+  });
+
+  it("runs a full text interview: Start → opener → question → answer → End → end screen → New session", async () => {
+    const api = fakeApi();
+    await renderApp(api);
+    await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
+
+    expect(await screen.findByText(OPENER)).toBeTruthy();
+    expect(screen.getByText(FIXTURE_CASES[0]!.doorNote)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Patient Interview" })).toBeTruthy();
+    expect(api.createSession).toHaveBeenCalledTimes(1);
+    expect(api.createSession).toHaveBeenCalledWith({
+      caseId: "angina-stable-001",
+      personaId: "P-downplayer",
+      mode: "text",
+      debug: false,
+    });
+    expect(api.streamTurn).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(api.streamTurn).mock.calls[0]?.[1]).toEqual({ kind: "open" });
+
+    await ask("Do you smoke?");
+    expect(await screen.findByText("Now and then.")).toBeTruthy();
+    expect(vi.mocked(api.streamTurn).mock.calls[1]?.[1]).toEqual({ kind: "student", text: "Do you smoke?" });
+    // The face follows patient_emotion only.
+    expect(document.querySelector("[data-emotion]")?.getAttribute("data-emotion")).toBe("anxious");
+
+    // Student mode: no tutor data anywhere in the DOM.
+    expect(document.querySelector("pre")).toBeNull();
+    expect(document.body.textContent).not.toContain("F-smoking");
+    expect(document.body.textContent).not.toContain("because");
+    expect(document.body.textContent).not.toContain("angina-stable-001");
+    expect(screen.queryByText("Revealed so far")).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "End Session" }));
+    expect(await screen.findByRole("heading", { name: "Session ended" })).toBeTruthy();
+    expect(api.endSession).toHaveBeenCalledWith("fixture-session");
+    const transcript = screen.getByRole("list", { name: "Conversation" });
+    expect(within(transcript).getByText(OPENER)).toBeTruthy();
+    expect(within(transcript).getByText("Do you smoke?")).toBeTruthy();
+    expect(within(transcript).getByText("Now and then.")).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: /new session/i }));
+    expect(await screen.findByRole("heading", { name: "Choose a patient" })).toBeTruthy();
+    expect(api.getCases).toHaveBeenCalledTimes(2); // StrictMode mount only; New session reuses them
+  });
+
+  it("disables sending while a turn is open", async () => {
+    let finish: (() => void) | undefined;
+    const api = fakeApi({
+      streamTurn: vi.fn(async (_id, req, onEvent, signal) => {
+        if (req.kind === "open") return replay(FIXTURE_TEXT_OPEN_TURN, onEvent, signal);
+        await new Promise<void>((resolve) => (finish = resolve));
+        return replay(FIXTURE_TEXT_STUDENT_TURN, onEvent, signal);
+      }),
+    });
+    await renderApp(api);
+    await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
+    await screen.findByText(OPENER);
+    await ask("Do you smoke?");
+    await userEvent.type(screen.getByRole("textbox", { name: "Message to the patient" }), "And alcohol?");
+    expect(sendButton().disabled).toBe(true);
+    await act(async () => finish?.());
+    await screen.findByText("Now and then.");
+    expect(sendButton().disabled).toBe(false);
+  });
+
+  it("tutor view: the raw turn JSON and the revealed list are shown", async () => {
+    const api = fakeApi({}, HEALTH_TUTOR);
+    await renderApp(api);
+    await userEvent.click(screen.getByRole("checkbox", { name: /tutor view/i }));
+    await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
+    await screen.findByText(OPENER);
+    expect(api.createSession).toHaveBeenCalledWith(expect.objectContaining({ debug: true }));
+    await ask("Do you smoke?");
+    await screen.findAllByText("Now and then.");
+
+    const pre = document.querySelector("pre");
+    expect(pre?.textContent).toContain("F-smoking");
+    expect(pre?.textContent).toContain("because");
+    const revealed = screen.getByRole("region", { name: /revealed so far/i });
+    expect(within(revealed).getByText("F-smoking")).toBeTruthy();
+    expect(within(revealed).getByText("vague")).toBeTruthy();
+    expect(within(revealed).getByText("“Now and then.”")).toBeTruthy();
+  });
+
+  it("a failed session start shows the error with Retry and Back", async () => {
+    let calls = 0;
+    const api = fakeApi({
+      createSession: vi.fn(async () => {
+        calls += 1;
+        if (calls === 1) throw new ApiRequestError(503, "engine_unavailable", "engine_unavailable");
+        return { mode: "text" as const, sessionId: "fixture-session" };
+      }),
+    });
+    await renderApp(api);
+    await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
+    expect((await screen.findByRole("alert")).textContent).toContain("not available");
+    expect(screen.getByRole("button", { name: /back/i })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /retry/i }));
+    expect(await screen.findByText(OPENER)).toBeTruthy();
+    expect(api.createSession).toHaveBeenCalledTimes(2);
+  });
+
+  it("Back from a session error returns to the picker", async () => {
+    const api = fakeApi({
+      createSession: vi.fn(async () => {
+        throw new ApiRequestError(502, "Server not reachable (502)");
+      }),
+    });
+    await renderApp(api);
+    await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
+    await screen.findByRole("alert");
+    await userEvent.click(screen.getByRole("button", { name: /back/i }));
+    expect(await screen.findByRole("heading", { name: "Choose a patient" })).toBeTruthy();
+  });
+
+  it("End during a running turn stops the stream and still reaches the end screen", async () => {
+    const signals: AbortSignal[] = [];
+    const api = fakeApi({
+      streamTurn: vi.fn(async (_id, req, onEvent, signal) => {
+        signals.push(signal);
+        if (req.kind === "open") return replay(FIXTURE_TEXT_OPEN_TURN, onEvent, signal);
+        onEvent({ type: "patient_delta", text: "Now " });
+        await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve()));
+      }),
+    });
+    await renderApp(api);
+    await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
+    await screen.findByText(OPENER);
+    await ask("Do you smoke?");
+    await screen.findByText("Now");
+    await userEvent.click(screen.getByRole("button", { name: "End Session" }));
+    expect(await screen.findByRole("heading", { name: "Session ended" })).toBeTruthy();
+    expect(signals[1]?.aborted).toBe(true);
+  });
+
+  it("End while the session is being created ends that session on the server once it exists", async () => {
+    let created: ((value: { mode: "text"; sessionId: string }) => void) | undefined;
+    const api = fakeApi({
+      createSession: vi.fn(() => new Promise<{ mode: "text"; sessionId: string }>((resolve) => (created = resolve))),
+    });
+    await renderApp(api);
+    await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
+    await userEvent.click(screen.getByRole("button", { name: "End Session" }));
+    expect(await screen.findByRole("heading", { name: "Session ended" })).toBeTruthy();
+    expect(api.endSession).not.toHaveBeenCalled();
+    await act(async () => created?.({ mode: "text", sessionId: "fixture-session" }));
+    expect(api.endSession).toHaveBeenCalledWith("fixture-session");
+    expect(api.streamTurn).not.toHaveBeenCalled();
+  });
+
+  it("Back and Retry after a broken stream end the old session on the server", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const api = fakeApi({
+      streamTurn: vi.fn(async (_id, req, onEvent, signal) => {
+        if (req.kind === "open") return replay(FIXTURE_TEXT_OPEN_TURN, onEvent, signal);
+        throw new ApiRequestError(500, "internal", "internal");
+      }),
+    });
+    await renderApp(api);
+    await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
+    await screen.findByText(OPENER);
+    await ask("Do you smoke?");
+    await screen.findByRole("alert");
+    await userEvent.click(screen.getByRole("button", { name: /retry/i }));
+    await screen.findByText(OPENER);
+    expect(api.endSession).toHaveBeenCalledTimes(1);
+    expect(api.createSession).toHaveBeenCalledTimes(2);
+
+    await ask("Do you smoke?");
+    await screen.findByRole("alert");
+    await userEvent.click(screen.getByRole("button", { name: /back/i }));
+    expect(await screen.findByRole("heading", { name: "Choose a patient" })).toBeTruthy();
+    expect(api.endSession).toHaveBeenCalledTimes(2);
+    expect(api.endSession).toHaveBeenLastCalledWith("fixture-session");
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("Back after the server ended the session does not end it again", async () => {
+    const api = fakeApi({
+      streamTurn: vi.fn(async (_id, req, onEvent, signal) => {
+        if (req.kind === "open") return replay(FIXTURE_TEXT_OPEN_TURN, onEvent, signal);
+        throw new ApiRequestError(409, "session_ended", "session_ended");
+      }),
+    });
+    await renderApp(api);
+    await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
+    await screen.findByText(OPENER);
+    await ask("Do you smoke?");
+    await screen.findByRole("heading", { name: "Session ended" });
+    await userEvent.click(screen.getByRole("button", { name: /new session/i }));
+    await screen.findByRole("heading", { name: "Choose a patient" });
+    expect(api.endSession).not.toHaveBeenCalled();
+  });
+
+  it("a session ended by the server (409 session_ended) shows the end screen", async () => {
+    const api = fakeApi({
+      streamTurn: vi.fn(async (_id, req, onEvent, signal) => {
+        if (req.kind === "open") return replay(FIXTURE_TEXT_OPEN_TURN, onEvent, signal);
+        throw new ApiRequestError(409, "session_ended", "session_ended");
+      }),
+    });
+    await renderApp(api);
+    await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
+    await screen.findByText(OPENER);
+    await ask("Do you smoke?");
+    expect(await screen.findByRole("heading", { name: "Session ended" })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
