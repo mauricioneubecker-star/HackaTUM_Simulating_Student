@@ -60,3 +60,6 @@ export {
   EvalScriptSchema,
   CHECK_KINDS,
 } from "./eval/index.js";
+// ── T-MN9 (#119): score card ──
+export { buildScoreCard, renderScoreMarkdown } from "./debrief/index.js";
+export type { ScoreCard } from "./debrief/index.js";
