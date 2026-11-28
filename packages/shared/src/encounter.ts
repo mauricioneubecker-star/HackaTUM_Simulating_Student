@@ -95,6 +95,11 @@ export interface EncounterReply {
   text: AsyncIterable<string>;
   /** Per-sentence view with tags, only if the engine provides it (PatientReply.segments, stage 2+). */
   segments?: PatientReply["segments"];
+  /**
+   * Since §5 0.1.14, external-speaker pipelines only (`EngineConfig.externalSpeaker`, e.g. realtime, T-CM10): the
+   * instructions for the external speaker, copied from `PatientReply.speakerPrompt`. Holds released wording only.
+   */
+  speakerPrompt?: string;
   /** True if this reply ends the encounter (end trigger); `session_ended` follows its commit. */
   ending: boolean;
   /** Resolves when the Speaker stream ended or was aborted. */

@@ -304,6 +304,7 @@ class EncounterImpl implements Encounter {
       tts: reply.tts,
       text: tracked(reply.text, stream, this.now, signal),
       ...(reply.segments ? { segments: reply.segments } : {}),
+      ...(reply.speakerPrompt !== undefined ? { speakerPrompt: reply.speakerPrompt } : {}),
       ending: reply.plan.end !== undefined,
       done: reply.done.then((r) => ({ clean: r.clean, aborted: r.aborted })),
     };

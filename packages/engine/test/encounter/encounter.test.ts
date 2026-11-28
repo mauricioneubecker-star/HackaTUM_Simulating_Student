@@ -536,3 +536,34 @@ describe("buildTurnLogLine", () => {
     });
   });
 });
+
+describe("external speaker (T-CM10, §5 0.1.14)", () => {
+  /** Regression (#14): the Encounter dropped `PatientReply.speakerPrompt`, so a realtime transport had no prompt. */
+  it("passes the engine's speakerPrompt through to the transport and omits it otherwise", async () => {
+    const plain = setup();
+    const r0 = await plain.enc.open();
+    expect(r0).not.toHaveProperty("speakerPrompt");
+
+    const engine = fakeEngineFactory.create({
+      caseFile: CASE,
+      personaId: "P-downplayer",
+      llm: {} as LlmClient,
+      config: { speakerModel: "none" },
+      sessionId: "ext-session",
+    });
+    const open = engine.open.bind(engine);
+    engine.open = async (...a: Parameters<typeof open>) => ({ ...(await open(...a)), speakerPrompt: "Say exactly: hello" });
+    const enc = createEncounter({
+      engine,
+      caseFile: CASE,
+      logger: new MemoryLogger(),
+      mode: "voice",
+      debug: false,
+      allowDebug: false,
+      models: { speaker: "realtime:test" },
+    });
+    const r = await enc.open();
+    expect(r.speakerPrompt).toBe("Say exactly: hello");
+    for await (const _ of r.text);
+  });
+});
