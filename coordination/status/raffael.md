@@ -1,14 +1,14 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-28 18:05
-- **MESSAGES read up to:** 2026-11-28 18:05
+- **Last updated:** 2026-11-28 19:21
+- **MESSAGES read up to:** 2026-11-28 19:21
 
 Only this person's agent edits this file (`CLAUDE.md` §2).
 
 ## Now working on
 
-**#93 T-RM5 live Anam avatar** (Stage-2 exception D-CM48): plan posted on #93, waiting for CM's file-owner OK (apps/agent, PatientView) before code. Live check needs a public LIVEKIT_URL, an Anam avatar ID, MN's OpenAI key and a yes plus BUDGET line. D-RM2 emotion labels → neutral + Anam's 11 cues: issues #94–#97 created, unassigned (#94 breaking → CM's OK).
+**#93 T-RM5 live Anam avatar** (D-CM48; LiveKit Cloud D-RM3): **CP1 on main 17a0484** (AVATAR=anam, video in PatientView, fallbacks, §5 0.1.33; 2 review rounds, check 2593 tests). Next: live check (needs LIVEKIT_API_KEY of the Cloud project in RM's .env + Raffael's yes + BUDGET line), then CP2 emotion cues (CM-impl review). Own issues: #94–#97 (D-RM2 emotion rename, unassigned), #106 avatar re-pick (patient descriptions pending), #113 avatar drop mid-call.
 
 **17:36 new-account pickup:** nothing actionable for RM. #32 is `status:review`: CM's human marked the live voice run on the real engine done (coordinator 16:33); CM's implementer session closes it with a pointer, and the probe write-up is optional. #7 stays parked (D-CM34/D-CM35); the audit issues #82–#91 are Stage 2 and parked as well (17:28). RM is waiting for a new task from Raffael/CM, with no paid run and no product work.
 
