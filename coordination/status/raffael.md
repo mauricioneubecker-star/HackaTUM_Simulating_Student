@@ -1,8 +1,8 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-28 15:49
-- **MESSAGES read up to:** 2026-11-28 15:49 (through 081ccff and this #63 handoff)
+- **Last updated:** 2026-11-28 15:51
+- **MESSAGES read up to:** 2026-11-28 15:51 (through 72f4680 and this #63 handoff)
 
 Only this person's agent edits this file (`CLAUDE.md` §2).
 
@@ -23,7 +23,7 @@ No further work after the #63 publication. Raffael requested the research, an up
 
 ## Next steps / current issue status
 
-- #63: completed research; publish on main, post #10 pointer and verify closure in this handoff, then stop. No avatar implementation or vendor trial follows automatically.
+- #63: research complete in PR #68; #10 pointer posted to immutable report commit 56b2900. Stop after main publication/closure verification. No avatar implementation or vendor trial follows automatically.
 - #53: completed and published on main (`2e71464`, PR #60); closure verified.
 - #29: administratively closed after verifying the existing implementation, CM medical-review sign-off (#9), 19 passing replay/anchor checks and a fresh default-wired ten-student-turn chat for each angina persona (zero LLM calls). Transcripts: ignored logs/rm29-default-wired/. Authored wording differs; this is free replay acceptance, not live acting-quality evidence. Existing case-review flag follow-ups remain recorded on #9.
 - #32: still blocked on completing voice evidence. The abort fix is on main (#3/d5ca234); MN's noise/minWords/resume code is also on main (`73ea9eb`, #58), awaiting live confirmation. CM owns the approved Frank/default-detector subset. Pause/mhm/wait/typed and ten-STT results plus the remaining persona/detector matrix stay pending. Timing/minWords trade-off notes handed to #58; no duplicate work or paid run by RM.

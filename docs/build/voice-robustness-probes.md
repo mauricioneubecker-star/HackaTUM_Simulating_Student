@@ -23,6 +23,11 @@ and states the false-interruption resume explicitly (`falseInterruptionTimeout` 
 true; LiveKit 1.11 defaults). In 1.11 `minWords` applies only with STT on: audio-activity interruption waits for that
 many interim-transcript words, and a shorter user turn while the patient speaks is skipped. Live confirmation is
 pending (next #32 probe set).
+**Accepted trade-off (RM's check on #58):** a single spoken word ("Wait!", "Stop.") no longer interrupts the patient,
+just like "mhm"; two words ("Wait, sorry …") do. Keep the one-word "wait" row in the probe set as a control (expected:
+no cut) next to a two-word interruption (expected: cut). Typed chat (`lk.chat`) still interrupts at once: LiveKit's
+default text input callback calls `session.interrupt()` without the word count (`room_io.js`). If the demo needs
+one-word barge-in, set `INTERRUPTION_MIN_WORDS=1`.
 
 ## SDK verification
 
