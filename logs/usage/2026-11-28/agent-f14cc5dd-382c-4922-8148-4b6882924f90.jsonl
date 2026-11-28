@@ -1,0 +1,5 @@
+{"ts":"2026-11-28T19:18:40.718Z","sessionId":"f14cc5dd-382c-4922-8148-4b6882924f90","source":"agent","who":"MN","kind":"speaker","model":"gpt-5.4-mini","inputTokens":1509,"cachedTokens":0,"outputTokens":45}
+{"ts":"2026-11-28T19:18:41.495Z","sessionId":"f14cc5dd-382c-4922-8148-4b6882924f90","source":"agent","who":"MN","kind":"stt","model":"gpt-4o-transcribe","audioMinutes":0.0176}
+{"ts":"2026-11-28T19:18:55.094Z","sessionId":"f14cc5dd-382c-4922-8148-4b6882924f90","source":"agent","who":"MN","kind":"stt","model":"gpt-4o-transcribe","audioMinutes":0.029733333333333334}
+{"ts":"2026-11-28T19:18:56.311Z","sessionId":"f14cc5dd-382c-4922-8148-4b6882924f90","source":"agent","who":"MN","kind":"brain","model":"gpt-5.4-mini","inputTokens":2913,"cachedTokens":0,"outputTokens":26}
+{"ts":"2026-11-28T19:18:56.969Z","sessionId":"f14cc5dd-382c-4922-8148-4b6882924f90","source":"agent","who":"MN","kind":"speaker","model":"gpt-5.4-mini","inputTokens":1550,"cachedTokens":0,"outputTokens":26}

@@ -1,8 +1,8 @@
 # Status — mauricio
 
 - **Initials:** MN
-- **Last updated:** 2026-11-28 19:12
-- **MESSAGES read up to:** 2026-11-28 18:52
+- **Last updated:** 2026-11-28 20:22
+- **MESSAGES read up to:** 2026-11-28 20:22
 
 Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress live in the GitHub issue, not here.
 
@@ -24,6 +24,7 @@ Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress l
    (D-CM43), one listen check.
 8. Budget check 17:05 (D-MN1): $1.42 of $30 spent, no extra credits needed.
 9. 2026-11-28 ~17:48 CM took over #74/#75/#58 while MN was out of usage (CM's 17:48 line). MN is back: D-MN3 (no ElevenLabs), D-MN4 + #119 T-MN9 score card, waiting for CM's OK on the owner split (#22/#100) before any code.
+10. 2026-11-28 20:22: MN back on #75 (voice, with CM): voiceCharacter + restingTone per style, VOICE_GAIN 1.35, feelingLine, cap 1400, German STT filter (#98), Frank cedar / Linda marin; listen-checked by Mauricio. Summary: #75 comment 7244497309. #119 engine part on main (012b8f5); next: server/web card (CM's answer on owners pending).
 
 ## Blockers / needs from others
 
