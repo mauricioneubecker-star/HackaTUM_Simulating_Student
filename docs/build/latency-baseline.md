@@ -49,7 +49,39 @@
 
 ## Runs
 
-(none yet)
+### R1 - fake engine, text (plumbing check)
+
+| Field | Value |
+|---|---|
+| Run id / date | R1 / 2026-11-28 |
+| Git SHA | 80bf493 + the S1.1c commit (scripts/latency*.ts) |
+| Pipeline (cascade / realtime / text) | text |
+| Director (`DIRECTOR`, `BRAIN_MODEL`, `BRAIN_TIMEOUT_MS`) | rules, no brain |
+| Speaker (`SPEAKER`, model) | fake engine (`@vip/shared/testing`), word-by-word stream with 15 ms delay per word |
+| STT / TTS model + provider | none (text) |
+| Persona, case | P-downplayer (RUNBOOK §4 #1-#14), then P-worrier (L subset #1, 5, 7, 8, 9, 14); angina-stable-001 |
+| Network / headset | none (in process, offline) |
+| Turns (n, excl. turn 0), fallbacks (`brain_fallback`) | 14 + 6 = 20, 0 |
+| Session ids / log files | `logs/2026-11-28/r1-P-downplayer-1795861644150.jsonl`, `logs/2026-11-28/r1-P-worrier-1795861646389.jsonl` (driver: `npm run latency:r1`, `scripts/latency-r1.ts`) |
+
+Student turns (turn >= 1), both personas pooled (`npm run latency -- --by pipeline`; the default output groups per persona):
+
+| Hop | n | p50 | p95 | max | Note |
+|---|---|---|---|---|---|
+| endpointingMs | 0 | - | - | - | text: no audio marks |
+| sttMs | 0 | - | - | - | text |
+| handoffMs | 20 | 0 | 0 | 0 | in-process call |
+| brainMs | 0 | - | - | - | engine hops ~ 0 / absent: the fake engine reports no brain/guard timings |
+| guardMs | 0 | - | - | - | as above |
+| actorFirstTokenMs | 0 | - | - | - | as above |
+| firstSentenceMs | 0 | - | - | - | mark `firstSentenceReady` exists, but there is no `actorRequest` mark to subtract |
+| ttsFirstAudioMs | 0 | - | - | - | text |
+| unaccounted (firstAudioMs - sum of hops) | 20 | 16 | 17 | 23 | = firstAudioMs, no hops present |
+| **firstAudioMs** | 20 | 16 | 17 | 23 | fake stream delay (15 ms per word), not a real number |
+| totalMs | 20 | 96 | 223 | 372 | fake stream length |
+
+Turn 0 (opener): firstAudioMs 16 / 16, totalMs 160 (P-downplayer) and 257 (P-worrier).
+Reproduce: `npm run latency:r1 && npm run latency -- --by pipeline`.
 
 ## Optimisation log (delta vs. baseline)
 

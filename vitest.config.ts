@@ -11,7 +11,7 @@ export default defineConfig({
       "packages/*",
       "apps/*",
       // Root scripts (preinstall guard etc., T-CM6): plain .mjs tests next to the script.
-      { test: { name: "scripts", include: ["scripts/**/*.test.mjs"] } },
+      { test: { name: "scripts", include: ["scripts/**/*.test.mjs", "scripts/**/*.test.ts"] } },
     ],
     passWithNoTests: true,
   },

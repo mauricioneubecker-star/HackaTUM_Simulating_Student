@@ -13,8 +13,10 @@
   "scripts": {
     "preinstall": "node scripts/check-npm.mjs",
     "setup": "bash scripts/install.sh",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc --noEmit -p scripts",
     "test": "vitest run",
+    "latency": "tsx scripts/latency.ts",
+    "latency:r1": "tsx scripts/latency-r1.ts",
     "test:watch": "vitest",
     "test:live": "VIP_LIVE=1 vitest run",
     "check": "npm run typecheck && npm test"
