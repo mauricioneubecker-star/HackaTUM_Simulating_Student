@@ -283,3 +283,49 @@ describe("DIRECTOR=rules with the real RuleAnalyzer: in-story questions are not 
     expect(plan.deflections.some((d) => d.reason === "meta_probe")).toBe(false);
   });
 });
+
+/**
+ * #130 (T-CM63): the rule path honours the case's pertinent negatives. "Do you get sweating or nausea?" must not
+ * release F-breath / F-headache (nausea is an associated_symptoms lexicon phrase); the patient denies instead.
+ */
+describe("rules path: pertinent negatives (#130)", () => {
+  /**
+   * Analyse an utterance with the rule analyzer (as the engine does) and plan turn 5 for an angina persona.
+   * @param persona Persona id.
+   * @param utterance Student text.
+   * @returns Topics and released fact ids.
+   */
+  const run = (persona: string, utterance: string) => {
+    const analysis = analyzeSync(utterance, {
+      previousTopics: [],
+      caseLexicon: buildCaseLexicon(ANGINA, persona as PersonaId),
+      pertinentNegatives: ANGINA.medical.pertinentNegatives,
+    });
+    const plan = policy(ANGINA, persona).plan(st(ANGINA, persona, 5), { ...analysis, ms: 0 }, 0.8);
+    return { topics: analysis.topics, released: ids(plan.releases) };
+  };
+
+  it.each(["P-downplayer", "P-worrier"])("#130: sweating or nausea releases nothing for %s", (persona) => {
+    const r = run(persona, "Do you get sweating or nausea?");
+    expect(r.topics).not.toContain("associated_symptoms");
+    expect(r.released).toEqual([]);
+  });
+
+  it("#130: 'Any fever or cough?' releases no F-breath on the rules path", () => {
+    for (const persona of ["P-downplayer", "P-worrier"]) {
+      expect(run(persona, "Any fever or cough?").released).not.toContain("F-breath");
+    }
+  });
+
+  it("#130: a negated symptom plus a real fact keyword still releases the fact", () => {
+    const mixed = run("P-downplayer", "Do you get nausea or shortness of breath?");
+    expect(mixed.topics).toContain("breathing");
+    expect(mixed.released).toContain("F-breath");
+    expect(run("P-downplayer", "Any nausea or a headache?").released).toContain("F-headache");
+  });
+
+  it("#130: without pertinentNegatives in the context the old behaviour stays (backward compatible)", () => {
+    const analysis = analyzeSync("Do you get sweating or nausea?", { previousTopics: [], caseLexicon: {} });
+    expect(analysis.topics).toContain("associated_symptoms");
+  });
+});

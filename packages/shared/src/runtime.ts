@@ -137,6 +137,11 @@ export interface AnalyzerContext {
   caseLexicon: Partial<Record<QuestionTopic, string[]>>;
   /** Last patient line, clean text (helps resolve "how many?" style follow-ups). */
   lastPatientText?: string;
+  /**
+   * Since 0.1.35 (additive, #130), optional: the case's `medical.pertinentNegatives`. The rule analyzer drops an
+   * `associated_symptoms` topic when the utterance names only such symptoms ("Do you get sweating or nausea?").
+   */
+  pertinentNegatives?: readonly string[];
 }
 
 /**

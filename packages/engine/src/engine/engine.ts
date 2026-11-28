@@ -309,6 +309,7 @@ export class RealPatientEngine implements PatientEngine {
       analyzerContext: {
         previousTopics: [...this.previousTopics],
         caseLexicon: this.caseLexicon,
+        pertinentNegatives: this.parts.caseFile.medical.pertinentNegatives,
         ...(lastPatientText !== undefined ? { lastPatientText } : {}),
       },
       caseFile: this.parts.caseFile,

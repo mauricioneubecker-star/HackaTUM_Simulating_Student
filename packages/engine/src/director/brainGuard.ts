@@ -64,6 +64,7 @@ import {
 } from "./caseView.js";
 import type { TurnFlag } from "./flags.js";
 import { withFlags } from "./flags.js";
+import { namesOnlyNegatives, pertinentNegativeTerms } from "./pertinentNegatives.js";
 import { iceReleaseOf, MAX_OPEN_QUESTION_PICKS, releaseOf, RuleDisclosurePolicy } from "./policy.js";
 import type { BlockRule } from "./releaseAllowed.js";
 import { factStateOf, gateRapportOf, isRuleWarm } from "./releaseAllowed.js";
@@ -392,9 +393,7 @@ export class BrainGuard {
           .filter((k) => k.length >= 3 && !NON_DISCRIMINATING_KEYWORDS.has(k) && !NOTE_GENERIC_KEYWORDS.has(k)),
       ]),
     );
-    this.negativeTerms = caseFile.medical.pertinentNegatives
-      .map((n) => normaliseText(n).replace(/^(no|not|without|denies)\s+/u, ""))
-      .filter((t) => t.length >= 3);
+    this.negativeTerms = pertinentNegativeTerms(caseFile.medical.pertinentNegatives);
     this.gatedTopics = this.policy.rules.gatedTopics; // shared with the brain prompt's index (#91 R2)
   }
 
@@ -661,8 +660,7 @@ export class BrainGuard {
       .map((t) => ` ${normaliseText(t.evidence)} `);
     if (spans.length === 0) return false;
     const keywords = (fact.keywords ?? []).map((k) => normaliseText(k)).filter((k) => k.length >= 3);
-    if (spans.some((sp) => keywords.some((k) => sp.includes(` ${k}`)))) return false;
-    return spans.some((sp) => this.negativeTerms.some((t) => sp.includes(` ${t}`)));
+    return spans.some((sp) => namesOnlyNegatives(sp, this.negativeTerms, keywords));
   }
 
   /**

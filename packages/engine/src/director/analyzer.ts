@@ -7,6 +7,7 @@
  * has no follow-up flag: the policy fires `follow_up:x` itself from "topic addressed again"); `repeat_question` is not
  * detected (a repeated topic is often a legitimate follow-up).
  */
+import { namesOnlyNegatives, pertinentNegativeTerms } from "./pertinentNegatives.js";
 import type { AnalyzerContext, QuestionTopic, StudentAct, TurnAnalysis, TurnAnalyzer } from "@vip/shared";
 import {
   ACT_LEXICON,
@@ -217,8 +218,11 @@ function scanTopics(text: string, tokens: Token[], ctx: AnalyzerContext, spans: 
     if (!prev || m.from < prev.at) hits.set(topic, { evidence: evidenceOf(text, tokens, m), at: m.from });
   };
   const near = new Map<QuestionTopic, Match[]>();
+  const negatives = pertinentNegativeTerms(ctx.pertinentNegatives ?? []);
   for (const topic of Object.keys(TOPIC_LEXICON) as QuestionTopic[]) {
     const ms = findAny(tokens, TOPIC_LEXICON[topic]);
+    // #130: "sweating or nausea?" names only pertinent negatives: not an associated_symptoms question for any fact.
+    if (topic === "associated_symptoms" && ms.length > 0 && ms.every((m) => namesOnlyNegatives(evidenceOf(text, tokens, m), negatives))) continue;
     if (ms.length > 0) near.set(topic, ms);
     for (const m of ms) record(topic, m);
   }

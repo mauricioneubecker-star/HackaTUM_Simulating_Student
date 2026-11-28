@@ -1230,6 +1230,11 @@ describe("rule floor: pertinent negatives (#116) and ICE (#115)", () => {
     expect(r.events.filter((e) => e.startsWith("rule_floor:"))).toEqual([]);
   });
 
+  it("#130: 'sweating or nausea' (a compound pertinent negative) releases no F-breath on the brain path either", () => {
+    const r = frank("Do you get sweating or nausea?", dec({ analysis: brainAnalysis([["associated_symptoms", "sweating or nausea"]], ["closed_question"]) }));
+    expect(ids(r.releases)).not.toContain("F-breath");
+  });
+
   it("#116: asking for breathlessness or other symptoms still releases F-breath via the floor", () => {
     const direct = frank("Any breathlessness or cough?", dec({ analysis: brainAnalysis([["associated_symptoms", "breathlessness or cough"]], ["closed_question"]) }));
     expect(ids(direct.releases)).toEqual(["F-breath"]);

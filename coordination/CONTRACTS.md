@@ -201,7 +201,7 @@ Errors: non-2xx with `ApiError {error, details?}`. Secrets stay server-side; COR
 
 ## §5 Patient runtime contract
 
-- **Version:** 0.1.34 · **Status:** DRAFT · **Owner:** CM (clemens) (persona/affect/speaker parts with T-CM3; Encounter with T-CM6)
+- **Version:** 0.1.35 · **Status:** DRAFT · **Owner:** CM (clemens) (persona/affect/speaker parts with T-CM3; Encounter with T-CM6)
 - **Types (normative):** [`packages/shared/src/runtime.ts`](../packages/shared/src/runtime.ts) · [`packages/shared/src/encounter.ts`](../packages/shared/src/encounter.ts) · Fake implementation for callers: [`fakeEngine.ts`](../packages/shared/src/testing/fakeEngine.ts) (`@vip/shared/testing`) · **Contract suite** both engines must pass: `runEngineContract(name, factory, opts?)` in [`contract.ts`](../packages/shared/src/testing/contract.ts) (`@vip/shared/testing/contract`, test files only). Framework-free (no LiveKit, no OpenAI types).
 
 Per student turn (`PatientEngine.respond`):
@@ -272,3 +272,5 @@ playback    → PatientEngine.commit(replyId, SpokenReport {heardText, interrupt
 **0.1.33 (additive, env only, RM's #93 session, D-CM48 / D-RM3, 2026-11-28):** agent env `AVATAR` (`none` default | `anam`), `ANAM_API_KEY`, optional `ANAM_AVATAR_ID` (one avatar for every persona) and `ANAM_AVATAR_MODEL` (default `cara-4.1-express`). `AVATAR=anam` starts the Anam `AvatarSession` in the cascade pipeline before `session.start`; it needs a public `LIVEKIT_URL`, else it is skipped with one warning. No type change. §2 check: the avatar worker uses the reserved `PARTICIPANT_ROLES.avatarAttribute` (`lk.publish_on_behalf` = agent identity, §2 0.3) unchanged; the web's own `VoiceTransportEvent` gains `avatar_video` (web-internal, not a wire type).
 
 **0.1.34 (additive, #120, 2026-11-28):** optional `LlmRequest.cacheKey` (the OpenAI client sends it as `prompt_cache_key`; brain `vip:<caseId>:<personaId>:brain`, actor `vip:<personaId>:actor`); optional `BrainDecision.raw` (set by `createBrain`, never by the model; feeds `director.brain.raw`, §3 0.2.19); `EngineConfig.historyTurns` now means "at most": the history window start moves in blocks of `floor(max/2)` turns so the prompt prefix stays stable and cacheable.
+
+**0.1.35 (additive, #130, T-CM63, 2026-11-28):** optional `AnalyzerContext.pertinentNegatives` (the case's `medical.pertinentNegatives`, filled by the engine). The rule analyzer drops an `associated_symptoms` topic whose every lexicon match names only such symptoms ("Do you get sweating or nausea?"), so the rule policy releases no fact for it (no F-breath / F-headache) and the patient denies; a mixed question keeps its other topics. The brain guard's #116 check shares the helper (`director/pertinentNegatives.ts`) and now also splits compound negatives ("no sweating or nausea with the pain").
