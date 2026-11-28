@@ -1,4 +1,8 @@
-/** Text input with a send button; clears after a message was accepted. */
+/**
+ * Text input with a send button; clears after a message was accepted. The primary variant is the
+ * main input of a text interview; the fallback variant is the compact "type instead" line under the
+ * call bar of a voice interview.
+ */
 import { useState, type FormEvent } from "react";
 import { Icon } from "./Icon.js";
 
@@ -7,14 +11,18 @@ export interface ComposerProps {
   disabled: boolean;
   /** Send the text; returns false if it was not accepted (the input then keeps it). */
   onSend(text: string): boolean;
+  /** "primary" (default, text mode) or "fallback" (compact, voice mode). */
+  variant?: "primary" | "fallback";
 }
+
+const PLACEHOLDERS = { primary: "Type your question …", fallback: "Type instead…" } as const;
 
 /**
  * Render the composer.
  * @param props See ComposerProps.
  * @returns The form.
  */
-export function Composer({ disabled, onSend }: ComposerProps) {
+export function Composer({ disabled, onSend, variant = "primary" }: ComposerProps) {
   const [text, setText] = useState("");
   const trimmed = text.trim();
 
@@ -30,13 +38,13 @@ export function Composer({ disabled, onSend }: ComposerProps) {
   }
 
   return (
-    <form className="composer" onSubmit={submit}>
+    <form className={`composer composer--${variant}`} data-variant={variant} onSubmit={submit}>
       <input
         className="composer__input"
         type="text"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder="Type your question …"
+        placeholder={PLACEHOLDERS[variant]}
         aria-label="Message to the patient"
         autoComplete="off"
       />

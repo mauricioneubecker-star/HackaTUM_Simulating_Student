@@ -31,6 +31,7 @@ import type {
 import { DEFAULT_PENDING_COMMIT_WAIT_MS } from "@vip/shared";
 import { buildTurnLogLine } from "./buildTurnLogLine.js";
 import { assembleTurnLatency, hasCompleteSentence, type StreamTimes } from "./latency.js";
+import { turnGuards } from "./turnGuards.js";
 
 /**
  * Max wait in commit() for the engine's `reply.done` (the transport has finished playback, so the stream normally
@@ -402,6 +403,7 @@ class EncounterImpl implements Encounter {
             released: plan.releases,
             iceReleased: plan.iceReleases,
             deflections: plan.deflections,
+            ...turnGuards(result, events), // tutor/debug only (#49): flags + blocked releases
           },
           commit,
           rapport: plan.rapport,

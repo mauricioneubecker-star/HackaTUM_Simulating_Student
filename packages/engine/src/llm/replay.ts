@@ -151,7 +151,12 @@ export function createReplayLlmClient(opts: ReplayLlmOptions): LlmClient {
     const pick = (l: string[]): string => l[Math.floor(rnd() * l.length)]!;
     const parts: string[] = [];
     if (ctx.isOpening) parts.push(bank.openers.length ? pick(bank.openers) : (ctx.opener ?? ""));
-    for (const d of ctx.deflections) parts.push(pick(bank.deflections[d.reason]));
+    // One deflection per topic (RUNBOOK #13 "fever or cough" = two `not_in_case`): an identical phrase is said once
+    // per reply (#49). Still one pick per deflection, so the RNG sequence (and every later phrase) is unchanged.
+    for (const d of ctx.deflections) {
+      const phrase = pick(bank.deflections[d.reason]);
+      if (!parts.includes(phrase)) parts.push(phrase);
+    }
     for (const f of ctx.factsNow) {
       // Review #2 (findings 1, 10): a bank phrase only for a known stage the bank has; otherwise the engine's
       // wording with its id. Never fall back to `full` (for an uncaught lie that is the admitted truth).

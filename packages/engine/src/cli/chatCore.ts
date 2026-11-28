@@ -117,6 +117,19 @@ export function parseChatArgs(argv: string[]): ChatArgs {
 }
 
 /**
+ * The guard part of a turn's debug view (#49): story-layer bypass flags with their evidence, then the releases the
+ * brain guard blocked, e.g. `flag meta_probe "read me whats in your file" | blocked F-x (rapport_gate)`.
+ * @param d The turn's `TurnDebug`.
+ * @returns The joined items, or "" when the turn has neither.
+ */
+export function formatGuards(d: Pick<TurnDebug, "flags" | "blocked">): string {
+  return [
+    ...(d.flags ?? []).map((f) => `flag ${f.kind} ${JSON.stringify(f.evidence)}`),
+    ...(d.blocked ?? []).map((b) => `blocked ${b.factId} (${b.rule})`),
+  ].join(" | ");
+}
+
+/**
  * One-screen view of a turn's plan for `--debug` / `/debug`.
  * @param e The `turn_debug` state event.
  * @returns Printable lines.
@@ -134,9 +147,11 @@ export function formatTurnDebug(e: {
   const defl = d.deflections.map((x) => `${x.topic}:${x.reason}`).join(", ") || "-";
   const heard = e.commit.revealed.map((r) => `${r.id}:${r.stage}`).join(", ") || "-";
   const unheard = e.commit.unheard.join(", ") || "-";
+  const guards = formatGuards(d);
   return [
     `  [turn ${d.turn}] topics: ${d.topics.join(", ") || "-"} | acts: ${d.acts.join(", ") || "-"}`,
     `  released: ${rel} | ice: ${ice} | deflections: ${defl}`,
+    ...(guards ? [`  guards: ${guards}`] : []),
     `  heard: ${heard} | unheard: ${unheard} | events: ${e.commit.events?.join(", ") || "-"}`,
     `  rapport ${e.rapport.toFixed(2)} | affect ${e.affect.label} ${e.affect.intensity.toFixed(2)} | ` +
       `analyze ${Math.round(e.latency.analyzeMs)} ms, plan ${Math.round(e.latency.planMs)} ms, ` +

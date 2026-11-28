@@ -332,6 +332,54 @@
   font-size: var(--text-sm);
 }
 
+/* mode choice (Voice / Text) in the picker footer */
+.mode-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: var(--r-pill);
+  background: var(--c-card);
+}
+
+.mode-choice__legend {
+  float: left;
+  padding: 0 8px 0 10px;
+  color: var(--c-ink-3);
+  font-size: var(--text-sm);
+}
+
+.mode-choice__option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: var(--r-pill);
+  color: var(--c-ink-2);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.mode-choice__option[data-checked] {
+  background: var(--c-accent-soft);
+  color: var(--c-accent-ink);
+}
+
+.mode-choice__input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.mode-choice__option:has(.mode-choice__input:focus-visible) {
+  outline: 3px solid var(--c-focus);
+  outline-offset: 2px;
+}
+
 /* error view */
 .error-view__box {
   display: flex;
@@ -543,184 +591,6 @@
   font-size: var(--text-sm);
 }
 
-/* patient view (fills the 16:9 frame) */
-.patient-view {
-  position: absolute;
-  inset: 0;
-}
-
-.patient-view__room {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, transparent 76%, var(--c-room-floor) 76%),
-    linear-gradient(180deg, var(--c-room-wall-1), var(--c-room-wall-2));
-}
-
-.patient-view__window {
-  position: absolute;
-  top: 12%;
-  left: 7%;
-  width: 20%;
-  height: 46%;
-  border-radius: 6px;
-  background: linear-gradient(160deg, var(--c-room-window), var(--c-room-window-glow));
-  box-shadow: 0 0 60px 20px var(--c-room-window-glow);
-}
-
-.patient-view__cabinet {
-  position: absolute;
-  right: 6%;
-  bottom: 24%;
-  width: 18%;
-  height: 34%;
-  border-radius: 6px 6px 0 0;
-  background: linear-gradient(180deg, var(--c-room-cabinet), var(--c-room-wall-2));
-  opacity: 0.8;
-}
-
-.face {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  height: 94%;
-  transform: translateX(-50%);
-  overflow: visible;
-}
-
-.face__shirt {
-  fill: var(--face-shirt);
-}
-
-.face__collar {
-  fill: none;
-  stroke: var(--face-collar);
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.face__neck {
-  fill: var(--face-skin-shade);
-}
-
-.face__skin,
-.face__ear,
-.face__lid-skin {
-  fill: var(--face-skin);
-}
-
-.face__hair {
-  fill: var(--face-hair);
-}
-
-.face__nose {
-  fill: none;
-  stroke: var(--face-skin-shade);
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.face__sclera {
-  fill: var(--face-sclera);
-}
-
-.face__iris {
-  fill: var(--face-iris);
-}
-
-.face__glint {
-  fill: var(--c-white);
-  opacity: 0.9;
-}
-
-.face__lash {
-  fill: none;
-  stroke: var(--face-lash);
-  stroke-width: 2.2;
-  stroke-linecap: round;
-}
-
-.face__brow {
-  fill: none;
-  stroke: var(--face-brow);
-  stroke-width: 3.8;
-  stroke-linecap: round;
-}
-
-.face__mouth {
-  fill: var(--face-mouth);
-  stroke: var(--face-lip);
-  stroke-width: 2.6;
-  stroke-linejoin: round;
-}
-
-.face__talk {
-  fill: var(--face-mouth);
-  stroke: var(--face-lip);
-  stroke-width: 2;
-  transform-box: fill-box;
-  transform-origin: 50% 0;
-  transform: scaleY(0);
-}
-
-.face__blink {
-  transform-box: fill-box;
-  transform-origin: 50% 0;
-  transform: scaleY(0);
-  animation: face-blink 5.5s infinite;
-}
-
-.face__head,
-.face__body {
-  animation: face-breathe 5s ease-in-out infinite;
-}
-
-.face.is-speaking .face__talk {
-  animation: face-talk 0.62s infinite;
-}
-
-@keyframes face-blink {
-  0%,
-  95% {
-    transform: scaleY(0);
-  }
-  96.5% {
-    transform: scaleY(1);
-  }
-  98% {
-    transform: scaleY(0);
-  }
-}
-
-@keyframes face-talk {
-  0% {
-    transform: scaleY(0.15);
-  }
-  25% {
-    transform: scaleY(1);
-  }
-  50% {
-    transform: scaleY(0.35);
-  }
-  75% {
-    transform: scaleY(0.85);
-  }
-  100% {
-    transform: scaleY(0.15);
-  }
-}
-
-@keyframes face-breathe {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(0.8px);
-  }
-}
-
 /* interview header */
 .interview-head__icon {
   display: inline-grid;
@@ -916,6 +786,195 @@
   cursor: default;
 }
 
+/* compact composer under the call bar (voice layout): typing is the secondary way in */
+.composer--fallback {
+  padding: 4px 4px 4px 14px;
+  box-shadow: none;
+  background: var(--c-panel);
+  border-color: var(--c-line);
+}
+
+.composer--fallback .composer__input {
+  padding: 6px 0;
+  font-size: var(--text-md);
+}
+
+.composer--fallback .composer__send {
+  width: 36px;
+  height: 36px;
+  background: transparent;
+  color: var(--c-accent);
+}
+
+.composer--fallback .composer__send:disabled {
+  background: transparent;
+  color: var(--c-line-strong);
+}
+
+/* ghost button: secondary action without a frame */
+.btn--ghost {
+  background: none;
+  color: var(--c-accent-ink);
+  padding: 8px 12px;
+}
+
+.btn--ghost:hover:not(:disabled) {
+  background: var(--c-accent-soft);
+}
+
+/* call bar (voice layout) */
+.call-bar {
+  display: grid;
+  gap: 6px;
+}
+
+.call-bar__row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 10px 6px 6px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-card);
+  background: var(--c-call-bar);
+  box-shadow: var(--shadow-card);
+}
+
+.call-bar__mic {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--call-mic-size);
+  padding: 0 18px 0 14px;
+  flex: none;
+  border: none;
+  border-radius: var(--r-pill);
+  background: var(--c-mic-on);
+  color: var(--c-mic-on-ink);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.call-bar__mic .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.call-bar__mic[data-mic="off"],
+.call-bar__mic[data-mic="blocked"] {
+  background: var(--c-mic-off);
+  color: var(--c-mic-off-ink);
+}
+
+.call-bar__mic:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+/* blocked is a problem to act on, not an inactive control: keep it at full strength */
+.call-bar__mic[data-mic="blocked"]:disabled {
+  opacity: 1;
+}
+
+.call-bar__text {
+  margin-left: auto;
+  flex: none;
+}
+
+.call-bar__hint {
+  margin: 0;
+  padding: 0 4px;
+  color: var(--c-mic-off-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.call-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 18px 8px 12px;
+  border: 2px solid transparent;
+  border-radius: var(--r-pill);
+  font-size: var(--text-call-state);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.call-state__icon {
+  display: inline-grid;
+  place-items: center;
+}
+
+.call-state__icon .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.call-state[data-activity="joining"] {
+  background: var(--c-state-joining-bg);
+  color: var(--c-state-joining-ink);
+  border-style: dashed;
+  border-color: var(--c-state-joining-border);
+}
+
+.call-state[data-activity="listening"] {
+  background: var(--c-state-listening-bg);
+  color: var(--c-state-listening-ink);
+}
+
+.call-state[data-activity="thinking"] {
+  background: var(--c-state-thinking-bg);
+  color: var(--c-state-thinking-ink);
+}
+
+.call-state[data-activity="thinking"] .icon {
+  stroke-width: 4;
+}
+
+.call-state[data-activity="speaking"] {
+  background: var(--c-state-speaking-bg);
+  color: var(--c-state-speaking-ink);
+}
+
+.call-state[data-activity="joining"] .call-state__icon {
+  animation: call-joining 1.6s ease-in-out infinite;
+}
+
+.call-state[data-activity="thinking"] .call-state__icon {
+  animation: call-thinking 1.2s ease-in-out infinite;
+}
+
+.call-state[data-activity="speaking"] .call-state__icon {
+  animation: call-speaking 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes call-joining {
+  50% {
+    transform: rotate(180deg);
+  }
+}
+
+@keyframes call-thinking {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes call-speaking {
+  to {
+    transform: scaleY(0.7);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .call-state__icon {
+    animation: none !important;
+  }
+}
+
 .end-screen__head {
   display: flex;
   align-items: flex-start;
@@ -924,16 +983,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .face__head,
-  .face__body,
-  .face__blink,
   .body-view__pulse {
     animation: none;
-  }
-
-  .face.is-speaking .face__talk {
-    animation: none;
-    transform: scaleY(0.6);
   }
 }
 

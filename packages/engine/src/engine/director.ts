@@ -73,6 +73,8 @@ export interface DirectorResult {
   direction?: SpeakerContext["direction"];
   events: string[];
   director?: TurnLogLine["director"];
+  /** The TurnFlagger's flags of this turn (empty when clean); the engine passes them on as `ReplyResult.flags` (#49). */
+  flags: TurnFlag[];
   /** `SessionState.gateRapport` after this turn (undefined when the state does not track it); the engine stores it. */
   gateRapport?: Unit;
   timings: {
@@ -215,6 +217,7 @@ export async function runDirector(parts: DirectorParts, turn: DirectorTurn): Pro
     const tGuardEnd = now();
     return {
       plan,
+      flags,
       events: [...flagEv, ...(parts.brainMissing ? ["brain_fallback", "brain_error:no_brain"] : [])],
       ...(parts.brainMissing ? { director: { source: "fallback" as const } } : {}),
       ...(gated.gateRapport !== undefined ? { gateRapport: gated.gateRapport } : {}),
@@ -268,6 +271,7 @@ export async function runDirector(parts: DirectorParts, turn: DirectorTurn): Pro
       return {
         plan: { ...phase2.plan, rapport: after.rapport, affect: after.affect },
         ...(phase2.direction ? { direction: phase2.direction } : {}),
+        flags,
         events: [...flagEv, ...phase1.events, ...phase2.events],
         director: { source: "llm", ...(appraisal && Object.keys(appraisal).length ? { appraisal: { ...appraisal } } : {}) },
         ...(gated.gateRapport !== undefined ? { gateRapport: gated.gateRapport } : {}),
@@ -295,6 +299,7 @@ export async function runDirector(parts: DirectorParts, turn: DirectorTurn): Pro
   const tGuardEnd = now();
   return {
     plan,
+    flags,
     events,
     director: { source: "fallback" },
     ...(gated.gateRapport !== undefined ? { gateRapport: gated.gateRapport } : {}),

@@ -10,6 +10,7 @@ import { createApiClient } from "./api/client.js";
 import "./styles/tokens.css";
 import "./styles/layout.css";
 import "./styles/app.css";
+import "./styles/face.css";
 
 /**
  * Pick the root element and render.
