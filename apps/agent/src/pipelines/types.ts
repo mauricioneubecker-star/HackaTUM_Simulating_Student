@@ -1,0 +1,38 @@
+/** Voice pipeline seam (D-CM14, README §9): the cascade (B) and, later, OpenAI Realtime (A, T-CM10). */
+import type { JobContext, voice } from "@livekit/agents";
+import type { Room } from "@livekit/rtc-node";
+import type { Encounter, EngineEnvConfig, DispatchMetadata, PersonaProfile, VipStateEvent, VoicePipeline } from "@vip/shared";
+import type * as silero from "@livekit/agents-plugin-silero";
+import type { createVoiceProviders } from "../providers/index.js";
+
+/** Everything a pipeline needs; built by `main.ts` (dispatch, engine, Encounter, state publishing). */
+export interface PipelineContext {
+  encounter: Encounter;
+  profile: PersonaProfile;
+  meta: DispatchMetadata;
+  cfg: EngineEnvConfig;
+  room: Room;
+  /** Process environment (provider and turn-detector switches). */
+  env: NodeJS.ProcessEnv;
+  /** Sends one `vip.state` event (used for recoverable errors; Encounter events are forwarded by main). */
+  publish(e: VipStateEvent): void;
+  /** Silero VAD loaded in `prewarm`. */
+  vad: silero.VAD;
+  /** STT/TTS providers (created once at startup). */
+  providers: ReturnType<typeof createVoiceProviders>;
+  /** The job (for shutdown callbacks). */
+  job: JobContext;
+}
+
+/** One voice pipeline implementation. */
+export interface VoicePipelineImpl {
+  name: VoicePipeline;
+  /** cascade false, realtime true → `EngineConfig.externalSpeaker`. */
+  externalSpeaker: boolean;
+  /**
+   * Build session and agent and call `session.start`.
+   * @param ctx Pipeline context.
+   * @returns The running session.
+   */
+  start(ctx: PipelineContext): Promise<voice.AgentSession>;
+}
