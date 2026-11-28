@@ -71,6 +71,20 @@ describe("#124 angina: one question, one fact (Frank)", () => {
     expect(ids).toEqual(["F-onset"]);
   });
 
+  it.each([
+    ["Does the cold or weather affect it?"],
+    ["Does the cold make it worse?"],
+    ["Is it worse in winter, on frosty mornings?"],
+  ] as const)("%s releases only F-cold (D-CM71, #170)", async (question) => {
+    const { ids, text } = await askFrank(question);
+    expect(ids).toEqual(["F-cold"]);
+    expect(text).toMatch(/cold/i);
+  });
+
+  it("'Nice weather today, isn't it?' is small talk: no fact is released (D-CM71)", async () => {
+    expect((await askFrank("Nice weather today, isn't it?")).ids).toEqual([]);
+  });
+
   it("'Does anything help?' releases F-relief only", async () => {
     expect((await askFrank("Does anything help?")).ids).toEqual(["F-relief"]);
   });

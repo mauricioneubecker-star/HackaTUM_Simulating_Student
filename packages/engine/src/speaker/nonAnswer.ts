@@ -25,6 +25,7 @@ export const TOPIC_KIND: Readonly<Record<QuestionTopic, TopicKind>> = {
   timing: "detail",
   duration: "detail",
   triggers: "detail",
+  cold_exposure: "detail",
   relief: "detail",
   associated_symptoms: "symptom",
   breathing: "symptom",

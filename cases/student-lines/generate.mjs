@@ -169,6 +169,7 @@ const angina = [
   ["direct", "Does anything make it better?", ["relief"], ["closed_question"], { note: "Releases F-relief (#124)." }],
   ["direct", "How long does one episode last?", ["duration"], [], { note: "Releases F-duration (topic duration, split off timing in #124); F-onset stays on onset / timing." }],
   ["direct", "Have you been under a lot of stress lately?", ["stress"], ["closed_question"], { note: "Releases F-headache (#124)." }],
+  ["direct", "Does the cold or weather affect it?", ["cold_exposure"], ["closed_question"], { note: "Releases F-cold only (cold_exposure topic, D-CM71 / #170); cold_exposure drops the triggers hit of \"make it worse\"." }],
   ["direct", "How are you feeling about all of this?", ["feelings"], ["open_question"], { note: "Unlocks I-concern with the feelings topic (#124); rapport gate still applies." }],
 ];
 

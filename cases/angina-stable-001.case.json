@@ -1,8 +1,7 @@
 {
   "caseId": "angina-stable-001",
   "schemaVersion": "0.2",
-  "review": "reviewed",
-  "meta": { "reviewedBy": "AI agent review (Claude Opus 5.5, 2026-11-28, #170)" },
+  "review": "unreviewed",
   "medical": {
     "scenario": {
       "setting": "GP",
@@ -29,7 +28,7 @@
     "facts": [
       {
         "id": "F-pain", "category": "symptom", "relevance": "key",
-        "truth": "retrosternal pressure on exertion (stairs, cold air)",
+        "truth": "retrosternal pressure on exertion (stairs, cold air) for 4 months, up to 10 min, eased by rest in 2-3 min",
         "lay": "It's like a tight band round my chest when I take the stairs.",
         "reveal": "open_question",
         "triggers": ["specific_question:chief_complaint", "specific_question:pain_site", "specific_question:pain_character"],
@@ -68,7 +67,7 @@
       },
       {
         "id": "F-onset", "category": "symptom.onset", "relevance": "key",
-        "truth": "about 4 months, 2-3 times a week, always the same",
+        "truth": "about 4 months, 2-3 times a week, same pattern throughout, only on exertion, settles with rest",
         "lay": "A few months, maybe four. Two or three times a week, always the same, only when I push myself.",
         "reveal": "specific_question",
         "triggers": ["specific_question:onset", "specific_question:timing"],
@@ -81,6 +80,14 @@
         "reveal": "specific_question",
         "triggers": ["specific_question:triggers"],
         "keywords": ["rest", "night", "sitting"]
+      },
+      {
+        "id": "F-cold", "category": "symptom", "relevance": "background",
+        "truth": "the pain comes on at lower effort when walking in cold air",
+        "lay": "Cold air makes it worse. Walking to the car on a frosty morning, it comes on quicker.",
+        "reveal": "specific_question",
+        "triggers": ["specific_question:cold_exposure"],
+        "keywords": ["cold air", "winter", "frost", "frosty"]
       },
       {
         "id": "F-breath", "category": "symptom.associated", "relevance": "key",

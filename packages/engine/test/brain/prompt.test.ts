@@ -137,8 +137,8 @@ describe("buildBrainMessages: snapshots", () => {
 });
 
 describe("buildBrainMessages: stable prefix", () => {
-  it("is byte-identical over the 65 labelled angina lines with varying state and history", () => {
-    expect(LINES.length).toBe(65);
+  it("is byte-identical over the 66 labelled angina lines with varying state and history", () => {
+    expect(LINES.length).toBe(66);
     for (const personaId of ["P-downplayer", "P-worrier"] as PersonaId[]) {
       const first = prefixOf(ANGINA, personaId);
       const state = freshState(ANGINA, personaId);
@@ -180,7 +180,7 @@ describe("buildBrainMessages: stable prefix", () => {
   });
 
   it(`stays within ${BRAIN_PREFIX_MAX_CHARS} characters for every case and persona`, () => {
-    expect(BRAIN_PREFIX_MAX_CHARS).toBe(11_550); // #135: +524 characters for the diagnostic orders, largest prefix 11 495; review of A2: +34 for the region label "other"
+    expect(BRAIN_PREFIX_MAX_CHARS).toBe(12_500); // D-CM72 (#170): +950 for the angina review fixes and room for #104. #135: +524 characters for the diagnostic orders, largest prefix 11 495; review of A2: +34 for the region label "other"
     for (const c of CASES) {
       for (const p of c.personas) expect(prefixOf(c, p.id).length).toBeLessThanOrEqual(BRAIN_PREFIX_MAX_CHARS);
     }

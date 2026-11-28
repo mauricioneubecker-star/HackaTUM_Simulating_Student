@@ -50,6 +50,12 @@
             "Not sitting down, no. Not at night either. {F-rest}"
           ]
         },
+        "F-cold": {
+          "full": [
+            "Cold makes it worse, yes. Frosty mornings, it comes quicker. {F-cold}",
+            "[hesitates] Now you mention it, cold air brings it on sooner. Walking to the car in winter. {F-cold}"
+          ]
+        },
         "F-breath": {
           "full": [
             "A bit out of puff, yes. {F-breath}",
@@ -219,6 +225,12 @@
           "full": [
             "No, only when I'm moving. Never sitting down, and never at night, thank goodness. {F-rest}",
             "Only when I'm on the move, not at night, no. {F-rest}"
+          ]
+        },
+        "F-cold": {
+          "full": [
+            "Cold air makes it worse. Walking to the car on a frosty morning, it comes on quicker. Is that bad? {F-cold}",
+            "Oh, yes, in the cold it comes on sooner, on frosty mornings especially. {F-cold}"
           ]
         },
         "F-breath": {

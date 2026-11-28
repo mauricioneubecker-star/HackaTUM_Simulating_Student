@@ -50,7 +50,7 @@ import { ORDER_LABEL_LINES, ORDER_RULE_LINE, ORDERS_KEY, ORDERS_SHAPE } from "./
  * tokens; the prefix is byte-stable, so the provider caches it). 10 700 since the demographics line and bias rules (#101); 11 000 since the ICE rule line (#115); 11 100 since #121 (ICE id rule, deflection rule, reason-last); 10 400 since #124 (no keywords, category or Does line; largest prefix ~10 290); 11 000 since #124 headroom for the angina facts and pertinent negatives (largest then ~10.9k).
  * 11 550 since #135 (diagnostic orders: shape, two label lines, one rule line = +524 characters; largest prefix 11 495, angina worrier; D-CM53).
  */
-export const BRAIN_PREFIX_MAX_CHARS = 11_550;
+export const BRAIN_PREFIX_MAX_CHARS = 12_500;
 
 /**
  * Keys of a BrainDecision in the order the model writes them (matches BrainDecisionSchema). `appraisal` and `reason`

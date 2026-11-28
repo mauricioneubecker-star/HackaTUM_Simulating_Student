@@ -43,9 +43,10 @@ describe("test cases in cases/", () => {
     const c = load(file);
     const m = c.medical;
 
-    it("is schema 0.2, AI-reviewed (D-CM67, #170) and caseId matches the file name", () => {
+    it("is schema 0.2 and caseId matches the file name", () => {
       expect(c.schemaVersion).toBe("0.2");
-      expect(c.review).toBe("reviewed");
+      // D-CM67 / #170: AI-reviewed once all fixes are applied (pneumonia); the others wait for "Bony thorax" (#165).
+      expect(c.review).toBe(c.caseId === "pneumonia-cap-001" ? "reviewed" : "unreviewed");
       expect(file).toBe(`${c.caseId}.case.json`);
     });
 

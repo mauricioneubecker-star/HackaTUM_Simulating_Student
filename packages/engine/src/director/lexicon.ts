@@ -21,6 +21,8 @@ export const TOPIC_LEXICON: Record<QuestionTopic, string[]> = {
   timing: ["more often", "how often", "how frequent", "getting worse", "worse over time", "come and go", "episodes"],
   duration: ["how long does it last", "how long does ... last", "how long do ... last", "each episode", "each attack", "lasts"],
   triggers: ["come on", "comes on", "bring it on", "brings it on", "trigger", "when ... resting", "when ... active", "exert", "doing when", "make it worse", "makes it worse", "when ... exercise", "during exercise", "on exertion"],
+  // D-CM71 (#170): cold air / weather as a trigger of the pain; not small talk about the weather ("nice weather today").
+  cold_exposure: ["the cold", "cold air", "cold weather", "cold day", "cold morning", "in winter", "winter", "frost", "frosty", "freezing", "weather ... affect", "weather ... worse", "weather ... bring", "weather ... make", "weather ... trigger", "weather ... matter"],
   relief: ["relieve", "relief", "make it better", "makes it better", "go away", "what helps", "does rest help", "anything help", "does anything help", "ease", "settle"],
   associated_symptoms: ["headache", "thirsty", "thirst", "eyesight", "vision", "blurred", "sores", "slow to heal", "confused", "muddled", "dizzy", "nausea", "polydipsia", "other symptoms", "associated symptoms", "more than usual"],
   breathing: ["breath", "breathless", "breathe", "breathing", "wheeze", "puffed", "dyspnoea", "dyspnea", "without having to stop"],
@@ -73,6 +75,8 @@ export const SUPPRESS: { when: QuestionTopic; drops: QuestionTopic[] }[] = [
   { when: "triggers", drops: ["exercise"] },
   // #124: "how long does one episode last" is a duration question; the "episodes" cue of timing (frequency) must not fire with it.
   { when: "duration", drops: ["timing"] },
+  // D-CM71: "does the cold make it worse / bring it on" asks about cold exposure only, not the general triggers (F-rest).
+  { when: "cold_exposure", drops: ["triggers"] },
 ];
 
 /** Act -> phrases (acts detected by phrase). */

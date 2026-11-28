@@ -1,8 +1,7 @@
 {
   "caseId": "t2dm-newonset-001",
   "schemaVersion": "0.2",
-  "review": "reviewed",
-  "meta": { "reviewedBy": "AI agent review (Claude Opus 5.5, 2026-11-28, #170)" },
+  "review": "unreviewed",
   "medical": {
     "scenario": {
       "setting": "GP",
@@ -76,7 +75,7 @@
       },
       {
         "id": "F-diet", "category": "social.diet", "relevance": "risk_factor",
-        "truth": "about 1.5 litres of sugary cola a day, irregular meals, grabs quick food at work",
+        "truth": "about 1.5 l sugary soft drinks a day, irregular meals, grabs leftovers and bread on shift",
         "lay": "Honestly? A lot of cola. A big bottle a day, maybe more. And whatever's quick at work.",
         "reveal": "specific_question",
         "triggers": ["specific_question:diet"],
@@ -133,7 +132,7 @@
       },
       {
         "id": "F-work", "category": "social", "relevance": "background",
-        "truth": "works in a restaurant (runs it or cooks in the kitchen), 10-12 hour shifts, mostly on the feet",
+        "truth": "works long restaurant shifts (owner/host or cook), 10-12 hours a day",
         "lay": "I run a restaurant. Ten, twelve hours a day.",
         "reveal": "specific_question",
         "triggers": ["specific_question:occupation", "specific_question:stress"],
