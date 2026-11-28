@@ -11,6 +11,12 @@ describe("cueTagFor", () => {
       expect(cueTagFor({ label, intensity: CUE_MIN_INTENSITY })).toBe(`[${label}] `);
     }
   });
+  it("a stoic persona's faint positive cue at the #157 floor (0.2) still goes out; just below it does not", () => {
+    expect(CUE_MIN_INTENSITY).toBe(0.2);
+    expect(cueTagFor({ label: "happy", intensity: 0.2 })).toBe("[happy] ");
+    expect(cueTagFor({ label: "warm", intensity: 0.24 })).toBe("[warm] ");
+    expect(cueTagFor({ label: "happy", intensity: 0.19 })).toBe("");
+  });
   it("sends nothing for neutral, faint moods, a missing emotion or NaN", () => {
     expect(cueTagFor({ label: "neutral", intensity: 1 })).toBe("");
     expect(cueTagFor({ label: "concerned", intensity: 0.17 })).toBe("");
