@@ -1,6 +1,6 @@
 /**
  * #135 (T-LM9, D-LM4 / D-CM53), step A2: what the patient says when the doctor orders a test by speaking
- * (`SpeakerContext.orders`, CONTRACTS §5 0.1.39). All wording lives here:
+ * (`SpeakerContext.orders`, CONTRACTS §5 0.2.3). All wording lives here:
  *
  *  - {@link orderLines}: the per-turn instruction for an LLM speaker, called from one place in `prompt.ts`
  *    (`turnLines`, so the chat actor and the realtime prompt of `renderSpeakerPrompt` both get it) and from the plain

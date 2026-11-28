@@ -99,9 +99,9 @@ export function recentHistory(history: readonly DialogueTurn[], turn: number, ma
 }
 
 /**
- * The turn's spoken orders as the Speaker sees them (#135, CONTRACTS §5 0.1.39): an X-ray / MRI order without a
+ * The turn's spoken orders as the Speaker sees them (#135, CONTRACTS §5 0.2.3): an X-ray / MRI order without a
  * region gets `needsRegion: true` (the patient asks back which body part), unless the student did name a body part
- * that is no `ImagingRegion` (`regionUnknown`, §5 0.1.40): asking "of what?" again could never complete that order,
+ * that is no `ImagingRegion` (`regionUnknown`, §5 0.2.4): asking "of what?" again could never complete that order,
  * so it counts as placed and is acknowledged. Deterministic, from the guarded plan only.
  * @param plan This turn's plan.
  * @returns `SpeakerContext.orders`, or undefined when the plan has no order (the field is set only when non-empty).
@@ -119,7 +119,7 @@ export function speakerOrders(plan: Pick<TurnPlan, "orders">): SpeakerContext["o
 }
 
 /**
- * The plan without its spoken orders (#135, kill switch `EngineConfig.orderSpeech === false`, §5 0.1.40).
+ * The plan without its spoken orders (#135, kill switch `EngineConfig.orderSpeech === false`, §5 0.2.4).
  * @param plan This turn's plan.
  * @returns The same plan when it has no `orders`, else a copy without the field.
  */

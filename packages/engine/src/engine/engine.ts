@@ -247,17 +247,19 @@ export class RealPatientEngine implements PatientEngine {
       const lastPatient = [...this.state.history].reverse().find((t) => t.role === "patient");
       this.state.history.push({ role: "student", text: studentText, turn });
       const result: DirectorResult = await this.runDirectorFor(studentText, lastPatient?.text, opts, t0);
-      // #95: a positive / reactive Anam cue when no negative feeling is on (expression.ts); dimensions unchanged. #135: with the kill switch (`config.orderSpeech === false`) the plan carries no orders, so the patient does
+      // #135: with the kill switch (`config.orderSpeech === false`) the plan carries no orders, so the patient does
       // not ask back or acknowledge a test that nobody places.
+      const directed = this.parts.config.orderSpeech === false ? withoutOrders(result.plan) : result.plan;
+      // #95: a positive / reactive Anam cue when no negative feeling is on (expression.ts); dimensions unchanged.
       const plan: TurnPlan = {
-        ...result.plan,
-        affect: expressCue(result.plan.affect, {
-          acts: result.plan.analysis.acts,
+        ...directed,
+        affect: expressCue(directed.affect, {
+          acts: directed.analysis.acts,
           intent: result.direction?.intent,
-          rapport: result.plan.rapport,
+          rapport: directed.rapport,
           style: this.profile.style ?? inferStyle(this.profile.baselineAffect, this.profile.timing.minEndpointingMs),
         }),
-      }; plan = this.parts.config.orderSpeech === false ? withoutOrders(result.plan) : result.plan;
+      };
       if (speakerOrders(plan)?.some((o) => o.needsRegion)) this.askBackTurn = turn;
       if (result.gateRapport !== undefined) this.state.gateRapport = result.gateRapport; // #31, rule acts only
       this.recordAddressed(plan.analysis, turn);

@@ -334,7 +334,7 @@ export interface TurnPlan {
    * placed by speaking this turn, after the guard (evidence found in the utterance, no region on labs / ecg, no
    * duplicates, at most 4). The Encounter places them after `respond` (X-ray / MRI only with a region). Orders never
    * change what the patient knows.
-   * Since §5 0.1.40: `regionUnknown: true` on an X-ray / MRI order without `region` = the student named a body part
+   * Since §5 0.2.4: `regionUnknown: true` on an X-ray / MRI order without `region` = the student named a body part
    * that is not an `ImagingRegion` ("an X-ray of your shoulder"). The patient does not ask back; the Encounter
    * answers with the case's region-less entry of that modality, else "not available".
    */
@@ -568,7 +568,7 @@ export interface SpeakerContext {
    */
   lieStance?: { stated: string; stance: string; doNotAdd?: string[]; level?: 0 | 1 | 2 };
   /**
-   * Since §5 0.1.39 (#135), optional, set only when non-empty: the diagnostic orders the student placed by speaking
+   * Since §5 0.2.3 (#135), optional, set only when non-empty: the diagnostic orders the student placed by speaking
    * this turn (the guarded `TurnPlan.orders`, so only on a brain turn). `needsRegion: true` marks an X-ray / MRI
    * order without a body part: nothing is placed and the patient asks back in one short lay question ("An X-ray of
    * what, doctor?") without naming or guessing a body part. A complete order gets a brief lay acknowledgement, never
@@ -808,7 +808,7 @@ export interface BrainOrder {
   /** X-ray / MRI only, and only when the student named the body part; dropped by the guard on labs / ecg. */
   region?: ImagingRegion;
   /**
-   * Since §5 0.1.40, optional: the brain named a region that is not an `ImagingRegion` (`"other"`, "shoulder"). Set
+   * Since §5 0.2.4, optional: the brain named a region that is not an `ImagingRegion` (`"other"`, "shoulder"). Set
    * by the parser when it drops such a region (`brain_lenient:orders.<n>.region`); kept by the guard for X-ray / MRI
    * without a valid `region` only.
    */
@@ -966,7 +966,7 @@ export interface EngineConfig {
    */
   externalSpeaker?: boolean;
   /**
-   * Since §5 0.1.40 (#135), optional: false = the kill switch for diagnostic orders from the student's words (env
+   * Since §5 0.2.4 (#135), optional: false = the kill switch for diagnostic orders from the student's words (env
    * `ORDER_SPEECH=off`, read by `loadEngineConfig`). The engine then drops the guarded orders from the plan, so
    * `TurnPlan.orders` and `SpeakerContext.orders` stay unset: the patient neither asks back nor acknowledges a test
    * that nobody places. Unset / true = on. The order words still release nothing.

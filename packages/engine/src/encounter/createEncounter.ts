@@ -5,7 +5,7 @@
  * Owns: VipStateEvent construction (incl. the student-safe `patient_body`, ./bodyPoints.ts), the debug-gating /
  * leak rule, per-turn latency assembly (S1.0b, ./latency.ts), TurnLogLine writing (./buildTurnLogLine.ts) and the
  * pending-commit rule; since §5 0.1.31 also diagnostic orders (`order()`, OD-10 #77: lookup, `diagnostic_result`,
- * OrderLogLine; never touches the engine). Since §5 0.1.37 (#135) `turn()` also places the orders the brain heard in
+ * OrderLogLine; never touches the engine). Since §5 0.2.1 (#135) `turn()` also places the orders the brain heard in
  * the student's words (`reply.plan.orders`). Agent, server and CLI only adapt it.
  *
  * Edge cases (cold review 2026-11-28):
