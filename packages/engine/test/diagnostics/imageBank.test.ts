@@ -29,6 +29,14 @@ describe("IMAGE_BANK (#133)", () => {
     expect(normalStudy("xray", "chest")).toBeDefined();
   });
 
+  it("has a normal X-ray of the skull and of the lumbar spine (#134), whose reports name no side", () => {
+    for (const region of ["head", "lumbar_spine"] as const) {
+      const e = normalStudy("xray", region);
+      expect(e, region).toBeDefined();
+      expect(`${e?.report} ${e?.impression}`, region).not.toMatch(/\b(left|right)\b/i);
+    }
+  });
+
   it("every entry has a file in cases/images/ and every file there (except CREDITS.md) has an entry", () => {
     const files = readdirSync(IMAGES_DIR).filter((f) => f !== "CREDITS.md").sort();
     expect(IMAGE_BANK.map((e) => e.file).sort()).toEqual(files);

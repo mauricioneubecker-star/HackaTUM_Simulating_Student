@@ -90,12 +90,14 @@ describe("lookupDiagnostic (#77, OD-10)", () => {
       expect(lookupDiagnostic(c, "xray", "knee")).toEqual({ method: "xray", region: "knee", available: true, report: { findings: "Test knee film." } });
     });
     it("a region without its own entry gets the region-less entry, labelled with the ordered region", () => {
-      expect(normalStudy("xray", "lumbar_spine")).toBeUndefined(); // a region the image bank has no normal study for (#133)
-      expect(lookupDiagnostic(testCase(REGIONAL), "xray", "lumbar_spine")).toEqual({
-        method: "xray",
+      // MRI lumbar_spine: a pair the image bank has no normal study for (#133; X-ray covers every region since #134).
+      expect(normalStudy("mri", "lumbar_spine")).toBeUndefined();
+      const withMriCatchAll = testCase({ ...REGIONAL, imaging: [...REGIONAL.imaging, { modality: "mri", report: "Test scan of any other part." }] });
+      expect(lookupDiagnostic(withMriCatchAll, "mri", "lumbar_spine")).toEqual({
+        method: "mri",
         region: "lumbar_spine",
         available: true,
-        report: { findings: "Test film of any other part." },
+        report: { findings: "Test scan of any other part." },
       });
     });
     it("a region with neither its own nor a region-less entry: available false, with the region", () => {
@@ -103,7 +105,7 @@ describe("lookupDiagnostic (#77, OD-10)", () => {
       // lumbar_spine: the image bank has no normal study for it (#133), so nothing answers.
       expect(normalStudy("mri", "lumbar_spine")).toBeUndefined();
       expect(lookupDiagnostic(c, "mri", "lumbar_spine")).toEqual({ method: "mri", region: "lumbar_spine", available: false });
-      expect(lookupDiagnostic(testCase({ labs: [] }), "xray", "lumbar_spine")).toEqual({ method: "xray", region: "lumbar_spine", available: false });
+      expect(lookupDiagnostic(testCase({ labs: [] }), "mri", "lumbar_spine")).toEqual({ method: "mri", region: "lumbar_spine", available: false });
     });
     it("without a region: the region-less entry (no region in the result), as before", () => {
       const c = testCase(REGIONAL);
@@ -182,8 +184,11 @@ describe("lookupDiagnostic (#77, OD-10)", () => {
       expect(lookupDiagnostic(testCase({ labs: [] }), "xray", "chest")).toEqual(want);
     });
     it("a region with neither a case entry nor a normal study: the region-less entry, without an image", () => {
-      const r = lookupDiagnostic(testCase(NO_CHEST), "xray", "lumbar_spine");
-      expect(r).toEqual({ method: "xray", region: "lumbar_spine", available: true, report: { findings: "Test film of any other part." } });
+      // MRI lumbar_spine: no normal study in the bank (X-ray covers every region since #134).
+      expect(normalStudy("mri", "lumbar_spine")).toBeUndefined();
+      const c = testCase({ ...NO_CHEST, imaging: [...NO_CHEST.imaging, { modality: "mri", report: "Test scan of any other part." }] });
+      const r = lookupDiagnostic(c, "mri", "lumbar_spine");
+      expect(r).toEqual({ method: "mri", region: "lumbar_spine", available: true, report: { findings: "Test scan of any other part." } });
       expect("image" in r).toBe(false);
     });
     it("a bank fallback and a case entry with the same image give the same result shape (no way to tell them apart)", () => {

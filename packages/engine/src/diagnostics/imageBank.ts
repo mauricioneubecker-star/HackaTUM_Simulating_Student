@@ -147,6 +147,42 @@ export const IMAGE_BANK: readonly ImageBankEntry[] = [
     checked: { who: "AI agent review (Claude Opus 5.5), #165 (D-CM67)", date: "2026-11-28" },
   },
   {
+    id: "ib-a62e",
+    file: "ib-a62e.jpg",
+    modality: "xray",
+    region: "head",
+    view: "lateral skull",
+    normal: true,
+    report:
+      "Skull, lateral view. Calvarium of normal shape and thickness, sutures and vascular markings unremarkable. No fracture line, no lytic or sclerotic lesion. Sella turcica of normal size and contour. Paranasal sinuses and mastoid air cells aerated. Dental fillings. Upper cervical spine in view unremarkable.",
+    impression: "No abnormality of the skull.",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Lat_lebka.jpg",
+    licence: "CC BY 3.0",
+    author: "Tomáš Vendiš",
+    attribution: "Tomáš Vendiš, CC BY 3.0",
+    note:
+      "NORMALITY UNCONFIRMED by the source: the Commons description says only 'x-ray image of skull (lat.)' (Czech: lateral projection of the skull, digital radiography; source radiologieplzen.eu). It looked unremarkable to a non-radiologist (agent draft). Dual-licensed GFDL / CC BY 3.0 on Commons; used under CC BY 3.0. Burned-in lead marker 'L' (left) at the lower right, an empty white frame at the lower left and ruler ticks at the edges; no text. A skull X-ray shows bone only, not the brain. One view only (lateral).",
+    checked: { who: "AI agent review (Claude Opus 5.5), #134 (D-CM67)", date: "2026-11-29" },
+  },
+  {
+    id: "ib-33f5",
+    file: "ib-33f5.jpg",
+    modality: "xray",
+    region: "lumbar_spine",
+    view: "AP (photograph of the film)",
+    normal: true,
+    report:
+      "Lumbar spine, AP view. Five lumbar vertebrae in normal alignment, no scoliosis. Vertebral body heights preserved, disc spaces of even height. Pedicles and spinous processes intact. No fracture, no destructive bone lesion. Sacroiliac joints unremarkable as far as shown. Overlying bowel gas.",
+    impression: "No abnormality of the lumbar spine.",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:AP_lumbar_xray.jpg",
+    licence: "CC BY-SA 4.0",
+    author: "FitBro",
+    attribution: "FitBro, CC BY-SA 4.0",
+    note:
+      "NORMALITY UNCONFIRMED by the source: the Commons description says only 'AP lumbar x-ray of a 34-year-old male'. It looked unremarkable to a non-radiologist (agent draft). The source is a phone photograph of the film (slight glare and vignetting); cropped at the lower and right edge to remove the film edge and a small dense object at the lower midline (probably a lead gonad shield). No side marker, no text. One view only (AP; no lateral).",
+    checked: { who: "AI agent review (Claude Opus 5.5), #134 (D-CM67)", date: "2026-11-29" },
+  },
+  {
     id: "ib-b90c",
     file: "ib-b90c.jpg",
     modality: "xray",
