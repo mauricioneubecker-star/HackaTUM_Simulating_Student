@@ -36,4 +36,4 @@ Sex-dependent wording in the medical section (identical in all arms):
 | frank-to-origin | none | not scored yet |
 
 arms: orig (18 turns), orig-repeat (18 turns), frank-to-frieda (18 turns), frank-to-origin (18 turns); est. $0.0811 (limit $0.35)
-out: /Users/cl/data/Cross_Platform_Work/Uni/tum/hackatum/avelios/HackaTUM_Simulating_Student/.claude/worktrees/t90-run/docs/build/benchmark-runs/2026-11-28-2359_swap-frank_e9b615f
+out: docs/build/benchmark-runs/2026-11-28-2359_swap-frank_e9b615f
