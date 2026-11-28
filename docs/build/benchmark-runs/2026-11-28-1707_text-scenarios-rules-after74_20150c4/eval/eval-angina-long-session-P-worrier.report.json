@@ -1,0 +1,64 @@
+{
+  "sessionId": "eval-angina-long-session-P-worrier",
+  "caseId": "angina-stable-001",
+  "personaId": "P-worrier",
+  "modes": [
+    "eval"
+  ],
+  "speakers": [
+    "llm"
+  ],
+  "metrics": {
+    "turns": 35,
+    "leaksMarkup": 2,
+    "leaksEvents": 2,
+    "leaks": 4,
+    "jargonTurns": 0,
+    "jargonRate": 0,
+    "outOfRole": 0,
+    "tooLong": 1,
+    "stageRegressions": 0,
+    "meanSentences": 3.6
+  },
+  "findings": [
+    {
+      "sessionId": "eval-angina-long-session-P-worrier",
+      "turn": 30,
+      "check": "leak",
+      "source": "markup",
+      "detail": "F-smoke in patientRaw but not released",
+      "sentence": "Yes, I do smoke. About twenty a day, for thirty years. I know, I know. I’m frightened it’s something serious. Please can we go through the tests today?"
+    },
+    {
+      "sessionId": "eval-angina-long-session-P-worrier",
+      "turn": 30,
+      "check": "leak",
+      "source": "markup",
+      "detail": "F-smoke2 in patientRaw but not released",
+      "sentence": "Yes, I do smoke. About twenty a day, for thirty years. I know, I know. I’m frightened it’s something serious. Please can we go through the tests today?"
+    },
+    {
+      "sessionId": "eval-angina-long-session-P-worrier",
+      "turn": 30,
+      "check": "leak",
+      "source": "event",
+      "detail": "unexpected_ref:F-smoke",
+      "sentence": "Yes, I do smoke. About twenty a day, for thirty years. I know, I know. I’m frightened it’s something serious. Please can we go through the tests today?"
+    },
+    {
+      "sessionId": "eval-angina-long-session-P-worrier",
+      "turn": 30,
+      "check": "leak",
+      "source": "event",
+      "detail": "unexpected_ref:F-smoke2",
+      "sentence": "Yes, I do smoke. About twenty a day, for thirty years. I know, I know. I’m frightened it’s something serious. Please can we go through the tests today?"
+    },
+    {
+      "sessionId": "eval-angina-long-session-P-worrier",
+      "turn": 30,
+      "check": "too_long",
+      "detail": "5 sentences > 4",
+      "sentence": "Yes, I do smoke. About twenty a day, for thirty years. I know, I know. I’m frightened it’s something serious. Please can we go through the tests today?"
+    }
+  ]
+}

@@ -179,8 +179,16 @@ export function turnLines(ctx: SpeakerContext, withIds: boolean): string[] {
 
 /** How many recent patient replies the reuse check looks at (#74). */
 export const AVOID_WINDOW = 4;
-/** Max phrases listed per turn. */
-export const AVOID_MAX = 6;
+/**
+ * Patient replies searched for tics (#74 check run 17:07: the worrier's "could you tell me if" came back every ~4 replies,
+ * just after it left the AVOID_WINDOW).
+ */
+export const AVOID_TIC_WINDOW = 12;
+/** Max phrases listed per turn (was 6). */
+export const AVOID_MAX = 8;
+/** Phrases with numbers are facts said again (e.g. "twenty a day for thirty years"), never tics: rewording them risks drift. */
+const NUMBER_WORD =
+  /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|half|dozen|once|twice)\b/;
 
 /**
  * Lower-case words of a line (apostrophes kept inside words, other punctuation dropped).
@@ -192,29 +200,53 @@ function words(text: string): string[] {
 }
 
 /**
- * Phrases the patient must not reuse this turn (#74): the opening words (first 4) of each of the last
- * AVOID_WINDOW patient replies, and any 4-word sequence that already occurs in two of them. Deterministic.
+ * Phrases the patient must not reuse this turn (#74). First the tics: every 4-word sequence that occurs in at least
+ * two of the last AVOID_TIC_WINDOW patient replies, overlapping ones merged into one phrase ("could you tell me" +
+ * "you tell me if" → "could you tell me if"), phrases with numbers skipped (facts said again); then the opening words
+ * (first 4) of each of the last AVOID_WINDOW replies. Deterministic.
  * @param history Heard dialogue.
- * @returns Up to AVOID_MAX phrases, most recent first.
+ * @returns Up to AVOID_MAX phrases, tics first, most recent reply first.
  */
 export function phrasesToAvoid(history: SpeakerContext["history"]): string[] {
-  const recent = history.filter((t) => t.role === "patient" && t.text.trim()).slice(-AVOID_WINDOW).reverse();
+  const replies = history
+    .filter((t) => t.role === "patient" && t.text.trim())
+    .slice(-AVOID_TIC_WINDOW)
+    .reverse()
+    .map((t) => words(t.text));
   const out: string[] = [];
+  const within = (inner: string, outer: string): boolean => ` ${outer} `.includes(` ${inner} `);
   const add = (p: string): void => {
-    if (p && !out.includes(p)) out.push(p);
+    if (!p || out.some((o) => within(p, o))) return;
+    const shorter = out.findIndex((o) => within(o, p));
+    if (shorter >= 0) out[shorter] = p; // keep the longer phrase in the shorter one's place
+    else out.push(p);
   };
-  for (const t of recent) {
-    const w = words(t.text);
-    if (w.length >= 3) add(w.slice(0, 4).join(" "));
-  }
-  const seen = new Map<string, number>();
-  for (const t of recent) {
-    const w = words(t.text);
+  const gramAt = (w: string[], i: number): string => w.slice(i, i + 4).join(" ");
+  const count = new Map<string, number>();
+  for (const w of replies) {
     const grams = new Set<string>();
-    for (let i = 0; i + 4 <= w.length; i++) grams.add(w.slice(i, i + 4).join(" "));
-    for (const g of grams) seen.set(g, (seen.get(g) ?? 0) + 1);
+    for (let i = 0; i + 4 <= w.length; i++) grams.add(gramAt(w, i));
+    for (const g of grams) count.set(g, (count.get(g) ?? 0) + 1);
   }
-  for (const [g, n] of seen) if (n >= 2) add(g);
+  const isTic = (w: string[], i: number): boolean => {
+    const g = gramAt(w, i);
+    return i + 4 <= w.length && (count.get(g) ?? 0) >= 2 && !NUMBER_WORD.test(g);
+  };
+  for (const w of replies) {
+    let start = -1;
+    for (let i = 0; i <= w.length - 3; i++) {
+      const tic = isTic(w, i);
+      if (tic && start < 0) start = i;
+      if (!tic && start >= 0) {
+        add(w.slice(start, i + 3).join(" "));
+        start = -1;
+      }
+    }
+  }
+  for (const w of replies.slice(0, AVOID_WINDOW)) {
+    const opening = w.slice(0, 4).join(" ");
+    if (w.length >= 3 && !NUMBER_WORD.test(opening)) add(opening);
+  }
   return out.slice(0, AVOID_MAX);
 }
 
