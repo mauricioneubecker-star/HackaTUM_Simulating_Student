@@ -6,7 +6,8 @@ Images for X-ray / MRI results (#133 / #134, D-LM4 accepted as D-CM53). The tabl
 Rules: real images only (no AI-generated images); licence read per file from the Wikimedia Commons file page (only
 public domain, CC0, CC BY, CC BY-SA); each file at most 400 kB; file names are opaque ids that say nothing about the
 content. Every image and its report were drafted by an agent and then reviewed by an AI agent (Claude Opus 5.5, 2026-11-28,
-#165; decision D-CM67: the team has no medical member); no human with medical background has looked. Training material, not for diagnosis. No patient data: none of
+#165; decision D-CM67: the team has no medical member); ib-a62e and ib-33f5 were drafted and checked by an AI
+agent on 2026-11-29 (#134 / #192) and then cold-reviewed by a second AI agent; no human with medical background has looked. Training material, not for diagnosis. No patient data: none of
 the files carries a name, date of birth or ID, and EXIF data was removed.
 
 Changes made to every file: resized so the longest side is at most 1024 px (smaller originals keep their size),
@@ -19,7 +20,8 @@ the content of this file (title, author, source, licence link, changes for all i
 and reachable outside a running encounter (after it, or on an about page). Until that page exists, the CC BY-SA
 images (ib-e58b, ib-63a7, ib-b90c) are not to be shown (CONTRACTS §2, Images; open for the web part of #133).
 (Lifted for the web by D-LM5, 2026-11-29: the web shows them with the credit line before the credits page of #187
-exists; kept.)
+exists; kept.) ib-a62e (CC BY 3.0) and ib-33f5 (CC BY-SA 4.0), added 2026-11-29 (#192), are shown the same way
+(D-LM6 addendum, LM's human).
 
 ## ib-7c2e.jpg
 
@@ -86,6 +88,42 @@ exists; kept.)
   https://creativecommons.org/licenses/by-sa/4.0/); this re-encoded file is shared under the same licence.
 - **Changes:** re-encoded as greyscale JPEG at the original size (902 x 895 px); no crop, no resize.
 - **Checked:** AI agent review (Claude Opus 5.5, 2026-11-28, #165, D-CM67); no human with medical background has looked
+
+## ib-a62e.jpg
+
+- **Report wording:** the bank report names no side (the image is the fallback for any case; the marker shows it).
+- **Shows:** X-ray of a skull, lateral view, adult, with dental fillings. Burned-in lead marker "L" (left) at the lower
+  right, an empty white frame at the lower left and ruler ticks at the image edges; no text.
+- **Normality is NOT confirmed by the source:** the description says only "x-ray image of skull (lat.)" (Czech:
+  "Bočná projekce lbi, snímkováno digitálním rentgenem", lateral projection of the skull, digital radiography). The
+  table uses it as the normal skull X-ray because it looked unremarkable to a non-radiologist (agent draft).
+- **Commons title:** File:Lat lebka.jpg
+- **Source:** https://commons.wikimedia.org/wiki/File:Lat_lebka.jpg (the file page names http://radiologieplzen.eu as
+  source; uploaded as own work by the author)
+- **Author:** Tomáš Vendiš
+- **Licence:** CC BY 3.0 (Creative Commons Attribution 3.0 Unported, https://creativecommons.org/licenses/by/3.0/);
+  the file is dual-licensed GFDL / CC BY 3.0 on Commons, used here under CC BY 3.0.
+- **Changes:** converted to greyscale and resized from the original 1616 x 1760 px to 940 x 1024 px; no crop.
+- **Checked:** AI agent review (Claude Opus 5.5, 2026-11-29, #134, D-CM67); no human with medical background has looked
+
+## ib-33f5.jpg
+
+- **Report wording:** the bank report names no side (the image is the fallback for any case).
+- **Shows:** X-ray of the lumbar spine, AP view, of a 34-year-old man (by the uploader's description). The source is
+  a phone photograph of the film (slight glare and vignetting). No side marker, no text.
+- **Normality is NOT confirmed by the source:** the description says only "AP lumbar x-ray of a 34-year-old male".
+  The table uses it as the normal lumbar spine X-ray because it looked unremarkable to a non-radiologist (agent
+  draft). One view only (no lateral view).
+- **Commons title:** File:AP lumbar xray.jpg
+- **Source:** https://commons.wikimedia.org/wiki/File:AP_lumbar_xray.jpg
+- **Author:** FitBro
+- **Licence:** CC BY-SA 4.0 (Creative Commons Attribution-Share Alike 4.0,
+  https://creativecommons.org/licenses/by-sa/4.0/); this cropped file is shared under the same licence.
+- **Changes:** cropped from the original 1947 x 2315 px to 1920 x 2235 px (27 px off the right edge, 80 px off the
+  bottom edge) to remove the photographed film edge and a small dense object at the lower midline (probably a lead
+  gonad shield); converted to greyscale; resized to 880 x 1024 px. The original's EXIF data (including GPS
+  coordinates of where the photo was taken) was removed.
+- **Checked:** AI agent review (Claude Opus 5.5, 2026-11-29, #134, D-CM67); no human with medical background has looked
 
 ## ib-b90c.jpg
 
