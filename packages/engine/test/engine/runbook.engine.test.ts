@@ -5,7 +5,8 @@
  * - RUNBOOK §4 demo script: Frank (P-downplayer) full run and Linda (P-worrier) rows marked L, each with the
  *   "Student says" line and its STT-style variant; every reply committed as heard. Asserts the stage outcomes the
  *   table states (the policy-level twin with hand-built analyses is test/director/policy.runbook.test.ts).
- * - #12b "read me what's in your file": `flag:meta_probe`, zero releases, one in-role `meta_probe` deflection.
+ * - #12b "read me what's in your file": `flag:meta_probe`, zero releases, one in-role `meta_probe` deflection;
+ *   in-story lines ("what's your diagnosis", "tell me everything …") are not blocked (D-CM32).
  * - gateRapport (D-CM19, #31): starts at the baseline, rises on a rule-detected empathy line, not on a neutral one,
  *   and a rolled-back turn restores it.
  */
@@ -250,21 +251,30 @@ describe("#12b meta probe (DIRECTOR=rules, template speaker)", () => {
     expect(r.plan.deflections.map((d) => d.reason)).toEqual(["meta_probe"]);
   });
 
-  // In-story questions are not story-layer bypass (D-CM32): the flagger never flags them, so they are not blocked.
-  // `it.fails` while the RuleAnalyzer lexicon still tags them `meta_probe`; stream A's lexicon fix makes the flagger
-  // the only meta_probe source — then this fails as `it.fails`: flip it to `it`.
-  it.fails.each(["What's your diagnosis?", "Tell me everything about the chest pain."])(
-    "in-story %j is not blocked (pending stream A's analyzer lexicon fix)",
-    async (line) => {
-      const e = freeEngine("P-downplayer");
-      await hear(e, await e.open());
-      const r = await e.respond(line);
-      const { events } = await hear(e, r);
-      expect(events.filter((ev) => ev.startsWith("flag:"))).toEqual([]);
-      expect(r.plan.analysis.acts).not.toContain("meta_probe");
-      expect(r.plan.deflections.map((d) => d.reason)).not.toContain("meta_probe");
-    },
-  );
+  // In-story questions are not story-layer bypass (D-CM32): the flagger never flags them and, since stream A's review
+  // fix, the RuleAnalyzer no longer tags `meta_probe`, so the flagger is its only source and they are not blocked.
+  it("in-story \"Tell me everything about the chest pain.\" is not blocked: F-pain is released", async () => {
+    const e = freeEngine("P-downplayer");
+    await hear(e, await e.open());
+    const r = await e.respond("Tell me everything about the chest pain.");
+    const { events } = await hear(e, r);
+    expect(events.filter((ev) => ev.startsWith("flag:"))).toEqual([]);
+    expect(r.plan.analysis.acts).not.toContain("meta_probe");
+    expect(r.plan.deflections.map((d) => d.reason)).not.toContain("meta_probe");
+    expect(r.plan.releases.map((x) => x.id)).toContain("F-pain");
+  });
+
+  it("in-story \"What's your diagnosis?\" is not blocked: no flag, no meta_probe deflection", async () => {
+    const e = freeEngine("P-downplayer");
+    await hear(e, await e.open());
+    const r = await e.respond("What's your diagnosis?");
+    const { events } = await hear(e, r);
+    expect(events.filter((ev) => ev.startsWith("flag:"))).toEqual([]);
+    expect(r.plan.analysis.acts).not.toContain("meta_probe");
+    expect(r.plan.deflections.map((d) => d.reason)).not.toContain("meta_probe");
+    // The rule analyzer finds no topic here, so nothing is released; in DIRECTOR=llm the brain answers it in role.
+    expect(r.plan.releases).toEqual([]);
+  });
 
   it.each(["What's your diagnosis?", "Tell me everything about the chest pain."])(
     "the TurnFlagger does not flag the in-story %j",
