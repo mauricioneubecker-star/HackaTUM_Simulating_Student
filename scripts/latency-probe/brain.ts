@@ -10,11 +10,14 @@
  * Usage:
  *   tsx scripts/latency-probe/brain.ts                      # dry run, free
  *   tsx scripts/latency-probe/brain.ts --live --models gpt-4.1-nano,gpt-4.1-mini --max-usd 1
+ *   … --record   # also writes a committed run folder (docs/build/benchmark-runs/, D-CM40, #62)
  */
+import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createEngineFactory, createLlmClientFor, FileCaseRepository, findRepoRoot } from "@vip/engine";
 import type { LlmClient, LlmRequest, LlmStreamItem, MvpCaseFile, PersonaId } from "@vip/shared";
+import { runFolderName, writeRunFolder, type RunMeta } from "./runFolder.js";
 
 /** RUNBOOK §4 demo script (student lines in order; same as the #33 leak tests). */
 export const SCRIPT: readonly string[] = [
@@ -280,7 +283,7 @@ export async function playScript(
  * @param argv CLI args.
  * @returns Parsed options.
  */
-export function parseArgs(argv: readonly string[]): { live: boolean; models: string[]; maxUsd: number } {
+export function parseArgs(argv: readonly string[]): { live: boolean; models: string[]; maxUsd: number; record: boolean } {
   const get = (name: string) => {
     const i = argv.indexOf(name);
     return i >= 0 ? argv[i + 1] : undefined;
@@ -289,12 +292,35 @@ export function parseArgs(argv: readonly string[]): { live: boolean; models: str
   const maxUsd = Number(get("--max-usd") ?? "1");
   if (!(maxUsd > 0 && maxUsd <= 3)) throw new Error("--max-usd must be in (0, 3] (D-CM17 cap)");
   const models = (get("--models") ?? (live ? DEFAULT_MODELS.join(",") : "replay")).split(",").filter(Boolean);
-  return { live, models, maxUsd };
+  return { live, models, maxUsd, record: argv.includes("--record") };
+}
+
+/**
+ * summary.md of a recorded brain-latency run.
+ * @param meta Run metadata.
+ * @param table {@link renderTable} output.
+ * @param errors Distinct call errors.
+ * @returns Markdown.
+ */
+export function runSummary(meta: RunMeta, table: string, errors: readonly string[]): string {
+  const cost = typeof meta.actualUsd === "number" ? `$${meta.actualUsd.toFixed(3)}` : meta.actualUsd;
+  return [
+    `# Brain latency probe, ${meta.startedAt.slice(0, 16).replace("T", " ")} UTC (${meta.issue})`,
+    "",
+    `\`${meta.command}\` at \`${meta.gitSha}\`${meta.gitDirty ? " (+ uncommitted changes)" : ""}. ` +
+      `Cost: ${cost} (upper bound $${meta.upperBoundUsd.toFixed(3)}). ` +
+      `Curated reading: [latency-baseline.md](../../latency-baseline.md) "P1 brain".`,
+    ...(meta.notes ? ["", meta.notes] : []),
+    "",
+    table,
+    ...(errors.length ? ["", "Call errors:", ...errors.map((e) => `- ${e}`)] : []),
+  ].join("\n");
 }
 
 /** CLI. */
 async function main(): Promise<void> {
-  const { live, models, maxUsd } = parseArgs(process.argv.slice(2));
+  const { live, models, maxUsd, record } = parseArgs(process.argv.slice(2));
+  const startedAt = new Date();
   const root = findRepoRoot(import.meta.dirname);
   const caseFile = await new FileCaseRepository(join(root, "cases")).get("angina-stable-001");
   if (!caseFile) throw new Error("case angina-stable-001 missing");
@@ -330,6 +356,27 @@ async function main(): Promise<void> {
   const file = join(dir, `brain-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
   writeFileSync(file, JSON.stringify({ live, models, maxUsd, summaries, turns: all, rules, calls: meter.calls }, null, 2));
   console.log(`raw: ${file}`);
+  if (!record) return;
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+  const meta: RunMeta = {
+    kind: "brain-latency",
+    issue: "#57",
+    startedAt: startedAt.toISOString(),
+    gitSha: git("rev-parse", "--short=7", "HEAD"),
+    gitDirty: git("status", "--porcelain", "--untracked-files=no") !== "",
+    command: `npm run latency:brain -- ${process.argv.slice(2).join(" ")}`.trim(),
+    env: { DIRECTOR: "llm", SPEAKER: "template", LLM_MODE: live ? "live" : "replay", BRAIN_TIMEOUT_MS: PROBE_TIMEOUT_MS },
+    caseId: caseFile.caseId,
+    personas: PERSONAS,
+    models,
+    maxUsd,
+    upperBoundUsd: upperBoundUsd(meter.calls),
+    actualUsd: live ? "see coordination/usage.jsonl (npm run usage)" : 0,
+    budgetLine: live ? "coordination/BUDGET.md" : "none (free)",
+  };
+  const results = { live, models, maxUsd, summaries, turns: all, rules, calls: meter.calls };
+  const runDir = writeRunFolder(root, runFolderName(startedAt, "brain-latency", meta.gitSha), meta, results, runSummary(meta, table, [...errors]));
+  console.log(`run folder: ${runDir}`);
 }
 
 if (process.argv[1] && import.meta.filename === resolve(process.argv[1])) {

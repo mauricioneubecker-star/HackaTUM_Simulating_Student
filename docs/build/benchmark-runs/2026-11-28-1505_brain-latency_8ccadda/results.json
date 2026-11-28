@@ -1,0 +1,1434 @@
+{
+  "live": true,
+  "models": [
+    "gpt-4.1-nano",
+    "gpt-5.4-mini"
+  ],
+  "maxUsd": 0.5,
+  "summaries": [
+    {
+      "model": "gpt-4.1-nano",
+      "turns": 28,
+      "p50": 165.86258299999986,
+      "p95": 365.66791700000005,
+      "max": 525.5372090000001,
+      "overProdTimeout": 0,
+      "llmTurns": 0,
+      "fallbacks": 28,
+      "errorCodes": {
+        "llm_error": 28
+      },
+      "blocked": 0,
+      "agreement": 1,
+      "inputTokens": 0,
+      "cachedTokens": 0,
+      "outputTokens": 0,
+      "upperBoundUsd": 0
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "turns": 28,
+      "p50": 207.84670800000094,
+      "p95": 301.4215829999994,
+      "max": 305.72862500000156,
+      "overProdTimeout": 0,
+      "llmTurns": 0,
+      "fallbacks": 28,
+      "errorCodes": {
+        "llm_error": 28
+      },
+      "blocked": 0,
+      "agreement": 1,
+      "inputTokens": 0,
+      "cachedTokens": 0,
+      "outputTokens": 0,
+      "upperBoundUsd": 0
+    }
+  ],
+  "turns": [
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-downplayer",
+      "turn": 1,
+      "brainMs": 365.66791700000005,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-pain"
+      ]
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-downplayer",
+      "turn": 2,
+      "brainMs": 146.235458,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-radiation"
+      ]
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-downplayer",
+      "turn": 3,
+      "brainMs": 154.76908300000002,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-onset"
+      ]
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-downplayer",
+      "turn": 4,
+      "brainMs": 148.49420799999996,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-rest"
+      ]
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-downplayer",
+      "turn": 5,
+      "brainMs": 165.86258299999986,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-smoking"
+      ]
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-downplayer",
+      "turn": 6,
+      "brainMs": 205.64766699999996,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-smoking"
+      ]
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-downplayer",
+      "turn": 7,
+      "brainMs": 525.5372090000001,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-alcohol"
+      ]
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-downplayer",
+      "turn": 8,
+      "brainMs": 189.35716700000012,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": []
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-downplayer",
+      "turn": 9,
+      "brainMs": 153.39383399999997,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": []
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-downplayer",
+      "turn": 10,
+      "brainMs": 176.26987499999996,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-med-bp"
+      ]
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-downplayer",
+      "turn": 11,
+      "brainMs": 154.03099999999995,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-med-bp"
+      ]
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-downplayer",
+      "turn": 12,
+      "brainMs": 146.7742089999997,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-family"
+      ]
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-downplayer",
+      "turn": 13,
+      "brainMs": 218.545709,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": []
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-downplayer",
+      "turn": 14,
+      "brainMs": 140.8020419999998,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": []
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-worrier",
+      "turn": 1,
+      "brainMs": 150.806333,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-pain"
+      ]
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-worrier",
+      "turn": 2,
+      "brainMs": 231.09358299999985,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-radiation"
+      ]
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-worrier",
+      "turn": 3,
+      "brainMs": 149.37062500000002,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-onset"
+      ]
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-worrier",
+      "turn": 4,
+      "brainMs": 204.10179100000005,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-rest"
+      ]
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-worrier",
+      "turn": 5,
+      "brainMs": 196.8777089999994,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-smoking"
+      ]
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-worrier",
+      "turn": 6,
+      "brainMs": 139.65908300000046,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": []
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-worrier",
+      "turn": 7,
+      "brainMs": 194.0819590000001,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-alcohol"
+      ]
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-worrier",
+      "turn": 8,
+      "brainMs": 187.6431249999996,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-alcohol"
+      ]
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-worrier",
+      "turn": 9,
+      "brainMs": 201.78879099999995,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": []
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-worrier",
+      "turn": 10,
+      "brainMs": 139.44308400000045,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-med-bp"
+      ]
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-worrier",
+      "turn": 11,
+      "brainMs": 201.0997499999994,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-med-bp"
+      ]
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-worrier",
+      "turn": 12,
+      "brainMs": 158.78929100000005,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-family"
+      ]
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-worrier",
+      "turn": 13,
+      "brainMs": 201.94474999999966,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": []
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "personaId": "P-worrier",
+      "turn": 14,
+      "brainMs": 155.84037500000068,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": []
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 1,
+      "brainMs": 179.91058299999986,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-pain"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 2,
+      "brainMs": 285.3784999999998,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-radiation"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 3,
+      "brainMs": 172.74545800000033,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-onset"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 4,
+      "brainMs": 221.48933299999953,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-rest"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 5,
+      "brainMs": 206.72950000000037,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-smoking"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 6,
+      "brainMs": 197.2392920000002,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-smoking"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 7,
+      "brainMs": 248.71174999999948,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-alcohol"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 8,
+      "brainMs": 219.5166250000002,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": []
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 9,
+      "brainMs": 184.04075000000012,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": []
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 10,
+      "brainMs": 188.23408299999937,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-med-bp"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 11,
+      "brainMs": 195.7891669999999,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-med-bp"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 12,
+      "brainMs": 251.6148749999993,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-family"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 13,
+      "brainMs": 249.79091700000026,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": []
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-downplayer",
+      "turn": 14,
+      "brainMs": 305.72862500000156,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": []
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 1,
+      "brainMs": 218.63158300000032,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-pain"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 2,
+      "brainMs": 262.6552499999998,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-radiation"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 3,
+      "brainMs": 217.8826250000002,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-onset"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 4,
+      "brainMs": 301.4215829999994,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-rest"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 5,
+      "brainMs": 176.2534169999999,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-smoking"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 6,
+      "brainMs": 197.38495799999873,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": []
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 7,
+      "brainMs": 221.01966700000048,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-alcohol"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 8,
+      "brainMs": 194.79658299999937,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-alcohol"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 9,
+      "brainMs": 254.6153749999994,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": []
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 10,
+      "brainMs": 197.15058300000055,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-med-bp"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 11,
+      "brainMs": 188.85741700000108,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-med-bp"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 12,
+      "brainMs": 207.84670800000094,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": [
+        "F-family"
+      ]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 13,
+      "brainMs": 300.4847920000011,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": []
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "personaId": "P-worrier",
+      "turn": 14,
+      "brainMs": 186.34975000000122,
+      "source": "fallback",
+      "errorCode": "llm_error",
+      "blocked": 0,
+      "releases": []
+    }
+  ],
+  "rules": [
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 1,
+      "brainMs": 3.7904589999999985,
+      "source": "rules",
+      "blocked": 0,
+      "releases": [
+        "F-pain"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 2,
+      "brainMs": 2.023458000000005,
+      "source": "rules",
+      "blocked": 0,
+      "releases": [
+        "F-radiation"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 3,
+      "brainMs": 0.19225000000000136,
+      "source": "rules",
+      "blocked": 0,
+      "releases": [
+        "F-onset"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 4,
+      "brainMs": 0.24241599999999153,
+      "source": "rules",
+      "blocked": 0,
+      "releases": [
+        "F-rest"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 5,
+      "brainMs": 0.12912499999998772,
+      "source": "rules",
+      "blocked": 0,
+      "releases": [
+        "F-smoking"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 6,
+      "brainMs": 0.32633300000003373,
+      "source": "rules",
+      "blocked": 0,
+      "releases": [
+        "F-smoking"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 7,
+      "brainMs": 0.19170800000000554,
+      "source": "rules",
+      "blocked": 0,
+      "releases": [
+        "F-alcohol"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 8,
+      "brainMs": 0.26104200000003175,
+      "source": "rules",
+      "blocked": 0,
+      "releases": []
+    },
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 9,
+      "brainMs": 3.2552080000000387,
+      "source": "rules",
+      "blocked": 0,
+      "releases": []
+    },
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 10,
+      "brainMs": 0.13891699999999219,
+      "source": "rules",
+      "blocked": 0,
+      "releases": [
+        "F-med-bp"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 11,
+      "brainMs": 0.18545899999998028,
+      "source": "rules",
+      "blocked": 0,
+      "releases": [
+        "F-med-bp"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 12,
+      "brainMs": 0.1388340000000312,
+      "source": "rules",
+      "blocked": 0,
+      "releases": [
+        "F-family"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 13,
+      "brainMs": 0.1295409999999606,
+      "source": "rules",
+      "blocked": 0,
+      "releases": []
+    },
+    {
+      "model": "rules",
+      "personaId": "P-downplayer",
+      "turn": 14,
+      "brainMs": 0.1586250000000291,
+      "source": "rules",
+      "blocked": 0,
+      "releases": []
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 1,
+      "brainMs": 0.2018330000000219,
+      "source": "rules",
+      "blocked": 0,
+      "releases": [
+        "F-pain"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 2,
+      "brainMs": 0.1300420000000031,
+      "source": "rules",
+      "blocked": 0,
+      "releases": [
+        "F-radiation"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 3,
+      "brainMs": 0.13075000000003456,
+      "source": "rules",
+      "blocked": 0,
+      "releases": [
+        "F-onset"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 4,
+      "brainMs": 0.14770799999996598,
+      "source": "rules",
+      "blocked": 0,
+      "releases": [
+        "F-rest"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 5,
+      "brainMs": 0.10900000000003729,
+      "source": "rules",
+      "blocked": 0,
+      "releases": [
+        "F-smoking"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 6,
+      "brainMs": 0.16700000000003,
+      "source": "rules",
+      "blocked": 0,
+      "releases": []
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 7,
+      "brainMs": 0.15162499999996726,
+      "source": "rules",
+      "blocked": 0,
+      "releases": [
+        "F-alcohol"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 8,
+      "brainMs": 0.15929199999999355,
+      "source": "rules",
+      "blocked": 0,
+      "releases": [
+        "F-alcohol"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 9,
+      "brainMs": 0.21325000000001637,
+      "source": "rules",
+      "blocked": 0,
+      "releases": []
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 10,
+      "brainMs": 0.12762499999996635,
+      "source": "rules",
+      "blocked": 0,
+      "releases": [
+        "F-med-bp"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 11,
+      "brainMs": 0.1752920000000131,
+      "source": "rules",
+      "blocked": 0,
+      "releases": [
+        "F-med-bp"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 12,
+      "brainMs": 0.128832999999986,
+      "source": "rules",
+      "blocked": 0,
+      "releases": [
+        "F-family"
+      ]
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 13,
+      "brainMs": 0.14841699999999491,
+      "source": "rules",
+      "blocked": 0,
+      "releases": []
+    },
+    {
+      "model": "rules",
+      "personaId": "P-worrier",
+      "turn": 14,
+      "brainMs": 0.16525000000001455,
+      "source": "rules",
+      "blocked": 0,
+      "releases": []
+    }
+  ],
+  "calls": [
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 364.669416,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 145.31816700000002,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 154.0145,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 147.30458299999998,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 164.95166599999993,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 204.39024999999992,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 524.3338329999999,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 188.02179200000023,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 151.48649999999998,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 175.23591699999997,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 152.97533300000032,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 145.75462500000003,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 217.500583,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 139.732125,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 149.76050000000032,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 230.19808299999977,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 148.37104200000022,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 203.42320900000004,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 196.1902500000001,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 138.921292,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 193.06354099999953,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 186.80433300000004,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 200.2587910000002,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 138.4222090000003,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 200.19058300000052,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 157.62720900000022,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 200.86662500000057,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-4.1-nano",
+      "ms": 154.39350000000013,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 404 The model `gpt-4.1-nano` has been deprecated, learn more here: https://platform.openai.com/docs/deprecations"
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 179.1325829999996,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 284.6130000000003,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 171.95095899999978,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 220.4686670000001,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 206.0479580000001,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 195.92333299999973,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 247.78283400000055,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 218.74004200000036,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 182.7063330000001,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 187.31037500000002,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 194.92799999999988,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 250.64854200000082,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 249.00254100000166,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 303.97708299999977,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 217.75700000000143,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 261.6532499999994,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 216.800792,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 299.1855420000011,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 175.4315829999996,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 196.43108399999983,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 219.94333299999926,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 193.71441700000105,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 253.63700000000063,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 196.3015000000014,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 187.7940000000017,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 206.87391600000046,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 299.49091600000065,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "ms": 185.31529199999932,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedTokens": 0,
+      "error": "Error: 400 Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'."
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "kind": "brain-latency",
+  "issue": "#57",
+  "startedAt": "2026-11-28T14:01:30Z",
+  "gitSha": "a60e6a8",
+  "gitDirty": false,
+  "command": "npm run latency:brain -- --live --models gpt-4.1-nano,gpt-4.1-mini,gpt-5.4-mini --max-usd 1",
+  "env": {
+    "DIRECTOR": "llm",
+    "SPEAKER": "template",
+    "LLM_MODE": "live",
+    "BRAIN_TIMEOUT_MS": 10000
+  },
+  "caseId": "angina-stable-001",
+  "personas": [
+    "P-downplayer",
+    "P-worrier"
+  ],
+  "models": [
+    "gpt-4.1-nano",
+    "gpt-4.1-mini",
+    "gpt-5.4-mini"
+  ],
+  "maxUsd": 1,
+  "upperBoundUsd": 0.163,
+  "actualUsd": 0.018,
+  "budgetLine": "BUDGET.md 2026-11-28 15:01",
+  "notes": "Run 1. gpt-4.1-nano and gpt-5.4-mini calls were all rejected (0 tokens, $0); the probe then logged only the error name. Run 2 shows the messages.",
+  "recordedFrom": "logs/latency-probe/brain-2026-11-28T14-03-05-156Z.json (recorded 2026-11-28, #62)"
+}

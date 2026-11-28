@@ -1,0 +1,6 @@
+# OpenAI usage ledger (D-MN1): one JSON object per model per paid run, append-only. Add lines with
+# `npm run usage -- --from <probe result or live turn logs> --who XX --issue "#n" --what "…" --append`,
+# or by hand ({date, who, issue, what, model, inputTokens, cachedTokens, outputTokens, audioMinutes?, usd?, note?}).
+# `npm run usage` prices and adds them up against the $30 cap. Prices: scripts/usage.ts.
+{"date":"2026-11-28 15:01","who":"MN","issue":"#57","what":"brain probe run 1 (BUDGET 15:01)","model":"gpt-4.1-mini","inputTokens":70954,"cachedTokens":48256,"outputTokens":2580}
+{"date":"2026-11-28 15:12","who":"MN","issue":"#57","what":"brain probe run 3 (BUDGET 15:12)","model":"gpt-5.4-mini","inputTokens":71970,"cachedTokens":21760,"outputTokens":2991}

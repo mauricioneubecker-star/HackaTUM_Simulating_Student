@@ -60,8 +60,8 @@ describe("helpers", () => {
   });
 
   it("parseArgs: dry run by default, max-usd capped at the D-CM17 limit", () => {
-    expect(parseArgs([])).toEqual({ live: false, models: ["replay"], maxUsd: 1 });
-    expect(parseArgs(["--live", "--models", "a,b", "--max-usd", "0.5"])).toEqual({ live: true, models: ["a", "b"], maxUsd: 0.5 });
+    expect(parseArgs([])).toEqual({ live: false, models: ["replay"], maxUsd: 1, record: false });
+    expect(parseArgs(["--live", "--models", "a,b", "--max-usd", "0.5", "--record"])).toEqual({ live: true, models: ["a", "b"], maxUsd: 0.5, record: true });
     expect(() => parseArgs(["--max-usd", "5"])).toThrow(/max-usd/);
   });
 });

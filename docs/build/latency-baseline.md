@@ -88,7 +88,7 @@ Reproduce: `npm run latency:r1 && npm run latency -- --by pipeline`.
 Brain hop only (`brainMs` = time to a parsed, guarded decision); no STT / actor / TTS. `npm run latency:brain --
 --live --models …` (`scripts/latency-probe/brain.ts`): real engine, `DIRECTOR=llm`, `SPEAKER=template`, RUNBOOK §4
 lines (14 student turns) × P-downplayer + P-worrier = 28 brain calls per model, probe timeout 10 s (true latency),
-laptop on the venue network. Raw JSON in `logs/latency-probe/` (gitignored). Git SHA 7cca839 (#59 fix in).
+laptop on the venue network. Raw JSON: run folders in [`benchmark-runs/`](benchmark-runs/README.md) (#62). Git SHA 7cca839 (#59 fix in).
 
 | BRAIN_MODEL (reasoning) | n | brainMs p50 | p95 | max | > 1200 ms | first token p50 | out tok/call | llm / fallback | brain_error | release_blocked | same releases as rules | cached input |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|

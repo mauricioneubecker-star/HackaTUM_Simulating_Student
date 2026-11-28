@@ -175,6 +175,11 @@ data. Training tool, not medical advice.
   explicit yes from your human before it starts — no standing approvals**, also not for the latency probe (D-CM17,
   ≤ $3) or `VIP_LIVE` tests. Ask with: what, models, calls / audio minutes, estimated $; run with a hard stop; then
   append the actual cost to the ledger. Log model + tokens of every live call; cache; never loop on paid calls.
+  **Usage tracking (we cannot see the key's dashboard):** after every paid run append its usage to
+  `coordination/usage.jsonl` (`npm run usage -- --from <probe result JSON | turn logs of the live session> --who XX
+  --issue "#n" --what "…" --append`; voice: add `audioMinutes` for STT by hand), then `npm run usage` (team total vs
+  $30, warns below $10) and put that total into BUDGET.md "Spent so far". New model → add its list price to
+  `scripts/usage.ts` first.
 - **Latency:** log end-to-end time per turn (student stops → first patient audio) from the first prototype.
   **Logging:** one structured line per turn (`CONTRACTS.md` §3) — our eval data.
 - **Language:** code, comments, commits, docs, dialogue in English; talk to your human in theirs.

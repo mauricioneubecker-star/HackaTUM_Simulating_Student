@@ -1,0 +1,28 @@
+{
+  "kind": "brain-latency",
+  "issue": "#57",
+  "startedAt": "2026-11-28T14:12:00Z",
+  "gitSha": "7cca839",
+  "gitDirty": false,
+  "command": "npm run latency:brain -- --live --models gpt-5.4-mini --max-usd 0.3",
+  "env": {
+    "DIRECTOR": "llm",
+    "SPEAKER": "template",
+    "LLM_MODE": "live",
+    "BRAIN_TIMEOUT_MS": 10000
+  },
+  "caseId": "angina-stable-001",
+  "personas": [
+    "P-downplayer",
+    "P-worrier"
+  ],
+  "models": [
+    "gpt-5.4-mini"
+  ],
+  "maxUsd": 0.3,
+  "upperBoundUsd": 0.168,
+  "actualUsd": 0.053,
+  "budgetLine": "BUDGET.md 2026-11-28 15:12",
+  "notes": "Run 3, after the #59 fix (reasoning none).",
+  "recordedFrom": "logs/latency-probe/brain-2026-11-28T14-12-42-500Z.json (recorded 2026-11-28, #62)"
+}

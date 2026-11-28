@@ -1,0 +1,29 @@
+{
+  "kind": "brain-latency",
+  "issue": "#57",
+  "startedAt": "2026-11-28T14:05:30Z",
+  "gitSha": "8ccadda",
+  "gitDirty": true,
+  "command": "npm run latency:brain -- --live --models gpt-4.1-nano,gpt-5.4-mini --max-usd 0.5",
+  "env": {
+    "DIRECTOR": "llm",
+    "SPEAKER": "template",
+    "LLM_MODE": "live",
+    "BRAIN_TIMEOUT_MS": 10000
+  },
+  "caseId": "angina-stable-001",
+  "personas": [
+    "P-downplayer",
+    "P-worrier"
+  ],
+  "models": [
+    "gpt-4.1-nano",
+    "gpt-5.4-mini"
+  ],
+  "maxUsd": 0.5,
+  "upperBoundUsd": 0,
+  "actualUsd": 0,
+  "budgetLine": "BUDGET.md 2026-11-28 15:05",
+  "notes": "Run 2 (uncommitted change = error-message logging, committed as 64581f2). All calls rejected: gpt-4.1-nano 404 deprecated; gpt-5.4-mini 400 reasoning 'minimal' unsupported → fixed in #59 (fde6de0).",
+  "recordedFrom": "logs/latency-probe/brain-2026-11-28T14-06-07-297Z.json (recorded 2026-11-28, #62)"
+}

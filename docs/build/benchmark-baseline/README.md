@@ -57,3 +57,5 @@ Licence links: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/),
 
 PriMock57 transformations: normalize whitespace, retain words inside uncertain spans, omit annotated
 unintelligible speech, and join chronologically adjacent same-speaker utterances before measuring.
+
+Raw runs (new runs from 2026-11-28, D-CM40): one folder per run in [`../benchmark-runs/`](../benchmark-runs/README.md) (meta.json, results.json, summary.md); this page stays the curated summary.
