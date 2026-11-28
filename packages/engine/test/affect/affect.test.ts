@@ -196,13 +196,13 @@ describe("voiceStyler", () => {
   const LABELS: EmotionLabel[] = ["calm", "anxious", "irritated", "sad", "in_pain", "embarrassed", "relieved", "guarded"];
   const p = profile("angina-stable-001", "P-worrier");
 
-  it("covers every label x band within MAX_INSTRUCTION_CHARS (900, #75) and is deterministic", () => {
+  it("covers every label x band within MAX_INSTRUCTION_CHARS (1400, #75) and is deterministic", () => {
     const seen = new Set<string>();
     for (const label of LABELS) {
       for (const intensity of [0.1, 0.5, 0.9]) {
         const aff = { ...p.baselineAffect, label, intensity, pain: intensity };
         const text = voiceStyler.instructions(p.voice, aff, ["sighs", "voice_shaky"]);
-        expect(text.length).toBeLessThanOrEqual(900);
+        expect(text.length).toBeLessThanOrEqual(1400);
         expect(text).toBe(voiceStyler.instructions(p.voice, aff, ["sighs", "voice_shaky"]));
         expect(text).not.toMatch(/origin|accent:/i);
         seen.add(text);
@@ -218,9 +218,9 @@ describe("voiceStyler", () => {
     }
   });
 
-  it("truncates an overlong base line to 900 chars", () => {
+  it("truncates an overlong base line to 1400 chars", () => {
     const long = { ...p.voice, baseInstructions: "Speak slowly. ".repeat(100) };
-    expect(voiceStyler.instructions(long, p.baselineAffect).length).toBeLessThanOrEqual(900);
+    expect(voiceStyler.instructions(long, p.baselineAffect).length).toBeLessThanOrEqual(1400);
   });
 
   it("#75: always asks for natural, non-monotone delivery and adds a strong secondary dimension as undertone", () => {
@@ -257,7 +257,13 @@ describe("#75: voice character per style", () => {
     for (const l of lines) expect(l).not.toMatch(/accent|british|american|german/i);
     const busy = { ...p.baselineAffect, label: "anxious" as const, intensity: 1, pain: 0.8, sadness: 0.7 };
     const text = voiceStyler.instructions(p.voice, busy, ["sighs", "voice_shaky"]);
-    expect(text.length).toBeLessThanOrEqual(900);
+    expect(text.length).toBeLessThanOrEqual(1400);
     expect(p.voice.baseInstructions).toContain(STYLE_PRESETS[p.style as keyof typeof STYLE_PRESETS].voiceCharacter);
+    // The whole base (incl. character and resting tone) survives even at a strong mood with tags (#75).
+    expect(text.startsWith(p.voice.baseInstructions)).toBe(true);
+    // Calm uses the persona's own resting tone, not one generic line for everyone.
+    const calm = voiceStyler.instructions(p.voice, { ...p.baselineAffect, label: "calm", intensity: 0.3 });
+    expect(calm).toContain(STYLE_PRESETS[p.style as keyof typeof STYLE_PRESETS].restingTone);
+    expect(calm).not.toContain("friendly, easy warmth");
   });
 });

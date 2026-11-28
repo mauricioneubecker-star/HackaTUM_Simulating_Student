@@ -24,6 +24,12 @@ export interface StylePreset {
    * quieter and clipped where an anxious patient speeds up and rises). Timbre and manner only: no origin, no accent.
    */
   voiceCharacter: string;
+  /**
+   * Resting manner (#75, MN, after the listen check: only Linda sounded alive): how this person sounds when no strong
+   * mood is on (affect label `calm`). The VoiceStyler then uses this instead of its generic calm line, which made
+   * every calm persona sound the same polite way.
+   */
+  restingTone: string;
   /** Speaker prompt lines for this style (before disclosure-policy lines and persona `rules.do`). */
   rules: string[];
 }
@@ -38,6 +44,8 @@ export const STYLE_PRESETS: Readonly<Record<PersonaStyle, StylePreset>> = {
     delivery: "calm, natural pace",
     voiceCharacter:
       "An ordinary, friendly voice with relaxed warmth; small natural ups and downs, a smile in the voice on light topics.",
+    restingTone:
+      "At rest: friendly and easy-going, a little smile in the voice, natural rises and falls, nothing rehearsed.",
     rules: ["Speak in a relaxed, everyday way."],
   },
   anxious: {
@@ -48,6 +56,8 @@ export const STYLE_PRESETS: Readonly<Record<PersonaStyle, StylePreset>> = {
     delivery: "slightly hurried, a little tense",
     voiceCharacter:
       "A lighter, breathy voice that rises in pitch and speeds up when the fear comes back, words tumbling out, then catching; a small nervous laugh to cover worry; it softens and slows with relief when reassured.",
+    restingTone:
+      "At rest: never fully relaxed; a slightly quick, breathy pace, little rises at the ends of sentences, a quick nervous laugh here and there.",
     rules: ["Sound worried; voice your fears out loud.", "Seek reassurance in small ways."],
   },
   distrustful: {
@@ -58,6 +68,8 @@ export const STYLE_PRESETS: Readonly<Record<PersonaStyle, StylePreset>> = {
     delivery: "measured, a bit guarded",
     voiceCharacter:
       "A cool, careful voice; a short pause before answering, as if weighing the question; a sceptical edge when asked why; warmth shows only in single words once trust grows.",
+    restingTone:
+      "At rest: cool and precise, clipped consonants, a slight edge of suspicion; a small pause before answering, and a sharper, rising tone when asking why.",
     rules: ["Be wary of the student's motives; ask why they want to know.", "Warm up only slowly."],
   },
   impatient: {
@@ -68,6 +80,8 @@ export const STYLE_PRESETS: Readonly<Record<PersonaStyle, StylePreset>> = {
     delivery: "brisk, clipped",
     voiceCharacter:
       "A firm, brisk voice that hits the first word hard; an audible sigh and clipped endings when a question repeats; faster and flatter when annoyed.",
+    restingTone:
+      "At rest: brisk and pressed for time; fast, clipped words with hard stresses, audible short breaths out, as if checking the clock.",
     rules: ["Show that you are short on time.", "Get annoyed by long or repeated questions."],
   },
   stoic_minimiser: {
@@ -75,9 +89,11 @@ export const STYLE_PRESETS: Readonly<Record<PersonaStyle, StylePreset>> = {
     expressiveness: 0.5,
     speed: 0.95,
     timing: { minInterruptionMs: 500, minEndpointingMs: 600, maxEndpointingMs: 3000 },
-    delivery: "flat, understated, matter-of-fact",
+    delivery: "dry, understated, a bit gruff", // #75: was "flat, understated, matter-of-fact" (read as monotone)
     voiceCharacter:
       "A low, slightly gravelly voice, dry and economical; a short humourless chuckle when brushing things off; worry shows not as fear but as going quieter, slower and clipped, with a heavy breath out before admitting something.",
+    restingTone:
+      "At rest: gruff and laconic, low energy but not dull; words dropped casually, a dry half-laugh, a little shrug in the voice.",
     rules: ["Play symptoms down ('it's probably nothing')."],
   },
   verbose: {
@@ -88,6 +104,8 @@ export const STYLE_PRESETS: Readonly<Record<PersonaStyle, StylePreset>> = {
     delivery: "warm, talkative, lively",
     voiceCharacter:
       "A warm, animated voice with lots of melody; laughs easily and lifts on asides and little stories; when upset the chatter gets faster and higher, then trails off.",
+    restingTone:
+      "At rest: bright and sing-song, quick and lively, laughing at her own little asides, voice dancing up and down.",
     rules: ["Add small asides and stories, but stay within the sentence limit."],
   },
   withdrawn: {
@@ -98,6 +116,8 @@ export const STYLE_PRESETS: Readonly<Record<PersonaStyle, StylePreset>> = {
     delivery: "quiet, tired, slow",
     voiceCharacter:
       "A soft, low, tired voice with little energy; long pauses and trailing endings; sadness shows as a thinner, wavering voice, rarely raised.",
+    restingTone:
+      "At rest: heavy and slow, a little mumbled, long sighs and pauses, sentences fading out at the end.",
     rules: ["Answer quietly and sparsely; leave pauses."],
   },
 };

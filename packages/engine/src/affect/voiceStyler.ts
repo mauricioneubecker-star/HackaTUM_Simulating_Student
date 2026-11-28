@@ -10,7 +10,7 @@
 import type { AffectState, EmotionLabel, EmotionTag, VoiceProfile, VoiceStyler } from "@vip/shared";
 
 /** Hard length cap of the instruction text (#75: was 400; the API allows 4096). */
-export const MAX_INSTRUCTION_CHARS = 900;
+export const MAX_INSTRUCTION_CHARS = 1400; // #75: 900 cut the persona character at strong moods (API limit 4096)
 
 /** Speed range the styler may choose (OpenAI TTS accepts 0.25–4.0; outside this range speech sounds unnatural). */
 export const MIN_SPEED = 0.8; // #75 listen check: wider range (was 0.85-1.2), emotions were hard to hear
@@ -77,6 +77,9 @@ export const TONE: Readonly<Record<EmotionLabel, Record<Band, string>>> = {
     high: "Sound closed off and distrustful: cold, flat and short.",
   },
 };
+
+/** Mood line when the label is calm (#75): keep the persona's resting manner from the base instructions. */
+export const CALM_LINE = "Right now no strong mood: sound exactly like your usual self as described above.";
 
 /** Pacing line per label and band (pauses, tempo changes). */
 const PACE: Readonly<Record<EmotionLabel, Record<Band, string>>> = {
@@ -186,7 +189,10 @@ export const voiceStyler: VoiceStyler = {
   instructions(voice: VoiceProfile, affect: AffectState, tags: EmotionTag[] = []): string {
     const band = bandOf(affect.intensity);
     const label = voicedLabel(affect);
-    const parts = [NATURAL_DELIVERY, TONE[label][band], PACE[label][band], undertone(affect, label)].filter(Boolean);
+    // #75: when calm, the persona's own resting manner (in baseInstructions) carries the voice; the generic calm line
+    // ("relaxed and even, friendly warmth") made every calm persona sound alike.
+    const mood = label === "calm" ? [CALM_LINE] : [TONE[label][band], PACE[label][band]];
+    const parts = [NATURAL_DELIVERY, ...mood, undertone(affect, label)].filter(Boolean);
     const hints = [...new Set(tags)].map((t) => TAG_HINT[t]).filter(Boolean);
     if (hints.length) parts.push(`Include ${hints.join(" and ")}.`);
     const tail = parts.join(" ");
