@@ -65,12 +65,13 @@ export function parseLogFile(text: string, source = "log"): { turns: TurnLogLine
     } catch {
       throw new Error(`${source}:${i + 1}: not valid JSON`);
     }
+    if (obj && typeof obj === "object" && (obj as { kind?: unknown }).kind === "session") {
+      sessions.push(obj as SessionLogLine); // session start / end lines (§3 0.2.17)
+      return;
+    }
     if (obj && typeof obj === "object" && "kind" in obj) return; // order line etc., not a turn (§3 0.2.13)
     if (!obj || typeof obj !== "object" || (obj as { v?: unknown }).v !== "0.2")
       throw new Error(`${source}:${i + 1}: not a TurnLogLine v0.2`);
-    const kind = (obj as { kind?: unknown }).kind;
-    if (kind === "session") sessions.push(obj as SessionLogLine);
-    if (kind !== undefined) return; // order / session lines (§3 0.2.13, 0.2.17) are not turns
     out.push(obj as TurnLogLine);
   });
   return { turns: out, sessions };

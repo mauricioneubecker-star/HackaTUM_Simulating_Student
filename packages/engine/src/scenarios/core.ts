@@ -242,7 +242,7 @@ export async function runScenarios(args: ScenarioArgs, ctx: ScenarioContext): Pr
         continue;
       }
       const sessionLines: SessionLogLine[] = [];
-      const switches = pickSwitches(process.env, {
+      const switches = pickSwitches(ctx.env, {
         SPEAKER: config.speaker,
         SPEAKER_MODEL: config.speakerModel,
         LLM_MODE: config.llmMode,

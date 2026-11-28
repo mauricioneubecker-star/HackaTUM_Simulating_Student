@@ -85,11 +85,7 @@ export function parseLines(text: string): { lines: LogLine[]; skipped: number } 
     if (!raw.trim()) continue;
     try {
       const obj = JSON.parse(raw) as LogLine;
-<<<<<<< HEAD
       if (obj && typeof obj === "object" && "kind" in obj) continue;
-=======
-      if (obj && typeof obj === "object" && (obj as { kind?: unknown }).kind !== undefined) continue; // order / session lines (§3 0.2.13, 0.2.17)
->>>>>>> af9d525 (feat(eval): session start/end lines, per-turn withheld, eval summary row (#103))
       if (obj && typeof obj === "object" && obj.latency && typeof obj.latency === "object") lines.push(obj);
       else skipped++;
     } catch {
