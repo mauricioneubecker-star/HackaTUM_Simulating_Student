@@ -891,8 +891,13 @@ export interface PatientReply {
    * Optional per-sentence view of the same reply, emotion tags kept (since §5 0.1.2; stage 2+).
    * For TTS providers with inline tags (ElevenLabs, Cartesia) or per-sentence styling. Consumers use
    * either `text` or `segments` (both views of one stream), never both. Unset in Stage 1.
+   * Since 0.1.27 (#75): the default engine sets it. `text` and `segments` are independent, buffered views of the one
+   * Speaker stream: reading one never waits for the other, so the voice agent may read `text` for the transcript and
+   * `segments` for TTS (supersedes "never both", kept above). A sentence is yielded once it is complete (the next one
+   * started, or the stream ended); the iterable ends when the reply ends or is aborted. Optional `instructions`: TTS
+   * instructions for this sentence (VoiceStyler with the sentence's tags); absent → use `tts.instructions`.
    */
-  segments?: AsyncIterable<{ text: string; tags: EmotionTag[] }>;
+  segments?: AsyncIterable<{ text: string; tags: EmotionTag[]; instructions?: string }>;
   /**
    * Only with `EngineConfig.externalSpeaker` (since §5 0.1.3, D-CM14): instructions for a speech-to-speech
    * model, rendered from this turn's `SpeakerContext` (persona, style rules, affect incl. the VoiceStyler tone,
