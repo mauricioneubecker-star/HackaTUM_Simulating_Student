@@ -6,7 +6,8 @@ Images for X-ray / MRI results (#133 / #134, D-LM4 accepted as D-CM53). The tabl
 Rules: real images only (no AI-generated images); licence read per file from the Wikimedia Commons file page (only
 public domain, CC0, CC BY, CC BY-SA); each file at most 400 kB; file names are opaque ids that say nothing about the
 content. Every image and its report were drafted by an agent and then reviewed by an AI agent (Claude Opus 5.5, 2026-11-28,
-#165; decision D-CM67: the team has no medical member); no human with medical background has looked. Training material, not for diagnosis. No patient data: none of
+#165; decision D-CM67: the team has no medical member); ib-a62e and ib-33f5 were drafted and checked by an AI
+agent on 2026-11-29 (#134 / #192) and then cold-reviewed by a second AI agent; no human with medical background has looked. Training material, not for diagnosis. No patient data: none of
 the files carries a name, date of birth or ID, and EXIF data was removed.
 
 Changes made to every file: resized so the longest side is at most 1024 px (smaller originals keep their size),
@@ -19,7 +20,8 @@ the content of this file (title, author, source, licence link, changes for all i
 and reachable outside a running encounter (after it, or on an about page). Until that page exists, the CC BY-SA
 images (ib-e58b, ib-63a7, ib-b90c) are not to be shown (CONTRACTS §2, Images; open for the web part of #133).
 (Lifted for the web by D-LM5, 2026-11-29: the web shows them with the credit line before the credits page of #187
-exists; kept.) Added later under the same rule: ib-a62e (CC BY 3.0) and ib-33f5 (CC BY-SA 4.0), #134, 2026-11-29.
+exists; kept.) ib-a62e (CC BY 3.0) and ib-33f5 (CC BY-SA 4.0), added 2026-11-29 (#192), are shown the same way
+(D-LM6 addendum, LM's human).
 
 ## ib-7c2e.jpg
 

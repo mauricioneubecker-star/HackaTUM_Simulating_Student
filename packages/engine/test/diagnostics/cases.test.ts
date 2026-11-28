@@ -30,8 +30,9 @@ describe.each(CASE_IDS)("diagnostics of %s (#79)", (caseId) => {
       for (const region of IMAGING_REGIONS) {
         const r = lookupDiagnostic(c, method, region);
         expect(r.region, `${method} ${region}`).toBe(region);
-        // X-ray has no region-less entry: other regions stay "not available" until the image bank (#133).
-        if (method === "mri" || region === "chest") expect(r.available, `${method} ${region}`).toBe(true);
+        // X-ray: the case's own entry or the image bank's normal study answers every region (#133, #192); MRI: the
+        // case's catch-all answers every region the bank has no normal study for.
+        expect(r.available, `${method} ${region}`).toBe(true);
       }
   });
 
