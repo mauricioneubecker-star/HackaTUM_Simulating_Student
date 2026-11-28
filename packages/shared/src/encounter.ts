@@ -179,7 +179,7 @@ export interface Encounter {
    * the patient says. Allowed before `open()`, while a reply is in flight, and repeatedly (same result each time).
    * `control({type:"order"})` calls it, but is ignored after the end instead of throwing.
    * Since §5 0.1.35 (#132): optional `region` for xray / mri (ignored for labs / ecg); the order line also gets
-   * `region`, `indication` (only when the case has an `indications` list) and `source`.
+   * `region` (the result's region), `indication` (only when the case has an `indications` list) and `source`.
    * @param method What the student ordered.
    * @param region X-ray / MRI: the region to image.
    * @returns The result (also sent as `diagnostic_result`).

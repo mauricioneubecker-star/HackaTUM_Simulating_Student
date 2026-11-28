@@ -312,6 +312,22 @@ describe("validateCase: order indications (#132, R11)", () => {
     expect(withIndications([{ method: "xray", region: "knee", level: "plausible" }]).ok).toBe(true);
     expect(withIndications([{ method: "xray", region: "chest", level: "must" }]).ok).toBe(true);
   });
+  it("R11 a must labs / ecg indication needs the case's result for it", () => {
+    const noEcg = (level: string) =>
+      broken((c) => {
+        delete c.medical.diagnostics.ecg;
+        c.medical.diagnostics.indications = [{ method: "ecg", level }];
+      });
+    const errors = expectRules(noEcg("must"), ["R11"]);
+    expect(errors[0]?.path).toBe("medical.diagnostics.indications[0]");
+    expect(errors[0]?.message).toContain("ecg");
+    expect(noEcg("plausible").ok).toBe(true);
+    const noLabs = broken((c) => {
+      c.medical.diagnostics.labs = [];
+      c.medical.diagnostics.indications = [{ method: "labs", level: "must" }];
+    });
+    expectRules(noLabs, ["R11"]);
+  });
 });
 
 describe("validateCase: body (T-LM1 #47, CONTRACTS §1 0.2.7)", () => {

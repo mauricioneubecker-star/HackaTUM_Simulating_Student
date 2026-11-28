@@ -291,7 +291,9 @@ class EncounterImpl implements Encounter {
    * One diagnostic order (OD-10, #77): look the result up in the case, emit `diagnostic_result` (every mode, no debug
    * gate) and write one OrderLogLine if the logger supports it. Never calls the engine; the snapshot is only read
    * for the turn counter.
-   * Since #132: an optional region for xray / mri; the order line also says how the case rates the order.
+   * Since #132: an optional region for xray / mri; the order line also says how the case rates the order. The line's
+   * region and rating follow the result: an imaging order without a region counts as the region of the entry that
+   * answered it.
    * @param method What the student ordered.
    * @param region X-ray / MRI: the region to image (ignored for labs / ecg).
    * @returns The result.
@@ -313,8 +315,10 @@ class EncounterImpl implements Encounter {
     const { caseFile, engine, logger, mode } = this.opts;
     const imagingRegion = method === "xray" || method === "mri" ? region : undefined;
     const result = lookupDiagnostic(caseFile, method, imagingRegion);
-    // Tutor data: goes into the log line only, never into the result or a state event.
-    const indication = indicationFor(caseFile, method, imagingRegion);
+    // Tutor data: goes into the log line only, never into the result or a state event. Rated with the result's region
+    // (the ordered one, or the region of the entry that answered an order without one), so the line and the result
+    // the student got describe the same study.
+    const indication = indicationFor(caseFile, method, result.region);
     this.emitState({ type: "diagnostic_result", result });
     logger.writeOrder?.({
       v: "0.2",
@@ -327,7 +331,7 @@ class EncounterImpl implements Encounter {
       turn: engine.snapshot().turn,
       method,
       available: result.available,
-      ...(imagingRegion ? { region: imagingRegion } : {}),
+      ...(result.region ? { region: result.region } : {}),
       ...(indication ? { indication } : {}),
       source,
     });

@@ -3,7 +3,8 @@
  * (rules 1-6 and 8, lint warnings W1-W4 and two extra warnings), R9 (body felt length; no persona rewords `lay` of a
  * fact with a body), R10 (at most one imaging entry per (modality, region), where no region is one slot; #132) and
  * R11 (order indications: a region only on xray / mri and required there, no duplicate (method, region), every
- * `must` imaging indication has a case entry for its region; #132). Pure, never throws.
+ * `must` imaging indication has a case entry for its region, every `must` labs / ecg indication has a result; #132).
+ * Pure, never throws.
  *
  * Rule ids: `shape` (Zod), `R1`..`R6`, `R8` (+ `R8-reveal`), `R9`, `R10`, `R11`, warnings `W1`..`W6`.
  * Rule 7 (Claude-drafted cases are "unreviewed") is a process rule, not checkable from the file; it is covered
@@ -298,6 +299,10 @@ function semanticIssues(c: MvpCaseFile): { errors: CaseIssue[]; warnings: CaseIs
     seenIndications.add(key);
     if (imaging && ind.region !== undefined && ind.level === "must" && !seenImaging.has(`${ind.method}:${ind.region}`)) {
       err("R11", path, `must indication ${ind.method} ${ind.region} has no imaging entry with that region (the region-less entry does not count)`);
+    }
+    // A `must` order the case cannot answer would be logged as must and shown as "not available".
+    if (ind.level === "must" && ((ind.method === "ecg" && !m.diagnostics.ecg) || (ind.method === "labs" && m.diagnostics.labs.length === 0))) {
+      err("R11", path, `must indication ${ind.method} has no ${ind.method} result in the case`);
     }
   });
 

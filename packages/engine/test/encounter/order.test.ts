@@ -190,7 +190,7 @@ describe("Encounter.order", () => {
       expect(states()).toEqual([{ type: "diagnostic_result", result }]);
     });
 
-    it("the line has region (when given), the case's indication and source button", () => {
+    it("the line has the result's region, the case's indication and source button", () => {
       const { enc, logger } = setup();
       enc.order("xray", "chest");
       enc.order("xray", "knee");
@@ -200,10 +200,31 @@ describe("Encounter.order", () => {
         ["xray", "chest", "plausible", "button", true],
         ["xray", "knee", "not_relevant", "button", false],
         ["ecg", undefined, "must", "button", true],
-        ["xray", undefined, "not_relevant", "button", true],
+        // No region ordered: the chest entry answers, so the line is rated and labelled as that chest film.
+        ["xray", "chest", "plausible", "button", true],
       ]);
       expect("region" in logger.orders[2]!).toBe(false);
-      expect("region" in logger.orders[3]!).toBe(false);
+    });
+
+    it("an imaging order without a region: result and line agree on the region and the rating of the entry that answered", () => {
+      const pneumonia = loadRepoCase("pneumonia-cap-001");
+      const { enc, logger } = setup({ caseFile: pneumonia });
+      const xray = enc.order("xray"); // only X-ray entry: chest, rated must
+      const mri = enc.order("mri"); // the region-less MRI entry answers: no region to rate
+      expect(xray.region).toBe("chest");
+      expect("region" in mri).toBe(false);
+      expect(logger.orders.map((o) => [o.method, o.region, o.indication, o.available])).toEqual([
+        ["xray", "chest", "must", true],
+        ["mri", undefined, "not_relevant", true],
+      ]);
+      expect("region" in logger.orders[1]!).toBe(false);
+    });
+
+    it("an imaging order without a region that the case cannot answer: no region in the line", () => {
+      const { enc, logger } = setup();
+      enc.order("mri");
+      expect(logger.orders.map((o) => [o.method, o.region, o.indication, o.available])).toEqual([["mri", undefined, "not_relevant", false]]);
+      expect("region" in logger.orders[0]!).toBe(false);
     });
 
     it("labs / ecg: a region is neither looked up nor logged", () => {

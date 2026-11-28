@@ -244,11 +244,14 @@ export interface OrderLogLine {
   method: DiagnosticMethod;
   /** Whether the case defines a result for this method. The result itself is not logged (look it up in the case). */
   available: boolean;
-  /** X-ray / MRI: the region the student ordered; absent when none was given. Since §3 0.2.20 (#132). */
+  /**
+   * X-ray / MRI: the region of the result (`DiagnosticResult.region`): the region the student ordered, or the region
+   * of the case entry that answered an order without one. Absent when neither exists. Since §3 0.2.20 (#132).
+   */
   region?: ImagingRegion;
   /**
-   * How the case rates this order (`medical.diagnostics.indications`; not listed = "not_relevant"). Absent when the
-   * case has no `indications` list. Tutor data for the debrief, never sent to the student. Since §3 0.2.20 (#132).
+   * How the case rates this order (`medical.diagnostics.indications`; not listed = "not_relevant"), for imaging with
+   * the `region` above. Absent when the case has no `indications` list. Tutor data for the debrief, never sent to the student. Since §3 0.2.20 (#132).
    */
   indication?: "must" | "plausible" | "not_relevant";
   /** How the order was placed: the order menu or the doctor's words. Since §3 0.2.20 (#132). */
