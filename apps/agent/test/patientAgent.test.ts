@@ -1318,15 +1318,20 @@ describe("#85 reaction first: a thinking sound before the reply", () => {
     expect(said[0]!.opts.audio).toBeDefined();
   });
 
-  it("no sound without a bank or with the avatar on", async () => {
+  it("no sound without a bank", async () => {
     const plain = setup();
     const said: string[] = [];
     Object.assign(plain.agent.session, { say: (t: string) => said.push(t) });
     await plain.agent.onUserTurnCompleted();
+    expect(said).toEqual([]);
+  });
+
+  it("with the avatar on the sound plays too (Anam lip-syncs it)", async () => {
     const avatar = setup({ avatarCues: true });
+    const said: string[] = [];
     (avatar.agent as unknown as { opts: Record<string, unknown> }).opts.fillers = bank;
     Object.assign(avatar.agent.session, { say: (t: string) => said.push(t) });
     await avatar.agent.onUserTurnCompleted();
-    expect(said).toEqual([]);
+    expect(said).toEqual(["Hm."]);
   });
 });

@@ -129,8 +129,8 @@ export const cascadePipeline: VoicePipelineImpl = {
       },
     });
     // #85: synthesise the thinking sounds once, in the background (a few characters of TTS; usage logged like replies).
-    // Skipped with the avatar (the agent plays none then). Until they are ready, turns simply get no sound.
-    if (fillers && !avatar.active) {
+    // Also with the avatar (Anam lip-syncs them like replies). Until they are ready, turns simply get no sound.
+    if (fillers) {
       const fillerTts = providers.tts.forReply(
         { tts: { voice: v.ttsVoice, instructions: `${v.baseInstructions} ${FILLER_INSTRUCTIONS}`, speed: v.speed } },
         v,

@@ -185,12 +185,12 @@ export class PatientAgent extends voice.Agent {
   /**
    * #85 reaction first: LiveKit calls this before it generates the reply, so a thinking sound said here plays first
    * and the reply queues right behind it. `addToChatCtx: false`: no assistant item, so the commit / heard-text logic
-   * never sees it. Off with the avatar (its cue tagging in `transcriptionNode` would tag the sound with the last
-   * reply's emotion). Typed input never reaches this hook.
+   * never sees it. With the avatar the sound's audio goes to Anam like a reply's (lip sync) and `transcriptionNode`
+   * tags it with the last reply's emotion: the face keeps its mood. Typed input never reaches this hook.
    * @returns Resolves at once (the sound plays in the background).
    */
   override async onUserTurnCompleted(): Promise<void> {
-    if (!this.opts.fillers || this.avatarCues) return;
+    if (!this.opts.fillers) return;
     const clip = this.opts.fillers.next();
     if (!clip) return;
     try {
