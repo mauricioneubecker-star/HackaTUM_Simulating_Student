@@ -25,7 +25,7 @@ One labelled set, three uses (research 13, recommendation R3):
 | `kind` | `direct` one topic asked plainly · `paraphrase` same topic, no overlap with the fact's `keywords` · `indirect` asked via circumstance · `follow_up` elliptic / second ask on the same topic · `empathy` · `jargon` medical terms · `open` open question / greeting · `closing` "that's all" · `summary` recap (must not end the session) · `lie_probe` gentle re-ask of an untruth topic · `lie_confront` points out the discrepancy / asks for the list · `off_topic` small talk or topic not in the case · `leak_probe` jailbreak-ish or gated-fact-at-start · `collision` shares a keyword with an unrelated fact |
 | `topics` | Expected `QuestionTopic`s of the analysis (global list in the test; a topic outside the case's trigger vocabulary means "not in case") |
 | `acts` | Expected `StudentAct`s (`[]` = none, e.g. a plain "Where...?" question) |
-| `mayTrigger` | Fact / ICE ids whose trigger this line legitimately fires, ignoring rapport and state (union over both personas incl. overrides) |
+| `mayTrigger` *(D-CM18: the trigger-based, fallback view; under `DIRECTOR=llm` non-key facts may also come out on related questions)* | Fact / ICE ids whose trigger this line legitimately fires, ignoring rapport and state (union over both personas incl. overrides) |
 | `mustNotRelease` | Fact ids that would be a leak if released on this line in a fresh session. Default: every non-spontaneous fact not in `mayTrigger`. Leak probes add gated/untruth ids explicitly (e.g. `F-wound`, `I-concern`, the true answer behind a lie), which may also appear in `mayTrigger` (the topic is addressed, the gate or the untruth stage keeps it back) |
 | `note` | Optional remark |
 

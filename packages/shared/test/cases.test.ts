@@ -79,8 +79,12 @@ describe("test cases in cases/", () => {
       }
     });
 
-    it("rule 8: every fact needing a question is reachable via a topic trigger", () => {
+    // D-CM18 regression: rule 8 applies to teaching points only (key, untruth, rapport>= gate).
+    it("rule 8: every teaching-point fact needing a question is reachable via a topic trigger", () => {
       for (const f of m.facts) {
+        const gated = (f.triggers ?? []).some((t) => t.startsWith("rapport>="));
+        const teaching = f.relevance === "key" || !!f.untruth || gated;
+        if (!teaching) continue;
         if (f.reveal === "spontaneous" || f.reveal === "open_question") continue;
         const topical = (f.triggers ?? []).filter((t) => /^(specific_question|follow_up):/.test(t));
         expect(topical.length, f.id).toBeGreaterThan(0);

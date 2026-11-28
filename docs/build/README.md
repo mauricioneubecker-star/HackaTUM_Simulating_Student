@@ -102,7 +102,9 @@ released wording (`SpeakerContext`, closed world, unchanged).
 |---|---|---|---|---|
 | 1. Student speaks → transcript | STT / realtime input transcription | model | student audio | final transcript text |
 | 2. Brain (hot path, before the actor) | `LlmDirector.decide` (`BRAIN_MODEL`), within `BRAIN_TIMEOUT_MS` (1200 since D-CM17, was 1500; set from the latency probe); `RuleAnalyzer` runs in parallel (cheap) | LLM proposes | full case, `SessionState` (stages = what was heard), rapport + affect, heard history, utterance, turn | `BrainDecision`: `analysis` (topics + `evidence` span, acts), `releases`, `iceReleases`, `deflections`, `lie?`, `appraisal?`, `direction?`, `end?`, `reason` |
-| 3. Guard + disclosure decision | engine guard over the `BrainDecision`; the same predicate as the rule policy ("is this release allowed now?") | **rules only, always** | guarded analysis, `SessionState`, engine-tracked rapport, case triggers / gates / untruths | `TurnPlan`; blocked proposals → `release_blocked:<id>:<rule>`; topics without evidence dropped (union with rule topics allowed); `direction.note` leak-checked; appraisal clamped ±0.2 |
+| 3. Guard + disclosure decision *(D-CM18 below)* | engine guard over the `BrainDecision`; the same predicate as the rule policy ("is this release allowed now?") | **rules only, always** | guarded analysis, `SessionState`, engine-tracked rapport, case triggers / gates / untruths | `TurnPlan`; blocked proposals → `release_blocked:<id>:<rule>`; topics without evidence dropped (union with rule topics allowed); `direction.note` leak-checked; appraisal clamped ±0.2 |
+| 2'. *(D-CM18, refines row 2)* Brain decides "addressed?" | the brain, per release: `addressedBy` (`direct` / `follow_up` / `open_question` / `volunteered`) + `evidence` quote; topic triggers are hints; non-key facts may come out on related questions or volunteered, from persona style / mood / rapport | LLM decides | as row 2 | `releases[]` with `addressedBy` + `evidence` |
+| 3'. *(D-CM18, refines row 3)* Guard enforces teaching points | hard rules only for teaching points (`key`, `untruth`, `rapport>=x`): `reveal` vs `addressedBy`, gates, `caughtWhen`, steps, caps, `meta_probe`, evidence in utterance, never `volunteered`; other facts: ids, steps, caps, `meta_probe` only | rules for teaching points | as row 3 | as row 3 (row 3 "case triggers" now = teaching points + fallback) |
 | 3b. Fallback | brain timeout or invalid JSON → rule Director (`RuleAnalyzer` + `RuleDisclosurePolicy`) for this turn | rules | as the rule Director | `TurnPlan`, event `brain_fallback`; `DIRECTOR=rules` = this path only (free, tests / CI) |
 | 4. Affect | `AffectModel` | rules; brain deltas applied clamped (±0.2 per dimension per turn) | analysis (incl. `appraisal`), releases | rapport + `AffectState` |
 | 5. Actor speaks | Speaker (cascade) or Realtime model (pipeline A) | LLM | `SpeakerContext` only: persona, released wording, affect, guarded `direction`, history, negatives, deflections | the words; tone via VoiceStyler |
@@ -446,6 +448,8 @@ audio of the real answer (`TurnLatency.firstAudioMs`) · **plan revision** → s
 Stage 1/2, T-CM6 (D-CM10).
 
 Still open:
+
+0. **D-CM18 volunteering tuning:** how often non-key facts are volunteered (per `disclosurePolicy`) and whether teaching-point detection by `relevance` / `untruth` / `rapport>=x` is enough; judge in the first M2 gold-set run.
 
 1. **Speaker model:** needs one short paid latency probe (first-token time, ~10 calls per model, a few cents) — T-CM3 asks its human for the yes and runs it.
 2. **Tutor view in the pitch:** Stage 1 has only a raw-JSON debug toggle; the full tutor panel is Stage 2. Whether the

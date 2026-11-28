@@ -632,6 +632,12 @@ export interface BrainTopic {
 export type LieAction = "state" | "maintain" | "correct";
 
 /**
+ * How the brain says a released fact was addressed (D-CM18). Guard: for teaching points (`key`, `untruth`,
+ * `rapport>=x` trigger) it must match the fact's `reveal` kind; for all other facts it is only logged.
+ */
+export type AddressedBy = "direct" | "follow_up" | "open_question" | "volunteered";
+
+/**
  * What the brain sees (Stage 1, D-CM16). The brain may know everything: the full validated case incl. truth and
  * unreleased facts. Nothing of it is forwarded to the actor; only the guarded `BrainDecision` is used.
  */
@@ -654,7 +660,8 @@ export interface BrainInput {
 
 /**
  * The brain's proposal for one turn. Zod-validated by the implementation (JSON of ids, enums and short strings).
- * It is a proposal only: the engine guard (hard case rules) allows or blocks each part (blocked releases →
+ * It is a proposal only (D-CM18: hard case rules apply to teaching points; other facts only get id / step / cap /
+ * `meta_probe` checks): the engine guard allows or blocks each part (blocked releases →
  * turn-log events `release_blocked:<id>:<rule>`), clamps `appraisal` deltas to ±APPRAISAL_MAX_DELTA and
  * leak-checks `direction.note` (`direction_dropped_leak`).
  */
@@ -662,7 +669,14 @@ export interface BrainDecision {
   /** Topics (each with evidence) and acts of the utterance. Topics without found evidence are dropped. */
   analysis: { topics: BrainTopic[]; acts: StudentAct[] };
   /** Facts the brain wants to release, with the target stage; each checked against the case rules. */
-  releases: { factId: FactId; toStage: Exclude<FactStage, "hidden"> }[];
+  releases: {
+    factId: FactId;
+    toStage: Exclude<FactStage, "hidden">;
+    /** Why the brain says the fact was addressed (D-CM18). Teaching points are never `volunteered`. */
+    addressedBy: AddressedBy;
+    /** Quote of the student's words; empty only for `volunteered`. For teaching points it must occur in the utterance (normalised). */
+    evidence: string;
+  }[];
   /** ICE items the brain wants to release. */
   iceReleases: IceId[];
   /** Topics the patient should deflect (rapport too low / not in the case). */

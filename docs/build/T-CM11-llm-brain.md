@@ -70,7 +70,10 @@ with `EngineConfig.director === "llm"`.
 - **Prompt rules** (asked for **and** enforced by the guard; the prompt alone is never the protection): release only what
   the student's question addresses and the case triggers allow; never reveal an unreleased fact in `direction.note`; a
   stated lie is maintained unless the student's question satisfies its `caughtWhen`; do not invent symptoms, drugs,
-  results or diagnoses; quote evidence for every topic.
+  results or diagnoses; quote evidence for every topic. **D-CM18:** the prompt also gets the persona's disclosure style
+  (`disclosurePolicy`, behaviour style, mood, rapport) and the case's topic triggers as **hints**; per release the brain
+  outputs `addressedBy` (`direct` / `follow_up` / `open_question` / `volunteered`) + `evidence` (a quote; empty only for
+  `volunteered`). Teaching points (`key`, `untruth`, `rapport>=x`) are never volunteered; other facts may be, per persona.
 - **Abort / failure:** the engine passes a signal that fires on `BRAIN_TIMEOUT_MS`, a new student turn or session end;
   stop the request. Invalid JSON, schema violation, timeout, API error → `decide` rejects; the engine runs the rule
   Director for this turn (event `brain_fallback`). Never retry on the turn path.

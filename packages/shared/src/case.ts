@@ -172,8 +172,17 @@ export interface MvpFact {
   lay: string;
   /** First, vague answer when reveal = vague_then_full ("Now and then."). */
   vague?: string;
+  /**
+   * How the fact comes out. Teaching points (D-CM18: `relevance === "key"`, or an `untruth`, or a `rapport>=x`
+   * trigger, after persona `factOverrides`) are hard rules: the guard enforces it. For all other facts it is
+   * only a hint for the brain (and the default for the rules-only fallback). Kept required in the type (simple
+   * schema, cases test); for non-teaching facts just set it as a hint.
+   */
   reveal: Reveal;
-  /** Extra or more specific conditions; default derives from `reveal`. */
+  /**
+   * Extra or more specific conditions; default derives from `reveal`. Hard gate for teaching points; for other
+   * facts a hint for the brain and the input of the rules-only fallback `DIRECTOR=rules` (D-CM18).
+   */
   triggers?: Trigger[];
   /** Words for the keyword mock patient (T-S6). */
   keywords?: string[];
