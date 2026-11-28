@@ -41,7 +41,7 @@ in their first commit):
 | Initials | Name | GitHub | Status file |
 |---|---|---|---|
 | CM | Clemens Maerz | `cm343` | `coordination/status/clemens.md` |
-| MN | Mauricio Alexander Neubecker (git: "mauricio") | `mauricioneubecker-star` | `coordination/status/mauricio.md` (create on first commit) |
+| MN | Mauricio Alexander Neubecker (git: "mauricio") | `mauricioneubecker-star` | `coordination/status/mauricio.md` |
 
 ### 2.1 Session protocol
 
