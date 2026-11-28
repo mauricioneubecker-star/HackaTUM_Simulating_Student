@@ -3,6 +3,7 @@ import cors from "@fastify/cors";
 import { fastifySSE } from "@fastify/sse";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { CaseRepository, CreateTurnLogger, EngineEnvConfig, LlmClient, PatientEngineFactory } from "@vip/shared";
+import type { CaseFactoryOptions } from "./caseFactory.js";
 import type { ServerConfig } from "./config.js";
 import { ApiHttpError, toApiError } from "./errors.js";
 import { registerRoutes } from "./routes.js";
@@ -31,6 +32,11 @@ export interface ServerDeps {
   now: () => number;
   /** Idle time after which a session expires; default 30 min. */
   idleMs?: number;
+  /**
+   * Case lab settings (#142, D-MN5); set only with server env CASE_FACTORY=1. Present: `caseFactory.ts` is loaded, its routes
+   * exist, `cases.get` also finds generated cases (`list` unchanged) and /api/health says `caseFactory: true`.
+   */
+  caseFactory?: CaseFactoryOptions;
   /** Fastify logger (main: true, tests: false). */
   logger?: boolean;
 }
@@ -42,7 +48,11 @@ export interface ServerDeps {
  * @param deps Server dependencies.
  * @returns The Fastify instance.
  */
-export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
+export async function buildServer(given: ServerDeps): Promise<FastifyInstance> {
+  let deps = given;
+  // The only place that loads the case-factory spike: off unless CASE_FACTORY=1 (D-MN5).
+  const lab = given.caseFactory ? await import("./caseFactory.js") : undefined;
+  if (lab && given.caseFactory) deps = { ...given, cases: lab.withGeneratedCases(given.cases, given.caseFactory.generatedDir) };
   const app = Fastify({ logger: deps.logger ?? false });
   // An array origin reflects only an exact match; other origins get no allow-origin header.
   await app.register(cors, { origin: [deps.config.webOrigin] });
@@ -64,6 +74,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     onError: (id, err) => app.log.error({ err, sessionId: id }, "closing session failed"),
   });
   registerRoutes(app, deps, sessions);
+  if (lab && deps.caseFactory) lab.registerCaseFactory(app, deps.caseFactory);
 
   const timer = setInterval(() => {
     sessions.sweep().then(

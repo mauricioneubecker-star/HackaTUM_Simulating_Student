@@ -22,6 +22,17 @@ const repoRoot = findRepoRoot(import.meta.dirname);
 dotenv.config({ path: join(repoRoot, ".env"), quiet: true });
 
 /**
+ * Case lab settings, loaded lazily so the spike is not imported without CASE_FACTORY=1.
+ * @param root Repo root.
+ * @returns `{ caseFactory }` or nothing.
+ */
+async function caseFactoryDeps(root: string): Promise<Pick<ServerDeps, "caseFactory">> {
+  const { loadCaseFactoryOptions } = await import("./caseFactory.js");
+  const caseFactory = loadCaseFactoryOptions(process.env, root);
+  return caseFactory ? { caseFactory } : {};
+}
+
+/**
  * Build the deps, start listening and close cleanly on SIGINT/SIGTERM.
  * @returns Resolves once the server listens.
  */
@@ -39,6 +50,8 @@ async function main(): Promise<void> {
     createTurnLogger,
     now: Date.now,
     logger: true,
+    // Case lab (D-MN5): the module is only loaded with CASE_FACTORY=1.
+    ...(process.env.CASE_FACTORY?.trim() === "1" ? await caseFactoryDeps(repoRoot) : {}),
   };
   const app = await buildServer(deps);
 

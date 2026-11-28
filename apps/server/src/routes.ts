@@ -167,6 +167,7 @@ export function registerRoutes(app: FastifyInstance, deps: ServerDeps, sessions:
     engine: deps.config.engine,
     voice: deps.config.livekit !== undefined,
     debugAllowed: deps.engineConfig.allowDebug,
+    ...(deps.caseFactory ? { caseFactory: true } : {}),
   }));
 
   app.get("/api/cases", async (): Promise<CaseSummary[]> => (await deps.cases.list()).cases.map(toCaseSummary));

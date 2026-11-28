@@ -136,7 +136,14 @@ export type Action =
    * Start an interview. `mode` defaults to the picker's mode; `mode: "text"` also replaces a live
    * voice session (the text-mode way out).
    */
-  | { type: "start_requested"; caseId: string; personaId: PersonaId; mode?: SessionMode }
+  | {
+      type: "start_requested";
+      caseId: string;
+      personaId: PersonaId;
+      mode?: SessionMode;
+      /** A case that is not in the picker list (a Case lab case, #142): its summary comes with the action. */
+      summary?: CaseSummary;
+    }
   | { type: "session_created"; sessionId: string }
   | { type: "student_sent"; text: string; at?: number }
   | { type: "turn_event"; event: TextTurnEvent; at?: number }
@@ -544,7 +551,7 @@ export function sessionReducer(state: State, action: Action): State {
       const mode = action.mode ?? state.mode;
       const toText = mode === "text" && isLive(state.phase) && state.session?.mode === "voice";
       if (state.phase !== "picking" && state.phase !== "error" && !toText) return state;
-      const summary = state.cases.find((c) => c.caseId === action.caseId);
+      const summary = action.summary ?? state.cases.find((c) => c.caseId === action.caseId);
       const persona = summary?.personas.find((p) => p.personaId === action.personaId);
       if (!summary || !persona) return state;
       const debug = effectiveDebug(state);

@@ -6,6 +6,13 @@
 import { fetchEventSource } from "@microsoft/fetch-event-source";
 import type {
   ApiError,
+  CaseFactoryDiseasesResponse,
+  CaseFactoryExplainRequest,
+  CaseFactoryExplainResponse,
+  CaseFactoryGenerateRequest,
+  CaseFactoryGenerateResponse,
+  CaseFactoryPersonasResponse,
+  CaseFactoryPlayResponse,
   CaseSummary,
   CreateSessionRequest,
   CreateSessionResponse,
@@ -39,6 +46,20 @@ export class ApiRequestError extends Error {
   }
 }
 
+/** The Case lab calls (#142, D-MN5); the routes exist only when the server runs with CASE_FACTORY=1. */
+export interface CaseLabApi {
+  /** GET /api/case-factory/diseases. */
+  getDiseases(signal?: AbortSignal): Promise<CaseFactoryDiseasesResponse>;
+  /** GET /api/case-factory/personas. */
+  getPersonas(signal?: AbortSignal): Promise<CaseFactoryPersonasResponse>;
+  /** POST /api/case-factory/explain (free). */
+  explain(req: CaseFactoryExplainRequest): Promise<CaseFactoryExplainResponse>;
+  /** POST /api/case-factory/generate; `mode: "replay"` is free. */
+  generate(req: CaseFactoryGenerateRequest): Promise<CaseFactoryGenerateResponse>;
+  /** POST /api/case-factory/play: makes the generated case startable. */
+  play(caseId: string): Promise<CaseFactoryPlayResponse>;
+}
+
 /** The API calls the web app makes. */
 export interface ApiClient {
   /** GET /api/health. */
@@ -69,6 +90,8 @@ export interface ApiClient {
    * by field by the lenient parser. Rejects with ApiRequestError on a non-2xx answer or a malformed result.
    */
   order(sessionId: string, method: DiagnosticMethod): Promise<DiagnosticResult>;
+  /** Case lab calls; absent in fakes that do not need them. The page is shown only when health says `caseFactory`. */
+  caseLab?: CaseLabApi;
 }
 
 const JSON_POST = { "content-type": "application/json", accept: "application/json" };
@@ -140,7 +163,39 @@ export function createApiClient(fetchImpl?: typeof fetch, base = "/api"): ApiCli
     return response;
   }
 
+  /**
+   * POST JSON and parse a JSON object answer.
+   * @param path Path below the base.
+   * @param payload Request body.
+   * @returns The parsed body.
+   */
+  async function postForJson<T>(path: string, payload: unknown): Promise<T> {
+    const response = await postJson(path, JSON.stringify(payload));
+    const body: unknown = await response.json().catch(() => null);
+    if (typeof body !== "object" || body === null) throw new ApiRequestError(response.status, "Unexpected response from the server");
+    return body as T;
+  }
+
+  /**
+   * GET a JSON object.
+   * @param path Path below the base.
+   * @param signal Abort signal.
+   * @returns The parsed body.
+   */
+  async function getObject<T>(path: string, signal?: AbortSignal): Promise<T> {
+    const body = await getJson(path, signal);
+    if (typeof body !== "object" || body === null) throw new ApiRequestError(200, "Unexpected response from the server");
+    return body as T;
+  }
+
   return {
+    caseLab: {
+      getDiseases: (signal) => getObject<CaseFactoryDiseasesResponse>("/case-factory/diseases", signal),
+      getPersonas: (signal) => getObject<CaseFactoryPersonasResponse>("/case-factory/personas", signal),
+      explain: (req) => postForJson<CaseFactoryExplainResponse>("/case-factory/explain", req),
+      generate: (req) => postForJson<CaseFactoryGenerateResponse>("/case-factory/generate", req),
+      play: (caseId) => postForJson<CaseFactoryPlayResponse>("/case-factory/play", { caseId }),
+    },
     async getHealth(signal) {
       const body = await getJson("/health", signal);
       if (typeof body !== "object" || body === null) {

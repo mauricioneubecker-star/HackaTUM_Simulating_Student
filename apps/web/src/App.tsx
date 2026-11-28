@@ -3,9 +3,10 @@
  * voice call's audio renderer lives here, outside the screens, for as long as the controller holds
  * a transport, so no screen switch cuts the patient's audio.
  */
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import type { ApiClient } from "./api/client.js";
 import { AppShell, type View } from "./components/layout/AppShell.js";
+import { CaseLab } from "./components/CaseLab.js";
 import { Encounter } from "./components/Encounter.js";
 import { EndScreen } from "./components/EndScreen.js";
 import { ErrorView } from "./components/ErrorView.js";
@@ -42,20 +43,41 @@ export function App({ api, voice }: AppProps) {
   useEffect(() => {
     if (offer === "available" && !voice?.createVoiceTransport) void preloadLiveKit();
   }, [offer, voice?.createVoiceTransport]);
+  // Case lab (#142, D-MN5): tutor-only, and only when the server runs with CASE_FACTORY=1.
+  const [view, setView] = useState<"cases" | "lab">("cases");
+  const labVisible = api.caseLab !== undefined && state.health?.caseFactory === true && effectiveDebug(state);
   const inInterview = session !== null && (phase === "connecting" || phase === "active" || phase === "ending");
 
   /**
    * Sidebar navigation: "Cases" leaves the end screen or a session error; a running interview is
    * left only through End Session.
-   * @param view Chosen entry.
+   * @param target Chosen entry.
    * @returns Nothing.
    */
-  function navigate(view: View): void {
-    if (view === "cases" && (phase === "ended" || (phase === "error" && session))) newSession();
+  function navigate(target: View): void {
+    if (target === "lab") {
+      if (labVisible && (phase === "picking" || phase === "ended" || (phase === "error" && session))) {
+        if (phase !== "picking") newSession();
+        setView("lab");
+      }
+      return;
+    }
+    setView("cases");
+    if (target === "cases" && (phase === "ended" || (phase === "error" && session))) newSession();
   }
 
   let content;
-  if (phase === "picking") {
+  if (phase === "picking" && view === "lab" && labVisible && api.caseLab) {
+    content = (
+      <CaseLab
+        lab={api.caseLab}
+        onPlay={(caseId, personaId, summary) => {
+          setView("cases");
+          start(caseId, personaId, "text", summary);
+        }}
+      />
+    );
+  } else if (phase === "picking") {
     content = (
       <Picker
         cases={state.cases}
@@ -105,7 +127,12 @@ export function App({ api, voice }: AppProps) {
 
   return (
     <>
-      <AppShell active={inInterview ? "interview" : "cases"} interviewEnabled={inInterview} onNavigate={navigate}>
+      <AppShell
+        active={inInterview ? "interview" : phase === "picking" && view === "lab" && labVisible ? "lab" : "cases"}
+        interviewEnabled={inInterview}
+        labEnabled={labVisible}
+        onNavigate={navigate}
+      >
         {content}
       </AppShell>
       {controller.voiceRoom && (

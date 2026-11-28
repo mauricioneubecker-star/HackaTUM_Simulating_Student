@@ -1,0 +1,358 @@
+/**
+ * Case lab backend (#142, D-MN5): a thin `/api/case-factory/*` wrapper around the case-factory spike. This is the ONLY file
+ * of `apps/server` that may import `spikes/case-factory/src/*`, and it is loaded (dynamic import in server.ts / main.ts)
+ * only when the server env `CASE_FACTORY=1` is set; without it no route exists and no spike code is loaded.
+ *
+ * Replay (committed cache) is free and the default; `live` is paid and answers 403 `live_disabled` unless
+ * `CASE_FACTORY_LIVE=1` (then `CASE_FACTORY_MAX_USD` caps one process, default 1.0, and the spike's budget ledger counts).
+ */
+import { readFile, readdir } from "node:fs/promises";
+import { join } from "node:path";
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { FileCaseRepository, createUsageRecorder, findRepoRoot, toCaseSummary } from "@vip/engine";
+import type {
+  CaseFactoryAuditRound,
+  CaseFactoryCaseCard,
+  CaseFactoryConstraint,
+  CaseFactoryDiseasesResponse,
+  CaseFactoryExplainResponse,
+  CaseFactoryGenerateResponse,
+  CaseFactoryPersonasResponse,
+  CaseFactoryPlayResponse,
+  CaseRepository,
+  MvpCaseFile,
+} from "@vip/shared";
+import { createCachedLlm, CacheMissError, BudgetExceededError, type CachedLlm, type Transport } from "../../../spikes/case-factory/src/llm.js";
+import { DEFAULT_LEDGER } from "../../../spikes/case-factory/src/cli.js";
+import { defaultLints } from "../../../spikes/case-factory/src/lints.js";
+import { defaultOutDir, explain, generate } from "../../../spikes/case-factory/src/pipeline.js";
+import { DEFAULT_ROWS_PATH, loadRows, samplePersona } from "../../../spikes/case-factory/src/persona/sample.js";
+import { createRealStages, slugOf, PersonaRejectedError } from "../../../spikes/case-factory/src/stages-real.js";
+import { WriteRefusedError } from "../../../spikes/case-factory/src/writer.js";
+import type { Stages, Verdict } from "../../../spikes/case-factory/src/types.js";
+import { ApiHttpError } from "./errors.js";
+
+/** Settings of the Case lab routes. */
+export interface CaseFactoryOptions {
+  /** `CASE_FACTORY_LIVE=1`: `mode: "live"` is allowed. */
+  live: boolean;
+  /** Spend cap of one process in USD (live only). */
+  maxUsd: number;
+  /** Optional cap on the ledger total across processes (live only). */
+  maxUsdTotal?: number;
+  /** Folder of generated cases (default `<repo>/cases/generated`). */
+  generatedDir: string;
+  /** Spend ledger of the spike (default: the spike's committed one). */
+  ledgerPath?: string;
+  /** Replay cache folder (default: the spike's). */
+  cacheDir?: string;
+  /** Registry folder with the disease modules (default: the spike's). */
+  registryDir?: string;
+  /** Dataset rows file (default: the committed excerpt). */
+  rowsPath?: string;
+  /** Stage implementations (tests may inject; default: the real ones). */
+  stages?: Stages;
+  /** Live LLM transport (tests only; default OpenAI). */
+  transport?: Transport;
+}
+
+/**
+ * Case lab settings from the server env.
+ * @param env Process env.
+ * @param repoRoot Repo root (default: found from this file).
+ * @returns Options, or undefined when `CASE_FACTORY` is not `1` (the feature is off).
+ */
+export function loadCaseFactoryOptions(env: Record<string, string | undefined>, repoRoot = findRepoRoot(import.meta.dirname)): CaseFactoryOptions | undefined {
+  if (env.CASE_FACTORY?.trim() !== "1") return undefined;
+  const cap = Number(env.CASE_FACTORY_MAX_USD);
+  const total = Number(env.CASE_FACTORY_MAX_USD_TOTAL);
+  return {
+    live: env.CASE_FACTORY_LIVE?.trim() === "1",
+    maxUsd: Number.isFinite(cap) && cap > 0 && env.CASE_FACTORY_MAX_USD?.trim() ? cap : 1.0,
+    ...(env.CASE_FACTORY_MAX_USD_TOTAL?.trim() && Number.isFinite(total) && total > 0 ? { maxUsdTotal: total } : {}),
+    generatedDir: defaultOutDir(repoRoot),
+  };
+}
+
+/**
+ * Case repository whose `get` also finds `<dir>/<id>.case.json`, while `list` stays exactly the base list (the picker
+ * does not change).
+ * @param base The normal repository.
+ * @param dir Folder of generated cases.
+ * @returns The wrapped repository.
+ */
+export function withGeneratedCases(base: CaseRepository, dir: string): CaseRepository {
+  return {
+    list: () => base.list(),
+    async get(caseId) {
+      const found = await base.get(caseId);
+      return found ?? (await readGenerated(dir, caseId));
+    },
+  };
+}
+
+const CASE_ID_RE = /^[a-z0-9][a-z0-9._-]*$/;
+
+/**
+ * Read and validate one generated case.
+ * @param dir Folder of generated cases.
+ * @param caseId Case id (checked as a safe file name).
+ * @returns The validated case, or undefined when the id is unsafe, the file is missing or invalid.
+ */
+async function readGenerated(dir: string, caseId: string): Promise<MvpCaseFile | undefined> {
+  if (!CASE_ID_RE.test(caseId)) return undefined;
+  // A fresh repository per call: a case generated since the last call is found, and validation + freezing are reused.
+  const { cases } = await new FileCaseRepository(dir).list();
+  return cases.find((c) => c.caseId === caseId);
+}
+
+const ExplainSchema = z.object({
+  disease: z.string().regex(/^[a-z0-9][a-z0-9-]*$/, "unsafe disease id"),
+  row: z.number().int().min(0).nullish(),
+  seed: z.number().int().min(0).max(2_147_483_647),
+});
+const GenerateSchema = ExplainSchema.extend({ mode: z.enum(["replay", "live"]) });
+const PlaySchema = z.object({ caseId: z.string().min(1).max(200) });
+
+/**
+ * Validate a body.
+ * @param schema Zod schema.
+ * @param body Parsed request body.
+ * @returns The parsed value.
+ * @throws ApiHttpError 400 `invalid_body`.
+ */
+function parse<T>(schema: z.ZodType<T>, body: unknown): T {
+  const r = schema.safeParse(body);
+  if (!r.success) throw new ApiHttpError(400, "invalid_body", r.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })));
+  return r.data;
+}
+
+/**
+ * Map the spike's verdict to the wire constraints.
+ * @param v Verdict of `explain`.
+ * @returns One entry per constraint result (the closing "accepted" line is `text`, not a constraint).
+ */
+function constraintsOf(v: Verdict): CaseFactoryConstraint[] {
+  return v.findings.map((f) => ({
+    id: f.id,
+    status: f.passed ? "pass" : f.severity === "error" ? "reject" : "warn",
+    message: f.message,
+    ...(f.suggestion ? { suggestion: f.suggestion } : {}),
+  }));
+}
+
+/**
+ * Compact summary of a generated case for the result card.
+ * @param c Validated case.
+ * @returns The card.
+ */
+export function cardOf(c: MvpCaseFile): CaseFactoryCaseCard {
+  const p = c.personas[0];
+  if (!p) throw new Error("case has no persona");
+  const lieOf = (u: unknown): CaseFactoryCaseCard["lie"] | undefined => {
+    const x = u as { kind?: string; stated?: string; caughtWhen?: unknown[] } | undefined;
+    return x?.kind === "lie" && typeof x.stated === "string" ? { stated: x.stated, caughtWhen: (x.caughtWhen ?? []).map(String) } : undefined;
+  };
+  const lie =
+    Object.values(p.factOverrides ?? {}).map((o) => lieOf(o?.untruth)).find(Boolean) ??
+    c.medical.facts.map((f) => lieOf(f.untruth)).find(Boolean);
+  const occupation = (p.person as { occupation?: string }).occupation;
+  return {
+    personaName: p.person.name,
+    age: p.person.age,
+    sex: p.person.sex,
+    ...(occupation ? { occupation } : {}),
+    opener: p.opener,
+    ice: p.ice.map((i) => ({ type: i.type, text: i.text })),
+    ...(lie ? { lie } : {}),
+    review: c.review,
+  };
+}
+
+/**
+ * Register the Case lab routes.
+ * @param app Fastify app.
+ * @param opts Settings.
+ * @returns Nothing.
+ */
+export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptions): void {
+  const stages = opts.stages ?? createRealStages({ ...(opts.registryDir ? { registryDir: opts.registryDir } : {}), ...(opts.rowsPath ? { rowsPath: opts.rowsPath } : {}) });
+  const registryDir = opts.registryDir ?? join(import.meta.dirname, "..", "..", "..", "spikes", "case-factory", "registry", "diseases");
+  const rowsPath = opts.rowsPath ?? DEFAULT_ROWS_PATH;
+
+  /**
+   * Replay client (free: a cache miss is an error) or, with the live flag, a capped live one.
+   * @param live Whether the request asked for live.
+   * @returns Client and a flush function for the usage recorder.
+   */
+  const clientFor = (live: boolean): { llm: CachedLlm; flush: () => Promise<void> } => {
+    if (!live) return { llm: createCachedLlm({ mode: "replay", ...(opts.cacheDir ? { cacheDir: opts.cacheDir } : {}) }), flush: async () => {} };
+    const recorder = createUsageRecorder({ source: "server", runId: "case-factory-lab" });
+    const llm = createCachedLlm({
+      mode: "live",
+      maxUsd: opts.maxUsd,
+      ledgerPath: opts.ledgerPath ?? DEFAULT_LEDGER,
+      ...(opts.maxUsdTotal !== undefined ? { maxUsdTotal: opts.maxUsdTotal } : {}),
+      ...(opts.cacheDir ? { cacheDir: opts.cacheDir } : {}),
+      ...(opts.transport ? { transport: opts.transport } : {}),
+      recorder,
+    });
+    return { llm, flush: () => recorder.flush() };
+  };
+
+  /**
+   * Resolve the dataset row ("seeded random" = the one the seed picks).
+   * @param row Requested row or null.
+   * @param seed Seed.
+   * @returns Row index.
+   */
+  const resolveRow = (row: number | null | undefined, seed: number): number => {
+    const rows = loadRows(rowsPath);
+    if (row !== null && row !== undefined) {
+      if (row >= rows.length) throw new ApiHttpError(400, "invalid_body", [{ path: "row", message: `row ${row} out of range (0..${rows.length - 1})` }]);
+      return row;
+    }
+    return samplePersona(rows, seed).rowIndex;
+  };
+
+  /**
+   * Check the disease slug exists in the registry.
+   * @param disease Slug from the body.
+   * @returns Nothing.
+   * @throws ApiHttpError 400 `unknown_disease`.
+   */
+  const checkDisease = async (disease: string): Promise<void> => {
+    const slugs = await diseaseSlugs(registryDir);
+    if (!slugs.includes(slugOf(disease))) throw new ApiHttpError(400, "unknown_disease");
+  };
+
+  /**
+   * Turn a spike failure into an API error.
+   * @param e Thrown value.
+   * @returns Never.
+   */
+  const fail = (e: unknown): never => {
+    if (e instanceof ApiHttpError) throw e;
+    if (e instanceof CacheMissError) throw new ApiHttpError(409, "not_in_replay_cache", { message: "This combination is not in the replay cache; live generation is off. Pick a cached disease, row and seed (angina-stable, rows 0 and 2, seed 7)." });
+    if (e instanceof BudgetExceededError) throw new ApiHttpError(402, "budget_exceeded", { message: e.message });
+    if (e instanceof PersonaRejectedError || e instanceof WriteRefusedError) throw new ApiHttpError(422, "generation_failed", { message: e.message });
+    if (e instanceof Error && e.message.startsWith("hard constraint failed")) throw new ApiHttpError(422, "rejected_by_constraints", { message: e.message });
+    throw e;
+  };
+
+  /**
+   * The explain result for a request.
+   * @param llm Client.
+   * @param disease Disease slug.
+   * @param row Row index.
+   * @param seed Seed.
+   * @returns The wire response.
+   */
+  const explainOf = async (llm: CachedLlm, disease: string, row: number, seed: number): Promise<CaseFactoryExplainResponse> => {
+    const r = await explain({ disease, row, seed, llm, stages });
+    return { row, accepted: r.verdict.ok, enriched: r.enriched, constraints: constraintsOf(r.verdict), text: r.text };
+  };
+
+  app.get("/api/case-factory/diseases", async (): Promise<CaseFactoryDiseasesResponse> => {
+    const diseases = await Promise.all(
+      (await diseaseSlugs(registryDir)).map(async (id) => {
+        const m = JSON.parse(await readFile(join(registryDir, `${id}.module.json`), "utf8")) as { label?: string };
+        return { id, label: m.label ?? id };
+      }),
+    );
+    return { diseases };
+  });
+
+  app.get("/api/case-factory/personas", async (): Promise<CaseFactoryPersonasResponse> => ({
+    rows: loadRows(rowsPath).map((r, index) => ({
+      index,
+      age: r.age,
+      sex: r.sex === "Weiblich" ? ("female" as const) : ("male" as const),
+      occupation: r.occupation,
+      place: `${r.kreis}, ${r.bundesland}`,
+      household: r.household_type,
+    })),
+  }));
+
+  app.post("/api/case-factory/explain", async (req): Promise<CaseFactoryExplainResponse> => {
+    const body = parse(ExplainSchema, req.body);
+    await checkDisease(body.disease);
+    const row = resolveRow(body.row, body.seed);
+    try {
+      // Always replay: explain is free; the enrichment-dependent checks run only when cached.
+      return await explainOf(clientFor(false).llm, body.disease, row, body.seed);
+    } catch (e) {
+      return fail(e);
+    }
+  });
+
+  app.post("/api/case-factory/generate", async (req): Promise<CaseFactoryGenerateResponse> => {
+    const body = parse(GenerateSchema, req.body);
+    if (body.mode === "live" && !opts.live) throw new ApiHttpError(403, "live_disabled");
+    await checkDisease(body.disease);
+    const row = resolveRow(body.row, body.seed);
+    const { llm, flush } = clientFor(body.mode === "live");
+    try {
+      const r = await generateWith(llm, body.disease, row, body.seed);
+      const caseId = caseIdOf(r.casePath);
+      const caseFile = await readGenerated(opts.generatedDir, caseId);
+      if (!caseFile) throw new ApiHttpError(500, "internal");
+      const lock = JSON.parse(await readFile(r.lockPath, "utf8")) as { auditRounds?: CaseFactoryAuditRound[]; findings?: { id: string; message: string }[] };
+      // Free: after a generate run the enrichment is cached, so the post-enrichment checks are included.
+      const after = await explainOf(llm, body.disease, row, body.seed);
+      return {
+        caseId,
+        row,
+        mode: body.mode,
+        explain: after,
+        auditRounds: (lock.auditRounds ?? []).map((a) => ({ round: a.round, model: a.model, findings: a.findings, previous: a.previous })),
+        warnings: r.warnings,
+        card: cardOf(caseFile),
+      };
+    } catch (e) {
+      return fail(e);
+    } finally {
+      await flush();
+    }
+  });
+
+  /**
+   * Run the pipeline with the shared stages.
+   * @param llm Client.
+   * @param disease Disease slug.
+   * @param row Row.
+   * @param seed Seed.
+   * @returns Written paths and warnings.
+   */
+  async function generateWith(llm: CachedLlm, disease: string, row: number, seed: number): Promise<Awaited<ReturnType<typeof generate>>> {
+    return generate({ disease, row, seed, llm, stages, outDir: opts.generatedDir, lints: defaultLints });
+  }
+
+  app.post("/api/case-factory/play", async (req): Promise<CaseFactoryPlayResponse> => {
+    const { caseId } = parse(PlaySchema, req.body);
+    const caseFile = await readGenerated(opts.generatedDir, caseId);
+    if (!caseFile) throw new ApiHttpError(404, "unknown_case");
+    return { caseId: caseFile.caseId, personaIds: caseFile.personas.map((p) => p.id), summary: toCaseSummary(caseFile) };
+  });
+}
+
+/**
+ * Registry slugs (modules that have a `<slug>.module.json`).
+ * @param dir Registry folder.
+ * @returns Sorted slugs.
+ */
+async function diseaseSlugs(dir: string): Promise<string[]> {
+  const files = await readdir(dir).catch(() => [] as string[]);
+  return files.filter((f) => f.endsWith(".module.json")).map((f) => f.slice(0, -".module.json".length)).sort();
+}
+
+/**
+ * Case id from the written path.
+ * @param casePath Path of `<id>.case.json`.
+ * @returns The id.
+ */
+function caseIdOf(casePath: string): string {
+  const name = casePath.split(/[\\/]/).pop() ?? "";
+  return name.slice(0, -".case.json".length);
+}

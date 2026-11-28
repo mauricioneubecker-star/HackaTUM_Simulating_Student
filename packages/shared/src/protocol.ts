@@ -77,6 +77,136 @@ export interface HealthResponse {
   voice: boolean;
   /** Server env ALLOW_DEBUG; the web app hides the debug toggle when false (since 0.2.1). */
   debugAllowed?: boolean;
+  /**
+   * Server env `CASE_FACTORY=1` (D-MN5, since §4 0.2.5): the tutor-only Case lab routes exist. Absent when off, and the
+   * web app shows the Case lab only when this is true and tutor view is allowed.
+   */
+  caseFactory?: boolean;
+}
+
+// ── Case lab (since §4 0.2.5, #142, D-MN5): `/api/case-factory/*`, present only with server env CASE_FACTORY=1 ──
+
+/** One disease module of the registry (GET /api/case-factory/diseases). */
+export interface CaseFactoryDisease {
+  /** Registry slug, e.g. `angina-stable`. */
+  id: string;
+  /** Display name, e.g. "stable angina pectoris (chronic coronary syndrome)". */
+  label: string;
+}
+export interface CaseFactoryDiseasesResponse {
+  diseases: CaseFactoryDisease[];
+}
+
+/** One dataset row, demographics only (no free-text biography). */
+export interface CaseFactoryPersonaRow {
+  index: number;
+  age: number;
+  sex: Sex;
+  occupation: string;
+  /** District and federal state. */
+  place: string;
+  household: string;
+}
+export interface CaseFactoryPersonasResponse {
+  rows: CaseFactoryPersonaRow[];
+}
+
+/** Body of POST /api/case-factory/explain. */
+export interface CaseFactoryExplainRequest {
+  disease: string;
+  /** Dataset row index; null or absent = the row the seed picks ("seeded random"). */
+  row?: number | null;
+  seed: number;
+}
+
+/** One constraint result: pass, warn or reject with its reason. */
+export interface CaseFactoryConstraint {
+  id: string;
+  status: "pass" | "warn" | "reject";
+  /** The explain line, e.g. "row 0: 58-year-old man, ... (hard) → ok". */
+  message: string;
+  suggestion?: string;
+}
+
+/** POST /api/case-factory/explain → 200. Free; checks after the persona enrichment only when that is cached. */
+export interface CaseFactoryExplainResponse {
+  /** The dataset row used (resolved when the request asked for a seeded random row). */
+  row: number;
+  accepted: boolean;
+  /** True when the post-enrichment checks ran (the enrichment was cached). */
+  enriched: boolean;
+  constraints: CaseFactoryConstraint[];
+  /** The CLI's plain-text rendering. */
+  text: string;
+}
+
+/** Body of POST /api/case-factory/generate. */
+export interface CaseFactoryGenerateRequest extends CaseFactoryExplainRequest {
+  /** `replay` = committed cache, free. `live` = paid; 403 `live_disabled` unless server env CASE_FACTORY_LIVE=1. */
+  mode: "replay" | "live";
+}
+
+/** One auditor finding of an audit round. */
+export interface CaseFactoryFinding {
+  id: string;
+  path?: string;
+  area: string;
+  /** What the auditor said. */
+  originalSeverity: string;
+  /** After the evidence check; differs from `originalSeverity` when code demoted it (see `demoted`). */
+  severity: string;
+  message: string;
+  evidence?: { ref: string; quote: string };
+  /** Reason code lowered the severity. */
+  demoted?: string;
+}
+
+/** One audit round: findings, and the auditor's fixed / not fixed verdict on the previous round's findings. */
+export interface CaseFactoryAuditRound {
+  round: number;
+  model: string;
+  findings: CaseFactoryFinding[];
+  previous: { id: string; status: string; note: string }[];
+}
+
+/** Compact summary of a generated case for the result card. */
+export interface CaseFactoryCaseCard {
+  personaName: string;
+  age: number;
+  sex: Sex;
+  occupation?: string;
+  opener: string;
+  /** Idea / concern / expectation texts. */
+  ice: { type: "idea" | "concern" | "expectation"; text: string }[];
+  /** The scripted untruth, if the case has one (what the patient claims instead). */
+  lie?: { stated: string; caughtWhen: string[] };
+  /** Always `unreviewed` for factory output. */
+  review: "unreviewed" | "reviewed";
+}
+
+/** POST /api/case-factory/generate → 200. */
+export interface CaseFactoryGenerateResponse {
+  caseId: string;
+  row: number;
+  mode: "replay" | "live";
+  explain: CaseFactoryExplainResponse;
+  auditRounds: CaseFactoryAuditRound[];
+  /** Validator and lint warnings of the writer plus the lock's non-error findings. */
+  warnings: string[];
+  card: CaseFactoryCaseCard;
+}
+
+/** Body of POST /api/case-factory/play. */
+export interface CaseFactoryPlayRequest {
+  caseId: string;
+}
+
+/** POST /api/case-factory/play → 200: the case can now be started through POST /api/sessions (mode text). */
+export interface CaseFactoryPlayResponse {
+  caseId: string;
+  personaIds: PersonaId[];
+  /** Same shape as one GET /api/cases entry, so the web can start the session without listing the case in the picker. */
+  summary: CaseSummary;
 }
 
 /** POST /api/sessions */

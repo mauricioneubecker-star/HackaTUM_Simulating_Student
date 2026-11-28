@@ -1,0 +1,180 @@
+/** Case lab routes (#142, D-MN5): off by default, replay from the committed cache, no network, no paid call. */
+import { mkdtempSync, rmSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import type { FastifyInstance } from "fastify";
+import type {
+  ApiError,
+  CaseFactoryDiseasesResponse,
+  CaseFactoryExplainResponse,
+  CaseFactoryGenerateResponse,
+  CaseFactoryPersonasResponse,
+  CaseFactoryPlayResponse,
+  CaseSummary,
+  HealthResponse,
+} from "@vip/shared";
+import { loadCaseFactoryOptions } from "../src/caseFactory.js";
+import { buildServer } from "../src/server.js";
+import { REPO_ROOT, testDeps } from "./helpers.js";
+
+const LAB_ROUTES: [string, "GET" | "POST", object?][] = [
+  ["/api/case-factory/diseases", "GET"],
+  ["/api/case-factory/personas", "GET"],
+  ["/api/case-factory/explain", "POST", { disease: "angina-stable", row: 0, seed: 7 }],
+  ["/api/case-factory/generate", "POST", { disease: "angina-stable", row: 0, seed: 7, mode: "replay" }],
+  ["/api/case-factory/play", "POST", { caseId: "gen-angina-stable-r0-s7" }],
+];
+
+let app: FastifyInstance | undefined;
+let tmp: string | undefined;
+
+afterEach(async () => {
+  await app?.close();
+  app = undefined;
+  if (tmp) rmSync(tmp, { recursive: true, force: true });
+  tmp = undefined;
+});
+
+/**
+ * Server with the Case lab on (generated cases go to a temp folder, never into the repo) or off.
+ * @param on Whether the feature is enabled.
+ * @param extra Overrides of the lab options.
+ * @returns The app.
+ */
+async function start(on: boolean, extra: { live?: boolean } = {}): Promise<FastifyInstance> {
+  tmp = mkdtempSync(join(tmpdir(), "case-lab-"));
+  const options = on ? { ...loadCaseFactoryOptions({ CASE_FACTORY: "1" }, REPO_ROOT)!, generatedDir: tmp, ...extra } : undefined;
+  app = await buildServer({ ...testDeps().deps, ...(options ? { caseFactory: options } : {}) });
+  return app;
+}
+
+/**
+ * POST JSON.
+ * @param a App.
+ * @param url Path.
+ * @param payload Body.
+ * @returns The response.
+ */
+const post = (a: FastifyInstance, url: string, payload: object) => a.inject({ method: "POST", url, payload });
+
+describe("Case lab is off by default", () => {
+  it("answers 404 on every lab route and health has no caseFactory", async () => {
+    const a = await start(false);
+    for (const [url, method, payload] of LAB_ROUTES) {
+      const res = await a.inject({ method, url, ...(payload ? { payload } : {}) });
+      expect(res.statusCode, url).toBe(404);
+      expect((res.json() as ApiError).error).toBe("not_found");
+    }
+    const health = (await a.inject({ method: "GET", url: "/api/health" })).json() as HealthResponse;
+    expect("caseFactory" in health).toBe(false);
+  });
+
+  it("loadCaseFactoryOptions is undefined unless CASE_FACTORY=1", () => {
+    expect(loadCaseFactoryOptions({}, REPO_ROOT)).toBeUndefined();
+    expect(loadCaseFactoryOptions({ CASE_FACTORY: "0" }, REPO_ROOT)).toBeUndefined();
+    const o = loadCaseFactoryOptions({ CASE_FACTORY: "1" }, REPO_ROOT)!;
+    expect(o).toMatchObject({ live: false, maxUsd: 1 });
+    expect(loadCaseFactoryOptions({ CASE_FACTORY: "1", CASE_FACTORY_LIVE: "1", CASE_FACTORY_MAX_USD: "0.4" }, REPO_ROOT)).toMatchObject({ live: true, maxUsd: 0.4 });
+  });
+});
+
+describe("Case lab routes (CASE_FACTORY=1)", () => {
+  it("health says caseFactory and the case list is unchanged", async () => {
+    const off = await start(false);
+    const before = (await off.inject({ method: "GET", url: "/api/cases" })).json() as CaseSummary[];
+    await off.close();
+    const a = await start(true);
+    expect(((await a.inject({ method: "GET", url: "/api/health" })).json() as HealthResponse).caseFactory).toBe(true);
+    const after = (await a.inject({ method: "GET", url: "/api/cases" })).json() as CaseSummary[];
+    expect(after).toEqual(before);
+    expect(after.some((c) => c.caseId.startsWith("gen-"))).toBe(false);
+  });
+
+  it("lists the registry diseases and the dataset rows (demographics only)", async () => {
+    const a = await start(true);
+    const d = (await a.inject({ method: "GET", url: "/api/case-factory/diseases" })).json() as CaseFactoryDiseasesResponse;
+    expect(d.diseases.map((x) => x.id)).toContain("angina-stable");
+    expect(d.diseases[0]!.label).toMatch(/angina/);
+    const p = (await a.inject({ method: "GET", url: "/api/case-factory/personas" })).json() as CaseFactoryPersonasResponse;
+    expect(p.rows).toHaveLength(6);
+    expect(p.rows[0]).toEqual({ index: 0, age: 58, sex: "male", occupation: "Warendisponent", place: "Warendorf, Nordrhein-Westfalen", household: "Paare mit Kind(ern)" });
+    expect(Object.keys(p.rows[0]!).sort()).toEqual(["age", "household", "index", "occupation", "place", "sex"]);
+  });
+
+  it("explains angina row 0 seed 7 from the cache (enriched) and row 1 without enrichment", async () => {
+    const a = await start(true);
+    const e = (await post(a, "/api/case-factory/explain", { disease: "angina-stable", row: 0, seed: 7 })).json() as CaseFactoryExplainResponse;
+    expect(e).toMatchObject({ row: 0, accepted: true, enriched: true });
+    expect(e.constraints.length).toBeGreaterThan(3);
+    expect(e.constraints.every((c) => ["pass", "warn", "reject"].includes(c.status))).toBe(true);
+    expect(e.text).toContain("Checks after persona enrichment");
+    const e1 = (await post(a, "/api/case-factory/explain", { disease: "angina-stable", row: 1, seed: 7 })).json() as CaseFactoryExplainResponse;
+    expect(e1).toMatchObject({ row: 1, accepted: true, enriched: false });
+  });
+
+  it("validates bodies: unknown disease, row out of range, bad seed", async () => {
+    const a = await start(true);
+    expect((await post(a, "/api/case-factory/explain", { disease: "no-such", row: 0, seed: 7 })).json()).toEqual({ error: "unknown_disease" });
+    expect((await post(a, "/api/case-factory/explain", { disease: "angina-stable", row: 99, seed: 7 })).statusCode).toBe(400);
+    expect((await post(a, "/api/case-factory/explain", { disease: "../x", row: 0, seed: 7 })).statusCode).toBe(400);
+    expect((await post(a, "/api/case-factory/explain", { disease: "angina-stable", row: 0, seed: "x" })).statusCode).toBe(400);
+  });
+
+  it("generates angina row 0 and 2 seed 7 in replay mode, then plays the case", async () => {
+    const a = await start(true);
+    for (const row of [0, 2]) {
+      const res = await post(a, "/api/case-factory/generate", { disease: "angina-stable", row, seed: 7, mode: "replay" });
+      expect(res.statusCode, res.body).toBe(200);
+      const g = res.json() as CaseFactoryGenerateResponse;
+      expect(g.caseId).toBe(`gen-angina-stable-r${row}-s7`);
+      expect(g.mode).toBe("replay");
+      expect(g.explain.accepted).toBe(true);
+      expect(g.explain.enriched).toBe(true);
+      expect(g.auditRounds.length).toBeGreaterThan(0);
+      expect(g.auditRounds[0]).toMatchObject({ round: 0, findings: expect.any(Array), previous: expect.any(Array) });
+      expect(Array.isArray(g.warnings)).toBe(true);
+      expect(g.card.review).toBe("unreviewed");
+      expect(g.card.opener.length).toBeGreaterThan(5);
+      expect(g.card.ice).toHaveLength(3);
+      expect(existsSync(join(tmp!, `${g.caseId}.case.json`))).toBe(true);
+    }
+    // row 2 has the scripted lie
+    const g2 = (await post(a, "/api/case-factory/generate", { disease: "angina-stable", row: 2, seed: 7, mode: "replay" })).json() as CaseFactoryGenerateResponse;
+    expect(g2.card.lie?.stated).toBeTruthy();
+
+    const play = (await post(a, "/api/case-factory/play", { caseId: "gen-angina-stable-r0-s7" })).json() as CaseFactoryPlayResponse;
+    expect(play.caseId).toBe("gen-angina-stable-r0-s7");
+    expect(play.personaIds).toEqual(["P-generated"]);
+    expect(play.summary.personas[0]!.personaId).toBe("P-generated");
+
+    // a normal text session starts with the generated case; the picker list stays the demo list
+    const session = await post(a, "/api/sessions", { caseId: play.caseId, personaId: play.personaIds[0], mode: "text" });
+    expect(session.statusCode).toBe(201);
+    const list = (await a.inject({ method: "GET", url: "/api/cases" })).json() as CaseSummary[];
+    expect(list.some((c) => c.caseId === play.caseId)).toBe(false);
+  });
+
+  it("answers 409 for a combination that is not in the replay cache", async () => {
+    const a = await start(true);
+    const res = await post(a, "/api/case-factory/generate", { disease: "angina-stable", row: 1, seed: 7, mode: "replay" });
+    expect(res.statusCode).toBe(409);
+    const body = res.json() as ApiError;
+    expect(body.error).toBe("not_in_replay_cache");
+    expect(JSON.stringify(body.details)).toContain("not in the replay cache; live generation is off");
+  });
+
+  it("refuses live mode with 403 unless CASE_FACTORY_LIVE is set", async () => {
+    const a = await start(true);
+    const res = await post(a, "/api/case-factory/generate", { disease: "angina-stable", row: 1, seed: 7, mode: "live" });
+    expect(res.statusCode).toBe(403);
+    expect((res.json() as ApiError).error).toBe("live_disabled");
+  });
+
+  it("play: unknown, unsafe and missing ids", async () => {
+    const a = await start(true);
+    expect((await post(a, "/api/case-factory/play", { caseId: "gen-angina-stable-r0-s7" })).statusCode).toBe(404); // temp folder is empty
+    expect((await post(a, "/api/case-factory/play", { caseId: "../../package" })).statusCode).toBe(404);
+    expect((await post(a, "/api/case-factory/play", {})).statusCode).toBe(400);
+  });
+});

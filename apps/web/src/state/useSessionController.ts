@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import type { Room } from "livekit-client";
-import type { DiagnosticMethod, PersonaId, SessionMode, TextTurnRequest, VipStateEvent, VoicePipeline } from "@vip/shared";
+import type { CaseSummary, DiagnosticMethod, PersonaId, SessionMode, TextTurnRequest, VipStateEvent, VoicePipeline } from "@vip/shared";
 import { ApiRequestError, type ApiClient } from "../api/client.js";
 import { createLazyTransport } from "../voice/lazyTransport.js";
 import type { AvatarVideo, VoiceTransport, VoiceTransportEvent, VoiceTransportFactory } from "../voice/transport.js";
@@ -28,9 +28,9 @@ export interface SessionController {
   state: State;
   /**
    * Start an interview with the chosen case and persona (call from a click handler).
-   * `mode` defaults to the picker's mode.
+   * `mode` defaults to the picker's mode. `summary` is for a case outside the picker list (Case lab, text only).
    */
-  start(caseId: string, personaId: PersonaId, mode?: SessionMode): void;
+  start(caseId: string, personaId: PersonaId, mode?: SessionMode, summary?: CaseSummary): void;
   /** Send the student's message; returns false (nothing sent) while a turn is open or no session runs. */
   send(text: string): boolean;
   /**
@@ -184,6 +184,8 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
   const epochRef = useRef(0);
   /** Text sessions only: voice session ids never reach api.endSession (the server refuses them). */
   const sessionIdRef = useRef<string | null>(null);
+  /** Summary of the running case when it is not in the picker list (Case lab, #142). */
+  const extraCaseRef = useRef<CaseSummary | undefined>(undefined);
   const streamRef = useRef<AbortController | null>(null);
   const voiceRef = useRef<VoiceRun | null>(null);
 
@@ -439,8 +441,11 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
   );
 
   const start = useCallback(
-    (caseId: string, personaId: PersonaId, mode: SessionMode = stateRef.current.mode) => {
+    (caseId: string, personaId: PersonaId, mode: SessionMode = stateRef.current.mode, summary?: CaseSummary) => {
       const epoch = ++epochRef.current;
+      // Retry / switch-to-text restart the same case: keep the summary of a case that is not in the picker list.
+      const extra = summary ?? (extraCaseRef.current?.caseId === caseId ? extraCaseRef.current : undefined);
+      extraCaseRef.current = extra;
       streamRef.current?.abort();
       releaseSession();
       void releaseVoice();
@@ -449,7 +454,7 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
         return;
       }
       const debug = effectiveDebug(stateRef.current);
-      dispatch({ type: "start_requested", caseId, personaId, mode: "text" });
+      dispatch({ type: "start_requested", caseId, personaId, mode: "text", ...(extra ? { summary: extra } : {}) });
       api
         .createSession({ caseId, personaId, mode: "text", debug })
         .then(({ sessionId }) => {
