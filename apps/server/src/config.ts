@@ -18,7 +18,7 @@ export interface ServerConfig {
 }
 
 const EnvSchema = z.object({
-  ENGINE: z.enum(["fake", "real"]).default("fake"),
+  ENGINE: z.enum(["fake", "real"]).default("real"),
   PORT: z.coerce.number().int().min(1).max(65535).default(8787),
   WEB_ORIGIN: z.string().default("http://localhost:5173"),
   LIVEKIT_URL: z.string().optional(),
@@ -31,7 +31,7 @@ const ENV_KEYS = Object.keys(EnvSchema.shape) as EnvKey[];
 /**
  * Read the server's env vars, treating blank values as unset (dotenv writes `KEY=` as "").
  * @param env Usually `process.env` after dotenv has loaded `<root>/.env`.
- * @returns Config with defaults: ENGINE fake, PORT 8787, WEB_ORIGIN http://localhost:5173; `livekit` only if
+ * @returns Config with defaults: ENGINE real (D-CM46), PORT 8787, WEB_ORIGIN http://localhost:5173; `livekit` only if
  *   LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET are all set.
  * @throws `loadServerConfig: <VAR>: <reason>` for an invalid value (e.g. PORT=x, ENGINE=gpt).
  */

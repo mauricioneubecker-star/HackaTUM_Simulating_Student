@@ -809,8 +809,8 @@ export interface LlmDirector {
  * build a Speaker themselves. `loadEngineConfig` maps env `SPEAKER` onto it.
  */
 export type SpeakerMode = "llm" | "template";
-/** Used when EngineConfig.speaker is unset: never spend tokens by accident. */
-export const DEFAULT_SPEAKER_MODE: SpeakerMode = "template";
+/** Used when EngineConfig.speaker is unset: `llm` (D-CM46; tests and free scripts pin `template`). */
+export const DEFAULT_SPEAKER_MODE: SpeakerMode = "llm";
 
 /**
  * Which Director the engine runs (since 0.1.4, D-CM15; `llm` since 0.1.5, D-CM16). `rules` = RuleAnalyzer + rule
@@ -821,15 +821,15 @@ export const DEFAULT_SPEAKER_MODE: SpeakerMode = "template";
  */
 /** LLM source (since 0.1.9, D-CM21): see `EngineConfig.llmMode`. */
 export type LlmMode = "live" | "replay" | "fake";
-/** Used when `EngineConfig.llmMode` is unset: free and offline until API keys exist (D-CM21). */
-export const DEFAULT_LLM_MODE: LlmMode = "replay";
+/** Used when `EngineConfig.llmMode` is unset: `live` (paid, needs OPENAI_API_KEY; D-CM46). Tests and free scripts pin `replay`. */
+export const DEFAULT_LLM_MODE: LlmMode = "live";
 
 export type DirectorMode = "rules" | "llm" | "hybrid";
 /**
- * Used when EngineConfig.director is unset: no LLM calls by accident. The demo default (`llm`?) is decided after
- * the paid latency probe (human yes, D-CM16); this type default stays `rules`.
+ * Used when EngineConfig.director is unset: `llm` (D-CM39 / D-CM46, #81; brain model default `gpt-5.4-mini`, paid with
+ * `llmMode: "live"`). Tests and free scripts pin `rules`.
  */
-export const DEFAULT_DIRECTOR_MODE: DirectorMode = "rules";
+export const DEFAULT_DIRECTOR_MODE: DirectorMode = "llm";
 
 export interface EngineConfig {
   /** Since §5 0.1.4 (D-CM15): Director mode; unset = DEFAULT_DIRECTOR_MODE. Env `DIRECTOR`. */

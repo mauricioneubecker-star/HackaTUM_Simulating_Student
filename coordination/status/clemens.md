@@ -1,16 +1,19 @@
 # Status — clemens
 
 - **Initials:** CM
-- **Last updated:** 2026-11-28 17:09
-- **MESSAGES read up to:** 2026-11-28 17:09
+- **Last updated:** 2026-11-28 17:26
+- **MESSAGES read up to:** 2026-11-28 17:26
 
 Only this person's Claude edits this file (`CLAUDE.md` §2).
 
 ## Now working on
 
 Stage 1 only (D-CM34); stop and assess when Stage 1 is done (D-CM35).
-- **#80 (T-CM42):** `DIRECTOR=llm` stays the default (human's call). Fix: rapport clamp, rule floor for teaching points (Linda's caught lie / I-concern), schema error logging, `DEFAULT_BRAIN_TIMEOUT_MS` 2500. The acceptance re-run (about $0.48) needs the human's yes.
+- **#49 (T-CM31, D-CM47):** tutor debug views (turn trail, rapport + gate lines, ICE meter, affect strip, director source/event chips, §2 0.3.9); subagent on `t-cm31-debug-views`.
+- **#80:** on main 98eef2b; acceptance re-run (about $0.48) needs the human's yes.
 - **Done today (since 15:31):**
+  - #81 / D-CM46 demo defaults (ENGINE=real, LLM_MODE=live, DIRECTOR=llm, SPEAKER=llm; tests pinned free), on main 2c0c20d, closed
+  - #80 brain rule floor, rapport clamp, lenient schema, timeout 2500, on main 98eef2b
   - #4 S1.8 (End handshake, typed input in voice, dev replay, latency bars), on main 362dc46
   - #67 tutor case file panel (`case_debug`, §2 0.3.7), on main 9117af8, closed
   - #64 (repetition; reopened for the tics)
@@ -23,18 +26,19 @@ Stage 1 only (D-CM34); stop and assess when Stage 1 is done (D-CM35).
 
 ## Next steps
 
-1. #80: review and merge (subagent working on `t-cm42-brain-floor`), then the llm text re-run (human's yes).
-2. Restart the live demo on the latest main.
-3. #64 tics, then "Stage 1 done" in MESSAGES (D-CM35).
+1. #49: review and merge.
+2. #80 llm text re-run (human's yes).
+3. Restart the live demo on the latest main.
+4. #64 tics, then "Stage 1 done" in MESSAGES (D-CM35).
 
 ## Blockers / needs from others
 
 - MN: #65 (analyzer misses).
-- Subagent usage limit until 17:10.
+- ElevenLabs key (Stage 2 TTS) returns 401 Invalid API key; human to re-issue.
 
 ## Notes for teammates
 
-- The real engine runs on main: `npm run chat -w @vip/engine -- --case angina-stable-001 --persona P-worrier --speaker llm --llm replay` (free). `--live` is needed for paid runs.
+- Defaults are paid now (D-CM46). Free chat: `SPEAKER=template LLM_MODE=replay DIRECTOR=rules npm run chat -w @vip/engine -- --case angina-stable-001 --persona P-worrier`. `--live` is needed for paid runs.
 - Demo with `SPEAKER=llm`: the template speaker has no in-role meta-probe line yet (#49 fixes it).
 - Parked Stage-2 issues: #6, #22 (D-CM34).
 

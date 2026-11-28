@@ -4,7 +4,7 @@
 > Brief: [`T-CM6-demo-integration.md`](T-CM6-demo-integration.md) §3.5. Status: **draft**. S1.1b wrote the demo
 > script below. ~~The other sections are placeholders until S1.2 / S1.5.~~ *(stale, kept: the real engine is wired,
 > `ENGINE=real` → `createEngineFactory(defaultDeps())`; §4 was checked against the free CLI run, see the note there.)*
-> **`.env.example` defaults to `ENGINE=fake` (keyword mock): the warm-up and the demo script need `ENGINE=real`.**
+> **`ENGINE` defaults to `real` (D-CM46); `ENGINE=fake` is the keyword mock and is not the demo engine.**
 
 ## 1. Setup
 
@@ -32,13 +32,13 @@
 
 | Switch | Free | Paid (uses the key) |
 |---|---|---|
-| `ENGINE` | `fake` (default in `.env.example` and the server: keyword mock, **not** the demo engine) | `real` (the demo engine; no cost by itself, it only spends with `SPEAKER=llm`/`DIRECTOR=llm` + `LLM_MODE=live`) |
-| `SPEAKER` | `template` | `llm` |
-| `LLM_MODE` | `replay` (default), `fake` | `live` |
-| `DIRECTOR` | `rules` | `llm` |
+| `ENGINE` | `fake` (keyword mock, **not** the demo engine; try-out and offline CI only) | `real` (default, D-CM46; the demo engine; with the defaults `SPEAKER=llm` + `LLM_MODE=live` it spends; free: `SPEAKER=template LLM_MODE=replay`) |
+| `SPEAKER` | `template` (free; tests pin it) | `llm` (default, D-CM46) |
+| `LLM_MODE` | `replay` (free phrase bank; tests pin it), `fake` | `live` (default, D-CM46; paid, needs `OPENAI_API_KEY`) |
+| `DIRECTOR` | `rules` (free; tests pin it) | `llm` (default, D-CM46; `BRAIN_MODEL` defaults to `gpt-5.4-mini`) |
 | Voice session (STT/TTS) | none | any session with real audio |
 
-  Real engine: `ENGINE=real SPEAKER=llm npm run demo` (set `ENGINE=real` in `.env` or the command; the default is `fake`).
+  Real engine: `ENGINE=real SPEAKER=llm npm run demo` (`real` is the default; make sure `.env` does not set `ENGINE=fake`).
   Free text-only variant: `ENGINE=real SPEAKER=llm LLM_MODE=replay DIRECTOR=rules` (replay phrase bank, no key).
 
 ## 3. Warm-up (~2 min before the judges arrive)
@@ -117,7 +117,7 @@ are in the turn log only. Not run here: voice, web UI, `DIRECTOR=llm`.
 | Symptom | Fix |
 |---|---|
 | `Cannot find native binding` after a pull | `git checkout origin/main -- package-lock.json && npm ci` (README §8) |
-| ~~`npm run demo` starts `server` and `web` but there is no interview yet (S1.2 engine + S1.4 wiring still open)~~ *(stale, kept: the real engine is wired)* | The interview answers like a keyword mock, not the case: `ENGINE` is still the default `fake`. Set `ENGINE=real` (`.env` or `ENGINE=real npm run demo`) and restart. (The old `ERR_MODULE_NOT_FOUND` row is stale.) |
+| ~~`npm run demo` starts `server` and `web` but there is no interview yet (S1.2 engine + S1.4 wiring still open)~~ *(stale, kept: the real engine is wired)* | The interview answers like a keyword mock, not the case: `ENGINE=fake` is set (an old `.env`, copied before D-CM46, may still have it; the default is `real`). Set `ENGINE=real` or remove the line, and restart. (The old `ERR_MODULE_NOT_FOUND` row is stale.) |
 | `ENOSPC` / disk full during `npm ci` or tests | Free disk space. Worktrees must not run `npm ci` (one `node_modules` each filled the disk): use `bash scripts/link-worktree-deps.sh` |
 | `livekit-server` fails: port 7880 in use | Another `livekit-server` runs (`lsof -i :7880`). Reuse it (then start only the agent: `npm run dev -w @vip/agent`) or stop that one yourself |
 | Agent is up but no `registered worker` / `agentName: "vip-patient"` line | LiveKit is not running or `LIVEKIT_URL/KEY/SECRET` are wrong; the worker retries 10 times, then gives up. Check `lsof -i :7880`, restart `npm run demo` |

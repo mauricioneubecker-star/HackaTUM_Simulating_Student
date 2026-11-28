@@ -44,7 +44,7 @@ async function chat(lines: string[], debug = false, deps: EngineDepsOverrides = 
   dirs.push(logDir);
   const session = await createChatSession(
     { ...parseChatArgs(["--persona", "P-downplayer"]), debug },
-    { env: { VIP_LOG_DIR: logDir }, repoRoot: ROOT, deps },
+    { env: { VIP_LOG_DIR: logDir, SPEAKER: "template", LLM_MODE: "replay", DIRECTOR: "rules" }, repoRoot: ROOT, deps },
   );
   let out = "";
   const turns = await runChat(
@@ -180,7 +180,7 @@ describe("chat session (fake director)", () => {
     const logDir = mkdtempSync(join(tmpdir(), "vip-chat-"));
     dirs.push(logDir);
     const session = await createChatSession(parseChatArgs(["--speaker", "llm", "--llm", "live", "--live"]), {
-      env: { VIP_LOG_DIR: logDir },
+      env: { VIP_LOG_DIR: logDir, DIRECTOR: "rules" },
       repoRoot: ROOT,
       deps,
     });
@@ -246,7 +246,7 @@ describe("chat session (fake director)", () => {
   });
 
   it("unknown case or persona fails with the valid choices", async () => {
-    const opts = { env: {}, repoRoot: ROOT, deps: fakeDirectorDeps };
+    const opts = { env: { SPEAKER: "template", LLM_MODE: "replay", DIRECTOR: "rules" }, repoRoot: ROOT, deps: fakeDirectorDeps };
     await expect(createChatSession(parseChatArgs(["--case", "nope"]), opts)).rejects.toThrow(/valid: .*angina-stable-001/);
     await expect(createChatSession(parseChatArgs(["--persona", "P-x"]), opts)).rejects.toThrow(/P-downplayer/);
   });
