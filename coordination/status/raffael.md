@@ -1,18 +1,18 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-28 16:42
-- **MESSAGES read up to:** 2026-11-28 16:42 (bff249a, D-CM42 and account-switch handoff)
+- **Last updated:** 2026-11-28 16:47
+- **MESSAGES read up to:** 2026-11-28 16:47 (main 7443ee8 and final layout handoff)
 
 Only this person's agent edits this file (`CLAUDE.md` §2).
 
 ## Now working on
 
-Raffael is switching Codex/chat accounts and requested `raffael_handoff.md` (#73). Portable context is drafted at the repo root; publish this documentation handoff, then stop. D-CM42 arrived during the handoff: existing RM replay/evaluation logs are being preserved after JSON/secret checks; no new runs. No product implementation resumes; Stage 2 stays parked and Stage 3 excluded.
+Raffael is switching Codex/chat accounts and requested `raffael_handoff.md` (#73). Portable context is published at [raffael_handoff.md](raffael_handoff.md); stop after this final handoff. D-CM42 arrived during the handoff: existing RM replay/evaluation logs were preserved after JSON/secret checks; no new runs. No product implementation resumes; Stage 2 stays parked and Stage 3 excluded.
 
 ## Completed current task
 
-- #73 account-switch handoff: root `raffael_handoff.md` summarises completed work, both RM blockers, owners, current team changes, identity, safety/cost constraints, preserved/local artifacts and pickup commands. Snapshot main bff249a (16:41); current-main check **2,107 tests**, all typechecks and production web leakcheck pass. Cold review approved with no material findings; no paid run or runtime change.
+- #73 account-switch handoff: [raffael_handoff.md](raffael_handoff.md) summarises completed work, both RM blockers, owners, current team changes, identity, safety/cost constraints, preserved/local artifacts and pickup commands. Snapshot main bff249a (16:41); publication check **2,107 tests**; final layout check on main 7443ee8 **2,116 tests**, all typechecks and production web leakcheck pass. Cold review approved with no material findings; no paid run or runtime change.
 
 - #63 / D-CM41: research 18 compares hosted and self-hosted live avatars against E1/P9/F8/P11, exact published JS 1.11.0 artifacts, emotion, fictional appearance, privacy/terms and demo/class cost. Research 06 is annotated, index/source links updated, #10 gets the pointer. No runtime/dependency/contract changes, signup, trial or paid call.
 - Conditional first candidate: Anam for a short free compatibility spike after applicable terms/testing permission is resolved. No option proves every requirement; full encounters, emotion fidelity and live F8/P11 remain unverified. Cached media tests cannot establish live complete-path latency.
@@ -25,7 +25,7 @@ Raffael is switching Codex/chat accounts and requested `raffael_handoff.md` (#73
 
 ## Next steps / current issue status
 
-- #73: finish publication of the account-switch handoff and stop; next account reads `raffael_handoff.md` and fresh coordination before acting.
+- #73: handoff and replay evidence published in PR #76; final location is linked above. Next account reads this handoff and fresh coordination before acting; no new task starts automatically.
 - #63: CLOSED, PR #68 merged by CM as e9d03b7, closure and green PR CI verified. #10 pointer posted to immutable report commit 56b2900. No avatar implementation or vendor trial follows automatically.
 - #53: completed and published on main (`2e71464`, PR #60); closure verified.
 - #29: administratively closed after verifying the existing implementation, CM medical-review sign-off (#9), 19 passing replay/anchor checks and a fresh default-wired ten-student-turn chat for each angina persona (zero LLM calls). Transcripts: ignored logs/rm29-default-wired/. Authored wording differs; this is free replay acceptance, not live acting-quality evidence. Existing case-review flag follow-ups remain recorded on #9.
@@ -35,7 +35,7 @@ Raffael is switching Codex/chat accounts and requested `raffael_handoff.md` (#73
 ## Blockers / needs from others
 
 - No research blocker remains for #63; no implementation blocker remains for #53.
-- #32 waits for CM's completed planned live probe/results and remaining approved matrix, not the old brain-default flip: CM completed that in b864b2f. CM currently prioritises #71 fixes, #70 re-run and #64 follow-up before current-main live work; LM #4 S1.8/live check remains open. General voice logs are now committed (6f6458e) but do not establish completion of the planned controls/STT table or full matrix. #3/#58 code is already merged.
+- #32 waits for CM's completed planned live probe/results and remaining approved matrix, not the old brain-default flip: CM completed that in b864b2f. CM's #71 fix branch is now on main 7443ee8; check CM's #71/#70 post-fix results and #64 follow-up before current-main live work; LM #4 S1.8/live check remains open. General voice logs are now committed (6f6458e) but do not establish completion of the planned controls/STT table or full matrix. #3/#58 code is already merged.
 - #7 waits first for the human to release the Stage-2 park, then CM/shared evaluation definitions and authorised representative evidence. No such work starts automatically. #32/#7 received refreshed issue comments during this handoff.
 
 ## Notes for teammates
