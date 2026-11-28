@@ -1,0 +1,227 @@
+# VIP – Virtual Interview Patient · Concept (early ideas, 2026-11-27)
+
+> **Status 2026-11-28:** this is the early idea collection. Current truth is in `requirements.md` and `architecture.md`.
+> After the research (`research/`):
+> ✅ confirmed: Director/Actor split, structured case file (now GMA-based), body map + lookups for labs/ECG (PTB-XL), checklist feedback against the guideline path (item by item, no overall grade), Big Five (as core, behaviour derived).
+> ⬇️ demoted: process mining (pitch), Synthea (maybe, 1–3 diseases), Delphi-2M / disease prediction (pitch), semantic guideline search (optional phase 2).
+> ❌ dropped: fine-tuning, speech-to-speech voice as main stack, Consumer Health Vocabulary. Avatar moved to phase 2 (live-generated).
+
+HackaTUM 2026 · Avelios challenge · working draft (2026-11-27)
+
+Items marked **[Q#]** depend on an open question in section 9.
+
+---
+
+## 1. Challenge recap
+
+- **Goal:** a virtual patient that medical students can *talk* to (history taking, breaking bad news).
+- **Patient needs:** a medical backstory, a distinct personality, and a conversation that flows.
+- **Judging:** naturalness (speed, stays in character) · medical consistency (no invented or contradictory facts) · personality (same disease, different feel) · **a live demo that works**.
+- **Avelios' advice:** pick one direction and go deep.
+- **Remaining time:** submission Sun 2026-11-29 10:00 (corrected 2026-11-28).
+
+## 2. Core design principle
+
+**Facts are separate from the voice that speaks them.**
+
+- A structured **case file** holds the truth: history, findings, labs, scripted lies, persona settings.
+- A **Director** decides *what may be revealed now*, based on the question, trust, the persona and the simulated time.
+- An **Actor** LLM only puts allowed facts into words, in the persona's style and emotion.
+- Exams and labs are **deterministic lookups**, so they can never contradict the conversation.
+- Every student action goes into a structured **event log**, which is the basis for evaluation.
+
+## 3. Architecture
+
+```
+OFFLINE (case authoring)                      RUNTIME (live encounter)
+────────────────────────                      ─────────────────────────────────────────
+Synthea / DDXPlus / guidelines ──► Case Generator ──► CASE FILE (JSON)
+   + LLM + human review                          │
+                                                 ▼
+ mic ─► VAD / turn-taking ─► speech-to-text ─► DIRECTOR ──────────────► ACTOR LLM
+        (barge-in)                              (trust, emotion,        (persona + emotion tags)
+                                                 unlocked facts, clock)       │
+ Exam UI / lab orders ──► deterministic lookup ──┤                            ▼
+                                                 ▼                       text-to-speech (emotional) ─► speaker
+                                            EVENT LOG ──► Evaluator (vs. reference diagnostic path)
+                                                          └─► Feedback screen
+```
+
+### Components
+
+| Component | Responsibility | Candidate tech (to verify) |
+|---|---|---|
+| Voice pipeline | voice activity detection, barge-in, turn-taking, streaming speech-to-text and text-to-speech | LiveKit Agents, Pipecat; or a realtime speech-to-speech API |
+| Director | maps the question to case-file fact IDs, applies reveal rules, updates state | small or fast LLM with structured output, or tool calls (`reveal(fact_id)`) |
+| Actor | turns allowed facts into speech in the persona's style, with emotion tags | fast LLM (cloud or local) |
+| Consistency checker | flags any medical claim in a reply that isn't in the case file (runs async) | LLM judge plus fact-ID matching |
+| Exam / diagnostics service | body-map findings, labs, imaging, ECG | plain lookup from the case file plus media assets |
+| Evaluator | compares the event log with the reference path | rules plus a light LLM |
+| Case Generator | builds case files from datasets and guidelines | Synthea, DDXPlus, guideline retrieval, LLM, human review |
+
+## 4. Requirements → design
+
+### 4.1 Conversation realism
+
+**R1 · Emotions in the voice**
+- The Director holds an emotion state: anxiety, pain, irritation, sadness (0–1 each).
+- The Actor emits emotion and paralinguistic tags (sigh, hesitation, shaky voice).
+- Needs a text-to-speech system that can express them. Candidates: ElevenLabs v3 audio tags, Hume EVI, OpenAI realtime voices; locally, Orpheus TTS or Chatterbox. Check current docs and measure latency.
+
+**R2 · Following the persona**
+- Persona settings go into the Actor prompt, plus the Director's reveal rules.
+- A consistency checker catches the Actor drifting out of character or out of the facts.
+
+**R3 · Real conversation and interruptions**
+- *Student interrupts the patient:* handled by the barge-in support in the voice framework.
+- *Patient interrupts or overlaps the student:* harder. Fake it with backchannels ("mhm…") and fast turn-taking for chatty personas.
+- Latency target: under about 1 s from the end of the student's speech to the patient's first sound.
+
+**R4 · Conversational noise** (decided: patient tangents only)
+- *Patient tangents:* tangent rate, a topic pool from the life story (grandkids, garden, football, the GP), and how readily the patient returns to the point. Rule: tangents never introduce medical facts.
+
+**R5 · Lying and contradictions**
+- Every deception is **scripted in the case file**: truth, claim, reveal trigger, and whether it was detected.
+- Types:
+
+  | Type | Example |
+  |---|---|
+  | Concealment | alcohol, drugs, sexual history, skipping medication |
+  | Minimisation | "now and then" for 20 cigarettes a day |
+  | Exaggeration | wants a sick note or opioids |
+  | Unreliable memory | timeline drifts |
+  | Lay misattribution | "it's just my stomach" |
+
+- This separates **intended** contradictions (part of the case, scored) from **LLM hallucinations** (bugs, caught by the checker). That's the answer to the judges' "medical consistency" criterion.
+
+### 4.2 Clinical simulation
+
+**R6 · Lab, radiology and other diagnostics** [Q4]
+- The student orders a test, and the result is derived from the disease state at the current simulated time.
+- **Labs:** values with reference ranges. Optionally a turnaround time and a cost per test.
+- **Radiology:** text reports written ahead of time and reviewed. Possibly images (NIH ChestX-ray14 is public; MIMIC-CXR needs credentialed access).
+- **ECG:** real ECGs from PTB-XL (open, with diagnosis labels).
+
+**R7 · Physical examination** (decided: clickable body map)
+- Body map: region × action (inspect, palpate, percuss, auscultate) → stored finding.
+- The patient reacts: "ow!" at the tender spot, a grimace if there's a face.
+- Auscultation can play recorded heart or lung sounds (open databases on PhysioNet).
+- Pain is stored with the SOCRATES structure (site, onset, character, radiation, associated symptoms, timing, what makes it better or worse, severity). The patient then answers "where, how, does it spread?" consistently.
+
+**R8 · Patient history**
+- Past conditions, meds, allergies, family and social history, prior visits. Synthea generates these.
+- The student may get a **previous discharge letter** before the encounter. The patient's account can differ from it (e.g. forgotten medication).
+
+**R9 · Disease progression over time** (decided: across several visits)
+- The disease is a state machine (Synthea's disease modules work this way).
+- Treatment or no treatment chooses the next state: symptoms, labs and outcome change.
+- Demo form: a follow-up visit after N weeks. What the student did or prescribed in visit 1 determines the state in visit 2.
+- The case file needs one snapshot per visit (symptoms, findings, labs) plus transition rules.
+
+### 4.3 Content and cases
+
+**R10 · Specialty and training level** (decided: both)
+- **Specialty** filters the case pool.
+- **Training level** (semester or year) sets the difficulty preset (section 6) and how strictly the evaluator scores the reference path.
+
+**R11 · Generating personas and cases from datasets**
+
+| Dataset | What it gives | Usable this weekend? |
+|---|---|---|
+| Synthea (open source) | synthetic lifetime records in FHIR; disease modules as state machines | yes, best fit |
+| DDXPlus | about 1.3M synthetic patients, 49 conditions, symptoms, history, differential diagnoses | yes |
+| ACI-Bench, MTS-Dialog | doctor–patient conversation transcripts (English) | yes, as style examples |
+| AgentClinic (benchmark) | prior art: patient agent, measurement agent, biases | read and cite |
+| MIMIC-IV | real clinical data | no (credentialing takes days to weeks) |
+| AMBOSS / Thieme (Avelios partners) | textbook and case content | ask the mentors |
+
+**R12 · What patients say for which symptoms**
+- Source: guidelines and textbooks give the symptoms in medical terms.
+- A translation step, at case-creation time, rewrites them in lay language shaped by the persona's health literacy; a human reviews it.
+- Possible aid: the Consumer Health Vocabulary (maps lay terms to medical concepts; English only).
+
+**R13 · Semantic search in guidelines**
+- Search at **case-creation time only**, never during the conversation. Latency doesn't matter there.
+- The demo needs only 2–3 guidelines. The German national care guidelines (NVL, e.g. chronic coronary heart disease) are well structured.
+- Chunk, embed with a multilingual model (bge-m3 or multilingual-e5), and retrieve per case section.
+- Check the licence before redistributing guideline text from the AWMF register.
+
+### 4.4 Evaluation
+
+**R14 · Judging the student's diagnostic path**
+- **Structured representation of what the student did** (event log):
+  `{t, type: question|exam|order|hypothesis|statement, mapped_ids[], text}`.
+- **Reference path**, taken from guideline flowcharts and textbooks. It's a partial order, not a fixed sequence:
+  - *Must-do items*, grouped: chief complaint explored with SOCRATES, red flags, meds, allergies, family and social history, focused exam, key tests.
+  - *Ordering rules:* "red flags before reassuring the patient", "ECG before discharge for chest pain".
+  - *Penalties:* tests ordered without reason (cost, radiation), lies not uncovered, premature diagnosis.
+  - *Hypothesis tracking:* the student states working diagnoses; check whether the evidence gathered supports them.
+- **Communication metrics:** ratio of open to closed questions, interruptions, jargon, empathy statements, whether the patient's ideas, concerns and expectations were explored. For breaking bad news, the SPIKES protocol.
+- When it happens: after the encounter (debrief) and/or as live hints. [Q6]
+
+## 4.5 Distribution-based generation (new requirement)
+
+**Goal:** sample cases from real-world disease distributions, and personas from real demographic distributions.
+
+- **Sampling chain:** `disease ~ P(disease)` → `demographics ~ P(age, sex, … | disease)` → `comorbidities, meds ~ P(· | disease, demographics)` → `personality and communication ~ priors` → LLM fills in the life story.
+- **Pushback:** pure real-world prevalence gives mostly colds, back pain and hypertension. Training needs the dangerous "can't-miss" diagnoses too. Proposal:
+  - **Disease choice:** real prevalence mixed with curriculum weights (a slider).
+  - **Demographics given the disease:** always realistic (the angina patient is likely 55+ and male, but not always).
+- **Candidate sources (to verify):**
+  - Synthea, which already samples from census and prevalence data (US by default).
+  - For Germany: Destatis (demographics), RKI health reporting, GBD/IHME prevalence by age, sex and country.
+  - Persona datasets and models from LLM research (Nemotron-Personas, PersonaHub, PatientSim…), being researched.
+
+## 5. Persona model
+
+| Group | Parameters |
+|---|---|
+| Medical | diagnosis, severity, how atypical the presentation is, comorbidities, meds, allergies |
+| Demographic | age, sex, job, family, social situation |
+| Communication | how talkative, tangent rate, health literacy, language or dialect, hearing or cognitive limits |
+| Disclosure | reveal threshold per topic (alcohol, sex, mental health), lie profile, how reliable their memory is |
+| Emotion | baseline anxiety, irritability, sadness; catastrophises ↔ downplays |
+| Relationship | starting trust; trust gained from empathy, lost from jargon or interruptions |
+| Ideas, concerns, expectations | "I think it's my stomach / scared it's like Dad's heart attack / want pills, not hospital" |
+| Context | companion present, time pressure, setting |
+
+- Big Five personality presets fill in these settings; the UI exposes 5–6 sliders.
+- Showcase: **same case, two personas, side by side.**
+
+## 6. Case difficulty
+
+Measurable on three axes:
+
+1. **Diagnostic:** how atypical the presentation is, number of plausible competing diagnoses, red herrings, whether tests are needed.
+2. **Communicative:** disclosure thresholds, number of lies, emotional intensity, tangent rate, health literacy.
+3. **Information depth:** the minimum number of questions needed to reach every key fact, computed from the case file.
+
+Difficulty levels are presets across these axes.
+
+## 7. Avatar and facial expressions
+
+- **Value:** probably highest for emotional skills (breaking bad news, empathy, visible pain). I haven't verified the research; it seems mixed.
+- **Risks:** uncanny valley, added latency, fragile in a live demo. The judges score how real the *conversation* feels.
+- **Recommendation:** no photoreal avatar. If time allows, a stylised face with 4–5 expressions, driven by the same emotion state as the voice, plus a grimace on palpation.
+
+## 8. Weekend scope (proposal)
+
+| Priority | Items |
+|---|---|
+| **Must** | case file plus Director/Actor; voice with emotion and barge-in; 1 case × 2 personas; body-map exam and labs as lookups; event log and a simple path evaluation |
+| **Should** | scripted lies; tangents; 2nd case; difficulty presets |
+| **Could** | case generator (Synthea, DDXPlus, guideline retrieval); specialty and level filter; ECG and heart-sound media; stylised face; follow-up visit |
+| **Pitch only** | multi-visit progression beyond one follow-up, full avatar, large case library |
+
+## 9. Open questions
+
+- ~~Q1~~ Noise → patient tangents only.
+- ~~Q2~~ Progression → across several visits.
+- ~~Q3~~ Exam → clickable body map.
+- **Q4** Diagnostics: instant results, or simulated time and cost?
+- ~~Q5~~ Medical area → specialty and training level.
+- **Q6** Feedback: after the encounter only, or live hints too?
+- ~~Q7~~ Language → English for now.
+- **Q8** Voice stack: cloud APIs or local models (4090 / H100)?
+- **Q9** Team: size and skills (audio, backend, frontend, medical)?
+- **Q10** Demo case: stable angina from the slides, or another?
