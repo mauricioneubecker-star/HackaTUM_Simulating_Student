@@ -1,5 +1,5 @@
 /**
- * #49 (T-CM31, D-CM33): `TurnDebug.flags` / `TurnDebug.blocked` (CONTRACTS §2 0.3.5), filled by the Encounter from
+ * #49 (T-CM31, D-CM33): `TurnDebug.flags` / `TurnDebug.blocked` (CONTRACTS §2 0.3.6), filled by the Encounter from
  * `ReplyResult.flags` and the turn's `release_blocked:*` events, tutor/debug only; the CLI `--debug` guards line.
  * Real engine (`DIRECTOR=rules`, template speaker) plus a scripted brain + guard for the blocked releases. No network.
  */

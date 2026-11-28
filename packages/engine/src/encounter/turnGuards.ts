@@ -1,5 +1,5 @@
 /**
- * Guard fields of `TurnDebug` (CONTRACTS §2 0.3.5, D-CM33, #49): the turn's story-layer bypass flags and the
+ * Guard fields of `TurnDebug` (CONTRACTS §2 0.3.6, D-CM33, #49): the turn's story-layer bypass flags and the
  * releases the brain guard blocked, for the tutor panel and the CLI `--debug` view. The Encounter calls this only
  * while debug is on; student mode never sees either list (it never gets a `turn_debug`).
  */

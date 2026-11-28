@@ -20,7 +20,7 @@
  */
 import type { MvpCaseFile, PersonaId, TurnAnalysis, TurnFlagInfo, TurnFlagKind } from "@vip/shared";
 
-/** What a flag says about the turn (D-CM32); defined in `@vip/shared` since §5 0.1.20 (#49), re-exported here. */
+/** What a flag says about the turn (D-CM32); defined in `@vip/shared` since §5 0.1.21 (#49), re-exported here. */
 export type { TurnFlagKind };
 
 /** One flag on a student turn. */
