@@ -123,14 +123,17 @@ export function brainErrorCode(err: unknown): string {
 
 /** Shape of a sanitised schema issue path (`issuePath` in brain/schema.ts) accepted into `brain_error:schema:<path>`. */
 const SAFE_ISSUE_PATH = /^[A-Za-z0-9_.?]{1,80}$/u;
-/** Shape of a parser event accepted from `BrainDecision.events` (#80): `brain_lenient:<sanitised path>`. */
-const SAFE_PARSE_EVENT = /^brain_lenient:[A-Za-z0-9_.?]{1,80}$/u;
+/**
+ * Shape of a parser event accepted from `BrainDecision.events` (#80): `brain_lenient:<sanitised path>`, optionally
+ * `=<sanitised bad value>` for a dropped release item (#91 R4, `badValueText` in brain/schema.ts).
+ */
+const SAFE_PARSE_EVENT = /^brain_lenient:[A-Za-z0-9_.?]{1,80}(=[a-z_]{1,12})?$/u;
 
 /**
  * The parser's events of a brain decision (#80, `BrainDecision.events`), filtered to the known safe shape so a
  * custom brain cannot inject arbitrary log text.
  * @param decision The brain's decision.
- * @returns `brain_lenient:<path>` events, in order.
+ * @returns `brain_lenient:<path>[=<value>]` events, in order.
  */
 export function parseEventsOf(decision: BrainDecision): string[] {
   const raw = (decision as { events?: unknown }).events;

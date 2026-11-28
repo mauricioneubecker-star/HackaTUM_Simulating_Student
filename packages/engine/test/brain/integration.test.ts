@@ -288,11 +288,8 @@ describe("brain failures fall back to the rule Director for that turn (c, d)", (
   const cases: [string, string, string][] = [
     ["invalid JSON", "{ not json", "invalid_json"],
     // #80: a schema rejection names its first failing path; unknown keys are stripped now (see the lenient test)
-    [
-      "a schema violation (bad release stage)",
-      JSON.stringify(decision({ releases: [{ ...rel("F-smoking", "vague", "Do you smoke"), toStage: "known" }] })),
-      "schema:releases.0.toStage",
-    ],
+    // #91 R4: a bad release item is dropped leniently now; the release list itself stays strict
+    ["a schema violation (releases not a list)", JSON.stringify({ ...decision({}), releases: {} }), "schema:releases"],
     ["a schema violation (missing acts)", JSON.stringify({ analysis: { topics: [] } }), "schema:analysis.acts"],
     ["an empty reply", "", "empty"],
     ["a whitespace-only reply", "   ", "empty"],
@@ -318,6 +315,22 @@ describe("brain failures fall back to the rule Director for that turn (c, d)", (
     const { reply, result } = await turn(e, "Do you smoke?");
     expect(result.director?.source).toBe("llm");
     expect(result.events).toEqual(expect.arrayContaining(["brain_lenient:mood", "brain_lenient:direction"]));
+    expect(result.events?.some((ev) => ev.startsWith("brain_fallback"))).toBe(false);
+    expect(reply.plan.releases.map((r) => [r.id, r.toStage])).toEqual([["F-smoking", "vague"]]);
+  });
+
+  /** #91 R4: one bad release item no longer costs the turn; the others are kept and the bad value is logged. */
+  it("#91 R4: a release with toStage done is dropped, the valid one kept: llm path, brain_lenient event", async () => {
+    const raw = JSON.stringify(
+      decision({
+        ...SCRIPT["do you smoke"],
+        releases: [...(SCRIPT["do you smoke"]!.releases ?? []), { ...rel("F-pain", "full", "Do you smoke"), toStage: "done" }],
+      }),
+    );
+    const e = await session(brainClient(() => raw));
+    const { reply, result } = await turn(e, "Do you smoke?");
+    expect(result.director?.source).toBe("llm");
+    expect(result.events).toContain("brain_lenient:releases.1.toStage=done");
     expect(result.events?.some((ev) => ev.startsWith("brain_fallback"))).toBe(false);
     expect(reply.plan.releases.map((r) => [r.id, r.toStage])).toEqual([["F-smoking", "vague"]]);
   });

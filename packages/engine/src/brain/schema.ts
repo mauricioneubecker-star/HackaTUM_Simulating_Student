@@ -4,9 +4,11 @@
  * wrong types reject). Content rules (evidence found, ids known, stage steps, ranges) belong to the engine guard.
  * Since #80 (T-CM42) the parser is lenient where that is safe: unknown keys are stripped and an invalid optional
  * part (`lie`, `appraisal` or one of its deltas, `direction` or its `refs`, `end`, `reason`, one analysis topic or
- * act, one deflection) is dropped, each with a `brain_lenient:<path>` event on `BrainDecision.events`. Releases,
- * ICE releases and the analysis structure stay strict: any other defect rejects the decision (`schema`, with the
- * first such issue's path on `BrainError.path`).
+ * act, one deflection) is dropped, each with a `brain_lenient:<path>` event on `BrainDecision.events`. Since #91 (R4)
+ * an invalid single `releases[i]` / `iceReleases[i]` is dropped too, with event `brain_lenient:<issue path>=<bad
+ * value>` (value sanitised to `[a-z_]{1,12}`, left out when it is not a string or missing), e.g.
+ * `brain_lenient:releases.0.toStage=done`. The analysis structure, the release lists themselves and the root stay
+ * strict: any other defect rejects the decision (`schema`, with the first such issue's path on `BrainError.path`).
  */
 import { z } from "zod";
 import { STAGE_NOTE_MAX_CHARS, type BrainDecision, type QuestionTopic } from "@vip/shared";
@@ -62,6 +64,8 @@ export class BrainError extends Error {
 export const BRAIN_LENIENT_EVENT = "brain_lenient:";
 /** Max length of a sanitised issue path in an event. */
 export const ISSUE_PATH_MAX_CHARS = 80;
+/** Max characters of a bad value in a release leniency event (#91 R4). */
+export const BAD_VALUE_MAX_CHARS = 12;
 /** Max lenient repair passes before the parser gives up (each pass fixes every droppable issue zod reported). */
 const MAX_LENIENT_PASSES = 4;
 
@@ -78,6 +82,18 @@ export function issuePath(path: readonly PropertyKey[]): string {
     typeof seg === "number" ? String(seg) : typeof seg === "string" && /^[A-Za-z0-9_]{1,40}$/u.test(seg) ? seg : "?",
   );
   return parts.join(".").slice(0, ISSUE_PATH_MAX_CHARS);
+}
+
+/**
+ * Sanitises a model-written bad value for a release leniency event (#91 R4): lower case, only `a-z` and `_` kept,
+ * cut to BAD_VALUE_MAX_CHARS. Never echoes ids, digits or free text beyond that.
+ * @param value The value at the failing path.
+ * @returns The safe value, or undefined when the value is not a string or nothing is left.
+ */
+export function badValueText(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const safe = value.toLowerCase().replace(/[^a-z_]/g, "").slice(0, BAD_VALUE_MAX_CHARS);
+  return safe.length ? safe : undefined;
 }
 
 const factId = z.templateLiteral(["F-", z.string()]);
@@ -243,7 +259,8 @@ function repair(obj: Record<string, unknown>): void {
  * @param raw Complete model output text.
  * @returns The validated decision.
  * @throws {BrainError} `invalid_json` when the text is not JSON; `schema` when the JSON does not match the schema
- *   in a strict part (releases, ICE releases, analysis structure, root), with `path` = the sanitised issue path.
+ *   in a strict part (the release lists themselves, analysis structure, root), with `path` = the sanitised issue
+ *   path.
  */
 export function parseBrainDecision(raw: string): BrainDecision {
   const text = stripFence(raw.trim());
@@ -300,6 +317,8 @@ function applyLeniency(obj: Record<string, unknown>, issues: readonly Issue[], e
       continue;
     }
     const target = dropTarget(issue.path)!;
+    const releaseItem = target[0] === "releases" || target[0] === "iceReleases";
+    const bad = releaseItem ? badValueText(at(obj, issue.path)) : undefined;
     const parent = at(obj, target.slice(0, -1));
     const last = target[target.length - 1]!;
     if (Array.isArray(parent) && typeof last === "number") {
@@ -309,15 +328,17 @@ function applyLeniency(obj: Record<string, unknown>, issues: readonly Issue[], e
     } else if (isRecord(parent) && typeof last === "string") {
       delete parent[last];
     }
-    events.push(`${BRAIN_LENIENT_EVENT}${issuePath(target)}`);
+    // #91 R4: a release item names the failing field and its bad value; other parts name the dropped part.
+    events.push(`${BRAIN_LENIENT_EVENT}${releaseItem ? issuePath(issue.path) : issuePath(target)}${bad ? `=${bad}` : ""}`);
   }
   for (const [arr, idx] of removals) for (const i of [...idx].sort((a, b) => b - a)) arr.splice(i, 1);
   return undefined;
 }
 
 /**
- * The optional part to drop for an issue at `path` (#80), or undefined when the issue is in a strict part (releases,
- * ICE releases, the analysis structure, the root) and must reject the decision.
+ * The optional part to drop for an issue at `path` (#80; release and ICE release items since #91 R4), or undefined
+ * when the issue is in a strict part (the release lists themselves, the analysis structure, the root) and must reject
+ * the decision.
  * @param path The issue path.
  * @returns Path of the part to delete (object key or array element).
  */
@@ -333,6 +354,8 @@ function dropTarget(path: readonly PropertyKey[]): PropertyKey[] | undefined {
     return ["analysis", second, third];
   }
   if (head === "deflections" && typeof second === "number") return ["deflections", second];
+  // #91 R4: one bad release / ICE release item is dropped, the others are kept.
+  if ((head === "releases" || head === "iceReleases") && typeof second === "number") return [head, second];
   return undefined;
 }
 

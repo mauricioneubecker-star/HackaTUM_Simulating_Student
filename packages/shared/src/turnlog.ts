@@ -109,6 +109,9 @@ export interface TurnLogLine {
    * `direction` or its `refs`, `end`, `reason`, one analysis topic / act, one deflection).
    * Since §3 0.2.14 (#83): "brain_early" (the brain decision was resolved from the streamed JSON prefix as soon as
    * the top-level `reason` key started; the decision equals the full parse except `reason`, which is then "").
+   * Since §3 0.2.15 (#91 R4): "brain_lenient:<path>=<value>" (one invalid release / ICE release item dropped, the
+   * others kept; `<value>` = the bad value sanitised to [a-z_]{1,12}, absent when not a string), e.g.
+   * "brain_lenient:releases.0.toStage=done".
    */
   events: string[];
 }

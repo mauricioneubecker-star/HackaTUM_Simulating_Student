@@ -75,7 +75,7 @@ describe("createBrain: valid output", () => {
 describe("createBrain: failures reject with a BrainError", () => {
   it.each<[string, string[], BrainErrorCode]>([
     ["garbage", ["I think the patient ", "should say yes."], "invalid_json"],
-    ["a bad release enum", [validDecisionJson({ releases: [{ factId: "F-smoking", toStage: "known", addressedBy: "direct", evidence: "" }] })], "schema"],
+    ["releases not a list", [validDecisionJson({ releases: {} })], "schema"],
     ["no deltas", [], "empty"],
     ["whitespace only", ["  ", "\n"], "empty"],
   ])("%s → %s", async (_label, script, code) => {
@@ -91,10 +91,17 @@ describe("createBrain: failures reject with a BrainError", () => {
   });
 
   it("#80: a schema rejection carries the failing path", async () => {
-    const llm = new FakeLlmClient([validDecisionJson({ releases: [{ factId: "F-smoking", toStage: "known", addressedBy: "direct", evidence: "" }] })]);
+    const llm = new FakeLlmClient([validDecisionJson({ analysis: { topics: [] } })]);
     const err = await rejection(createBrain(ANGINA, CONFIG, llm).decide(input(), new AbortController().signal));
     expect(err.code).toBe("schema");
-    expect(err.path).toBe("releases.0.toStage");
+    expect(err.path).toBe("analysis.acts");
+  });
+
+  it("#91 R4: a bad release enum drops that release leniently instead of rejecting", async () => {
+    const llm = new FakeLlmClient([validDecisionJson({ releases: [{ factId: "F-smoking", toStage: "known", addressedBy: "direct", evidence: "" }] })]);
+    const d = await createBrain(ANGINA, CONFIG, llm).decide(input(), new AbortController().signal);
+    expect(d.releases).toEqual([]);
+    expect(d.events).toEqual(["brain_lenient:releases.0.toStage=known"]);
   });
 
   it("wraps a throwing client as llm_error, keeps the cause and leaves its message out", async () => {

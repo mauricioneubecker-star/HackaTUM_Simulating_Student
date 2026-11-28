@@ -791,7 +791,8 @@ export interface BrainDecision {
   /**
    * Since 0.1.26 (#80), optional, set by the engine's parser, never by the model (a model-written `events` key is
    * stripped): turn-log events about the parse, e.g. `brain_lenient:<path>` when an invalid optional part or an
-   * unknown key was dropped instead of rejecting the decision. The engine appends them to the turn's events.
+   * unknown key was dropped instead of rejecting the decision; since 0.1.30 (#91) `brain_lenient:<path>=<value>` for
+   * one dropped release / ICE release item. The engine appends them to the turn's events.
    */
   events?: string[];
 }

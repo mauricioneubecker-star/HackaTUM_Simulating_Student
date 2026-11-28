@@ -188,7 +188,8 @@ describe("createBrain early resolve", () => {
   });
 
   it("a malformed prefix falls back to the full text: the error comes only after the whole stream", async () => {
-    const bad = ordered({ ...fullDecision(), releases: [{ factId: "F-smoking", toStage: "nope", addressedBy: "direct", evidence: "x" }] });
+    // #91 R4: a bad release item is dropped leniently now, so the strict defect is a release list that is no list
+    const bad = ordered({ ...fullDecision(), releases: { factId: "F-smoking", toStage: "nope", addressedBy: "direct", evidence: "x" } });
     const { llm, release, ended } = gatedClient(bad);
     let settled = false;
     const pending = createBrain(ANGINA, CONFIG, llm)

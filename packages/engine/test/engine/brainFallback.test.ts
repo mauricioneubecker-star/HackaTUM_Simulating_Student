@@ -278,4 +278,16 @@ describe("#80 brain_error:schema:<path> and brain_lenient events", () => {
     expect(parseEventsOf(d)).toEqual(["brain_lenient:mood"]);
     expect(parseEventsOf(DECISION)).toEqual([]);
   });
+
+  it("#91 R4: parseEventsOf keeps brain_lenient:<path>=<value> only with a sanitised value", () => {
+    const events = [
+      "brain_lenient:releases.0.toStage=done",
+      "brain_lenient:releases.0.toStage=Done",
+      "brain_lenient:releases.0.toStage=done now",
+      "brain_lenient:releases.0.toStage=abcdefghijklm",
+      "brain_lenient:releases.0.toStage=",
+    ];
+    const d = { ...DECISION, events } as unknown as BrainDecision;
+    expect(parseEventsOf(d)).toEqual(["brain_lenient:releases.0.toStage=done"]);
+  });
 });
