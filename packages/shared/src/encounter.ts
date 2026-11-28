@@ -29,7 +29,7 @@
 
 import type { MvpCaseFile, Unit } from "./case.js";
 import type { CommitResult, EmotionLabel, PatientEngine, PatientReply, ReplyResult, SpokenReport } from "./runtime.js";
-import type { TurnLatency, VipControlMessage, VipStateEvent } from "./protocol.js";
+import type { TurnLatency, VipControlMessage, VipStateEvent, VoicePipeline } from "./protocol.js";
 import type { TurnLogger, TurnLogLine } from "./turnlog.js";
 
 /** Default wait for a missing commit before the next turn (see the pending commit rule above). */
@@ -54,6 +54,11 @@ export interface EncounterOptions {
   allowDebug: boolean;
   /** Models for the turn log (speaker, stt, tts, analyzer). */
   models: TurnLogLine["models"];
+  /**
+   * Since §5 0.1.10: voice pipeline of this session (DispatchMetadata.pipeline, else the agent default), copied into
+   * every `TurnLogLine.pipeline`. Omit in text / cli / eval mode.
+   */
+  pipeline?: VoicePipeline;
   /** `TurnLogLine.engine`, default "engine@dev" (stage 2: "engine@" + git SHA). */
   engineLabel?: string;
   /** Pending commit rule wait, ms (default DEFAULT_PENDING_COMMIT_WAIT_MS). */

@@ -1,0 +1,460 @@
+/**
+ * `createEncounter` (T-CM6 S1.0): transport-free session orchestration around one PatientEngine.
+ * Contract and rules: packages/shared/src/encounter.ts (CONTRACTS §5 0.1.2+), brief docs/build/T-CM6-demo-integration.md §3.0.
+ *
+ * Owns: VipStateEvent construction, the debug-gating / leak rule, per-turn latency assembly (S1.0b, ./latency.ts),
+ * TurnLogLine writing (./buildTurnLogLine.ts) and the pending-commit rule. Agent, server and CLI only adapt it.
+ *
+ * Edge cases (cold review 2026-11-28):
+ *   - `late_commit` has no line of its own; it is attached to the next written line (lost if none follows).
+ *   - `end()` / `close()` do not commit a reply that is still pending, so it gets no log line; a commit that
+ *     arrives after `end()` is still logged.
+ *   - A failed forced commit (pending-commit rule) is logged to stderr and does not block the next turn.
+ */
+
+import type {
+  CommitResult,
+  CreateEncounter,
+  Encounter,
+  EncounterCommitExtra,
+  EncounterEvent,
+  EncounterOptions,
+  EncounterReply,
+  EncounterTurnOptions,
+  PatientReply,
+  ReplyResult,
+  SpokenReport,
+  TurnLatency,
+  VipControlMessage,
+  VipStateEvent,
+} from "@vip/shared";
+import { DEFAULT_PENDING_COMMIT_WAIT_MS } from "@vip/shared";
+import { buildTurnLogLine } from "./buildTurnLogLine.js";
+import { assembleTurnLatency, hasCompleteSentence, type StreamTimes } from "./latency.js";
+
+/**
+ * Max wait in commit() for the engine's `reply.done` (the transport has finished playback, so the stream normally
+ * ended already). Guards against a transport that never consumed `reply.text`; the line is then logged with a
+ * placeholder result and event `reply_result_missing`.
+ */
+const DONE_WAIT_MS = 1000;
+
+/**
+ * Max wait for `reply.done` when the pending-commit rule commits a reply itself (voice: the cut-off stream is still
+ * draining after the barge-in abort). Short, because the next student turn waits for it.
+ */
+const FORCED_DONE_WAIT_MS = 150;
+
+const EMPTY_COMMIT: CommitResult = { revealed: [], iceRevealed: [], unheard: [] };
+
+/** A reply awaiting (or going through) its commit. */
+interface PendingReply {
+  reply: PatientReply;
+  student: string;
+  t0: number;
+  brainStart: number;
+  stream: StreamTimes;
+  commitStarted: boolean;
+  /** Resolves when commit() starts for this reply. */
+  started: Promise<void>;
+  markStarted: () => void;
+  /** Resolves when the commit finished (log written, events emitted). */
+  settled: Promise<void>;
+  markSettled: () => void;
+}
+
+/**
+ * Promise with an external resolver.
+ * @returns The promise and its resolve function.
+ */
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve!: () => void;
+  const promise = new Promise<void>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
+/**
+ * Resolve with `p`'s value, or with undefined after `ms`.
+ * @param p Promise to wait for.
+ * @param ms Max wait in ms.
+ * @returns The value or undefined on timeout.
+ */
+async function within<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<undefined>((r) => (timer = setTimeout(() => r(undefined), ms)));
+  try {
+    return await Promise.race([p, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Wrap a reply's text stream to record first delta, first complete sentence and stream end.
+ * @param src Engine text deltas.
+ * @param times Receives epoch-ms observations.
+ * @param now Clock.
+ * @param signal Turn signal; an aborted stream gets no `replyEnd`.
+ * @returns The same deltas.
+ */
+async function* tracked(
+  src: AsyncIterable<string>,
+  times: StreamTimes,
+  now: () => number,
+  signal?: AbortSignal,
+): AsyncIterable<string> {
+  let acc = "";
+  for await (const delta of src) {
+    if (delta) {
+      times.firstDelta ??= now();
+      acc += delta;
+      if (times.firstSentenceReady === undefined && hasCompleteSentence(acc)) times.firstSentenceReady = now();
+    }
+    yield delta;
+  }
+  if (signal?.aborted) return;
+  const end = now();
+  if (times.firstSentenceReady === undefined && acc.trim()) times.firstSentenceReady = end;
+  times.replyEnd = end;
+}
+
+/**
+ * Stand-in result when the engine's `done` did not resolve in time (stream never consumed).
+ * @returns A zero result marked aborted.
+ */
+function missingResult(): ReplyResult {
+  return {
+    raw: "",
+    clean: "",
+    sentences: [],
+    aborted: true,
+    usage: { inputTokens: 0, outputTokens: 0 },
+    timings: { analyzeMs: 0, planMs: 0, speakerTotalMs: 0 },
+  };
+}
+
+class EncounterImpl implements Encounter {
+  /** Session id (= the engine's). */
+  readonly sessionId: string;
+  private debugOn: boolean;
+  private endedFlag = false;
+  private pending: PendingReply | undefined;
+  /** In-flight commit, so turn() / close() can wait for it. */
+  private committing: PendingReply | undefined;
+  /** Replies committed by the pending-commit rule; a later commit for them is a `late_commit`. */
+  private readonly forced = new Set<string>();
+  /** Events to attach to the next log line (e.g. `late_commit`, which has no line of its own). */
+  private carryEvents: string[] = [];
+  private readonly listeners = new Set<(e: EncounterEvent) => void>();
+  private readonly now: () => number;
+
+  /** @param opts Encounter options (engine, case, logger, mode, debug flags, models). */
+  constructor(private readonly opts: EncounterOptions) {
+    this.sessionId = opts.engine.sessionId;
+    this.debugOn = opts.debug && opts.allowDebug;
+    this.now = opts.now ?? Date.now;
+  }
+
+  /** @returns Effective debug flag. */
+  get debug(): boolean {
+    return this.debugOn;
+  }
+  /** @returns True after `session_ended` was emitted. */
+  get ended(): boolean {
+    return this.endedFlag;
+  }
+  /** @returns Reply awaiting its commit, if any. */
+  get pendingReplyId(): string | undefined {
+    return this.pending?.reply.replyId;
+  }
+
+  /**
+   * Start the encounter: `session_started`, then the opener and its `patient_emotion`.
+   * @param opts Signal and latency t0.
+   * @returns The opener in flight.
+   */
+  async open(opts: EncounterTurnOptions = {}): Promise<EncounterReply> {
+    if (this.endedFlag) throw new Error(`Encounter ${this.sessionId} has ended`);
+    const t0 = opts.t0 ?? this.now();
+    const { engine, caseFile } = this.opts;
+    const persona = caseFile.personas.find((p) => p.id === engine.personaId);
+    this.emitState({
+      type: "session_started",
+      sessionId: this.sessionId,
+      caseId: engine.caseId,
+      personaId: engine.personaId,
+      personaName: persona?.person.name ?? engine.personaId,
+      doorNote: caseFile.medical.scenario.doorNote,
+    });
+    const brainStart = this.now();
+    const reply = await engine.open(opts.signal);
+    return this.start(reply, "", t0, brainStart, opts.signal);
+  }
+
+  /**
+   * One student turn (pending-commit rule first).
+   * @param studentText Final transcript or typed text.
+   * @param opts Signal, studentInterrupted, latency t0.
+   * @returns The reply in flight.
+   */
+  async turn(studentText: string, opts: EncounterTurnOptions = {}): Promise<EncounterReply> {
+    const t0 = opts.t0 ?? this.now();
+    if (this.endedFlag) throw new Error(`Encounter ${this.sessionId} has ended`);
+    await this.resolvePending();
+    if (this.endedFlag) throw new Error(`Encounter ${this.sessionId} has ended`);
+    const brainStart = this.now();
+    const reply = await this.opts.engine.respond(studentText, {
+      ...(opts.signal ? { signal: opts.signal } : {}),
+      ...(opts.studentInterrupted !== undefined ? { studentInterrupted: opts.studentInterrupted } : {}),
+    });
+    return this.start(reply, studentText, t0, brainStart, opts.signal);
+  }
+
+  /**
+   * Commit what was heard; writes the turn line (see Encounter.commit).
+   * @param replyId Reply to commit.
+   * @param spoken Heard text and interruption flag.
+   * @param extra Transport latency and events.
+   * @returns The engine's commit result (empty for unknown / already committed replies).
+   */
+  async commit(replyId: string, spoken: SpokenReport, extra: EncounterCommitExtra = {}): Promise<CommitResult> {
+    const p = this.pending;
+    if (!p || p.reply.replyId !== replyId) {
+      if (this.forced.delete(replyId)) this.carryEvents.push("late_commit");
+      return EMPTY_COMMIT;
+    }
+    return this.doCommit(p, spoken, extra, DONE_WAIT_MS);
+  }
+
+  /**
+   * Apply a control message; unknown types are ignored.
+   * @param msg Parsed control message.
+   * @returns Nothing.
+   */
+  control(msg: VipControlMessage): void {
+    if (msg.type === "end_session") this.end("user");
+    else if (msg.type === "set_debug" && this.opts.allowDebug) this.debugOn = msg.debug;
+  }
+
+  /**
+   * End from the transport side; emits `session_ended` once.
+   * @param reason Why it ended.
+   * @returns Nothing.
+   */
+  end(reason: "user" | "timeout" | "error"): void {
+    this.finish(reason);
+  }
+
+  /**
+   * Subscribe to events.
+   * @param listener Called synchronously for every event, in order.
+   * @returns Unsubscribe function.
+   */
+  on(listener: (e: EncounterEvent) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  /**
+   * Wait for an in-flight commit, then close the logger.
+   * @returns Resolves when the log is on disk.
+   */
+  async close(): Promise<void> {
+    if (this.committing) await this.committing.settled;
+    await this.opts.logger.close();
+  }
+
+  /**
+   * Register a fresh reply as pending, emit `patient_emotion`, wrap it for the transport.
+   * @param reply Engine reply.
+   * @param student Student text of this turn ("" for the opener).
+   * @param t0 Latency t0, epoch ms.
+   * @param brainStart When the engine was called, epoch ms.
+   * @param signal Turn signal.
+   * @returns The transport view of the reply.
+   */
+  private start(
+    reply: PatientReply,
+    student: string,
+    t0: number,
+    brainStart: number,
+    signal?: AbortSignal,
+  ): EncounterReply {
+    const started = deferred();
+    const settled = deferred();
+    const stream: StreamTimes = {};
+    this.pending = {
+      reply,
+      student,
+      t0,
+      brainStart,
+      stream,
+      commitStarted: false,
+      started: started.promise,
+      markStarted: started.resolve,
+      settled: settled.promise,
+      markSettled: settled.resolve,
+    };
+    const { label, intensity } = reply.plan.affect;
+    this.emitState({ type: "patient_emotion", turn: reply.turn, emotion: label, intensity, at: this.now() });
+    return {
+      replyId: reply.replyId,
+      turn: reply.turn,
+      emotion: { label, intensity },
+      tts: reply.tts,
+      text: tracked(reply.text, stream, this.now, signal),
+      ...(reply.segments ? { segments: reply.segments } : {}),
+      ending: reply.plan.end !== undefined,
+      done: reply.done.then((r) => ({ clean: r.clean, aborted: r.aborted })),
+    };
+  }
+
+  /**
+   * Pending-commit rule: wait ≤ pendingCommitWaitMs for the pending reply's commit, else commit it as
+   * interrupted with unknown heard text (event `commit_missing`); also waits for a commit already in flight.
+   * @returns Resolves when no reply is pending any more.
+   */
+  private async resolvePending(): Promise<void> {
+    const p = this.pending;
+    if (p && !p.commitStarted)
+      await within(p.started, this.opts.pendingCommitWaitMs ?? DEFAULT_PENDING_COMMIT_WAIT_MS);
+    if (this.pending && !this.pending.commitStarted) {
+      const missing = this.pending;
+      this.forced.add(missing.reply.replyId);
+      try {
+        await this.doCommit(
+          missing,
+          { heardText: "", interrupted: true },
+          { events: ["commit_missing"] },
+          FORCED_DONE_WAIT_MS,
+        );
+      } catch (err) {
+        // A failed forced commit must not cost the student's next turn.
+        console.error(`[encounter ${this.sessionId}] forced commit failed`, err);
+      }
+    }
+    if (this.committing) await this.committing.settled;
+  }
+
+  /**
+   * Commit to the engine, then emit `turn_debug` (debug only), write the line, emit `turn_logged`, and end on an
+   * end trigger.
+   * @param p The pending reply.
+   * @param spoken What was heard.
+   * @param extra Transport latency and events.
+   * @param doneWaitMs Max wait for `reply.done`.
+   * @returns The engine's commit result.
+   */
+  private async doCommit(
+    p: PendingReply,
+    spoken: SpokenReport,
+    extra: EncounterCommitExtra,
+    doneWaitMs: number,
+  ): Promise<CommitResult> {
+    p.commitStarted = true;
+    this.pending = undefined;
+    this.committing = p;
+    p.markStarted();
+    const { engine, logger, mode, models } = this.opts;
+    try {
+      const commit = engine.commit(p.reply.replyId, spoken);
+      const result = await within(p.reply.done, doneWaitMs);
+      const events = [...this.carryEvents.splice(0), ...(extra.events ?? [])];
+      if (!result) events.push("reply_result_missing");
+      const latency: TurnLatency = assembleTurnLatency({
+        t0: p.t0,
+        brainStart: p.brainStart,
+        ...(result ? { result } : {}),
+        stream: p.stream,
+        ...(extra.latency ? { extra: extra.latency } : {}),
+        mode,
+      });
+      const snapshot = engine.snapshot();
+      const line = buildTurnLogLine({
+        mode,
+        engine: this.opts.engineLabel ?? "engine@dev",
+        ...(this.opts.pipeline ? { pipeline: this.opts.pipeline } : {}),
+        models,
+        snapshot,
+        student: p.student,
+        reply: p.reply,
+        result: result ?? missingResult(),
+        spoken,
+        commit,
+        latency,
+        events,
+      });
+      const plan = p.reply.plan;
+      if (this.debugOn)
+        this.emitState({
+          type: "turn_debug",
+          debug: {
+            turn: plan.turn,
+            topics: plan.analysis.topics,
+            acts: plan.analysis.acts,
+            released: plan.releases,
+            iceReleased: plan.iceReleases,
+            deflections: plan.deflections,
+          },
+          commit,
+          rapport: plan.rapport,
+          affect: plan.affect,
+          latency,
+          snapshot,
+        });
+      logger.write(line);
+      this.emit({ kind: "turn_logged", line });
+      if (plan.end) this.finish("end_trigger");
+      return commit;
+    } finally {
+      if (this.committing === p) this.committing = undefined;
+      p.markSettled();
+    }
+  }
+
+  /**
+   * Emit `session_ended` once (snapshot only with debug on).
+   * @param reason Why it ended.
+   * @returns Nothing.
+   */
+  private finish(reason: "end_trigger" | "user" | "timeout" | "error"): void {
+    if (this.endedFlag) return;
+    this.endedFlag = true;
+    this.emitState({
+      type: "session_ended",
+      reason,
+      ...(this.debugOn ? { snapshot: this.opts.engine.snapshot() } : {}),
+    });
+  }
+
+  /**
+   * Emit a client-safe state event.
+   * @param event The state event.
+   * @returns Nothing.
+   */
+  private emitState(event: VipStateEvent): void {
+    this.emit({ kind: "state", event });
+  }
+
+  /**
+   * Deliver an event to all listeners; a throwing listener does not break the encounter.
+   * @param e The event.
+   * @returns Nothing.
+   */
+  private emit(e: EncounterEvent): void {
+    for (const l of [...this.listeners]) {
+      try {
+        l(e);
+      } catch (err) {
+        console.error(`[encounter ${this.sessionId}] listener failed`, err);
+      }
+    }
+  }
+}
+
+/**
+ * Create an Encounter for one session.
+ * @param opts Engine, case, logger, mode, debug flags, models (+ optional pipeline, engine label, wait, clock).
+ * @returns The Encounter.
+ */
+export const createEncounter: CreateEncounter = (opts) => new EncounterImpl(opts);

@@ -1,0 +1,468 @@
+/**
+ * Encounter tests (T-CM6 S1.0 / S1.0b, brief docs/build/T-CM6-demo-integration.md §3.0): fake engine, in-memory
+ * TurnLogger, injected clock. No LiveKit, no Fastify, no network.
+ */
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import type {
+  EncounterEvent,
+  EncounterOptions,
+  EncounterReply,
+  LatencyMarkName,
+  LlmClient,
+  TurnLogLine,
+  TurnLogger,
+  VipStateEvent,
+} from "@vip/shared";
+import { FIXTURE_TEXT_OPEN_TURN, FIXTURE_TEXT_STUDENT_TURN, fakeEngineFactory } from "@vip/shared/testing";
+import { loadRepoCase } from "@vip/shared/testing/contract";
+import { buildTurnLogLine, createEncounter } from "../../src/index.js";
+
+const CASE = loadRepoCase("angina-stable-001");
+
+/** In-memory TurnLogger. */
+class MemoryLogger implements TurnLogger {
+  lines: TurnLogLine[] = [];
+  closed = false;
+  /** @param line Line to keep. */
+  write(line: TurnLogLine): void {
+    this.lines.push(line);
+  }
+  /** @returns Resolves immediately. */
+  async close(): Promise<void> {
+    this.closed = true;
+  }
+}
+
+/**
+ * Build an Encounter on the fake engine with an auto-advancing clock (+10 ms per call).
+ * @param over Option overrides.
+ * @returns Encounter, logger, collected events and helpers.
+ */
+function setup(over: Partial<EncounterOptions> = {}) {
+  let t = 1_764_300_000_000;
+  const engine = fakeEngineFactory.create({
+    caseFile: CASE,
+    personaId: "P-downplayer",
+    llm: {} as LlmClient,
+    config: { speakerModel: "none" },
+    sessionId: "fixture-session",
+  });
+  const logger = new MemoryLogger();
+  const enc = createEncounter({
+    engine,
+    caseFile: CASE,
+    logger,
+    mode: "text",
+    debug: false,
+    allowDebug: false,
+    models: { speaker: "template" },
+    now: () => (t += 10),
+    ...over,
+  });
+  const events: EncounterEvent[] = [];
+  enc.on((e) => events.push(e));
+  const states = (): VipStateEvent[] => events.flatMap((e) => (e.kind === "state" ? [e.event] : []));
+  return { enc, engine, logger, events, states };
+}
+
+/**
+ * Stream a reply to the end.
+ * @param r Reply in flight.
+ * @returns Full text.
+ */
+async function read(r: EncounterReply): Promise<string> {
+  let s = "";
+  for await (const d of r.text) s += d;
+  return s;
+}
+
+/**
+ * Stream a reply and commit it as fully heard (text mode).
+ * @param enc Encounter.
+ * @param r Reply in flight.
+ * @returns Full text.
+ */
+async function hear(enc: ReturnType<typeof setup>["enc"], r: EncounterReply): Promise<string> {
+  const text = await read(r);
+  await enc.commit(r.replyId, { heardText: text, interrupted: false });
+  return text;
+}
+
+/**
+ * State-event types of a fixture.
+ * @param fixture SSE fixture.
+ * @returns The `state` events' types in order.
+ */
+const fixtureStateTypes = (fixture: typeof FIXTURE_TEXT_OPEN_TURN): string[] =>
+  fixture.flatMap((e) => (e.type === "state" ? [e.event.type] : []));
+
+/** Mark order of a text-mode turn (the first delta = firstAudio comes before the first full sentence). */
+const TEXT_MARK_ORDER: LatencyMarkName[] = ["brainStart", "firstAudio", "firstSentenceReady", "replyEnd"];
+
+/** Zod mirror of TurnLogLine v0.2 (packages/shared/src/turnlog.ts). */
+const Stage = z.enum(["vague", "full", "untruth", "corrected"]);
+const TurnLogLineSchema = z.strictObject({
+  v: z.literal("0.2"),
+  ts: z.iso.datetime(),
+  sessionId: z.string(),
+  caseId: z.string(),
+  personaId: z.string(),
+  mode: z.enum(["voice", "text", "cli", "eval"]),
+  engine: z.string(),
+  pipeline: z.enum(["cascade", "realtime"]).optional(),
+  models: z.strictObject({
+    speaker: z.string(),
+    analyzer: z.string().optional(),
+    stt: z.string().optional(),
+    tts: z.string().optional(),
+  }),
+  turn: z.number().int().min(0),
+  student: z.string(),
+  patientRaw: z.string(),
+  patientHeard: z.string(),
+  interrupted: z.boolean(),
+  topics: z.array(z.string()),
+  acts: z.array(z.string()),
+  analyzer: z.enum(["rules", "llm", "rules+llm", "llm_timeout"]),
+  director: z.record(z.string(), z.unknown()).optional(),
+  released: z.array(z.strictObject({ id: z.string(), toStage: Stage, because: z.string() })),
+  revealed: z.array(z.strictObject({ id: z.string(), stage: Stage })),
+  iceRevealed: z.array(z.string()),
+  deflections: z.array(z.strictObject({ topic: z.string(), reason: z.enum(["rapport_too_low", "not_in_case"]) })),
+  rapport: z.number(),
+  affect: z.object({ label: z.string(), intensity: z.number() }),
+  ttsInstructions: z.string().optional(),
+  latency: z.object({
+    analyzeMs: z.number(),
+    planMs: z.number(),
+    firstAudioMs: z.number().optional(),
+    marks: z.record(z.string(), z.number().min(0)).optional(),
+  }),
+  tokens: z.strictObject({
+    speakerIn: z.number(),
+    speakerOut: z.number(),
+    speakerCached: z.number().optional(),
+    analyzerIn: z.number().optional(),
+    analyzerOut: z.number().optional(),
+  }),
+  events: z.array(z.string()),
+});
+
+describe("Encounter: events", () => {
+  it("open() emits session_started then patient_emotion, like FIXTURE_TEXT_OPEN_TURN", async () => {
+    const { enc, states } = setup();
+    const r = await enc.open();
+    expect(states().map((e) => e.type)).toEqual(fixtureStateTypes(FIXTURE_TEXT_OPEN_TURN));
+    const fixtureStart = FIXTURE_TEXT_OPEN_TURN[0]!;
+    if (fixtureStart.type !== "state") throw new Error("fixture changed");
+    expect(states()[0]).toEqual({ ...fixtureStart.event, doorNote: CASE.medical.scenario.doorNote });
+    expect(states()[1]).toMatchObject({ type: "patient_emotion", turn: 0, emotion: "calm", intensity: 0.2 });
+    expect(typeof (states()[1] as { at?: number }).at).toBe("number");
+    expect(r).toMatchObject({ turn: 0, ending: false, emotion: { label: "calm" } });
+    expect(r).not.toHaveProperty("plan");
+    expect(await read(r)).toBe(CASE.personas[0].opener);
+    expect(enc.pendingReplyId).toBe(r.replyId);
+  });
+
+  it("student turn in tutor mode: patient_emotion then turn_debug, like FIXTURE_TEXT_STUDENT_TURN", async () => {
+    const { enc, states } = setup({ debug: true, allowDebug: true });
+    await hear(enc, await enc.open());
+    const before = states().length;
+    const r = await enc.turn("Do you smoke?");
+    expect(await hear(enc, r)).toBe("Now and then.");
+    const turnStates = states().slice(before);
+    expect(turnStates.map((e) => e.type)).toEqual(fixtureStateTypes(FIXTURE_TEXT_STUDENT_TURN));
+    const dbg = turnStates[1];
+    if (dbg?.type !== "turn_debug") throw new Error("no turn_debug");
+    expect(dbg.debug.released.map((x) => [x.id, x.toStage])).toEqual([["F-smoking", "vague"]]);
+    expect(dbg.commit.revealed).toEqual([{ id: "F-smoking", stage: "vague" }]);
+    expect(dbg.snapshot.facts["F-smoking"]?.stage).toBe("vague");
+    expect(dbg.latency.firstAudioMs).toBeGreaterThan(0);
+  });
+
+  it("student mode: no turn_debug and no snapshot anywhere", async () => {
+    const { enc, states } = setup({ debug: false, allowDebug: true });
+    await hear(enc, await enc.open());
+    await hear(enc, await enc.turn("Do you smoke?"));
+    enc.control({ type: "end_session" });
+    expect(states().some((e) => e.type === "turn_debug")).toBe(false);
+    expect(states().at(-1)).toEqual({ type: "session_ended", reason: "user" });
+  });
+
+  it("allowDebug false wins over debug true and over set_debug", async () => {
+    const { enc, states } = setup({ debug: true, allowDebug: false });
+    expect(enc.debug).toBe(false);
+    enc.control({ type: "set_debug", debug: true });
+    expect(enc.debug).toBe(false);
+    await hear(enc, await enc.open());
+    await hear(enc, await enc.turn("Do you smoke?"));
+    enc.end("user");
+    expect(states().some((e) => e.type === "turn_debug")).toBe(false);
+    expect(states().at(-1)).not.toHaveProperty("snapshot");
+  });
+
+  it("set_debug toggles tutor data when allowed; snapshot in session_ended only with debug on", async () => {
+    const { enc, states } = setup({ debug: false, allowDebug: true });
+    await hear(enc, await enc.open());
+    enc.control({ type: "set_debug", debug: true });
+    await hear(enc, await enc.turn("Do you smoke?"));
+    expect(states().filter((e) => e.type === "turn_debug")).toHaveLength(1);
+    enc.end("user");
+    expect(states().at(-1)).toMatchObject({ type: "session_ended", reason: "user", snapshot: { turn: 1 } });
+  });
+
+  it("only state events carry no hidden data; turn_logged is a separate kind", async () => {
+    const { enc, events } = setup();
+    await hear(enc, await enc.open());
+    await hear(enc, await enc.turn("Do you smoke?"));
+    const stateJson = JSON.stringify(events.filter((e) => e.kind === "state"));
+    expect(stateJson).not.toContain("F-smoking");
+    expect(events.filter((e) => e.kind === "turn_logged")).toHaveLength(2);
+  });
+
+  it("end trigger: session_ended {end_trigger} after the commit's turn_logged, then turn() rejects", async () => {
+    const { enc, events, states } = setup();
+    await hear(enc, await enc.open());
+    const r = await enc.turn("Thank you, that's all");
+    expect(r.ending).toBe(true);
+    expect(enc.ended).toBe(false);
+    await hear(enc, r);
+    expect(enc.ended).toBe(true);
+    expect(events.at(-2)?.kind).toBe("turn_logged");
+    expect(states().at(-1)).toEqual({ type: "session_ended", reason: "end_trigger" });
+    enc.end("user");
+    expect(states().filter((e) => e.type === "session_ended")).toHaveLength(1);
+    await expect(enc.turn("One more thing")).rejects.toThrow(/ended/);
+  });
+
+  it("end() is idempotent and a throwing listener does not break the encounter", async () => {
+    const { enc, states } = setup();
+    enc.on(() => {
+      throw new Error("boom");
+    });
+    const err = console.error;
+    console.error = () => {};
+    try {
+      await hear(enc, await enc.open());
+    } finally {
+      console.error = err;
+    }
+    enc.end("timeout");
+    enc.end("error");
+    enc.control({ type: "end_session" });
+    expect(states().filter((e) => e.type === "session_ended")).toEqual([{ type: "session_ended", reason: "timeout" }]);
+  });
+
+  it("close() closes the logger", async () => {
+    const { enc, logger } = setup();
+    await hear(enc, await enc.open());
+    await enc.close();
+    expect(logger.closed).toBe(true);
+  });
+});
+
+describe("Encounter: turn log", () => {
+  it("writes one schema-valid line per commit with latency.firstAudioMs (text mode)", async () => {
+    const { enc, logger } = setup({ engineLabel: "engine@test" });
+    await hear(enc, await enc.open());
+    await hear(enc, await enc.turn("Do you smoke?"));
+    expect(logger.lines).toHaveLength(2);
+    for (const line of logger.lines) {
+      expect(() => TurnLogLineSchema.parse(line)).not.toThrow();
+      expect(line.latency.firstAudioMs).toBeGreaterThan(0);
+    }
+    const [l0, l1] = logger.lines;
+    expect(l0).toMatchObject({ turn: 0, student: "", engine: "engine@test", mode: "text" });
+    expect(l0).not.toHaveProperty("pipeline");
+    expect(l1).toMatchObject({
+      turn: 1,
+      student: "Do you smoke?",
+      patientHeard: "Now and then.",
+      released: [{ id: "F-smoking", toStage: "vague" }],
+      revealed: [{ id: "F-smoking", stage: "vague" }],
+      events: [],
+    });
+  });
+
+  it("text mode latency: engine/stream marks present, >= 0 and monotone; hops consistent", async () => {
+    const { enc, logger } = setup();
+    await hear(enc, await enc.open());
+    await hear(enc, await enc.turn("Do you smoke?", { t0: 1_764_300_000_000 }));
+    for (const { latency } of logger.lines) {
+      const marks = latency.marks!;
+      expect(Object.keys(marks).sort()).toEqual(["brainStart", "firstAudio", "firstSentenceReady", "replyEnd"]);
+      const ordered = TEXT_MARK_ORDER.flatMap((m) => (marks[m] === undefined ? [] : [marks[m]!]));
+      expect(ordered.every((v) => v >= 0)).toBe(true);
+      expect([...ordered].sort((a, b) => a - b)).toEqual(ordered);
+      expect(latency.handoffMs).toBe(marks.brainStart);
+      expect(latency.firstAudioMs).toBe(marks.firstAudio);
+      expect(latency.totalMs).toBe(marks.replyEnd);
+      expect(latency).not.toHaveProperty("ttsFirstAudioMs");
+      expect(latency).not.toHaveProperty("sttMs");
+    }
+  });
+
+  it("voice mode: transport marks merged, pipeline copied, firstAudioMs only from the transport", async () => {
+    const { enc, logger } = setup({ mode: "voice", pipeline: "cascade" });
+    const r0 = await enc.open();
+    const t0 = await read(r0);
+    await enc.commit(r0.replyId, { heardText: t0, interrupted: false });
+    const r1 = await enc.turn("Do you smoke?");
+    const t1 = await read(r1);
+    await enc.commit(
+      r1.replyId,
+      { heardText: t1, interrupted: false },
+      { latency: { marks: { eou: 150, transcriptFinal: 300, ttsRequest: 600, ttsFirstAudio: 850, firstAudio: 900 } } },
+    );
+    const [l0, l1] = logger.lines;
+    expect(l0?.pipeline).toBe("cascade");
+    expect(l0?.latency).not.toHaveProperty("firstAudioMs");
+    expect(l1?.latency).toMatchObject({
+      endpointingMs: 150,
+      sttMs: 300,
+      ttsFirstAudioMs: 250,
+      firstAudioMs: 900,
+    });
+  });
+
+  it("logs a placeholder result + reply_result_missing if the text stream was never consumed", async () => {
+    const { enc, logger } = setup();
+    const r = await enc.open();
+    await enc.commit(r.replyId, { heardText: "Morning.", interrupted: true });
+    expect(logger.lines[0]?.events).toContain("reply_result_missing");
+    expect(logger.lines[0]?.patientHeard).toBe("Morning.");
+  });
+
+  it("unknown or repeated commits return an empty result and write nothing", async () => {
+    const { enc, logger } = setup();
+    const r = await enc.open();
+    await hear(enc, r);
+    const again = await enc.commit(r.replyId, { heardText: "x", interrupted: false });
+    const unknown = await enc.commit("nope", { heardText: "x", interrupted: false });
+    expect(again).toEqual({ revealed: [], iceRevealed: [], unheard: [] });
+    expect(unknown).toEqual(again);
+    expect(logger.lines).toHaveLength(1);
+  });
+});
+
+describe("Encounter: pending commit rule", () => {
+  it("missing commit → committed as interrupted with unknown heard text; the fact stays hidden", async () => {
+    const { enc, engine, logger } = setup({ pendingCommitWaitMs: 20 });
+    await hear(enc, await enc.open());
+    const cut = await enc.turn("Do you smoke?");
+    await read(cut);
+    // no commit: typed input arrives while LiveKit has not reported what was heard
+    const next = await enc.turn("Do you have any allergies?");
+    expect(engine.snapshot().facts["F-smoking"]?.stage).toBe("hidden");
+    const l1 = logger.lines[1]!;
+    expect(l1).toMatchObject({ turn: 1, patientHeard: "", interrupted: true, revealed: [] });
+    expect(l1.events).toContain("commit_missing");
+    // the late commit is ignored and reported on the next line
+    const late = await enc.commit(cut.replyId, { heardText: "Now and then.", interrupted: false });
+    expect(late).toEqual({ revealed: [], iceRevealed: [], unheard: [] });
+    expect(engine.snapshot().facts["F-smoking"]?.stage).toBe("hidden");
+    await hear(enc, next);
+    expect(logger.lines[2]?.events).toEqual(["late_commit"]);
+  });
+
+  it("a commit arriving within the wait is used as reported", async () => {
+    const { enc, engine, logger } = setup({ pendingCommitWaitMs: 500 });
+    await hear(enc, await enc.open());
+    const r = await enc.turn("Do you smoke?");
+    const text = await read(r);
+    setTimeout(() => void enc.commit(r.replyId, { heardText: text, interrupted: false }), 10);
+    await enc.turn("Any allergies?");
+    expect(engine.snapshot().facts["F-smoking"]?.stage).toBe("vague");
+    expect(logger.lines[1]?.events).not.toContain("commit_missing");
+  });
+
+  it("forced commit of a barge-in-aborted reply keeps the engine result (no reply_result_missing) (review, #5)", async () => {
+    const { enc, logger } = setup({ pendingCommitWaitMs: 20 });
+    await hear(enc, await enc.open());
+    const ac = new AbortController();
+    const r = await enc.turn("Does the pain spread anywhere?", { signal: ac.signal });
+    for await (const _ of r.text) ac.abort();
+    // no commit for the cut-off reply; the next typed turn forces it
+    await enc.turn("Any allergies?");
+    const l1 = logger.lines[1]!;
+    expect(l1.events).toEqual(["commit_missing"]);
+    expect(l1.patientRaw.length).toBeGreaterThan(0);
+  });
+
+  it("a failing forced commit does not cost the next turn (review, #5)", async () => {
+    const { enc, engine } = setup({ pendingCommitWaitMs: 20 });
+    await hear(enc, await enc.open());
+    await read(await enc.turn("Do you smoke?"));
+    const realCommit = engine.commit.bind(engine);
+    // throws once (the Encounter's forced commit); the fake's own autocommit in respond() then succeeds
+    engine.commit = () => {
+      engine.commit = realCommit;
+      throw new Error("engine commit failed");
+    };
+    const err = console.error;
+    console.error = () => {};
+    try {
+      const next = await enc.turn("Any allergies?");
+      expect(next.turn).toBe(2);
+    } finally {
+      console.error = err;
+      engine.commit = realCommit;
+    }
+  });
+
+  it("an aborted reply (barge-in) records no replyEnd / totalMs", async () => {
+    const { enc, logger } = setup();
+    await hear(enc, await enc.open());
+    const ac = new AbortController();
+    const r = await enc.turn("Does the pain spread anywhere?", { signal: ac.signal });
+    let heard = "";
+    for await (const d of r.text) {
+      heard += d;
+      ac.abort();
+    }
+    expect((await r.done).aborted).toBe(true);
+    await enc.commit(r.replyId, { heardText: heard, interrupted: true });
+    expect(logger.lines[1]?.latency).not.toHaveProperty("totalMs");
+    expect(logger.lines[1]?.interrupted).toBe(true);
+  });
+});
+
+describe("buildTurnLogLine", () => {
+  it("maps engine results onto a schema-valid TurnLogLine", async () => {
+    const engine = fakeEngineFactory.create({
+      caseFile: CASE,
+      personaId: "P-worrier",
+      llm: {} as LlmClient,
+      config: { speakerModel: "none" },
+      sessionId: "s1",
+    });
+    const reply = await engine.open();
+    for await (const _ of reply.text);
+    const result = await reply.done;
+    const commit = engine.commit(reply.replyId, { heardText: result.clean, interrupted: false });
+    const line = buildTurnLogLine({
+      mode: "voice",
+      engine: "engine@abc",
+      pipeline: "realtime",
+      models: { speaker: "gpt-x", stt: "stt-x", tts: "tts-x" },
+      snapshot: engine.snapshot(),
+      student: "",
+      reply,
+      result: { ...result, usage: { inputTokens: 10, outputTokens: 5, cachedTokens: 3 } },
+      spoken: { heardText: result.clean, interrupted: false },
+      commit,
+      latency: { analyzeMs: 0, planMs: 0, firstAudioMs: 800 },
+      events: ["stt_empty"],
+    });
+    expect(TurnLogLineSchema.parse(line)).toBeTruthy();
+    expect(line).toMatchObject({
+      sessionId: "s1",
+      personaId: "P-worrier",
+      pipeline: "realtime",
+      tokens: { speakerIn: 10, speakerOut: 5, speakerCached: 3 },
+      events: ["stt_empty"],
+      patientRaw: CASE.personas[1]!.opener,
+    });
+  });
+});

@@ -1,0 +1,50 @@
+/**
+ * The one place that maps engine results onto a `TurnLogLine` (CONTRACTS §3; T-CM6 S1.0, moved here from T-CM2).
+ * Pure apart from the `ts` timestamp. Called by the Encounter once per committed patient turn.
+ */
+
+import type { BuildTurnLogLine, BuildTurnLogLineArgs, TurnLogLine } from "@vip/shared";
+
+/**
+ * Build one turn-log line.
+ * @param args Mode, labels, snapshot, student text, reply + result, what was heard, commit result, latency, events.
+ * @returns The JSON-serialisable log line (schema v0.2).
+ */
+export const buildTurnLogLine: BuildTurnLogLine = (args: BuildTurnLogLineArgs): TurnLogLine => {
+  const { snapshot, reply, result, spoken, commit } = args;
+  const plan = reply.plan;
+  const usage = result.usage;
+  return {
+    v: "0.2",
+    ts: new Date().toISOString(),
+    sessionId: snapshot.sessionId,
+    caseId: snapshot.caseId,
+    personaId: snapshot.personaId,
+    mode: args.mode,
+    engine: args.engine,
+    ...(args.pipeline ? { pipeline: args.pipeline } : {}),
+    models: args.models,
+    turn: reply.turn,
+    student: args.student,
+    patientRaw: result.raw,
+    patientHeard: spoken.heardText,
+    interrupted: spoken.interrupted,
+    topics: plan.analysis.topics,
+    acts: plan.analysis.acts,
+    analyzer: plan.analysis.source,
+    released: plan.releases.map((r) => ({ id: r.id, toStage: r.toStage, because: r.because })),
+    revealed: commit.revealed,
+    iceRevealed: commit.iceRevealed,
+    deflections: plan.deflections,
+    rapport: plan.rapport,
+    affect: plan.affect,
+    ...(reply.tts.instructions ? { ttsInstructions: reply.tts.instructions } : {}),
+    latency: args.latency,
+    tokens: {
+      speakerIn: usage.inputTokens,
+      speakerOut: usage.outputTokens,
+      ...(usage.cachedTokens !== undefined ? { speakerCached: usage.cachedTokens } : {}),
+    },
+    events: args.events ?? [],
+  };
+};
