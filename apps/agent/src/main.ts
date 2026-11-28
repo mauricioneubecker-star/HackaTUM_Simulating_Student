@@ -14,6 +14,7 @@ import {
   createEncounter,
   createEngineFactory,
   createLlmClient,
+  createLlmWarmupFor,
   createTurnLogger,
   createUsageRecorder,
   defaultDeps,
@@ -131,6 +132,10 @@ export default defineAgent({
         console.log(formatSpendLine(usage.records)); // #72: session spend line
       });
 
+      // #83 lever 2: free zero-token request that opens the LLM connection early (LLM_WARMUP, default on; live only).
+      const warmup = createLlmWarmupFor(cfg, { apiKey: process.env.OPENAI_API_KEY });
+      warmup?.warm("session_start");
+
       session = await pipeline.start({
         encounter,
         profile: engine.profile,
@@ -143,6 +148,7 @@ export default defineAgent({
         providers,
         job: ctx,
         usage,
+        ...(warmup ? { warmup: () => warmup.warm("user_speaking") } : {}),
         voiceModels: { stt: providers.sttModel, tts: providers.ttsModel, realtime: realtimeModelId(process.env) },
       });
       // Ended while the session was starting: the listener had no session to stop yet.

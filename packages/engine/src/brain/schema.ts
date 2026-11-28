@@ -95,7 +95,8 @@ const deflectionItemSchema = z.strictObject({ topic, reason: z.enum(DEFLECTION_R
 const lieSchema = z.strictObject({ factId, action: z.enum(LIE_ACTIONS) });
 
 /**
- * Strict schema of one BrainDecision. Unknown keys reject at every level. Missing `releases`, `iceReleases`,
+ * Strict schema of one BrainDecision, keys in the prompt's order (`OUTPUT_KEYS`: `appraisal`, `reason` last, #83).
+ * Unknown keys reject at every level. Missing `releases`, `iceReleases`,
  * `deflections` default to `[]`; missing `reason`, `appraisal.reason`, `direction.note` default to `""`.
  * It does not repair: use parseBrainDecision for raw model output.
  */
@@ -108,12 +109,6 @@ export const BrainDecisionSchema: z.ZodType<BrainDecision> = z.strictObject({
   iceReleases: z.array(iceId).default([]),
   deflections: z.array(deflectionItemSchema).default([]),
   lie: lieSchema.optional(),
-  appraisal: z
-    .strictObject({
-      deltas: z.partialRecord(z.enum(APPRAISAL_KEYS), z.number()),
-      reason: z.string().default(""),
-    })
-    .optional(),
   direction: z
     .strictObject({
       intent: z.enum(STAGE_INTENTS),
@@ -122,6 +117,12 @@ export const BrainDecisionSchema: z.ZodType<BrainDecision> = z.strictObject({
     })
     .optional(),
   end: z.boolean().optional(),
+  appraisal: z
+    .strictObject({
+      deltas: z.partialRecord(z.enum(APPRAISAL_KEYS), z.number()),
+      reason: z.string().default(""),
+    })
+    .optional(),
   reason: z.string().default(""),
 });
 

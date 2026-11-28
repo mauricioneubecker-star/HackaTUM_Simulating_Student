@@ -2,6 +2,9 @@
  * T-CM11 S1.3: the LlmDirector. One LlmClient call per student turn with `config.brainModel`; the streamed text is
  * parsed into a BrainDecision. Every failure rejects with a BrainError (the engine then runs the rule Director);
  * a partial or empty decision is never returned. The engine owns the timeout: it aborts the signal.
+ * #83 lever 3: with early resolve on (env `BRAIN_EARLY_RESOLVE`, default on; never in replay mode) the decision is
+ * returned as soon as the top-level `reason` key starts (`early.ts`); the rest of the stream is drained in the
+ * background so the call's usage is still recorded. A prefix that does not parse falls back to the full text.
  */
 import {
   DEFAULT_LLM_MODE,
@@ -14,6 +17,13 @@ import {
   type MvpCaseFile,
 } from "@vip/shared";
 import { modelParams } from "../llm/index.js";
+import {
+  BRAIN_EARLY_EVENT,
+  BRAIN_EARLY_MISMATCH,
+  earlyDecisionText,
+  earlyMismatch,
+  earlyResolveFromEnv,
+} from "./early.js";
 import { buildBrainMessages } from "./prompt.js";
 import { BrainError, parseBrainDecision } from "./schema.js";
 
@@ -52,27 +62,96 @@ function buildRequest(input: BrainInput, model: string, signal: AbortSignal): Ll
 }
 
 /**
- * Streams the request to the end and returns the concatenated text.
- * @param llm Client.
- * @param req Request (carries the signal).
- * @param signal Abort signal of this call.
- * @returns The full text.
- * @throws {BrainError} `aborted` when the signal aborted (the client may end silently); `llm_error` when the
- *   client throws (the cause is kept; its message is left out because provider errors can quote a masked key).
+ * Compares an early decision with the full parse of the drained answer and reports a disagreement.
+ * @param early The decision returned early.
+ * @param text The complete answer text (may be cut short by an abort: then it does not parse and nothing is said).
+ * @param onMismatch Sink for `brain_early_mismatch:<keys>`.
  */
-async function streamText(llm: LlmClient, req: LlmRequest, signal: AbortSignal): Promise<string> {
-  let text = "";
+function checkEarly(early: BrainDecision, text: string, onMismatch: (event: string) => void): void {
+  let full: BrainDecision;
   try {
-    for await (const item of llm.stream(req)) {
-      if (signal.aborted) break;
-      if (item.type === "delta") text += item.text;
-    }
-  } catch (err) {
-    if (signal.aborted) throw abortedError(signal);
-    throw new BrainError("llm_error", `brain LLM request failed (${(err as Error)?.name ?? "error"})`, { cause: err });
+    full = parseBrainDecision(text);
+  } catch {
+    return;
   }
-  if (signal.aborted) throw abortedError(signal);
-  return text;
+  const keys = earlyMismatch(early, full);
+  if (keys.length) onMismatch(`${BRAIN_EARLY_MISMATCH}${keys.join(",")}`);
+}
+
+/** What {@link streamDecision} produced: the full text, or a decision resolved early from a prefix. */
+type StreamOutcome = { text: string } | { text: string; early: BrainDecision };
+
+/**
+ * Streams the request and returns the concatenated text, or, with `early`, the decision parsed from the first
+ * qualifying prefix (`earlyDecisionText`); after an early result the stream keeps draining (its errors and the
+ * caller's abort are ignored then) so the usage item still reaches the usage recorder.
+ * @param llm Client.
+ * @param req Request (carries the signal the client sees).
+ * @param signal The caller's abort signal of this call.
+ * @param early Whether to try the early resolve.
+ * @param onMismatch Called after the drain when the full answer disagrees with the early decision (keys after
+ *   `reason`, out of the prompted order); the turn has already used the early decision, so this is telemetry only.
+ * @returns The outcome.
+ * @throws {BrainError} `aborted` when the signal aborted before a result (the client may end silently);
+ *   `llm_error` when the client throws first (the cause is kept; its message is left out because provider errors
+ *   can quote a masked key).
+ */
+function streamDecision(
+  llm: LlmClient,
+  req: LlmRequest,
+  signal: AbortSignal,
+  early: boolean,
+  onMismatch: (event: string) => void,
+): Promise<StreamOutcome> {
+  return new Promise<StreamOutcome>((resolve, reject) => {
+    let text = "";
+    let settled = false;
+    let earlyDecision: BrainDecision | undefined;
+    let tried = false;
+    const consume = async (): Promise<void> => {
+      try {
+        for await (const item of llm.stream(req)) {
+          if (!settled && signal.aborted) break;
+          if (item.type !== "delta") continue;
+          text += item.text;
+          if (!early || tried || settled) continue;
+          const prefix = earlyDecisionText(text);
+          if (prefix === undefined) continue;
+          tried = true; // one attempt: later deltas give the same prefix
+          let decision: BrainDecision;
+          try {
+            decision = parseBrainDecision(prefix);
+          } catch {
+            continue; // malformed prefix: wait for the full text
+          }
+          settled = true;
+          earlyDecision = decision;
+          resolve({ text, early: { ...decision, events: [...(decision.events ?? []), BRAIN_EARLY_EVENT] } });
+        }
+      } catch (err) {
+        if (settled) return;
+        if (signal.aborted) throw abortedError(signal);
+        throw new BrainError("llm_error", `brain LLM request failed (${(err as Error)?.name ?? "error"})`, { cause: err });
+      }
+      if (earlyDecision) {
+        checkEarly(earlyDecision, text, onMismatch);
+        return;
+      }
+      if (signal.aborted) throw abortedError(signal);
+      resolve({ text });
+    };
+    consume().catch((err: unknown) => {
+      if (!settled) reject(err);
+    });
+  });
+}
+
+/** Options of {@link createBrain}. */
+export interface CreateBrainOptions {
+  /** #83: resolve on the JSON prefix before `reason` (default: env `BRAIN_EARLY_RESOLVE`, on; off in replay mode). */
+  earlyResolve?: boolean;
+  /** #83: receives `brain_early_mismatch:<keys>` after the drain (default: console.warn). */
+  onEarlyMismatch?: (event: string) => void;
 }
 
 /**
@@ -82,11 +161,21 @@ async function streamText(llm: LlmClient, req: LlmRequest, signal: AbortSignal):
  * @param caseFile The session's case; each decide() reads the case from its input, which carries the same case.
  * @param config Engine config: `brainModel` (required for a call) and `llmMode` (replay-miss detection).
  * @param llm Client from `createLlmClient` (live, replay or fake).
+ * @param opts `earlyResolve` (#83; default env `BRAIN_EARLY_RESOLVE`, on) and the mismatch sink.
  * @returns The LlmDirector. decide() never throws synchronously; it rejects with BrainError `aborted`, `no_model`,
  *   `input`, `llm_error`, `empty`, `invalid_json`, `schema` or `replay_miss`; it never retries.
  */
-export function createBrain(caseFile: MvpCaseFile, config: EngineConfig, llm: LlmClient): LlmDirector {
+export function createBrain(
+  caseFile: MvpCaseFile,
+  config: EngineConfig,
+  llm: LlmClient,
+  opts: CreateBrainOptions = {},
+): LlmDirector {
   void caseFile;
+  // Replay answers come whole and carry the `replay_miss` marker in `reason`: always read them to the end.
+  const early =
+    (opts.earlyResolve ?? earlyResolveFromEnv(process.env)) && (config.llmMode ?? DEFAULT_LLM_MODE) !== "replay";
+  const onMismatch = opts.onEarlyMismatch ?? ((e: string) => console.warn(`[vip] ${e}`));
   return {
     /**
      * Decides what to propose for one student turn.
@@ -100,15 +189,27 @@ export function createBrain(caseFile: MvpCaseFile, config: EngineConfig, llm: Ll
       if (!model) return Promise.reject(new BrainError("no_model", "brainModel is not set (env BRAIN_MODEL)"));
 
       const run = async (): Promise<BrainDecision> => {
+        // With early resolve the client gets its own signal: it follows the caller's until a result exists, then
+        // the stream may finish (a few tokens of `reason`) so its usage is recorded.
+        const inner = early ? new AbortController() : undefined;
+        const follow = (): void => inner?.abort(signal.reason);
         let req: LlmRequest;
         try {
-          req = buildRequest(input, model, signal);
+          req = buildRequest(input, model, inner?.signal ?? signal);
         } catch (err) {
           throw new BrainError("input", `brain request could not be built (${(err as Error)?.name ?? "error"})`, {
             cause: err,
           });
         }
-        const text = await streamText(llm, req, signal);
+        if (inner) signal.addEventListener("abort", follow, { once: true });
+        let outcome: StreamOutcome;
+        try {
+          outcome = await streamDecision(llm, req, signal, early, onMismatch);
+        } finally {
+          signal.removeEventListener("abort", follow);
+        }
+        if ("early" in outcome) return outcome.early;
+        const { text } = outcome;
         if (text.trim() === "") throw new BrainError("empty", "brain returned no text");
         const decision = parseBrainDecision(text);
         if (decision.reason === "replay_miss" && (config.llmMode ?? DEFAULT_LLM_MODE) === "replay") {

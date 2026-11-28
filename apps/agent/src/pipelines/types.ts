@@ -27,6 +27,11 @@ export interface PipelineContext {
   usage?: UsageRecorder;
   /** Configured model names, fallback when metrics carry none. */
   voiceModels?: VoiceModels;
+  /**
+   * #83 lever 2: warms the LLM connection when the student starts speaking (fire-and-forget, rate-limited, free).
+   * Absent when the warm-up is off or no live LLM is used.
+   */
+  warmup?: () => void;
 }
 
 /** One voice pipeline implementation. */
