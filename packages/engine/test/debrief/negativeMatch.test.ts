@@ -24,6 +24,12 @@ describe("negativeAsked (#179)", () => {
     ["no sweating or nausea with the pain", "breathlessness, sweating, nausea or dizziness"],
     ["no dizziness", "breathlessness, sweating, nausea or dizziness"],
     ["no weight loss", "Any weight change or cough?"],
+    ["no pain on pressing the chest or on deep breath", "Does it hurt when I press on your chest?"],
+    ["no trouble swallowing", "Any trouble swallowing?"],
+    ["no difficulty swallowing", "Any trouble swallowing?"],
+    ["no heat intolerance", "Do you feel too hot a lot?"],
+    ["no heartburn or reflux", "Any stomach acid?"],
+    ["no sweating or nausea with the pain", "Do you feel sick?"],
   ])("%s is asked by %j", (negative, text) => {
     expect(negativeAsked(negative, text)).toBe(true);
   });
@@ -32,6 +38,14 @@ describe("negativeAsked (#179)", () => {
     ["no trouble drinking fluids", "Do you drink alcohol?"],
     ["no pain in jaw or neck", "Where is the pain?"],
     ["no palpitations or racing heart", "Any fever?"],
+    ["no pain on pressing the chest or on deep breath", "Do you have high blood pressure?"],
+    ["no pain on pressing the chest or on deep breath", "Any chest pressure?"],
+    ["no nausea", "Do you need a sick note?"],
+    ["no nausea", "Any sick contacts at home?"],
+    ["no heartburn or reflux", "Do you take folic acid or uric acid tablets?"],
+    ["no trouble drinking fluids", "How much alcohol have you been drinking?"],
+    ["no heat intolerance", "Is it hot at home?"],
+    ["no weight loss", "What's your weight?"],
   ])("%s is not asked by %j", (negative, text) => {
     expect(negativeAsked(negative, text)).toBe(false);
   });

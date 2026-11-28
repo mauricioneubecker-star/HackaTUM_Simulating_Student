@@ -185,3 +185,16 @@ describe("broad past-history questions (#183)", () => {
     expect(t).not.toContain("past_history");
   });
 });
+
+describe("ICE question cues (#182 review)", () => {
+  it.each([
+    ["What do you think is wrong?", "ideas"],
+    ["What do you think it might be?", "ideas"],
+    ["Do you have any idea what's going on?", "ideas"],
+    ["What's your understanding of this?", "ideas"],
+    ["Anything on your mind?", "concerns"],
+    ["What would help you most?", "expectations"],
+  ] as const)("%j asks %s", (text, topic) => {
+    expect(analyzeSync(text, ctx()).topics).toContain(topic);
+  });
+});

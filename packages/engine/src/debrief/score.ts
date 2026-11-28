@@ -35,7 +35,7 @@ const SUMMARY_RE = /\b(to summari[sz]e|let me summari[sz]e|in summary|to recap|j
  * of the interview is not one. A text match counts only in the last {@link CLOSING_WINDOW} scored turns.
  */
 const CLOSING_RE =
-  /\b(thank(s| you) (very much )?for (coming|your time|talking|seeing me|today)|that'?s (all|everything)( for (now|today))?|anything else (you'?d like|to ask)|any (other )?questions( for me)?|take care|goodbye)\b/i;
+  /\b(thank(s| you) (very much|for (coming|your time|your help|talking|seeing me|today))|that'?s (all|everything)( for (now|today))?|anything else (you'?d like|to ask|i should)|any (other )?questions for me|take care|goodbye)\b/i;
 /** Scored turns at the end of the session in which a closing phrase counts. */
 const CLOSING_WINDOW = 3;
 

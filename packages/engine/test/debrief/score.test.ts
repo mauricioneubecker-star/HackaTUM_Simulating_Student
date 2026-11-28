@@ -365,3 +365,13 @@ describe("abbreviations count as jargon on the score card (#184)", () => {
     expect(lay?.evidence[0]?.note).toContain("PMH");
   });
 });
+
+describe("closing phrases, cold review (#182)", () => {
+  const closes = (text: string) => item([...filler(1, 6), line(7, text, "Ok.", {})], "structure")?.evidence.some((e) => e.note === "closing");
+  it.each(["Thank you very much.", "Thanks for your help.", "Is there anything else I should know?", "Is there anything else you'd like to add?", "Any questions for me?"])("%j closes", (t) => {
+    expect(closes(t)).toBe(true);
+  });
+  it.each(["Any questions about the pain?", "Do you have any questions you want to ask the doctor?"])("%j does not close", (t) => {
+    expect(closes(t)).toBe(false);
+  });
+});

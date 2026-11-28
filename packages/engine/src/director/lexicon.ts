@@ -49,9 +49,9 @@ export const TOPIC_LEXICON: Record<QuestionTopic, string[]> = {
   sexual_history: ["sexually active", "sexual", "contraception"],
   stress: ["stress", "stressed", "stressful", "under pressure"],
   feelings: ["how are you feeling", "how do you feel", "how are you coping", "emotionally", "feeling down", "depressed", "mood"],
-  ideas: ["why do you think", "what do you think ... causing", "what do you think ... behind", "what do you think ... going on", "what do you make of", "your idea"],
-  concerns: ["worry", "worried", "worries", "worrying", "concern", "concerned", "scared", "afraid", "fear", "nervous"],
-  expectations: ["hoping", "expect", "what would you like", "get out of today", "hope to", "what do you want from"],
+  ideas: ["why do you think", "what do you think ... causing", "what do you think ... behind", "what do you think ... going on", "what do you make of", "your idea", "think is wrong", "think it might be", "think it is", "think it could be", "any idea", "your understanding"],
+  concerns: ["worry", "worried", "worries", "worrying", "concern", "concerned", "scared", "afraid", "fear", "nervous", "on your mind"],
+  expectations: ["hoping", "expect", "what would you like", "get out of today", "hope to", "what do you want from", "help you most", "would help you"],
 };
 
 /** Weak cues: count only when none of the `unless` topics was found by its normal phrases. */
