@@ -119,6 +119,24 @@ export const IMAGE_BANK: readonly ImageBankEntry[] = [
       "Normal by the uploader's description ('Normal axial T2-weighted MR image of the brain'). One slice only, so the report speaks about this image, not the whole study.",
     checked: null,
   },
+  {
+    id: "ib-63a7",
+    file: "ib-63a7.jpg",
+    modality: "mri",
+    region: "knee",
+    view: "sagittal T1 TSE, through the lateral compartment (not the cruciate plane)",
+    normal: true,
+    report:
+      "Sagittal T1-weighted image through the lateral part of the knee. Femoral condyle and tibial plateau with normal bone marrow signal, joint surfaces smooth. Meniscus of normal shape and low signal. No fracture line, no focal bone lesion. The cruciate ligaments are not on this image.",
+    impression: "No abnormality on this image.",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Knee_MRI_T1_TSE_Sagittal.jpg",
+    licence: "CC BY-SA 4.0",
+    author: "Ptrump16",
+    attribution: "Ptrump16, CC BY-SA 4.0",
+    note:
+      "NORMALITY UNCONFIRMED: the Commons description gives sequence and device only ('Knee MRI (sagittal T1 TSE)', Siemens MAGNETOM Aera 1.5T) and makes no normal claim. The image looked unremarkable to a non-radiologist (agent draft). Needs a medical check before it is shown as a normal study; if it fails, set normal to false or remove the entry (the knee MRI then falls back to the case's region-less text).",
+    checked: null,
+  },
 ];
 
 /**

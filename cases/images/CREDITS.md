@@ -57,3 +57,19 @@ saved as JPEG (quality 85) without EXIF or other metadata, with Pillow. Further 
   https://creativecommons.org/licenses/by-sa/4.0/); this converted file is shared under the same licence.
 - **Changes:** converted from PNG to JPEG at the original size (724 x 851 px); no crop, no resize.
 - **Checked:** no
+
+## ib-63a7.jpg
+
+- **Shows:** MRI of a knee, one sagittal T1-weighted (TSE) slice through the lateral compartment; the cruciate
+  ligaments are not in this slice. No overlays or text.
+- **Normality is NOT confirmed:** the uploader's description gives sequence and device only ("Knee MRI (sagittal T1
+  TSE) Device: Siemens MAGNETOM Aera 1.5T") and does not say the knee is normal. The table uses the image as the
+  normal knee MRI because it looked unremarkable to a non-radiologist. It needs a medical check before the demo;
+  if it fails, set `normal: false` or remove the entry.
+- **Commons title:** File:Knee MRI T1 TSE Sagittal.jpg
+- **Source:** https://commons.wikimedia.org/wiki/File:Knee_MRI_T1_TSE_Sagittal.jpg
+- **Author:** Ptrump16
+- **Licence:** CC BY-SA 4.0 (Creative Commons Attribution-Share Alike 4.0,
+  https://creativecommons.org/licenses/by-sa/4.0/); this re-encoded file is shared under the same licence.
+- **Changes:** re-encoded as greyscale JPEG at the original size (902 x 895 px); no crop, no resize.
+- **Checked:** no
