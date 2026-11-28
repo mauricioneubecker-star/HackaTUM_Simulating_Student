@@ -237,12 +237,15 @@ agent, server and CLI load the env with `dotenv.config({ path: join(findRepoRoot
 | `SPEAKER` | engine (`loadEngineConfig` → `EngineConfig.speaker`) | `template` (default, free) \| `llm` |
 | `SPEAKER_MODEL` | engine | `gpt-5.4-mini` (candidates: `gpt-5.4-nano`, `gpt-4.1-mini`, **`gpt-6-luna`, `gpt-6.1-terra` with `reasoning: "none"` (D-CM17)**; the one T-CM3 S1.7 probe decides). **Model shutdowns (OpenAI deprecations page, research 15): `gpt-5-nano` / `gpt-5-mini` 2026-12-11; `gpt-4.1*` 2027-01-14; `gpt-4o-mini-tts` 2027-01-06; `gpt-4o-transcribe` 2027-02-26 — fine for the weekend, but use live model ids in the probe and don't build on the old ones.** |
 | `LLM_MODE` | engine (`loadEngineConfig` → `EngineConfig.llmMode`, D-CM21) | `replay` (default until keys exist: `ReplayLlmClient`, phrase bank `cases/phrases/` + labelled lines, free, deterministic with `seed`) \| `live` (real provider, needs a key and the human's yes) \| `fake` (scripted, unit tests). With `ENGINE=real` the LLM side costs nothing in `replay` (STT/TTS still cost in voice mode) |
-| `DIRECTOR` | engine (`loadEngineConfig` → `EngineConfig.director`) | `rules` (type default, no LLM in the Director; also the brain fallback) \| `llm` (**Stage 1**, D-CM16: brain + hard case rules; demo default only after the brain latency probe, human yes, §10) \| `hybrid` (**Stage 2**, D-CM15) |
-| `BRAIN_MODEL` · `BRAIN_TIMEOUT_MS` | engine, `DIRECTOR=llm` (T-CM11, Stage 1) | small fast model with `reasoning: "none"`, set after the probe (§10; candidates `gpt-6-luna`, `gpt-6.1-terra`) · `1200` (D-CM17, was 1500: research 15 — a brain slower than ~1 s costs more than the fallback, a timeout pays the whole wait; set ~p85 of the brain's first-key time from the probe; timeout → rule Director for the turn) |
+| `DIRECTOR` | engine (`loadEngineConfig` → `EngineConfig.director`) | `rules` (type default, no LLM in the Director; also the brain fallback) \| `llm` (**Stage 1**, D-CM16: brain + hard case rules; demo default only after the brain latency probe, human yes, §10; *current state: `.env.example` still `rules`; D-CM39 (human, CM, 2026-11-28) flips it to `llm` only after a timeout fix + one check run (#15, LM), then `.env.example` and this row follow*) \| `hybrid` (**Stage 2**, D-CM15) |
+| `BRAIN_MODEL` · `BRAIN_TIMEOUT_MS` | engine, `DIRECTOR=llm` (T-CM11, Stage 1) | small fast model with `reasoning: "none"`; ~~set after the probe~~ *probe P1 (`latency-baseline.md` "P1 brain", #57): `gpt-5.4-mini` brainMs p50 1183 / p95 1686 ms, 13/28 calls over 1200 ms (fallback), 4/28 schema rejections; D-CM39 sets `BRAIN_MODEL=gpt-5.4-mini` and `BRAIN_TIMEOUT_MS` ~2000 in `.env.example` (#15, LM; currently `BRAIN_MODEL` unset, timeout 1200)* (§10; earlier candidates `gpt-6-luna`, `gpt-6.1-terra`) · `1200` (D-CM17, was 1500: research 15 — a brain slower than ~1 s costs more than the fallback, a timeout pays the whole wait; set ~p85 of the brain's first-key time from the probe; timeout → rule Director for the turn) |
 | `ANALYZER_MODEL` · `ANALYZER_TIMEOUT_MS` | engine (`DIRECTOR=hybrid`; **Stage 2 since D-CM16**, was Stage 1 under D-CM15) | small fast model, set after the probe (§10; unset with `hybrid` = rules only) · `350` |
 | `REFLECTOR_MODEL` | engine, `DIRECTOR=hybrid` (T-CM11 Stage 2) | bigger model, proposed by T-CM11's check (unset = no Reflector) |
 | `VOICE_PIPELINE` | agent (default when the token has no `pipeline`) | `cascade` (B) \| `realtime` (A, T-CM10) |
 | `REALTIME_MODEL` · `REALTIME_GATING` | agent, pipeline A | `gpt-realtime` (plugin default) · `gated` \| `open` (comparison only) |
+| `REALTIME_TRANSCRIBE_MODEL` | agent, pipeline A | `gpt-4o-mini-transcribe` (input transcription model) |
+| `ENDPOINT_FLOOR_MS` | agent | `500` (endpointing floor in ms; decimal integer 500–5000; invalid values warn and use 500) |
+| `INTERRUPTION_MIN_WORDS` | agent (#58) | `2` (words the student must say before the patient stops talking; integer 0–5; `0` = any speech interrupts; keeps a lone noise word or "mhm" from cutting the patient off) |
 | `STT_PROVIDER` · `TTS_PROVIDER` | agent (`createVoiceProviders`, §9) | `openai` · `openai` (Stage 2: `elevenlabs`, T-CM9) |
 | `STT_MODEL` · `TTS_MODEL` | agent | `gpt-4o-transcribe` · `gpt-4o-mini-tts` (model of the selected provider) |
 | `ELEVEN_API_KEY` | agent, only with `TTS_PROVIDER=elevenlabs` (Stage 2) | — (name read by the LiveKit plugin) |
@@ -255,7 +258,7 @@ agent, server and CLI load the env with `dotenv.config({ path: join(findRepoRoot
 
 ```bash
 npm ci                                        # after every pull (NOT npm install, see §8)
-npm run check                                 # typecheck + tests (no paid calls)
+npm run check                                 # typecheck + tests + web leakcheck (#56; no paid calls)
 npm run chat -w @vip/engine -- --case angina-stable-001 --persona P-downplayer   # CLI, SPEAKER=template is free
 livekit-server --dev                          # local LiveKit (brew install livekit; T-CM6 install script)
 npm run token -w @vip/agent -- --case angina-stable-001 --persona P-downplayer   # voice slice: token + dispatch (T-CM4)
@@ -264,6 +267,8 @@ npm run dev -w @vip/server                    # http://localhost:8787/api/health
 npm run dev -w @vip/web                       # http://localhost:5173 (Vite proxies /api → :8787)
 npm run demo                                  # T-CM6: livekit-server + server + agent + web in one terminal (concurrently)
 npm run latency [-- --csv --by pipeline,persona]   # T-CM6: p50/p95/max per hop from logs/**/*.jsonl (§9 "Latency tracking")
+npm run latency:brain                         # brain-only latency probe (scripts/latency-probe/brain.ts; PAID, human yes first, BUDGET line)
+npm run usage                                 # cost tracking from coordination/usage.jsonl (CLAUDE.md §4 "Usage tracking")
 ```
 
 ## 8. Conventions
