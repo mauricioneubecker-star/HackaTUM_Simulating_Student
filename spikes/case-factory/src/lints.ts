@@ -8,8 +8,12 @@ import type { MvpCaseFile } from "@vip/shared";
 import { purityLint } from "./persona/purity.js";
 import { findNumber } from "./binding/guards.js";
 import { lieGateProblems, metaDoNotAdd, spokenStance } from "./binding/lie.js";
+import { stripInvisible } from "./persona/occupation.js";
 import type { CaseLint } from "./writer.js";
 import type { AuditFinding } from "./types.js";
+
+/** Soft hyphen and zero-width characters (non-global: `.test` is stateless). */
+const INVISIBLE_RE = /[\u00ad\u200b\u200c\u200d\u2060\ufeff]/;
 
 /**
  * B7: the persona's own text must be non-medical: biography, family, hobbies, speech style (if present on the persona or
@@ -93,5 +97,52 @@ export const lieFieldsCaseLint: CaseLint = (c) => {
   return out;
 };
 
+/** German dataset placeholders that must not appear in English case text. */
+const GERMAN_PLACEHOLDERS = ["Nicht zutreffend"];
+
+/**
+ * German dataset values and invisible characters (#149): the LLM-written English persona text must contain neither the
+ * persona's German dataset terms (occupation, job position, industry), nor the placeholder "Nicht zutreffend", nor soft
+ * hyphens / zero-width characters (they come from the dataset and survive copy-paste, e.g. "Waren\u00addisponent").
+ * Also flags the dataset fields themselves when they carry the placeholder or an invisible character. Severity "warn" so the
+ * committed cases of persona-enrich@2 (German occupation inside the biography) keep passing; persona-enrich@3 avoids them.
+ * @param c Case file.
+ * @returns Warning findings.
+ */
+export const germanLeakCaseLint: CaseLint = (c) => {
+  const file = c as MvpCaseFile;
+  const out: AuditFinding[] = [];
+  (file.personas ?? []).forEach((p, i) => {
+    const loose = p as unknown as Record<string, unknown> & { person?: Record<string, unknown> };
+    const person = p.person as unknown as Record<string, unknown> | undefined;
+    const terms = ["occupation", "jobPosition", "industry"]
+      .map((k) => stripInvisible(String(person?.[k] ?? "")).trim())
+      .filter((t) => t.length >= 4 && !GERMAN_PLACEHOLDERS.includes(t));
+    const texts: [string, unknown][] = [
+      ["person.biography", p.person?.biography], ["family", loose.family ?? loose.person?.family], ["hobbies", loose.hobbies ?? loose.person?.hobbies],
+      ["speechStyle", loose.speechStyle ?? loose.person?.speechStyle], ["opener", p.opener], ["mood", p.mood], ["innerMonologue", p.innerMonologue],
+      ...(p.ice ?? []).map((x, n): [string, unknown] => [`ice[${n}].text`, x.text]),
+      ...(p.endTriggers ?? []).map((x, n): [string, unknown] => [`endTriggers[${n}].exitLine`, x.exitLine]),
+      ...(p.personality?.rules?.do ?? []).map((x, n): [string, unknown] => [`personality.rules.do[${n}]`, x]),
+    ];
+    for (const [path, value] of texts) {
+      const text = Array.isArray(value) ? value.join(" ") : typeof value === "string" ? value : "";
+      if (!text) continue;
+      const full = `personas[${i}].${path}`;
+      if (INVISIBLE_RE.test(text)) out.push({ id: "G-invisible", source: "lint", severity: "warn", path: full, message: "LLM-written text contains a soft hyphen or zero-width character" });
+      const clean = stripInvisible(text).toLowerCase();
+      for (const t of [...terms, ...GERMAN_PLACEHOLDERS]) {
+        if (clean.includes(t.toLowerCase())) out.push({ id: "G-german", source: "lint", severity: "warn", path: full, message: `LLM-written English text contains the German dataset value "${t}"` });
+      }
+    }
+    for (const k of ["occupation", "jobPosition", "industry"]) {
+      const v = String(person?.[k] ?? "");
+      if (INVISIBLE_RE.test(v)) out.push({ id: "G-invisible", source: "lint", severity: "warn", path: `personas[${i}].person.${k}`, message: `dataset value "${stripInvisible(v)}" contains a soft hyphen or zero-width character` });
+      if (GERMAN_PLACEHOLDERS.includes(stripInvisible(v).trim())) out.push({ id: "G-german", source: "lint", severity: "warn", path: `personas[${i}].person.${k}`, message: `German placeholder "${v}" as a persona value` });
+    }
+  });
+  return out;
+};
+
 /** Lints the CLI passes to the writer. */
-export const defaultLints: CaseLint[] = [purityCaseLint, numberCaseLint, lieFieldsCaseLint];
+export const defaultLints: CaseLint[] = [purityCaseLint, numberCaseLint, lieFieldsCaseLint, germanLeakCaseLint];

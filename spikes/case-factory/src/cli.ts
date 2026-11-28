@@ -16,6 +16,7 @@ import { createUsageRecorder } from "../../../packages/engine/src/usage/recorder
 import { findRepoRoot } from "../../../packages/engine/src/engine/config.js";
 import { createCachedLlm, DEFAULT_MODEL, readLedger } from "./llm.js";
 import { defaultOutDir, explain, generate } from "./pipeline.js";
+import { ENRICH_PROMPT_VERSION, ENRICH_PROMPT_VERSION_V3, type EnrichVersion } from "./persona/enrich.js";
 import { createRealStages } from "./stages-real.js";
 import { defaultLints } from "./lints.js";
 import type { Stages } from "./types.js";
@@ -38,6 +39,7 @@ export interface CliArgs {
   auditModel?: string;
   /** Reasoning effort of the auditor (default "medium"; offline, latency does not matter). */
   auditReasoning: "none" | "low" | "medium" | "high";
+  enrichVersion: EnrichVersion;
 }
 
 /** Default spend ledger (committed, so the total survives across sessions). */
@@ -49,6 +51,7 @@ export const USAGE = `usage: case generate|explain --disease <id> --row <n> [--s
   --max-usd <usd>     spend cap for THIS PROCESS only (default 1.5); a second process starts again at 0
   --max-usd-total     cap on the ledger total across all processes (off if omitted)
   --audit-reasoning   reasoning effort of the auditor only: none|low|medium|high (default medium; the drafter is unchanged)
+  --enrich-version    persona enrichment prompt: 2 (default, committed cache) or 3 (English occupation, former occupation, no-dialect rule; needs a paid regenerate, #149)
   --budget-ledger     file that accumulates spend across processes (default spikes/case-factory/cache/spend.json)`;
 
 /**
@@ -73,6 +76,7 @@ export function parseCliArgs(argv: string[]): CliArgs {
       "budget-ledger": { type: "string", default: DEFAULT_LEDGER },
       "audit-model": { type: "string" },
       "audit-reasoning": { type: "string", default: "medium" },
+      "enrich-version": { type: "string", default: "2" },
       help: { type: "boolean", default: false },
     },
   });
@@ -87,8 +91,10 @@ export function parseCliArgs(argv: string[]): CliArgs {
   };
   const reasoning = values["audit-reasoning"] ?? "medium";
   if (!["none", "low", "medium", "high"].includes(reasoning)) throw new Error("--audit-reasoning must be none|low|medium|high");
+  if (values["enrich-version"] !== "2" && values["enrich-version"] !== "3") throw new Error("--enrich-version must be 2 or 3");
   return {
     command,
+    enrichVersion: values["enrich-version"] === "3" ? ENRICH_PROMPT_VERSION_V3 : ENRICH_PROMPT_VERSION,
     auditReasoning: reasoning as CliArgs["auditReasoning"],
     disease: values.disease,
     row: num("row", values.row),
@@ -108,8 +114,9 @@ export function parseCliArgs(argv: string[]): CliArgs {
  * @param stages Stage implementations (default: stubs).
  * @returns Process exit code.
  */
-export async function main(argv: string[], stages: Stages = createRealStages()): Promise<number> {
+export async function main(argv: string[], injected?: Stages): Promise<number> {
   const a = parseCliArgs(argv);
+  const stages = injected ?? createRealStages({ enrichVersion: a.enrichVersion });
   const root = findRepoRoot();
   if (a.live) {
     const envFile = join(root, ".env");

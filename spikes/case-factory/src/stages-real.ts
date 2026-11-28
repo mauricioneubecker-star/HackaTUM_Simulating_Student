@@ -14,9 +14,10 @@ import { explainResults } from "./constraints/explain.js";
 import { citedIds, readExcerptFile, renderExcerpts } from "./guidelines.js";
 import { evaluateModule } from "./constraints/module.js";
 import { DiseaseModule as DiseaseModuleSchema } from "./disease/schema.js";
-import { ENRICH_PROMPT_VERSION, EnrichmentSchema, enrichPersona, type JsonLlm } from "./persona/enrich.js";
+import { ENRICH_PROMPT_VERSION, ENRICH_PROMPT_VERSION_V3, type EnrichVersion, EnrichmentSchema, enrichPersona, type JsonLlm } from "./persona/enrich.js";
 import { drawFirstName, drawSurname } from "./persona/names.js";
 import { rowSubstream } from "./persona/prng.js";
+import { formerOccupation, isRetired, occupationEnglish, stripInvisible } from "./persona/occupation.js";
 import { BEHAVIOUR_MAP_VERSION, DEFAULT_ROWS_PATH, loadRows, samplePersona, type NemotronRow } from "./persona/sample.js";
 import type { ConstraintRow, PersonaFacts } from "./constraints/types.js";
 import type { AuditFinding, DiseaseModule, PersonaDraft, Stages, StageContext, Verdict } from "./types.js";
@@ -38,6 +39,8 @@ export interface RealStagesOptions {
   registryDir?: string;
   /** Dataset rows file (default: the committed excerpt). */
   rowsPath?: string;
+  /** Persona enrichment prompt version (default `persona-enrich@2`; `@3` = English occupation, former occupation, no-dialect rule, #149). */
+  enrichVersion?: EnrichVersion;
 }
 
 /**
@@ -162,17 +165,22 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
       const firstName = drawFirstName(rowSubstream(ctx.seed, seeded.rowIndex, "firstname"), sex, seeded.row.age);
       const surname = drawSurname(rowSubstream(ctx.seed, seeded.rowIndex, "surname"));
       const fullName = `${firstName} ${surname}`;
+      const version: EnrichVersion = opts.enrichVersion ?? ENRICH_PROMPT_VERSION;
+      const v3 = version === ENRICH_PROMPT_VERSION_V3;
+      const rowDe = stripInvisible(seeded.row.occupation).trim();
+      const former = v3 && isRetired(seeded.row) ? formerOccupation(ctx.seed, seeded.rowIndex) : undefined;
+      if (v3) ctx.recordInput(`dataset-occupation-de:${rowDe}`, rowDe);
       const jsonLlm: JsonLlm = {
         async json(req) {
           const res = await ctx.llm.call({
-            stage: "persona-enrich", promptVersion: ENRICH_PROMPT_VERSION, schema: EnrichmentSchema, schemaName: req.schemaName, seed: ctx.seed,
+            stage: "persona-enrich", promptVersion: version, schema: EnrichmentSchema, schemaName: req.schemaName, seed: ctx.seed,
             messages: [{ role: "system", content: req.system }, { role: "user", content: req.user }],
           });
           return res.output;
         },
       };
-      const r = await enrichPersona(jsonLlm, seeded.row, seeded.ocean, fullName);
-      ctx.recordPrompt("persona-enrich", ENRICH_PROMPT_VERSION);
+      const r = await enrichPersona(jsonLlm, seeded.row, seeded.ocean, fullName, 2, { version, ...(former ? { formerOccupation: former } : {}) });
+      ctx.recordPrompt("persona-enrich", version);
       ctx.recordPrompt("behaviour-map", BEHAVIOUR_MAP_VERSION);
       ctx.recordModel("persona-enrich", ctx.llm.model);
       if (!r.ok || !r.enrichment) {
@@ -193,14 +201,14 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
         review: { status: "llm_drafted", scope: "persona" },
         provenance: [
           { kind: "dataset", ref: row.uuid, licence: "CC BY 4.0", url: "https://huggingface.co/datasets/nvidia/Nemotron-Personas-Germany" },
-          { kind: "llm", model: ctx.llm.model, promptHash: ENRICH_PROMPT_VERSION },
+          { kind: "llm", model: ctx.llm.model, promptHash: version },
         ],
         rowIndex: seeded.rowIndex,
         person: {
           name: fullName, age: row.age, sex, biography: e.biography,
           maritalStatus: row.marital_status, migrationBackground: row.migration_background, householdType: row.household_type,
           housingTenure: row.housing_tenure, education: row.education_level, employmentStatus: row.employment_status,
-          jobPosition: row.job_position, industry: row.industry, occupation: row.occupation, kreis: row.kreis, region: row.bundesland,
+          jobPosition: row.job_position, industry: row.industry, occupation: v3 ? (isRetired(row) ? "retired" : (occupationEnglish(rowDe) ?? rowDe)) : row.occupation, kreis: row.kreis, region: row.bundesland,
           country: row.country, personaSource: { dataset: "nvidia/Nemotron-Personas-Germany", rowId: row.uuid, licence: "CC BY 4.0" },
         } as PersonaDraft["person"],
         personality: {
@@ -214,6 +222,7 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
         speechStyle: e.speechStyle,
         constraintRow: crow,
         facts,
+        ...(v3 ? { occupationDe: rowDe, ...(former ? { formerOccupation: former } : {}) } : {}),
       };
     },
 

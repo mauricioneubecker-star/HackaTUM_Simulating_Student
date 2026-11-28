@@ -113,3 +113,11 @@ The committed `cases/generated/gen-angina-stable-r{0,2}-s7.*` and their cache en
 - **Row 2:** Angelika Schmitt, 71, lies about F-smoking (p 0.42, gate `rapport>=0.65`).
 
 Replay is byte-identical again, so the Case lab (#142) serves both rows. Older cache files from before these changes stay in `cache/` unused. Do not edit the cache by hand.
+
+## persona-enrich@3 (#149, selectable, not the default)
+
+`--enrich-version 3` (or `createRealStages({ enrichVersion: "persona-enrich@3" })`): English occupation (label map in
+`src/persona/occupation.ts`, German term kept as lock input `dataset-occupation-de:<term>`), a code-drawn former
+occupation for retired rows, and a no-dialect/no-accent rule. The default stays `persona-enrich@2` so the committed cache
+keeps replaying; @3 needs a paid regenerate. The `germanLeakCaseLint` (warning) flags German dataset values, "Nicht
+zutreffend" and soft hyphens in LLM text.

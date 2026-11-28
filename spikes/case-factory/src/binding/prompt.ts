@@ -24,7 +24,9 @@ export function personaProfile(p: PersonaDraft, opts: { migrationBackground?: bo
   const b = p.personality.behaviour;
   const o = p.personality.ocean;
   return [
-    `Name: ${p.person.name}; ${p.person.age}-year-old ${p.person.sex}; occupation (German dataset value): "${p.person.occupation ?? "n/a"}".`,
+    p.occupationDe !== undefined
+      ? `Name: ${p.person.name}; ${p.person.age}-year-old ${p.person.sex}; occupation: "${p.person.occupation ?? "n/a"}"${p.formerOccupation ? `; former occupation: ${p.formerOccupation}` : ""}.`
+      : `Name: ${p.person.name}; ${p.person.age}-year-old ${p.person.sex}; occupation (German dataset value): "${p.person.occupation ?? "n/a"}".`,
     demographicsLine(opts.migrationBackground === false ? { ...p.person, migrationBackground: undefined } : p.person) ?? "",
     `Biography: ${p.person.biography}`,
     `Family: ${p.family}`,
