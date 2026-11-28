@@ -24,3 +24,6 @@ export { createLlmSpeaker } from "./speaker/llmSpeaker.js";
 export { renderSpeakerPrompt } from "./speaker/renderSpeakerPrompt.js";
 export { createOpenAiLlmClient, FakeLlmClient, createReplayLlmClient, createLlmClientFor, modelParams } from "./llm/index.js";
 // ── T-CM11 (#15): createBrain ──
+
+// ── T-CM14 (#22): checklist debrief ──
+export { deriveReferencePath, buildDebrief, renderDebriefMarkdown, CHECKLIST_KINDS } from "./debrief/index.js";

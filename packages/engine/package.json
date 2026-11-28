@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run --passWithNoTests",
     "chat": "tsx src/cli/chat.ts",
-    "scenario": "tsx src/scenarios/run.ts"
+    "scenario": "tsx src/scenarios/run.ts",
+    "debrief": "tsx src/debrief/cli.ts"
   },
   "exports": {
     ".": "./src/index.ts"
