@@ -10,6 +10,19 @@ export { FakeLlmClient, type FakeLlmOptions } from "./fake.js";
 export { createOpenAiLlmClient, buildOpenAiParams, type OpenAiLlmOptions } from "./openai.js";
 export { createReplayLlmClient, mulberry32, normalizeUtterance, type ReplayLlmOptions } from "./replay.js";
 export { modelParams } from "./util.js";
+export {
+  DEFAULT_KEEPALIVE_MS,
+  createKeepAliveDispatcher,
+  keepAliveMsFromEnv,
+  sharedKeepAliveDispatcher,
+} from "./keepAlive.js";
+export {
+  WARMUP_MIN_INTERVAL_MS,
+  createLlmWarmup,
+  warmupEnabledFromEnv,
+  type LlmWarmup,
+  type LlmWarmupOptions,
+} from "./warmup.js";
 
 /** Per-mode dependencies for `createLlmClientFor`. */
 export interface LlmClientDeps {

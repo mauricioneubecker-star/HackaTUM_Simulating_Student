@@ -6,7 +6,7 @@ export { createEngineFactory } from "./engine/factory.js";
 export { defaultDeps } from "./engine/deps.js";
 export { TemplateSpeaker } from "./engine/stubs.js";
 export { findRepoRoot, loadEngineConfig } from "./engine/config.js";
-export { createLlmClient } from "./engine/llmClient.js";
+export { createLlmClient, createLlmWarmupFor } from "./engine/llmClient.js";
 export { FileCaseRepository } from "./cases/repository.js";
 export { toCaseSummary } from "./cases/summary.js";
 export { validateCase, formatIssue } from "./cases/validate.js";
@@ -29,6 +29,8 @@ export { createLlmSpeaker } from "./speaker/llmSpeaker.js";
 export { renderSpeakerPrompt } from "./speaker/renderSpeakerPrompt.js";
 export { buildActorMonitorView, checkActorText, ACTOR_EVENT } from "./speaker/actorMonitor.js";
 export { createOpenAiLlmClient, FakeLlmClient, createReplayLlmClient, createLlmClientFor, modelParams } from "./llm/index.js";
+// ── #83: LLM latency levers (keep-alive pool, connection warm-up) ──
+export { createLlmWarmup, warmupEnabledFromEnv, keepAliveMsFromEnv, type LlmWarmup } from "./llm/index.js";
 // ── T-CM11 (#15): createBrain ──
 export { buildBrainMessages, BrainDecisionSchema, parseBrainDecision, BrainError, createBrain } from "./brain/index.js";
 

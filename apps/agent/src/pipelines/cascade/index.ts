@@ -33,10 +33,12 @@ export function endReasonOfClose(ev: { reason: string; error: unknown }): "user"
 export function wireSessionEvents(
   session: voice.AgentSession,
   agent: PatientAgent,
-  ctx: Pick<PipelineContext, "publish" | "encounter" | "usage" | "voiceModels">,
+  ctx: Pick<PipelineContext, "publish" | "encounter" | "usage" | "voiceModels" | "warmup">,
 ): void {
   session.on(E.UserStateChanged, (ev) => {
-    if (ev.newState === "speaking") agent.noteUserTurnStarted(session.agentState === "speaking");
+    if (ev.newState !== "speaking") return;
+    agent.noteUserTurnStarted(session.agentState === "speaking");
+    ctx.warmup?.(); // #83: open the LLM connection while the student talks (never blocks, rate-limited)
   });
   session.on(E.AgentStateChanged, (ev) => {
     if (ev.newState === "speaking") agent.noteAgentSpeaking(ev.createdAt);

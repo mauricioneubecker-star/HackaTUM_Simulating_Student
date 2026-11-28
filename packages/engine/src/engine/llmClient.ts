@@ -4,7 +4,7 @@
  */
 import { join } from "node:path";
 import { DEFAULT_LLM_MODE, type CreateLlmClient, type EngineConfig, type EngineEnvConfig, type LlmClient } from "@vip/shared";
-import { createLlmClientFor } from "../llm/index.js";
+import { createLlmClientFor, createLlmWarmup, warmupEnabledFromEnv, type LlmWarmup } from "../llm/index.js";
 import { createUsageRecorder, withUsageRecording } from "../usage/index.js";
 import { findRepoRoot } from "./config.js";
 
@@ -56,3 +56,25 @@ export const createLlmClient: CreateLlmClient = (config, opts) => {
     }
   }
 };
+
+/**
+ * The connection warmer for a session (#83 lever 2), or undefined when it would do nothing useful: no LLM needed,
+ * not `live` mode (replay / fake never open a connection), or env `LLM_WARMUP` is off.
+ * @param config Engine config (llmMode, speaker, speakerModel, brainModel, analyzerModel).
+ * @param opts apiKey (default env `OPENAI_API_KEY`), env (default process.env) and optional event sink.
+ * @returns The warmer (`warm(reason)` is fire-and-forget, free: `GET /v1/models/{model}`), or undefined.
+ */
+export function createLlmWarmupFor(
+  config: Pick<EngineConfig, "llmMode" | "speaker" | "speakerModel" | "brainModel" | "analyzerModel">,
+  opts: { apiKey?: string; env?: Record<string, string | undefined>; onEvent?: (event: string) => void } = {},
+): LlmWarmup | undefined {
+  if (!needsLlm(config) || (config.llmMode ?? DEFAULT_LLM_MODE) !== "live") return undefined;
+  if (!warmupEnabledFromEnv(opts.env ?? process.env)) return undefined;
+  const model = config.speaker === "llm" ? config.speakerModel : (config.brainModel ?? config.analyzerModel);
+  if (!model) return undefined;
+  return createLlmWarmup({
+    model,
+    ...(opts.apiKey !== undefined ? { apiKey: opts.apiKey } : {}),
+    ...(opts.onEvent ? { onEvent: opts.onEvent } : {}),
+  });
+}
