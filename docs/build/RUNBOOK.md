@@ -14,6 +14,7 @@
 2. `.env`: set `OPENAI_API_KEY` (comes from MN out-of-band, D-MN1; never via repo or chat). Keep
    `LIVEKIT_URL=ws://localhost:7880`, `LIVEKIT_API_KEY=devkey`, `LIVEKIT_API_SECRET=secret` (the `livekit-server --dev`
    credentials). Without a key the stack starts, but voice fails at STT/TTS (see §5).
+   After `.env.example` changes, `npm run env:reset` refreshes your `.env` to the new defaults, keeping keys (backup in `.env.bak`; `--dry-run` shows names only).
 3. Hardware: a headset with a close mic (hall noise) and Chrome (mic permission for `localhost`).
 
 ## 2. Start

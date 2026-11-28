@@ -226,6 +226,8 @@ Stage 2 work starts only after M4 is green.
 All in `.env` at the repo root (gitignored); `.env.example` (T-CM6) lists them with placeholders.
 The browser never sees any of them.
 
+`npm run env:reset` rebuilds `.env` from `.env.example` (new defaults) but keeps keys/secrets/`LIVEKIT_URL` and `--keep VAR,...`; old file saved as `.env.bak`; `--dry-run` lists names only (#144).
+
 **Paths:** `npm run dev -w <workspace>` runs inside that workspace folder (e.g. `apps/agent`), not the repo root. So
 agent, server and CLI load the env with `dotenv.config({ path: join(findRepoRoot(), ".env") })` (never
 `import "dotenv/config"`), and `loadEngineConfig` resolves relative `CASES_DIR` / `VIP_LOG_DIR` against the repo root

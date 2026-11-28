@@ -25,7 +25,8 @@
     "repetition": "tsx scripts/repetition.ts",
     "test:watch": "vitest",
     "test:live": "VIP_LIVE=1 vitest run",
-    "check": "npm run typecheck && npm test && npm run leakcheck -w @vip/web"
+    "check": "npm run typecheck && npm test && npm run leakcheck -w @vip/web",
+    "env:reset": "node scripts/env-reset.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
