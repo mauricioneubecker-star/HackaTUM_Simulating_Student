@@ -3,7 +3,8 @@
  * CallBar (src/components/CallBar.tsx): microphone toggle, agent-state pill (label + icon per state,
  * readable without colour) and the secondary "Use text instead" action. Handlers are props.
  */
-import { cleanup, render, screen } from "@testing-library/react";
+import { Room } from "livekit-client";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CallBar, type MicState } from "../src/components/CallBar.js";
@@ -16,15 +17,17 @@ afterEach(cleanup);
  * @param props Overrides.
  * @returns The handlers passed in.
  */
-function renderBar(props: { activity?: Activity; mic?: MicState } = {}) {
+function renderBar(props: { activity?: Activity; mic?: MicState; room?: Room; disabled?: boolean } = {}) {
   const onToggleMic = vi.fn();
   const onUseText = vi.fn();
   render(
     <CallBar
       activity={props.activity ?? "listening"}
       mic={props.mic ?? "on"}
+      room={props.room}
       onToggleMic={onToggleMic}
       onUseText={onUseText}
+      disabled={props.disabled ?? false}
     />,
   );
   return { onToggleMic, onUseText };
@@ -93,10 +96,27 @@ describe("CallBar", () => {
     expect((screen.getByRole("button", { name: /mic/i }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("explains a blocked microphone and points to typing", () => {
-    renderBar({ mic: "blocked" });
-    expect((screen.getByRole("button", { name: /mic blocked/i }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText(/allow it in the browser, or type below/i)).toBeTruthy();
+  it("explains a blocked microphone, lets the student ask again and points to text mode", async () => {
+    const { onToggleMic } = renderBar({ mic: "blocked" });
+    const button = screen.getByRole("button", { name: /mic blocked/i }) as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    await userEvent.click(button);
+    expect(onToggleMic).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/allow it in the browser and click the mic, or use text instead/i)).toBeTruthy();
+    // Typed input in a call arrives with S1.8: the hint must not point to the disabled composer.
+    expect(screen.queryByText(/type below/i)).toBeNull();
+  });
+
+  it("disables the microphone toggle and text mode while the call ends", async () => {
+    const { onToggleMic, onUseText } = renderBar({ disabled: true });
+    const mic = screen.getByRole("button", { name: "Mic on" }) as HTMLButtonElement;
+    const text = screen.getByRole("button", { name: "Use text instead" }) as HTMLButtonElement;
+    expect(mic.disabled).toBe(true);
+    expect(text.disabled).toBe(true);
+    await userEvent.click(text);
+    await userEvent.click(mic);
+    expect(onUseText).not.toHaveBeenCalled();
+    expect(onToggleMic).not.toHaveBeenCalled();
   });
 
   it("offers text mode as a secondary action", async () => {
@@ -105,5 +125,20 @@ describe("CallBar", () => {
     expect(button.className).toContain("btn--ghost");
     await userEvent.click(button);
     expect(onUseText).toHaveBeenCalledTimes(1);
+  });
+
+  it("adds LiveKit's audio unlock button for a real room (hidden by LiveKit while audio may play)", async () => {
+    renderBar({ room: new Room() });
+    const button = await waitFor(() => {
+      const el = document.querySelector<HTMLButtonElement>("button.call-bar__audio");
+      if (!el) throw new Error("no audio unlock button yet");
+      return el;
+    });
+    expect(button.textContent).toBe("Click to enable audio");
+  });
+
+  it("has no audio unlock button without a room", () => {
+    renderBar();
+    expect(document.querySelector("button.call-bar__audio")).toBeNull();
   });
 });

@@ -1,17 +1,20 @@
 /**
- * The running text interview: body panel (door note, body figure; tutor view adds "Revealed so far"
- * and the raw turn data) and the interview panel (header with End Session, the patient, the
- * conversation, the composer). The patient is drawn only by PatientView, fed only by
- * `patient_emotion`.
+ * The running interview: body panel (door note, body figure; tutor view adds "Revealed so far"
+ * and the raw turn data) and the interview panel (header with End Session, the patient, in voice
+ * the call bar, the conversation or live subtitles, the composer). The patient is drawn only by
+ * PatientView, fed only by `patient_emotion` and whether the patient is talking.
  */
 import { useMemo } from "react";
-import { canSend, revealedSoFar, type State } from "../state/session.js";
+import type { Room } from "livekit-client";
+import { canSend, isPatientSpeaking, revealedSoFar, type State } from "../state/session.js";
 import { BodyView } from "./BodyView.js";
+import { CallBar } from "./CallBar.js";
 import { Composer } from "./Composer.js";
 import { DebugPanel } from "./DebugPanel.js";
 import { UntruthBadges } from "./UntruthBadges.js";
 import { DoorNote } from "./DoorNote.js";
 import { InterviewHeader } from "./InterviewHeader.js";
+import { pipelineLabel } from "./labels.js";
 import { PatientView } from "./PatientView.js";
 import { RevealedList } from "./RevealedList.js";
 import { Transcript } from "./Transcript.js";
@@ -23,6 +26,12 @@ export interface EncounterProps {
   /** Send the student's message; false if it was not accepted. */
   onSend(text: string): boolean;
   onEnd(): void;
+  /** Voice: mute or unmute the microphone. */
+  onToggleMic?: () => void;
+  /** Voice: leave the call for a text interview. */
+  onUseText?: () => void;
+  /** Voice: the call's LiveKit room (audio unlock button). */
+  room?: Room | undefined;
 }
 
 /**
@@ -31,18 +40,27 @@ export interface EncounterProps {
  * @returns Short status text.
  */
 function statusText(state: State): string {
-  if (state.phase === "connecting") return "Connecting …";
+  // Voice: until the patient agent is in the room and ready.
+  if (state.phase === "connecting" || state.activity === "joining") return "Connecting …";
   if (state.phase === "ending") return "Ending …";
+  if (state.voice?.connection === "reconnecting") return "Reconnecting …";
   return "In progress · History-taking";
 }
+
+/**
+ * Do nothing (a voice action without a handler).
+ * @returns Nothing.
+ */
+function noop(): void {}
 
 /**
  * Render the encounter screen.
  * @param props See EncounterProps.
  * @returns The screen, or null without a session.
  */
-export function Encounter({ state, onSend, onEnd }: EncounterProps) {
+export function Encounter({ state, onSend, onEnd, onToggleMic, onUseText, room }: EncounterProps) {
   const session = state.session;
+  const voice = session?.mode === "voice" ? state.voice : null;
   const tutor = session?.debug === true;
   const revealed = useMemo(() => (tutor ? revealedSoFar(state.debugEvents) : []), [tutor, state.debugEvents]);
   if (!session) return null;
@@ -57,6 +75,8 @@ export function Encounter({ state, onSend, onEnd }: EncounterProps) {
           <BodyView points={[]} />
           {tutor && (
             <div className="tutor-block">
+              {/* Labels A/B runs (brief §5); only the tutor view knows which pipeline was asked for. */}
+              {voice && <p className="tutor-pipeline">Voice pipeline: {pipelineLabel(session.pipeline)}</p>}
               <RevealedList items={revealed} />
               <UntruthBadges events={state.debugEvents} />
               <DebugPanel events={state.debugEvents} />
@@ -65,7 +85,21 @@ export function Encounter({ state, onSend, onEnd }: EncounterProps) {
         </>
       }
       header={<InterviewHeader status={statusText(state)} onEnd={onEnd} endDisabled={state.phase === "ending"} />}
-      patient={<PatientView emotion={state.emotion} speaking={state.activity === "streaming"} />}
+      patient={<PatientView emotion={state.emotion} speaking={isPatientSpeaking(state)} />}
+      {...(voice
+        ? {
+            call: (
+              <CallBar
+                activity={state.activity}
+                mic={voice.mic}
+                room={room}
+                onToggleMic={onToggleMic ?? noop}
+                onUseText={onUseText ?? noop}
+                disabled={state.phase === "ending"}
+              />
+            ),
+          }
+        : {})}
       transcript={<Transcript lines={state.transcript} patientName={session.personaName} />}
       composer={
         <>
@@ -74,7 +108,12 @@ export function Encounter({ state, onSend, onEnd }: EncounterProps) {
               {state.notice}
             </p>
           )}
-          <Composer disabled={!canSend(state)} onSend={onSend} />
+          {/* Voice: typed input on lk.chat arrives with S1.8; until then the fallback line is shown disabled. */}
+          <Composer
+            disabled={voice !== null || !canSend(state)}
+            onSend={onSend}
+            variant={voice ? "fallback" : "primary"}
+          />
         </>
       }
     />

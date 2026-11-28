@@ -1,8 +1,10 @@
 /**
  * Dev-only look previews for the sign-off (never in the production bundle, see main.tsx):
  * `?preview=encounter`, `?preview=encounter&pain=1`, the voice layout
- * `?preview=encounter&call=joining|listening|thinking|speaking[&mic=on|off|pending|blocked]`,
- * the picker's mode choice `?preview=picker&voice=available|unavailable` and `?preview=end`.
+ * `?preview=encounter&call=joining|listening|thinking|speaking[&mic=on|off|pending|blocked][&long=1]`
+ * (`long`: a current subtitle line of several lines), the picker's mode choice
+ * `?preview=picker&voice=available|unavailable[&tutor=1]` (tutor: pipeline select), the voice
+ * error screens `?preview=error&voice=join|unavailable` and `?preview=end`.
  * Face: `?preview=faces` (all emotions at intensity 0, 0.5 and 1) and
  * `?preview=encounter&emotion=<label>&intensity=<0..1>&speaking=1` (combinable with `pain`,
  * `call` and `mic`). Sample content only.
@@ -14,6 +16,7 @@ import { CallBar, type MicState } from "../components/CallBar.js";
 import { Composer } from "../components/Composer.js";
 import { DoorNote } from "../components/DoorNote.js";
 import { EndScreen } from "../components/EndScreen.js";
+import { ErrorView } from "../components/ErrorView.js";
 import { InterviewHeader } from "../components/InterviewHeader.js";
 import { PatientView, type PatientViewProps } from "../components/PatientView.js";
 import { Picker } from "../components/Picker.js";
@@ -38,6 +41,9 @@ const LINES: TranscriptLine[] = [
   { id: "s-5", role: "student", text: "How long has this been going on?", final: true, at: T0 + 3 * MIN },
   { id: "p-6", role: "patient", text: "A few weeks, maybe six. I thought it was the weather.", final: true, at: T0 + 3 * MIN },
 ];
+
+const LONG_LINE =
+  "Well, it started maybe six weeks ago. At first only on the stairs at work, then also when I carry the shopping home, and last Sunday even when I walked the dog up the hill behind our house.";
 
 const PAIN: BodyPoint[] = [
   { id: "sample-chest", region: "chest", label: "Chest", items: ["Tightness", "Since six weeks", "Comes on with exertion"] },
@@ -147,6 +153,7 @@ function FaceSheet() {
  * @param props.mic Microphone state of the voice layout.
  * @param props.face Emotion and speaking state of the patient; in the voice layout the patient
  *   also speaks while the call state is "speaking".
+ * @param props.long Make the newest patient line several lines long.
  * @returns The preview screen.
  */
 function EncounterPreview({
@@ -154,14 +161,17 @@ function EncounterPreview({
   call,
   mic,
   face,
+  long,
 }: {
   pain: boolean;
   call: CallPreview | null;
   mic: MicState;
   face: FaceProps;
+  long: boolean;
 }) {
   const activity: Activity = call ?? "listening";
-  const lines = call ? CALL_LINES[call] : LINES.slice(1);
+  const base = call ? CALL_LINES[call] : LINES.slice(1);
+  const lines = long ? [...LINES.slice(1, 6), { ...LINES[6]!, text: LONG_LINE, final: call !== "speaking" }] : base;
   return (
     <AppShell active="interview" interviewEnabled>
       <EncounterLayout
@@ -197,25 +207,31 @@ function oneOf<T extends string>(value: string | null, allowed: readonly T[]): T
 /**
  * Picker with sample cases and the mode choice in the given state.
  * @param props.offer How voice is offered.
+ * @param props.tutor Tutor view (case ids, styles and, with voice, the pipeline select).
  * @returns The preview screen.
  */
-function PickerPreview({ offer }: { offer: VoiceOffer }) {
+function PickerPreview({ offer, tutor }: { offer: VoiceOffer; tutor: boolean }) {
   const mode: SessionMode = offer === "available" ? "voice" : "text";
   return (
     <AppShell active="cases" interviewEnabled={false}>
       <Picker
         cases={SAMPLE_CASES}
         health={null}
-        debug={false}
+        debug={tutor}
         onDebugChange={noop}
         mode={mode}
         onModeChange={noop}
         voiceOffer={offer}
+        pipeline={null}
+        onPipelineChange={noop}
         onStart={noop}
       />
     </AppShell>
   );
 }
+
+/** Messages of the voice error previews (the texts the session controller uses). */
+const VOICE_ERRORS = { join: "The patient did not join.", unavailable: "Voice is not available." } as const;
 
 /**
  * Choose the preview for the query string.
@@ -228,11 +244,30 @@ export function renderPreview(params: URLSearchParams): ReactNode | null {
       const call = oneOf(params.get("call"), CALL_PREVIEWS);
       const mic = oneOf(params.get("mic"), MIC_PREVIEWS) ?? (call === "joining" ? "pending" : "on");
       return (
-        <EncounterPreview pain={params.get("pain") === "1"} call={call} mic={mic} face={faceFromParams(params)} />
+        <EncounterPreview
+          pain={params.get("pain") === "1"}
+          call={call}
+          mic={mic}
+          face={faceFromParams(params)}
+          long={params.get("long") === "1"}
+        />
       );
     }
     case "picker":
-      return <PickerPreview offer={oneOf(params.get("voice"), ["available", "unavailable"] as const) ?? "hidden"} />;
+      return (
+        <PickerPreview
+          offer={oneOf(params.get("voice"), ["available", "unavailable"] as const) ?? "hidden"}
+          tutor={params.get("tutor") === "1"}
+        />
+      );
+    case "error": {
+      const kind = oneOf(params.get("voice"), ["join", "unavailable"] as const) ?? "join";
+      return (
+        <AppShell active="cases" interviewEnabled={false}>
+          <ErrorView message={VOICE_ERRORS[kind]} onRetry={noop} onBack={noop} onTextMode={noop} />
+        </AppShell>
+      );
+    }
     case "faces":
       return <FaceSheet />;
     case "end":

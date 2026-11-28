@@ -1,23 +1,32 @@
 /**
  * Call bar of the voice layout, between the patient frame and the subtitles: the microphone toggle,
- * the agent-state pill (its own label and icon per state, readable without colour) and the
- * secondary "Use text instead" action. Display only: every action is a handler prop.
+ * the agent-state pill (its own label and icon per state, readable without colour), the secondary
+ * "Use text instead" action and, while the browser blocks audio playback, LiveKit's StartAudio
+ * button. Display only: every action is a handler prop.
  */
-import type { Activity } from "../state/session.js";
+import { lazy, Suspense } from "react";
+import type { Room } from "livekit-client";
+import type { Activity, MicState } from "../state/session.js";
 import { Icon } from "./Icon.js";
 import { callStateLabel, type CallState } from "./labels.js";
 
-/** Microphone: on, off (muted), pending (starting) or blocked (permission denied). */
-export type MicState = "on" | "off" | "pending" | "blocked";
+export type { MicState };
+
+/** LiveKit's StartAudio button, loaded with the rest of the LiveKit code only for voice. */
+const StartAudio = lazy(() => import("@livekit/components-react").then((m) => ({ default: m.StartAudio })));
 
 export interface CallBarProps {
   /** What the patient side is doing. */
   activity: Activity;
   mic: MicState;
+  /** The call's LiveKit room: StartAudio shows "Click to enable audio" while playback is blocked. */
+  room?: Room | undefined;
   /** Mute or unmute the microphone. */
   onToggleMic(): void;
   /** Leave the call for a text interview. */
   onUseText(): void;
+  /** Disables the microphone toggle and "Use text instead" (while the call ends). */
+  disabled?: boolean;
 }
 
 const MIC_LABELS: Record<MicState, string> = {
@@ -25,6 +34,13 @@ const MIC_LABELS: Record<MicState, string> = {
   off: "Mic off",
   pending: "Mic starting…",
   blocked: "Mic blocked",
+};
+
+const MIC_TITLES: Record<MicState, string | undefined> = {
+  on: "Turn the microphone off",
+  off: "Turn the microphone on",
+  pending: undefined,
+  blocked: "Ask for the microphone again",
 };
 
 /**
@@ -41,7 +57,7 @@ function callState(activity: Activity): CallState {
  * @param props See CallBarProps.
  * @returns The bar.
  */
-export function CallBar({ activity, mic, onToggleMic, onUseText }: CallBarProps) {
+export function CallBar({ activity, mic, room, onToggleMic, onUseText, disabled = false }: CallBarProps) {
   const state = callState(activity);
   return (
     <div className="call-bar">
@@ -50,9 +66,9 @@ export function CallBar({ activity, mic, onToggleMic, onUseText }: CallBarProps)
           type="button"
           className="call-bar__mic"
           data-mic={mic}
-          disabled={mic === "pending" || mic === "blocked"}
+          disabled={disabled || mic === "pending"}
           onClick={onToggleMic}
-          title={mic === "on" ? "Turn the microphone off" : mic === "off" ? "Turn the microphone on" : undefined}
+          title={MIC_TITLES[mic]}
         >
           <Icon name={mic === "on" || mic === "pending" ? "mic" : "micOff"} />
           <span>{MIC_LABELS[mic]}</span>
@@ -66,6 +82,7 @@ export function CallBar({ activity, mic, onToggleMic, onUseText }: CallBarProps)
         <button
           type="button"
           className="btn btn--ghost call-bar__text"
+          disabled={disabled}
           onClick={onUseText}
           title="Restarts the interview in text mode"
         >
@@ -73,8 +90,15 @@ export function CallBar({ activity, mic, onToggleMic, onUseText }: CallBarProps)
           Use text instead
         </button>
       </div>
+      {room && (
+        <Suspense fallback={null}>
+          <StartAudio room={room} label="Click to enable audio" className="btn btn--secondary call-bar__audio" />
+        </Suspense>
+      )}
       {mic === "blocked" && (
-        <p className="call-bar__hint">Microphone blocked — allow it in the browser, or type below.</p>
+        <p className="call-bar__hint">
+          Microphone blocked — allow it in the browser and click the mic, or use text instead.
+        </p>
       )}
     </div>
   );

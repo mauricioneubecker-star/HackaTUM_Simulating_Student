@@ -1,14 +1,15 @@
 /**
  * Case and persona picker (brief §5). Cases are labelled "Case n" because the case id names the
  * diagnosis; the case id and the persona style are shown only in tutor view. When the voice UI is
- * enabled it also offers the interview mode (Voice / Text, see state/mode.ts).
+ * enabled it also offers the interview mode (Voice / Text, see state/mode.ts); the tutor view adds
+ * the voice pipeline choice (brief §5).
  */
 import { useState } from "react";
-import type { CaseSummary, HealthResponse, PersonaId, SessionMode } from "@vip/shared";
+import type { CaseSummary, HealthResponse, PersonaId, SessionMode, VoicePipeline } from "@vip/shared";
 import type { VoiceOffer } from "../state/mode.js";
 import { isDebugAllowed } from "../state/session.js";
 import { Icon, type IconName } from "./Icon.js";
-import { ageSexLabel, settingLabel } from "./labels.js";
+import { ageSexLabel, pipelineLabel, settingLabel } from "./labels.js";
 
 export interface PickerProps {
   cases: CaseSummary[];
@@ -21,6 +22,9 @@ export interface PickerProps {
   onModeChange?: (mode: SessionMode) => void;
   /** How voice is offered; default "hidden" (no mode choice, text as before). */
   voiceOffer?: VoiceOffer;
+  /** Voice pipeline (tutor view, voice mode); null = the server's default. */
+  pipeline?: VoicePipeline | null;
+  onPipelineChange?: (pipeline: VoicePipeline | null) => void;
   /** Start an interview; without it Start stays disabled and a coming-soon note is shown. */
   onStart?: ((caseId: string, personaId: PersonaId) => void) | undefined;
 }
@@ -71,6 +75,47 @@ function ModeChoice({
   );
 }
 
+const PIPELINES: { value: VoicePipeline | ""; label: string; title: string }[] = [
+  { value: "", label: pipelineLabel(null), title: "The server's VOICE_PIPELINE setting" },
+  { value: "cascade", label: pipelineLabel("cascade"), title: "Speech to text, engine, text to speech" },
+  {
+    value: "realtime",
+    label: pipelineLabel("realtime"),
+    title: "Realtime speech to speech; the engine still decides what may be said",
+  },
+];
+
+/**
+ * The voice pipeline select of the tutor view.
+ * @param props.pipeline Chosen pipeline, null for the server's default.
+ * @param props.onChange Reports a new choice.
+ * @returns The labelled select.
+ */
+function PipelineChoice({
+  pipeline,
+  onChange,
+}: {
+  pipeline: VoicePipeline | null;
+  onChange?: ((pipeline: VoicePipeline | null) => void) | undefined;
+}) {
+  return (
+    <label className="pipeline-choice">
+      <span className="pipeline-choice__label">Voice pipeline</span>
+      <select
+        className="pipeline-choice__select"
+        value={pipeline ?? ""}
+        onChange={(e) => onChange?.(e.target.value === "" ? null : (e.target.value as VoicePipeline))}
+      >
+        {PIPELINES.map((p) => (
+          <option key={p.value} value={p.value} title={p.title}>
+            {p.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 interface Choice {
   caseId: string;
   personaId: PersonaId;
@@ -89,6 +134,8 @@ export function Picker({
   mode = "text",
   onModeChange,
   voiceOffer = "hidden",
+  pipeline = null,
+  onPipelineChange,
   onStart,
 }: PickerProps) {
   const first = cases[0]?.personas[0];
@@ -171,6 +218,9 @@ export function Picker({
         </p>
         {!onStart && <p className="picker__note">Interview coming soon</p>}
         <ModeChoice offer={voiceOffer} mode={mode} onChange={onModeChange} />
+        {debug && voiceOffer === "available" && mode === "voice" && (
+          <PipelineChoice pipeline={pipeline} onChange={onPipelineChange} />
+        )}
         <button
           type="button"
           className="btn btn--primary btn--large"

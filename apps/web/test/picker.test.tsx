@@ -139,11 +139,49 @@ describe("Picker mode choice", () => {
   });
 });
 
+describe("Picker pipeline choice (tutor view)", () => {
+  it("is shown only in tutor view with voice chosen", () => {
+    renderPicker({ health: HEALTH_TUTOR, debug: true, voiceOffer: "available", mode: "voice", onModeChange: vi.fn() });
+    expect(screen.getByRole("combobox", { name: "Voice pipeline" })).toBeTruthy();
+    cleanup();
+    renderPicker({ health: HEALTH_VOICE, debug: false, voiceOffer: "available", mode: "voice", onModeChange: vi.fn() });
+    expect(screen.queryByRole("combobox", { name: "Voice pipeline" })).toBeNull();
+    cleanup();
+    renderPicker({ health: HEALTH_TUTOR, debug: true, voiceOffer: "available", mode: "text", onModeChange: vi.fn() });
+    expect(screen.queryByRole("combobox", { name: "Voice pipeline" })).toBeNull();
+    cleanup();
+    renderPicker({ health: HEALTH_TUTOR, debug: true, voiceOffer: "unavailable", mode: "text" });
+    expect(screen.queryByRole("combobox", { name: "Voice pipeline" })).toBeNull();
+  });
+
+  it("reports the chosen pipeline, and the server default as null", async () => {
+    const onPipelineChange = vi.fn();
+    renderPicker({
+      health: HEALTH_TUTOR,
+      debug: true,
+      voiceOffer: "available",
+      mode: "voice",
+      pipeline: null,
+      onPipelineChange,
+    });
+    const select = screen.getByRole("combobox", { name: "Voice pipeline" }) as HTMLSelectElement;
+    expect(select.value).toBe("");
+    await userEvent.selectOptions(select, "realtime");
+    expect(onPipelineChange).toHaveBeenLastCalledWith("realtime");
+    cleanup();
+    renderPicker({ health: HEALTH_TUTOR, debug: true, voiceOffer: "available", mode: "voice", pipeline: "cascade", onPipelineChange });
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Voice pipeline" }), "");
+    expect(onPipelineChange).toHaveBeenLastCalledWith(null);
+  });
+});
+
 describe("mode default (state/mode.ts)", () => {
-  it("keeps the voice UI off until the voice transport is merged", () => {
-    expect(VOICE_UI_ENABLED).toBe(false);
-    expect(voiceOffer(HEALTH_VOICE)).toBe("hidden");
-    expect(defaultMode(HEALTH_VOICE, false)).toBe("text");
+  it("has the voice UI on: voice is offered and the default when the server can run it", () => {
+    expect(VOICE_UI_ENABLED).toBe(true);
+    expect(voiceOffer(HEALTH_VOICE)).toBe("available");
+    expect(defaultMode(HEALTH_VOICE, false)).toBe("voice");
+    expect(voiceOffer(HEALTH_VOICE, false)).toBe("hidden");
+    expect(defaultMode(HEALTH_VOICE, false, false)).toBe("text");
   });
 
   it("prefers voice when it is enabled and the server can run it", () => {

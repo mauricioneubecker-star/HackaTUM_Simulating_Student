@@ -143,9 +143,10 @@
   --body-fig-share-n: 0.7;
 }
 
-/* short screens (projector 1280×720): the voice layout keeps two subtitle lines visible */
+/* short screens (projector 1280×720): the voice layout keeps the newest subtitle fully visible,
+   even a four-line answer with the microphone hint shown */
 @media (max-height: 800px) {
   :root {
-    --frame-max-vh-call: 35vh;
+    --frame-max-vh-call: 30vh;
   }
 }

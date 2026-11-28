@@ -1,10 +1,12 @@
-/** Error panel with Retry (and optionally Back). */
+/** Error panel with Retry (and optionally Back, and "Continue in text mode" after a voice error). */
 import { Icon } from "./Icon.js";
 
 export interface ErrorViewProps {
   message: string;
   onRetry(): void;
   onBack?: () => void;
+  /** Offered after a voice error: leave voice and run the same interview in text. */
+  onTextMode?: (() => void) | undefined;
 }
 
 /**
@@ -12,7 +14,7 @@ export interface ErrorViewProps {
  * @param props See ErrorViewProps.
  * @returns The panel.
  */
-export function ErrorView({ message, onRetry, onBack }: ErrorViewProps) {
+export function ErrorView({ message, onRetry, onBack, onTextMode }: ErrorViewProps) {
   return (
     <section className="panel panel--center error-view">
       <div className="error-view__box" role="alert">
@@ -28,10 +30,16 @@ export function ErrorView({ message, onRetry, onBack }: ErrorViewProps) {
             Back
           </button>
         )}
-        <button type="button" className="btn btn--primary" onClick={onRetry}>
+        <button type="button" className={onTextMode ? "btn btn--secondary" : "btn btn--primary"} onClick={onRetry}>
           <Icon name="restart" />
           Retry
         </button>
+        {onTextMode && (
+          <button type="button" className="btn btn--primary" onClick={onTextMode} title="Restarts the interview in text mode">
+            <Icon name="keyboard" />
+            Continue in text mode
+          </button>
+        )}
       </div>
     </section>
   );
