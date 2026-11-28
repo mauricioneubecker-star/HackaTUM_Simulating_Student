@@ -1,5 +1,5 @@
 /**
- * Browser entry. In dev only, `?preview=encounter[&pain=1]` and `?preview=end` render static
+ * Browser entry. In dev only, `?replay=voice` runs the scripted voice call (dev/voiceReplay.ts) and `?preview=encounter[&pain=1]` and `?preview=end` render static
  * look previews; they are loaded with a dynamic import inside `import.meta.env.DEV`, so the
  * production build drops them.
  */
@@ -22,6 +22,11 @@ async function boot(): Promise<void> {
   let node: ReactNode = <App api={createApiClient()} />;
   if (import.meta.env.DEV) {
     const params = new URLSearchParams(window.location.search);
+    if (params.get("replay") === "voice") {
+      const { createVoiceReplay } = await import("./dev/voiceReplay.js");
+      const replay = createVoiceReplay(params);
+      node = <App api={replay.api} voice={replay.voice} />;
+    }
     if (params.has("preview")) {
       const { renderPreview } = await import("./preview/Preview.js");
       node = renderPreview(params) ?? node;
