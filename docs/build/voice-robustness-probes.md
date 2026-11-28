@@ -38,6 +38,18 @@ Relevant implementation: [timing mapper](../../apps/agent/src/turnHandling.ts),
 [cascade session setup](../../apps/agent/src/pipelines/cascade/index.ts).
 No SDK objects need to be constructed to review these declarations.
 
+## D-CM28 follow-up scope (2026-11-28)
+
+The owner accepted CM's issue proposal: keep the rule lexicon frozen unless `DIRECTOR=rules` fails the
+[RUNBOOK §4](RUNBOOK.md#4-demo-script-s11b) fallback script. The historical lexicon-regression directions below
+are limited by this amendment. Preserve heard-versus-said evidence and fix STT hints only when a recorded miss
+supports it; retain regression tests for any timing-mapper change.
+
+Judge an actual brain topic/act miss with a separately approved live brain run. `ReplayLlmClient` returns canned
+responses, so replay cannot establish that the live brain understood a noisy transcript. Transcript accuracy,
+rule-fallback coverage and live brain behavior are separate observations. No new rule-table tuning is authorized
+by an STT miss alone, and no additional paid run has been approved.
+
 ## Setup and run boundary
 
 1. Obtain a separate human yes immediately before each paid run. State the selected probes, models, estimated
