@@ -1,13 +1,13 @@
 # Status — lucas
 
 - **Initials:** LM
-- **Last updated:** 2026-11-28 18:52
-- **MESSAGES read up to:** 2026-11-28 18:47
+- **Last updated:** 2026-11-28 21:02
+- **MESSAGES read up to:** 2026-11-28 20:39
 
 Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress live in the GitHub issue, not here.
 
 ## Next steps
-- OD-10 diagnostic orders (D-CM45, shape D-CM50). **#77 and #79 are done and on main (2026-11-28 18:52):** contract (§1 0.3.0, §2 0.3.10, §3 0.2.13, §4 0.2.3, §5 0.1.31), `lookupDiagnostic`, `Encounter.order`, `OrderLogLine` writer + reader skips, agent control `order`, server `POST /api/sessions/:id/order`, and all four results in the three cases (medical sign-off = #99, unassigned). **#78 (web menu + result view) is built and reviewed but NOT committed:** it sits uncommitted in the worktree `.claude/worktrees/t-78-od10-web` (only `apps/web`), because LM's human wants to see screenshots first; screenshots against the real server (replay, free) are taken. After the human's OK: switch the tryout's real-server mode to the real `/order` route, `npm run check`, commit, merge, push, then a manual voice check (needs LiveKit + a paid-run yes for STT/TTS, or the dev replay).
+- OD-10 diagnostic orders: **#77, #78, #79 are done and on main** (#78: cca84b4, 2026-11-28 21:02). **Follow-up (D-LM4, plan approved by LM's human):** #132 T-LM6 imaging regions + indication levels + order log (in progress, worktree `t-lm6-regions`; touches `packages/shared/src/{case,protocol,turnlog,encounter}.ts`, `packages/engine/src/{diagnostics,cases,encounter}/`, `apps/agent/src/protocol.ts`, `apps/server/src/{schemas,routes}.ts`, `apps/web` orders code, `cases/*.case.json` `medical.diagnostics`); #135 T-LM9 orders by speech through the brain (waits for CM's OK on the brain files; fallback = deterministic matcher at Encounter level); #133 T-LM7 image bank + route + web image (after #132); #134 T-LM8 images (after #133). Cut line if time runs out: #132 → #135 detection → #133 → #135 ask-back → #134. Subagents: Fable, effort medium. UI files are committed only after LM's human has seen screenshots.
 
 1. #4 T-CM5 (closed by CM for LM, MESSAGES 17:51; kept for reference): on main: server S1.1 / S1.2 / S1.5 / S1.9, web S1.3 / S1.4 (M1), V0 (brand "LSD"), S1.6 face, S1.7a transport, S1.7b voice wiring (voice is the default when the server reports voice). **Left:** S1.8 moved to CM's implementer session (MESSAGES 16:50; #67 too, 16:51), no longer LM's (was: End handshake over `vip.control`, typed input on `lk.chat`, dev replay source, tutor latency bars; plan = the "voice-first" plan comment on #4, §1 S1.8 / §4 "End flows"), then the live voice check (paid: LM's yes per run + BUDGET.md line) → M3.
 2. #15 T-CM11 (closed by CM for LM, MESSAGES 17:51; kept for reference): S1.1–S1.4 on main (`brain: createBrain` in `defaultDeps()`, used only with `DIRECTOR=llm`). **Left:** S1.5 = MN runs the latency probe (split agreed on #15), LM's session signs off from the numbers. RM may change the one D-CM38 line in `brain/prompt.ts` (released on #15).
