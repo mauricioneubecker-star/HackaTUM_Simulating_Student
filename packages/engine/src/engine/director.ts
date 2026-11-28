@@ -1,10 +1,16 @@
 /**
  * Director step of one student turn (T-CM2 S1.4a + S1.4d, brief §4.4 steps 2–3; CONTRACTS §5 0.1.5 / 0.1.6).
  *
+ * - Both modes: the TurnFlagger runs once on the utterance first (D-CM30 / D-CM32, #46); its flags become
+ *   `flag:<kind>` events (first in the turn's events) and a blocking flag adds `meta_probe` to the planned analysis
+ *   (`withFlags`), so nothing is released and the plan gets one in-role `meta_probe` deflection. `gateRapport`
+ *   (D-CM19, #31) is advanced from the **RuleAnalyzer's** acts only (`nextGateRapport`, never the brain's appraisal)
+ *   before planning, so this turn's gates already read it; the new value is returned for the engine to store.
  * - `rules`: RuleAnalyzer → AffectModel.onStudentTurn → DisclosurePolicy.plan → AffectModel.onReleases.
  * - `llm` (brain present): the brain runs within `brainTimeoutMs`, in parallel with the RuleAnalyzer; its decision
- *   goes through the two-phase BrainGuard (analysis → affect → plan). Timeout, abort, rejection or a throwing guard
- *   → the rule path for this turn, events `brain_fallback` + `brain_error:<code>`, `director.source = "fallback"`.
+ *   goes through the two-phase BrainGuard (analysis → affect → plan), both phases get the flags. Timeout, abort,
+ *   rejection or a throwing guard → the rule path for this turn, events `brain_fallback` + `brain_error:<code>`,
+ *   `director.source = "fallback"`.
  *
  * Timings (ms; marks are relative to `t0` = the moment `respond()` was called): `brainEnd` = the Director's reading
  * of the turn is ready (rules: analyzer done; llm: decision or fallback analysis), `guardEnd` = plan ready.
@@ -25,7 +31,10 @@ import type {
   TurnLogLine,
   TurnPlan,
   TurnAnalyzer,
+  Unit,
 } from "@vip/shared";
+import { flagEvents, withFlags, type TurnFlag, type TurnFlagger } from "../director/flags.js";
+import { nextGateRapport } from "../director/releaseAllowed.js";
 import { recentHistory } from "./context.js";
 import type { BrainGuard } from "./types.js";
 
@@ -38,6 +47,8 @@ export interface DirectorParts {
   brain?: { director: LlmDirector; guard: BrainGuard; timeoutMs: number };
   /** True when `config.director === "llm"` but no brain is wired (every turn falls back, visibly). */
   brainMissing?: boolean;
+  /** Turn flagger (story-layer bypass, D-CM32), run once per student turn in both modes. */
+  flagger: TurnFlagger;
   now: () => number;
 }
 
@@ -62,6 +73,8 @@ export interface DirectorResult {
   direction?: SpeakerContext["direction"];
   events: string[];
   director?: TurnLogLine["director"];
+  /** `SessionState.gateRapport` after this turn (undefined when the state does not track it); the engine stores it. */
+  gateRapport?: Unit;
   timings: {
     analyzeMs: number;
     planMs: number;
@@ -143,6 +156,21 @@ async function decideWithin(
 }
 
 /**
+ * Advance `gateRapport` for this turn from the RuleAnalyzer's acts (D-CM19, #31) and give the Director a state view
+ * that carries it, so this turn's gates read `min(rapport, gateRapport)` with the new value. The engine's state is
+ * not touched (the engine stores `gateRapport` from the result).
+ * @param turn The turn as the Director sees it.
+ * @param ruleAnalysis The RuleAnalyzer's result for this utterance (never the brain's analysis, never flags).
+ * @returns The turn with the updated state view, and the new gateRapport (undefined when the state has none).
+ */
+function advanceGate(turn: DirectorTurn, ruleAnalysis: TurnAnalysis): { turn: DirectorTurn; gateRapport?: Unit } {
+  const prev = turn.state.gateRapport;
+  if (prev === undefined) return { turn };
+  const gateRapport = nextGateRapport(prev, ruleAnalysis);
+  return { turn: { ...turn, state: { ...turn.state, gateRapport } }, gateRapport };
+}
+
+/**
  * The rule Director's plan for an analysis: affect before, policy, affect after.
  * @param parts Policy and affect model.
  * @param turn The turn.
@@ -175,16 +203,21 @@ export async function runDirector(parts: DirectorParts, turn: DirectorTurn): Pro
     return a;
   });
   ruleAnalysis.catch(() => undefined); // awaited below; this only stops an early rejection counting as unhandled
+  // Once per student turn, both modes, before planning (flags.ts header; D-CM30 / D-CM32, #46).
+  const flags: TurnFlag[] = parts.flagger.flag(turn.utterance, { caseFile: turn.caseFile, personaId: turn.personaId });
+  const flagEv = flagEvents(flags);
 
   if (!parts.brain) {
     const analysis = await ruleAnalysis;
     const tBrainEnd = now();
-    const plan = rulePlan(parts, turn, analysis);
+    const gated = advanceGate(turn, analysis);
+    const plan = rulePlan(parts, gated.turn, withFlags(analysis, flags));
     const tGuardEnd = now();
     return {
       plan,
-      events: parts.brainMissing ? ["brain_fallback", "brain_error:no_brain"] : [],
+      events: [...flagEv, ...(parts.brainMissing ? ["brain_fallback", "brain_error:no_brain"] : [])],
       ...(parts.brainMissing ? { director: { source: "fallback" as const } } : {}),
+      ...(gated.gateRapport !== undefined ? { gateRapport: gated.gateRapport } : {}),
       timings: {
         analyzeMs,
         planMs: tGuardEnd - tBrainEnd,
@@ -204,7 +237,7 @@ export async function runDirector(parts: DirectorParts, turn: DirectorTurn): Pro
     utterance: turn.utterance,
     turn: turn.state.turn,
   };
-  const events: string[] = [];
+  const events: string[] = [...flagEv];
   let failure: unknown;
   let decision: BrainDecision | undefined;
   try {
@@ -220,21 +253,24 @@ export async function runDirector(parts: DirectorParts, turn: DirectorTurn): Pro
     });
     try {
       const tBrainEnd = now();
-      const phase1 = guard.analysis({ decision, ruleAnalysis: rules, utterance: turn.utterance, state: turn.state });
-      const prev: AffectSnapshot = { rapport: turn.state.rapport, affect: turn.state.affect };
+      const gated = advanceGate(turn, rules);
+      const state = gated.turn.state;
+      const phase1 = guard.analysis({ decision, ruleAnalysis: rules, utterance: turn.utterance, state, flags });
+      const prev: AffectSnapshot = { rapport: state.rapport, affect: state.affect };
       const before = parts.affect.onStudentTurn(prev, phase1.analysis, {
-        turn: turn.state.turn,
+        turn: state.turn,
         studentInterrupted: turn.studentInterrupted,
       });
-      const phase2 = guard.plan({ decision, analysis: phase1.analysis, state: turn.state, rapport: before.rapport });
+      const phase2 = guard.plan({ decision, analysis: phase1.analysis, state, rapport: before.rapport, flags });
       const after = parts.affect.onReleases(before, phase2.plan.releases, phase2.plan.iceReleases);
       const tGuardEnd = now();
       const appraisal = phase1.analysis.appraisal?.deltas;
       return {
         plan: { ...phase2.plan, rapport: after.rapport, affect: after.affect },
         ...(phase2.direction ? { direction: phase2.direction } : {}),
-        events: [...phase1.events, ...phase2.events],
+        events: [...flagEv, ...phase1.events, ...phase2.events],
         director: { source: "llm", ...(appraisal && Object.keys(appraisal).length ? { appraisal: { ...appraisal } } : {}) },
+        ...(gated.gateRapport !== undefined ? { gateRapport: gated.gateRapport } : {}),
         timings: {
           analyzeMs,
           planMs: tGuardEnd - tBrainEnd,
@@ -254,12 +290,14 @@ export async function runDirector(parts: DirectorParts, turn: DirectorTurn): Pro
     throw new RuleAnalyzerError(err);
   });
   const tBrainEnd = now();
-  const plan = rulePlan(parts, turn, analysis);
+  const gated = advanceGate(turn, analysis);
+  const plan = rulePlan(parts, gated.turn, withFlags(analysis, flags));
   const tGuardEnd = now();
   return {
     plan,
     events,
     director: { source: "fallback" },
+    ...(gated.gateRapport !== undefined ? { gateRapport: gated.gateRapport } : {}),
     timings: {
       analyzeMs,
       planMs: tGuardEnd - tBrainEnd,

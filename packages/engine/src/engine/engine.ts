@@ -3,6 +3,8 @@
  *
  * open / respond: Director step (rules, or brain + guard with rule fallback) → SpeakerContext (released wording
  * only) → Speaker → MarkupParser → clean deltas; or, with `externalSpeaker`, `speakerPrompt` and no text.
+ * Every student turn runs the TurnFlagger (`flag:<kind>` events, a flagged turn releases nothing) and advances
+ * `SessionState.gateRapport` from the RuleAnalyzer's acts (D-CM19, #31; rollback restores it with the whole state).
  * commit: advances stages only for what was heard (markers for our Speaker, heard-text matching for an external
  * one); unheard releases stay releasable. Single writer of SessionState; calls are sequential.
  */
@@ -37,6 +39,7 @@ import {
   type TurnPlan,
 } from "@vip/shared";
 import { buildCaseLexicon, effectiveFacts, getPersona } from "../director/caseView.js";
+import { createKeywordFlagger, type TurnFlagger } from "../director/flags.js";
 import { buildActorMonitorView, checkActorText, type ActorMonitorView } from "../speaker/actorMonitor.js";
 import { DEFAULT_HISTORY_TURNS } from "./config.js";
 import { buildSpeakerContext, plainSpeakerPrompt } from "./context.js";
@@ -89,6 +92,8 @@ export interface EngineParts {
   profile: PersonaProfile;
   affect: AffectModel;
   speaker: Speaker;
+  /** Turn flagger (deps.flagger, else the keyword flagger). */
+  flagger: TurnFlagger;
   brain?: DirectorParts["brain"];
 }
 
@@ -194,7 +199,7 @@ export class RealPatientEngine implements PatientEngine {
       );
       const plan: TurnPlan = { ...planned, rapport: after.rapport, affect: after.affect };
       const tPlan = now() - t0;
-      this.applyAffect(plan, analysis);
+      this.applyAffect(plan);
       return this.reply(plan, undefined, signal, t0, {
         analyzeMs: 0,
         planMs: tPlan,
@@ -234,9 +239,10 @@ export class RealPatientEngine implements PatientEngine {
       this.state.history.push({ role: "student", text: studentText, turn });
       const result: DirectorResult = await this.runDirectorFor(studentText, lastPatient?.text, opts, t0);
       const { plan } = result;
+      if (result.gateRapport !== undefined) this.state.gateRapport = result.gateRapport; // #31, rule acts only
       this.recordAddressed(plan.analysis, turn);
       this.previousTopics = [...plan.analysis.topics];
-      this.applyAffect(plan, plan.analysis);
+      this.applyAffect(plan);
       return this.reply(plan, studentText, opts.signal, t0, {
         ...result.timings,
         events: [...events, ...result.events],
@@ -400,31 +406,29 @@ export class RealPatientEngine implements PatientEngine {
   }
 
   /**
-   * Write the turn's final rapport and affect into the state.
+   * Write the turn's final rapport and affect into the state. `gateRapport` (#31) is not written here: the Director
+   * advances it from the RuleAnalyzer's acts before planning (so this turn's gates read it) and `respond()` stores
+   * the value from the Director's result.
    * @param plan Plan with rapport/affect after both affect steps.
-   * @param analysis The turn's analysis.
    * @returns Nothing.
    */
-  private applyAffect(plan: TurnPlan, analysis: TurnAnalysis): void {
+  private applyAffect(plan: TurnPlan): void {
     this.state.rapport = plan.rapport;
     this.state.affect = { ...plan.affect };
-    // TODO(#31, stream A): when `SessionState.gateRapport?` lands, update it here from rule-detected acts only:
-    // +0.1 for `empathy_statement` / `reassurance` in `analysis.acts` (once per turn, clamped to [0, 1]); the brain's
-    // appraisal never moves it. Gates then read `gateRapport` (CM's #31 approach in `isReleaseAllowed`).
-    void analysis;
   }
 
   /**
    * The Director's parts for this session.
-   * @returns Analyzer, policy, affect, brain (llm mode) and clock.
+   * @returns Analyzer, policy, affect, flagger, brain (llm mode) and clock.
    */
   private directorParts(): DirectorParts {
-    const { analyzer, policy, affect, brain, config, deps } = this.parts;
+    const { analyzer, policy, affect, brain, config, deps, flagger } = this.parts;
     const llmMode = config.director === "llm";
     return {
       analyzer,
       policy,
       affect,
+      flagger,
       ...(llmMode && brain ? { brain } : {}),
       ...(llmMode && !brain ? { brainMissing: true } : {}),
       now: deps.now,
@@ -548,6 +552,7 @@ export function createRealEngine(
     profile: p,
     affect: deps.affectModel(p),
     speaker: deps.speakers[config.speaker ?? DEFAULT_SPEAKER_MODE](opts.llm, config),
+    flagger: deps.flagger ?? createKeywordFlagger(),
     ...(brain ? { brain } : {}),
   });
 }

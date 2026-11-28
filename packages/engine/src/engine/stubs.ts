@@ -1,7 +1,8 @@
 /**
  * Stubs for the engine's dependency bundle (T-CM2 S1.0). Each throwing stub names the checkpoint that
  * makes it real; T-CM3 replaced the persona parts with `personaDeps()` in its S1.6. `TemplateSpeaker` is real
- * since S1.4a.
+ * since S1.4a. Since the T-CM2 integration (#1) `defaultDeps()` uses no stub: the throwing stubs are kept only for
+ * tests (the `create()` stub-error precedence, the brain-guard fallback, the skip-guard consistency check).
  */
 import type { EngineDeps, LlmStreamItem, Speaker, SpeakerContext } from "@vip/shared";
 import type { BrainGuardFactory } from "./types.js";

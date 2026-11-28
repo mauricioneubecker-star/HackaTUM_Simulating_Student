@@ -119,5 +119,6 @@ describe.skipIf(!engineCreates)("engine contract with the LLM speaker", () => {
   runEngineContract("real engine (llm speaker, fake LLM)", createEngineFactory(), {
     llm: new FakeLlmClient(() => "Not that I've noticed."),
     config: { speaker: "llm", speakerModel: "test" },
+    lieCaughtOnFollowUp: false, // real case rules: Frank's caughtWhen also needs rapport>=0.7
   });
 });

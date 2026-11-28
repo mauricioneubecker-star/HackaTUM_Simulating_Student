@@ -1,27 +1,37 @@
 /**
  * Default dependency bundle of the engine (T-CM2 owns; touchpoint for T-CM3 S1.6 and T-CM11).
  *
- * Integration: each stub below is swapped by changing exactly its one line (and its import):
- *   analyzer:   `analyzer: () => createRuleAnalyzer(),`            (director/analyzer.ts, stream B / S1.2)
- *   policy:     `policy: createRulePolicy,`                       (director/policy.ts, stream A / S1.3)
- *   brainGuard: `brainGuard: <adapter over guardBrainDecision>,`  (director/brainGuard.ts, stream A / S1.2c;
- *               shape: engine/types.ts `BrainGuardFactory`)
- *   brain:      `brain: createBrain,`                             (brain/, T-CM11 #15)
+ * Every T-CM2 part is real since the T-CM2 integration (#1): RuleAnalyzer (S1.2), RuleDisclosurePolicy (S1.3a),
+ * the two-phase brain guard (S1.2c, D-CM30) and the keyword TurnFlagger (D-CM30 / D-CM32, #46). The stubs in
+ * `stubs.ts` stay for the skip-guard and fallback tests only. Remaining one-line swaps:
+ *   brain:    `brain: createBrain,`                             (brain/createBrain.ts, T-CM11 #15)
+ *   flagger:  `flagger: combineFlaggers(createKeywordFlagger(), <classifier>),`   (Stage 2, same TurnFlagger seam)
  */
+import { createRuleAnalyzer } from "../director/analyzer.js";
+import { createBrainGuard } from "../director/brainGuard.js";
+import { createKeywordFlagger } from "../director/flags.js";
+import { createRulePolicy } from "../director/policy.js";
 import { personaDeps } from "../persona/deps.js";
-import { stubAnalyzer, stubBrainGuard, stubPolicy, TemplateSpeaker } from "./stubs.js";
-import type { EngineInternalDeps } from "./types.js";
+import { TemplateSpeaker } from "./stubs.js";
+import type { BrainGuardFactory, EngineInternalDeps } from "./types.js";
+
+/**
+ * Stream A's `createBrainGuard` as the engine's `BrainGuardFactory`: the shapes agree (two phases `analysis()` /
+ * `plan()`, both taking the turn's flags), so the adapter only fixes the type at compile time.
+ */
+const brainGuard: BrainGuardFactory = createBrainGuard;
 
 /**
  * The engine's default parts.
- * @returns A full bundle (shared `EngineDeps` + engine-only `brainGuard`); building it never throws.
+ * @returns A full bundle (shared `EngineDeps` + engine-only `brainGuard` / `flagger`); building it never throws.
  */
 export function defaultDeps(): EngineInternalDeps {
   const persona = personaDeps(); // T-CM3 S1.6
   return {
-    analyzer: stubAnalyzer, // T-CM2 S1.2: RuleAnalyzer
-    policy: stubPolicy, // T-CM2 S1.3a: RuleDisclosurePolicy
-    brainGuard: stubBrainGuard, // T-CM2 S1.2c: brain guard
+    analyzer: () => createRuleAnalyzer(), // T-CM2 S1.2: RuleAnalyzer
+    policy: createRulePolicy, // T-CM2 S1.3a: RuleDisclosurePolicy
+    brainGuard, // T-CM2 S1.2c: structural brain guard (D-CM30)
+    flagger: createKeywordFlagger(), // D-CM30 / D-CM32 (#46): story-layer bypass flags
     // brain: …,           // T-CM11 (#15): createBrain, used when config.director === "llm"
     // reflector: …,       // Stage 2 (T-CM11b, #18)
     ...persona,

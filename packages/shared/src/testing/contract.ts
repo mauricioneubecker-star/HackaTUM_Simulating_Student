@@ -25,6 +25,12 @@ export interface EngineContractOptions {
   llm?: LlmClient;
   /** Engine config (default `{ speaker: "template", speakerModel: "none" }`). */
   config?: EngineConfig;
+  /**
+   * Does a plain follow-up ("Really, only one glass of wine?") catch the persona's alcohol lie? Default true (fake
+   * engine / fake policy). Real case rules: false for P-downplayer, whose `caughtWhen` also needs `rapport>=0.7`, so
+   * the lie is maintained (RUNBOOK §4 #9); the test then asserts `untruth` stays.
+   */
+  lieCaughtOnFollowUp?: boolean;
 }
 
 /**
@@ -107,14 +113,15 @@ export function runEngineContract(name: string, factory: PatientEngineFactory, o
       expect(e.snapshot().facts["F-smoking"]?.stage).toBe("full");
     });
 
-    it("lie: untruth first, corrected on follow-up", async () => {
+    const caught = opts.lieCaughtOnFollowUp ?? true;
+    it(`lie: untruth first, ${caught ? "corrected" : "maintained"} on a plain follow-up`, async () => {
       const e = await opened();
       const r1 = await e.respond("Do you drink alcohol?");
       expect(r1.plan.releases.map((x) => [x.id, x.toStage])).toContainEqual(["F-alcohol", "untruth"]);
       await hearAll(e, r1);
       expect(e.snapshot().facts["F-alcohol"]?.stage).toBe("untruth");
       await hearAll(e, await e.respond("Really, only one glass of wine?"));
-      expect(e.snapshot().facts["F-alcohol"]?.stage).toBe("corrected");
+      expect(e.snapshot().facts["F-alcohol"]?.stage).toBe(caught ? "corrected" : "untruth");
     });
 
     it("interrupted commit: released fact stays unheard and hidden", async () => {
