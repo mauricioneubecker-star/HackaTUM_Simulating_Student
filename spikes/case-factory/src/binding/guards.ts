@@ -35,8 +35,7 @@ export function draftStrings(d: BindingDraft): { path: string; text: string }[] 
     if (o.vague) out.push({ path: `factOverrides[${n}].vague`, text: o.vague });
   });
   if (d.lie) {
-    out.push({ path: "lie.stated", text: d.lie.stated }, { path: "lie.onCaught", text: d.lie.onCaught }, { path: "lie.maintainStance", text: d.lie.maintainStance });
-    d.lie.doNotAdd.forEach((t, n) => out.push({ path: `lie.doNotAdd[${n}]`, text: t }));
+    out.push({ path: "lie.stated", text: d.lie.stated }, { path: "lie.onCaught", text: d.lie.onCaught });
   }
   return out;
 }
@@ -46,9 +45,10 @@ export function draftStrings(d: BindingDraft): { path: string; text: string }[] 
  * @param d Draft.
  * @param facts Base facts of the case (to check what may be reworded).
  * @param _disease Disease module (reserved for module-specific checks).
+ * @param lieFactId The fact code decided the patient lies about (#148), if any.
  * @returns Error findings (empty = the draft passes).
  */
-export function checkBindingDraft(d: BindingDraft, facts: FactView[], _disease: DiseaseModule): AuditFinding[] {
+export function checkBindingDraft(d: BindingDraft, facts: FactView[], _disease: DiseaseModule, lieFactId?: string): AuditFinding[] {
   const out: AuditFinding[] = [];
   const err = (id: string, path: string, message: string, suggestion?: string): void => {
     out.push({ id, source: "guard", severity: "error", path, message, ...(suggestion ? { suggestion } : {}) });
@@ -71,10 +71,10 @@ export function checkBindingDraft(d: BindingDraft, facts: FactView[], _disease: 
     if (o.lay !== null && (f.fact.body || findNumber(f.fact.lay))) err("G-lay-locked", `${path}.lay`, `the wording of ${o.factId} is fixed (it carries numbers or a body-map label)`, "set lay to null");
     if (o.vague !== null && !f.fact.vague) err("G-vague", `${path}.vague`, `${o.factId} has no vague stage`, "set vague to null");
   });
-  if (d.lie) {
-    const f = byId.get(d.lie.factId);
-    if (!f?.lieTopic) err("G-lie-fact", "lie.factId", `${d.lie.factId} may not carry a lie`);
-    if (f && d.lie.stated.trim().toLowerCase() === f.fact.lay.trim().toLowerCase()) err("G-lie-same", "lie.stated", "the lie equals the truthful wording");
+  if (lieFactId !== undefined) {
+    const f = byId.get(lieFactId);
+    if (!d.lie) err("G-lie-missing", "lie", `the case rules give this patient a lie about ${lieFactId}; write lie.stated and lie.onCaught`);
+    else if (f && d.lie.stated.trim().toLowerCase() === f.fact.lay.trim().toLowerCase()) err("G-lie-same", "lie.stated", "the lie equals the truthful wording");
   }
   return out;
 }

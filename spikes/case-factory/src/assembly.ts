@@ -44,7 +44,7 @@ export const AssemblySchema = z.object({
     reveal: z.string(),
     triggers: z.array(z.string()),
     keywords: z.array(z.string()).optional(),
-    /** The persona may lie about this fact (the lie text comes from the binding drafter). */
+    /** The lie rule may pick this fact (`binding/lie.ts`, #148); the drafter only words the lie. */
     lieAllowed: z.boolean().optional(),
     /** Topic of the fact; the lie is resolved by `follow_up:<lieTopic>`. */
     lieTopic: z.string().optional(),

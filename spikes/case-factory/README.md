@@ -35,12 +35,18 @@ post-enrichment checks (job tenure, children, household claims) need the persona
    couple household fails, living with a partner while widowed warns.
    Runs before fusion **and again after the audit**; a hard failure stops the run with an `explain` line such as
    `row 0: 58-year-old man, ... person is 58 (hard) -> rejected`.
-4. **fusion** (`binding/`, `binding-draft@1`): the LLM drafts opener, mood, inner monologue, ICE (idea/concern/expectation), persona
-   wording (`factOverrides`), at most one lie (with `caughtWhen`) and gates. Strict JSON schema. **Numbers never come from the LLM**:
+4. **fusion** (`binding/`, `binding-draft@2`): the LLM drafts opener, mood, inner monologue, ICE (idea/concern/expectation), persona
+   wording (`factOverrides`) and gates. **The lie is decided by code** (`binding/lie.ts`, `lie-rule@1`, #148, D-CM55): yes/no and which
+   lie-eligible fact (assembly `lieAllowed` + `lieTopic`) come from OCEAN A and behaviour only, never demographics, drawn from the stream
+   (seed, row, "lie"); logit = -1.5 + 0.8·(50-A)/10 + disclosure (open -1.5, guarded +0.5, minimising +1, concealing +1.5) + style
+   (distrustful +1, stoic_minimiser +0.75), p clamped 0.02-0.95 (about a third of sampled personas lie). The drafter is told the fact (or
+   "Lie: none") and writes only `stated` and `onCaught`; it no longer sees the dataset demographics line. Code builds `caughtWhen`
+   (`follow_up:<topic>`, `empathy_statement`, `rapport>=min(0.9, rapportStart+0.15)`, no gate at rapportStart ≥ 0.9), `maintainStance`
+   (a behaviour description by style) and `doNotAdd` (content details by topic). Strict JSON schema. **Numbers never come from the LLM**:
    the schema offers only coarse enums (rapport gate none/low/medium/high is mapped to a threshold by code), and the guard rejects any
    digit or spelled-out number in LLM text (`binding/guards.ts`); the candidate is also run through `validateCase` and its persona
    errors feed the repair loop. Fixed-wording facts (numbers, body-map label) cannot be reworded.
-5. **audit** (`audit/`, `case-audit@1`, separate call, `--audit-model`, default = drafting model): medical (lay is a subset of the truth,
+5. **audit** (`audit/`, `case-audit@4`, separate call, `--audit-model`, default = drafting model): medical (lay is a subset of the truth,
    plausible course, nothing against pertinent negatives) and world (job, family names, place, age) -> findings
    `{severity, path, problem, fix}`. Error findings go back to the drafter, max 2 rounds, else the run fails.
    The auditor prompt (`case-audit@3`) also gets the guideline excerpt texts the module cites (the excerpts file is hashed into the lock). Severity rubric: `error` only for a concrete contradiction with a named fact or cited
@@ -48,10 +54,12 @@ post-enrichment checks (job tenure, children, household claims) need the persona
    demotes an error with an unknown ref or a quote not found in that source to `warn` (recorded in the lock's `auditRounds`). In repair
    rounds the auditor gets the previous findings and states fixed / not_fixed for each. The auditor runs with `--audit-reasoning`
    (default `medium`; the drafter stays at its default); the reasoning level is part of the cache key.
+   Since `case-audit@4` (#148) it sees every lie field (`stated`, `caughtWhen`, `onCaught`, `maintainStance`, `doNotAdd`) and checks their form.
    TODO: the auditor should ideally be another model family than the drafter.
 6. **assemble** (`assemble.ts`, pure): module facts + `registry/.../*.assembly.json` (author-written scenario, trigger vocabulary
    from `QUESTION_TOPICS`, numeric facts, exam, labs; the only place besides the module where numbers live) + binding -> `MvpCaseFile`.
-7. **writer** (`writer.ts`): `validateCase` (imported from the engine) + lints (B7 purity on the biography, B3 no numbers in LLM text);
+7. **writer** (`writer.ts`): `validateCase` (imported from the engine) + lints (B7 purity on the biography, B3 no numbers in LLM text,
+   lie form #148: `doNotAdd` holds no meta rules like "digits" / "medical terms", `maintainStance` is no spoken line, every lie rapport gate is above `rapportStart`);
    writes `cases/generated/<id>.case.json` and `<id>.lock.json` only if everything passes.
 
 ## Determinism model
@@ -99,5 +107,5 @@ medical teammate signs off; the author-judgement constraint weights are marked `
 
 The committed `cases/generated/gen-angina-stable-r{0,2}-s7.*` and the cached calls under `cache/` **predate** the change to
 persona streams (keyed on seed and row), names drawn in code, behaviour derived from OCEAN (`behaviour-map@1`) and the
-`persona-enrich@2` prompt/schema. Replay now misses on the persona enrichment (and so on the binding and audit calls that depend on
+`persona-enrich@2` prompt/schema, and the lie rule (#148: `lie-rule@1`, `binding-draft@2`, `case-audit@4`). Replay now misses on the persona enrichment (and so on the binding and audit calls that depend on
 it); the Case lab (#142) answers 409 for those rows until a paid regenerate is approved and run. Do not edit the cache by hand.

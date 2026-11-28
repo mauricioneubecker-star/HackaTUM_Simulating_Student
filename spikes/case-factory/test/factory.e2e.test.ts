@@ -12,7 +12,8 @@ import { AuditFailedError, evidenceProblem } from "../src/audit/audit.js";
 import { BindingRejectedError } from "../src/binding/draft.js";
 import { findNumber } from "../src/binding/guards.js";
 import { createCachedLlm, type Transport } from "../src/llm.js";
-import { defaultLints, purityCaseLint } from "../src/lints.js";
+import { defaultLints, lieFieldsCaseLint, purityCaseLint } from "../src/lints.js";
+import { demographicsLine } from "../../../packages/engine/src/brain/demographics.js";
 import { explain, generate } from "../src/pipeline.js";
 import { PersonaRejectedError, createRealStages } from "../src/stages-real.js";
 
@@ -46,9 +47,9 @@ const goodScript: Script = {
   case_audit: () => fx("audit.clean.json"),
 };
 
-const run = (cacheDir: string, outDir: string, mode: "live" | "replay", transport?: Transport, extra: { registryDir?: string; rowsPath?: string; auditModel?: string; row?: number } = {}) =>
+const run = (cacheDir: string, outDir: string, mode: "live" | "replay", transport?: Transport, extra: { registryDir?: string; rowsPath?: string; auditModel?: string; row?: number; seed?: number } = {}) =>
   generate({
-    disease: "angina-stable", row: extra.row ?? 0, seed: 7,
+    disease: "angina-stable", row: extra.row ?? 0, seed: extra.seed ?? 7,
     llm: createCachedLlm({ mode, cacheDir, ...(transport ? { transport } : {}) }),
     stages: createRealStages({ ...(extra.registryDir ? { registryDir: extra.registryDir } : {}), ...(extra.rowsPath ? { rowsPath: extra.rowsPath } : {}) }),
     outDir, lints: defaultLints, ...(extra.auditModel ? { auditModel: extra.auditModel } : {}),
@@ -65,7 +66,8 @@ describe("fake-LLM end to end", () => {
     expect(c.caseId).toBe("gen-angina-stable-r0-s7");
     expect(c.review).toBe("unreviewed");
     expect(c.personas[0].person).toMatchObject({ age: 58, sex: "male", occupation: "Warendisponent" });
-    expect(c.personas[0].factOverrides["F-alcohol"].untruth.caughtWhen).toEqual(["follow_up:alcohol", "empathy_statement", "rapport>=0.55"]);
+    // #148: row 0 seed 7 is a high-A, open persona; the lie rule gives it no lie (the fixture's lie wording is not asked for)
+    expect(Object.values(c.personas[0].factOverrides ?? {}).some((o) => (o as { untruth?: unknown }).untruth)).toBe(false);
 
     const r1 = await run(cache, tmp(), "replay");
     const r2 = await run(cache, tmp(), "replay");
@@ -76,7 +78,7 @@ describe("fake-LLM end to end", () => {
     expect(readFileSync(live.lockPath, "utf8")).toBe(readFileSync(r1.lockPath, "utf8"));
     expect(JSON.parse(readFileSync(r1.lockPath, "utf8"))).not.toHaveProperty("mode");
     const lock = JSON.parse(readFileSync(r1.lockPath, "utf8"));
-    expect(lock.promptVersions).toMatchObject({ "persona-enrich": "persona-enrich@2", "behaviour-map": "behaviour-map@1", binding: "binding-draft@1", audit: "case-audit@3" });
+    expect(lock.promptVersions).toMatchObject({ "persona-enrich": "persona-enrich@2", "behaviour-map": "behaviour-map@1", binding: "binding-draft@2", audit: "case-audit@4", "lie-rule": "lie-rule@1" });
     expect(lock.cacheKeys).toHaveLength(3);
     expect(lock.inputs.map((i: { id: string }) => i.id)).toEqual(expect.arrayContaining(["registry/diseases/angina-stable.module.json", "registry/diseases/angina-stable.assembly.json", "dataset-row:0", "guidelines/degam-brustschmerz.excerpts.md"]));
     expect(lock.findings.some((f: { source: string }) => f.source === "auditor")).toBe(true);
@@ -263,7 +265,7 @@ describe("case-level persona lint", () => {
   });
 });
 
-describe("auditor rubric, evidence and repair rounds (case-audit@3)", () => {
+describe("auditor rubric, evidence and repair rounds (case-audit@4)", () => {
   const spurious = { findings: [{ area: "world", severity: "error", path: "opener", problem: "opener says getting it checked but biography does not establish he is seeking care", fix: "rephrase", evidence: { ref: "persona.biography", quote: "is seeking care" } }], previous: [] };
 
   it("an error whose quote is not in the named source is demoted to warn and the case passes; the lock records the demotion", async () => {
@@ -333,5 +335,67 @@ describe("number detection", () => {
     expect(findNumber("for 6 weeks")).toBe("6");
     expect(findNumber("about twenty a day")).toBe("twenty");
     expect(findNumber("no one noticed, someone helped, a bottle")).toBeUndefined();
+  });
+});
+
+describe("lie decided by code, lie fields well-formed (#148, D-CM55)", () => {
+  /** Row 0's demographics with seed 3: the lie rule gives this persona (withdrawn, concealing) a lie about F-alcohol. */
+  const LYING_SEED = 3;
+
+  it("a lying persona gets the code-built lie: stance from style, content doNotAdd, gate above rapportStart (#148)", async () => {
+    const ft = fakeTransport(goodScript);
+    const r = await run(tmp(), tmp(), "live", ft.transport, { rowsPath: rowsFile({}), seed: LYING_SEED });
+    const c = JSON.parse(readFileSync(r.casePath, "utf8"));
+    const p = c.personas[0];
+    const lie = p.factOverrides["F-alcohol"].untruth;
+    expect(lie).toMatchObject({ kind: "lie", stated: "Just a glass at the weekend, nothing more.", onCaught: "embarrassed admission" });
+    expect(lie.maintainStance).toBe("Goes quiet and answers in as few words as possible");
+    expect(lie.doNotAdd).toEqual(["what they drink", "how much", "how often", "since when"]);
+    const gate = Number(lie.caughtWhen.find((t: string) => t.startsWith("rapport>="))?.slice("rapport>=".length));
+    expect(lie.caughtWhen.slice(0, 2)).toEqual(["follow_up:alcohol", "empathy_statement"]);
+    expect(gate).toBeGreaterThan(p.personality.behaviour.rapportStart);
+  });
+
+  it("the drafter is told the lie (or that there is none) and no longer sees the demographics line; the auditor sees every lie field (#148)", async () => {
+    const ft = fakeTransport(goodScript);
+    const r = await run(tmp(), tmp(), "live", ft.transport, { rowsPath: rowsFile({}), seed: LYING_SEED });
+    const person = JSON.parse(readFileSync(r.casePath, "utf8")).personas[0].person;
+    const demo = demographicsLine(person);
+    expect(demo).toBeTruthy();
+    const drafter = ft.prompts.binding_draft?.[0] ?? "";
+    expect(drafter).toMatch(/Lie \(decided by the case rules, not by you\): the patient lies about F-alcohol/);
+    expect(drafter).not.toMatch(/lie allowed/);
+    expect(drafter).not.toContain(demo);
+    const audit = ft.prompts.case_audit?.[0] ?? "";
+    expect(audit).toContain(demo);
+    expect(audit).toMatch(/onCaught: "embarrassed admission"/);
+    expect(audit).toMatch(/maintainStance: "Goes quiet and answers in as few words as possible"/);
+    expect(audit).toMatch(/doNotAdd: "what they drink", "how much"/);
+    expect(audit).toMatch(/caughtWhen: follow_up:alcohol, empathy_statement, rapport>=/);
+
+    const none = fakeTransport(goodScript);
+    await run(tmp(), tmp(), "live", none.transport);
+    expect(none.prompts.binding_draft?.[0]).toMatch(/Lie: none/);
+    expect(none.prompts.case_audit?.[0]).toMatch(/Lie \(intended; check its fields\):\nnone/);
+  });
+
+  it("the writer's lint rejects meta doNotAdd, a spoken maintainStance and a gate at or below rapportStart (#148)", () => {
+    const withLie = (lie: Record<string, unknown>, rapportStart = 0.96) => ({
+      personas: [{ personality: { behaviour: { rapportStart } }, factOverrides: { "F-alcohol": { untruth: { kind: "lie", stated: "Hardly anything.", caughtWhen: ["follow_up:alcohol"], ...lie } } } }],
+    });
+    const ids = (c: unknown) => lieFieldsCaseLint(c).map((f) => f.id);
+    expect(ids(withLie({ doNotAdd: ["digits", "medical terms"] }))).toEqual(["L-lie-doNotAdd", "L-lie-doNotAdd"]);
+    expect(ids(withLie({ maintainStance: "It is not something I am proud of." }))).toEqual(["L-lie-stance"]);
+    expect(ids(withLie({ caughtWhen: ["follow_up:alcohol", "rapport>=0.35"] }))).toEqual(["L-lie-gate"]);
+    expect(ids(withLie({ caughtWhen: ["follow_up:alcohol", "rapport>=0.96"] }))).toEqual(["L-lie-gate"]);
+    expect(ids(withLie({ caughtWhen: ["follow_up:alcohol", "rapport>=0.7"], maintainStance: "Plays it down lightly and carries on", doNotAdd: ["what she drinks", "how much"] }, 0.5))).toEqual([]);
+    expect(defaultLints).toContain(lieFieldsCaseLint);
+  });
+
+  it("the hand-written cases pass the lie lint (#148)", () => {
+    const dir = join(import.meta.dirname, "..", "..", "..", "cases");
+    const files = readdirSync(dir).filter((f) => f.endsWith(".case.json"));
+    expect(files.length).toBeGreaterThan(0);
+    for (const f of files) expect(lieFieldsCaseLint(JSON.parse(readFileSync(join(dir, f), "utf8"))), f).toEqual([]);
   });
 });

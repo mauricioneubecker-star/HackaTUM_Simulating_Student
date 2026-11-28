@@ -1,9 +1,10 @@
 /**
- * Consistency auditor (#128): a SEPARATE call with its own prompt version (`case-audit@3`) and a configurable model
+ * Consistency auditor (#128): a SEPARATE call with its own prompt version (`case-audit@4`) and a configurable model
  * (default: the drafting model, e.g. gpt-5.4-mini). It checks medical consistency (lay statements are a subset of the
  * truth, plausible course, findings fit the module) and world consistency (job, family names, place, age) and returns
  * structured findings {severity, path, problem, fix}. `auditWithRepair` feeds error findings back to the drafter
- * (max 2 rounds).
+ * (max 2 rounds). Since @4 (#148) it sees every lie field (`stated`, `caughtWhen`, `onCaught`, `maintainStance`,
+ * `doNotAdd`) and checks their form.
  *
  * TODO (#128): the auditor should ideally be ANOTHER MODEL FAMILY than the drafter (independent errors); the model
  * is configurable (`--audit-model`) but only OpenAI models are wired in this spike.
@@ -15,10 +16,11 @@ import type { Assembly } from "../assembly.js";
 import { draftBinding } from "../binding/draft.js";
 import { personaProfile, renderFacts } from "../binding/prompt.js";
 import type { Msg } from "../llm.js";
+import type { Lie } from "@vip/shared";
 import type { AuditFinding, AuditRound, Binding, DiseaseModule, PersonaDraft, StageContext } from "../types.js";
 
 /** Version of the auditor prompt; part of the cache key and the lock. */
-export const AUDIT_PROMPT_VERSION = "case-audit@3";
+export const AUDIT_PROMPT_VERSION = "case-audit@4";
 
 /** Strict output schema of the auditor (all fields required; empty strings where a field does not apply). */
 export const AuditSchema = z.object({
@@ -62,7 +64,12 @@ export function evidenceSources(a: { disease: DiseaseModule; persona: PersonaDra
   };
   for (const { fact } of baseFacts(a.disease, a.assembly)) {
     const o = a.binding.factOverrides[fact.id];
-    add(fact.id, [fact.truth, fact.lay, fact.vague ?? "", o?.lay ?? "", o?.vague ?? "", o?.untruth && o.untruth.kind === "lie" ? o.untruth.stated : ""].join(" "));
+    const lie = o?.untruth?.kind === "lie" ? o.untruth : undefined;
+    add(fact.id, [fact.truth, fact.lay, fact.vague ?? "", o?.lay ?? "", o?.vague ?? "", lie ? lieText(lie) : ""].join(" "));
+    if (lie) {
+      add(`factOverrides.${fact.id}.untruth`, lieText(lie));
+      add("lie", lieText(lie));
+    }
   }
   const items = [...a.disease.symptoms.map((x) => [x.id, `${x.truth} ${x.lay}`]), ...a.disease.pertinentNegatives.map((x) => [x.id, x.text]), ...a.disease.redFlags.map((x) => [x.id, x.text])];
   for (const [id, text] of items) add(id as string, text as string);
@@ -94,6 +101,36 @@ export function evidenceProblem(f: { evidence: { ref: string; quote: string } },
   return undefined;
 }
 
+/**
+ * All lie fields as one text (evidence source).
+ * @param l The lie.
+ * @returns stated, onCaught, maintainStance and doNotAdd joined.
+ */
+function lieText(l: Lie): string {
+  return [l.stated, l.onCaught ?? "", l.maintainStance ?? "", ...(l.doNotAdd ?? [])].join(" ");
+}
+
+/**
+ * One auditor line per lie (#148): every field, so the auditor can check the wording and the form.
+ * @param id Fact id.
+ * @param l The lie.
+ * @returns E.g. `- F-alcohol: says "..." | caughtWhen: ... | onCaught: ... | maintainStance: ... | doNotAdd: ...`.
+ */
+export function renderLie(id: string, l: Lie): string {
+  return `- ${id}: says "${l.stated}" | caughtWhen: ${l.caughtWhen.join(", ")} | onCaught: "${l.onCaught ?? ""}" | maintainStance: "${l.maintainStance ?? ""}" | doNotAdd: ${(l.doNotAdd ?? []).map((x) => `"${x}"`).join(", ") || "(none)"}`;
+}
+
+/**
+ * Whether a finding's path is a lie field that code builds (#148): the drafter cannot fix it, so an error there is
+ * demoted to warn (kept for the human reviewer; the writer's lie lint enforces the form).
+ * @param path Finding path.
+ * @returns The demotion reason, or undefined.
+ */
+export function codeBuiltLieField(path: string): string | undefined {
+  const m = /untruth\.(caughtWhen|maintainStance|doNotAdd)\b/.exec(path);
+  return m ? `${m[1]} is built by the lie rule (#148), not by the drafter` : undefined;
+}
+
 /** Thrown when error findings remain after the repair rounds. */
 export class AuditFailedError extends Error {
   constructor(readonly findings: AuditFinding[]) {
@@ -118,13 +155,15 @@ export function buildAuditMessages(a: { disease: DiseaseModule; persona: Persona
     const o = a.binding.factOverrides[fact.id];
     return `- ${fact.id}: truth "${fact.truth}" -> patient says "${o?.lay ?? fact.lay}"${o?.vague ? ` (first vague: "${o.vague}")` : ""}${o?.untruth ? ` | LIE (intended, not an error): says "${o.untruth.kind === "lie" ? o.untruth.stated : ""}"` : ""}`;
   });
+  const lies = Object.entries(a.binding.factOverrides).flatMap(([id, o]) => (o.untruth?.kind === "lie" ? [renderLie(id, o.untruth)] : []));
   const system = [
     `You are a strict consistency checker for a simulated-patient case (prompt ${AUDIT_PROMPT_VERSION}). You do not write the case; you only find problems.`,
     "Medical checks: (1) every lay statement is supported by the fact's truth (the patient says no more than the truth contains; intended lies are not errors); (2) the course of the complaint is plausible for the condition; (3) nothing contradicts the pertinent negatives; (4) the patient's own ideas and fears do not state a diagnosis in medical language; (5) the facts and the course fit the guideline excerpts given below (a history that contradicts the excerpts, e.g. a new or worsening pattern in a stable-disease case, is an error).",
     "World checks: job, family members and names, place, age and household in the opener, mood, ICE and wording match the persona profile and each other.",
-    "SEVERITY RUBRIC. error ONLY for (a) a concrete contradiction with a NAMED fact (F-... / S-... / N-... id) or a cited guideline excerpt (E..), or (b) a world inconsistency with the persona's dataset facts (age, job, household, region, family names). Everything else - style, wording, tone, plausibility opinions, things the persona merely does not mention, 'not established by the biography' - is at most warn. A patient wanting something checked, worrying, or hesitating is not a contradiction. When unsure, use warn.",
-    "EVIDENCE. Every finding carries evidence {ref, quote}: ref = the fact id, excerpt id, binding field (opener, mood, innerMonologue, exitLine, ice[n].text) or persona field (persona, biography, age, occupation, household, region) that holds the conflicting text, and quote = the exact conflicting words copied from that source. An error without a valid ref and an exactly quoted text is automatically downgraded to warn; for warn/info the evidence may be empty strings.",
-    "For each finding give the path (e.g. opener, ice[1].text, factOverrides.F-smoking.lay), the problem and a concrete fix without any numbers. Report only real problems; return an empty list if there are none.",
+    "Lie checks (only if a lie is listed; whether and about what the patient lies is decided by the case rules and is not an error): `stated` is a false, played-down claim on the lie's fact, in lay words, and differs from the truth; `onCaught` is a short description of the reaction when caught, fitting the persona; `maintainStance` is a description of behaviour (not a spoken line, no admission); `doNotAdd` lists concrete details of the lie's topic the patient must not volunteer (not rules such as 'digits' or 'medical terms'). A malformed `stated` or `onCaught` is an error with the fact id as evidence ref; `caughtWhen`, `maintainStance` and `doNotAdd` are set by the case rules, so report problems with them as warn (path factOverrides.<id>.untruth.<field>).",
+    "SEVERITY RUBRIC. error ONLY for (a) a concrete contradiction with a NAMED fact (F-... / S-... / N-... id) or a cited guideline excerpt (E..), (b) a world inconsistency with the persona's dataset facts (age, job, household, region, family names), or (c) a malformed `stated` or `onCaught` of a lie (see the lie checks). Everything else - style, wording, tone, plausibility opinions, things the persona merely does not mention, 'not established by the biography' - is at most warn. A patient wanting something checked, worrying, or hesitating is not a contradiction. When unsure, use warn.",
+    "EVIDENCE. Every finding carries evidence {ref, quote}: ref = the fact id (also for its lie fields), excerpt id, binding field (opener, mood, innerMonologue, exitLine, ice[n].text) or persona field (persona, biography, age, occupation, household, region) that holds the conflicting text, and quote = the exact conflicting words copied from that source. An error without a valid ref and an exactly quoted text is automatically downgraded to warn; for warn/info the evidence may be empty strings.",
+    "For each finding give the path (e.g. opener, ice[1].text, factOverrides.F-smoking.lay, factOverrides.F-alcohol.untruth.onCaught), the problem and a concrete fix without any numbers. Report only real problems; return an empty list if there are none.",
     "REPAIR ROUNDS. If previous findings are listed, the drafter has revised the case since. In `previous` state for EACH one (by its P-id) whether it is fixed or not_fixed in the text you now see, with a short note. Report a finding again only if it is still present. New errors in a later round must satisfy the same evidence rule; do not move the goalposts with new opinions.",
     "Answer with one JSON object matching the schema.",
   ].join("\n");
@@ -137,6 +176,7 @@ export function buildAuditMessages(a: { disease: DiseaseModule; persona: Persona
     `Pertinent negatives (patient does NOT have): ${a.disease.pertinentNegatives.map((n) => n.text).join("; ")}`,
     `Opener: "${a.binding.opener}"\nMood: ${a.binding.mood}\nInner monologue: ${a.binding.innerMonologue}\nExit line: "${a.binding.exitLine}"`,
     `ICE:\n${a.binding.ice.map((i, n) => `- ice[${n}] ${i.type} (reveal ${i.reveal}): ${i.text}`).join("\n")}`,
+    `Lie (intended; check its fields):\n${lies.length ? lies.join("\n") : "none"}`,
     ...(a.previous?.length ? [`Previous round's findings (state fixed / not_fixed for each in "previous"):\n${a.previous.map((f, n) => `- P${n + 1} [${f.severity}] ${f.path ?? ""}: ${f.message}`).join("\n")}`] : []),
   ].join("\n\n");
   return [{ role: "system", content: system }, { role: "user", content: user }];
@@ -165,7 +205,7 @@ export async function auditOnce(ctx: StageContext, disease: DiseaseModule, perso
   ctx.recordModel("audit", model);
   const sources = evidenceSources({ disease, persona, binding, assembly, excerpts });
   const findings = res.output.findings.map((f, i): AuditFinding => {
-    const problem = f.severity === "error" ? evidenceProblem(f, sources) : undefined;
+    const problem = f.severity === "error" ? (codeBuiltLieField(f.path) ?? evidenceProblem(f, sources)) : undefined;
     return {
       id: `audit-${f.area}-${i + 1}`, source: "auditor", severity: problem ? "warn" : f.severity, path: f.path, message: f.problem, suggestion: f.fix,
       ...(f.evidence.ref || f.evidence.quote ? { evidence: f.evidence } : {}),

@@ -1,13 +1,15 @@
 /**
  * Fusion/binding drafter (#128): one cached LLM call (strict schema) per attempt; guards reject numbers and structural
  * errors; the candidate is assembled and run through `validateCase` so schema/trigger errors also feed the repair loop.
+ * The lie is decided by code before the call (`lie.ts`, #148, D-CM55); the drafter only words it.
  */
-import type { Lie, Trigger } from "@vip/shared";
+import type { Trigger } from "@vip/shared";
 import { validateCase, formatIssue } from "../../../../packages/engine/src/cases/validate.js";
 import { assembleCase, baseFacts, factIdOf } from "../assemble.js";
 import type { Assembly } from "../assembly.js";
 import type { AuditFinding, Binding, DiseaseModule, PersonaDraft, StageContext } from "../types.js";
 import { checkBindingDraft } from "./guards.js";
+import { LIE_RULE_VERSION, buildLie, decideLie, type LieCandidate, type LieDecision } from "./lie.js";
 import { buildBindingMessages } from "./prompt.js";
 import { BINDING_PROMPT_VERSION, RAPPORT_GATES, buildBindingSchema, type BindingDraft } from "./schema.js";
 
@@ -37,15 +39,16 @@ function gateTriggers(topics: readonly string[], kind: "specific_question" | "fo
 }
 
 /**
- * Map an LLM draft to a code-owned binding.
+ * Map an LLM draft to a code-owned binding. The lie comes from code's decision plus the draft's wording; caughtWhen,
+ * maintainStance and doNotAdd are built in code (#148).
  * @param d Parsed draft.
  * @param persona Persona.
  * @param disease Disease module.
- * @param lieTopics Lie topic by fact id.
+ * @param lie Code's lie decision.
  * @param model Drafting model (provenance).
  * @returns The binding.
  */
-export function bindingFromDraft(d: BindingDraft, persona: PersonaDraft, disease: DiseaseModule, lieTopics: Map<string, string>, model: string): Binding {
+export function bindingFromDraft(d: BindingDraft, persona: PersonaDraft, disease: DiseaseModule, lie: LieDecision, model: string): Binding {
   const factOverrides: Binding["factOverrides"] = {};
   for (const o of d.factOverrides) {
     const entry: Binding["factOverrides"][string] = {};
@@ -53,16 +56,8 @@ export function bindingFromDraft(d: BindingDraft, persona: PersonaDraft, disease
     if (o.vague !== null) entry.vague = o.vague;
     if (Object.keys(entry).length) factOverrides[o.factId] = entry;
   }
-  if (d.lie) {
-    const lie: Lie = {
-      kind: "lie",
-      stated: d.lie.stated,
-      caughtWhen: gateTriggers([lieTopics.get(d.lie.factId) ?? ""].filter(Boolean), "follow_up", d.lie.caughtByEmpathy, d.lie.rapportGate),
-      onCaught: d.lie.onCaught,
-      maintainStance: d.lie.maintainStance,
-      ...(d.lie.doNotAdd.length ? { doNotAdd: d.lie.doNotAdd } : {}),
-    };
-    factOverrides[d.lie.factId] = { ...factOverrides[d.lie.factId], untruth: lie };
+  if (lie.factId && d.lie) {
+    factOverrides[lie.factId] = { ...factOverrides[lie.factId], untruth: buildLie(lie, d.lie, persona.personality.behaviour) };
   }
   return {
     persona: persona.id,
@@ -79,6 +74,19 @@ export function bindingFromDraft(d: BindingDraft, persona: PersonaDraft, disease
     factOverrides,
     review: { status: "llm_drafted", scope: "persona", auditor: { model, passed: false } },
   };
+}
+
+/**
+ * Code's lie decision for a pairing (`lie-rule@1`): from the persona's OCEAN and behaviour and the (seed, row) stream,
+ * over the case's lie-eligible facts. Never reads demographics.
+ * @param persona Persona draft (only `personality` and `rowIndex` are read).
+ * @param candidates Lie-eligible facts.
+ * @param seed Base seed.
+ * @returns The decision.
+ */
+export function lieDecisionFor(persona: Pick<PersonaDraft, "personality" | "rowIndex">, candidates: readonly LieCandidate[], seed: number): LieDecision {
+  const ocean = persona.personality.ocean ?? { A: 50 };
+  return decideLie({ ocean, behaviour: persona.personality.behaviour, seed, row: persona.rowIndex, candidates });
 }
 
 /**
@@ -102,18 +110,20 @@ export async function draftBinding(
 ): Promise<Binding> {
   const facts = baseFacts(disease, assembly);
   const overridable = facts.filter((f) => !f.fact.body).map((f) => f.fact.id as string);
-  const lieTopics = new Map(facts.filter((f) => f.lieTopic).map((f) => [f.fact.id as string, f.lieTopic as string]));
-  const schema = buildBindingSchema({ overridableFactIds: overridable, lieFactIds: [...lieTopics.keys()] });
+  const candidates = facts.filter((f) => f.lieTopic).map((f) => ({ factId: f.fact.id as string, topic: f.lieTopic as string }));
+  const lie = lieDecisionFor(persona, candidates, ctx.seed);
+  ctx.recordPrompt("lie-rule", LIE_RULE_VERSION);
+  const schema = buildBindingSchema({ overridableFactIds: overridable, lie: lie.factId !== undefined });
   let current = prior;
   let last: AuditFinding[] = [];
   for (let attempt = 0; attempt <= maxGuardRepairs; attempt++) {
-    const messages = buildBindingMessages({ disease, persona, facts, chiefComplaint: assembly.scenario.chiefComplaint, ...(current ? { prior: current } : {}) });
+    const messages = buildBindingMessages({ disease, persona, facts, chiefComplaint: assembly.scenario.chiefComplaint, lie, ...(current ? { prior: current } : {}) });
     const res = await ctx.llm.call({ stage: "binding", promptVersion: BINDING_PROMPT_VERSION, messages, schema, schemaName: "binding_draft", seed: ctx.seed });
     ctx.recordPrompt("binding", BINDING_PROMPT_VERSION);
     ctx.recordModel("binding", ctx.llm.model);
     const draft = res.output as BindingDraft;
-    last = checkBindingDraft(draft, facts, disease);
-    const binding = bindingFromDraft(draft, persona, disease, lieTopics, ctx.llm.model);
+    last = checkBindingDraft(draft, facts, disease, lie.factId);
+    const binding = bindingFromDraft(draft, persona, disease, lie, ctx.llm.model);
     if (last.length === 0) {
       const candidate = validateCase(assembleCase({ disease, persona, binding, assembly, row: ctx.row, seed: ctx.seed }));
       if (candidate.ok) return binding;

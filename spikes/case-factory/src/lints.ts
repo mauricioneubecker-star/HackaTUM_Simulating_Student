@@ -1,10 +1,13 @@
 /**
  * Case-level lints run by the writer on the assembled case file (last line of defence behind the stage checks):
- * B7 persona purity (no medical vocabulary in the persona's biography) and B3 (no digits in LLM-written persona text).
+ * B7 persona purity (no medical vocabulary in the persona's biography), B3 (no digits in LLM-written persona text) and
+ * the lie-field form (#148, D-CM55: `doNotAdd` holds content items, `maintainStance` is no spoken line, a rapport gate
+ * lies above `rapportStart`).
  */
 import type { MvpCaseFile } from "@vip/shared";
 import { purityLint } from "./persona/purity.js";
 import { findNumber } from "./binding/guards.js";
+import { lieGateProblems, metaDoNotAdd, spokenStance } from "./binding/lie.js";
 import type { CaseLint } from "./writer.js";
 import type { AuditFinding } from "./types.js";
 
@@ -58,5 +61,37 @@ export const numberCaseLint: CaseLint = (c) => {
   return out;
 };
 
+/**
+ * Lie-field form (#148, D-CM55) on every persona's lies: `doNotAdd` entries are content items, not meta rules such as
+ * "digits" or "medical terms"; `maintainStance` is a behaviour description, not a spoken line; every `rapport>=x` in
+ * `caughtWhen` is above the persona's `rapportStart` (else the gate is always open). Hand-written cases pass.
+ * @param c Case file.
+ * @returns Error findings.
+ */
+export const lieFieldsCaseLint: CaseLint = (c) => {
+  const file = c as MvpCaseFile;
+  const out: AuditFinding[] = [];
+  (file.personas ?? []).forEach((p, i) => {
+    const rapportStart = p.personality?.behaviour?.rapportStart;
+    for (const [id, o] of Object.entries(p.factOverrides ?? {})) {
+      const u = o?.untruth;
+      if (!u || u.kind !== "lie") continue;
+      const path = `personas[${i}].factOverrides.${id}.untruth`;
+      (u.doNotAdd ?? []).forEach((entry, n) => {
+        const why = metaDoNotAdd(entry);
+        if (why) out.push({ id: "L-lie-doNotAdd", source: "lint", severity: "error", path: `${path}.doNotAdd[${n}]`, message: `doNotAdd must list details of the lie, ${why}` });
+      });
+      const spoken = u.maintainStance ? spokenStance(u.maintainStance) : undefined;
+      if (spoken) out.push({ id: "L-lie-stance", source: "lint", severity: "error", path: `${path}.maintainStance`, message: `maintainStance ${spoken}` });
+      if (rapportStart !== undefined) {
+        for (const g of lieGateProblems(u.caughtWhen, rapportStart)) {
+          out.push({ id: "L-lie-gate", source: "lint", severity: "error", path: `${path}.caughtWhen`, message: `rapport gate ${g} is not above rapportStart ${rapportStart}, so it is always open` });
+        }
+      }
+    }
+  });
+  return out;
+};
+
 /** Lints the CLI passes to the writer. */
-export const defaultLints: CaseLint[] = [purityCaseLint, numberCaseLint];
+export const defaultLints: CaseLint[] = [purityCaseLint, numberCaseLint, lieFieldsCaseLint];

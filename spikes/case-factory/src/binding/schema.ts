@@ -1,13 +1,14 @@
 /**
- * Strict output schema of the fusion/binding drafter (`binding-draft@1`). The LLM picks wording, ids, topics and coarse
+ * Strict output schema of the fusion/binding drafter (`binding-draft@2`). The LLM picks wording, ids, topics and coarse
  * gates only; every number (rapport thresholds) is mapped by code from an enum, so no number is LLM-chosen (#125 B3).
- * All fields are required (strict Structured Outputs); optional values are `.nullable()`.
+ * Since @2 (#148, D-CM55) code decides the lie: the `lie` field exists only when code picked one, and it holds only the
+ * wording (`stated`, `onCaught`). All fields are required (strict Structured Outputs); optional values are `.nullable()`.
  */
 import { z } from "zod";
 import { QUESTION_TOPICS } from "../../../../packages/engine/src/cases/schema.js";
 
 /** Version of the drafter prompt; part of the cache key and the lock. */
-export const BINDING_PROMPT_VERSION = "binding-draft@1";
+export const BINDING_PROMPT_VERSION = "binding-draft@2";
 
 /** Coarse rapport gate; code maps it to a threshold. */
 export const RAPPORT_GATES = { none: undefined, low: 0.35, medium: 0.55, high: 0.7 } as const;
@@ -22,35 +23,35 @@ const IceDraft = z.object({
   rapportGate: z.enum(["none", "low", "medium", "high"]),
 });
 
+/** The drafter's part of a code-decided lie: only the wording. */
+const LieWording = z.object({
+  /** The false claim the patient makes instead of the truth (no numbers). */
+  stated: z.string(),
+  /** Short description of the reaction when caught, e.g. "embarrassed admission" (not a spoken line). */
+  onCaught: z.string(),
+});
+export type LieWording = z.infer<typeof LieWording>;
+
+const BaseDraft = z.object({
+  opener: z.string(),
+  mood: z.string(),
+  innerMonologue: z.string(),
+  exitLine: z.string(),
+  ice: z.array(IceDraft),
+  factOverrides: z.array(z.object({ factId: z.string(), lay: z.string().nullable(), vague: z.string().nullable() })),
+});
+
 /**
  * Build the schema for one (module, persona) pairing.
  * @param o.overridableFactIds Fact ids whose wording the persona may change.
- * @param o.lieFactIds Fact ids the persona may lie about (empty = no lie).
+ * @param o.lie Whether code decided a lie (#148): then the draft carries `lie: {stated, onCaught}`; else it has no lie field.
  * @returns Zod schema of the draft.
  */
-export function buildBindingSchema(o: { overridableFactIds: string[]; lieFactIds: string[] }) {
+export function buildBindingSchema(o: { overridableFactIds: string[]; lie: boolean }): z.ZodType<BindingDraft> {
   const factId = o.overridableFactIds.length ? z.enum(o.overridableFactIds as [string, ...string[]]) : z.string();
-  const lie = o.lieFactIds.length
-    ? z.object({
-        factId: z.enum(o.lieFactIds as [string, ...string[]]),
-        stated: z.string(),
-        caughtByEmpathy: z.boolean(),
-        rapportGate: z.enum(["none", "low", "medium", "high"]),
-        onCaught: z.string(),
-        maintainStance: z.string(),
-        doNotAdd: z.array(z.string()),
-      }).nullable()
-    : z.null();
-  return z.object({
-    opener: z.string(),
-    mood: z.string(),
-    innerMonologue: z.string(),
-    exitLine: z.string(),
-    ice: z.array(IceDraft),
-    factOverrides: z.array(z.object({ factId, lay: z.string().nullable(), vague: z.string().nullable() })),
-    lie,
-  });
+  const base = BaseDraft.extend({ factOverrides: z.array(z.object({ factId, lay: z.string().nullable(), vague: z.string().nullable() })) });
+  return o.lie ? base.extend({ lie: LieWording }) : base;
 }
 
-/** Parsed binding draft (LLM form, before code maps it to a `Binding`). */
-export type BindingDraft = z.infer<ReturnType<typeof buildBindingSchema>>;
+/** Parsed binding draft (LLM form, before code maps it to a `Binding`); `lie` is present only when code decided one. */
+export type BindingDraft = z.infer<typeof BaseDraft> & { lie?: LieWording };

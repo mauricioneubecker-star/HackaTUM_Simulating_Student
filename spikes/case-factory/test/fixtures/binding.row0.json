@@ -12,12 +12,7 @@
     { "factId": "F-relief-on-rest", "lay": "It eases off if I just stand still for a bit.", "vague": null }
   ],
   "lie": {
-    "factId": "F-alcohol",
     "stated": "Just a glass at the weekend, nothing more.",
-    "caughtByEmpathy": true,
-    "rapportGate": "medium",
-    "onCaught": "embarrassed admission",
-    "maintainStance": "gets short and answers in as few words as possible",
-    "doNotAdd": ["what he drinks", "how much", "how often"]
+    "onCaught": "embarrassed admission"
   }
 }
