@@ -1,0 +1,153 @@
+{
+ "parts": {
+  "a": {
+   "issue": "#70",
+   "startedAt": "2026-11-28T22:23:37.367Z",
+   "label": "lie-check-a",
+   "gitSha": "8ea31a1",
+   "live": true,
+   "switches": {
+    "SPEAKER": "llm",
+    "SPEAKER_MODEL": "gpt-5.4-mini",
+    "LLM_MODE": "live",
+    "DIRECTOR": "llm",
+    "BRAIN_MODEL": "gpt-5.4-mini",
+    "BRAIN_TIMEOUT_MS": 2500
+   },
+   "scripts": [
+    "angina-lie-pressure",
+    "angina-runbook-frank",
+    "angina-runbook-linda"
+   ],
+   "runs": [
+    {
+     "scriptId": "angina-lie-pressure",
+     "personaId": "P-downplayer",
+     "scriptTurns": 6,
+     "turns": 7,
+     "file": "angina-lie-pressure.P-downplayer.jsonl",
+     "events": {
+      "brain_early": 6,
+      "social_history_topic": 1,
+      "release_blocked": 1
+     },
+     "stoppedByLimit": false
+    },
+    {
+     "scriptId": "angina-lie-pressure",
+     "personaId": "P-worrier",
+     "scriptTurns": 6,
+     "turns": 7,
+     "file": "angina-lie-pressure.P-worrier.jsonl",
+     "events": {
+      "social_history_topic": 2,
+      "brain_early": 6,
+      "rule_floor": 2
+     },
+     "stoppedByLimit": false
+    },
+    {
+     "scriptId": "angina-runbook-frank",
+     "personaId": "P-downplayer",
+     "scriptTurns": 17,
+     "turns": 18,
+     "file": "angina-runbook-frank.P-downplayer.jsonl",
+     "events": {
+      "brain_early": 16,
+      "stage_coerced": 1,
+      "rule_floor": 1
+     },
+     "stoppedByLimit": false
+    },
+    {
+     "scriptId": "angina-runbook-linda",
+     "personaId": "P-worrier",
+     "scriptTurns": 6,
+     "turns": 7,
+     "file": "angina-runbook-linda.P-worrier.jsonl",
+     "events": {
+      "social_history_topic": 3,
+      "brain_early": 5,
+      "rule_floor": 4,
+      "release_blocked": 1
+     },
+     "stoppedByLimit": false
+    }
+   ],
+   "totalTurns": 39,
+   "usage": {
+    "gpt-5.4-mini": {
+     "inputTokens": 183606,
+     "cachedTokens": 95104,
+     "outputTokens": 4401,
+     "calls": 74
+    }
+   },
+   "estCostUsd": 0.093314,
+   "maxUsd": 0.39,
+   "stoppedByLimit": false
+  },
+  "b": {
+   "issue": "#70",
+   "startedAt": "2026-11-28T22:24:44.861Z",
+   "label": "lie-check-b",
+   "gitSha": "8ea31a1",
+   "live": true,
+   "switches": {
+    "SPEAKER": "llm",
+    "SPEAKER_MODEL": "gpt-5.4-mini",
+    "LLM_MODE": "live",
+    "DIRECTOR": "llm",
+    "BRAIN_MODEL": "gpt-5.4-mini",
+    "BRAIN_TIMEOUT_MS": 2500
+   },
+   "scripts": [
+    "angina-long-session"
+   ],
+   "runs": [
+    {
+     "scriptId": "angina-long-session",
+     "personaId": "P-downplayer",
+     "scriptTurns": 34,
+     "turns": 35,
+     "file": "angina-long-session.P-downplayer.jsonl",
+     "events": {
+      "brain_early": 32,
+      "release_blocked": 13,
+      "stage_coerced": 1,
+      "social_history_topic": 1
+     },
+     "stoppedByLimit": false
+    },
+    {
+     "scriptId": "angina-long-session",
+     "personaId": "P-worrier",
+     "scriptTurns": 34,
+     "turns": 35,
+     "file": "angina-long-session.P-worrier.jsonl",
+     "events": {
+      "social_history_topic": 3,
+      "brain_early": 33,
+      "stage_coerced": 1,
+      "rule_floor": 3,
+      "release_blocked": 11,
+      "deflection_redundant": 3
+     },
+     "stoppedByLimit": false
+    }
+   ],
+   "totalTurns": 70,
+   "usage": {
+    "gpt-5.4-mini": {
+     "inputTokens": 387072,
+     "cachedTokens": 215424,
+     "outputTokens": 8300,
+     "calls": 138
+    }
+   },
+   "estCostUsd": 0.182243,
+   "maxUsd": 0.29,
+   "stoppedByLimit": false
+  }
+ }
+}

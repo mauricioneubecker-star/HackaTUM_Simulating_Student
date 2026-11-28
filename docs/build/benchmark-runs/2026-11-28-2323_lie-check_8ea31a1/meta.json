@@ -1,0 +1,75 @@
+{
+ "issue": "#104",
+ "decisions": [
+  "D-CM69",
+  "D-CM70",
+  "D-CM56"
+ ],
+ "gitSha": "8ea31a1",
+ "dirty": false,
+ "branch": "t-cm104-lie",
+ "startedAt": [
+  "2026-11-28T22:23:37.367Z",
+  "2026-11-28T22:24:44.861Z"
+ ],
+ "commands": [
+  "DIRECTOR=llm SPEAKER=llm LLM_MODE=live SPEAKER_MODEL=gpt-5.4-mini BRAIN_MODEL=gpt-5.4-mini BRAIN_TIMEOUT_MS=2500 npm run scenario -w @vip/engine -- --live --only angina-lie-pressure,angina-runbook-frank,angina-runbook-linda --max-usd 0.39 --label lie-check-a",
+  "DIRECTOR=llm SPEAKER=llm LLM_MODE=live SPEAKER_MODEL=gpt-5.4-mini BRAIN_MODEL=gpt-5.4-mini BRAIN_TIMEOUT_MS=2500 npm run scenario -w @vip/engine -- --live --only angina-long-session --max-usd 0.29 --label lie-check-b"
+ ],
+ "env": {
+  "SPEAKER": "llm",
+  "SPEAKER_MODEL": "gpt-5.4-mini",
+  "LLM_MODE": "live",
+  "DIRECTOR": "llm",
+  "BRAIN_MODEL": "gpt-5.4-mini",
+  "BRAIN_TIMEOUT_MS": 2500
+ },
+ "case": "angina-stable-001",
+ "personas": [
+  "P-downplayer",
+  "P-worrier"
+ ],
+ "scripts": [
+  "angina-lie-pressure",
+  "angina-runbook-frank",
+  "angina-runbook-linda",
+  "angina-long-session"
+ ],
+ "turns": 109,
+ "usage": {
+  "a": {
+   "gpt-5.4-mini": {
+    "inputTokens": 183606,
+    "cachedTokens": 95104,
+    "outputTokens": 4401,
+    "calls": 74
+   }
+  },
+  "b": {
+   "gpt-5.4-mini": {
+    "inputTokens": 387072,
+    "cachedTokens": 215424,
+    "outputTokens": 8300,
+    "calls": 138
+   }
+  }
+ },
+ "cost": {
+  "upperBoundUsd": 0.4,
+  "estCostUsd": 0.275557,
+  "partsUsd": [
+   0.093314,
+   0.182243
+  ],
+  "usageFiles": [
+   "logs/usage/2026-11-28/scenario-1d692f5a.jsonl",
+   "logs/usage/2026-11-28/scenario-b0526bf9.jsonl"
+  ]
+ },
+ "budgetLine": "coordination/BUDGET.md 2026-11-28 23:12 CM #104 (approved <= $0.40)",
+ "logs": [
+  "logs/scenarios/2026-11-28-2323_lie-check-a/",
+  "logs/scenarios/2026-11-28-2324_lie-check-b/"
+ ],
+ "notes": "Two invocations so the lie scripts ran before the long session; their --max-usd values sum to 0.68 nominal but part b's limit was set to the budget left after part a (0.39 - 0.093 -> 0.29), so the total stays under $0.40. Compare: npx tsx docs/build/benchmark-runs/2026-11-28-2323_lie-check_8ea31a1/lie-compare.ts <label>=<dir> ... (output in compare.out.md)."
+}
