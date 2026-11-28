@@ -71,7 +71,7 @@ describe("withCanaryCut", () => {
       { text: "", tags: [], refs: ["F-smoking"] },
       { text: "That's all.", tags: [], refs: [] },
     ]);
-    const plan = { releases: [{ id: "F-smoking" as const, toStage: "full" as const, because: "t" }], iceReleases: [] };
+    const plan = { releases: [{ id: "F-smoking", toStage: "full", because: "t" }], iceReleases: [] } as unknown as Parameters<typeof resolveMarked>[0];
     const heard = resolveMarked(plan, r.sentences, { heardText: r.out, interrupted: false }, true);
     expect([...heard.facts]).toEqual([]);
     expect(heard.events).not.toContain("missing_ref:F-smoking");
