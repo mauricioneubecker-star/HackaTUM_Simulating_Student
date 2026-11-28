@@ -331,6 +331,15 @@ describe("createLiveKitTransport", () => {
     ]);
   });
 
+  it("#98: switches the mic on with echo cancellation, noise suppression and auto gain; off without options", async () => {
+    const { fake, transport } = setup();
+    await transport.connect(CREDS, new AbortController().signal);
+    await transport.setMicrophone(true);
+    expect(fake.micOptions).toMatchObject({ echoCancellation: true, noiseSuppression: true, autoGainControl: true });
+    await transport.setMicrophone(false);
+    expect(fake.micOptions).toBeUndefined();
+  });
+
   it("unlocks audio on the room and exposes no audio room for a fake", () => {
     const { fake, transport } = setup();
     transport.unlockAudio();
