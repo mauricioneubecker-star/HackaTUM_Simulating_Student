@@ -1,0 +1,12 @@
+session                       persona       engine       replies  sameOpen  rep4gram
+eval-angina-detail-recall-P-  P-downplayer  engine@eval  17       0%        6%      
+eval-angina-detail-recall-P-  P-worrier     engine@eval  17       6%        24%     
+eval-angina-long-session-P-d  P-downplayer  engine@eval  34       0%        12%     
+eval-angina-long-session-P-w  P-worrier     engine@eval  34       6%        29%     
+TOTAL                                                    102      3%        19%     
+
+top repeated 4-grams:
+eval-angina-detail-recall-P-: "and watched the football" x2, "i stayed in and" x2, "in and watched the" x2
+eval-angina-detail-recall-P-: "a bit out of" x2, "about six weeks ago" x2, "and my cat mimi" x2
+eval-angina-long-session-P-d: "a song and dance" x2, "for the blood pressure" x2, "forget it quite often" x2
+eval-angina-long-session-P-w: "about twenty a day" x3, "a bottle of wine" x2, "a day for thirty" x2

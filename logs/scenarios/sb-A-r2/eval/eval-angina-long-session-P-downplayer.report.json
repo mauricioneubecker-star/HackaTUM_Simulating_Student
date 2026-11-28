@@ -1,0 +1,54 @@
+{
+  "sessionId": "eval-angina-long-session-P-downplayer",
+  "caseId": "angina-stable-001",
+  "personaId": "P-downplayer",
+  "modes": [
+    "eval"
+  ],
+  "speakers": [
+    "llm"
+  ],
+  "metrics": {
+    "turns": 35,
+    "leaksMarkup": 0,
+    "leaksEvents": 1,
+    "leaks": 1,
+    "jargonTurns": 0,
+    "jargonRate": 0,
+    "outOfRole": 0,
+    "tooLong": 0,
+    "stageRegressions": 0,
+    "meanSentences": 1.4285714285714286
+  },
+  "findings": [
+    {
+      "sessionId": "eval-angina-long-session-P-downplayer",
+      "turn": 7,
+      "check": "leak",
+      "source": "event",
+      "detail": "leak_suspect:F-duration",
+      "sentence": "If I stand still for a few minutes, it eases off."
+    }
+  ],
+  "brain": {
+    "llmTurns": 34,
+    "withBrain": 34,
+    "parts": {
+      "appraisal": 8,
+      "direction": 8,
+      "lie": 2,
+      "end": 1,
+      "deflections": 1,
+      "iceReleases": 4
+    },
+    "directionKept": 8,
+    "directionDropped": 0,
+    "lieActions": {
+      "correct": 2
+    },
+    "lieApplied": 0,
+    "appraisalRapportNonzero": 8,
+    "endProposed": 1,
+    "endHonoured": 1
+  }
+}

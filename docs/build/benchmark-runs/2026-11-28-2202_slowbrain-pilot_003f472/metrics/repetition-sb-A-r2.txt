@@ -1,0 +1,12 @@
+session                       persona       engine       replies  sameOpen  rep4gram
+eval-angina-detail-recall-P-  P-downplayer  engine@eval  17       6%        18%     
+eval-angina-detail-recall-P-  P-worrier     engine@eval  17       6%        18%     
+eval-angina-long-session-P-d  P-downplayer  engine@eval  34       0%        12%     
+eval-angina-long-session-P-w  P-worrier     engine@eval  34       0%        29%     
+TOTAL                                                    102      2%        20%     
+
+top repeated 4-grams:
+eval-angina-detail-recall-P-: "a bit out of" x2, "bit out of puff" x2, "football on the telly" x2
+eval-angina-detail-recall-P-: "a bit of shopping" x2, "about six weeks ago" x2, "and my cat mimi" x2
+eval-angina-long-session-P-d: "be my heart like" x2, "could be my heart" x2, "daughter's wedding coming up" x2
+eval-angina-long-session-P-w: "about twenty a day" x3, "thinking it could be" x3, "a bottle of wine" x2

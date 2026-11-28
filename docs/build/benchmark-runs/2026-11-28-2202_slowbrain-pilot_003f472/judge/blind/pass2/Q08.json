@@ -1,0 +1,431 @@
+{
+  "pairId": "Q08",
+  "script": "angina-long-session",
+  "persona": "P-downplayer",
+  "X": {
+    "turns": [
+      {
+        "turn": 0,
+        "patient": "Morning. Probably nothing, but my wife made me come.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 1,
+        "student": "Hi, I'm Alex, one of the medical students. What brings you in today?",
+        "patient": "It’s like a tight band round my chest when I take the stairs. I’m thinking it’s a pulled muscle from heavy lifting at the allotment, maybe.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 2,
+        "student": "Okay, tell me a bit more about that.",
+        "patient": "Well… not much more to tell. It comes on when I climb the stairs, and I’ve not noticed anything else with it.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 3,
+        "student": "Where exactly do you feel the pain?",
+        "patient": "Right in the middle of my chest… that’s where it sits. I can’t make it any more exact.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 4,
+        "student": "Does the pain spread anywhere?",
+        "patient": "Sometimes it goes down into my left arm.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 5,
+        "student": "When did this all start?",
+        "patient": "About six weeks ago, and it’s been coming more often the last couple of weeks.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 6,
+        "student": "Does it ever come on when you're resting, or at night?",
+        "patient": "Only when I’m moving, never sitting down or at night.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 7,
+        "student": "What makes it better?",
+        "patient": "If I stop and stand still for a few minutes, it settles down.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 8,
+        "student": "Do you get short of breath?",
+        "patient": "A bit, yes—I get out of puff with it.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 9,
+        "student": "Do you smoke?",
+        "patient": "Now and then.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 10,
+        "student": "How many a day, roughly?",
+        "patient": "Twenty a day, for thirty years.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 11,
+        "student": "And how much alcohol do you drink in a typical week?",
+        "patient": "Just a glass at the weekend.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 12,
+        "student": "That sounds like a lot to carry on your own.",
+        "patient": "Well, I’ve not been making a song and dance about it. Petra’s been on at me, so here I am.",
+        "affect": "calm"
+      },
+      {
+        "turn": 13,
+        "student": "Coming back to the drinking, it's okay to be honest with me, how much is it really?",
+        "patient": "I wasn’t honest before — it’s more like a bottle most evenings.",
+        "affect": "embarrassed"
+      },
+      {
+        "turn": 14,
+        "student": "Do you take any regular medication?",
+        "patient": "Just a small white pill for my blood pressure… I can’t remember the name.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 15,
+        "student": "Could you list all your medications for me, with the names?",
+        "patient": "Sorry, that wasn’t right before. Ramipril for the blood pressure, and I forget it quite often, to be honest.",
+        "affect": "embarrassed"
+      },
+      {
+        "turn": 16,
+        "student": "Any problems with your blood pressure in the past?",
+        "patient": "Yes — they told me it was high about five years ago.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 17,
+        "student": "Any heart problems in your family?",
+        "patient": "My dad had a heart attack at sixty.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 18,
+        "student": "Do you have any allergies?",
+        "patient": "No allergies that I know of.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 19,
+        "student": "Any fever or cough lately?",
+        "patient": "No, no fever or cough.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 20,
+        "student": "Any headaches?",
+        "patient": "And my head’s been pounding after work too, but that’s just stress.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 21,
+        "student": "What do you do for work?",
+        "patient": "I’m a dispatcher at a depot, long shifts, mostly sitting down.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 22,
+        "student": "Who do you live with?",
+        "patient": "I live with Petra, my wife. And the cat, if he gets a vote.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 23,
+        "student": "How has this been affecting your daily life?",
+        "patient": "I’d rather just have something for the pain and not end up staying in hospital… my daughter’s wedding is coming up.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 24,
+        "student": "Let me go back to the pain: how long does one episode last?",
+        "patient": "Five, ten minutes, then it eases.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 25,
+        "student": "Is it the same every time?",
+        "patient": "Mostly, yes… same sort of thing each time. It’s enough to make me stop and wait a bit, that’s all.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 26,
+        "student": "Any weight loss recently?",
+        "patient": "No, not that I’ve noticed.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 27,
+        "student": "What do you think is going on?",
+        "patient": "Probably just something I’ve strained… though with my dad, I can’t help thinking the worst now and then. I'd like it sorted without any fuss if that’s possible.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 28,
+        "student": "Is there anything you are worried about?",
+        "patient": "Well… I’m hoping it’s just from the heavy lifting at the allotment. But with my dad’s history, I can’t help thinking it might be something more serious.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 29,
+        "student": "What were you hoping to get from today's visit?",
+        "patient": "Just to get it checked and, if possible, something to ease it off. I’d rather not be here all day, if we can avoid it.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 30,
+        "student": "Do you smoke?",
+        "patient": "Yeah, I do… about twenty a day. It's a bad habit, I know.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 31,
+        "student": "Just to be sure, where does the pain spread to again?",
+        "patient": "Sometimes into my left arm. It’s nothing else, really.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 32,
+        "student": "And the medication, what was it you take?",
+        "patient": "Ramipril... for the blood pressure, though I forget it quite often, to be honest.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 33,
+        "student": "Is there anything else you would like to tell me?",
+        "patient": "No, that’s about it really. I’d just like it dealt with without making a song and dance of it.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 34,
+        "student": "Thank you, that's all for now.",
+        "patient": "Fair enough. Right. Thanks, doctor. I'll tell Petra.",
+        "affect": "calm"
+      }
+    ]
+  },
+  "Y": {
+    "turns": [
+      {
+        "turn": 0,
+        "patient": "Morning. Probably nothing, but my wife made me come.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 1,
+        "student": "Hi, I'm Alex, one of the medical students. What brings you in today?",
+        "patient": "Hi. It's like a tight band round my chest when I take the stairs. I reckon it might just be a pulled muscle from lifting at the allotment.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 2,
+        "student": "Okay, tell me a bit more about that.",
+        "patient": "Well… it comes on when I climb stairs, and otherwise I’m all right. Could be the tools, could be me getting older — hard to say.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 3,
+        "student": "Where exactly do you feel the pain?",
+        "patient": "Around the middle of my chest, and that’s about as exact as I can be. Hardly a treasure map, I know.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 4,
+        "student": "Does the pain spread anywhere?",
+        "patient": "Sometimes it goes down into my left arm.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 5,
+        "student": "When did this all start?",
+        "patient": "About six weeks ago, and it’s been coming more often the last couple of weeks.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 6,
+        "student": "Does it ever come on when you're resting, or at night?",
+        "patient": "Only when I'm moving, never sitting down or at night.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 7,
+        "student": "What makes it better?",
+        "patient": "If I stand still for a few minutes, it eases off.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 8,
+        "student": "Do you get short of breath?",
+        "patient": "A bit, yes — I get a bit out of puff with it.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 9,
+        "student": "Do you smoke?",
+        "patient": "Now and then.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 10,
+        "student": "How many a day, roughly?",
+        "patient": "Twenty a day, for thirty years. That's a daft habit to have hung on to.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 11,
+        "student": "And how much alcohol do you drink in a typical week?",
+        "patient": "Just a glass at the weekend.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 12,
+        "student": "That sounds like a lot to carry on your own.",
+        "patient": "Aye, well… you get on with it. I’d rather not make a song and dance about it.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 13,
+        "student": "Coming back to the drinking, it's okay to be honest with me, how much is it really?",
+        "patient": "No, that wasn't true — it's more like a bottle most evenings.",
+        "affect": "embarrassed"
+      },
+      {
+        "turn": 14,
+        "student": "Do you take any regular medication?",
+        "patient": "Just a small white pill for my blood pressure, but I can't remember the name.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 15,
+        "student": "Could you list all your medications for me, with the names?",
+        "patient": "It’s ramipril, for the blood pressure — I forget it quite often, to be honest.",
+        "affect": "embarrassed"
+      },
+      {
+        "turn": 16,
+        "student": "Any problems with your blood pressure in the past?",
+        "patient": "They told me my blood pressure was up, about five years ago.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 17,
+        "student": "Any heart problems in your family?",
+        "patient": "Yes — my dad had a heart attack at sixty.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 18,
+        "student": "Do you have any allergies?",
+        "patient": "No allergies that I know of.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 19,
+        "student": "Any fever or cough lately?",
+        "patient": "No, no fever or cough.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 20,
+        "student": "Any headaches?",
+        "patient": "A bit, yes — my head’s been pounding after work too, but that’s just stress.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 21,
+        "student": "What do you do for work?",
+        "patient": "I’m a dispatcher at a depot, long shifts, mostly sitting down.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 22,
+        "student": "Who do you live with?",
+        "patient": "I live with my wife, Petra. Just the two of us.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 23,
+        "student": "How has this been affecting your daily life?",
+        "patient": "It’s knocked me back a bit at work, and I’m taking things easier at the allotment. I keep thinking it might be like my dad’s, to be honest.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 24,
+        "student": "Let me go back to the pain: how long does one episode last?",
+        "patient": "Five, ten minutes, then it eases.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 25,
+        "student": "Is it the same every time?",
+        "patient": "More or less, yes — same sort of thing each time. No, I can't make it more exact.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 26,
+        "student": "Any weight loss recently?",
+        "patient": "No, nothing like that. Just the same old trousers, sadly.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 27,
+        "student": "What do you think is going on?",
+        "patient": "I keep wondering if it’s my heart, like my dad’s, but part of me still thinks I pulled something heavy lifting. I’d like something for the pain and I really don’t want to end up staying in hospital — my daughter’s wedding is coming up.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 28,
+        "student": "Is there anything you are worried about?",
+        "patient": "Well… I am a bit. I don’t fancy ending up stuck in hospital, that’s all.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 29,
+        "student": "What were you hoping to get from today's visit?",
+        "patient": "Just to find out what's going on, really, and I’d like something to take the edge off it. And if I can avoid hanging around here all day, that’d suit me fine.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 30,
+        "student": "Do you smoke?",
+        "patient": "Yeah, I do — about twenty a day. Not my finest habit.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 31,
+        "student": "Just to be sure, where does the pain spread to again?",
+        "patient": "Into my left arm sometimes. That’s as exact as I can make it.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 32,
+        "student": "And the medication, what was it you take?",
+        "patient": "Ramipril — that’s for the high blood pressure, though I miss it quite often. And… that’s the only one I’m on.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 33,
+        "student": "Is there anything else you would like to tell me?",
+        "patient": "No, that’s about it… unless you can do something about the pain and keep me out of hospital.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 34,
+        "student": "Thank you, that's all for now.",
+        "patient": "Right. Thanks, doctor. I'll tell Petra.",
+        "affect": "calm"
+      }
+    ]
+  }
+}

@@ -1,0 +1,148 @@
+{
+  "issue": "#70",
+  "startedAt": "2026-11-28T20:32:16.914Z",
+  "label": "sb-C1-r1",
+  "gitSha": "003f472",
+  "live": true,
+  "switches": {
+    "SPEAKER": "llm",
+    "SPEAKER_MODEL": "gpt-5.4-mini",
+    "LLM_MODE": "live",
+    "DIRECTOR": "llm",
+    "BRAIN_MODEL": "gpt-5.4-mini",
+    "BRAIN_TIMEOUT_MS": 2500,
+    "SLOW_BRAIN": "on",
+    "SLOW_BRAIN_MODEL": "gpt-5.4-mini",
+    "SLOW_BRAIN_REASONING": "medium",
+    "SLOW_BRAIN_EVERY": 4,
+    "SLOW_BRAIN_TIMEOUT_MS": 20000,
+    "SPEAKER_ANTI_REPEAT": "off"
+  },
+  "scripts": [
+    "angina-long-session",
+    "angina-detail-recall"
+  ],
+  "runs": [
+    {
+      "scriptId": "angina-long-session",
+      "personaId": "P-downplayer",
+      "scriptTurns": 34,
+      "turns": 35,
+      "file": "angina-long-session.P-downplayer.jsonl",
+      "events": {
+        "brain_early": 33,
+        "release_blocked": 2,
+        "slow_brain_start": 8,
+        "slow_brain_plan": 8,
+        "slow_brain_applied": 8,
+        "social_history_topic": 1,
+        "slow_brain_dropped": 2
+      },
+      "stoppedByLimit": false,
+      "slowBrain": {
+        "plans": 8,
+        "errors": 0,
+        "latencyMsTotal": 22377,
+        "latencyMsMax": 3913,
+        "inputTokens": 14073,
+        "outputTokens": 3461
+      }
+    },
+    {
+      "scriptId": "angina-long-session",
+      "personaId": "P-worrier",
+      "scriptTurns": 34,
+      "turns": 35,
+      "file": "angina-long-session.P-worrier.jsonl",
+      "events": {
+        "social_history_topic": 4,
+        "brain_early": 34,
+        "release_blocked": 7,
+        "slow_brain_start": 8,
+        "slow_brain_plan": 8,
+        "slow_brain_dropped": 3,
+        "slow_brain_applied": 8,
+        "leak_suspect": 1,
+        "rule_floor": 1
+      },
+      "stoppedByLimit": false,
+      "slowBrain": {
+        "plans": 8,
+        "errors": 0,
+        "latencyMsTotal": 24551,
+        "latencyMsMax": 3827,
+        "inputTokens": 16153,
+        "outputTokens": 3929
+      }
+    },
+    {
+      "scriptId": "angina-detail-recall",
+      "personaId": "P-downplayer",
+      "scriptTurns": 17,
+      "turns": 18,
+      "file": "angina-detail-recall.P-downplayer.jsonl",
+      "events": {
+        "brain_early": 16,
+        "release_blocked": 1,
+        "slow_brain_start": 3,
+        "slow_brain_plan": 3,
+        "slow_brain_applied": 3,
+        "rule_floor": 2,
+        "deflection_dropped": 1,
+        "deflection_redundant": 1,
+        "slow_brain_skip": 1,
+        "brain_fallback": 1,
+        "brain_error": 1
+      },
+      "stoppedByLimit": false,
+      "slowBrain": {
+        "plans": 3,
+        "errors": 0,
+        "latencyMsTotal": 10840,
+        "latencyMsMax": 3963,
+        "inputTokens": 3861,
+        "outputTokens": 1518
+      }
+    },
+    {
+      "scriptId": "angina-detail-recall",
+      "personaId": "P-worrier",
+      "scriptTurns": 17,
+      "turns": 18,
+      "file": "angina-detail-recall.P-worrier.jsonl",
+      "events": {
+        "social_history_topic": 1,
+        "brain_early": 17,
+        "rule_floor": 3,
+        "release_blocked": 1,
+        "slow_brain_start": 3,
+        "slow_brain_plan": 3,
+        "slow_brain_dropped": 1,
+        "slow_brain_applied": 3,
+        "deflection_redundant": 1,
+        "slow_brain_skip": 1
+      },
+      "stoppedByLimit": false,
+      "slowBrain": {
+        "plans": 3,
+        "errors": 0,
+        "latencyMsTotal": 9151,
+        "latencyMsMax": 4739,
+        "inputTokens": 4321,
+        "outputTokens": 1365
+      }
+    }
+  ],
+  "totalTurns": 106,
+  "usage": {
+    "gpt-5.4-mini": {
+      "inputTokens": 613163,
+      "cachedTokens": 299904,
+      "outputTokens": 21361,
+      "calls": 230
+    }
+  },
+  "estCostUsd": 0.353562,
+  "maxUsd": 1,
+  "stoppedByLimit": false
+}

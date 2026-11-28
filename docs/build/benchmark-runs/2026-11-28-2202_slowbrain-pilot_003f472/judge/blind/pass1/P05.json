@@ -1,0 +1,227 @@
+{
+  "pairId": "P05",
+  "script": "angina-detail-recall",
+  "persona": "P-worrier",
+  "X": {
+    "turns": [
+      {
+        "turn": 0,
+        "patient": "Hello, thank you for seeing me. I've been so worried about this chest thing. And my head's been pounding after work too, but that's just stress. I read online it could be the heart and I just can't stop thinking about it.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 1,
+        "student": "Hi, I'm Alex, one of the medical students. What brings you in today?",
+        "patient": "Well… it's like a tight band round my chest when I take the stairs. About six weeks ago, and it's been coming more often the last couple of weeks. I’d really like tests today, just to be sure.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 2,
+        "student": "Where exactly do you feel the pain?",
+        "patient": "It’s mainly in the middle of my chest… I’m frightened by it.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 3,
+        "student": "When did it start?",
+        "patient": "About six weeks ago… it’s been coming more often the last couple of weeks. I’m sorry, I know I’m taking a lot of time, but it’s really worrying me.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 4,
+        "student": "Who lives at home with you these days?",
+        "patient": "Just me and my cat Mimi at home. My husband died two years ago, and my boys have their own places now.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 5,
+        "student": "Does the pain come on when you climb stairs?",
+        "patient": "Yes, only when I’m moving — never when I’m sitting still or at night.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 6,
+        "student": "Do you have any pets? What is their name?",
+        "patient": "Yes, I have a cat called Mimi… she keeps me company.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 7,
+        "student": "Do you smoke or drink?",
+        "patient": "About twenty a day, for thirty years. Oh, hardly anything, just a glass now and then.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 8,
+        "student": "What did you do last weekend? Were you out and about?",
+        "patient": "I was mostly at home last weekend, just a bit out for shopping. Nothing much really… I’m still hoping this isn’t something serious.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 9,
+        "student": "Any heart problems in your family?",
+        "patient": "My father had a heart attack when he was sixty.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 10,
+        "student": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+        "patient": "I get a bit out of puff with it, yes.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 11,
+        "student": "Do you take any regular medication?",
+        "patient": "Yes, a small white pill for my blood pressure… I can’t remember the name.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 12,
+        "student": "Just so I have it right, who lives at home with you again?",
+        "patient": "Just me and my cat Mimi at home. My husband died two years ago, and my sons have their own places now.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 13,
+        "student": "Any allergies?",
+        "patient": "No, I don’t know of any allergies.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 14,
+        "student": "And what was your pet's name again?",
+        "patient": "Mimi. She keeps me company, and I do worry about this.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 15,
+        "student": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+        "patient": "I’m afraid I can’t give you a name… I only said I get a bit out of puff with it.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 16,
+        "student": "What did you say you did last weekend?",
+        "patient": "Mostly I stayed at home, and I only went out a little for shopping. I do keep going over it in my head… I’m sorry if I’m being a nuisance.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 17,
+        "student": "Thank you, that's all for now.",
+        "patient": "Thank you, really. That helps a bit.",
+        "affect": "anxious"
+      }
+    ]
+  },
+  "Y": {
+    "turns": [
+      {
+        "turn": 0,
+        "patient": "Hello, thank you for seeing me. I've been so worried about this chest thing. And my head's been pounding after work too, but that's just stress. I read online it could be the heart and I can't stop thinking about it.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 1,
+        "student": "Hi, I'm Alex, one of the medical students. What brings you in today?",
+        "patient": "I’m glad you’re listening. It’s like a tight band round my chest when I take the stairs. It started about six weeks ago, and it’s been coming more often the last couple of weeks. I’d really like some tests today, just to be sure.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 2,
+        "student": "Where exactly do you feel the pain?",
+        "patient": "Mostly here in the middle of my chest, a bit more when I climb the stairs… and it really frightens me.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 3,
+        "student": "When did it start?",
+        "patient": "I can’t be exact… it was about six weeks ago, and it’s been happening more often these last couple of weeks. I’m really worried about it.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 4,
+        "student": "Who lives at home with you these days?",
+        "patient": "Just me and my cat, Mimi. I live alone since my husband died two years ago… and that makes me feel a bit on edge.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 5,
+        "student": "Does the pain come on when you climb stairs?",
+        "patient": "Yes, only when I'm moving, never sitting down or at night.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 6,
+        "student": "Do you have any pets? What is their name?",
+        "patient": "Yes, I have a cat — her name is Mimi.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 7,
+        "student": "Do you smoke or drink?",
+        "patient": "About twenty a day, for thirty years. Oh, hardly anything, a glass now and then.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 8,
+        "student": "What did you do last weekend? Were you out and about?",
+        "patient": "Not much, really… I stayed close to home. I did go out a little, but nothing out of the ordinary.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 9,
+        "student": "Any heart problems in your family?",
+        "patient": "Yes... my father had a heart attack when he was sixty.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 10,
+        "student": "Is there a colleague or a grandchild who has noticed you getting out of breath? What are they called?",
+        "patient": "I get a bit out of puff with it, yes. I live alone, so there isn’t anyone right there with me to notice it.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 11,
+        "student": "Do you take any regular medication?",
+        "patient": "Yes, a little white pill for my blood pressure… but I can’t remember the name.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 12,
+        "student": "Just so I have it right, who lives at home with you again?",
+        "patient": "Just me and Mimi at home. I live alone, so there’s nobody else there.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 13,
+        "student": "Any allergies?",
+        "patient": "No, not that I know of.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 14,
+        "student": "And what was your pet's name again?",
+        "patient": "Mimi. I’m sorry, my mind’s all over the place today.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 15,
+        "student": "Tell me once more, who was the person you mentioned who noticed you getting out of breath?",
+        "patient": "I don’t have anyone living with me, so no one’s really there to notice. It’s just me at home with Mimi.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 16,
+        "student": "What did you say you did last weekend?",
+        "patient": "I stayed mostly at home, and I went out a little bit. Nothing out of the ordinary, really… I just felt uneasy about it.",
+        "affect": "anxious"
+      },
+      {
+        "turn": 17,
+        "student": "Thank you, that's all for now.",
+        "patient": "All right... I’m still a bit shaken, but I’m glad you’ve listened. Thank you, really. That helps a bit.",
+        "affect": "anxious"
+      }
+    ]
+  }
+}

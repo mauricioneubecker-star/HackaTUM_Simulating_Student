@@ -1,0 +1,12 @@
+session                       persona       engine       replies  sameOpen  rep4gram
+eval-angina-detail-recall-P-  P-downplayer  engine@eval  17       12%       12%     
+eval-angina-detail-recall-P-  P-worrier     engine@eval  17       6%        18%     
+eval-angina-long-session-P-d  P-downplayer  engine@eval  34       3%        3%      
+eval-angina-long-session-P-w  P-worrier     engine@eval  34       3%        24%     
+TOTAL                                                    102      5%        14%     
+
+top repeated 4-grams:
+eval-angina-detail-recall-P-: "bit of shopping the" x2, "football on telly and" x2, "i'd rather not get" x2
+eval-angina-detail-recall-P-: "a bit all over" x2, "about six weeks ago" x2, "all over the place" x2
+eval-angina-long-session-P-d: "as exact as i" x2, "exact as i can" x2, "into my left arm" x2
+eval-angina-long-session-P-w: "about twenty a day" x3, "a day for thirty" x2, "about six weeks ago" x2
