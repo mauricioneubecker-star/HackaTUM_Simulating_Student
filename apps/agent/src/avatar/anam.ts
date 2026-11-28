@@ -126,6 +126,8 @@ export interface StartAvatarDeps {
   isInRoom(room: Room, identity: string): boolean;
   /** Create and start the room audio track the voice switches to when the avatar leaves (#113). */
   createFallbackAudio(room: Room): Promise<voice.AudioOutput>;
+  /** Whether `out` is the avatar plugin's audio output (the one a late start must not install). */
+  isAvatarOutput(out: unknown): boolean;
   warn(line: string): void;
   info(line: string): void;
 }
@@ -159,6 +161,7 @@ const defaultDeps: StartAvatarDeps = {
     await out.start(new AbortController().signal);
     return out;
   },
+  isAvatarOutput: (out) => out instanceof voice.DataStreamAudioOutput,
   warn: (l) => console.warn(`[vip] ${l}`),
   info: (l) => console.log(`[vip] ${l}`),
 };
@@ -171,8 +174,8 @@ export interface AvatarHandle {
    * Call right after `session.start`. Active: if the avatar leaves mid-session (Anam Free: 3-minute sessions), the
    * voice switches to a normal room audio track and the session keeps running (#113; the web shows the SVG face
    * again); `onFailed` fires only if that switch fails, and the caller must end the session then (else the patient is
-   * silent). `active()` false (session already ending) skips the switch. Abandoned start: remembers RoomIO's audio
-   * output so a start that lands late can hand it back.
+   * silent). `active()` false (session already ending) skips the switch. Abandoned start: nothing to do (#126: the
+   * audio output is guarded against a late start already).
    */
   afterSessionStart(opts: { active(): boolean; onFailed(): void }): void;
 }
@@ -195,10 +198,39 @@ function withDeadline<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
 }
 
 /**
+ * Keep an abandoned Anam start from installing its audio output (#126). The plugin's `start` ends with
+ * `session.output.audio = new DataStreamAudioOutput(..)`; if that lands after we gave up, possibly during
+ * `session.start` (RoomIO's output is already in place) or just before it (RoomIO would then keep the avatar's output
+ * as "external"), the patient would be mute or play into a stream nobody reads. This shadows the `audio` accessor of
+ * `output` (an `AgentOutput`) with an instance accessor that drops avatar-output assignments and forwards everything
+ * else (RoomIO's own output, `null`) to the original accessor. Call the returned function once the late start has
+ * settled: it removes the shadow.
+ * @param output `session.output`.
+ * @param isAvatarOutput Recognises the avatar plugin's output.
+ * @returns Releases the guard.
+ */
+function guardAudioOutput(output: voice.AgentSession["output"], isAvatarOutput: (out: unknown) => boolean): () => void {
+  let proto: object | null = Object.getPrototypeOf(output);
+  let original: PropertyDescriptor | undefined;
+  while (proto && !(original = Object.getOwnPropertyDescriptor(proto, "audio"))) proto = Object.getPrototypeOf(proto);
+  if (!original?.get || !original.set) return () => undefined; // not the accessor we know: leave it alone
+  const { get, set } = original;
+  Object.defineProperty(output, "audio", {
+    configurable: true,
+    enumerable: true,
+    get: () => get.call(output),
+    set: (value: unknown) => {
+      if (!isAvatarOutput(value)) set.call(output, value);
+    },
+  });
+  return () => void delete (output as { audio?: unknown }).audio;
+}
+
+/**
  * Start the avatar for this session, if planned. Call after `new AgentSession(...)` and before `session.start(...)`,
  * then `handle.afterSessionStart(...)` right after `session.start`.
  * On failure (refused, start over the deadline, no join in time) the audio output is reset to RoomIO's normal track,
- * a start landing late hands it back, and a worker joining late is removed, so the web never shows a mute face.
+ * a start landing late is kept from replacing it (#126), and a worker joining late is removed, so the web never shows a mute face.
  * @param session The agent session (its audio output is redirected to the avatar on success).
  * @param room The job's room (connected).
  * @param plan From `planAvatar`.
@@ -231,12 +263,12 @@ export async function startAvatar(
   }
   let abandoned = false;
   let failover: FailoverAudioOutput | undefined;
-  /** RoomIO's audio output once the session started (undefined before): what a late start must hand back. */
-  let roomIoOutput: voice.AgentSession["output"]["audio"] | undefined;
+  /** Set once the start is abandoned: releases the audio-output guard (#126). */
+  let releaseGuard: (() => void) | undefined;
   const started = avatar.start(session, room).then(() => {
     if (!abandoned) return;
-    // Landed after we gave up: the plugin just pointed the audio at a DataStream output nobody plays.
-    session.output.audio = roomIoOutput ?? null;
+    // Landed after we gave up: the guard ignored its audio output; release it and close the Anam session.
+    releaseGuard?.();
     void avatar.aclose().catch(() => undefined);
   });
   try {
@@ -250,7 +282,9 @@ export async function startAvatar(
     session.output.audio = failover; // RoomIO wraps this one at session.start; only its target changes later
   } catch (e) {
     abandoned = true;
-    started.catch(() => undefined); // a late rejection is expected and handled here
+    // The start may still land, also during session.start: ignore its audio output until it settles (#126).
+    releaseGuard = guardAudioOutput(session.output, deps.isAvatarOutput);
+    started.then(undefined, () => undefined).finally(() => releaseGuard?.()); // a late rejection is expected
     // Never log the key: the plugin's own errors carry only status and response body.
     deps.warn(`avatar off: Anam start failed: ${e instanceof Error ? e.message : String(e)}`);
     session.output.audio = null; // back to RoomIO's normal audio track (created in session.start)
@@ -263,12 +297,7 @@ export async function startAvatar(
     setTimeout(stopWatch, timeouts.lateJoin).unref?.();
     await avatar.aclose().catch(() => undefined);
     if (deps.isInRoom(room, identity)) remove();
-    return {
-      active: false,
-      afterSessionStart: () => {
-        roomIoOutput = session.output.audio;
-      },
-    };
+    return INACTIVE;
   }
   deps.info(`avatar on: anam ${plan.name} (${plan.avatarId}, ${plan.avatarModel})`);
   const output = failover as FailoverAudioOutput;

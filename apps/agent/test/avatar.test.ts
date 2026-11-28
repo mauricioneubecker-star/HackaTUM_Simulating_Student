@@ -96,9 +96,20 @@ describe("planAvatar", () => {
   });
 });
 
+/** Stands in for @livekit/agents 1.11.0's `AgentOutput`: `audio` is a prototype accessor (voice/io.js), not a field. */
+class FakeAgentOutput {
+  private sink: unknown = null;
+  get audio(): unknown {
+    return this.sink;
+  }
+  set audio(sink: unknown) {
+    this.sink = sink;
+  }
+}
+
 /** A session double: only `output.audio` is touched by startAvatar. */
 function fakeSession(): voice.AgentSession {
-  return { output: { audio: null } } as unknown as voice.AgentSession;
+  return { output: new FakeAgentOutput() } as unknown as voice.AgentSession;
 }
 const room = {} as Room;
 const FAST = { start: 50, join: 50, lateJoin: 1_000 };
@@ -137,6 +148,7 @@ function fakeDeps(
     }),
     removeParticipant: vi.fn(async () => undefined),
     isInRoom: vi.fn(() => behaviour.inRoom ?? false),
+    isAvatarOutput: (out) => out === datastream,
     createFallbackAudio: vi.fn(async () => {
       if (behaviour.fallbackFails) throw new Error("publish failed");
       return roomTrack;
@@ -277,7 +289,7 @@ describe("startAvatar", () => {
     expect(avatar.aclose).toHaveBeenCalled();
   });
 
-  it("gives up on a hanging start and hands RoomIO's output back when that start lands late", async () => {
+  it("#126: keeps RoomIO's audio when an abandoned start lands during session.start", async () => {
     const session = fakeSession();
     let land: () => void = () => undefined;
     const { deps, avatar } = fakeDeps({ start: () => new Promise<void>((r) => (land = r)) });
@@ -286,12 +298,62 @@ describe("startAvatar", () => {
     expect(deps.warn).toHaveBeenCalledWith(expect.stringMatching(/start timed out/));
     expect(avatar.waitForJoin).not.toHaveBeenCalled();
     // session.start: RoomIO installs its own audio output, then the pipeline calls afterSessionStart.
-    const roomIo = { kind: "roomio" };
-    (session.output as { audio: unknown }).audio = roomIo;
+    const roomIo = new SinkOut("roomio");
+    session.output.audio = roomIo;
     handle.afterSessionStart({ active: () => true, onFailed: () => undefined });
-    land(); // the plugin now overwrites the output with its DataStream output …
-    await new Promise((r) => setTimeout(r, 0));
-    expect(session.output.audio).toBe(roomIo); // … and gets it handed back
-    expect(avatar.aclose).toHaveBeenCalledTimes(2);
+    land(); // the plugin's late `output.audio = DataStreamAudioOutput` is ignored …
+    await tick();
+    expect(session.output.audio).toBe(roomIo); // … so the session keeps its audio
+    expect(avatar.aclose).toHaveBeenCalledTimes(2); // and the late Anam session is closed
+    // Guard released after the late start settled: a normal assignment works on the plain accessor again.
+    expect(Object.getOwnPropertyDescriptor(session.output, "audio")).toBeUndefined();
+    const other = new SinkOut("other");
+    session.output.audio = other;
+    expect(session.output.audio).toBe(other);
+  });
+
+  it("#126: a start that lands before session.start does not leave the avatar output for RoomIO to keep", async () => {
+    const session = fakeSession();
+    let land: () => void = () => undefined;
+    const { deps } = fakeDeps({ start: () => new Promise<void>((r) => (land = r)) });
+    await startAvatar(session, room, planAvatar(anamEnv, "P-worrier"), deps, FAST);
+    land();
+    await tick();
+    expect(session.output.audio).toBeNull(); // RoomIO would otherwise preserve the DataStream output as "external"
+  });
+
+  it("#126: the guard forwards other assignments (RoomIO's output, null) while the late start is pending", async () => {
+    const session = fakeSession();
+    let land: () => void = () => undefined;
+    const { deps } = fakeDeps({ start: () => new Promise<void>((r) => (land = r)) });
+    await startAvatar(session, room, planAvatar(anamEnv, "P-worrier"), deps, FAST);
+    const roomIo = new SinkOut("roomio");
+    session.output.audio = roomIo;
+    expect(session.output.audio).toBe(roomIo);
+    session.output.audio = null;
+    expect(session.output.audio).toBeNull();
+    land();
+    await tick();
+  });
+
+  it("#126: releases the guard when the abandoned start finally rejects", async () => {
+    const session = fakeSession();
+    let fail: (e: Error) => void = () => undefined;
+    const { deps } = fakeDeps({ start: () => new Promise<void>((_, rej) => (fail = rej)) });
+    await startAvatar(session, room, planAvatar(anamEnv, "P-worrier"), deps, FAST);
+    expect(Object.getOwnPropertyDescriptor(session.output, "audio")).toBeDefined();
+    fail(new Error("late refusal"));
+    await tick();
+    expect(Object.getOwnPropertyDescriptor(session.output, "audio")).toBeUndefined();
+  });
+
+  it("#126: the normal path installs no guard (audio wraps the avatar output as before)", async () => {
+    const session = fakeSession();
+    const { deps, datastream } = fakeDeps();
+    const handle = await startAvatar(session, room, planAvatar(anamEnv, "P-worrier"), deps, FAST);
+    expect(handle.active).toBe(true);
+    expect(Object.getOwnPropertyDescriptor(session.output, "audio")).toBeUndefined();
+    expect(session.output.audio).toBeInstanceOf(FailoverAudioOutput);
+    expect(datastream).toBeDefined();
   });
 });
