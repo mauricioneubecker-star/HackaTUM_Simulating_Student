@@ -318,4 +318,11 @@
     width: 100%;
     aspect-ratio: 1;
   }
+  /* #93 live avatar: a video call fills the screen (FaceTime-like); the video is "cover", centred, so the face stays in
+     the middle and only the sides are cropped. */
+  .call-look__stage .patient-view--avatar {
+    position: absolute;
+    inset: 0;
+    aspect-ratio: auto;
+  }
 }

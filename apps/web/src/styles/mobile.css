@@ -218,6 +218,15 @@
     max-height: none;
   }
 
+  /* #93 live avatar on a phone: a 16:9 strip (~220 px high at 390 px) made the face tiny and cropped. With the avatar's
+     video the frame is portrait (4:5), capped so the controls stay on screen; the video stays "cover", centred. */
+  .patient-frame:has(.patient-view--avatar),
+  .encounter__interview[data-call] .patient-frame:has(.patient-view--avatar),
+  .encounter__interview[data-call][data-chat="closed"] .patient-frame:has(.patient-view--avatar) {
+    aspect-ratio: 4 / 5;
+    max-height: 62dvh;
+  }
+
   /* folded voice call: the panel is only as tall as its content, no empty area below the composer */
   .encounter__interview[data-call][data-chat="closed"] {
     flex: 0 0 auto;
