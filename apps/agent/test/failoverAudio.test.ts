@@ -269,6 +269,21 @@ describe("FailoverAudioOutput", () => {
     }
   });
 
+  it("drops the rest of a segment settled early until flush, so no second finish is reported", async () => {
+    const { fallback, out, events } = setup();
+    await out.failover();
+    fallback.dropNext = true;
+    await out.captureFrame(frame());
+    out.clearBuffer();
+    await new Promise((r) => setTimeout(r, 0));
+    await out.captureFrame(frame()); // a late frame of the same (settled) segment
+    expect(fallback.frames).toBe(0);
+    out.flush();
+    expect(events).toEqual(["finished:interrupted"]);
+    await out.captureFrame(frame()); // next reply: forwarded again
+    expect(fallback.frames).toBe(1);
+  });
+
   it("uses 24 kHz when the avatar output declares no sample rate (the Anam plugin)", () => {
     const primary = new FakeOut();
     Object.defineProperty(primary, "sampleRate", { value: undefined });

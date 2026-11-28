@@ -47,6 +47,8 @@ export class FailoverAudioOutput extends voice.AudioOutput {
   #carry: "none" | "pending" | "on_fallback" = "none";
   /** The current wrapper segment on the fallback: did the room track count it, did we already settle it. */
   #seg = { accepted: false, settled: false };
+  /** The current segment was settled early: drop its remaining frames until flush (keeps SyncedAudioOutput aligned). */
+  #dropUntilFlush = false;
   /** The capture currently running on the fallback (clearBuffer waits for it before judging acceptance). */
   #inflight: Promise<void> | undefined;
 
@@ -101,6 +103,7 @@ export class FailoverAudioOutput extends voice.AudioOutput {
     await super.captureFrame(frame);
     if (!this.#open) this.#seg = { accepted: false, settled: false };
     this.#open = true;
+    if (this.#dropUntilFlush) return;
     if (this.#phase === "primary") {
       // A write to the departed avatar may never resolve: stop waiting for it once the switch starts (frame lost).
       await Promise.race([this.#primary.captureFrame(frame), this.#switchStarted]);
@@ -141,6 +144,7 @@ export class FailoverAudioOutput extends voice.AudioOutput {
     if (seg.accepted || seg.settled || this.pendingPlayoutSegments === 0) return;
     seg.settled = true;
     this.onPlaybackFinished({ playbackPosition: 0, interrupted: true });
+    if (seg === this.#seg && this.#open) this.#dropUntilFlush = true;
   }
 
   /**
@@ -150,9 +154,7 @@ export class FailoverAudioOutput extends voice.AudioOutput {
   #settleEmptyCarry(): void {
     if (this.#carry === "pending" && this.pendingPlayoutSegments > 0) {
       this.onPlaybackFinished({ playbackPosition: 0, interrupted: true });
-      // The segment is over: a later frame starts a new one instead of joining a settled segment.
-      this.#open = false;
-      this.abandonOpenSegment();
+      this.#dropUntilFlush = true; // the segment is over; its boundary stays where SyncedAudioOutput has it
     }
     this.#carry = "none";
   }
@@ -175,11 +177,13 @@ export class FailoverAudioOutput extends voice.AudioOutput {
     this.#target.flush();
     if (this.#phase === "failed") {
       this.#settle(this.pendingPlayoutSegments);
-      return;
+    } else if (this.#carry === "pending") {
+      this.#settleEmptyCarry();
+    } else if (this.#phase === "fallback" && wasOpen) {
+      this.#settleIfDropped(seg);
     }
-    if (this.#carry === "pending") this.#settleEmptyCarry();
-    else if (this.#phase === "fallback" && wasOpen) this.#settleIfDropped(seg);
     this.#carry = "none";
+    this.#dropUntilFlush = false;
   }
 
   override clearBuffer(): void {
