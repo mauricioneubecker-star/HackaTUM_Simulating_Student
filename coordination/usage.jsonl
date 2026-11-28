@@ -4,3 +4,9 @@
 # `npm run usage` prices and adds them up against the $30 cap. Prices: scripts/usage.ts.
 {"date":"2026-11-28 15:01","who":"MN","issue":"#57","what":"brain probe run 1 (BUDGET 15:01)","model":"gpt-4.1-mini","inputTokens":70954,"cachedTokens":48256,"outputTokens":2580}
 {"date":"2026-11-28 15:12","who":"MN","issue":"#57","what":"brain probe run 3 (BUDGET 15:12)","model":"gpt-5.4-mini","inputTokens":71970,"cachedTokens":21760,"outputTokens":2991}
+{"date":"2026-11-28 16:32","who":"CM","issue":"#3 #32","what":"live voice demo 15:35-16:07 (3 sessions, rules + llm), speaker tokens from turn logs","model":"gpt-5.4-mini","inputTokens":62346,"cachedTokens":0,"outputTokens":1115}
+{"date":"2026-11-28 16:32","who":"CM","issue":"#3 #32","what":"live voice demo 15:35-16:07: STT audio (3 sessions, ~10.5 min wall clock, upper bound)","model":"gpt-4o-transcribe","audioMinutes":10.5,"note":"estimate from session start/end; no STT metrics logged yet (#72)"}
+{"date":"2026-11-28 16:32","who":"CM","issue":"#3 #32","what":"live voice demo 15:35-16:07: TTS (~44 replies)","model":"gpt-4o-mini-tts","usd":0.05,"note":"rough estimate; TTS tokens/audio not logged yet (#72)"}
+{"date":"2026-11-28 16:32","who":"CM","issue":"#3 #32","what":"live voice demo 16:01-16:07: brain calls (21 turns, DIRECTOR=llm)","model":"gpt-5.4-mini","usd":0.09,"note":"estimate (~4.5k in / 150 out per call, as in the #70 llm run); brain tokens are not in turn logs (#72)"}
+{"date":"2026-11-28 16:32","who":"CM","issue":"#70","what":"text scenario run, DIRECTOR=rules (130 turns; runner UsageMeter)","model":"gpt-5.4-mini","inputTokens":230028,"cachedTokens":0,"outputTokens":4824}
+{"date":"2026-11-28 16:32","who":"CM","issue":"#70","what":"text scenario run, DIRECTOR=llm (130 turns, 250 calls; runner UsageMeter)","model":"gpt-5.4-mini","inputTokens":567780,"cachedTokens":132736,"outputTokens":18066}

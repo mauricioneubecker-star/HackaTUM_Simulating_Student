@@ -181,7 +181,7 @@ data. Training tool, not medical advice.
   $30, warns below $10) and put that total into BUDGET.md "Spent so far". New model → add its list price to
   `scripts/usage.ts` first.
 - **Latency:** log end-to-end time per turn (student stops → first patient audio) from the first prototype.
-  **Logging:** one structured line per turn (`CONTRACTS.md` §3) — our eval data.
+  **Logging:** one structured line per turn (`CONTRACTS.md` §3) — our eval data; `logs/` is tracked (D-CM42), commit it with your push.
 - **Language:** code, comments, commits, docs, dialogue in English; talk to your human in theirs.
 - **Modular, extensible by design:** every part (providers, analyzer, Speaker, case source, UI) sits behind a narrow
   `packages/shared` interface, swappable without touching others; planned extensions (avatar, exam lookups, debrief,

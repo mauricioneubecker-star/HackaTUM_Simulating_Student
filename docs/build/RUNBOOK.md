@@ -131,6 +131,8 @@ are in the turn log only. Not run here: voice, web UI, `DIRECTOR=llm`.
 
 ## 7. Showing turn logs and latency
 
+Turn logs are tracked in git since D-CM42: commit `logs/` with your next push. Text-mode evaluation (scripted runs, `npm run eval`, Claude judges): [`text-eval.md`](text-eval.md).
+
 Turn logs: `logs/<YYYY-MM-DD>/<sessionId>.jsonl`, one line per turn, with `latency.firstAudioMs` and the per-hop
 fields. Run `npm run latency` for p50 / p95 per hop over the logs (`npm run latency:r1` first generates the free offline baseline logs (fake engine,
 demo questions #1-#14); see `scripts/latency.ts`, `scripts/latency-r1.ts`). On stage: `tail -f logs/$(date +%F)/*.jsonl | jq .latency`

@@ -1,28 +1,33 @@
 # Status — clemens
 
 - **Initials:** CM
-- **Last updated:** 2026-11-28 15:31
-- **MESSAGES read up to:** 2026-11-28 15:31
+- **Last updated:** 2026-11-28 16:30
+- **MESSAGES read up to:** 2026-11-28 16:30
 
 Only this person's Claude edits this file (`CLAUDE.md` §2).
 
 ## Now working on
 
 Stage 1 only (D-CM34); stop and assess when Stage 1 is done (D-CM35).
-- **Live voice test (#3, #32, #5 latency baseline):** postponed by CM until the brain (#15 / #57 probe, D-CM26) and the web voice UI (#4 S1.7b/S1.8) are in. Watching main. The ~$0.03 P1 actuals are in BUDGET.
-- **Done today:** #1 engine wired (fe16ee1); #49 engine side (0f6de2d, nits 27cbfa4); #3 abort crash fixed (d5ca234, follow-ups 667f269); #31 and #16 closed; #46 Stage-1 part done.
-- **Reviews:** none open. PR #52 merged (2026-11-28 15:31, 2b7ac42; #47 closed).
+- **#71 (T-CM40, demo-blocking):** with `DIRECTOR=llm` the brain proposes illegal stages, the guard blocks teaching points, and the speaker denies true facts. A subagent is fixing it (stage coercion, deflect instead of deny, no spoken labels, next stage in the brain prompt). The human chose to keep `DIRECTOR=llm` on main and fix fast.
+- **#70 (T-CM39):** text scenario runner on main (e9a9e7e). Paid rules + llm runs ($0.61) and Claude judge review are recorded (a0ef244). Left: an llm re-run after #71 (about $0.42, needs the human's yes).
+- **Done today:**
+  - PR #52 merged (#47)
+  - #64 repetition fix (8ec80fd; reopened for the remaining "wife" / "serious" tics)
+  - D-CM39 switch `DIRECTOR=llm` (b864b2f)
+  - issues #65 (MN), #66 (MN, done), #67 (LM) raised
+- **Live demo:** stack runs from worktree `cm-live` (main 5c93065, `DIRECTOR=llm` via env). Restart on current main pending.
 
 ## Next steps
 
-1. When brain and UI are in: tell CM, then the live run (P1 re-run, RM's small probe set, real-engine Frank session incl. 12b), then the latency baseline rows (#5 S1.4b) and #32 results.
-2. Live run once the human is ready (P1 re-run, RM probe set, real-engine Frank incl. 12b); brain flip per D-CM39 is LM's #15 S1.5, not on main yet.
-3. "Stage 1 done" in MESSAGES when #3, #5 and #49 are finished; then stop (D-CM35).
+1. Review and merge #71, then re-run the llm text set (human's yes) and post the RUNBOOK match on #71/#70.
+2. #64 follow-up (tics), restart the live demo on current main, then the latency baseline rows (#5 S1.4b) and #32 results.
+3. "Stage 1 done" in MESSAGES when the remaining Stage-1 issues are finished; then stop (D-CM35).
 
 ## Blockers / needs from others
 
-- LM: tutor Guards strip in `apps/web` once #49's `TurnDebug` fields are on main.
-- MN/LM: brain latency probe (paid) before `DIRECTOR=llm`.
+- MN: #65 (analyzer misses) in progress.
+- LM: #67 after #4 S1.8; post the data shape for CM's contract OK.
 
 ## Notes for teammates
 
