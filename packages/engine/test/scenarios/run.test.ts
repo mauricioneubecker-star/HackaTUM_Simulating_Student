@@ -66,6 +66,16 @@ describe("scenario runner (#70)", () => {
     expect(formatSummary(r).join("\n")).toContain("angina-repeat / P-worrier");
   }, 60_000);
 
+  it("meta.json honours VIP_ISSUE and defaults to #70 (#151)", async () => {
+    const run = async (extra: Record<string, string>): Promise<string> => {
+      const out = tmp();
+      await runScenarios(parseScenarioArgs(["--only", "angina-repeat", "--out", out]), { env: { ...FREE, ...extra }, repoRoot: ROOT });
+      return JSON.parse(readFileSync(join(out, "meta.json"), "utf8")).issue;
+    };
+    expect(await run({ VIP_ISSUE: "#151" })).toBe("#151");
+    expect(await run({})).toBe("#70");
+  }, 60_000);
+
   it("refuses a paid config without --live", async () => {
     const env = { ...FREE, SPEAKER: "llm", LLM_MODE: "live", OPENAI_API_KEY: "sk-x" };
     await expect(runScenarios(parseScenarioArgs(["--out", tmp()]), { env, repoRoot: ROOT, llm: expensive })).rejects.toThrow(/without --live/);

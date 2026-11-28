@@ -315,7 +315,7 @@ export async function runScenarios(args: ScenarioArgs, ctx: ScenarioContext): Pr
     maxUsd,
     stoppedByLimit: stopped,
   };
-  writeMeta(result, { args, config, scripts, gitSha: gitSha(ctx.repoRoot), now });
+  writeMeta(result, { args, config, scripts, gitSha: gitSha(ctx.repoRoot), now, env: ctx.env });
   return result;
 }
 
@@ -327,11 +327,11 @@ export async function runScenarios(args: ScenarioArgs, ctx: ScenarioContext): Pr
  */
 function writeMeta(
   r: ScenarioResult,
-  m: { args: ScenarioArgs; config: EngineEnvConfig; scripts: EvalScript[]; gitSha: string; now: Date },
+  m: { args: ScenarioArgs; config: EngineEnvConfig; scripts: EvalScript[]; gitSha: string; now: Date; env: Record<string, string | undefined> },
 ): void {
   const c = m.config;
   const meta = {
-    issue: "#70",
+    issue: m.env.VIP_ISSUE?.trim() || "#70", // #151: honour VIP_ISSUE (default: the scenario runner's own issue)
     startedAt: m.now.toISOString(),
     label: m.args.label,
     gitSha: m.gitSha,

@@ -158,12 +158,18 @@ export function resolveMarked(
  * @param heardWords Words of the heard text.
  * @param heardNorm Normalised heard text.
  * @param wording Wording to look for.
+ * @param ignore Words that do not count as evidence (leak check, #151: words of the wordings released this turn).
  * @returns True on a match.
  */
-function matchesWording(heardWords: ReadonlySet<string>, heardNorm: string, wording: string): boolean {
+function matchesWording(
+  heardWords: ReadonlySet<string>,
+  heardNorm: string,
+  wording: string,
+  ignore?: ReadonlySet<string>,
+): boolean {
   const norm = normaliseChars(wording);
   if (norm.length >= 6 && heardNorm.includes(norm)) return true;
-  const content = [...new Set(wordsOf(wording).filter((w) => w.length >= 4 || /\d/.test(w)))];
+  const content = [...new Set(wordsOf(wording).filter((w) => (w.length >= 4 || /\d/.test(w)) && !ignore?.has(w)))];
   if (content.length === 0) return false;
   const hits = content.filter((w) => heardWords.has(w)).length;
   return hits >= Math.min(2, content.length) && hits / content.length >= WORDING_OVERLAP;
@@ -228,10 +234,16 @@ export function resolveUnmarked(
     const text = ice.find((i) => i.id === r.id)?.text ?? r.text;
     if (decide(r.id, matchesWording(heardWords, heardNorm, text))) heardIce.add(r.id);
   }
+  // #151: words the turn legitimately released (e.g. "a few minutes", "then it eases" of F-relief) are no evidence
+  // that a different, still hidden fact (F-duration) leaked; only the distinctive overlap counts.
+  const releasedWords = new Set<string>([
+    ...plan.releases.flatMap((r) => wordsOf(r.say)),
+    ...plan.iceReleases.flatMap((r) => wordsOf(ice.find((i) => i.id === r.id)?.text ?? r.text)),
+  ]);
   for (const fact of hiddenUnreleased) {
     const wordings = [fact.lay, fact.vague, fact.untruth?.kind === "contradiction" ? undefined : fact.untruth?.stated];
     const leaked =
-      wordings.some((w) => w !== undefined && matchesWording(heardWords, heardNorm, w)) ||
+      wordings.some((w) => w !== undefined && matchesWording(heardWords, heardNorm, w, releasedWords)) ||
       keywordHits(heardWordList, heardLower, fact.keywords) >= 2;
     if (leaked) events.push(`leak_suspect:${fact.id}`);
   }
