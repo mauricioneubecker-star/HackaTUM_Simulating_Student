@@ -2,6 +2,7 @@
  * #120 (T-CM54): prompt_cache_key, block history window, brain_early reaching the turn log, raw brain text in the
  * eval turn log. Fakes only, no network.
  */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { BrainDecision, DialogueTurn, EngineConfig, LlmClient, LlmRequest, LlmStreamItem } from "@vip/shared";
 import { fakeEngineFactory } from "@vip/shared/testing";
@@ -166,5 +167,20 @@ describe("#120 raw brain text", () => {
     expect(build("eval").director?.brain?.raw).toBe("{\"analysis\":1}");
     expect(build("text").director?.brain).toEqual({ parts: [] });
     expect(build("text").director?.brain).not.toHaveProperty("raw");
+  });
+});
+
+describe("CONTRACTS.md changelog placement (#120 review)", () => {
+  /**
+   * The §3 (turn log) 0.2.19 changelog entry must sit in the §3 changelog, not in the §1 case schema changelog.
+   */
+  it("keeps the 0.2.19 turn-log entry out of the §1 changelog and in §3", () => {
+    const text = readFileSync(new URL("../../../../coordination/CONTRACTS.md", import.meta.url), "utf8");
+    const changelogs = text.split("\n").filter((l) => l.startsWith("**Changelog:**"));
+    const entry = "0.2.19 (additive, #120)";
+    const holders = changelogs.filter((l) => l.includes(entry));
+    expect(holders).toHaveLength(1);
+    expect(holders[0]).toContain("0.2.18");
+    expect(holders[0]).not.toContain("0.3.1 (additive, #101");
   });
 });
