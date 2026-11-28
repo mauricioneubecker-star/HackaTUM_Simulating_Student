@@ -21,8 +21,10 @@ import type { AffectDims } from "./label.js";
 type Key = keyof AffectDims | "rapport";
 const DIMS: ReadonlyArray<keyof AffectDims> = ["anxiety", "irritation", "sadness", "pain", "embarrassment"];
 
-/** Decay rate toward baseline per turn (embarrassment decays faster). */
-const DECAY = 0.25;
+/**
+ * Embarrassment's decay rate toward its target per turn (short-lived shame, every style). The other dimensions decay
+ * at the style's `dynamics.decay` (#166; was 0.25 for everyone).
+ */
 const DECAY_EMBARRASSMENT = 0.5;
 
 /**
@@ -52,7 +54,10 @@ function bound(x: number, max: number): number {
 export function createAffectModel(profile: PersonaProfile): AffectModel {
   const base = profile.baselineAffect;
   const style: PersonaStyle = profile.style ?? inferStyle(base, profile.timing.minEndpointingMs);
-  const expressiveness = STYLE_PRESETS[style].expressiveness;
+  const { expressiveness, dynamics } = STYLE_PRESETS[style];
+  // #166: decay goes toward this target. #159 (arm E) may later pass a slow-brain anchor here; renderers keep reading
+  // zones against the FIXED `profile.baselineAffect` (zone.ts), so moving the target changes no zone.
+  const target: AffectDims = base;
   const impatient = style === "impatient";
   const anxious = style === "anxious";
   const distrustful = style === "distrustful";
@@ -80,8 +85,8 @@ export function createAffectModel(profile: PersonaProfile): AffectModel {
       // 1. decay toward baseline
       const dims = {} as Record<keyof AffectDims, number>;
       for (const k of DIMS) {
-        const rate = k === "embarrassment" ? DECAY_EMBARRASSMENT : DECAY;
-        dims[k] = prev.affect[k] + rate * (base[k] - prev.affect[k]);
+        const rate = k === "embarrassment" ? DECAY_EMBARRASSMENT : dynamics.decay;
+        dims[k] = prev.affect[k] + rate * (target[k] - prev.affect[k]);
       }
       // 2. rule signals as deltas
       const delta: Record<Key, number> = {
@@ -124,12 +129,16 @@ export function createAffectModel(profile: PersonaProfile): AffectModel {
           if (v !== undefined) delta[k] += bound(v, k === "rapport" ? APPRAISAL_RAPPORT_MAX_DELTA : APPRAISAL_MAX_DELTA);
         }
       }
+      // #166: the style's gain scales the dimensions' move (not rapport) before the per-turn clamp.
+      for (const k of DIMS) delta[k] *= dynamics.gain;
       // 4. slow brain (#105): drift towards its target by at most SLOW_MOOD_STEP per turn and dimension (the step is
-      // bounded by the remaining distance, so one step never overshoots the target); added to the delta, so the per-turn clamp below still bounds the total move (single writer: this model).
-      const target = ctx.moodTarget;
-      if (target) {
+      // bounded by the remaining distance, so one step never overshoots the target); added to the delta AFTER the
+      // style gain (#166: gain scales the student's turn, not the slow brain's drift), so the per-turn clamp below
+      // still bounds the total move (single writer: this model).
+      const slowTarget = ctx.moodTarget;
+      if (slowTarget) {
         for (const k of DIMS) {
-          const t = target[k];
+          const t = slowTarget[k];
           if (t !== undefined && Number.isFinite(t)) delta[k] += bound(unit(t) - dims[k], SLOW_MOOD_STEP);
         }
       }
@@ -145,6 +154,7 @@ export function createAffectModel(profile: PersonaProfile): AffectModel {
         pain: prev.affect.pain,
         embarrassment: prev.affect.embarrassment,
       };
+      // #166: no style gain here: these react to what is disclosed (a caught lie must still outweigh worry).
       for (const r of releases) {
         if (r.toStage === "corrected") {
           dims.embarrassment += 0.5;

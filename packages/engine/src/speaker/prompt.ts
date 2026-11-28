@@ -1,13 +1,22 @@
 import type { LlmRequest, SpeakerContext } from "@vip/shared";
-import { fineMood, type FineMood } from "../affect/mood.js";
+import type { FineMood } from "../affect/mood.js";
+import { painless, renderAffect, undertone, type Band, type RenderedAffect } from "../affect/zone.js";
 import { canaryLine } from "./canary.js";
 import { nonAnswerInstruction } from "./nonAnswer.js";
 import { orderLines } from "./orderLines.js";
 import { spotlightStudent, STUDENT_SAID_RULE } from "./spotlight.js";
 
-/** Words for an affect intensity. */
-function intensityWord(i: number): string {
-  return i < 0.4 ? "a little" : i < 0.7 ? "quite" : "very";
+/** Words per band (#166: the voice's band scale, zone.ts; was its own 0.4 / 0.7 scale). */
+const BAND_WORD: Readonly<Record<Band, string>> = { low: "a little", mid: "quite", high: "very" };
+
+/**
+ * What this turn renders (#166): the same mood and band as the voice (zone.ts), relative to the persona's usual
+ * self when the context carries the baseline.
+ * @param ctx Speaker context.
+ * @returns Zone, mood, band.
+ */
+function rendered(ctx: Pick<SpeakerContext, "affect" | "baselineAffect">): RenderedAffect {
+  return renderAffect(ctx.affect, ctx.baselineAffect);
 }
 
 /** Moods whose speech halts and trails off (pauses are natural). #94: keyed by `fineMood`, not the avatar label. */
@@ -21,7 +30,7 @@ const CLIPPED_MOODS = new Set<FineMood>(["irritated"]);
  * @returns One line: more pauses for anxious / sad / in pain / embarrassed, none for irritated, few otherwise.
  */
 export function pauseLine(ctx: SpeakerContext): string {
-  const mood = fineMood(ctx.affect);
+  const { mood } = rendered(ctx);
   if (HESITANT_MOODS.has(mood)) {
     return "Pauses this turn: you may hesitate, with an ellipsis, a dash or a trailing-off fragment once or twice if it fits. Words only, no stage directions.";
   }
@@ -55,23 +64,36 @@ const MOOD_WORDS: Readonly<Partial<Record<FineMood, string>>> = {
 
 /**
  * Per-turn feeling line (#75, MN): when the mood is clearly on, let it show in the words and with a fitting tag (the
- * voice turns tags into audible sighs / a shaky voice per sentence). Calm or faint moods get no line (the static rule
- * "rarely" applies). Kept out of the cached system prefix.
+ * voice turns tags into audible sighs / a shaky voice per sentence). Kept out of the cached system prefix.
+ * #166 (D-CM63), with the baseline: relative to the persona's usual self on the voice's band scale. Usual → no line
+ * (the persona's static lines carry it); relieved → "more at ease than your usual self"; stirred → "more <mood> than
+ * your usual self" (strongly stirred: "much more …, strongly"); a positive cue → the cue plus the shared undertone
+ * ("warm and grateful, with worry still underneath", #157). Without the baseline: the mood at its intensity band,
+ * no line at the low band.
  * @param ctx Speaker context.
  * @param withTags False for external speakers (realtime prompt: no tag markup there).
- * @returns One line, or "" when calm / faint.
+ * @returns One line, or "" when usual / calm / faint.
  */
 export function feelingLine(ctx: SpeakerContext, withTags = true): string {
-  const { intensity } = ctx.affect;
-  const fine = fineMood(ctx.affect);
-  const mood = MOOD_WORDS[fine];
-  if (!mood || intensity < 0.3 || (fine === "in_pain" && !((ctx.affect.pain ?? 0) > 0))) return "";
+  const r = rendered(ctx);
+  const positive = POSITIVE_MOODS.has(r.mood);
+  const show = "Let it show in your word choice and rhythm, not by naming it.";
+  if (r.band === "eased") return `Feeling this turn: you are more at ease than your usual self, the edge has gone out of it. ${show}`;
+  const mood = MOOD_WORDS[r.mood];
+  if (!mood || r.band === "rest" || (r.band === "low" && !positive) || painless(r.mood, ctx.affect)) return "";
   // #94 review: positive cues get no sigh / cough hints; laughing moods may use [laughs] only.
-  const usable = POSITIVE_MOODS.has(fine) ? ctx.allowedTags.filter((t) => LAUGHING_MOODS.has(fine) && t === "laughs") : ctx.allowedTags;
+  const usable = positive ? ctx.allowedTags.filter((t) => LAUGHING_MOODS.has(r.mood) && t === "laughs") : ctx.allowedTags;
   const tags = withTags && usable.length
     ? ` Start the sentence where it shows with one fitting tag (${usable.map((t) => `[${t}]`).join(" ")}); at most two tags in this reply.`
     : "";
-  return `Feeling this turn: you are ${mood}${intensity >= 0.67 ? ", strongly" : ""}. Let it show in your word choice and rhythm, not by naming it.${tags}`;
+  const strongly = r.band === "high" ? ", strongly" : "";
+  if (positive) {
+    const under = undertone(ctx.affect, r.mood); // #157: the cue line carries the undertone (shared with the voice)
+    const degree = r.band === "low" ? ", just a little" : strongly;
+    return `Feeling this turn: you are ${mood}${degree}${under.length ? `, with ${under.join(" and ")} still underneath` : ""}. ${show}${tags}`;
+  }
+  const feeling = r.zone ? `${r.zone === "strongly_stirred" ? "much " : ""}more ${mood} than your usual self` : mood;
+  return `Feeling this turn: you are ${feeling}${strongly}. ${show}${tags}`;
 }
 
 /** Adjective for moods whose name is not one (#94 review: "quite laughter"). */
@@ -91,18 +113,29 @@ export function effectiveMaxSentences(ctx: SpeakerContext): number {
 }
 
 /**
- * Renders the affect words from the fine mood (#94). `in_pain` is only named when a pain fact was said or is said now
- * (review #2, finding 2); otherwise the affect is described without the pain word.
+ * Renders the affect words from the rendered mood (#94, #166). `in_pain` is only named when a pain fact was said or is
+ * said now (review #2, finding 2); otherwise the affect is described without the pain word. With the baseline the
+ * words are relative to the persona's usual self; a positive cue or a context without baseline gets the band word.
  * @param ctx Speaker context.
- * @returns E.g. "quite anxious" or "a little under the weather".
+ * @returns E.g. "quite anxious", "like your usual self (anxious)", "more irritated than your usual self" or
+ *   "a little under the weather".
  */
 function affectWords(ctx: SpeakerContext): string {
-  const { intensity } = ctx.affect;
-  const mood = fineMood(ctx.affect);
+  const r = rendered(ctx);
   const painFact = [...ctx.factsSaid, ...ctx.factsNow].some((f) => PAIN_FACT.test(`${f.id} ${f.say}`));
   const word =
-    mood === "in_pain" && !painFact ? "under the weather" : (AFFECT_ADJECTIVE[mood] ?? mood.replace("_", " "));
-  return `${intensityWord(intensity)} ${word}`;
+    r.mood === "in_pain" && !painFact ? "under the weather" : (AFFECT_ADJECTIVE[r.mood] ?? r.mood.replace("_", " "));
+  switch (r.band) {
+    case "rest":
+      return r.mood === "neutral" ? "like your usual self" : `like your usual self (${word})`;
+    case "eased":
+      return "calmer than your usual self";
+    default:
+      if (r.zone && !POSITIVE_MOODS.has(r.mood)) {
+        return `${r.zone === "strongly_stirred" ? "much " : ""}more ${word} than your usual self`;
+      }
+      return `${BAND_WORD[r.band]} ${word}`;
+  }
 }
 
 /**

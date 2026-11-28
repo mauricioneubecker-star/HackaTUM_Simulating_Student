@@ -15,7 +15,7 @@ import type {
 import { loadRepoCase } from "@vip/shared/testing/contract";
 import { createAffectModel, deriveLabel, fineMood, voiceStyler } from "../../src/affect/index.js";
 import { MAX_INSTRUCTION_CHARS, VOICE_ANCHOR } from "../../src/affect/voiceStyler.js";
-import { personaFactory } from "../../src/persona/index.js";
+import { personaFactory, STYLE_PRESETS } from "../../src/persona/index.js";
 
 /**
  * Builds a profile from the repo cases.
@@ -214,9 +214,71 @@ describe("createAffectModel", () => {
   });
 });
 
+describe("#166 (D-CM63): per-style gain and decay", () => {
+  /**
+   * The same persona with another style (same baseline), so only the style's dynamics differ.
+   * @param style Style to use.
+   * @returns Profile.
+   */
+  const as = (style: keyof typeof STYLE_PRESETS): PersonaProfile => ({ ...profile("angina-stable-001", "P-downplayer"), style });
+
+  it("every style has gain 0.7–1.25 and decay 0.15–0.35; neutral keeps the old shared 1 / 0.25", () => {
+    for (const [style, { dynamics }] of Object.entries(STYLE_PRESETS)) {
+      expect(dynamics.gain, style).toBeGreaterThanOrEqual(0.7);
+      expect(dynamics.gain, style).toBeLessThanOrEqual(1.25);
+      expect(dynamics.decay, style).toBeGreaterThanOrEqual(0.15);
+      expect(dynamics.decay, style).toBeLessThanOrEqual(0.35);
+    }
+    expect(STYLE_PRESETS.neutral.dynamics).toEqual({ gain: 1, decay: 0.25 });
+  });
+
+  it("gain scales the move of a student turn: the same repeat question moves a stoic less, a verbose more", () => {
+    const rise = (style: keyof typeof STYLE_PRESETS): number => {
+      const p = as(style);
+      return createAffectModel(p).onStudentTurn(start(p), turn(["repeat_question"]), CTX).affect.irritation - p.baselineAffect.irritation;
+    };
+    expect(rise("neutral")).toBeCloseTo(0.1);
+    expect(rise("stoic_minimiser")).toBeCloseTo(0.1 * STYLE_PRESETS.stoic_minimiser.dynamics.gain);
+    expect(rise("verbose")).toBeCloseTo(0.1 * STYLE_PRESETS.verbose.dynamics.gain);
+  });
+
+  it("gain does not scale rapport, and the per-turn clamp still holds after gain", () => {
+    const v = as("verbose");
+    const n = as("neutral");
+    const rv = createAffectModel(v).onStudentTurn(start(v), turn(["empathy_statement"]), CTX).rapport;
+    const rn = createAffectModel(n).onStudentTurn(start(n), turn(["empathy_statement"]), CTX).rapport;
+    expect(rv).toBeCloseTo(rn);
+    const big = turn([], { appraisal: { deltas: { anxiety: 0.5 } } } as Partial<TurnAnalysis>);
+    const s = createAffectModel(v).onStudentTurn(start(v), big, CTX);
+    expect(s.affect.anxiety - v.baselineAffect.anxiety).toBeLessThanOrEqual(APPRAISAL_MAX_DELTA + 1e-9);
+  });
+
+  it("decay is the style's share of the way back per turn: withdrawn lingers, impatient cools fast", () => {
+    const back = (style: keyof typeof STYLE_PRESETS): number => {
+      const p = as(style);
+      const up: AffectSnapshot = { rapport: p.baselineRapport, affect: { ...p.baselineAffect, irritation: p.baselineAffect.irritation + 0.4 } };
+      const s = createAffectModel(p).onStudentTurn(up, turn([]), CTX);
+      return (up.affect.irritation - s.affect.irritation) / 0.4;
+    };
+    expect(back("withdrawn")).toBeCloseTo(STYLE_PRESETS.withdrawn.dynamics.decay);
+    expect(back("impatient")).toBeCloseTo(STYLE_PRESETS.impatient.dynamics.decay);
+    expect(back("neutral")).toBeCloseTo(0.25);
+  });
+
+  it("release reactions are not scaled by gain: a stoic's caught lie still gives embarrassment 0.5", () => {
+    const p = as("stoic_minimiser");
+    const rel: FactRelease = { id: "F-x" as FactRelease["id"], toStage: "corrected", say: "ok", cue: "embarrassed admission", because: "caughtWhen" };
+    expect(createAffectModel(p).onReleases(start(p), [rel]).affect.embarrassment).toBeCloseTo(0.5);
+  });
+});
+
 describe("voiceStyler", () => {
   const LABELS: EmotionLabel[] = [...EMOTION_LABELS];
-  const p = profile("angina-stable-001", "P-worrier");
+  const worrier = profile("angina-stable-001", "P-worrier");
+  // #166: these tests cover the absolute label × band matrix, i.e. a voice profile without a baseline (relative
+  // rendering is tested in zone.test.ts).
+  const { baselineAffect: _relative, ...absVoice } = worrier.voice;
+  const p = { ...worrier, voice: absVoice };
 
   it("covers every label x band within MAX_INSTRUCTION_CHARS (1400, #75) and is deterministic", () => {
     const seen = new Set<string>();

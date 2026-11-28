@@ -146,7 +146,8 @@ describe("buildSpeakerMessages", () => {
     const noPain = { ...downplayerMidTurn, affect: { label: "distressed" as const, intensity: 0.5 } };
     expect(buildSpeakerMessages(noPain).at(-1)!.content).not.toMatch(/in pain/);
     const withPain = { ...noPain, factsSaid: [{ id: "F-pain" as const, say: "It's like a tight band round my chest." }] };
-    expect(buildSpeakerMessages(withPain).at(-1)!.content).toContain("quite in pain");
+    // #166: one band scale with the voice (0.5 × VOICE_GAIN 1.35 = 0.675 → high), was "quite" on the speaker's own scale.
+    expect(buildSpeakerMessages(withPain).at(-1)!.content).toContain("very in pain");
   });
 
   it("review #2: facts take priority over the sentence limit", () => {

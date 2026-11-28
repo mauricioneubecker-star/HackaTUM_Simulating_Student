@@ -136,6 +136,16 @@ export function withoutOrders(plan: TurnPlan): TurnPlan {
 }
 
 /**
+ * The persona's fixed baseline dimensions (#166, D-CM63): never a decay target or slow-brain anchor.
+ * @param profile Persona profile.
+ * @returns The five dimensions of `profile.baselineAffect`.
+ */
+function baselineDims(profile: PersonaProfile): NonNullable<SpeakerContext["baselineAffect"]> {
+  const b = profile.baselineAffect;
+  return { anxiety: b.anxiety, irritation: b.irritation, sadness: b.sadness, pain: b.pain, embarrassment: b.embarrassment };
+}
+
+/**
  * Build the SpeakerContext for one turn.
  * @param input Persona, profile, facts, state, plan, utterance, history size, direction.
  * @returns The context; contains only released wording.
@@ -182,6 +192,7 @@ export function buildSpeakerContext(input: SpeakerContextInput): SpeakerContext 
       pain: plan.affect.pain,
       embarrassment: plan.affect.embarrassment,
     },
+    baselineAffect: baselineDims(profile), // #166: the feeling line is relative to the persona's usual self
     rapport: plan.rapport,
     isOpening,
     ...(isOpening ? { opener: persona.opener } : {}),

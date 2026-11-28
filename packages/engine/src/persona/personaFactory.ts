@@ -116,6 +116,7 @@ export const personaFactory: PersonaProfileFactory = {
         baseInstructions,
         allowedTags,
         speed: clamp(preset.speed, 0.8, 1.2),
+        baselineAffect: { ...dims }, // #166: relative voice rendering against the fixed baseline
       },
       timing: { ...preset.timing },
     };

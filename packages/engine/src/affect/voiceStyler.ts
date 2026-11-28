@@ -10,9 +10,17 @@
  * #94 (D-RM2 / D-CM51): the label is now the avatar's cue (`concerned` = worry or embarrassment, `angry`, `distressed`
  * = pain, plus positive cues). The voice keys on the finer `fineMood` (mood.ts), so the #75 tone / pace / speed values
  * stay under their old mood names (calm → neutral); #96 adds lines for the positive cues.
+ *
+ * #166 (D-CM63): with `VoiceProfile.baselineAffect` the voice is rendered relative to the persona's usual self
+ * (zone.ts): usual → the persona's resting tone, stirred → mid, strongly stirred → high, relieved → an eased line;
+ * positive cues keep their intensity band. Without a baseline the band comes from the intensity on the same scale.
  */
 import type { AffectState, EmotionTag, VoiceProfile, VoiceStyler } from "@vip/shared";
-import { fineMood, type FineMood } from "./mood.js";
+import type { FineMood } from "./mood.js";
+import { BAND_STRENGTH, DIMENSION_MOOD, painless, renderAffect, undertone, type Band, type RenderedAffect } from "./zone.js";
+
+// #166: the band scale moved to zone.ts (one scale for voice and speaker); re-exported for existing importers.
+export { VOICE_GAIN, voicedIntensity, bandOf, UNDERTONE_MIN, type Band } from "./zone.js";
 
 /** Hard length cap of the instruction text (#75: was 400; the API allows 4096). */
 export const MAX_INSTRUCTION_CHARS = 1700; // #75: 900 cut the persona character at strong moods; 1700 for the voice anchors (API limit 4096)
@@ -26,31 +34,6 @@ export const VOICE_ANCHOR =
 /** Speed range the styler may choose (OpenAI TTS accepts 0.25–4.0; outside this range speech sounds unnatural). */
 export const MIN_SPEED = 0.8; // #75 listen check: wider range (was 0.85-1.2), emotions were hard to hear
 export const MAX_SPEED = 1.25;
-
-/**
- * Voice-only gain on the affect intensity (#75, MN: "more focus on emotions"): the voice shows a mood a step stronger
- * than the affect model rates it. The engine, brain and turn log keep the unscaled value.
- */
-export const VOICE_GAIN = 1.35;
-/**
- * @param intensity Affect intensity in [0,1].
- * @returns Intensity as voiced, in [0,1].
- */
-export function voicedIntensity(intensity: number): number {
-  return Math.min(1, Math.max(0, intensity * VOICE_GAIN));
-}
-
-/** Intensity band. */
-export type Band = "low" | "mid" | "high";
-
-/**
- * Maps intensity to a band.
- * @param intensity Value in [0,1].
- * @returns low (< 0.34), mid (< 0.67) or high.
- */
-export function bandOf(intensity: number): Band {
-  return intensity < 0.34 ? "low" : intensity < 0.67 ? "mid" : "high";
-}
 
 /** Always-on delivery line (#75): a person talking, not a narrator reading. */
 export const NATURAL_DELIVERY =
@@ -128,8 +111,19 @@ export const TONE: Readonly<Record<FineMood, Record<Band, string>>> = {
   },
 };
 
-/** Mood line when the mood is neutral (#75: was "calm"): keep the persona's resting manner from the base instructions. */
+/**
+ * Mood line when the mood is neutral (#75: was "calm"), and since #166 whenever the patient is in their usual zone:
+ * keep the persona's resting manner (its `restingTone`, in the base instructions).
+ */
 export const CALM_LINE = "Right now no strong mood: sound exactly like your usual self as described above.";
+
+/** Line for the relieved zone (#166): the usual self, eased. */
+export const EASED_LINE =
+  "Right now you are more at ease than usual: still your usual self as described above, but the edge has gone out " +
+  "of it, a touch softer and slower, a small breath out.";
+
+/** Speed shift of the relieved zone (#166): a little slower than the persona's base speed. */
+export const EASED_SPEED_SHIFT = -0.03;
 
 /** Pacing line per fine mood and band (pauses, tempo changes). */
 const PACE: Readonly<Record<FineMood, Record<Band, string>>> = {
@@ -151,25 +145,6 @@ const PACE: Readonly<Record<FineMood, Record<Band, string>>> = {
   surprised: { low: "A small pause first.", mid: "A short pause, then a little quicker.", high: "A sharp pause, then fast." },
   laughter: { low: "Natural pace.", mid: "Light, broken by a chuckle.", high: "Broken up by laughter." },
 };
-
-/** Undertone per secondary dimension (#75), used when it is strong but not the label. */
-const UNDERTONE: Readonly<Record<"anxiety" | "irritation" | "sadness" | "pain" | "embarrassment", string>> = {
-  anxiety: "worry",
-  irritation: "impatience",
-  sadness: "sadness",
-  pain: "physical discomfort",
-  embarrassment: "embarrassment",
-};
-/** Fine mood each undertone dimension belongs to (no undertone of the voiced mood's own dimension). */
-const DIMENSION_MOOD: Readonly<Record<keyof typeof UNDERTONE, FineMood>> = {
-  anxiety: "anxious",
-  irritation: "irritated",
-  sadness: "sad",
-  pain: "in_pain",
-  embarrassment: "embarrassed",
-};
-/** A secondary dimension at or above this value colours the voice. */
-export const UNDERTONE_MIN = 0.35; // #75: was 0.45 (mixed feelings were rarely voiced)
 
 /** Hint per emotion tag. */
 const TAG_HINT: Readonly<Record<EmotionTag, string>> = {
@@ -217,44 +192,65 @@ function fit(s: string, max: number): string {
 }
 
 /**
- * The mood actually voiced: never sound pained without any pain (review #2, finding 2).
+ * What the voice renders: renderAffect, with an `in_pain` mood without any pain voiced as neutral (review #2).
+ * @param voice Persona voice profile.
  * @param affect Current affect.
- * @returns Fine mood (mood.ts).
+ * @returns Zone, mood, band, driver.
  */
-function voicedMood(affect: AffectState): FineMood {
-  const mood = fineMood(affect);
-  return mood === "in_pain" && !(affect.pain > 0) ? "neutral" : mood;
+function voiced(voice: VoiceProfile, affect: AffectState): RenderedAffect {
+  const r = renderAffect(affect, voice.baselineAffect);
+  return painless(r.mood, affect) ? { ...r, mood: "neutral" } : r;
 }
 
 /**
- * Undertone sentence from strong secondary dimensions, strongest first (at most two).
+ * Undertone sentence (#75), from the shared undertone (zone.ts, #166). In a stirred zone whose driver differs from the
+ * label's dimension, the label's feeling stays audible underneath (Tom getting worried keeps his impatience).
  * @param affect Current affect.
- * @param mood Voiced fine mood.
+ * @param r What is rendered this turn.
  * @returns e.g. "Underneath, a hint of worry and physical discomfort." or "".
  */
-function undertone(affect: AffectState, mood: FineMood): string {
-  const dims = (Object.keys(UNDERTONE) as (keyof typeof UNDERTONE)[])
-    .filter((d) => DIMENSION_MOOD[d] !== mood && affect[d] >= UNDERTONE_MIN)
-    .sort((a, b) => affect[b] - affect[a] || a.localeCompare(b))
-    .slice(0, 2);
-  return dims.length ? `Underneath, a hint of ${dims.map((d) => UNDERTONE[d]).join(" and ")}.` : "";
+function undertoneLine(affect: AffectState, r: RenderedAffect): string {
+  const labelDim = r.driver && r.zone !== "relieved" ? labelDimension(affect) : undefined;
+  const words = undertone(affect, r.mood, labelDim && DIMENSION_MOOD[labelDim] !== r.mood ? labelDim : undefined);
+  return words.length ? `Underneath, a hint of ${words.join(" and ")}.` : "";
+}
+
+/**
+ * The dimension behind a negative label (the strongest one), if any.
+ * @param affect Current affect.
+ * @returns The dimension, or undefined for neutral / positive labels.
+ */
+function labelDimension(affect: AffectState): keyof typeof DIMENSION_MOOD | undefined {
+  if (!["concerned", "angry", "sad", "distressed"].includes(affect.label)) return undefined;
+  const dims = Object.keys(DIMENSION_MOOD) as (keyof typeof DIMENSION_MOOD)[];
+  return dims.reduce((a, b) => (affect[b] > affect[a] ? b : a));
+}
+
+/**
+ * Tone and pace lines for a rendered affect (#166): usual → the persona's resting tone (CALM_LINE), relieved → the
+ * eased line, else the mood's tone and pace at the band.
+ * @param r What is rendered this turn.
+ * @returns The lines.
+ */
+function moodLines(r: RenderedAffect): string[] {
+  if (r.band === "eased") return [EASED_LINE];
+  if (r.band === "rest" || r.mood === "neutral") return [CALM_LINE];
+  return [TONE[r.mood][r.band as Band], PACE[r.mood][r.band as Band]];
 }
 
 /** Builds TTS instructions and speed from persona voice and current affect. */
 export const voiceStyler: VoiceStyler = {
   /**
-   * @param voice Persona voice profile.
+   * @param voice Persona voice profile (`baselineAffect` set → relative rendering, #166).
    * @param affect Current affect.
    * @param tags Optional tags of the current sentence.
    * @returns At most MAX_INSTRUCTION_CHARS: base line, natural delivery, tone, pacing, undertone, tag hint, voice anchor.
    */
   instructions(voice: VoiceProfile, affect: AffectState, tags: EmotionTag[] = []): string {
-    const band = bandOf(voicedIntensity(affect.intensity));
-    const mood = voicedMood(affect);
+    const r = voiced(voice, affect);
     // #75: when neutral, the persona's own resting manner (in baseInstructions) carries the voice; the generic calm line
-    // ("relaxed and even, friendly warmth") made every calm persona sound alike.
-    const lines = mood === "neutral" ? [CALM_LINE] : [TONE[mood][band], PACE[mood][band]];
-    const parts = [NATURAL_DELIVERY, ...lines, undertone(affect, mood)].filter(Boolean);
+    // ("relaxed and even, friendly warmth") made every calm persona sound alike. #166: the same at the usual zone.
+    const parts = [NATURAL_DELIVERY, ...moodLines(r), undertoneLine(affect, r)].filter(Boolean);
     const hints = [...new Set(tags)].map((t) => TAG_HINT[t]).filter(Boolean);
     if (hints.length) parts.push(`Include ${hints.join(" and ")}.`);
     parts.push(VOICE_ANCHOR);
@@ -264,14 +260,16 @@ export const voiceStyler: VoiceStyler = {
   },
 
   /**
-   * Affect-driven speed (#75): persona base speed shifted by the voiced mood × intensity, clamped to
-   * [MIN_SPEED, MAX_SPEED], two decimals (stable cache keys in the TTS adapter).
+   * Affect-driven speed (#75): persona base speed shifted by the rendered mood × band strength (#166: the usual zone
+   * keeps the base speed, relieved is a little slower), clamped to [MIN_SPEED, MAX_SPEED], two decimals (stable cache
+   * keys in the TTS adapter).
    * @param voice Persona voice profile (`speed` = base).
    * @param affect Current affect.
    * @returns Speed for this reply.
    */
   speed(voice: VoiceProfile, affect: AffectState): number {
-    const shifted = voice.speed + SPEED_SHIFT[voicedMood(affect)] * voicedIntensity(affect.intensity);
-    return Math.round(Math.min(MAX_SPEED, Math.max(MIN_SPEED, shifted)) * 100) / 100;
+    const r = voiced(voice, affect);
+    const shift = r.band === "eased" ? EASED_SPEED_SHIFT : SPEED_SHIFT[r.mood] * BAND_STRENGTH[r.band];
+    return Math.round(Math.min(MAX_SPEED, Math.max(MIN_SPEED, voice.speed + shift)) * 100) / 100;
   },
 };

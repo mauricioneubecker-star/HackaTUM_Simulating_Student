@@ -232,8 +232,10 @@ export type EmotionLabel = (typeof EMOTION_LABELS)[number];
 /**
  * Explicit affect model (T-CM3). Dimensions 0–1; `label` and `intensity` are derived from them after every update
  * (`deriveLabel`), except on a turn where the engine's cue step (§5 0.2.0, #95) shows a positive cue: then `label` is
- * that cue and `intensity` 0.4 while every dimension is below 0.3. Readers must not re-derive the label from the
- * dimensions.
+ * that cue. Until §5 0.2.4: `intensity` 0.4, only while every dimension is below 0.3. Since §5 0.2.5 (#157, D-CM64):
+ * a cue shows while the dimensions sit at the persona's own baseline (each at most baseline + 0.05, pain not above
+ * its baseline, none rose this turn), and its `intensity` is 0.4 × the style's expressiveness, at least 0.2. Readers
+ * must not re-derive the label from the dimensions.
  */
 export interface AffectState {
   anxiety: Unit;
@@ -407,6 +409,12 @@ export interface VoiceProfile {
   allowedTags: EmotionTag[];
   /** TTS speed multiplier, 0.8–1.2. */
   speed: number;
+  /**
+   * Since §5 0.2.5 (#166, D-CM63), optional: the persona's FIXED baseline dimensions (= `PersonaProfile.baselineAffect`),
+   * so the VoiceStyler renders the affect relative to the persona's usual self (usual → resting tone). Never a decay
+   * target or slow-brain anchor. Absent → the styler renders absolute intensity (as before).
+   */
+  baselineAffect?: Pick<AffectState, AffectDimension>;
 }
 
 /** Everything derived once per session from the persona (and OCEAN if present). */
@@ -546,6 +554,12 @@ export interface SpeakerContext {
    * engine), so prompt code can read mood without branching on label names.
    */
   affect: Pick<AffectState, "label" | "intensity"> & Partial<Pick<AffectState, AffectDimension>>;
+  /**
+   * Since §5 0.2.5 (#166, D-CM63), optional: the persona's FIXED baseline dimensions (`PersonaProfile.baselineAffect`),
+   * so prompt code renders the feeling relative to the persona's usual self ("more on edge than your usual self"), on
+   * the same band scale as the voice. Set by the engine; never a decay target or slow-brain anchor. Absent → absolute.
+   */
+  baselineAffect?: Pick<AffectState, AffectDimension>;
   rapport: Unit;
   /** True for turn 0: say the opener (+ spontaneous facts). */
   isOpening: boolean;

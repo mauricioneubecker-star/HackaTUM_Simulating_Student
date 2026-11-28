@@ -2,7 +2,7 @@
  * Style presets (T-CM3 S1.1, brief §4.1): one entry per `behaviour.style`. Values are starting points, tune by
  * listening. Pure data; no randomness.
  */
-import type { MvpBehaviour, TurnTimingProfile, Unit } from "@vip/shared";
+import type { EmotionLabel, MvpBehaviour, TurnTimingProfile, Unit } from "@vip/shared";
 
 /** One `behaviour.style` of a persona. */
 export type PersonaStyle = MvpBehaviour["style"];
@@ -32,6 +32,20 @@ export interface StylePreset {
   restingTone: string;
   /** Speaker prompt lines for this style (before disclosure-policy lines; persona `rules.do` is printed separately under Habits). */
   rules: string[];
+  /**
+   * Affect dynamics (#166, D-CM63): how this kind of person's mood moves, so arcs differ in shape, not only in level.
+   * `gain` scales the per-turn move of the five negative dimensions from the student's turn (rule signals, brain
+   * appraisal) before the per-turn clamp (release reactions such as a caught lie are not scaled); `decay` is the share of the distance back to the decay target closed per
+   * turn (embarrassment keeps its own fast rate). Conservative values: gain 0.7–1.25, decay 0.15–0.35 (was 1 / 0.25 for
+   * everyone). Rapport is not scaled (it gates disclosure).
+   */
+  dynamics: { gain: number; decay: number };
+  /**
+   * Positive / reactive Anam cues this kind of person shows (#157, D-CM64). Replaces a baseline threshold: the cue
+   * step only picks cues from this list. `laughter` and `happy` are the verbose style's; a stoic keeps the dry
+   * half-laugh (`playful`) on a joke. `supportive` is never listed (comforting is the clinician's role).
+   */
+  cues: readonly EmotionLabel[];
 }
 
 /** Presets per style. */
@@ -47,6 +61,8 @@ export const STYLE_PRESETS: Readonly<Record<PersonaStyle, StylePreset>> = {
     restingTone:
       "At rest: friendly and easy-going, a little smile in the voice, natural rises and falls, nothing rehearsed.",
     rules: ["Speak in a relaxed, everyday way."],
+    dynamics: { gain: 1.0, decay: 0.25 }, // #166: the old shared values: the reference shape
+    cues: ["warm", "curious", "surprised", "playful"], // #157
   },
   anxious: {
     baseline: { anxiety: 0.6, irritation: 0.1, sadness: 0.2 },
@@ -59,6 +75,8 @@ export const STYLE_PRESETS: Readonly<Record<PersonaStyle, StylePreset>> = {
     restingTone:
       "At rest: never fully relaxed; a slightly quick, breathy pace, little rises at the ends of sentences, a quick nervous laugh here and there.",
     rules: ["Sound worried; voice your fears out loud.", "Seek reassurance in small ways."],
+    dynamics: { gain: 1.1, decay: 0.2 }, // #166: reacts a bit more and worry lingers
+    cues: ["warm", "curious", "surprised", "playful"], // #157
   },
   distrustful: {
     baseline: { anxiety: 0.3, irritation: 0.35, sadness: 0.1 },
@@ -71,6 +89,8 @@ export const STYLE_PRESETS: Readonly<Record<PersonaStyle, StylePreset>> = {
     restingTone:
       "At rest: cool and precise, clipped consonants, a slight edge of suspicion; a small pause before answering, and a sharper, rising tone when asking why.",
     rules: ["Be wary of the student's motives; ask why they want to know.", "Warm up only slowly."],
+    dynamics: { gain: 0.9, decay: 0.2 }, // #166: guarded: smaller moves that linger; no joking
+    cues: ["warm", "curious", "surprised"], // #157
   },
   impatient: {
     baseline: { anxiety: 0.2, irritation: 0.45, sadness: 0.05 },
@@ -83,6 +103,8 @@ export const STYLE_PRESETS: Readonly<Record<PersonaStyle, StylePreset>> = {
     restingTone:
       "At rest: brisk and pressed for time; fast, clipped words with hard stresses, audible short breaths out, as if checking the clock.",
     rules: ["Show that you are short on time.", "Get annoyed by long or repeated questions."],
+    dynamics: { gain: 1.0, decay: 0.35 }, // #166: flares (own irritation multipliers above) and cools fast
+    cues: ["warm", "curious", "surprised", "playful"], // #157
   },
   stoic_minimiser: {
     baseline: { anxiety: 0.35, irritation: 0.2, sadness: 0.1 },
@@ -95,6 +117,8 @@ export const STYLE_PRESETS: Readonly<Record<PersonaStyle, StylePreset>> = {
     restingTone:
       "At rest: gruff and laconic, low energy but not dull; words dropped casually, a dry half-laugh, a little shrug in the voice.",
     rules: ["Play symptoms down."],
+    dynamics: { gain: 0.7, decay: 0.3 }, // #166: small moves, brushed off quickly; dry half-laugh, no beaming
+    cues: ["warm", "surprised", "playful"], // #157
   },
   verbose: {
     baseline: { anxiety: 0.25, irritation: 0.05, sadness: 0.1 },
@@ -107,6 +131,8 @@ export const STYLE_PRESETS: Readonly<Record<PersonaStyle, StylePreset>> = {
     restingTone:
       "At rest: bright and sing-song, quick and lively, laughing at her own little asides, voice dancing up and down.",
     rules: ["Add small asides and stories, but stay within the sentence limit."],
+    dynamics: { gain: 1.25, decay: 0.3 }, // #166: big visible swings that bounce back
+    cues: ["happy", "laughter", "warm", "playful", "curious", "surprised"], // #157
   },
   withdrawn: {
     baseline: { anxiety: 0.3, irritation: 0.1, sadness: 0.45 },
@@ -119,6 +145,8 @@ export const STYLE_PRESETS: Readonly<Record<PersonaStyle, StylePreset>> = {
     restingTone:
       "At rest: heavy and slow, a little mumbled, long sighs and pauses, sentences fading out at the end.",
     rules: ["Answer quietly and sparsely; leave pauses."],
+    dynamics: { gain: 0.8, decay: 0.15 }, // #166: muted moves that stay for long
+    cues: ["warm", "surprised"], // #157
   },
 };
 
