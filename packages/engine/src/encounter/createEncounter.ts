@@ -279,6 +279,8 @@ class EncounterImpl implements Encounter {
     if (msg.type === "end_session") this.end("user");
     else if (msg.type === "set_debug" && this.opts.allowDebug) {
       this.debugOn = msg.debug;
+      // #129: every off -> on switch re-sends `case_debug` (the web drops it on off, so no tutor data is kept).
+      if (!msg.debug) this.caseDebugSent = false;
       if (this.opened) this.maybeSendCaseDebug();
     } else if (msg.type === "order" && !this.endedFlag) this.order(msg.method);
   }
@@ -311,7 +313,7 @@ class EncounterImpl implements Encounter {
   }
 
   /**
-   * Send the tutor-only `case_debug` once, when debug is effective (same gate as `turn_debug`) and the persona
+   * Send the tutor-only `case_debug` once per on-switch, when debug is effective (same gate as `turn_debug`) and the persona
    * exists. Never in student mode.
    * @returns Nothing.
    */

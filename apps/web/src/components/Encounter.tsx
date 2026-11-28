@@ -87,7 +87,7 @@ export function Encounter({ state, onSend, onEnd, onDebugChange, onToggleMic, on
             <div className="tutor-block">
               {/* Labels A/B runs (brief §5); only the tutor view knows which pipeline was asked for. */}
               {session.debugFromTurn !== undefined && session.debugFromTurn > 0 && (
-                <p className="tutor-pipeline">Tutor data from turn {session.debugFromTurn + 1} on.</p>
+                <p className="tutor-pipeline">Tutor data from about turn {session.debugFromTurn + 1} on.</p>
               )}
               {voice && <p className="tutor-pipeline">Voice pipeline: {pipelineLabel(session.pipeline)}</p>}
               <RevealedList items={revealed} />

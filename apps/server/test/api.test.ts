@@ -440,14 +440,25 @@ describe("POST /api/sessions/:id/debug (#129)", () => {
     expect(end.json<object>()).not.toHaveProperty("snapshot");
   });
 
-  it("returns case_debug once, after open, when it was not sent yet", async () => {
+  it("returns case_debug on every off -> on switch, not when already on", async () => {
     const server = await start({ env: { ALLOW_DEBUG: "true" } });
     const id = await createText(server, false);
     await turn(server, id, { kind: "open" });
     const first = (await setDebug(server, id, { debug: true })).json<SetDebugResponse>();
     expect(first.caseDebug?.caseId).toBe("angina-stable-001");
+    expect((await setDebug(server, id, { debug: true })).json<SetDebugResponse>()).toEqual({ debug: true }); // already on
     await setDebug(server, id, { debug: false });
-    expect((await setDebug(server, id, { debug: true })).json<SetDebugResponse>()).toEqual({ debug: true });
+    expect((await setDebug(server, id, { debug: true })).json<SetDebugResponse>().caseDebug?.caseId).toBe("angina-stable-001");
+  });
+
+  it("answers a session that ended by its end trigger (still stored) with 409 session_ended", async () => {
+    const server = await start({ env: { ALLOW_DEBUG: "true" } });
+    const id = await createText(server);
+    await turn(server, id, { kind: "open" });
+    await turn(server, id, { kind: "student", text: "Thank you, that's all." });
+    const res = await setDebug(server, id, { debug: true });
+    expect(res.statusCode).toBe(409);
+    expect(res.json<ApiError>()).toEqual({ error: "session_ended" });
   });
 
   it("ALLOW_DEBUG off forces debug off: the switch is ignored and no turn_debug flows", async () => {

@@ -622,4 +622,35 @@ describe("useSessionController (voice)", () => {
     expect(createdModes(api)).toEqual(["voice"]);
     expect(api.streamTurn).not.toHaveBeenCalled();
   });
+
+  it("the in-session Tutor view switch sends set_debug on vip.control (#129)", async () => {
+    const api = fakeApi({}, { ...HEALTH_VOICE, debugAllowed: true });
+    const sent: unknown[] = [];
+    const createVoiceTransport = () => {
+      const fake = createFakeRoom(STUDENT);
+      const transport = createLiveKitTransport({ createRoom: () => fake.room, warn: vi.fn() });
+      const original = transport.sendControl.bind(transport);
+      transport.sendControl = async (msg) => {
+        sent.push(msg);
+        return original(msg);
+      };
+      fakes.push(fake);
+      return transport;
+    };
+    const fakes: FakeRoom[] = [];
+    const { result } = renderHook(() => useSessionController(api, { createVoiceTransport }));
+    await settle();
+    act(() => result.current.start("angina-stable-001", "P-downplayer", "voice"));
+    await settle();
+    await room(() => fakes[0]!.join(AGENT, { "lk.agent.state": "listening" }));
+    expect(result.current.state.phase).toBe("active");
+    act(() => result.current.setSessionDebug(true));
+    await settle();
+    expect(sent).toContainEqual({ type: "set_debug", debug: true });
+    expect(result.current.state.session?.debug).toBe(true);
+    act(() => result.current.setSessionDebug(false));
+    await settle();
+    expect(sent).toContainEqual({ type: "set_debug", debug: false });
+    expect(result.current.state.session?.debug).toBe(false);
+  });
 });

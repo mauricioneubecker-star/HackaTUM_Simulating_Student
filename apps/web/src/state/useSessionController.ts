@@ -550,22 +550,30 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
       if (!session || before.phase !== "active" || session.debug === on) return;
       if (on && !isDebugAllowed(before.health)) return;
       const epoch = epochRef.current;
+      const prevPref = before.debugPref;
       /**
-       * Undo the optimistic switch after a failed request, unless the session is another one by now.
+       * Undo the optimistic switch after a failed request, unless the session is another one by now. A failed off
+       * goes back to on with the collected data cleared (it refills from the next turn). No notice when the session
+       * already ended (409), since the end flow shows that.
        * @param error What failed.
        * @returns Nothing.
        */
       const revert = (error: unknown): void => {
         console.warn("[vip] switching the tutor view failed", error);
         if (epoch !== epochRef.current) return;
+        saveDebugPref(prevPref);
+        dispatch({ type: "debug_toggled", debug: prevPref });
         dispatch({ type: "session_debug_set", debug: !on });
-        dispatch({ type: "notice", message: "Could not switch the tutor view." });
+        if (!(error instanceof ApiRequestError && error.code === "session_ended")) {
+          dispatch({ type: "notice", message: "Could not switch the tutor view." });
+        }
       };
       saveDebugPref(on);
       dispatch({ type: "debug_toggled", debug: on });
       dispatch({ type: "session_debug_set", debug: on });
       const run = voiceRef.current;
       if (run) {
+        // Voice has no ack: the agent applies it from the next committed turn (ignored if its ALLOW_DEBUG is off).
         run.transport.sendControl({ type: "set_debug", debug: on }).catch(revert);
         return;
       }

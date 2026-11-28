@@ -79,9 +79,17 @@ describe("Encounter case_debug emit", () => {
     await enc.open();
     expect(states[0]!.type).toBe("session_started");
     expect(states[1]!.type).toBe("case_debug");
-    enc.control({ type: "set_debug", debug: false });
-    enc.control({ type: "set_debug", debug: true });
+    enc.control({ type: "set_debug", debug: true }); // already on: not sent again
     expect(caseDebugs()).toHaveLength(1);
+  });
+
+  it("is re-sent on every off -> on switch (#129: the web drops it on off)", async () => {
+    const { enc, caseDebugs } = setup({ debug: true, allowDebug: true });
+    await enc.open();
+    enc.control({ type: "set_debug", debug: false });
+    expect(caseDebugs()).toHaveLength(1);
+    enc.control({ type: "set_debug", debug: true });
+    expect(caseDebugs()).toHaveLength(2);
   });
 
   it("is never sent in student mode, even when debug is requested without allowDebug", async () => {

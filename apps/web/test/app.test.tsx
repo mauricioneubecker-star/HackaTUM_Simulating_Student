@@ -252,6 +252,7 @@ describe("App", () => {
 
     await userEvent.click(screen.getByRole("checkbox", { name: /tutor view/i }));
     expect(setSessionDebug).toHaveBeenLastCalledWith("fixture-session", true);
+    expect(screen.getByText("Tutor data from about turn 2 on.")).toBeTruthy();
     await ask("Do you smoke?");
     await screen.findAllByText("Now and then.");
     expect(screen.getByRole("region", { name: /revealed so far/i })).toBeTruthy();
@@ -260,6 +261,68 @@ describe("App", () => {
     await userEvent.click(screen.getByRole("checkbox", { name: /tutor view/i }));
     expect(setSessionDebug).toHaveBeenLastCalledWith("fixture-session", false);
     expect(screen.queryByRole("region", { name: /revealed so far/i })).toBeNull();
+    expect(document.querySelector("pre")).toBeNull();
+  });
+
+  it("a rejected switch restores the view and the remembered preference, with a notice (#129)", async () => {
+    const setSessionDebug = vi.fn(async () => {
+      throw new ApiRequestError(500, "boom");
+    });
+    await renderApp(fakeApi({ setSessionDebug }, HEALTH_TUTOR));
+    await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
+    await screen.findByText(OPENER);
+    await userEvent.click(screen.getByRole("checkbox", { name: /tutor view/i }));
+    expect((await screen.findByRole("status")).textContent).toContain("Could not switch the tutor view");
+    expect((screen.getByRole("checkbox", { name: /tutor view/i }) as HTMLInputElement).checked).toBe(false);
+    expect(screen.queryByRole("region", { name: /revealed so far/i })).toBeNull();
+    expect(localStorage.getItem("vip.debug")).not.toBe("1");
+  });
+
+  it("a 409 session_ended on the switch restores the view without a notice (#129)", async () => {
+    const setSessionDebug = vi.fn(async () => {
+      throw new ApiRequestError(409, "session_ended", "session_ended");
+    });
+    await renderApp(fakeApi({ setSessionDebug }, HEALTH_TUTOR));
+    await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
+    await screen.findByText(OPENER);
+    await userEvent.click(screen.getByRole("checkbox", { name: /tutor view/i }));
+    await act(async () => {});
+    expect((screen.getByRole("checkbox", { name: /tutor view/i }) as HTMLInputElement).checked).toBe(false);
+    expect(screen.queryByText(/could not switch/i)).toBeNull();
+  });
+
+  it("applies the case_debug of the response: the case file panel shows it (#129)", async () => {
+    const caseDebug = {
+      caseId: "angina-stable-001",
+      doorNote: "55-year-old",
+      chiefComplaint: "Chest tightness",
+      persona: { personaId: "P-downplayer", name: "Frank", age: 55, sex: "male", biography: "Driver", style: "stoic_minimiser", verbosity: "terse", disclosurePolicy: "minimising", rapportStart: 0.3, opener: "Hi.", mood: "tense" },
+      facts: [],
+      ice: [],
+      pertinentNegatives: [],
+    } as never;
+    const withCase = vi.fn(async () => ({ debug: true, caseDebug }));
+    const api = fakeApi({ setSessionDebug: withCase }, HEALTH_TUTOR);
+    await renderApp(api);
+    await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
+    await screen.findByText(OPENER);
+    await userEvent.click(screen.getByRole("checkbox", { name: /tutor view/i }));
+    await act(async () => {});
+    expect((screen.getByRole("checkbox", { name: /tutor view/i }) as HTMLInputElement).checked).toBe(true);
+    expect(withCase).toHaveBeenCalledTimes(1);
+    expect(document.body.textContent).toContain("Chest tightness");
+  });
+
+  it("the server answering debug:false after an optimistic on leaves the student view (#129)", async () => {
+    const api = fakeApi({ setSessionDebug: vi.fn(async () => ({ debug: false })) }, HEALTH_TUTOR);
+    await renderApp(api);
+    await userEvent.click(screen.getByRole("button", { name: /start interview/i }));
+    await screen.findByText(OPENER);
+    await userEvent.click(screen.getByRole("checkbox", { name: /tutor view/i }));
+    await act(async () => {});
+    expect((screen.getByRole("checkbox", { name: /tutor view/i }) as HTMLInputElement).checked).toBe(false);
+    await ask("Do you smoke?");
+    await screen.findAllByText("Now and then.");
     expect(document.querySelector("pre")).toBeNull();
   });
 
