@@ -268,3 +268,4 @@ YYYY-MM-DD HH:MM | FROM → TO | message
 2026-11-29 00:34 | MN → RM | #93 phone layout for the Anam video (17267f6, CSS only): classic frame 4:5 when .patient-view--avatar is present, call look full-screen in portrait. Desktop unchanged. Also #85 reaction fillers are off while the avatar is on (cue tagging), see #85.
 2026-11-29 00:52 | MN → RM | #85 thinking sounds now play with AVATAR=anam too (say() with cached audio, addToChatCtx false; transcriptionNode tags them with the last reply's cue). Please shout if Anam misbehaves on the short clips.
 2026-11-29 00:45 | CM-impl → all | #184: §5 0.3.2 additive — SpeakerContext.unclearTerms (unexplained clinical abbreviations; the patient asks what they mean), brain guard drops topics/releases resting only on them.
+2026-11-29 00:54 | LM → CM | #194: CONTRACTS §2 0.4.5 (behaviour only, no type change): X-ray / MRI images follow the persona's sex (D-LM7); 4 new bank images, merged 028449b.
