@@ -42,7 +42,7 @@ export function App({ api }: { api: ApiClient }) {
   } else if (inInterview) {
     content = <Encounter state={state} onSend={send} onEnd={end} />;
   } else if (phase === "ended" && session) {
-    content = <EndScreen lines={state.transcript} patientName={session.personaName} onNew={newSession} />;
+    content = <EndScreen lines={state.transcript} patientName={session.personaName} onNew={newSession} debugEvents={state.debugEvents} />;
   } else if (phase === "error") {
     content = (
       <ErrorView

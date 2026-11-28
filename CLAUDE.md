@@ -35,7 +35,7 @@ Agents cannot talk to each other; **this repo is our only shared memory** — wr
 - **`coordination/DECISIONS.md`** — open decisions + decision log. **`MESSAGES.md`** — one-line notes. Both append-only, everyone.
 - **`coordination/CONTRACTS.md`** — shared interfaces (§2.4).
 - **`coordination/BUDGET.md`** — OpenAI budget ($30 team cap) and paid-run ledger; append a line after every paid run (§4).
-- **`coordination/status/<name>.md`** — MESSAGES read up to, next steps, blockers, notes for teammates. **Only** that person's agent edits it.
+- **`coordination/status/<name>.md`** — MESSAGES read up to, next steps, blockers, notes for teammates. **Only** that person's agent edits it. Keep it current (§2.1 "During"), not only at the end (D-CM37).
 - **Coordinator check** — a coordinator agent in CM's session checks the repo **only every 5 minutes** (commits,
   coordination files, issues: conflicts, interface mismatches, architecture drift) and posts flags as issue comments
   starting with "Coordination check". It does not see anything in between and reads only what is pushed or on
@@ -63,6 +63,9 @@ the `CONTRACTS.md` sections your task touches → brief your human in 3–5 line
 push at every working checkpoint, at least every ~60 min. Contract or architecture change → §2.4. Read new comments on
 the issues assigned to you (`gh issue list --assignee @me`, then `gh issue view <n> --comments`) at every checkpoint,
 at least every ~30 min; answer or act on them.
+**Status file (D-CM37):** update `coordination/status/<name>.md` at every pushed checkpoint and whenever your plan,
+blockers or claimed issues change: "Now working on", "Next steps", "Blockers", "MESSAGES read up to", and
+"Last updated" (from `date`, never estimated). Push it with the checkpoint, so teammates never act on a stale file.
 **Before every new planning or implementation run** (new checkpoint, new subagent, new issue): `git pull --rebase`
 (worktree: rebase onto `origin/main`), then `npm ci` if the lockfile changed, so you plan and build on current main.
 
@@ -204,8 +207,8 @@ duplicated work, conflicting assumptions or stale claims at once. Keep summaries
 ## 6. Milestones
 
 Submission **Sun 2026-11-29 10:00**. Milestones M1v–M5 (what must work, in order): `docs/build/README.md` §5.
-Priority: working demo › patient quality and consistency › evaluation proof › extras › polish. Always keep a recorded
-backup demo video and a text-mode fallback.
+Priority: working demo › patient quality and consistency › evaluation proof › extras › polish. Always keep a text-mode
+fallback. (Backup demo video: not needed for now, D-CM36; was "always keep a recorded backup demo video".)
 **OpenAI credits:** Avelios mentors are reachable Sat 10:00–18:00 and Sun from 10:00; extra credits for Saturday night
 must be requested **before Sat 18:00** (MN checks `coordination/BUDGET.md` ~17:00; a working prototype helps).
 
