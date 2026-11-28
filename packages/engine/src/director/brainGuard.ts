@@ -25,6 +25,10 @@
  *  3. Deflections (closed world + valid brain deflections), end only from the persona `endTriggers` (the brain's
  *     `closing` act may fire a `closing` trigger), `direction` refs only to released items and `note` leak-checked
  *     (`direction_dropped_leak`).
+ *  4. Diagnostic orders (#135, helpers in `diagnostics/orderGuard.ts`): `decision.orders` with evidence in the
+ *     utterance go onto the plan (`order_dropped_no_evidence:<method>` otherwise); a topic (step 1) or a release
+ *     (step 2) whose evidence lies inside an order's evidence is dropped (`topic_dropped_order:<topic>`,
+ *     `release_dropped_order:<id>`), so order words release nothing, also not through the rule floor.
  */
 import {
   APPRAISAL_MAX_DELTA,
@@ -68,6 +72,7 @@ import { namesOnlyNegatives, pertinentNegativeTerms } from "./pertinentNegatives
 import { iceReleaseOf, MAX_OPEN_QUESTION_PICKS, releaseOf, RuleDisclosurePolicy } from "./policy.js";
 import type { BlockRule } from "./releaseAllowed.js";
 import { factStateOf, gateRapportOf, isRuleWarm } from "./releaseAllowed.js";
+import { guardOrders, insideOrderEvidence, ORDER_GUARD_EVENT, planOrders } from "../diagnostics/orderGuard.js"; // #135
 
 /** Max ICE items the brain may release per turn (CONTRACTS §1: ≤ 1 ICE item per open question). */
 export const MAX_BRAIN_ICE_PER_TURN = 1;
@@ -143,6 +148,9 @@ export function evidenceInUtterance(evidence: unknown, utterance: string): boole
   if (!ev) return false;
   return ` ${normaliseText(utterance)} `.includes(` ${ev} `);
 }
+
+/** #135: this guard's evidence check and normalisation, handed to the order guard (`diagnostics/orderGuard.ts`). */
+const ORDER_TEXT = { inUtterance: evidenceInUtterance, normalise: normaliseText };
 
 /**
  * A brain-supplied id made safe for events: kept if it has the fact / ICE id shape, else `?`.
@@ -265,6 +273,7 @@ export function guardBrainAnalysis(
 ): { analysis: TurnAnalysis; events: string[] } {
   const events: string[] = [];
   const topics: QuestionTopic[] = [];
+  const orders = guardOrders(decision.orders, utterance, ORDER_TEXT).orders; // #135: their drop events come in phase 2
   for (const bt of decision.analysis.topics) {
     const topic = (bt as { topic?: unknown } | null)?.topic;
     if (typeof topic !== "string" || !isQuestionTopic(topic)) {
@@ -274,6 +283,11 @@ export function guardBrainAnalysis(
     if (topics.includes(topic)) continue;
     if (!evidenceInUtterance(bt.evidence, utterance)) {
       events.push(`${GUARD_EVENT.TOPIC_DROPPED}${topic}`);
+      continue;
+    }
+    if (insideOrderEvidence(bt.evidence, orders, ORDER_TEXT)) {
+      // #135: order words are no topic evidence ("order a chest X-ray" asks nothing about the chest).
+      events.push(`${ORDER_GUARD_EVENT.TOPIC}${topic}`);
       continue;
     }
     topics.push(topic);
@@ -316,6 +330,8 @@ export interface BrainGuardResult {
   direction?: StageDirection;
   /** Clamped appraisal (also on `analysis.appraisal`). */
   appraisal?: Appraisal;
+  /** #135: guarded diagnostic orders of this turn (`TurnPlan.orders`); absent when there is none. */
+  orders?: TurnPlan["orders"];
   /** Turn-log events (`release_blocked:*`, `topic_dropped_no_evidence:*`, …); log / tutor only. */
   events: string[];
 }
@@ -404,7 +420,7 @@ export class BrainGuard {
    */
   guard(input: BrainGuardInput): BrainGuardResult {
     const step1 = guardBrainAnalysis(input.decision, input.ruleAnalysis, input.utterance, input.ms ?? 0, input.flags);
-    return this.guardPlan(input.state, input.decision, step1.analysis, input.rapport, [...step1.events]);
+    return this.guardPlan(input.state, input.decision, step1.analysis, input.rapport, [...step1.events], input.utterance);
   }
 
   /**
@@ -437,6 +453,8 @@ export class BrainGuard {
     state: Readonly<SessionState>;
     rapport: Unit;
     flags: readonly TurnFlag[];
+    /** #135: the student's utterance (checks the orders' evidence); without it no order is kept. */
+    utterance?: string;
   }): {
     plan: Omit<TurnPlan, "affect" | "rapport">;
     direction?: { intent: StageIntent; note: string };
@@ -444,7 +462,7 @@ export class BrainGuard {
   } {
     const { decision, state } = input;
     const analysis = withFlags(input.analysis, input.flags);
-    const r = this.guardPlan(state, decision, analysis, input.rapport, []);
+    const r = this.guardPlan(state, decision, analysis, input.rapport, [], input.utterance);
     const plan: Omit<TurnPlan, "affect" | "rapport"> = {
       turn: state.turn,
       analysis,
@@ -452,6 +470,7 @@ export class BrainGuard {
       iceReleases: r.iceReleases,
       deflections: r.deflections,
       ...(r.end ? { end: r.end } : {}),
+      ...(r.orders ? { orders: r.orders } : {}),
     };
     return { plan, ...(r.direction ? { direction: { intent: r.direction.intent, note: r.direction.note } } : {}), events: r.events };
   }
@@ -463,6 +482,7 @@ export class BrainGuard {
    * @param analysis Guarded analysis (step 1).
    * @param rapport Engine rapport after onStudentTurn.
    * @param events Event sink (step-1 events already in it, or empty).
+   * @param utterance #135: the student's utterance, for the orders' evidence; undefined keeps no order.
    * @returns Full guard result.
    */
   private guardPlan(
@@ -471,8 +491,12 @@ export class BrainGuard {
     analysis: TurnAnalysis,
     rapport: Unit,
     events: string[],
+    utterance?: string,
   ): BrainGuardResult {
     const rules = this.policy.rules;
+    const orders = guardOrders(decision.orders, utterance, ORDER_TEXT); // #135
+    events.push(...orders.events);
+    const planned = planOrders(orders.orders);
     const gate = gateRapportOf(state, rapport);
     const blocked = (id: string, rule: BlockRule): void => {
       events.push(`${GUARD_EVENT.RELEASE_BLOCKED}${id}:${rule}`);
@@ -485,6 +509,11 @@ export class BrainGuard {
     let openPicks = 0;
     for (const proposal of decision.releases) {
       const id = safeId(proposal?.factId);
+      if (insideOrderEvidence(proposal?.evidence, orders.orders, ORDER_TEXT)) {
+        // #135: order words release nothing; the id stays in `decision.releases`, so the rule floor skips it too.
+        events.push(`${ORDER_GUARD_EVENT.RELEASE}${id}`);
+        continue;
+      }
       const fact = id === "?" ? undefined : rules.fact(id);
       if (!fact) {
         blocked(id, "unknown_id");
@@ -584,6 +613,7 @@ export class BrainGuard {
       ...(end ? { end } : {}),
       ...(direction ? { direction } : {}),
       ...(analysis.appraisal ? { appraisal: analysis.appraisal } : {}),
+      ...(planned ? { orders: planned } : {}),
       events,
     };
   }

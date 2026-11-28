@@ -1285,3 +1285,156 @@ describe("rule floor: pertinent negatives (#116) and ICE (#115)", () => {
     expect(ids(r.iceReleases)).toEqual(["I-expect"]);
   });
 });
+
+describe("diagnostic orders (#135)", () => {
+  const CHEST = "I'm going to order a chest X-ray.";
+  type Orders = NonNullable<BrainDecision["orders"]>;
+  /**
+   * Frank on turn 1 with the given decision.
+   * @param decision Brain decision.
+   * @param utterance The student's utterance.
+   * @param opts Guard options (rule floor).
+   * @returns Guard result.
+   */
+  const frank1 = (decision: BrainDecision, utterance: string, opts: { ruleFloor?: boolean } = {}) =>
+    new BrainGuard(ANGINA, "P-downplayer" as PersonaId, { maxSentences: 3 }, { ruleFloor: opts.ruleFloor ?? true }).guard({
+      flags: [],
+      state: st(ANGINA, "P-downplayer", 1),
+      decision,
+      ruleAnalysis: a(["chief_complaint", "pain_site"]), // what the keyword "chest" gives the RuleAnalyzer
+      utterance,
+      rapport: 0.4,
+    });
+
+  it("control: without an order the word 'chest' releases the pain fact (the bug this guard closes)", () => {
+    const r = frank1(
+      dec({ analysis: brainAnalysis([["pain_site", "chest"]]), releases: [rel("F-pain", "full", "direct", "chest X-ray")] }),
+      CHEST,
+    );
+    expect(ids(r.releases)).toEqual(["F-pain"]);
+    expect(r.orders).toBeUndefined();
+  });
+
+  it("the chest example: order + topic + release with overlapping evidence → order kept, topic and release dropped", () => {
+    const r = frank1(
+      dec({
+        analysis: brainAnalysis([["pain_site", "chest"], ["chief_complaint", "a chest X-ray"]]),
+        releases: [rel("F-pain", "full", "direct", "chest X-ray")],
+        orders: [{ method: "xray", region: "chest", evidence: "order a chest X-ray" }],
+      }),
+      CHEST,
+    );
+    expect(r.orders).toEqual([{ method: "xray", region: "chest" }]);
+    expect(r.analysis.topics).toEqual([]);
+    expect(r.releases).toEqual([]);
+    expect(r.deflections).toEqual([]);
+    expect(r.events).toEqual(["topic_dropped_order:pain_site", "topic_dropped_order:chief_complaint", "release_dropped_order:F-pain"]);
+  });
+
+  it("the rule floor cannot bring the topic or the fact back", () => {
+    const decision = dec({
+      analysis: brainAnalysis([["pain_site", "chest"]]),
+      orders: [{ method: "xray", region: "chest", evidence: "order a chest X-ray" }],
+    });
+    // The floor is live: the same topic without the order releases F-pain through it.
+    const floor = frank1(dec({ analysis: brainAnalysis([["pain_site", "chest"]]) }), CHEST);
+    expect(floor.events).toContain("rule_floor:F-pain");
+    const r = frank1(decision, CHEST);
+    expect(r.releases).toEqual([]);
+    expect(r.events).toEqual(["topic_dropped_order:pain_site"]);
+  });
+
+  it("a topic quoted from outside the order's evidence still counts", () => {
+    const utterance = "Does it spread anywhere? I'll order a chest X-ray.";
+    const r = frank1(
+      dec({
+        analysis: brainAnalysis([["pain_radiation", "spread anywhere"]]),
+        releases: [rel("F-radiation", "full", "direct", "Does it spread anywhere")],
+        orders: [{ method: "xray", region: "chest", evidence: "I'll order a chest X-ray" }],
+      }),
+      utterance,
+    );
+    expect(ids(r.releases)).toEqual(["F-radiation"]);
+    expect(r.orders).toEqual([{ method: "xray", region: "chest" }]);
+    expect(r.events).toEqual([]);
+  });
+
+  it("an order whose evidence is not in the utterance is dropped and then protects nothing", () => {
+    const r = frank1(
+      dec({
+        analysis: brainAnalysis([["pain_site", "chest"]]),
+        orders: [{ method: "ecg", evidence: "let's get an ECG" }, { method: "xray", region: "chest", evidence: "" }],
+      }),
+      "Have you ever had a chest X-ray?",
+      { ruleFloor: false },
+    );
+    expect(r.orders).toBeUndefined();
+    expect(r.analysis.topics).toEqual(["pain_site"]);
+    expect(r.events).toEqual(["order_dropped_no_evidence:ecg", "order_dropped_no_evidence:xray"]);
+  });
+
+  it("drops a region on labs / ecg, dedupes on (method, region) and keeps at most 4 orders", () => {
+    const utterance = "Let's get bloods, an ECG, a chest X-ray, a knee X-ray, an MRI of your head and an MRI of your knee.";
+    const orders = [
+      { method: "labs", region: "chest", evidence: "bloods" },
+      { method: "ecg", region: "head", evidence: "an ECG" },
+      { method: "labs", evidence: "Let's get bloods" },
+      { method: "xray", region: "chest", evidence: "a chest X-ray" },
+      { method: "xray", region: "chest", evidence: "chest X-ray" },
+      { method: "xray", region: "knee", evidence: "a knee X-ray" },
+      { method: "mri", region: "head", evidence: "an MRI of your head" },
+      { method: "mri", region: "knee", evidence: "an MRI of your knee" },
+    ] as Orders;
+    const r = frank1(dec({ orders }), utterance, { ruleFloor: false });
+    expect(r.orders).toEqual([
+      { method: "labs" },
+      { method: "ecg" },
+      { method: "xray", region: "chest" },
+      { method: "xray", region: "knee" },
+    ]);
+    expect(r.events).toEqual([]);
+  });
+
+  it("imaging without a region stays on the plan without one; malformed orders never crash the guard", () => {
+    const orders = [
+      null,
+      "ecg",
+      { method: "ct", evidence: "an X-ray" },
+      { method: "xray", region: "ankle", evidence: "an X-ray" },
+      { method: "mri", evidence: 7 },
+    ] as unknown as Orders;
+    const r = frank1(dec({ orders }), "Let's get an X-ray.", { ruleFloor: false });
+    expect(r.orders).toEqual([{ method: "xray" }]);
+    expect(r.events).toEqual(["order_dropped_no_evidence:mri"]);
+    expect(frank1(dec({ orders: "ecg" as unknown as Orders }), "Let's get an ECG.").orders).toBeUndefined();
+  });
+
+  it("two-phase seam: plan() carries the orders when it gets the utterance, none without it", () => {
+    const g = createBrainGuard(ANGINA, "P-downplayer", { maxSentences: 3 });
+    const t = {
+      state: st(ANGINA, "P-downplayer", 1),
+      decision: dec({
+        analysis: brainAnalysis([["pain_site", "chest"]]),
+        releases: [rel("F-pain", "full", "direct", "chest")],
+        orders: [{ method: "xray", region: "chest", evidence: "order a chest X-ray" }],
+      }),
+      ruleAnalysis: a(["pain_site"]),
+      flags: [] as TurnFlag[],
+      utterance: CHEST,
+    };
+    const one = g.guard({ ...t, rapport: 0.4 });
+    const p1 = g.analysis(t);
+    const p2 = g.plan({ decision: t.decision, analysis: p1.analysis, state: t.state, rapport: 0.4, flags: [], utterance: CHEST });
+    expect(p2.plan.orders).toEqual([{ method: "xray", region: "chest" }]);
+    expect(p2.plan.releases).toEqual([]);
+    expect([...p1.events, ...p2.events]).toEqual(one.events);
+    const blind = g.plan({ decision: t.decision, analysis: p1.analysis, state: t.state, rapport: 0.4, flags: [] });
+    expect("orders" in blind.plan).toBe(false);
+    expect(blind.plan.analysis.topics).toEqual([]); // phase 1 already dropped the order's topic
+  });
+
+  it("a decision without orders gives a plan without an orders key", () => {
+    const r = frank1(dec({ analysis: brainAnalysis([["pain_site", "chest"]]) }), "Where in your chest is it?");
+    expect("orders" in r).toBe(false);
+  });
+});

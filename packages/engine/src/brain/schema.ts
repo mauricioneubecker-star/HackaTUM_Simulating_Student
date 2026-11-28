@@ -22,6 +22,7 @@ import {
   STAGE_INTENTS,
   STUDENT_ACTS,
 } from "./vocab.js";
+import { orderDropTarget, orderItemSchema, repairOrders } from "./orders.js"; // #135: the optional `orders` key
 
 /**
  * Why a brain call produced no decision; logged by the engine (`brain_error:<code>`). `input`: the input could not
@@ -124,6 +125,7 @@ export const BrainDecisionSchema: z.ZodType<BrainDecision> = z.strictObject({
   releases: z.array(releaseItemSchema).default([]),
   iceReleases: z.array(iceId).default([]),
   deflections: z.array(deflectionItemSchema).default([]),
+  orders: z.array(orderItemSchema).optional(), // #135: no default, absent when nothing is ordered
   lie: lieSchema.optional(),
   direction: z
     .strictObject({
@@ -234,6 +236,7 @@ function repair(obj: Record<string, unknown>): void {
     obj.iceReleases = obj.iceReleases.filter((id) => !isUntypeableId(id, "I-"));
   }
   if (onlyLabelBad(obj.lie, "factId", badFactId, "F-x", lieSchema)) delete obj.lie;
+  repairOrders(obj); // #135: `orders: null` / `[]` and `region: null` removed
 
   const direction = obj.direction;
   if (isRecord(direction)) {
@@ -356,6 +359,8 @@ function dropTarget(path: readonly PropertyKey[]): PropertyKey[] | undefined {
   if (head === "deflections" && typeof second === "number") return ["deflections", second];
   // #91 R4: one bad release / ICE release item is dropped, the others are kept.
   if ((head === "releases" || head === "iceReleases") && typeof second === "number") return [head, second];
+  // #135: one bad order item is dropped (`brain_lenient:orders.<n>`), the others are kept.
+  if (head === "orders") return orderDropTarget(path);
   return undefined;
 }
 

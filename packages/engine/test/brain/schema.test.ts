@@ -413,3 +413,53 @@ describe("BrainError", () => {
     expect(err.cause).toBe(cause);
   });
 });
+
+describe("parseBrainDecision: diagnostic orders (#135)", () => {
+  const order = { method: "xray", region: "chest", evidence: "order a chest X-ray" };
+
+  it("keeps a valid orders list in place and adds no orders key to a decision without one", () => {
+    const parsed = parseBrainDecision(validDecisionJson({ orders: [order, { method: "ecg", evidence: "get an ECG" }] }));
+    expect(parsed.orders).toEqual([order, { method: "ecg", evidence: "get an ECG" }]);
+    expect(parsed.events).toBeUndefined();
+    expect("orders" in parseBrainDecision(validDecisionJson())).toBe(false);
+    expect("orders" in parseBrainDecision(JSON.stringify(minimalDecision()))).toBe(false);
+  });
+
+  it("treats orders: null, an empty list and region: null as absent, without an event", () => {
+    for (const orders of [null, []]) {
+      const parsed = parseBrainDecision(validDecisionJson({ orders }));
+      expect("orders" in parsed).toBe(false);
+      expect(parsed.events).toBeUndefined();
+    }
+    const parsed = parseBrainDecision(validDecisionJson({ orders: [{ method: "labs", region: null, evidence: "some bloods" }] }));
+    expect(parsed.orders).toEqual([{ method: "labs", evidence: "some bloods" }]);
+    expect(parsed.events).toBeUndefined();
+  });
+
+  it.each([
+    ["an unknown method", { method: "ct", evidence: "a CT" }],
+    ["an unknown region", { method: "mri", region: "ankle", evidence: "MRI of your ankle" }],
+    ["a missing evidence", { method: "ecg" }],
+    ["a non-object", "ecg"],
+  ])("drops one bad item (%s) with brain_lenient:orders.<n> and keeps the decision", (_name, bad) => {
+    const parsed = parseBrainDecision(validDecisionJson({ orders: [order, bad] }));
+    expect(parsed.orders).toEqual([order]);
+    expect(parsed.events).toEqual(["brain_lenient:orders.1"]);
+    expect(parsed.releases).toEqual(fullDecision().releases);
+  });
+
+  it("an unknown key inside an item is stripped (#80), the item is kept", () => {
+    const parsed = parseBrainDecision(validDecisionJson({ orders: [{ method: "ecg", evidence: "an ECG", urgent: true }] }));
+    expect(parsed.orders).toEqual([{ method: "ecg", evidence: "an ECG" }]);
+    expect(parsed.events).toEqual(["brain_lenient:orders.0.urgent"]);
+  });
+
+  it("all items bad → no orders key; orders that is not a list is dropped as a whole", () => {
+    const allBad = parseBrainDecision(validDecisionJson({ orders: [{ method: "ct", evidence: "x" }] }));
+    expect("orders" in allBad).toBe(false);
+    expect(allBad.events).toEqual(["brain_lenient:orders.0"]);
+    const notList = parseBrainDecision(validDecisionJson({ orders: "ecg" }));
+    expect("orders" in notList).toBe(false);
+    expect(notList.events).toEqual(["brain_lenient:orders"]);
+  });
+});

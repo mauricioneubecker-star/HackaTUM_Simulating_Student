@@ -287,7 +287,7 @@ export async function runDirector(parts: DirectorParts, turn: DirectorTurn): Pro
         turn: state.turn,
         studentInterrupted: turn.studentInterrupted,
       });
-      const phase2 = guard.plan({ decision, analysis: phase1.analysis, state, rapport: before.rapport, flags });
+      const phase2 = guard.plan({ decision, analysis: phase1.analysis, state, rapport: before.rapport, flags, utterance: turn.utterance });
       const after = parts.affect.onReleases(before, phase2.plan.releases, phase2.plan.iceReleases);
       const tGuardEnd = now();
       const appraisal = phase1.analysis.appraisal?.deltas;

@@ -43,8 +43,10 @@
 import type { TurnLogLine } from "./turnlog.js"; // type-only: turnlog.ts imports runtime.ts back (no runtime cycle)
 import type { UsageRecorder } from "./usage.js";
 import type {
+  DiagnosticMethod,
   FactId,
   IceId,
+  ImagingRegion,
   MvpBehaviour,
   MvpCaseFile,
   MvpPerson,
@@ -327,6 +329,13 @@ export interface TurnPlan {
   affect: AffectState;
   /** Set when an end trigger fired: the reply should end with this line. */
   end?: { exitLine: string };
+  /**
+   * Since 0.1.37 (#135), optional, set only when non-empty and only on a brain turn: the diagnostic orders the student
+   * placed by speaking this turn, after the guard (evidence found in the utterance, no region on labs / ecg, no
+   * duplicates, at most 4). The Encounter places them after `respond` (X-ray / MRI only with a region). Orders never
+   * change what the patient knows.
+   */
+  orders?: { method: DiagnosticMethod; region?: ImagingRegion }[];
 }
 
 /** Decides releases from state + analysis. Pure: must not mutate state. */
@@ -778,6 +787,19 @@ export interface BrainInput {
 }
 
 /**
+ * One diagnostic order the brain heard in the utterance (since 0.1.37, #135): the student says a test is being
+ * arranged now ("let's get an ECG"). A proposal like the rest of the decision: the guard keeps it only when
+ * `evidence` is found in the utterance.
+ */
+export interface BrainOrder {
+  method: DiagnosticMethod;
+  /** X-ray / MRI only, and only when the student named the body part; dropped by the guard on labs / ecg. */
+  region?: ImagingRegion;
+  /** Quote of the student's words that place the order. Topics and releases quoted from inside it are dropped. */
+  evidence: string;
+}
+
+/**
  * The brain's proposal for one turn. Zod-validated by the implementation (JSON of ids, enums and short strings).
  * It is a proposal only. Since D-CM30 the guard is structural: the brain's topics (evidence = substring of the
  * utterance) and acts count as stated; ids, legal stage steps, caps, rapport gates and `caughtWhen` are evaluated on
@@ -804,6 +826,11 @@ export interface BrainDecision {
   iceReleases: IceId[];
   /** Topics the patient should deflect (rapport too low / not in the case). */
   deflections: Deflection[];
+  /**
+   * Since 0.1.37 (#135), optional, absent when the utterance orders nothing: diagnostic orders heard in the utterance.
+   * Guarded (`order_dropped_no_evidence:<method>`), then carried on `TurnPlan.orders`.
+   */
+  orders?: BrainOrder[];
   /** Proposed handling of a case untruth this turn; see LieAction. */
   lie?: { factId: FactId; action: LieAction };
   /** How the student's turn affects mood and rapport; applied by AffectModel after clamping. */

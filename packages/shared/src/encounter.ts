@@ -67,6 +67,12 @@ export interface EncounterOptions {
    * Build it with `pickSwitches` from @vip/engine (an allowlist); never pass keys or secrets.
    */
   switches?: Record<string, string | number | boolean>;
+  /**
+   * Since §5 0.1.37 (#135, additive): place the diagnostic orders the brain heard in the student's words
+   * (`TurnPlan.orders`) after each `turn()`. Default true; false = the kill switch (env `ORDER_SPEECH=off` in server
+   * and agent): nothing is placed from speech, `order()` and the `order` control message still work.
+   */
+  orderDetection?: boolean;
   /** Pending commit rule wait, ms (default DEFAULT_PENDING_COMMIT_WAIT_MS). */
   pendingCommitWaitMs?: number;
   /** Wall clock in epoch ms (default Date.now; injectable for tests). */

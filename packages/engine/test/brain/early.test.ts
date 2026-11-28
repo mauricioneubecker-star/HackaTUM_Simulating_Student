@@ -254,3 +254,28 @@ describe("early resolve equals the full parse on the labelled student lines (3 c
     expect(early).toBeGreaterThan(100);
   });
 });
+
+describe("early resolve with diagnostic orders (#135)", () => {
+  const withOrders = { ...fullDecision(), orders: [{ method: "xray", region: "chest", evidence: "order a chest X-ray" }] };
+
+  it("orders sits after deflections and before lie in OUTPUT_KEYS", () => {
+    const i = OUTPUT_KEYS.indexOf("orders" as (typeof OUTPUT_KEYS)[number]);
+    expect(i).toBe(OUTPUT_KEYS.indexOf("deflections") + 1);
+    expect(i).toBe(OUTPUT_KEYS.indexOf("lie") - 1);
+    expect(OUTPUT_KEYS.at(-1)).toBe("reason");
+  });
+
+  it("a decision with orders in prompt order resolves early and keeps the orders", () => {
+    const text = ordered(withOrders);
+    const early = earlyDecisionText(text.slice(0, text.lastIndexOf('"reason"') + 8));
+    expect(early).toBeDefined();
+    expect(parseBrainDecision(early!).orders).toEqual(withOrders.orders);
+    expect(earlyMismatch(parseBrainDecision(early!), parseBrainDecision(text))).toEqual([]);
+  });
+
+  it("orders written after lie (out of the prompted order) does not qualify", () => {
+    const { orders, ...rest } = withOrders;
+    const text = JSON.stringify({ analysis: rest.analysis, lie: rest.lie, orders, reason: "x" });
+    expect(earlyDecisionText(text.slice(0, text.lastIndexOf('"reason"') + 8))).toBeUndefined();
+  });
+});

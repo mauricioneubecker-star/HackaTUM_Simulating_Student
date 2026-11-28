@@ -56,6 +56,8 @@ export interface BrainGuard {
     state: Readonly<SessionState>;
     rapport: Unit;
     flags: readonly TurnFlag[];
+    /** #135: the student's utterance, so the guard can check the evidence of `decision.orders`; without it no order is kept. */
+    utterance?: string;
   }): { plan: Omit<TurnPlan, "affect" | "rapport">; direction?: SpeakerContext["direction"]; events: string[] };
 }
 

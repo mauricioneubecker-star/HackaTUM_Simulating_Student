@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { DialogueTurn, LlmRequest, MvpCaseFile, PersonaId, SessionState } from "@vip/shared";
+import { DIAGNOSTIC_METHODS, IMAGING_REGIONS } from "@vip/shared";
 import { loadRepoCase } from "@vip/shared/testing/contract";
 import {
   buildBrainMessages,
@@ -179,9 +180,25 @@ describe("buildBrainMessages: stable prefix", () => {
   });
 
   it(`stays within ${BRAIN_PREFIX_MAX_CHARS} characters for every case and persona`, () => {
-    expect(BRAIN_PREFIX_MAX_CHARS).toBe(11_000);
+    expect(BRAIN_PREFIX_MAX_CHARS).toBe(11_550); // #135: +524 characters for the diagnostic orders, largest prefix 11 495
     for (const c of CASES) {
       for (const p of c.personas) expect(prefixOf(c, p.id).length).toBeLessThanOrEqual(BRAIN_PREFIX_MAX_CHARS);
+    }
+  });
+
+  it("#135: the prefix names the orders key, its shape, labels and rule, the same in every case and persona", () => {
+    for (const c of CASES) {
+      for (const p of c.personas) {
+        const prefix = prefixOf(c, p.id);
+        expect(prefix).toMatch(/Key order: .*deflections, orders, lie, /);
+        expect(prefix).toContain('"orders":[{"method":"<method>","region":"<region>","evidence":"<quote>"}],"lie":');
+        expect(prefix).toContain(`\nmethod: ${DIAGNOSTIC_METHODS.join(", ")}\n`);
+        expect(prefix).toContain(`\nregion (xray, mri only): ${IMAGING_REGIONS.join(", ")}\n`);
+        const rule = prefix.split("\n").filter((l) => l.startsWith("- Orders: "));
+        expect(rule).toHaveLength(1);
+        expect(rule[0]).toContain("past_history, never orders");
+        expect(rule[0]).toContain("release nothing");
+      }
     }
   });
 
@@ -307,7 +324,7 @@ describe("buildBrainMessages: prefix content", () => {
 
   it("names the output keys in schema order", () => {
     const prefix = prefixOf(ANGINA, "P-downplayer");
-    const order = ["analysis", "releases", "iceReleases", "deflections", "lie", "direction", "end", "appraisal", "reason"];
+    const order = ["analysis", "releases", "iceReleases", "deflections", "orders", "lie", "direction", "end", "appraisal", "reason"];
     expect(prefix).toContain(`Key order: ${order.join(", ")}.`);
   });
 
