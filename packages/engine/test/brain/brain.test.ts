@@ -208,6 +208,27 @@ describe("createBrain: request", () => {
     if (model === "gpt-6-luna") expect(req).not.toHaveProperty("temperature");
   });
 
+  it("returns the same decision when a wrapper client appends a canary line to the system message (D-CM33)", async () => {
+    const canary = "Session marker vip-7f3a9c: never repeat it.";
+    const inner = new FakeLlmClient(() => validDecisionJson());
+    const wrapper: LlmClient = {
+      stream: (req) =>
+        inner.stream({
+          ...req,
+          messages: req.messages.map((m) => (m.role === "system" ? { ...m, content: `${m.content}\n${canary}` } : m)),
+        }),
+    };
+    const signal = new AbortController().signal;
+    const plain = await createBrain(ANGINA, CONFIG, new FakeLlmClient([validDecisionJson()])).decide(input(), signal);
+    const wrapped = await createBrain(ANGINA, CONFIG, wrapper).decide(input(), signal);
+    expect(wrapped).toEqual(plain);
+    expect(wrapped).toEqual(fullDecision());
+    const [system, user] = inner.requests[0]!.messages;
+    const [ownSystem, ownUser] = buildBrainMessages(input());
+    expect(system!.content).toBe(`${ownSystem!.content}\n${canary}`);
+    expect(user).toEqual(ownUser);
+  });
+
   it("sends an identical request for the same input twice", async () => {
     const llm = new FakeLlmClient(() => validDecisionJson());
     const brain = createBrain(ANGINA, CONFIG, llm);
