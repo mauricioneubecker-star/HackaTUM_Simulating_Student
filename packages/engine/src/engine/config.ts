@@ -24,6 +24,10 @@ export const DEFAULT_ANALYZER_TIMEOUT_MS = 350;
 export const DEFAULT_SPEAKER_MODEL = "gpt-5.4-mini";
 /** Brain model used when DIRECTOR=llm and BRAIN_MODEL is unset (D-CM39, probe P1 #57; #81). */
 export const DEFAULT_BRAIN_MODEL = "gpt-5.4-mini";
+/** Slow brain (#105): reasoning effort, call cadence (turns) and hard budget (ms) when the env vars are unset. */
+export const DEFAULT_SLOW_BRAIN_REASONING = "medium";
+export const DEFAULT_SLOW_BRAIN_EVERY = 3;
+export const DEFAULT_SLOW_BRAIN_TIMEOUT_MS = 20_000;
 
 /**
  * Walk up from `from` to the first folder whose package.json has a `"workspaces"` field.
@@ -50,6 +54,7 @@ export const findRepoRoot: FindRepoRoot = (from = process.cwd()) => {
 };
 
 const optionalModel = z.string().optional();
+const onOff = z.enum(["on", "off"]);
 const positiveInt = z.coerce.number().int().positive();
 
 /** Env vars read by loadEngineConfig (README §6). Unknown keys are dropped by zod. */
@@ -60,6 +65,13 @@ const EnvSchema = z.object({
   DIRECTOR: z.enum(["rules", "llm", "hybrid"]).default(DEFAULT_DIRECTOR_MODE),
   BRAIN_MODEL: optionalModel,
   BRAIN_TIMEOUT_MS: positiveInt.default(DEFAULT_BRAIN_TIMEOUT_MS),
+  BRAIN_REASONING: z.enum(["none", "minimal", "low", "medium"]).optional(), // #105 arm B
+  SLOW_BRAIN: onOff.default("off"), // #105
+  SLOW_BRAIN_MODEL: optionalModel,
+  SLOW_BRAIN_REASONING: z.enum(["none", "minimal", "low", "medium", "high"]).default(DEFAULT_SLOW_BRAIN_REASONING),
+  SLOW_BRAIN_EVERY: positiveInt.default(DEFAULT_SLOW_BRAIN_EVERY),
+  SLOW_BRAIN_TIMEOUT_MS: positiveInt.default(DEFAULT_SLOW_BRAIN_TIMEOUT_MS),
+  SPEAKER_ANTI_REPEAT: onOff.default("off"), // #105 arm D
   ANALYZER_MODEL: optionalModel,
   ANALYZER_TIMEOUT_MS: positiveInt.default(DEFAULT_ANALYZER_TIMEOUT_MS),
   REFLECTOR_MODEL: optionalModel,
@@ -86,7 +98,8 @@ function pickSetValues(env: Record<string, string | undefined>): Partial<Record<
 
 /**
  * Read the engine's env vars (README §6), fill defaults and resolve paths against the repo root.
- * Reads SPEAKER, SPEAKER_MODEL, LLM_MODE, DIRECTOR, BRAIN_MODEL, BRAIN_TIMEOUT_MS, ANALYZER_MODEL,
+ * Reads SPEAKER, SPEAKER_MODEL, LLM_MODE, DIRECTOR, BRAIN_MODEL, BRAIN_TIMEOUT_MS, BRAIN_REASONING, SLOW_BRAIN,
+ * SLOW_BRAIN_MODEL, SLOW_BRAIN_REASONING, SLOW_BRAIN_EVERY, SLOW_BRAIN_TIMEOUT_MS, SPEAKER_ANTI_REPEAT (#105), ANALYZER_MODEL,
  * ANALYZER_TIMEOUT_MS, REFLECTOR_MODEL, CASES_DIR, VIP_LOG_DIR, ALLOW_DEBUG; everything else is ignored.
  * Defaults (D-CM46): speaker `llm`, llmMode `live` (paid, needs OPENAI_API_KEY), director `llm` (brain `gpt-5.4-mini`); tests pin `replay`/`template`.
  * @param env Usually `process.env` after dotenv has loaded `<root>/.env`.
@@ -114,6 +127,20 @@ export const loadEngineConfig: LoadEngineConfig = (env, opts = {}) => {
     // Only DIRECTOR=llm gets the default brain model, so a free rules config still needs no LLM (#81).
     ...(brainModel ? { brainModel } : {}),
     brainTimeoutMs: e.BRAIN_TIMEOUT_MS,
+    ...(e.BRAIN_REASONING ? { brainReasoning: e.BRAIN_REASONING } : {}),
+    // #105: only present when on, so every existing config (and `toEqual` test) stays unchanged by default.
+    ...(e.SLOW_BRAIN === "on"
+      ? {
+          slowBrain: {
+            enabled: true,
+            model: e.SLOW_BRAIN_MODEL ?? brainModel ?? DEFAULT_BRAIN_MODEL,
+            reasoning: e.SLOW_BRAIN_REASONING,
+            every: e.SLOW_BRAIN_EVERY,
+            timeoutMs: e.SLOW_BRAIN_TIMEOUT_MS,
+          },
+        }
+      : {}),
+    ...(e.SPEAKER_ANTI_REPEAT === "on" ? { speakerAntiRepeat: true } : {}),
     ...(e.ANALYZER_MODEL ? { analyzerModel: e.ANALYZER_MODEL } : {}),
     analyzerTimeoutMs: e.ANALYZER_TIMEOUT_MS,
     ...(e.REFLECTOR_MODEL ? { reflectorModel: e.REFLECTOR_MODEL } : {}),

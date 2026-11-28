@@ -17,13 +17,13 @@ export const NOOP_LLM_CLIENT: LlmClient = {
 };
 
 /**
- * Whether a config needs a real LLM client: `speaker === "llm"`, or a brain or analyzer model is set (T-CM3 S1.6).
+ * Whether a config needs a real LLM client: `speaker === "llm"`, or a brain or analyzer model is set (T-CM3 S1.6), or the slow brain is on (#105).
  * The one rule shared by `createLlmClient` and the chat CLI's `--live` guard.
  * @param config Engine config (speaker, brainModel, analyzerModel).
  * @returns True when an LLM client (and, in `live` mode, paid calls) is needed.
  */
-export function needsLlm(config: Pick<EngineConfig, "speaker" | "brainModel" | "analyzerModel">): boolean {
-  return config.speaker === "llm" || Boolean(config.brainModel) || Boolean(config.analyzerModel);
+export function needsLlm(config: Pick<EngineConfig, "speaker" | "brainModel" | "analyzerModel"> & { slowBrain?: { enabled: boolean } }): boolean {
+  return config.speaker === "llm" || Boolean(config.brainModel) || Boolean(config.analyzerModel) || config.slowBrain?.enabled === true;
 }
 
 /**

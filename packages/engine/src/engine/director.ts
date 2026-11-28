@@ -39,6 +39,9 @@ import { nextGateRapport } from "../director/releaseAllowed.js";
 import { recentHistory } from "./context.js";
 import type { BrainGuard } from "./types.js";
 
+/** The slow brain's mood target (partial affect dimensions), as `AffectModel.onStudentTurn` takes it. */
+type SlowMoodTarget = Parameters<AffectModel["onStudentTurn"]>[2]["moodTarget"];
+
 /** Parts the Director step needs for one session. */
 export interface DirectorParts {
   analyzer: TurnAnalyzer;
@@ -66,6 +69,8 @@ export interface DirectorTurn {
   signal?: AbortSignal;
   /** `now()` when respond() was called. */
   t0: number;
+  /** #105: the active slow-brain plan's mood target; the affect model drifts towards it (bounded). */
+  moodTarget?: NonNullable<SlowMoodTarget>;
 }
 
 /** Result of the Director step. */
@@ -207,6 +212,7 @@ function rulePlan(parts: DirectorParts, turn: DirectorTurn, analysis: TurnAnalys
   const before = parts.affect.onStudentTurn(prev, analysis, {
     turn: turn.state.turn,
     studentInterrupted: turn.studentInterrupted,
+    ...(turn.moodTarget ? { moodTarget: turn.moodTarget } : {}),
   });
   const planned = parts.policy.plan(turn.state, analysis, before.rapport);
   const after = parts.affect.onReleases(before, planned.releases, planned.iceReleases);
@@ -286,6 +292,7 @@ export async function runDirector(parts: DirectorParts, turn: DirectorTurn): Pro
       const before = parts.affect.onStudentTurn(prev, phase1.analysis, {
         turn: state.turn,
         studentInterrupted: turn.studentInterrupted,
+        ...(turn.moodTarget ? { moodTarget: turn.moodTarget } : {}),
       });
       const phase2 = guard.plan({ decision, analysis: phase1.analysis, state, rapport: before.rapport, flags });
       const after = parts.affect.onReleases(before, phase2.plan.releases, phase2.plan.iceReleases);
