@@ -33,6 +33,10 @@ export interface CheckContext {
   jargon?: readonly string[];
   /** Lay phrases removed from the text before the jargon scan; default `LAY_ALLOW_LIST`. */
   allowList?: readonly string[];
+  /** ICE ids of a persona (from the case); undefined = unknown, ICE ids are then not checked against the case. */
+  iceIds?: (personaId: string) => ReadonlySet<string> | undefined;
+  /** Notes about a degraded context (e.g. case file not found); copied into the report. */
+  warnings?: string[];
   /** Extra terms the patient must not use (Level-2 `Fact.bannedTerms`, if the case has them). */
   bannedTerms?: readonly string[];
 }
@@ -69,6 +73,8 @@ export interface SessionReport {
   speakers: string[];
   metrics: SessionMetrics;
   findings: Finding[];
+  /** Present when the check ran degraded (e.g. case file missing: `too_long`, banned terms, ICE ids not checked). */
+  warnings?: string[];
 }
 
 /** Per-persona summary over many session reports (counts are sums). */

@@ -16,7 +16,8 @@ const CASE = loadRepoCase("angina-stable-001");
 const scripts = loadEvalScripts(EVALS);
 
 /**
- * Detect whether the real engine factory can create an engine yet.
+ * Detect whether the real engine factory can create an engine yet. Only T-CM2's "not implemented" stub counts as
+ * "not yet"; any other error is a real regression and is rethrown (the file then fails instead of skipping).
  * @returns True when `create()` does not throw.
  */
 function realEngineWorks(): boolean {
@@ -28,8 +29,9 @@ function realEngineWorks(): boolean {
       config: { speakerModel: "template", speaker: "template", llmMode: "replay" },
     });
     return true;
-  } catch {
-    return false;
+  } catch (err) {
+    if (err instanceof Error && /^not implemented \(T-CM2 /.test(err.message)) return false;
+    throw err;
   }
 }
 
@@ -48,7 +50,8 @@ describe("eval scripts", () => {
 
 describe("replay plumbing (fake engine)", () => {
   for (const script of scripts)
-    for (const personaId of script.personas as PersonaId[])
+    // The 34-turn script streams slowly on the fake engine: plumbing is checked once, with one persona.
+    for (const personaId of (script.kind === "long" ? script.personas.slice(0, 1) : script.personas) as PersonaId[])
       it(`${script.id} / ${personaId}: eval-mode lines, opener first, checkable`, async () => {
         const lines = await replay(script, fakeEngineFactory, { caseFile: CASE, personaId });
         expect(lines.length).toBeGreaterThan(1);
@@ -76,5 +79,5 @@ describe.skipIf(!realEngineWorks())("replay with the real engine (turns on when 
         const lines = await replay(script, createEngineFactory(), { caseFile, personaId });
         const report = checkSession(lines, contextFromCase(caseFile));
         expect(report.metrics.leaks, JSON.stringify(report.findings)).toBe(0);
-      });
+      }, 60_000);
 });

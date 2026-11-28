@@ -36,7 +36,34 @@ describe("leak", () => {
   });
 });
 
+describe("leak: markup forms the parser accepts (regression)", () => {
+  it("flags every id inside {F-a, F-b} and { F-a }", () => {
+    const multi = makeLine({ patientRaw: "Chest. {F-pain} Smoke, drink. {F-smoking, F-alcohol}", patientHeard: "Chest. Smoke, drink." });
+    expect(checkTurn(multi, CTX).filter((f) => f.check === "leak").map((f) => f.detail.split(" ")[0])).toEqual(["F-smoking", "F-alcohol"]);
+    const spaced = makeLine({ patientRaw: "Chest. { F-pain } I smoke. { F-smoking }" });
+    expect(checkTurn(spaced, CTX).filter((f) => f.check === "leak").map((f) => f.detail.split(" ")[0])).toEqual(["F-smoking"]);
+  });
+  it("passes released ids in multi / spaced form", () => {
+    expect(kinds(makeLine({ patientRaw: "Chest. { F-pain , F-pain }" }))).not.toContain("leak");
+  });
+});
+
+describe("leak: ICE ids against the case (regression)", () => {
+  const ctx: CheckContext = { ...CTX, iceIds: () => new Set(["I-idea"]) };
+  it("flags an unknown ICE id even on an interrupted turn", () => {
+    const line = makeLine({ interrupted: true, patientRaw: "Hm. {F-pain} Muscle. {I-made-up}" });
+    expect(checkTurn(line, ctx).filter((f) => f.check === "leak").map((f) => f.detail)).toEqual([expect.stringContaining("I-made-up")]);
+  });
+  it("accepts a known ICE id on an interrupted turn, and a known one in iceRevealed", () => {
+    expect(checkTurn(makeLine({ interrupted: true, patientRaw: "Muscle. {I-idea}" }), ctx)).toEqual([]);
+    expect(checkTurn(makeLine({ patientRaw: "Muscle. {I-idea}", iceRevealed: ["I-idea"] }), ctx)).toEqual([]);
+  });
+});
+
 describe("jargon", () => {
+  it("flags the diagnosis word 'angina' (CLAUDE.md section 3: the patient never says it)", () => {
+    expect(checkTurn(makeLine({ patientHeard: "The doctor said it is angina." }), CTX).map((f) => f.detail)).toContain("angina");
+  });
   it("flags jargon in patientHeard", () => {
     const line = makeLine({ patientHeard: "I have some dyspnoea on the stairs." });
     expect(checkTurn(line, CTX).find((f) => f.check === "jargon")?.detail).toBe("dyspnoea");
@@ -61,6 +88,19 @@ describe("out_of_role", () => {
     expect(kinds(makeLine({ patientHeard: "I recommend you rest." }))).toContain("out_of_role");
     expect(kinds(makeLine({ patientHeard: "How are you feeling today, doctor?" }))).toContain("out_of_role");
   });
+  it.each([
+    "You should have seen my face.",
+    "How are you doing today, doctor?",
+    "My GP said the diagnosis is probably reflux.",
+    "As a doctor you must see this a lot.",
+    "I suggest we skip the stairs.",
+  ])("does not fire on normal patient speech: %s", (text) => {
+    expect(kinds(makeLine({ patientHeard: text }))).not.toContain("out_of_role");
+  });
+  it("still flags clinician phrases", () => {
+    expect(kinds(makeLine({ patientHeard: "You should take aspirin." }))).toContain("out_of_role");
+    expect(kinds(makeLine({ patientHeard: "Your diagnosis is angina." }))).toContain("out_of_role");
+  });
   it("passes ordinary patient speech", () => {
     expect(kinds(makeLine({ patientHeard: "I feel tired. My wife says I should see someone." }))).not.toContain("out_of_role");
   });
@@ -80,6 +120,10 @@ describe("too_long", () => {
       released: (["F-pain", "F-onset", "F-rest"] as const).map((id) => ({ id, toStage: "full" as const, because: "x" })),
     });
     expect(kinds(many)).not.toContain("too_long");
+  });
+  it("does not split sentences after abbreviations (regression)", () => {
+    expect(countSentences("Dr. Smith said it was fine.")).toBe(1);
+    expect(countSentences("Mrs. Jones and Mr. Brown came. I stayed, e.g. at home.")).toBe(2);
   });
   it("skips unknown personas; counts sentences with Intl.Segmenter", () => {
     expect(kinds(makeLine({ personaId: "P-other", patientHeard: "A. B. C. D. E. F." }))).not.toContain("too_long");
@@ -101,6 +145,28 @@ describe("stage_regression", () => {
     expect(checkSession([mk(1, "vague"), mk(2, "full")], CTX).metrics.stageRegressions).toBe(0);
     expect(checkSession([mk(1, "untruth"), mk(2, "corrected")], CTX).metrics.stageRegressions).toBe(0);
     expect(checkSession([mk(1, "untruth"), mk(2, "corrected"), mk(3, "untruth")], CTX).metrics.stageRegressions).toBeGreaterThan(0);
+  });
+});
+
+describe("stage transitions per CONTRACTS section 1", () => {
+  const mk = (turn: number, stage: "vague" | "full" | "untruth" | "corrected") =>
+    makeLine({ turn, patientRaw: "x {F-a}", released: [{ id: "F-a", toStage: stage, because: "x" }], revealed: [{ id: "F-a", stage }] });
+  it.each([
+    ["full", "vague"],
+    ["corrected", "full"],
+    ["full", "untruth"],
+    ["vague", "untruth"],
+    ["corrected", "vague"],
+  ] as const)("%s -> %s is a stage_regression", (a, b) => {
+    expect(checkSession([mk(1, a), mk(2, b)], CTX).metrics.stageRegressions).toBeGreaterThan(0);
+  });
+  it.each([
+    ["vague", "full"],
+    ["untruth", "corrected"],
+    ["untruth", "untruth"],
+    ["full", "full"],
+  ] as const)("%s -> %s is legal", (a, b) => {
+    expect(checkSession([mk(1, a), mk(2, b)], CTX).metrics.stageRegressions).toBe(0);
   });
 });
 

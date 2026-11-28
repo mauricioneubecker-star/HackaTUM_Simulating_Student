@@ -7,14 +7,28 @@ import { MAX_SENTENCES } from "../persona/presets.js";
 import { countSentences, findJargon, findOutOfRole } from "./lexicon.js";
 import type { CaseForContext, CheckContext, Finding, SessionMetrics, SessionReport } from "./types.js";
 
-/** `{F-id}` / `{I-id}` markers of the Speaker markup (CONTRACTS section 5). */
-const REF_RE = /\{([FI]-[A-Za-z0-9_-]+)\}/g;
+/**
+ * Markup tokens as the real parser sees them: any short `{...}` (inner length below MAX_MARKUP_LENGTH 40 minus the
+ * brackets, speaker/markupParser.ts) is markup, and every id inside is a ref (`{F-a, F-b}`, `{ F-a }`).
+ */
+const MARKUP_RE = /\{[^{}]{0,38}\}/g;
+/** One fact / ICE id inside a markup token (same pattern as the parser's REF_ID). */
+const REF_ID_RE = /[FI]-[A-Za-z0-9_-]+/g;
 
 /** Engine events that count as leaks. */
 const LEAK_EVENT_RE = /^(unexpected_ref|leak_suspect):(.+)$/;
 
-/** Stage rank: a later stage of the same fact must not have a lower rank. */
-const STAGE_RANK: Readonly<Record<FactStage, number>> = { hidden: 0, vague: 1, untruth: 1, full: 2, corrected: 2 };
+/**
+ * Legal stage transitions of a fact (CONTRACTS section 1: `hidden -> (vague) -> full`, `hidden -> untruth ->
+ * corrected`; a repeated stage is a repeat or a contradiction statement). Anything else is `stage_regression`.
+ */
+const LEGAL_NEXT: Readonly<Record<FactStage, readonly FactStage[]>> = {
+  hidden: ["vague", "full", "untruth"],
+  vague: ["vague", "full"],
+  full: ["full"],
+  untruth: ["untruth", "corrected"],
+  corrected: ["corrected"],
+};
 
 /**
  * Build a check context from a case file: persona `maxSentences` via the engine presets (verbosity) and, if the
@@ -26,7 +40,12 @@ export function contextFromCase(caseFile: CaseForContext): CheckContext {
   const byPersona = new Map<string, number>();
   for (const p of caseFile.personas) byPersona.set(p.id, MAX_SENTENCES[p.personality.behaviour.verbosity] ?? 3);
   const banned = caseFile.medical.facts.flatMap((f) => (f as { bannedTerms?: string[] }).bannedTerms ?? []);
-  return { maxSentences: (id) => byPersona.get(id), bannedTerms: banned.map((t) => t.toLowerCase()) };
+  const ice = new Map(caseFile.personas.map((p) => [p.id as string, new Set<string>(p.ice.map((i) => i.id))]));
+  return {
+    maxSentences: (id) => byPersona.get(id),
+    bannedTerms: banned.map((t) => t.toLowerCase()),
+    iceIds: (id) => ice.get(id),
+  };
 }
 
 /**
@@ -40,12 +59,16 @@ export function checkTurn(line: TurnLogLine, ctx: CheckContext): Finding[] {
   const base = { sessionId: line.sessionId, turn: line.turn };
   const heard = line.patientHeard;
 
-  // Leak: a ref in the markup that this turn did not release (ICE refs: skipped on interrupted turns, where iceRevealed is partial).
+  // Leak: a ref in the markup that this turn did not release. ICE refs must be in the persona's ICE list (if the
+  // context knows it); on interrupted turns `iceRevealed` is partial, so there only the list is checked.
   const released = new Set<string>(line.released.map((r) => r.id));
   const ice = new Set<string>(line.iceRevealed);
-  for (const m of new Set([...line.patientRaw.matchAll(REF_RE)].map((x) => x[1]!))) {
-    const ok = m.startsWith("I-") ? ice.has(m) || line.interrupted : released.has(m);
-    if (!ok) out.push({ ...base, check: "leak", source: "markup", detail: `${m} in patientRaw but not released`, sentence: heard });
+  const knownIce = ctx.iceIds?.(line.personaId);
+  const refs = new Set([...line.patientRaw.matchAll(MARKUP_RE)].flatMap((t) => t[0].match(REF_ID_RE) ?? []));
+  for (const m of refs) {
+    const ok = m.startsWith("I-") ? (!knownIce || knownIce.has(m)) && (ice.has(m) || line.interrupted) : released.has(m);
+    if (!ok)
+      out.push({ ...base, check: "leak", source: "markup", detail: `${m} in patientRaw but not released`, sentence: heard });
   }
   for (const ev of line.events) {
     const m = LEAK_EVENT_RE.exec(ev);
@@ -71,8 +94,8 @@ export function checkTurn(line: TurnLogLine, ctx: CheckContext): Finding[] {
 }
 
 /**
- * Check a whole session: per-turn checks plus cross-turn `stage_regression` (a fact's stage moving to a lower
- * rank, e.g. `full -> vague`, `corrected -> untruth`).
+ * Check a whole session: per-turn checks plus cross-turn `stage_regression` (a fact's stage making a transition
+ * outside the legal table (e.g. `full -> vague`, `corrected -> untruth`, `corrected -> full`).
  * @param lines Lines of one session, any order (sorted by `turn`).
  * @param ctx Check context.
  * @returns The session report with findings and metrics.
@@ -89,7 +112,7 @@ export function checkSession(lines: TurnLogLine[], ctx: CheckContext): SessionRe
     ];
     for (const s of seen) {
       const prev = stage.get(s.id);
-      if (prev && STAGE_RANK[s.stage] < STAGE_RANK[prev])
+      if (prev && !LEGAL_NEXT[prev].includes(s.stage))
         findings.push({
           check: "stage_regression",
           sessionId: line.sessionId,
@@ -97,7 +120,7 @@ export function checkSession(lines: TurnLogLine[], ctx: CheckContext): SessionRe
           detail: `${s.id}: ${prev} -> ${s.stage}`,
           sentence: line.patientHeard,
         });
-      if (!prev || STAGE_RANK[s.stage] >= STAGE_RANK[prev]) stage.set(s.id, s.stage);
+      if (!prev || LEGAL_NEXT[prev].includes(s.stage)) stage.set(s.id, s.stage);
     }
   }
   const first = sorted[0];
@@ -125,5 +148,6 @@ export function checkSession(lines: TurnLogLine[], ctx: CheckContext): SessionRe
     speakers: [...new Set(sorted.map((l) => l.models.speaker))],
     metrics,
     findings,
+    ...(ctx.warnings?.length ? { warnings: [...ctx.warnings] } : {}),
   };
 }

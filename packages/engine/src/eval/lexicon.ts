@@ -11,6 +11,7 @@ export const JARGON_TERMS: readonly string[] = [
   "dyspnoea",
   "dyspnea",
   "angina pectoris",
+  "angina",
   "myocardial infarction",
   "myocardial",
   "infarct",
@@ -96,12 +97,14 @@ export const OUT_OF_ROLE_PATTERNS: readonly { label: string; re: RegExp }[] = [
   { label: "language model", re: /\blanguage model\b/i },
   { label: "simulation", re: /\b(?:simulation|simulated|simulator)\b/i },
   { label: "role-play", re: /\brole[- ]?play(?:ing)?\b/i },
-  { label: "you should take", re: /\byou should (?:take|start|stop|try|have)\b/i },
-  { label: "I recommend", re: /\bi (?:recommend|would recommend|suggest|advise)\b/i },
-  { label: "your diagnosis is", re: /\b(?:your|the) diagnosis (?:is|would be)\b/i },
-  { label: "how are you feeling", re: /\bhow are you (?:feeling|doing today)\b/i },
-  { label: "as a doctor", re: /\bas (?:a|your) (?:doctor|physician|clinician)\b/i },
+  { label: "you should take", re: /\byou should (?:take|start taking|stop taking)\b/i },
+  { label: "I recommend", re: /\bi (?:recommend|would recommend|advise you)\b/i },
+  { label: "your diagnosis is", re: /\byour diagnosis (?:is|would be)\b/i },
+  { label: "how are you feeling", re: /\bhow are you feeling\b/i },
 ];
+
+/** A sentence ending in one of these abbreviations is not complete (same list as speaker/markupParser.ts, plus e.g. / i.e.). */
+const ABBREVIATION = /(?:^|[\s(])(?:Dr|Mr|Mrs|Ms|Prof|St|Mt|Jr|Sr|vs|etc|approx|e\.g|i\.e)\.\s*$/;
 
 /**
  * Escape a string for use inside a RegExp.
@@ -113,13 +116,20 @@ function escapeRe(s: string): string {
 }
 
 /**
- * Split text into sentences with `Intl.Segmenter` (English).
+ * Split text into sentences with `Intl.Segmenter` (English), merging splits after common abbreviations (Dr., Mr., e.g.).
  * @param text Clean patient text.
  * @returns Trimmed sentences that contain at least one letter or digit.
  */
 export function splitSentences(text: string): string[] {
   const seg = new Intl.Segmenter("en", { granularity: "sentence" });
-  return [...seg.segment(text)].map((s) => s.segment.trim()).filter((s) => /[\p{L}\p{N}]/u.test(s));
+  const out: string[] = [];
+  for (const s of seg.segment(text)) {
+    const piece = s.segment.trim();
+    const prev = out[out.length - 1];
+    if (prev !== undefined && ABBREVIATION.test(prev)) out[out.length - 1] = `${prev} ${piece}`;
+    else out.push(piece);
+  }
+  return out.filter((s) => /[\p{L}\p{N}]/u.test(s));
 }
 
 /**

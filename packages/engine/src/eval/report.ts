@@ -114,7 +114,9 @@ export function renderMarkdown(reports: SessionReport[], summaries: PersonaSumma
       `| ${s.personaId} | ${s.sessions} | ${s.turns} | ${s.leaks} (${s.leaksMarkup}+${s.leaksEvents}) | ` +
         `${(s.jargonRate * 100).toFixed(1)}% | ${s.outOfRole} | ${s.tooLong} | ${s.stageRegressions} | ${s.meanSentences.toFixed(2)} |`,
     );
-  const origin = [...new Set(reports.flatMap((r) => r.speakers.map((sp) => `${sp}`)))].join(", ");
+  const warnings = [...new Set(reports.flatMap((r) => r.warnings ?? []))];
+  if (warnings.length) lines.push("", ...warnings.map((w) => `WARNING: ${w}`));
+  const origin =[...new Set(reports.flatMap((r) => r.speakers.map((sp) => `${sp}`)))].join(", ");
   const modes = [...new Set(reports.flatMap((r) => r.modes))].join(", ");
   lines.push("", `Speaker(s): ${origin || "n/a"}; log mode(s): ${modes || "n/a"}. Numbers from a template speaker or fake engine prove the policy/plumbing, not the LLM Speaker.`);
   return lines.join("\n");
@@ -140,9 +142,13 @@ export function runEval(files: string[], opts: RunEvalOptions): RunEvalResult {
       const cached = ctxCache.get(caseId);
       if (cached) return cached;
       const file = join(opts.casesDir, `${caseId}.case.json`);
-      const ctx = existsSync(file)
-        ? contextFromCase(JSON.parse(readFileSync(file, "utf8")) as CaseForContext)
-        : { maxSentences: () => undefined };
+      let ctx: CheckContext;
+      if (existsSync(file)) ctx = contextFromCase(JSON.parse(readFileSync(file, "utf8")) as CaseForContext);
+      else {
+        const warning = `case file not found: ${file}; too_long, banned terms and ICE ids were not checked`;
+        console.warn(`[eval] ${warning}`);
+        ctx = { maxSentences: () => undefined, warnings: [warning] };
+      }
       ctxCache.set(caseId, ctx);
       return ctx;
     });
