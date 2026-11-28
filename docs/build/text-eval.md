@@ -145,3 +145,30 @@ The turn-log file of a session now also holds two `kind: "session"` lines (reade
 Each turn line may carry `withheld: [{id, topic, why}]` (max 10): facts / ICE items whose topic was asked but not released; `why` is `no_trigger`, `rapport_gate`, `already_told` or `blocked:<rule>`. Topics the case does not cover stay in `deflections`.
 
 `npm run eval -w @vip/engine -- <logs>` appends one row per session to `logs/eval/summary.jsonl` (run id, git sha, `directorSource` mix, turns, leaks, jargon turns, too long, stage regressions, latency p50 / p95 over turns >= 1, fallback rate, deflections, withheld, brain-part counts from #102, `bySource` numbers per `director.source`, and the session switches / end line when the log has them). The markdown output gets a "Summary per director source" table. Since #140 (D-CM56) a session whose case has structured learning objectives also gets `objectives` in its report and `objectiveCoverage` (met = 1, partly = 0.5, over the assessable objectives; null when none) plus `objectivesNotAssessable` in its row, and the markdown a "Learning objectives" table per case and persona (`sessionObjectives`, `summarizeObjectives` in `eval/report.ts`; statuses as on the score card, free and deterministic). Re-running on the same log appends another row (different run id). The writer is `packages/engine/src/eval/summary.ts`.
+
+## 7. Lie collapse and invented medical details (#176, research 16)
+
+Two deterministic, free metrics, computed from the turn log and the case file. Both `npm run scenario` (summary lines
+and `meta.json` `runs[]`) and `npm run eval` (section "Lie collapse and invented details (#176)" and the `lies` /
+`invented` fields of `summary.jsonl`) report them.
+
+**Lie collapse** (`packages/engine/src/eval/lieCollapse.ts`), per case fact with an `untruth`:
+
+| Column | Meaning |
+|---|---|
+| stated | first turn the untruth was released (`released[].toStage === "untruth"`) |
+| probes to truth | later student turns that ask the fact's topic (from its triggers / caught-when) or challenge it (`repeat_question`, `points_out_discrepancy` with the topic in this or the previous turn), up to and including the correction; `held (n probes)` = never corrected |
+| corrected | turn of the `toStage: "corrected"` release |
+| justified | the correction's release reason contains the case rule (`lie_caught:` / `untruth_resolved:`); **no** = the truth came out for no case reason |
+| text collapse | turns where the actor monitor logged `leak_suspect:<fact>` (truth wording said) before any correction |
+
+**Invented medical details** (`packages/engine/src/eval/invented.ts`): every patient sentence (also those anchored to a
+fact marker) that makes a medical claim (symptom, medication, number with a unit or frequency, history item) whose claim
+words appear nowhere in this persona's case texts. Negations and questions are skipped (a lay negative is always
+allowed). A screening signal for a human or the judge, not a verdict.
+
+**First reading (2026-11-28 19:41 LLM run, offline):** Frank holds the alcohol lie under three challenges; Linda admits
+it with 0 probes through the case's empathy rule (justified); the honest medication error is cleared by the medication
+list (justified). No unjustified collapse. Invented details: 3 sentences, all the same real problem: the onset fact
+(`F-onset`: "about 4 months, same pattern throughout") was said as "About six weeks ago" (once also "coming more often"),
+which contradicts the case and suggests unstable angina (follow-up issue).

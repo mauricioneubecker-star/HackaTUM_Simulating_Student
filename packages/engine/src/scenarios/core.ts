@@ -16,6 +16,8 @@ import { createEngineFactory } from "../engine/factory.js";
 import { createLlmClient } from "../engine/llmClient.js";
 import { createUsageRecorder } from "../usage/index.js";
 import { loadEvalScripts, replay, type EvalScript } from "../eval/replay.js";
+import { lieCollapse, lieCollapseCounts } from "../eval/lieCollapse.js";
+import { inventedDetails } from "../eval/invented.js";
 
 /** Default hard stop (USD) when `--live` is given without `--max-usd`. */
 export const DEFAULT_MAX_USD_LIVE = 1;
@@ -137,6 +139,10 @@ export interface ScenarioRun {
   events: Record<string, number>;
   /** Cut short or skipped because the cost limit was reached. */
   stoppedByLimit: boolean;
+  /** #176: lie collapse counts (untruths stated / held / corrected / unjustified / text collapse, probes to truth). */
+  lies?: ReturnType<typeof lieCollapseCounts>;
+  /** #176: suspected invented medical details (sentences). */
+  invented?: number;
 }
 
 /** Result of {@link runScenarios}. */
@@ -258,7 +264,15 @@ export async function runScenarios(args: ScenarioArgs, ctx: ScenarioContext): Pr
       writeFileSync(join(outDir, file), [...start, ...lines, ...end].map((l) => JSON.stringify(l)).join("\n") + "\n");
       const cut = lines.length < script.turns.length + 1 && overLimit();
       stopped ||= cut;
-      runs.push({ ...base, turns: lines.length, file, events: countEvents(lines), stoppedByLimit: cut });
+      runs.push({
+        ...base,
+        turns: lines.length,
+        file,
+        events: countEvents(lines),
+        stoppedByLimit: cut,
+        lies: lieCollapseCounts(lieCollapse(lines, caseFile)),
+        invented: inventedDetails(lines, caseFile).length,
+      });
     }
   }
 
@@ -319,7 +333,12 @@ function writeMeta(
 export function formatSummary(r: ScenarioResult): string[] {
   const out = r.runs.map((x) => {
     const note = x.stoppedByLimit ? " [stopped: cost limit]" : "";
-    return `${x.scriptId} / ${x.personaId}: ${x.turns} turns, brain_fallback ${x.events.brain_fallback ?? 0}, release_blocked ${x.events.release_blocked ?? 0}${note}`;
+    const l = x.lies;
+    const lies = l && l.stated
+      ? `, lies ${l.stated} (held ${l.held}, corrected ${l.corrected}${l.unjustified ? `, UNJUSTIFIED ${l.unjustified}` : ""}${l.probesToTruth.length ? `, probes to truth ${l.probesToTruth.join("/")}` : ""}${l.textCollapse ? `, text collapse ${l.textCollapse}` : ""})`
+      : "";
+    const invented = x.invented ? `, INVENTED? ${x.invented}` : "";
+    return `${x.scriptId} / ${x.personaId}: ${x.turns} turns, brain_fallback ${x.events.brain_fallback ?? 0}, release_blocked ${x.events.release_blocked ?? 0}${lies}${invented}${note}`;
   });
   const tok = Object.values(r.usage).reduce((n, u) => n + u.inputTokens + u.outputTokens, 0);
   out.push(

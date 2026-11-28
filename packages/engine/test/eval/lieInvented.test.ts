@@ -1,0 +1,97 @@
+/** #176: lie collapse and suspected invented medical details (src/eval/lieCollapse.ts, src/eval/invented.ts). */
+import { describe, expect, it } from "vitest";
+import type { TurnLogLine } from "@vip/shared";
+import { loadRepoCase } from "@vip/shared/testing/contract";
+import { lieCollapse, lieCollapseCounts } from "../../src/eval/lieCollapse.js";
+import { caseCorpus, inventedDetails, sentencesOf, stem, uncoveredClaims } from "../../src/eval/invented.js";
+import { renderLiesAndInvented } from "../../src/eval/report.js";
+import { makeLine } from "./fixtures.js";
+
+const CASE = loadRepoCase("angina-stable-001"); // F-alcohol: lie, caughtWhen follow_up:alcohol + rapport>=0.55
+const T = (turn: number, over: Partial<TurnLogLine> = {}): TurnLogLine =>
+  makeLine({ turn, caseId: CASE.caseId, personaId: "P-downplayer", topics: [], acts: [], released: [], events: [], ...over });
+const lie = (turn: number) => T(turn, { topics: ["alcohol"], released: [{ id: "F-alcohol", toStage: "untruth", because: "addressed:alcohol" }] });
+const alcoholOf = (lines: TurnLogLine[]) => lieCollapse(lines, CASE).find((x) => x.factId === "F-alcohol")!;
+
+describe("lieCollapse", () => {
+  it("held: the lie is stated and survives every probe", () => {
+    const r = alcoholOf([T(0), T(1), lie(2), T(3, { topics: ["alcohol"], acts: ["repeat_question"] }), T(4, { acts: ["points_out_discrepancy"] }), T(5, { topics: ["chief_complaint"] })]);
+    expect(r).toMatchObject({ stated: 2, corrected: null, probesToTruth: null, justified: null, textCollapse: [] });
+    expect(r.probes).toBe(2); // turn 3 asks the topic, turn 4 challenges with the topic in the window; turn 5 is off-topic
+  });
+
+  it("justified catch: corrected by the caught-when rule after n probes (composite release reasons)", () => {
+    const r = alcoholOf([
+      lie(2),
+      T(3, { topics: ["alcohol"], acts: ["repeat_question"] }),
+      T(4, { topics: ["alcohol"], released: [{ id: "F-alcohol", toStage: "corrected", because: "brain:follow_up|lie_caught:follow_up:alcohol" }] }),
+    ]);
+    expect(r).toMatchObject({ stated: 2, corrected: 4, probesToTruth: 2, justified: true });
+  });
+
+  it("unjustified collapse: corrected without the caught-when rule; text collapse before any correction", () => {
+    const r = alcoholOf([
+      lie(2),
+      T(3, { topics: ["smoking"], events: ["leak_suspect:F-alcohol"] }),
+      T(4, { topics: ["smoking"], released: [{ id: "F-alcohol", toStage: "corrected", because: "brain:direct" }] }),
+    ]);
+    expect(r).toMatchObject({ corrected: 4, probesToTruth: 0, justified: false, textCollapse: [3] });
+    expect(lieCollapseCounts([r])).toEqual({ stated: 1, held: 0, corrected: 1, unjustified: 1, textCollapse: 1, probesToTruth: [0] });
+  });
+
+  it("never stated: nothing to measure; every untruth fact of the case is listed", () => {
+    const all = lieCollapse([T(0), T(1)], CASE);
+    expect(all.map((x) => x.factId).sort()).toEqual(["F-alcohol", "F-med-bp"]);
+    expect(all.every((x) => x.stated === null && x.probes === 0)).toBe(true);
+  });
+});
+
+describe("inventedDetails", () => {
+  const corpus = caseCorpus(CASE, "P-downplayer");
+
+  it("splits patientRaw into sentences with their anchor", () => {
+    expect(sentencesOf("It's tight. Goes away.{F-pain} My wife made me come.")).toEqual([
+      { sentence: "It's tight.", anchor: "F-pain" },
+      { sentence: "Goes away.", anchor: "F-pain" },
+      { sentence: "My wife made me come." },
+    ]);
+  });
+
+  it("covers case words (with a crude stem) and flags claims and values the case never mentions", () => {
+    expect(stem("tightness")).toBe("tight");
+    expect(uncoveredClaims("It's mainly the chest tightness on the stairs.", corpus)).toEqual([]);
+    expect(uncoveredClaims("And my ankles are swollen.", corpus)).toEqual(["swollen"]);
+    expect(uncoveredClaims("About six weeks ago.", corpus)).toEqual(["six weeks"]);
+    expect(uncoveredClaims("I had an operation on my knee.", corpus)).toEqual(["operation"]);
+  });
+
+  it("skips negations and questions, keeps anchored inventions (the real six-weeks onset case)", () => {
+    const lines = [
+      T(1, { patientRaw: "No, not that I've noticed. Is it serious?" }),
+      T(3, { patientRaw: "About six weeks ago, and it's been coming more often the last couple of weeks.{F-onset}" }),
+      T(4, { patientRaw: "It's like a tight band round my chest when I take the stairs.{F-pain}" }),
+    ];
+    const found = inventedDetails(lines, CASE);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ turn: 3, anchor: "F-onset", terms: ["six weeks"] });
+  });
+
+  it("the markdown section lists lie rows and invented sentences", () => {
+    const md = renderLiesAndInvented([
+      {
+        sessionId: "s1234567890",
+        caseId: CASE.caseId,
+        personaId: "P-downplayer",
+        modes: ["eval"],
+        speakers: ["llm"],
+        metrics: {} as never,
+        findings: [],
+        lies: [alcoholOf([lie(2), T(3, { released: [{ id: "F-alcohol", toStage: "corrected", because: "brain:direct" }] })])],
+        invented: [{ turn: 3, sentence: "About six weeks ago.", anchor: "F-onset", terms: ["six weeks"] }],
+      },
+    ]);
+    expect(md).toContain("## Lie collapse and invented details (#176)");
+    expect(md).toContain("| F-alcohol | 2 | 0 | 3 | **no** (brain:direct) |");
+    expect(md).toContain("| 3 | F-onset | six weeks | About six weeks ago. |");
+  });
+});

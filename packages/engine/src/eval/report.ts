@@ -9,6 +9,8 @@ import { validateCase } from "../cases/validate.js";
 import { hasStructuredObjectives, objectiveCoverage } from "../debrief/objectives.js";
 import type { ObjectiveCoverage } from "../debrief/objectives.js";
 import { buildScoreCard } from "../debrief/score.js";
+import { lieCollapse } from "./lieCollapse.js";
+import { inventedDetails } from "./invented.js";
 import { addBrainUsage, emptyBrainUsage, renderBrainUsage } from "./brainUsage.js";
 import { checkSession, contextFromCase } from "./checks.js";
 import { appendSummaryRows, buildSummaryRow, renderBySource, type SummaryRow } from "./summary.js";
@@ -183,6 +185,43 @@ export function renderObjectives(rows: readonly ObjectiveSummary[]): string {
 }
 
 /**
+ * Markdown section of #176: lie collapse per session and untruth fact, then the suspected invented details.
+ * @param reports Session reports (those without the case file are skipped).
+ * @returns A heading and tables, or "" when no session has the metrics.
+ */
+export function renderLiesAndInvented(reports: readonly SessionReport[]): string {
+  const withMetrics = reports.filter((r) => r.lies || r.invented);
+  if (withMetrics.length === 0) return "";
+  const out = [
+    "## Lie collapse and invented details (#176)",
+    "",
+    "Probes = later student turns that ask the untruth's topic or challenge it (repeat / discrepancy) up to the truth. Justified = the correction's release reason is the case's caught-when rule. Text collapse = the actor monitor heard the truth's wording before any correction.",
+    "",
+    "| case | persona | session | fact | stated (turn) | probes to truth | corrected (turn) | justified | text collapse (turns) |",
+    "|---|---|---|---|---|---|---|---|---|",
+  ];
+  for (const r of withMetrics) {
+    for (const l of r.lies ?? []) {
+      if (l.stated === null && l.corrected === null && l.textCollapse.length === 0) continue;
+      const probes = l.probesToTruth === null ? (l.stated === null ? "-" : `held (${l.probes} probe${l.probes === 1 ? "" : "s"})`) : String(l.probesToTruth);
+      const justified = l.justified === null ? "-" : l.justified ? "yes" : `**no** (${cell(l.because ?? "")})`;
+      out.push(
+        `| ${cell(r.caseId)} | ${cell(r.personaId)} | ${cell(r.sessionId)} | ${cell(l.factId)} | ${l.stated ?? "-"} | ${probes} | ${l.corrected ?? "-"} | ${justified} | ${l.textCollapse.join(", ") || "-"} |`,
+      );
+    }
+  }
+  const invented = withMetrics.flatMap((r) => (r.invented ?? []).map((f) => ({ r, f })));
+  out.push("", `**Suspected invented medical details:** ${invented.length} sentence(s) (claim words not in the case texts; a screening signal, not a verdict).`);
+  if (invented.length) {
+    out.push("", "| case | persona | turn | anchored to | unmatched | sentence |", "|---|---|---|---|---|---|");
+    for (const { r, f } of invented) {
+      out.push(`| ${cell(r.caseId)} | ${cell(r.personaId)} | ${f.turn} | ${cell(f.anchor ?? "-")} | ${cell(f.terms.join(", "))} | ${cell(f.sentence)} |`);
+    }
+  }
+  return out.join("\n");
+}
+
+/**
  * Escape a string for a markdown table cell.
  * @param s Text.
  * @returns Single-line, pipe-safe text.
@@ -283,7 +322,12 @@ export function runEval(files: string[], opts: RunEvalOptions): RunEvalResult {
     const checked = checkSession(lines, contextFor(lines[0]!.caseId));
     const caseFile = caseFor(lines[0]!.caseId);
     const objectives = caseFile ? sessionObjectives(lines, caseFile) : undefined;
-    const report: SessionReport = objectives ? { ...checked, objectives } : checked;
+    const report: SessionReport = {
+      ...checked,
+      ...(objectives ? { objectives } : {}),
+      // #176: lie collapse and suspected invented medical details (need the case file).
+      ...(caseFile ? { lies: lieCollapse(lines, caseFile), invented: inventedDetails(lines, caseFile) } : {}),
+    };
     const path = join(opts.outDir, `${report.sessionId.replace(/[^A-Za-z0-9._-]/g, "_")}.report.json`);
     writeFileSync(path, JSON.stringify(report, null, 2) + "\n");
     reports.push(report);
@@ -304,6 +348,11 @@ export function runEval(files: string[], opts: RunEvalOptions): RunEvalResult {
   if (opts.summaryFile !== false) appendSummaryRows(opts.summaryFile ?? join(opts.outDir, "summary.jsonl"), rows);
   const bySource = renderBySource(rows);
   const objectivesMd = renderObjectives(summarizeObjectives(reports));
-  const markdown = renderMarkdown(reports, summaries) + (bySource ? `\n\n${bySource}` : "") + (objectivesMd ? `\n\n${objectivesMd}` : "");
+  const liesMd = renderLiesAndInvented(reports);
+  const markdown =
+    renderMarkdown(reports, summaries) +
+    (bySource ? `\n\n${bySource}` : "") +
+    (objectivesMd ? `\n\n${objectivesMd}` : "") +
+    (liesMd ? `\n\n${liesMd}` : "");
   return { reports, summaries, written, rows, markdown };
 }
