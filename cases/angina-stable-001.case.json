@@ -22,7 +22,7 @@
         "truth": "retrosternal pressure on exertion (stairs, cold air) for 6 weeks, 5-10 min, relieved by rest within minutes",
         "lay": "It's like a tight band round my chest when I take the stairs. Goes away if I stand still for a few minutes.",
         "reveal": "open_question",
-        "triggers": ["specific_question:chief_complaint", "specific_question:pain_site", "specific_question:pain_character"],
+        "triggers": ["specific_question:chief_complaint", "specific_question:pain_site", "specific_question:pain_character", "specific_question:relief"],
         "keywords": ["chest", "pain", "tight", "pressure", "hurt"],
         "body": { "region": "chest", "felt": "Like a tight band round my chest when I take the stairs" }
       },

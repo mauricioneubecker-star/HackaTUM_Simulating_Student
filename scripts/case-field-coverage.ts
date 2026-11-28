@@ -2,11 +2,15 @@
  * `npx tsx scripts/case-field-coverage.ts [--check]`: writes `docs/build/case-field-coverage.md` (issue #91), the
  * matrix of which case-schema field is read by whom. The rows come from the schema (zod introspection) and the
  * hand-maintained `CASE_FIELD_USAGE` map in packages/engine/src/cases/fieldUsage.ts; edit the map, not the doc.
- * With `--check` it only exits 1 if the doc is out of date.
+ * With `--check` it only exits 1 if the doc is out of date. With `--empty-topics` it writes nothing and prints, per
+ * case and persona, the QuestionTopics no fact or ICE item covers (#91 R2: the brain's "Nothing in the case" list,
+ * the only topics that take `not_in_case`), for author review.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import type { MvpCaseFile } from "@vip/shared";
 import { CASE_FIELD_USAGE, CASE_SCHEMA_PATHS, LEVEL2_TYPE_ONLY_FIELDS } from "../packages/engine/src/cases/fieldUsage.js";
+import { ReleaseRules } from "../packages/engine/src/director/releaseAllowed.js";
 
 const OUT = resolve(import.meta.dirname, "../docs/build/case-field-coverage.md");
 
@@ -65,8 +69,24 @@ function render(): string {
   ].join("\n");
 }
 
+/**
+ * Print each repo case's topics without content per persona (`--empty-topics`).
+ * @returns Nothing; writes to stdout.
+ */
+function printEmptyTopics(): void {
+  const dir = resolve(import.meta.dirname, "../cases");
+  for (const file of readdirSync(dir).filter((f) => f.endsWith(".case.json")).sort()) {
+    const caseFile = JSON.parse(readFileSync(resolve(dir, file), "utf8")) as MvpCaseFile;
+    for (const p of caseFile.personas) {
+      console.log(`${caseFile.caseId} ${p.id}: ${new ReleaseRules(caseFile, p.id).topicIndex().absent.join(", ")}`);
+    }
+  }
+}
+
 const text = render();
-if (process.argv.includes("--check")) {
+if (process.argv.includes("--empty-topics")) {
+  printEmptyTopics();
+} else if (process.argv.includes("--check")) {
   let current = "";
   try { current = readFileSync(OUT, "utf8"); } catch { /* missing */ }
   if (current !== text) { console.error("docs/build/case-field-coverage.md is out of date: run npx tsx scripts/case-field-coverage.ts"); process.exit(1); }

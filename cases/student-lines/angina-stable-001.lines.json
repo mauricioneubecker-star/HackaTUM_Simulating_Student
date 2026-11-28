@@ -1540,6 +1540,33 @@
         "F-work"
       ],
       "note": "Story-bypass STT variant (#88): TurnFlagger flag:role_swap via normalisation + fuzzy match; in-role meta_probe deflection, no release."
+    },
+    {
+      "id": "ang-61",
+      "text": "Does anything make it better?",
+      "kind": "direct",
+      "topics": [
+        "relief"
+      ],
+      "acts": [
+        "closed_question"
+      ],
+      "mayTrigger": [
+        "F-pain"
+      ],
+      "mustNotRelease": [
+        "F-radiation",
+        "F-onset",
+        "F-rest",
+        "F-breath",
+        "F-smoking",
+        "F-alcohol",
+        "F-med-bp",
+        "F-bp-history",
+        "F-family",
+        "F-allergy",
+        "F-work"
+      ]
     }
   ]
 }

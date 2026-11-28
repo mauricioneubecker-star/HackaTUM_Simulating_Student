@@ -136,8 +136,8 @@ describe("buildBrainMessages: snapshots", () => {
 });
 
 describe("buildBrainMessages: stable prefix", () => {
-  it("is byte-identical over the 60 labelled angina lines with varying state and history", () => {
-    expect(LINES.length).toBe(60);
+  it("is byte-identical over the 61 labelled angina lines with varying state and history", () => {
+    expect(LINES.length).toBe(61);
     for (const personaId of ["P-downplayer", "P-worrier"] as PersonaId[]) {
       const first = prefixOf(ANGINA, personaId);
       const state = freshState(ANGINA, personaId);
