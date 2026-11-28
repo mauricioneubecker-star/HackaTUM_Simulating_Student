@@ -1,5 +1,6 @@
 /**
- * Turn log line v0.2 (DRAFT; contract section 0.2.5): CONTRACTS.md §3.
+ * Turn log line v0.2 (line format `v: "0.2"`): CONTRACTS.md §3.
+ * Current contract version and status: see coordination/CONTRACTS.md §3.
  *
  * One JSON object per patient turn, JSON Lines, one file per session:
  * logs/<YYYY-MM-DD>/<sessionId>.jsonl (gitignored). Written by whoever runs

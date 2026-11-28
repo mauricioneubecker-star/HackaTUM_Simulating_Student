@@ -1,5 +1,6 @@
 /**
- * VIP case schema v0.2.7 (DRAFT; files keep schemaVersion "0.2"): normative types for CONTRACTS.md §1.
+ * VIP case schema (files keep schemaVersion "0.2"): normative types for CONTRACTS.md §1.
+ * Current version and status (AGREED since 0.2.6, D-MN2): see coordination/CONTRACTS.md §1.
  *
  * Runtime validation: Zod schemas in packages/engine (task T-CM2) must accept
  * exactly this shape and enforce the validation rules in CONTRACTS.md §1.

@@ -1,5 +1,5 @@
 /**
- * VIP patient runtime contract v0.1.9 (DRAFT): CONTRACTS.md §5.
+ * VIP patient runtime contract: CONTRACTS.md §5 (current version and status: see coordination/CONTRACTS.md §5).
  * Session orchestration on top of PatientEngine (Encounter): ./encounter.ts.
  *
  * Interfaces between the parts of the conversational engine
