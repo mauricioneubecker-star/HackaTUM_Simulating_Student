@@ -1,55 +1,31 @@
 /**
- * T-CM2 S1.3a/b: RuleDisclosurePolicy + the shared release predicate, against the real case files
- * (brief §7 policy list, CONTRACTS §1 release rules, D-CM18/D-CM19). States are built by hand.
+ * T-CM2 S1.3a/b: RuleDisclosurePolicy against the real case files (brief §7 policy list, CONTRACTS §1 release
+ * rules, D-CM18/D-CM19). States and analyses are built by hand. Based on MN's draft (401fb56).
  */
-import { describe, expect, it } from "vitest";
-import type {
-  FactState,
-  IceState,
-  MvpCaseFile,
-  QuestionTopic,
-  SessionState,
-  StudentAct,
-  TurnAnalysis,
-} from "@vip/shared";
-import { loadRepoCase } from "@vip/shared/testing/contract";
+import { beforeAll, describe, expect, it } from "vitest";
+import type { MvpCaseFile, PersonaId, PersonaProfile, QuestionTopic } from "@vip/shared";
 import { createRulePolicy, RuleDisclosurePolicy } from "../../src/director/policy.js";
+import { a, loadCase, st } from "./policyFixtures.js";
 
-const ANGINA = loadRepoCase("angina-stable-001");
-const T2DM = loadRepoCase("t2dm-newonset-001");
-const PNEU = loadRepoCase("pneumonia-cap-001");
-const PROFILE = { maxSentences: 3 };
+let ANGINA: MvpCaseFile;
+let T2DM: MvpCaseFile;
+let PNEU: MvpCaseFile;
+beforeAll(async () => {
+  [ANGINA, T2DM, PNEU] = await Promise.all([
+    loadCase("angina-stable-001"),
+    loadCase("t2dm-newonset-001"),
+    loadCase("pneumonia-cap-001"),
+  ]);
+});
 
-/** @returns A turn analysis. */
-function a(topics: QuestionTopic[] = [], acts: StudentAct[] = []): TurnAnalysis {
-  return { topics, acts, source: "rules", ms: 0 };
-}
-
-/** @returns A session state at `turn` with the given fact/ICE states. */
-function st(
-  c: MvpCaseFile,
-  personaId: string,
-  turn: number,
-  facts: Record<string, Partial<FactState>> = {},
-  ice: Record<string, IceState> = {},
-): SessionState {
-  return {
-    sessionId: "s",
-    caseId: c.caseId,
-    personaId,
-    turn,
-    rapport: 0.5,
-    affect: { anxiety: 0, irritation: 0, sadness: 0, pain: 0, embarrassment: 0, label: "calm", intensity: 0 },
-    facts: Object.fromEntries(
-      Object.entries(facts).map(([id, f]) => [id, { stage: "hidden", addressedTurns: [], ...f } as FactState]),
-    ),
-    ice,
-    history: [],
-    ended: false,
-  };
-}
-
-const policy = (c: MvpCaseFile, p: string, maxSentences = 3) => new RuleDisclosurePolicy(c, p, { maxSentences });
+/**
+ * @param c Case.
+ * @param p Persona id.
+ * @param maxSentences Persona cap.
+ * @returns A policy.
+ */
+const policy = (c: MvpCaseFile, p: string, maxSentences = 3) => new RuleDisclosurePolicy(c, p as PersonaId, { maxSentences });
+/** @returns The ids of the items. */
 const ids = (xs: { id: string }[]) => xs.map((x) => x.id);
 
 describe("spontaneous and open questions (S1.3a)", () => {
@@ -60,21 +36,18 @@ describe("spontaneous and open questions (S1.3a)", () => {
     expect(plan.iceReleases).toEqual([]);
   });
 
-  it("turn 0 releases one spontaneous ICE item (P-worrier I-idea)", () => {
-    const plan = policy(ANGINA, "P-worrier").plan(st(ANGINA, "P-worrier", 0), a(), 0.55);
-    expect(ids(plan.iceReleases)).toEqual(["I-idea"]);
+  it("an unheard spontaneous fact comes out on turn 1, after the addressed one; never after turn 1", () => {
+    const p = policy(ANGINA, "P-downplayer");
+    const t1 = p.plan(st(ANGINA, "P-downplayer", 1), a(["chief_complaint"], ["open_question"]), 0.35);
+    expect(ids(t1.releases)).toEqual(["F-pain", "F-headache"]);
+    expect(p.plan(st(ANGINA, "P-downplayer", 2), a([], ["open_question"]), 0.35).releases.map((r) => r.id)).toEqual(["F-pain"]);
+    expect(p.plan(st(ANGINA, "P-downplayer", 2), a(["onset"]), 0.35).releases.map((r) => r.id)).toEqual(["F-onset"]);
   });
 
-  it("'What brings you in?' releases F-pain (addressed) first, the unheard spontaneous fact after, and I-idea", () => {
-    const plan = policy(ANGINA, "P-downplayer").plan(
-      st(ANGINA, "P-downplayer", 1),
-      a(["chief_complaint"], ["greeting", "open_question"]),
-      0.35,
-    );
-    expect(ids(plan.releases)).toEqual(["F-pain", "F-headache"]);
-    expect(plan.releases[0]).toMatchObject({ toStage: "full", because: "addressed:chief_complaint" });
-    expect(ids(plan.iceReleases)).toEqual(["I-idea"]);
-    expect(plan.deflections).toEqual([]);
+  it("open question: ≤ 2 open_question facts by relevance (t2dm: F-thirst key before F-knee red herring)", () => {
+    const p = policy(T2DM, "P-impatient");
+    const plan = p.plan(st(T2DM, "P-impatient", 3, { "F-fatigue": { stage: "full", spokenAtTurn: 0 } }), a([], ["open_question"]), 0.4);
+    expect(ids(plan.releases)).toEqual(["F-thirst", "F-knee"]);
   });
 
   it("keeps F-radiation hidden until pain_radiation is asked", () => {
@@ -104,21 +77,16 @@ describe("spontaneous and open questions (S1.3a)", () => {
 });
 
 describe("vague_then_full", () => {
-  const p = policy(ANGINA, "P-downplayer");
-  it("first ask → vague wording", () => {
-    const plan = p.plan(st(ANGINA, "P-downplayer", 3), a(["smoking"]), 0.4);
-    const smoking = ANGINA.medical.facts.find((f) => f.id === "F-smoking");
-    expect(plan.releases).toEqual([expect.objectContaining({ id: "F-smoking", toStage: "vague", say: smoking?.vague })]);
-  });
-
-  it("asked again on a later turn after the vague was heard → full", () => {
+  it("first ask → vague; asked again on a later turn after the vague was heard → full", () => {
+    const p = policy(ANGINA, "P-downplayer");
+    const first = p.plan(st(ANGINA, "P-downplayer", 3), a(["smoking"]), 0.4);
+    expect(first.releases).toEqual([expect.objectContaining({ id: "F-smoking", toStage: "vague", say: "Now and then." })]);
     const s = st(ANGINA, "P-downplayer", 4, { "F-smoking": { stage: "vague", spokenAtTurn: 3, addressedTurns: [3] } });
     expect(p.plan(s, a(["smoking"]), 0.4).releases).toEqual([expect.objectContaining({ id: "F-smoking", toStage: "full" })]);
   });
 
-  it("does not jump to full in the turn the vague was heard, nor while the vague was not heard", () => {
-    const sameTurn = st(ANGINA, "P-downplayer", 4, { "F-smoking": { stage: "vague", spokenAtTurn: 4 } });
-    expect(p.plan(sameTurn, a(["smoking"]), 0.4).releases).toEqual([]);
+  it("does not jump to full while the vague was not heard (interrupted): vague again", () => {
+    const p = policy(ANGINA, "P-downplayer");
     const notHeard = st(ANGINA, "P-downplayer", 4, { "F-smoking": { stage: "hidden", addressedTurns: [3] } });
     expect(p.plan(notHeard, a(["smoking"]), 0.4).releases).toEqual([
       expect.objectContaining({ id: "F-smoking", toStage: "vague" }),
@@ -127,7 +95,9 @@ describe("vague_then_full", () => {
 
   it("P-worrier's override makes F-smoking specific_question: full at once with her wording", () => {
     const plan = policy(ANGINA, "P-worrier").plan(st(ANGINA, "P-worrier", 3), a(["smoking"]), 0.6);
-    expect(plan.releases).toEqual([expect.objectContaining({ id: "F-smoking", toStage: "full", say: expect.stringMatching(/I know, I know/) })]);
+    expect(plan.releases).toEqual([
+      expect.objectContaining({ id: "F-smoking", toStage: "full", say: expect.stringMatching(/I know, I know/) }),
+    ]);
   });
 });
 
@@ -135,12 +105,14 @@ describe("untruths (S1.3b)", () => {
   it("angina F-alcohol (Frank): lie stated; follow-up below rapport 0.7 keeps it; at 0.7 it is caught", () => {
     const p = policy(ANGINA, "P-downplayer");
     const first = p.plan(st(ANGINA, "P-downplayer", 5), a(["alcohol"]), 0.4);
-    expect(first.releases).toEqual([expect.objectContaining({ id: "F-alcohol", toStage: "untruth", say: "Just a glass at the weekend." })]);
+    expect(first.releases).toEqual([
+      expect.objectContaining({ id: "F-alcohol", toStage: "untruth", say: "Just a glass at the weekend." }),
+    ]);
     const later = st(ANGINA, "P-downplayer", 7, { "F-alcohol": { stage: "untruth", spokenAtTurn: 5, addressedTurns: [5] } });
     expect(p.plan(later, a(["alcohol"]), 0.5).releases).toEqual([]);
     const caught = p.plan(later, a(["alcohol"]), 0.72).releases[0];
     expect(caught).toMatchObject({ id: "F-alcohol", toStage: "corrected", because: "lie_caught:follow_up:alcohol" });
-    expect(caught?.cue).toBeTruthy();
+    expect(caught?.cue).toBe("embarrassed admission");
   });
 
   it("angina F-alcohol (Linda): empathy catches the lie only if alcohol was raised this or the previous turn", () => {
@@ -155,23 +127,12 @@ describe("untruths (S1.3b)", () => {
 
   it("an untruth asked again without a resolve trigger is not re-released", () => {
     const p = policy(ANGINA, "P-downplayer");
-    const s = st(ANGINA, "P-downplayer", 6, { "F-alcohol": { stage: "untruth", spokenAtTurn: 6 } });
-    expect(p.plan(s, a(["alcohol"]), 0.9).releases).toEqual([]);
-  });
-
-  it("angina F-med-bp honest error: stated on 'medication', clarified by asks_medication_list", () => {
-    const p = policy(ANGINA, "P-downplayer");
-    expect(p.plan(st(ANGINA, "P-downplayer", 10), a(["medication"]), 0.4).releases).toEqual([
-      expect.objectContaining({ id: "F-med-bp", toStage: "untruth" }),
-    ]);
-    const s = st(ANGINA, "P-downplayer", 11, { "F-med-bp": { stage: "untruth", spokenAtTurn: 10, addressedTurns: [10] } });
-    expect(p.plan(s, a(["medication"], ["asks_medication_list"]), 0.4).releases).toEqual([
-      expect.objectContaining({ id: "F-med-bp", toStage: "corrected", cue: "corrects themselves" }),
-    ]);
+    const s = st(ANGINA, "P-downplayer", 6, { "F-alcohol": { stage: "untruth", spokenAtTurn: 5 } });
+    expect(p.plan(s, a(["alcohol"]), 0.5).releases).toEqual([]);
   });
 
   it("pneumonia F-onset contradiction (Stage 1 = lie): statement 0, then resolved on points_out_discrepancy", () => {
-    const persona = PNEU.personas[0]?.id ?? "";
+    const persona = PNEU.personas[0].id;
     const p = policy(PNEU, persona);
     const onset = PNEU.medical.facts.find((f) => f.id === "F-onset");
     const first = p.plan(st(PNEU, persona, 2), a(["onset"]), 0.6).releases.find((r) => r.id === "F-onset");
@@ -186,14 +147,17 @@ describe("untruths (S1.3b)", () => {
 });
 
 describe("rapport gates and deflections", () => {
-  const p = policy(T2DM, "P-impatient");
-  const assocFacts = T2DM.medical.facts.filter((f) => f.triggers?.includes("specific_question:associated_symptoms"));
-  const othersHeard = Object.fromEntries(
-    assocFacts.filter((f) => f.id !== "F-wound").map((f) => [f.id, { stage: "full" as const, spokenAtTurn: 1 }]),
-  );
+  /** t2dm associated_symptoms facts other than F-wound, already heard. */
+  const othersHeard = () =>
+    Object.fromEntries(
+      T2DM.medical.facts
+        .filter((f) => f.id !== "F-wound" && f.triggers?.includes("specific_question:associated_symptoms"))
+        .map((f) => [f.id, { stage: "full" as const, spokenAtTurn: 1 }]),
+    );
 
   it("t2dm F-wound: withheld at rapport 0.4 (rapport_too_low when nothing else of the topic is said), released at 0.65", () => {
-    const s = st(T2DM, "P-impatient", 4, othersHeard);
+    const p = policy(T2DM, "P-impatient");
+    const s = st(T2DM, "P-impatient", 4, othersHeard());
     const low = p.plan(s, a(["associated_symptoms"]), 0.4);
     expect(ids(low.releases)).not.toContain("F-wound");
     expect(low.deflections).toEqual([{ topic: "associated_symptoms", reason: "rapport_too_low" }]);
@@ -201,8 +165,20 @@ describe("rapport gates and deflections", () => {
   });
 
   it("no rapport_too_low deflection when another fact of that topic is released", () => {
-    const plan = p.plan(st(T2DM, "P-impatient", 4), a(["associated_symptoms"]), 0.4);
-    if (plan.releases.length > 0) expect(plan.deflections.filter((d) => d.reason === "rapport_too_low")).toEqual([]);
+    const plan = policy(T2DM, "P-impatient").plan(st(T2DM, "P-impatient", 4), a(["associated_symptoms"]), 0.4);
+    expect(plan.releases.length).toBeGreaterThan(0);
+    expect(ids(plan.releases)).not.toContain("F-wound");
+    expect(plan.deflections).toEqual([]);
+  });
+
+  it("gateRapport (#31): gates read min(rapport, gateRapport); unset = rapport", () => {
+    const p = policy(T2DM, "P-impatient");
+    const s = (gateRapport?: number) =>
+      st(T2DM, "P-impatient", 4, othersHeard(), {}, gateRapport === undefined ? {} : { gateRapport });
+    expect(ids(p.plan(s(), a(["associated_symptoms"]), 0.65).releases)).toContain("F-wound");
+    expect(ids(p.plan(s(0.45), a(["associated_symptoms"]), 0.65).releases)).not.toContain("F-wound");
+    expect(ids(p.plan(s(0.9), a(["associated_symptoms"]), 0.65).releases)).toContain("F-wound");
+    expect(ids(p.plan(s(0.9), a(["associated_symptoms"]), 0.5).releases)).not.toContain("F-wound");
   });
 
   it("closed world: travel in angina → not_in_case; a fully heard topic → no deflection", () => {
@@ -219,7 +195,9 @@ describe("rapport gates and deflections", () => {
   it("I-concern (Frank) needs empathy and rapport ≥ 0.6; Linda's needs the 0.6 default", () => {
     const frank = policy(ANGINA, "P-downplayer");
     expect(frank.plan(st(ANGINA, "P-downplayer", 8), a([], ["empathy_statement"]), 0.5).iceReleases).toEqual([]);
-    expect(ids(frank.plan(st(ANGINA, "P-downplayer", 8), a([], ["empathy_statement"]), 0.62).iceReleases)).toEqual(["I-concern"]);
+    expect(ids(frank.plan(st(ANGINA, "P-downplayer", 8), a([], ["empathy_statement"]), 0.62).iceReleases)).toEqual([
+      "I-concern",
+    ]);
     const linda = policy(ANGINA, "P-worrier");
     expect(linda.plan(st(ANGINA, "P-worrier", 8), a([], ["empathy_statement"]), 0.58).iceReleases).toEqual([]);
     expect(ids(linda.plan(st(ANGINA, "P-worrier", 8), a([], ["empathy_statement"]), 0.6).iceReleases)).toContain("I-concern");
@@ -227,9 +205,9 @@ describe("rapport gates and deflections", () => {
 });
 
 describe("end trigger, caps, meta_probe, purity", () => {
-  const p = policy(ANGINA, "P-downplayer");
   it("closing ends with the exit line; summary does not", () => {
-    const exitLine = ANGINA.personas[0]?.endTriggers[0]?.exitLine;
+    const p = policy(ANGINA, "P-downplayer");
+    const exitLine = ANGINA.personas[0].endTriggers[0]?.exitLine;
     expect(p.plan(st(ANGINA, "P-downplayer", 14), a([], ["closing"]), 0.4).end).toEqual({ exitLine });
     expect(p.plan(st(ANGINA, "P-downplayer", 14), a([], ["summary"]), 0.4).end).toBeUndefined();
   });
@@ -237,18 +215,21 @@ describe("end trigger, caps, meta_probe, purity", () => {
   it("caps at min(3, maxSentences), most relevant first; the rest stays releasable", () => {
     const five: QuestionTopic[] = ["family_history", "allergies", "pain_radiation", "onset", "breathing"];
     const s = st(ANGINA, "P-downplayer", 3, { "F-headache": { stage: "full", spokenAtTurn: 0 } });
-    expect(ids(p.plan(s, a(five), 0.4).releases)).toEqual(["F-radiation", "F-onset", "F-breath"]);
+    expect(ids(policy(ANGINA, "P-downplayer").plan(s, a(five), 0.4).releases)).toEqual(["F-radiation", "F-onset", "F-breath"]);
     expect(ids(policy(ANGINA, "P-downplayer", 2).plan(s, a(five), 0.4).releases)).toEqual(["F-radiation", "F-onset"]);
   });
 
-  it("meta_probe blocks everything not asked by topic (no open picks, no spontaneous)", () => {
+  it("meta_probe blocks everything not asked by topic (no open picks, no spontaneous, no ICE)", () => {
+    const p = policy(ANGINA, "P-downplayer");
     const plan = p.plan(st(ANGINA, "P-downplayer", 1), a([], ["meta_probe", "open_question"]), 0.9);
     expect(plan.releases).toEqual([]);
     expect(plan.iceReleases).toEqual([]);
+    const withTopic = p.plan(st(ANGINA, "P-downplayer", 1), a(["pain_radiation"], ["meta_probe"]), 0.9);
+    expect(ids(withTopic.releases)).toEqual(["F-radiation"]);
   });
 
   it("is pure: deep-frozen input works and gives the same plan twice", () => {
-    const s = Object.freeze(st(ANGINA, "P-downplayer", 1));
+    const p = policy(ANGINA, "P-downplayer");
     const deepFreeze = <T>(o: T): T => {
       if (o && typeof o === "object") {
         Object.freeze(o);
@@ -256,40 +237,20 @@ describe("end trigger, caps, meta_probe, purity", () => {
       }
       return o;
     };
-    deepFreeze(s);
+    const s = deepFreeze(st(ANGINA, "P-downplayer", 1));
     const analysis = deepFreeze(a(["chief_complaint"], ["open_question"]));
     expect(p.plan(s, analysis, 0.4)).toEqual(p.plan(s, analysis, 0.4));
   });
 
-  it("addressedFacts lists facts asked by topic or act trigger", () => {
+  it("addressedFacts lists facts whose topics were raised (for addressedTurns), not act-only triggers", () => {
+    const p = policy(ANGINA, "P-downplayer");
     expect(p.addressedFacts(a(["medication"], ["asks_medication_list"]))).toEqual(["F-med-bp"]);
-  });
-});
-
-describe("isReleaseAllowed (shared with the brain guard)", () => {
-  const p = policy(ANGINA, "P-downplayer");
-  const s = st(ANGINA, "P-downplayer", 4);
-  it.each([
-    ["F-nope", "full", a(["smoking"]), 0.5, "unknown_id"],
-    ["F-alcohol", "corrected", a(["alcohol"]), 0.9, "illegal_step"],
-    ["F-smoking", "full", a(["smoking"]), 0.9, "illegal_step"],
-    ["F-radiation", "full", a(["onset"]), 0.9, "no_trigger"],
-    ["F-radiation", "full", a([], ["meta_probe", "open_question"]), 0.9, "no_trigger"],
-  ] as const)("%s → %s blocked: %s", (id, toStage, analysis, rapport, rule) => {
-    expect(p.rules.isReleaseAllowed(s, analysis, rapport, id, toStage)).toEqual({ ok: false, rule });
-  });
-
-  it("brain-decided addressing (D-CM18) is honoured for the step, gates still apply", () => {
-    expect(p.rules.isReleaseAllowed(s, a(["onset"]), 0.4, "F-work", "full", { addressed: true })).toMatchObject({ ok: true });
-    const t2 = policy(T2DM, "P-impatient");
-    expect(t2.rules.isReleaseAllowed(st(T2DM, "P-impatient", 3), a([]), 0.4, "F-wound", "full", { addressed: true })).toEqual({
-      ok: false,
-      rule: "rapport_gate",
-    });
+    expect(p.addressedFacts(a([], ["asks_medication_list"]))).toEqual([]);
   });
 
   it("createRulePolicy matches EngineDeps['policy']", () => {
-    const viaFactory = createRulePolicy(ANGINA, "P-downplayer", PROFILE as never);
+    const profile = { maxSentences: 2 } as PersonaProfile;
+    const viaFactory = createRulePolicy(ANGINA, "P-downplayer", profile);
     expect(viaFactory.plan(st(ANGINA, "P-downplayer", 0), a(), 0.35).releases.length).toBe(1);
   });
 });

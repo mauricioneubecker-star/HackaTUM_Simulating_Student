@@ -164,7 +164,7 @@ Errors: non-2xx with `ApiError {error, details?}`. Secrets stay server-side; COR
 
 ## §5 Patient runtime contract
 
-- **Version:** 0.1.16 · **Status:** DRAFT · **Owner:** CM (clemens) (persona/affect/speaker parts with T-CM3; Encounter with T-CM6)
+- **Version:** 0.1.17 · **Status:** DRAFT · **Owner:** CM (clemens) (persona/affect/speaker parts with T-CM3; Encounter with T-CM6)
 - **Types (normative):** [`packages/shared/src/runtime.ts`](../packages/shared/src/runtime.ts) · [`packages/shared/src/encounter.ts`](../packages/shared/src/encounter.ts) · Fake implementation for callers: [`fakeEngine.ts`](../packages/shared/src/testing/fakeEngine.ts) (`@vip/shared/testing`) · **Contract suite** both engines must pass: `runEngineContract(name, factory, opts?)` in [`contract.ts`](../packages/shared/src/testing/contract.ts) (`@vip/shared/testing/contract`, test files only). Framework-free (no LiveKit, no OpenAI types).
 
 Per student turn (`PatientEngine.respond`):
@@ -200,3 +200,5 @@ playback    → PatientEngine.commit(replyId, SpokenReport {heardText, interrupt
 **0.1.15 (additive, RM, T-CM20 #29, 2026-11-28):** optional `SpeakerContext.examplePhrases?: string[]` and `innerMonologue?: string` for non-secret behavior anchors already present in the Level-2 case types. Both actor renderers append the reminder after turn instructions, with a stable chat system prefix and unchanged behavior for absent anchors. The engine context mapping remains T-CM2-owned; no case-schema version change.
 
 **0.1.16 (additive, CM, T-CM22 #31, 2026-11-28):** `APPRAISAL_RAPPORT_MAX_DELTA` = 0.1 in `runtime.ts`: the brain's `appraisal` rapport delta is clamped tighter than the mood dimensions (`APPRAISAL_MAX_DELTA` 0.2); rule-detected rapport deltas unchanged. The actor-text monitor (`checkActorText`) is an engine-internal pure function, no contract type.
+
+**0.1.17 (additive, CM's T-CM2 session, #1 / #31, 2026-11-28):** optional `SessionState.gateRapport?: Unit` (research 14 C3): moved only by rule-detected acts (never by the brain's appraisal); every `rapport>=x` gate (facts, ICE, `caughtWhen`) reads `min(rapport, gateRapport ?? rapport)` through the one predicate `isReleaseAllowed` (rule policy and brain guard). Unset = `rapport` (unchanged behaviour). The engine writes it each student turn (T-CM2).

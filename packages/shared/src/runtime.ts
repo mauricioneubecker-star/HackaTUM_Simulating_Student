@@ -225,6 +225,14 @@ export interface SessionState {
   /** 0 = opener; increments per student turn. */
   turn: number;
   rapport: Unit;
+  /**
+   * Since §5 0.1.17 (#31, research 14 C3), optional: rapport that moves **only** from rule-detected acts (the
+   * RuleAnalyzer's acts through the AffectModel's rule signals, never the brain's appraisal). `rapport>=x` gates
+   * (facts, ICE, inside `caughtWhen`) read `min(rapport, gateRapport ?? rapport)`, so a flattered or manipulated
+   * brain cannot open a gate faster than the rules would. Unset = gates read `rapport` (e.g. `DIRECTOR=rules`, where
+   * both are equal). Written by the engine (T-CM2) each student turn.
+   */
+  gateRapport?: Unit;
   affect: AffectState;
   facts: Record<FactId, FactState>;
   ice: Record<IceId, IceState>;

@@ -2,6 +2,8 @@
  * RuleDisclosurePolicy (T-CM2 S1.3a/b): decides per turn which facts and ICE items may be said, from the session
  * state, the turn analysis and the rapport — CONTRACTS §1 release rules, D-CM18/D-CM19, brief §4.3. Every release
  * goes through ReleaseRules.isReleaseAllowed (shared with the brain guard). `plan()` is pure and deterministic.
+ * Scope (D-CM28): the rule Director is the free fallback and the test path; it is built as far as RUNBOOK §4 and
+ * the release rules need, no extra heuristics.
  */
 import type {
   Deflection,
@@ -22,13 +24,19 @@ import type {
   Unit,
 } from "@vip/shared";
 import { parseTrigger, topicsOfFact } from "./caseView.js";
-import { factStateOf, ReleaseRules, unknownTopics } from "./releaseAllowed.js";
+import { factStateOf, gateRapportOf, ReleaseRules } from "./releaseAllowed.js";
 
 /** Max releases per turn regardless of the persona (CONTRACTS §1). */
 export const MAX_RELEASES_PER_TURN = 3;
 /** Max open-question picks per turn (facts with reveal open_question on an open question). */
 export const MAX_OPEN_QUESTION_PICKS = 2;
-const RELEVANCE_ORDER: Record<MvpFact["relevance"], number> = { key: 0, risk_factor: 1, background: 2, red_herring: 3 };
+/** Release order by relevance (CONTRACTS §1: key > risk_factor > background > red_herring). */
+export const RELEVANCE_ORDER: Readonly<Record<MvpFact["relevance"], number>> = {
+  key: 0,
+  risk_factor: 1,
+  background: 2,
+  red_herring: 3,
+};
 const ICE_OPEN_ORDER: Record<MvpIce["type"], number> = { idea: 0, expectation: 1, concern: 2 };
 
 /** A release candidate with the route that allowed it (ordering + caps). */
@@ -43,9 +51,11 @@ interface Candidate {
 export class RuleDisclosurePolicy implements DisclosurePolicy {
   /** The shared release predicate (also used by the brain guard, S1.2c). */
   readonly rules: ReleaseRules;
-  private readonly maxReleases: number;
+  /** Max fact releases per turn: min(3, maxSentences), at least 1. */
+  readonly maxReleases: number;
 
   /**
+   * Build the policy for one persona.
    * @param caseFile Validated case.
    * @param personaId Persona to play.
    * @param profile Persona profile (maxSentences caps releases).
@@ -56,41 +66,42 @@ export class RuleDisclosurePolicy implements DisclosurePolicy {
   }
 
   /**
-   * Facts the student addressed this turn (topic or act trigger). The engine records the turn in
-   * `FactState.addressedTurns` for these (brief §4.4 step 3).
+   * Facts whose topics the student raised this turn. The engine records the turn in `FactState.addressedTurns`
+   * for these (brief §4.4 step 3; runtime.ts: "turns in which the student addressed this fact's topics"), in both
+   * Director modes (with `DIRECTOR=llm` pass the guarded analysis). D-CM19 (5) reads it.
    * @param analysis Turn analysis.
-   * @returns Fact ids.
+   * @returns Fact ids in case-file order.
    */
   addressedFacts(analysis: TurnAnalysis): FactId[] {
-    return this.rules.facts.filter((f) => this.rules.addressedBy(f, analysis) !== undefined).map((f) => f.id);
+    return this.rules.topicAddressedFacts(analysis);
   }
 
   /**
    * Plan this turn's releases, ICE, deflections and end trigger.
    * @param state Current state (read-only; `turn` = this turn).
    * @param analysis Topics and acts of the student turn.
-   * @param rapport Rapport after AffectModel.onStudentTurn.
+   * @param rapport Rapport after AffectModel.onStudentTurn; gates read `min(rapport, state.gateRapport)` (#31).
    * @returns The plan without affect/rapport (the engine fills them in).
    */
   plan(state: Readonly<SessionState>, analysis: TurnAnalysis, rapport: Unit): Omit<TurnPlan, "affect" | "rapport"> {
     const turn = state.turn;
+    const gate = gateRapportOf(state, rapport);
     const candidates: Candidate[] = [];
     const withheldGatedTopics = new Set<QuestionTopic>();
 
     this.rules.facts.forEach((fact, index) => {
-      const fs = factStateOf(state, fact.id);
-      const toStage = this.rules.nextStage(fact, fs.stage);
+      const toStage = this.rules.nextStage(fact, factStateOf(state, fact.id).stage);
       if (!toStage) return;
-      const verdict = this.rules.isReleaseAllowed(state, analysis, rapport, fact.id, toStage);
+      const verdict = this.rules.isReleaseAllowed(state, analysis, gate, fact.id, toStage);
       if (!verdict.ok) {
-        if (verdict.rule === "rapport_gate" && this.rules.addressedBy(fact, analysis)) {
+        if (verdict.rule === "rapport_gate") {
           for (const t of topicsOfFact(fact)) if (analysis.topics.includes(t)) withheldGatedTopics.add(t);
         }
         return;
       }
       const addressed = this.rules.addressedBy(fact, analysis) !== undefined || toStage === "corrected";
       candidates.push({
-        release: { id: fact.id, toStage, say: wordingFor(fact, toStage), ...cueFor(fact, toStage), because: verdict.because },
+        release: releaseOf(fact, toStage, verdict.because),
         route: addressed ? "addressed" : (this.rules.unprompted(fact, turn, analysis) ?? "addressed"),
         relevance: RELEVANCE_ORDER[fact.relevance],
         index,
@@ -98,7 +109,7 @@ export class RuleDisclosurePolicy implements DisclosurePolicy {
     });
 
     const releases = this.applyCaps(candidates, turn);
-    const iceReleases = this.planIce(state, analysis, rapport);
+    const iceReleases = this.planIce(state, analysis, gate);
     const deflections = this.deflections(analysis, releases, withheldGatedTopics);
     const end = this.endTrigger(analysis);
     return { turn, analysis, releases, iceReleases, deflections, ...(end ? { end } : {}) };
@@ -107,6 +118,9 @@ export class RuleDisclosurePolicy implements DisclosurePolicy {
   /**
    * Order (addressed by relevance, then open-question picks ≤ 2, then spontaneous; file order within) and cap
    * (min(3, maxSentences); turn 0: ≤ 1 spontaneous fact). The rest stays releasable.
+   * @param candidates Allowed releases with their route.
+   * @param turn Current turn.
+   * @returns Capped releases in order.
    */
   private applyCaps(candidates: Candidate[], turn: number): FactRelease[] {
     const byRelevance = (a: Candidate, b: Candidate): number => a.relevance - b.relevance || a.index - b.index;
@@ -119,11 +133,17 @@ export class RuleDisclosurePolicy implements DisclosurePolicy {
     return [...addressed, ...open, ...spontaneous].slice(0, this.maxReleases).map((c) => c.release);
   }
 
-  /** ICE: addressed items (unlock topics/acts, type topic) + ≤ 1 open-question pick; turn 0 / 1: ≤ 1 spontaneous. */
-  private planIce(state: Readonly<SessionState>, analysis: TurnAnalysis, rapport: Unit): IceRelease[] {
+  /**
+   * ICE: addressed items (unlock topics/acts, type topic) + ≤ 1 open-question pick; turn 0 / 1: ≤ 1 spontaneous.
+   * @param state Session state.
+   * @param analysis Turn analysis.
+   * @param gate Gate rapport.
+   * @returns ICE releases.
+   */
+  private planIce(state: Readonly<SessionState>, analysis: TurnAnalysis, gate: Unit): IceRelease[] {
     const out: IceRelease[] = [];
     const allowed = this.rules.ice
-      .map((item) => ({ item, verdict: this.rules.isIceReleaseAllowed(state, analysis, rapport, item.id) }))
+      .map((item) => ({ item, verdict: this.rules.isIceReleaseAllowed(state, analysis, gate, item.id) }))
       .filter((x): x is { item: MvpIce; verdict: { ok: true; because: string } } => x.verdict.ok);
     const addressed = allowed.filter((x) => this.rules.iceAddressedBy(x.item, analysis) !== undefined);
     const open = allowed
@@ -132,7 +152,7 @@ export class RuleDisclosurePolicy implements DisclosurePolicy {
       .slice(0, 1);
     const spontaneous = allowed.filter((x) => x.verdict.because.startsWith("spontaneous")).slice(0, 1);
     for (const { item, verdict } of [...addressed, ...open, ...spontaneous]) {
-      if (!out.some((r) => r.id === item.id)) out.push({ id: item.id, type: item.type, text: item.text, because: verdict.because });
+      if (!out.some((r) => r.id === item.id)) out.push(iceReleaseOf(item, verdict.because));
     }
     return out;
   }
@@ -140,13 +160,18 @@ export class RuleDisclosurePolicy implements DisclosurePolicy {
   /**
    * not_in_case for asked topics no fact/ICE has; rapport_too_low for a topic whose gated fact was withheld and
    * no other fact of that topic is released this turn. No deflection for topics whose facts are all heard.
+   * Shared with the brain guard.
+   * @param analysis Turn analysis.
+   * @param releases This turn's fact releases.
+   * @param withheldGatedTopics Topics of addressed facts blocked by their rapport gate.
+   * @returns Deflections.
    */
-  private deflections(
+  deflections(
     analysis: TurnAnalysis,
     releases: readonly FactRelease[],
     withheldGatedTopics: ReadonlySet<QuestionTopic>,
   ): Deflection[] {
-    const out: Deflection[] = unknownTopics(this.rules, analysis.topics).map((topic) => ({ topic, reason: "not_in_case" }));
+    const out: Deflection[] = this.rules.unknownTopics(analysis.topics).map((topic) => ({ topic, reason: "not_in_case" }));
     for (const topic of withheldGatedTopics) {
       const releasedSameTopic = releases.some((r) => {
         const fact = this.rules.fact(r.id);
@@ -157,8 +182,13 @@ export class RuleDisclosurePolicy implements DisclosurePolicy {
     return out;
   }
 
-  /** First persona end trigger whose `if` fires (act or topic). `summary` never ends unless a case says so. */
-  private endTrigger(analysis: TurnAnalysis): { exitLine: string } | undefined {
+  /**
+   * First persona end trigger whose `if` fires (act or topic). `summary` never ends unless a case says so.
+   * Shared with the brain guard.
+   * @param analysis Turn analysis.
+   * @returns `{exitLine}` or undefined.
+   */
+  endTrigger(analysis: TurnAnalysis): { exitLine: string } | undefined {
     for (const e of this.rules.persona.endTriggers) {
       const parsed = parseTrigger(e.if);
       const fires =
@@ -171,11 +201,12 @@ export class RuleDisclosurePolicy implements DisclosurePolicy {
 }
 
 /**
+ * What the patient conveys for a stage: vague, untruth statement (contradiction: first statement, Stage 1) or lay.
  * @param fact Effective fact.
  * @param toStage Target stage.
- * @returns What the patient conveys: vague, untruth statement (contradiction: first statement, Stage 1) or lay.
+ * @returns Wording from the case (never from the brain).
  */
-function wordingFor(fact: MvpFact, toStage: FactRelease["toStage"]): string {
+export function wordingFor(fact: MvpFact, toStage: FactRelease["toStage"]): string {
   if (toStage === "vague") return fact.vague ?? fact.lay;
   if (toStage === "untruth" && fact.untruth) {
     return fact.untruth.kind === "contradiction" ? fact.untruth.statements[0] : fact.untruth.stated;
@@ -184,16 +215,44 @@ function wordingFor(fact: MvpFact, toStage: FactRelease["toStage"]): string {
 }
 
 /**
+ * Reaction cue for a correction.
  * @param fact Effective fact.
  * @param toStage Target stage.
  * @returns `{cue}` for a correction (lie.onCaught / honest error / contradiction), else `{}`.
  */
-function cueFor(fact: MvpFact, toStage: FactRelease["toStage"]): { cue?: string } {
+export function cueFor(fact: MvpFact, toStage: FactRelease["toStage"]): { cue?: string } {
   if (toStage !== "corrected" || !fact.untruth) return {};
   if (fact.untruth.kind === "lie") return fact.untruth.onCaught ? { cue: fact.untruth.onCaught } : {};
   return { cue: fact.untruth.kind === "honest_error" ? "corrects themselves" : "clarifies what they meant" };
 }
 
-/** Policy factory for EngineDeps (one per session). */
+/**
+ * Build a FactRelease from case wording.
+ * @param fact Effective fact.
+ * @param toStage Target stage.
+ * @param because Debug reason.
+ * @returns The release.
+ */
+export function releaseOf(fact: MvpFact, toStage: FactRelease["toStage"], because: string): FactRelease {
+  return { id: fact.id, toStage, say: wordingFor(fact, toStage), ...cueFor(fact, toStage), because };
+}
+
+/**
+ * Build an IceRelease from case wording.
+ * @param item ICE item.
+ * @param because Debug reason.
+ * @returns The release.
+ */
+export function iceReleaseOf(item: MvpIce, because: string): IceRelease {
+  return { id: item.id, type: item.type, text: item.text, because };
+}
+
+/**
+ * Policy factory for EngineDeps (one per session): `deps.policy = createRulePolicy`.
+ * @param caseFile Validated case.
+ * @param personaId Persona to play.
+ * @param profile Persona profile (maxSentences).
+ * @returns A RuleDisclosurePolicy.
+ */
 export const createRulePolicy: EngineDeps["policy"] = (caseFile, personaId, profile) =>
   new RuleDisclosurePolicy(caseFile, personaId, profile);

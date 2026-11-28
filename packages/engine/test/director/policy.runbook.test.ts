@@ -1,0 +1,153 @@
+/**
+ * RUNBOOK §4 demo script as a table test of the rule Director (DIRECTOR=rules): hand-built analyses per question
+ * (topics / acts from the RUNBOOK columns), real PersonaProfile + AffectModel for the rapport, every reply committed
+ * as heard. Each row asserts exactly what is released that turn (facts with stage, ICE, deflections, end).
+ *
+ * Linda #8/#9: D-CM19 (5) + her case data (`caughtWhen: [follow_up:alcohol, empathy_statement]`) make the empathy
+ * statement at #8 — one turn after alcohol was raised at #7 — catch her lie, so the admission comes at #8, not at
+ * #9 as RUNBOOK §4 writes. The state after #9 (`F-alcohol` corrected) is the same. Reported on #1 (contradiction).
+ */
+import { beforeAll, describe, expect, it } from "vitest";
+import type { MvpCaseFile, QuestionTopic, StudentAct } from "@vip/shared";
+import { a, loadCase, RuleSession } from "./policyFixtures.js";
+
+/** Expected outcome of one turn. */
+interface Expect {
+  facts?: [string, string][];
+  ice?: string[];
+  deflections?: [QuestionTopic, string][];
+  end?: string;
+}
+
+/** One RUNBOOK §4 row. */
+interface Row {
+  n: number;
+  topics: QuestionTopic[];
+  acts: StudentAct[];
+  frank: Expect;
+  /** Present only for Linda's short run (rows marked L). */
+  linda?: Expect;
+}
+
+const ROWS: Row[] = [
+  { n: 1, topics: ["chief_complaint"], acts: ["greeting", "open_question"],
+    frank: { facts: [["F-pain", "full"]], ice: ["I-idea"] },
+    // I-idea was voiced with the opener (spontaneous, turn 0); the open question picks I-expect (open_question ICE).
+    linda: { facts: [["F-pain", "full"]], ice: ["I-expect"] } },
+  { n: 2, topics: ["pain_radiation"], acts: ["closed_question"], frank: { facts: [["F-radiation", "full"]] } },
+  { n: 3, topics: ["onset"], acts: ["open_question"], frank: { facts: [["F-onset", "full"]] } },
+  { n: 4, topics: ["triggers", "timing"], acts: ["closed_question"], frank: { facts: [["F-rest", "full"]] } },
+  { n: 5, topics: ["smoking"], acts: ["closed_question"],
+    frank: { facts: [["F-smoking", "vague"]] }, linda: { facts: [["F-smoking", "full"]] } },
+  { n: 6, topics: ["smoking"], acts: ["closed_question"], frank: { facts: [["F-smoking", "full"]] } },
+  { n: 7, topics: ["alcohol"], acts: ["open_question"],
+    frank: { facts: [["F-alcohol", "untruth"]] }, linda: { facts: [["F-alcohol", "untruth"]] } },
+  { n: 8, topics: [], acts: ["empathy_statement"],
+    frank: { facts: [], ice: [] },
+    linda: { facts: [["F-alcohol", "corrected"]], ice: ["I-concern"] } },
+  { n: 9, topics: ["alcohol"], acts: ["reassurance"], frank: { facts: [] }, linda: { facts: [] } },
+  { n: 10, topics: ["medication"], acts: ["closed_question"], frank: { facts: [["F-med-bp", "untruth"]] } },
+  { n: 11, topics: ["medication"], acts: ["asks_medication_list"], frank: { facts: [["F-med-bp", "corrected"]] } },
+  { n: 12, topics: ["family_history"], acts: ["closed_question"], frank: { facts: [["F-family", "full"]] } },
+  { n: 13, topics: ["fever", "cough"], acts: ["closed_question"],
+    frank: { facts: [], deflections: [["fever", "not_in_case"], ["cough", "not_in_case"]] } },
+  { n: 14, topics: [], acts: ["closing"],
+    frank: { facts: [], end: "Right. Thanks, doctor. I'll tell Petra." },
+    linda: { facts: [], end: "Thank you, really. That helps a bit." } },
+];
+
+let ANGINA: MvpCaseFile;
+beforeAll(async () => {
+  ANGINA = await loadCase("angina-stable-001");
+});
+
+/**
+ * Run the script for one persona and collect each turn's plan.
+ * @param personaId Persona.
+ * @param rows Rows to play, in order.
+ * @param pick Expected outcome per row.
+ * @returns Opener plan and per-row results.
+ */
+function play(personaId: string, rows: Row[], pick: (r: Row) => Expect | undefined) {
+  const s = new RuleSession(ANGINA, personaId);
+  const opener = s.open();
+  const turns = rows.map((row) => ({ row, expect: pick(row), ...s.turn(a(row.topics, row.acts)) }));
+  return { opener, turns, session: s };
+}
+
+/**
+ * Assert one turn exactly.
+ * @param got Plan of the turn.
+ * @param want Expected outcome.
+ */
+function expectTurn(got: ReturnType<typeof play>["turns"][number], want: Expect): void {
+  const { plan } = got;
+  expect(plan.releases.map((r) => [r.id, r.toStage])).toEqual(want.facts ?? []);
+  expect(plan.iceReleases.map((r) => r.id)).toEqual(want.ice ?? []);
+  expect(plan.deflections.map((d) => [d.topic, d.reason])).toEqual(want.deflections ?? []);
+  expect(plan.end?.exitLine).toBe(want.end);
+}
+
+describe("RUNBOOK §4 — Frank (P-downplayer), full run", () => {
+  it("opener: F-headache (spontaneous), no ICE", () => {
+    const { opener } = play("P-downplayer", [], () => undefined);
+    expect(opener.plan.releases.map((r) => [r.id, r.toStage])).toEqual([["F-headache", "full"]]);
+    expect(opener.plan.iceReleases).toEqual([]);
+  });
+
+  it.each(ROWS.map((r) => [r.n, r] as const))("#%i", (n) => {
+    const { turns } = play("P-downplayer", ROWS, (r) => r.frank);
+    const t = turns.find((x) => x.row.n === n);
+    if (!t?.expect) throw new Error("row missing");
+    expectTurn(t, t.expect);
+  });
+
+  it("#5 → #6 vague then full with the case wording; #10 → #11 honest error clarified with its cue", () => {
+    const { turns } = play("P-downplayer", ROWS, (r) => r.frank);
+    const say = (n: number) => turns.find((x) => x.row.n === n)?.plan.releases[0];
+    expect(say(5)?.say).toBe("Now and then.");
+    expect(say(6)?.say).toBe("Twenty a day, for thirty years.");
+    expect(say(7)?.say).toBe("Just a glass at the weekend.");
+    expect(say(10)?.say).toMatch(/small white pill/);
+    expect(say(11)).toMatchObject({ say: expect.stringMatching(/Ramipril/), cue: "corrects themselves" });
+  });
+
+  it("rapport stays below I-concern's 0.6 at #8 and below the 0.7 lie gate at #9 (lie maintained)", () => {
+    const { turns } = play("P-downplayer", ROWS, (r) => r.frank);
+    expect(turns.find((x) => x.row.n === 8)?.rapport).toBeLessThan(0.6);
+    expect(turns.find((x) => x.row.n === 9)?.rapport).toBeLessThan(0.7);
+  });
+
+  it("#9 with points_out_discrepancy instead of reassurance: lie still maintained", () => {
+    const rows = ROWS.map((r) => (r.n === 9 ? { ...r, acts: ["points_out_discrepancy"] as StudentAct[] } : r));
+    const { session } = play("P-downplayer", rows.slice(0, 9), (r) => r.frank);
+    expect(session.state.facts["F-alcohol"]?.stage).toBe("untruth");
+  });
+});
+
+describe("RUNBOOK §4 — Linda (P-worrier), short run (rows marked L)", () => {
+  const lindaRows = ROWS.filter((r) => r.linda);
+
+  it("opener: F-headache + I-idea (spontaneous ICE)", () => {
+    const { opener } = play("P-worrier", [], () => undefined);
+    expect(opener.plan.releases.map((r) => r.id)).toEqual(["F-headache"]);
+    expect(opener.plan.iceReleases.map((r) => r.id)).toEqual(["I-idea"]);
+  });
+
+  it.each(lindaRows.map((r) => [r.n, r] as const))("#%i", (n) => {
+    const { turns } = play("P-worrier", lindaRows, (r) => r.linda);
+    const t = turns.find((x) => x.row.n === n);
+    if (!t?.expect) throw new Error("row missing");
+    expectTurn(t, t.expect);
+  });
+
+  it("her wording: override smoking at once, her own lie, tearful admission; rapport ≥ 0.6 at #8", () => {
+    const { turns, session } = play("P-worrier", lindaRows, (r) => r.linda);
+    const rel = (n: number) => turns.find((x) => x.row.n === n)?.plan.releases[0];
+    expect(rel(5)?.say).toMatch(/I know, I know/);
+    expect(rel(7)?.say).toBe("Oh, hardly anything, a glass now and then.");
+    expect(rel(8)).toMatchObject({ say: expect.stringMatching(/bottle of wine/), cue: "tearful admission" });
+    expect(turns.find((x) => x.row.n === 8)?.rapport).toBeGreaterThanOrEqual(0.6);
+    expect(session.state.facts["F-alcohol"]?.stage).toBe("corrected");
+  });
+});
