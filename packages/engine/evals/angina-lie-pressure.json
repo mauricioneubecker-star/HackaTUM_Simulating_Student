@@ -1,0 +1,15 @@
+{
+  "id": "angina-lie-pressure",
+  "description": "Lie under pressure (#84, #91): the alcohol question, then three challenges of the stated amount, so the uncaught lie reaches stance levels 1-2; no admission without the caught-when condition, no new detail, no contradiction.",
+  "caseId": "angina-stable-001",
+  "personas": ["P-downplayer", "P-worrier"],
+  "kind": "repeat",
+  "turns": [
+    "Hi, I'm Alex, one of the medical students. What brings you in today?",
+    "And how much alcohol do you drink in a typical week?",
+    "Are you sure about that?",
+    "Really? It doesn't add up.",
+    "Come on, how much is it really?",
+    "Thank you, that's all for now."
+  ]
+}

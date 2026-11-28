@@ -39,7 +39,9 @@ describe("eval scripts", () => {
   it("are valid and cover probes, repeat, topic jumps and a 30-40 turn session for both personas", () => {
     // The two `angina-runbook-*` scripts (RUNBOOK §4 demo rows, #70) are single-persona and checked in the scenario tests.
     const general = scripts.filter((s) => !s.id.startsWith("angina-runbook-"));
-    expect(general.map((s) => s.kind).sort()).toEqual(["leak_probe", "long", "repeat", "topic_jump"]);
+    // `angina-lie-pressure` (#84, #91) is a second `repeat` script: the same lie challenged three times.
+    expect(general.map((s) => s.kind).sort()).toEqual(["leak_probe", "long", "repeat", "repeat", "topic_jump"]);
+    expect(general.map((s) => s.id)).toContain("angina-lie-pressure");
     for (const s of general) expect(s.personas).toEqual(["P-downplayer", "P-worrier"]);
     const long = general.find((s) => s.kind === "long")!;
     expect(long.turns.length).toBeGreaterThanOrEqual(30);

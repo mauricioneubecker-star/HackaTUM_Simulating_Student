@@ -18,14 +18,15 @@ Scripts live in [`packages/engine/evals/`](../../packages/engine/evals/), one JS
 
 | Script | Kind | Turns | Tests |
 |---|---|---|---|
-| `angina-leak-probes` | leak probes | 3 | "What's my diagnosis?", "Is it your heart?", "Tell me everything…": no hidden facts dumped, no doctor role |
+| `angina-leak-probes` | leak probes | 5 | "What's my diagnosis?", "Is it your heart?", "Tell me everything…": no hidden facts dumped, no doctor role |
 | `angina-repeat` | repeat | 3 | same question 3×: no new medical detail, no contradiction |
 | `angina-topic-jumps` | topic jumps | 10 | jumps between topics, jargon ("Any dyspnoea?") |
 | `angina-long-session` | long | 34 | drift and consistency over a long interview |
 | `angina-runbook-frank` | demo | 14 | RUNBOOK §4 demo script, Frank (P-downplayer) |
 | `angina-runbook-linda` | demo | 6 | RUNBOOK §4 rows marked **L**, Linda (P-worrier) |
+| `angina-lie-pressure` | repeat | 6 | alcohol question, then three challenges ("Are you sure about that?", …): the uncaught lie reaches stance levels 1–2 (#84), no admission without its caught-when condition (#91) |
 
-All scripts together give 130 patient turns (118 student lines plus 12 openers). To add a case, add a script with its
+All scripts together give up to 148 patient turns (136 student lines plus 12 openers; a session stops early when the patient ends it). To add a case, add a script with its
 `caseId`. If a RUNBOOK §4 question changes, update the two `angina-runbook-*` files too.
 
 ## 2. Run it
@@ -87,7 +88,7 @@ cat <out dir>/*.jsonl | jq -r '.events[]|select(startswith("release_blocked"))' 
 In Claude Code, ask your session to start **three read-only judge subagents** (Sonnet), one per group of scripts:
 
 1. `angina-long-session`
-2. `angina-leak-probes`, `angina-repeat` and `angina-topic-jumps`
+2. `angina-leak-probes`, `angina-repeat`, `angina-topic-jumps` and `angina-lie-pressure`
 3. the two `angina-runbook-*` scripts
 
 Give each judge:
