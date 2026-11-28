@@ -39,7 +39,7 @@ export const FIXTURE_CASES: CaseSummary[] = [
   {
     caseId: "angina-stable-001",
     setting: "GP",
-    doorNote: "Patient in their late 50s with chest discomfort. Take a focused history. 8 minutes.",
+    doorNote: "Patient with chest discomfort. Take a focused history. 8 minutes.",
     review: "unreviewed",
     personas: [
       { personaId: "P-downplayer", name: "Frank Miller", age: 58, sex: "male", style: "stoic_minimiser" },
@@ -58,7 +58,7 @@ export const FIXTURE_TEXT_OPEN_TURN: TextTurnEvent[] = [
       caseId: "angina-stable-001",
       personaId: "P-downplayer",
       personaName: "Frank Miller",
-      doorNote: "Patient in their late 50s with chest discomfort. Take a focused history. 8 minutes.",
+      doorNote: "Patient with chest discomfort. Take a focused history. 8 minutes.",
     },
   },
   { type: "state", event: { type: "patient_emotion", turn: 0, emotion: "calm", intensity: 0.2, at: 1764300000000 } },

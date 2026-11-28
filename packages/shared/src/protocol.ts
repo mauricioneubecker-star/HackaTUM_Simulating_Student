@@ -1,6 +1,6 @@
 /**
- * VIP client ↔ backend protocol (DRAFT): CONTRACTS.md §2 LiveKit room protocol v0.3.1
- * and §4 HTTP API v0.2.1.
+ * VIP client ↔ backend protocol (DRAFT): CONTRACTS.md §2 LiveKit room protocol v0.3.4
+ * and §4 HTTP API v0.2.2.
  *
  * The frontend (apps/web, T-CM5) only knows these types. It never sees a
  * case file: case data reaches it as CaseSummary (picker) and, behind the
