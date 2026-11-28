@@ -1,6 +1,6 @@
 # T-CM6 — Demo runbook + integration
 
-> Self-contained brief. Read first: `CLAUDE.md` (§6 milestones: always keep a backup video and a text fallback),
+> Self-contained brief. Read first: `CLAUDE.md` (§6 milestones: ~~always keep a backup video and~~ a text fallback; backup video not needed for now, D-CM36),
 > [`docs/build/README.md`](README.md) (§2–§4, §5 milestones, §6 env vars, §7 commands, §8 lockfile rule),
 > `packages/shared/src/{encounter,protocol,turnlog}.ts`, `coordination/CONTRACTS.md` §2, §3, §5, the other briefs'
 > acceptance criteria. Branch: `t-cm6-demo` · Issue: [#5](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/5) (`T-CM6`) · Area: `demo` · Owner: CM (or whoever claims it).
@@ -10,7 +10,7 @@
 First, the **Encounter** (S1.0): the transport-free session layer that agent (T-CM4), server (T-CM5) and CLI (T-CM2)
 share, so session orchestration exists once instead of three times. Then make the demo **start on one laptop with one
 command** and survive a noisy hall: install script, complete `.env.example`, `npm run demo`, warm-up, a headset +
-push-to-talk / mic-mute fallback, a rehearsed runbook with an early demo script, a backup video, and the cross-task
+push-to-talk / mic-mute fallback, a rehearsed runbook with an early demo script, a backup video, and the cross-task *(not needed for now, D-CM36, kept)*
 integration checks for M4 and M5. Apart from the Encounter this task writes little product code; it finds and
 reports integration gaps early (MESSAGES `→ owner`).
 
@@ -24,7 +24,7 @@ reports integration gaps early (MESSAGES `→ owner`).
 | root `package.json` **scripts** (`demo`, `setup`; `preinstall` exists) | |
 | `.env.example` (all vars of README §6; others post theirs `→ CM`) | `.env` (never committed) |
 | `docs/build/RUNBOOK.md` (demo runbook) | |
-| T-S12 backup video (with its owner) | |
+| T-S12 backup video (with its owner) | | *(not needed for now, D-CM36, kept)*
 
 ## 3. Behaviour spec
 
@@ -96,7 +96,7 @@ small wait loop in `scripts/`. `ENGINE` / `SPEAKER` come from `.env`; document `
   persona (loads VAD/turn-detector models, opens OpenAI STT/TTS connections, primes the Speaker prompt cache); end it.
 - **Hall noise:** a headset with a close mic; agree with T-CM5 on a mic-mute toggle (Stage 1) and, if cheap, push-to-talk
   (hold Space = unmute); with T-CM4, a demo profile with higher `interruption.minDuration` so background talk doesn't cut
-  the patient off. **Fallback order:** voice → voice with mute/PTT → text mode (no LiveKit) → backup video.
+  the patient off. **Fallback order:** voice → voice with mute/PTT → text mode (no LiveKit) → backup video. *(not needed for now, D-CM36, kept)*
 
 ### 3.5 Runbook (`docs/build/RUNBOOK.md`)
 
@@ -131,7 +131,7 @@ rule analyzer missing a topic in live STT text. Changing a question later = post
    no debug data. ✔ checklist in the status file; gaps posted `→ owner`.
 5. **S1.5 Rehearsal + warm-up + noise** (D-CM21: rehearsal and the backup run can go fully offline with `LLM_MODE=replay`; STT/TTS stay live in voice mode) (1 h): run the demo script twice with a headset in a noisy room; tune with T-CM4/T-CM5.
    ✔ two clean runs back to back.
-6. **S1.6 Backup video (T-S12)** (1 h, before Sun ~06:00): screen + audio recording of the demo script, both personas.
+6. **S1.6 Backup video (T-S12)** (1 h, before Sun ~06:00): screen + audio recording of the demo script, both personas. *(not needed for now, D-CM36, kept)*
    ✔ video file shared with the team; link in MESSAGES. **→ M5**
 
 ### Latency tracking (README §9, added 2026-11-28; early, in parallel to S1.0 / S1.1b)
@@ -159,7 +159,7 @@ rule analyzer missing a topic in live STT text. Changing a question later = post
 
 - Fresh clone → `npm run setup` → `npm run demo` works on the demo laptop without manual steps beyond filling `.env`.
 - Runbook rehearsed twice; fallback order tested (voice → mute/PTT → text → video).
-- M4 and M5 checklists done and posted; backup video exists.
+- M4 and M5 checklists done and posted; backup video exists. *(not needed for now, D-CM36, kept)*
 
 ## 6. Risks
 
@@ -170,4 +170,4 @@ rule analyzer missing a topic in live STT text. Changing a question later = post
 
 ## 7. When done — post in `coordination/MESSAGES.md`
 
-`YYYY-MM-DD HH:MM | <XX> → all | T-CM6 done: createEncounter (S1.0); npm run setup / npm run demo; runbook docs/build/RUNBOOK.md; M4/M5 checks <result>; backup video <link>. Known gaps: …`
+`YYYY-MM-DD HH:MM | <XX> → all | T-CM6 done: createEncounter (S1.0); npm run setup / npm run demo; runbook docs/build/RUNBOOK.md; M4/M5 checks <result>; backup video <link>. *(not needed for now, D-CM36, kept)* Known gaps: …`

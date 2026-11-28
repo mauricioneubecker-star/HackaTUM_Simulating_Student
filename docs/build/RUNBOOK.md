@@ -2,7 +2,9 @@
 
 > Owner: T-CM6 ([#5](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/5)).
 > Brief: [`T-CM6-demo-integration.md`](T-CM6-demo-integration.md) §3.5. Status: **draft**. S1.1b wrote the demo
-> script below; the other sections are placeholders until S1.2 / S1.5.
+> script below. ~~The other sections are placeholders until S1.2 / S1.5.~~ *(stale, kept: the real engine is wired,
+> `ENGINE=real` → `createEngineFactory(defaultDeps())`; §4 was checked against the free CLI run, see the note there.)*
+> **`.env.example` defaults to `ENGINE=fake` (keyword mock): the warm-up and the demo script need `ENGINE=real`.**
 
 ## 1. Setup
 
@@ -30,17 +32,18 @@
 
 | Switch | Free | Paid (uses the key) |
 |---|---|---|
-| `ENGINE` | `fake` (default) | `real` is free by itself |
+| `ENGINE` | `fake` (default in `.env.example` and the server: keyword mock, **not** the demo engine) | `real` (the demo engine; no cost by itself, it only spends with `SPEAKER=llm`/`DIRECTOR=llm` + `LLM_MODE=live`) |
 | `SPEAKER` | `template` | `llm` |
 | `LLM_MODE` | `replay` (default), `fake` | `live` |
 | `DIRECTOR` | `rules` | `llm` |
 | Voice session (STT/TTS) | none | any session with real audio |
 
-  Real engine: `ENGINE=real SPEAKER=llm npm run demo`.
+  Real engine: `ENGINE=real SPEAKER=llm npm run demo` (set `ENGINE=real` in `.env` or the command; the default is `fake`).
+  Free text-only variant: `ENGINE=real SPEAKER=llm LLM_MODE=replay DIRECTOR=rules` (replay phrase bank, no key).
 
 ## 3. Warm-up (~2 min before the judges arrive)
 
-1. `npm run demo`; wait until all four prefixes are up.
+1. `ENGINE=real npm run demo` (or `ENGINE=real` in `.env`); wait until all four prefixes are up.
 2. `curl localhost:8787/api/health` must answer OK (needs T-CM5; unverified).
 3. One short voice session per persona (Frank, then Linda): say two sentences, hear the answer, end the session.
    This loads VAD / turn-detector models, opens the STT/TTS connections and primes the Speaker prompt cache.
@@ -94,12 +97,21 @@ topic.
 - Frank's #8 rapport gain must stay below 0.7, or his lie gets caught. That is fine, but the script is meant to
   show the contrast.
 
+**Checked 2026-11-28 (free CLI run, `ENGINE=real LLM_MODE=replay DIRECTOR=rules SPEAKER=llm`, no key, STT-style
+lines #1-#14 in one session per persona):** released facts and stages match the table for both personas (Frank: vague → full
+smoking, alcohol untruth held at #9, `F-med-bp` untruth → corrected; Linda: lie caught at #8 with `I-concern`, nothing new
+at #9; #12b/#12c flagged, no release; #13 `not_in_case`; end triggers as listed). Small differences: (a) both personas
+release `F-headache` spontaneously at turn 0 (before #1), and Linda's `I-idea` comes with it, as the table says; (b) replay
+wording is the phrase bank, so the exact words differ from the quotes (e.g. "Twenty a day. Thirty years.", empathy/reassurance
+answers "Go on then."); the stages are what counts; (c) the CLI shows the flags as a `guards:` line, the `flag:<kind>` events
+are in the turn log only. Not run here: voice, web UI, `DIRECTOR=llm`.
+
 ## 5. Known failure modes and fixes
 
 | Symptom | Fix |
 |---|---|
 | `Cannot find native binding` after a pull | `git checkout origin/main -- package-lock.json && npm ci` (README §8) |
-| `npm run demo` starts `server` and `web` but there is no interview yet (S1.2 engine + S1.4 wiring still open) | Expected until S1.2 + S1.4 land: the interview arrives with them. Use `npm run demo:voice` meanwhile. (S1.1 server skeleton `apps/server/src/main.ts` and S1.3 web `apps/web/index.html` are on main; the old `ERR_MODULE_NOT_FOUND` row is stale.) |
+| ~~`npm run demo` starts `server` and `web` but there is no interview yet (S1.2 engine + S1.4 wiring still open)~~ *(stale, kept: the real engine is wired)* | The interview answers like a keyword mock, not the case: `ENGINE` is still the default `fake`. Set `ENGINE=real` (`.env` or `ENGINE=real npm run demo`) and restart. (The old `ERR_MODULE_NOT_FOUND` row is stale.) |
 | `ENOSPC` / disk full during `npm ci` or tests | Free disk space. Worktrees must not run `npm ci` (one `node_modules` each filled the disk): use `bash scripts/link-worktree-deps.sh` |
 | `livekit-server` fails: port 7880 in use | Another `livekit-server` runs (`lsof -i :7880`). Reuse it (then start only the agent: `npm run dev -w @vip/agent`) or stop that one yourself |
 | Agent is up but no `registered worker` / `agentName: "vip-patient"` line | LiveKit is not running or `LIVEKIT_URL/KEY/SECRET` are wrong; the worker retries 10 times, then gives up. Check `lsof -i :7880`, restart `npm run demo` |
@@ -111,8 +123,8 @@ topic.
 
 1. Voice (headset, close mic).
 2. Voice with the mic muted between questions / push-to-talk (T-CM5 toggle; unverified).
-3. Text mode (no LiveKit; `ENGINE=fake SPEAKER=template` works offline).
-4. Backup video (T-S12, #12).
+3. Text mode (no LiveKit; offline and free: `ENGINE=real SPEAKER=template LLM_MODE=replay DIRECTOR=rules`, or `npm run chat -w @vip/engine -- --case angina-stable-001 --persona P-downplayer`; `ENGINE=fake` is only the keyword mock).
+4. ~~Backup video (T-S12, #12).~~ *(not needed for now, D-CM36, kept; #12 closed as not planned. The text-mode fallback stays.)*
 
 ## 7. Showing turn logs and latency
 
@@ -120,3 +132,7 @@ Turn logs: `logs/<YYYY-MM-DD>/<sessionId>.jsonl`, one line per turn, with `laten
 fields. Run `npm run latency` for p50 / p95 per hop over the logs (`npm run latency:r1` first generates the free offline baseline logs (fake engine,
 demo questions #1-#14); see `scripts/latency.ts`, `scripts/latency-r1.ts`). On stage: `tail -f logs/$(date +%F)/*.jsonl | jq .latency`
 (unverified).
+
+## 8. Before you push
+
+`npm run check` = typecheck + all tests + the web leakcheck (`npm run leakcheck -w @vip/web`, #56). No paid calls.
