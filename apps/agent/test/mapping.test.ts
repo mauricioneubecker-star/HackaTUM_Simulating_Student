@@ -129,8 +129,10 @@ describe("pickPipeline", () => {
     expect(pickPipeline({ pipeline: "cascade" }, { VOICE_PIPELINE: "realtime" }).name).toBe("cascade");
   });
 
-  it("throws for realtime and unknown names", () => {
-    expect(() => pickPipeline({}, { VOICE_PIPELINE: "realtime" })).toThrow(/not implemented \(T-CM10\)/);
+  it("picks realtime (T-CM10) by env and by metadata, with externalSpeaker; throws for unknown names", () => {
+    expect(pickPipeline({}, { VOICE_PIPELINE: "realtime" }).name).toBe("realtime");
+    expect(pickPipeline({ pipeline: "realtime" }, {}).externalSpeaker).toBe(true);
+    expect(pickPipeline({}, {}).externalSpeaker).toBe(false);
     expect(() => pickPipeline({}, { VOICE_PIPELINE: "x" })).toThrow(/unknown voice pipeline/);
   });
 });

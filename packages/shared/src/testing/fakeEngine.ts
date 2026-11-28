@@ -9,6 +9,11 @@
  * keyword occurs in the student text is released (vague first if it has one), otherwise
  * "Not that I've noticed." (with a `not_in_case` deflection if a hint topic no fact covers was
  * detected). Streaming honours the abort signal.
+ *
+ * External speaker (CONTRACTS §5 0.1.3, `EngineConfig.externalSpeaker`): the reply's `text` stream is empty and
+ * `speakerPrompt` is "Say exactly: <answer>" (pipeline A, T-CM10). Commit has no markers to read: a planned release
+ * counts as revealed if the heard transcript contains the answer (normalised), or if the reply was not interrupted;
+ * an interrupted reply with no match leaves the fact releasable.
  */
 
 import type { FactId, MvpCaseFile, MvpFact, MvpPersona, PersonaId, QuestionTopic } from "../case.js";
@@ -133,6 +138,24 @@ function fakeProfile(persona: MvpPersona): PersonaProfile {
   };
 }
 
+/**
+ * Normalise text for the external-speaker heard-text match: lowercase, letters and digits only.
+ * @param s Text.
+ * @returns The normalised text.
+ */
+function norm(s: string): string {
+  return s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+/**
+ * The empty text stream of an external-speaker reply (the words come from the speech model).
+ * @param onEnd Called once when the stream ends (never aborted: nothing was cut short).
+ * @returns Async iterable that yields nothing.
+ */
+async function* noWords(onEnd: (aborted: boolean) => void): AsyncIterable<string> {
+  onEnd(false);
+}
+
 class FakePatientEngine implements PatientEngine {
   readonly profile: PersonaProfile;
   private state: SessionState;
@@ -144,11 +167,13 @@ class FakePatientEngine implements PatientEngine {
    * @param caseFile Case to play.
    * @param personaId Persona to play.
    * @param sessionId Session id.
+   * @param externalSpeaker True for pipeline A: replies carry `speakerPrompt` instead of streamed text.
    */
   constructor(
     private readonly caseFile: MvpCaseFile,
     personaId: PersonaId,
     readonly sessionId: string,
+    private readonly externalSpeaker = false,
   ) {
     const persona = caseFile.personas.find((p) => p.id === personaId);
     if (!persona) throw new Error(`Unknown persona ${personaId} in ${caseFile.caseId}`);
@@ -224,7 +249,9 @@ class FakePatientEngine implements PatientEngine {
     const p = this.pending.get(replyId);
     if (!p) return { revealed: [], iceRevealed: [], unheard: [] };
     this.pending.delete(replyId);
-    const heardAll = !spoken.interrupted || spoken.heardText.trim() === p.text.trim();
+    const heardAll = this.externalSpeaker
+      ? !spoken.interrupted || norm(spoken.heardText).includes(norm(p.text))
+      : !spoken.interrupted || spoken.heardText.trim() === p.text.trim();
     const result: CommitResult = { revealed: [], iceRevealed: [], unheard: [] };
     for (const r of p.plan.releases) {
       if (heardAll) {
@@ -326,19 +353,25 @@ class FakePatientEngine implements PatientEngine {
       turn: this.state.turn,
       plan,
       tts: { voice: this.profile.voice.ttsVoice, instructions: this.profile.voice.baseInstructions, speed: 1 },
-      text: streamWords(text, progress, finish, signal),
+      text: this.externalSpeaker ? noWords(finish) :streamWords(text, progress, finish, signal),
+      ...(this.externalSpeaker ? { speakerPrompt: `Say exactly: ${text}` } : {}),
       done,
     };
   }
 }
 
-/** Factory for the fake engine; ignores llm and config. */
+/** Factory for the fake engine; ignores llm, reads only `config.externalSpeaker`. */
 export const fakeEngineFactory: PatientEngineFactory = {
   /**
    * @param opts Case, persona and optional session id.
    * @returns A FakePatientEngine.
    */
   create(opts) {
-    return new FakePatientEngine(opts.caseFile, opts.personaId, opts.sessionId ?? `fake-${Date.now()}`);
+    return new FakePatientEngine(
+      opts.caseFile,
+      opts.personaId,
+      opts.sessionId ?? `fake-${Date.now()}`,
+      opts.config.externalSpeaker === true,
+    );
   },
 };

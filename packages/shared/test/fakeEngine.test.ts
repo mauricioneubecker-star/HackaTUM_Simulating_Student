@@ -64,3 +64,59 @@ describe("Speaker markup patterns", () => {
     expect([...raw.matchAll(MARKUP_PATTERNS.ref)].map((m) => m[1])).toEqual(["F-smoking", "I-concern"]);
   });
 });
+
+describe("fake engine externalSpeaker (CONTRACTS §5 0.1.3, T-CM10)", () => {
+  const caseFile = loadRepoCase("angina-stable-001");
+
+  /**
+   * Create a fresh fake engine with `externalSpeaker` set.
+   * @returns Engine.
+   */
+  function external() {
+    return fakeEngineFactory.create({
+      caseFile,
+      personaId: "P-downplayer",
+      llm: { stream: async function* () {} },
+      config: { speakerModel: "none", externalSpeaker: true },
+      sessionId: "ext",
+    });
+  }
+
+  it("gives an empty text stream and a 'Say exactly:' speakerPrompt", async () => {
+    const e = external();
+    const r0 = await e.open();
+    expect(r0.speakerPrompt).toBe(`Say exactly: ${caseFile.personas[0].opener}`);
+    expect(await collectText(r0)).toBe("");
+    e.commit(r0.replyId, { heardText: caseFile.personas[0].opener, interrupted: false });
+    const r1 = await e.respond("Do you smoke?");
+    expect(r1.speakerPrompt).toBe("Say exactly: Now and then.");
+    expect(await collectText(r1)).toBe("");
+    expect((await r1.done).aborted).toBe(false);
+  });
+
+  it("leaves speakerPrompt unset without externalSpeaker", async () => {
+    const e = fakeEngineFactory.create({
+      caseFile,
+      personaId: "P-downplayer",
+      llm: { stream: async function* () {} },
+      config: { speakerModel: "none" },
+      sessionId: "plain",
+    });
+    expect((await e.respond("Do you smoke?")).speakerPrompt).toBeUndefined();
+  });
+
+  it("commits on the heard transcript without markers: uninterrupted reveals, interrupted miss stays releasable, interrupted match reveals", async () => {
+    const e = external();
+    const first = await e.respond("Do you smoke?");
+    const id = first.plan.releases[0]!.id;
+    expect(e.commit(first.replyId, { heardText: "Sometimes, yes.", interrupted: false }).revealed.map((r) => r.id)).toEqual([id]);
+    const cut = await e.respond("How many cigarettes a day?");
+    const cutId = cut.plan.releases[0]!.id;
+    const miss = e.commit(cut.replyId, { heardText: "Well, I", interrupted: true });
+    expect(miss.revealed).toEqual([]);
+    expect(miss.unheard).toEqual([cutId]);
+    const again = await e.respond("How many cigarettes a day?");
+    const said = again.speakerPrompt!.replace("Say exactly: ", "");
+    expect(e.commit(again.replyId, { heardText: said.toUpperCase(), interrupted: true }).revealed.length).toBe(1);
+  });
+});
