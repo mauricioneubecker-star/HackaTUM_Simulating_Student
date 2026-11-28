@@ -142,7 +142,7 @@ describe("#74: tics as traits, reuse list from recent replies", () => {
     expect(turnLines(withHistory, true).join("\n")).toContain('Do not reuse from your last replies: "let\'s keep it short"');
     const system = buildSpeakerMessages(withHistory)[0]!.content;
     if (ctx.styleRules.length) expect(system).toContain("put a trait into words at most once every five replies");
-    if (ctx.rules.do.length) expect(system).toContain("Habits (each one now and then, never in every reply)");
+    if (ctx.rules.do.length) expect(system).toContain("Habits (at most one per reply; not one you used in your last three replies)");
     expect(personaReminderLines(withHistory).join(" ")).not.toContain(ctx.styleRules[0] ?? "\u0000");
   });
 });

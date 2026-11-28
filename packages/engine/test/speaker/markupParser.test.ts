@@ -50,6 +50,12 @@ describe("markupParser", () => {
     expect(run(["Fine.  "]).out).toBe("Fine.");
   });
 
+  it("#122: an id after the second sentence of a two-sentence fact still confirms the release (#55)", () => {
+    const r = run(["It started on Monday. It comes in the evenings.{F-pain} Fine."]);
+    expect(r.out).toBe("It started on Monday. It comes in the evenings. Fine.");
+    expect(r.sentences.map((s) => s.refs)).toEqual([[], ["F-pain"], []]);
+  });
+
   it("review #2: multi-id and spaced braces are stripped and every id becomes a ref", () => {
     const r = run(["Twenty a day, and a bottle most evenings.{F-smoking, F-alcohol} Fine.{ F-a } Ok. { I-idea }"]);
     expect(r.out).toBe("Twenty a day, and a bottle most evenings. Fine. Ok.");

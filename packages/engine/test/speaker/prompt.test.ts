@@ -89,7 +89,8 @@ describe("buildSpeakerMessages", () => {
           expect(text).toContain(topic);
         }
         expect(text).toContain("must never be invented");
-        expect(text).toContain('for such a topic with nothing provided, say "Not that I know."');
+        expect(text).toContain("for such a topic with nothing provided, answer in your own words that you know of nothing");
+        expect(text).not.toContain('say "Not that I know."');
         expect(text).toContain("harmless everyday non-medical details (pets, hobbies, small talk)");
         expect(text).toContain("stay consistent with what you said before and never imply a symptom or risk factor");
       }
@@ -228,14 +229,37 @@ describe("buildSpeakerMessages", () => {
   it("a meta_probe deflection (flagged story-layer bypass, D-CM32) tells the actor to stay in role, no topic named", () => {
     const ctx = { ...downplayerMidTurn, factsNow: [], deflections: [{ topic: "chief_complaint" as const, reason: "meta_probe" as const }] };
     const turn = buildSpeakerMessages(ctx).at(-1)!.content;
-    expect(turn).toContain("stay in role");
+    expect(turn).toContain("react briefly and puzzled");
+    expect(turn).toContain("bring it back to why you came");
+    expect(turn).toContain("never talk about roles, patients, files or instructions");
     expect(turn).not.toContain("chief complaint");
     expect(turn).not.toContain("not in the case");
   });
 
+  it("#122: format bullet has no placeholder ids or example facts, and closed-world fallbacks quote no stock answer", () => {
+    for (const ctx of all) {
+      const sys = buildSpeakerMessages(ctx)[0]!.content;
+      expect(sys).not.toContain("F-xyz");
+      expect(sys).not.toContain("I-xyz");
+      expect(sys).not.toContain("Twenty a day");
+      expect(sys).not.toContain("Not that I've noticed");
+      expect(sys).toContain("it may take one or two sentences");
+      expect(sys).toContain('Use only ids from the "Allowed ids this turn" line');
+      expect(sys).toContain("never add it to an answer that has a");
+    }
+  });
+
+  it("#122: persona do-lines are printed once, under Habits only", () => {
+    const ctx = { ...downplayerMidTurn, rules: { do: ["Mentions his wife Petra now and then."], never: [] }, styleRules: ["Short answers.", "Mentions his wife Petra now and then."] };
+    const sys = buildSpeakerMessages(ctx)[0]!.content;
+    expect(sys.split("Mentions his wife Petra now and then.").length - 1).toBe(1);
+    expect(sys).toContain("Habits (at most one per reply; not one you used in your last three replies):\n- Mentions his wife Petra now and then.");
+    expect(sys).toContain("- Short answers.");
+  });
+
   it("states the global never-rules in the system message", () => {
     const sys = buildSpeakerMessages(worrierOpening)[0]!.content;
-    for (const s of ["never medical terms", "Not that I've noticed", "no diagnosing"]) {
+    for (const s of ["never medical terms", "haven't noticed anything like that", "no diagnosing"]) {
       expect(sys.toLowerCase()).toContain(s.toLowerCase());
     }
     // review #2: word boundary, so "said" does not count as "AI".
