@@ -65,7 +65,7 @@ export interface ScoreCard {
   sessionId?: string;
   /** Scored student turns (turn >= 1, without `unclear`). */
   scoredTurns: number;
-  /** False when fewer than MIN_TURNS turns: then both scores are null. */
+  /** False when fewer than MIN_TURNS turns: then `communication` is null (since §2 0.3.12 `medical` is still set). */
   enough: boolean;
   message?: string;
   medical: MedicalScore | null;

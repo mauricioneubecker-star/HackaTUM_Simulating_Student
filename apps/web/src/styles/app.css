@@ -1260,8 +1260,9 @@
 .score__pill { flex: 0 0 auto; min-width: 42px; text-align: center; font-weight: 700; font-size: 0.9rem; color: var(--c-white); background: var(--lvl); border-radius: 999px; padding: 2px 8px; }
 .score__comm-body { flex: 1; min-width: 0; }
 .score__tip { font-size: var(--text-sm); color: var(--c-ink-2); margin-top: 2px; }
-.score__more { margin-top: 4px; font-size: var(--text-sm); }
-.score__more > summary { cursor: pointer; color: var(--c-accent-ink); }
+.score__more { margin-top: 10px; font-size: var(--text-sm); }
+.score__more > .score__list, .score__more > .score__checklist { margin-top: 8px; }
+.score__more > summary { cursor: pointer; color: var(--c-accent-ink); font-weight: 600; }
 .score__quotes { margin: 4px 0 0; padding-left: 1.2rem; font-size: var(--text-sm); color: var(--c-ink-2); }
 .score__row { display: flex; gap: 8px; align-items: baseline; margin: 0; }
 .score__dot { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; background: var(--lvl); transform: translateY(1px); }

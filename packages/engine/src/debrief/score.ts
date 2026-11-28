@@ -131,17 +131,6 @@ export function buildScoreCard(lines: TurnLogLine[], caseFile: MvpCaseFile, pers
   };
   const last = all.at(-1);
   const rapportEnd = last ? { rapportEnd: last.rapport } : {};
-  if (turns.length < MIN_TURNS) {
-    return {
-      ...base,
-      enough: false,
-      message: `Not enough conversation to score (${turns.length} questions).`,
-      medical: null,
-      communication: null,
-      ...rapportEnd,
-    };
-  }
-
   // Medical history: weighted coverage without opening / closing.
   const debrief = buildDebrief(lines, caseFile, personaId);
   const medItems = debrief.items
@@ -166,6 +155,18 @@ export function buildScoreCard(lines: TurnLogLine[], caseFile: MvpCaseFile, pers
     covered,
     ...(lie?.note ? { lieCaught: lie.note } : {}),
   };
+
+  // Too short to rate the communication; the history checklist is still shown (it is evidence-only anyway).
+  if (turns.length < MIN_TURNS) {
+    return {
+      ...base,
+      enough: false,
+      message: `Too short to rate the communication (${turns.length} of ${MIN_TURNS} questions).`,
+      medical,
+      communication: null,
+      ...rapportEnd,
+    };
+  }
 
   const ev = (l: TurnLogLine, note?: string): ScoreEvidence => ({
     turn: l.turn,

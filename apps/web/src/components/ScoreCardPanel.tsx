@@ -156,45 +156,44 @@ export function ScoreCardPanel({ api, sessionId, pollMs = POLL_MS, maxTries = MA
   const rating = comm?.rating ? RATING[comm.rating] : undefined;
   return (
     <section className="score" aria-label="Score card">
-      {!card.enough ? <p className="score__msg">{card.message ?? "Not enough conversation to score."}</p> : null}
       <div className="score__numbers">
         <div className={`score__big score--${med ? levelOf(done, checklist.length || 1) : "na"}`}>
           <span className="score__label">History taking</span>
-          <span className="score__value">{med ? `${done} of ${checklist.length} items` : "n/a"}</span>
+          <span className="score__value">{med ? `${done} of ${checklist.length} items` : "–"}</span>
           {med ? <span className="score__sub">Key facts: {keysDone} of {keys.length}</span> : null}
         </div>
         <div className={`score__big score--${rating?.level ?? "na"}`}>
           <span className="score__label">Communication</span>
-          <span className="score__value">{rating?.text ?? "n/a"}</span>
-          {comm?.summary ? <span className="score__sub">{comm.summary}</span> : null}
+          <span className="score__value">{rating?.text ?? "Too short to rate"}</span>
+          <span className="score__sub">{comm?.summary ?? card.message ?? ""}</span>
         </div>
       </div>
-      {card.rapportEnd !== undefined ? (
-        <p className="score__rapport">
-          How the patient felt about you (not scored): {Math.round(card.rapportEnd * 100)}%
-        </p>
-      ) : null}
-      <p className="score__note">{card.note}</p>
+      <p className="score__note">
+        {card.rapportEnd !== undefined ? `How the patient felt about you (not scored): ${Math.round(card.rapportEnd * 100)}%. ` : ""}
+        {card.note}
+      </p>
       {comm ? (
-        <div className="score__block">
-          <h2 className="score__h">Communication</h2>
+        <details className="score__more">
+          <summary>Communication details</summary>
           <ul className="score__list">
             {comm.items.map((i) => (
               <CommItem key={i.id} item={i} />
             ))}
           </ul>
-        </div>
+        </details>
       ) : null}
       {med ? (
-        <div className="score__block">
-          <h2 className="score__h">History checklist</h2>
+        <details className="score__more">
+          <summary>
+            History checklist ({done} of {checklist.length})
+          </summary>
           {med.lieCaught ? <p className="score__hint">{med.lieCaught}</p> : null}
           <ul className="score__checklist">
             {checklist.map((i) => (
               <CheckItem key={i.id} item={i} />
             ))}
           </ul>
-        </div>
+        </details>
       ) : null}
     </section>
   );

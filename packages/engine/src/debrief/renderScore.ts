@@ -16,7 +16,7 @@ function evidenceLine(e: ScoreEvidence): string {
  */
 export function renderScoreMarkdown(card: ScoreCard): string {
   const out: string[] = [];
-  if (!card.enough || !card.medical || !card.communication) {
+  if (!card.medical) {
     out.push(`**${card.message ?? "Not enough conversation to score."}**`, "", card.note);
     return out.join("\n");
   }
@@ -27,8 +27,9 @@ export function renderScoreMarkdown(card: ScoreCard): string {
     `History taking: ${card.medical.covered.length} of ${all.length} items (key facts ${keyItems.filter((i) => i.status === "covered").length} of ${keyItems.length})`,
   );
   const words: Record<string, string> = { solid: "Solid", mixed: "Mixed", needs_work: "Needs work" };
-  const rating = card.communication.rating ? words[card.communication.rating] : "n/a";
-  out.push(`Communication: ${rating}${card.communication.summary ? `. ${card.communication.summary}` : ""}`);
+  const comm = card.communication;
+  if (comm?.rating) out.push(`Communication: ${words[comm.rating]}${comm.summary ? `. ${comm.summary}` : ""}`);
+  else out.push(`Communication: ${card.message ?? "not rated"}`);
   if (card.rapportEnd !== undefined) out.push(`How the patient felt about you (not scored): ${Math.round(card.rapportEnd * 100)}%`);
   out.push("", card.note, "");
   out.push("## Medical history");
@@ -49,8 +50,9 @@ export function renderScoreMarkdown(card: ScoreCard): string {
       out.push(`- ${i.label} (turn ${i.turn})${i.studentQuote ? `: "${i.studentQuote}"` : ""}`);
     }
   }
+  if (!comm) return out.join("\n");
   out.push("", "## Communication");
-  for (const i of card.communication.items) {
+  for (const i of comm.items) {
     out.push(`- ${i.label}: ${i.points === null ? "n/a (no emotional cue came up)" : `${i.points}/${i.max}`}`);
     for (const e of i.evidence) out.push(evidenceLine(e));
     if (i.tip) out.push(`  - Tip: ${i.tip}`);

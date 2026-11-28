@@ -66,10 +66,12 @@ describe("ScoreCardPanel", () => {
     expect(api.getScore).toHaveBeenCalledTimes(3);
   });
 
-  it("shows the not-enough message with n/a numbers", async () => {
-    const card: ScoreCard = { ...CARD, enough: false, message: "Not enough conversation to score (2 questions).", medical: null, communication: null };
+  it("too short: no n/a, the history checklist stays", async () => {
+    const card: ScoreCard = { ...CARD, enough: false, message: "Too short to rate the communication (2 of 5 questions).", communication: null };
     render(<ScoreCardPanel api={client({ card })} sessionId="s" />);
-    expect(await screen.findByText(/Not enough conversation/)).toBeTruthy();
-    expect(screen.getAllByText("n/a")).toHaveLength(2);
+    expect(await screen.findByText("Too short to rate")).toBeTruthy();
+    expect(screen.getByText(/2 of 5 questions/)).toBeTruthy();
+    expect(screen.getByText("1 of 2 items")).toBeTruthy(); // the checklist is still there
+    expect(screen.queryByText("n/a")).toBeNull();
   });
 });

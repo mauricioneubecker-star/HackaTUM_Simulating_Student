@@ -63,13 +63,16 @@ const item = (lines: TurnLogLine[], id: string) =>
   buildScoreCard(lines, angina, FRANK).communication?.items.find((i) => i.id === id);
 
 describe("enough conversation", () => {
-  it("fewer than MIN_TURNS scored turns gives no numbers", () => {
+  it("fewer than MIN_TURNS scored turns: no communication rating, but the history checklist is still there", () => {
     const card = buildScoreCard(filler(1, MIN_TURNS - 1), angina, FRANK);
     expect(card.enough).toBe(false);
-    expect(card.medical).toBeNull();
+    expect(card.medical).not.toBeNull();
     expect(card.communication).toBeNull();
-    expect(card.message).toBe("Not enough conversation to score (4 questions).");
-    expect(renderScoreMarkdown(card)).toContain("Not enough conversation");
+    expect(card.message).toBe("Too short to rate the communication (4 of 5 questions).");
+    const md = renderScoreMarkdown(card);
+    expect(md).toContain("History taking: 0 of");
+    expect(md).toContain("Communication: Too short to rate");
+    expect(md).not.toContain("n/a");
   });
 
   it("unclear turns are left out of the count and denominators", () => {
