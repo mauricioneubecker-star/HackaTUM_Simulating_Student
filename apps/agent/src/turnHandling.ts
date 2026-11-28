@@ -26,12 +26,32 @@ function endpointFloorMs(env: Record<string, string | undefined>): number {
   return floor;
 }
 
+/** Words an interruption needs (STT on) unless `INTERRUPTION_MIN_WORDS` says otherwise (#58: hall noise, "mhm"). */
+export const DEFAULT_INTERRUPTION_MIN_WORDS = 2;
+const MAX_INTERRUPTION_MIN_WORDS = 5;
+/** Silence after a false interruption before the patient resumes (LiveKit 1.11 default, set explicitly, ms). */
+export const FALSE_INTERRUPTION_TIMEOUT_MS = 2000;
+
+/** Read the optional minimum interruption word count; a bad override must not prevent a session from starting. */
+function interruptionMinWords(env: Record<string, string | undefined>): number {
+  const raw = env.INTERRUPTION_MIN_WORDS?.trim();
+  if (!raw) return DEFAULT_INTERRUPTION_MIN_WORDS;
+  if (!/^\d+$/.test(raw) || Number(raw) > MAX_INTERRUPTION_MIN_WORDS) {
+    console.warn("Invalid INTERRUPTION_MIN_WORDS; expected a decimal integer from 0 to 5. Using default 2.");
+    return DEFAULT_INTERRUPTION_MIN_WORDS;
+  }
+  return Number(raw);
+}
+
 /**
  * Map a persona timing profile to LiveKit turn handling (units: ms): VAD interruption with the
- * persona's minimum speech duration, fixed endpointing delays with a 500 ms default floor,
+ * persona's minimum speech duration and at least `minWords` transcribed words (#58: a lone noise word or "mhm"
+ * neither cuts the patient off nor becomes a student turn while the patient speaks; LiveKit applies it only with
+ * STT on), false-interruption resume after 2 s of silence, fixed endpointing delays with a 500 ms default floor,
  * preemptive generation off (the engine call in `llmNode` must not be speculative).
  * @param t Persona timing profile.
- * @param env Environment (`ENDPOINT_FLOOR_MS`, decimal integer 500–5000; invalid values warn and use 500).
+ * @param env Environment (`ENDPOINT_FLOOR_MS`, decimal integer 500–5000; `INTERRUPTION_MIN_WORDS`, integer 0–5,
+ *   default 2; invalid values warn and use the default).
  * @returns Partial turn-handling options (no `turnDetection`; see `makeTurnDetector`).
  */
 export function timingToTurnHandling(
@@ -40,7 +60,13 @@ export function timingToTurnHandling(
 ): VipTurnHandling {
   const minDelay = Math.max(t.minEndpointingMs, endpointFloorMs(env));
   return {
-    interruption: { mode: "vad", minDuration: t.minInterruptionMs },
+    interruption: {
+      mode: "vad",
+      minDuration: t.minInterruptionMs,
+      minWords: interruptionMinWords(env),
+      falseInterruptionTimeout: FALSE_INTERRUPTION_TIMEOUT_MS,
+      resumeFalseInterruption: true,
+    },
     endpointing: { mode: "fixed", minDelay, maxDelay: Math.max(t.maxEndpointingMs, minDelay) },
     preemptiveGeneration: { enabled: false },
   };
