@@ -2,6 +2,7 @@
 import { voice } from "@livekit/agents";
 import { placeholderLlm } from "../../providers/index.js";
 import { makeTurnDetector, timingToTurnHandling } from "../../turnHandling.js";
+import { handleSessionError } from "../sessionErrors.js";
 import type { PipelineContext, VoicePipelineImpl } from "../types.js";
 import { PatientAgent } from "./PatientAgent.js";
 
@@ -20,14 +21,19 @@ export function endReasonOfClose(ev: { reason: string; error: unknown }): "user"
 }
 
 /**
- * Wire the AgentSession events to the agent (latency marks, barge-in, commit path) and the error / close handling.
+ * Wire the AgentSession events to the agent (latency marks, barge-in, commit path) and the error / close handling
+ * (`handleSessionError`: aborts from interruptions are ignored, #3).
  * User-side latency marks come from the user message's metrics in `llmNode`, not from session events (review #3).
  * @param session The session.
  * @param agent The patient agent.
  * @param ctx Pipeline context.
  * @returns Nothing.
  */
-function wireSessionEvents(session: voice.AgentSession, agent: PatientAgent, ctx: PipelineContext): void {
+export function wireSessionEvents(
+  session: voice.AgentSession,
+  agent: PatientAgent,
+  ctx: Pick<PipelineContext, "publish" | "encounter">,
+): void {
   session.on(E.UserStateChanged, (ev) => {
     if (ev.newState === "speaking") agent.noteUserTurnStarted(session.agentState === "speaking");
   });
@@ -46,12 +52,7 @@ function wireSessionEvents(session: voice.AgentSession, agent: PatientAgent, ctx
     agent.noteFalseInterruption();
     console.warn("[vip] agent_false_interruption");
   });
-  session.on(E.Error, (ev) => {
-    const recoverable = ev.error.recoverable !== false;
-    console.warn(`[vip] session error (recoverable=${recoverable}): ${String((ev.error as { error?: unknown }).error ?? ev.error)}`);
-    ctx.publish({ type: "error", message: "A voice component had a problem.", recoverable });
-    if (!recoverable) ctx.encounter.end("error");
-  });
+  session.on(E.Error, (ev) => handleSessionError(ev, ctx));
   session.on(E.Close, (ev) => ctx.encounter.end(endReasonOfClose(ev)));
 }
 
