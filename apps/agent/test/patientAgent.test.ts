@@ -339,7 +339,7 @@ describe("PatientAgent (review #3)", () => {
     await reader.cancel(); // must not hang (review #3, finding 7)
     expect(h.calls[1]?.signal?.aborted).toBe(true);
     await h.agent.onAssistantItem({ textContent: first.value, interrupted: true });
-    expect(h.logger.lines.at(-1)).toMatchObject({ student: "Do you smoke?", interrupted: true, patientHeard: first.value });
+    expect(h.logger.lines.at(-1)).toMatchObject({ student: "Do you smoke?", interrupted: true, patientHeard: (first.value ?? "").trim() }); // the Encounter trims patientHeard (#49)
 
     const s2 = (await h.agent.llmNode(
       chat({ role: "user", text: "Do you smoke?", id: "u1" }, { role: "user", text: "Any chest pain?", id: "u2" }),
@@ -415,7 +415,7 @@ describe("PatientAgent (review #3)", () => {
     const text2 = await readAll(s2);
     await h.agent.onAssistantItem({ textContent: text2, interrupted: false });
     const [, l1, l2] = h.logger.lines;
-    expect(l1).toMatchObject({ student: "Do you smoke?", patientHeard: part, interrupted: true });
+    expect(l1).toMatchObject({ student: "Do you smoke?", patientHeard: part.trim(), interrupted: true }); // trimmed (#49)
     expect(l1?.events).not.toContain("commit_missing");
     expect(l2).toMatchObject({ student: "Any chest pain?", interrupted: false });
     // studentInterrupted comes from the agent state at the user turn, not from the copied chat context.
