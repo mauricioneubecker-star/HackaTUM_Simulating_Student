@@ -6,6 +6,7 @@
  */
 import type { EngineDeps, LlmStreamItem, Speaker, SpeakerContext } from "@vip/shared";
 import { orderReplyLines } from "../speaker/orderLines.js";
+import { toFirstPerson } from "./personShift.js";
 import type { BrainGuardFactory } from "./types.js";
 
 /**
@@ -89,7 +90,7 @@ function sentence(s: string): string {
 /**
  * Deterministic Speaker without an LLM (SPEAKER=template): the free mode for CLI, voice dev and engine tests.
  * Says exactly the released wording (brief §3): opener on turn 0, then each released fact's wording + ` {F-id}`,
- * each ICE text + ` {I-id}`, a fixed in-role line for a `meta_probe` deflection (#49), "Not that I've noticed." for a
+ * each ICE text in the first person (#158, `toFirstPerson`) + ` {I-id}`, a fixed in-role line for a `meta_probe` deflection (#49), "Not that I've noticed." for a
  * `not_in_case` deflection, "I'd rather not say." for
  * `rapport_too_low` (only when nothing else is said), the exit line last, "Mm." if nothing applies.
  * Spoken orders (#135, `ctx.orders`): "An X-ray of what, doctor?" / "An MRI of what, doctor?" after the answer for an
@@ -105,7 +106,7 @@ export class TemplateSpeaker implements Speaker {
     const parts: string[] = [];
     if (ctx.isOpening && ctx.opener) parts.push(sentence(ctx.opener));
     for (const f of ctx.factsNow) parts.push(`${sentence(f.say)} {${f.id}}`);
-    for (const i of ctx.iceNow) parts.push(`${sentence(i.text)} {${i.id}}`);
+    for (const i of ctx.iceNow) parts.push(`${sentence(toFirstPerson(i.text))} {${i.id}}`);
     const answered = ctx.factsNow.length + ctx.iceNow.length > 0;
     if (ctx.deflections.some((d) => d.reason === "meta_probe")) parts.push(TEMPLATE_LINES.metaProbe);
     if (ctx.deflections.some((d) => d.reason === "not_in_case")) parts.push(TEMPLATE_LINES.notInCase);
