@@ -41,7 +41,7 @@ import {
   type TurnLogLine,
   type TurnPlan,
 } from "@vip/shared";
-import { expressCue } from "../affect/expression.js";
+import { AMBIENT_CUES, expressCue } from "../affect/expression.js";
 import { inferStyle } from "../persona/presets.js";
 import { buildCaseLexicon, effectiveFacts, getPersona } from "../director/caseView.js";
 import { flagInfos, type TurnFlagger } from "../director/flags.js";
@@ -162,6 +162,8 @@ export class RealPatientEngine implements PatientEngine {
   private previousTopics: QuestionTopic[] = [];
   /** #135: the last turn whose plan held an X-ray / MRI order without a body part (the patient asked back); 0 = none. */
   private askBackTurn = 0;
+  /** #157: the last turn that showed an ambient cue (warm / happy / curious); undefined = none (cue cooldown). */
+  private ambientCueTurn: number | undefined;
   /** True while open()/respond() runs (until its reply is returned or rolled back); see EngineBusyError. */
   private busy = false;
   private readonly historyTurns: number;
@@ -284,6 +286,7 @@ export class RealPatientEngine implements PatientEngine {
       // not ask back or acknowledge a test that nobody places.
       const directed = this.parts.config.orderSpeech === false ? withoutOrders(result.plan) : result.plan;
       // #95: a positive / reactive Anam cue when no negative feeling is on (expression.ts); dimensions unchanged.
+      // #157: "no negative feeling" = at the persona's fixed baseline, none rose since the last turn; ambient cooldown.
       const plan: TurnPlan = {
         ...directed,
         affect: expressCue(directed.affect, {
@@ -291,8 +294,12 @@ export class RealPatientEngine implements PatientEngine {
           intent: result.direction?.intent,
           rapport: directed.rapport,
           style: this.profile.style ?? inferStyle(this.profile.baselineAffect, this.profile.timing.minEndpointingMs),
+          baseline: this.profile.baselineAffect,
+          previous: this.state.affect, // before applyAffect: the affect after the last turn
+          turnsSinceAmbientCue: this.ambientCueTurn === undefined ? undefined : turn - this.ambientCueTurn,
         }),
       };
+      if (AMBIENT_CUES.has(plan.affect.label)) this.ambientCueTurn = turn;
       if (speakerOrders(plan)?.some((o) => o.needsRegion)) this.askBackTurn = turn;
       if (result.gateRapport !== undefined) this.state.gateRapport = result.gateRapport; // #31, rule acts only
       this.recordAddressed(plan.analysis, turn);
@@ -323,6 +330,7 @@ export class RealPatientEngine implements PatientEngine {
     const backup = structuredClone(this.state);
     const topics = [...this.previousTopics];
     const askBackTurn = this.askBackTurn;
+    const ambientCueTurn = this.ambientCueTurn;
     const pendingBefore = new Set(this.pending.keys());
     try {
       return await body();
@@ -330,6 +338,7 @@ export class RealPatientEngine implements PatientEngine {
       Object.assign(this.state, backup);
       this.previousTopics = topics;
       this.askBackTurn = askBackTurn;
+      this.ambientCueTurn = ambientCueTurn;
       for (const [id, p] of [...this.pending]) {
         if (pendingBefore.has(id)) continue;
         this.pending.delete(id);
