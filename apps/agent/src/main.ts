@@ -10,7 +10,7 @@ import * as silero from "@livekit/agents-plugin-silero";
 import { createEncounter } from "@vip/engine";
 import { AGENT_NAME, TOPICS, type DispatchMetadata, type PatientEngine, type VipStateEvent } from "@vip/shared";
 import { fakeEngineFactory } from "@vip/shared/testing";
-import { handleControlText, forwardStateEvents } from "./control.js";
+import { handleControlText, forwardStateEvents, stopSessionOnEnd } from "./control.js";
 import { readAgentEnv } from "./env.js";
 import { pickPipeline } from "./pipelines/index.js";
 import { parseDispatchMetadata } from "./protocol.js";
@@ -94,13 +94,13 @@ export default defineAgent({
       encounter.on(forwardStateEvents(publish));
 
       let session: voice.AgentSession | undefined;
+      // Any end (end trigger, end_session, error) stops the voice session; see stopSessionOnEnd.
+      encounter.on(stopSessionOnEnd(() => session));
       ctx.room.registerTextStreamHandler(TOPICS.control, (reader) => {
-        void reader.readAll().then((text) =>
-          handleControlText(text, encounter, {
-            log: (l) => console.warn(`[vip] ${l}`),
-            onEnd: () => void session?.close(),
-          }),
-        );
+        reader
+          .readAll()
+          .then((text) => handleControlText(text, encounter, { log: (l) => console.warn(`[vip] ${l}`) }))
+          .catch((err: unknown) => console.warn(`[vip] vip.control read failed: ${String(err)}`));
       });
       ctx.addShutdownCallback(async () => {
         encounter.end("user");
@@ -119,6 +119,8 @@ export default defineAgent({
         providers,
         job: ctx,
       });
+      // Ended while the session was starting: the listener had no session to stop yet.
+      if (encounter.ended) session.shutdown({ drain: false, reason: "vip_ended_during_start" });
     } catch (e) {
       console.error(`[vip] session setup failed: ${e instanceof Error ? e.message : String(e)}`);
       publish({ type: "error", message: "The session could not be started.", recoverable: false });

@@ -7,12 +7,21 @@ export interface ChatItemLike {
   role?: string;
   textContent?: string | undefined;
   interrupted?: boolean;
+  /** LiveKit `ChatMessage.metrics` (`llm.MetricsReport`, times in seconds); set on spoken user turns only. */
+  metrics?: UserTurnMetrics;
+}
+
+/** The fields of LiveKit's `MetricsReport` the agent reads (all in seconds; `stoppedSpeakingAt` is epoch seconds). */
+export interface UserTurnMetrics {
+  stoppedSpeakingAt?: number;
+  endOfTurnDelay?: number;
+  transcriptionDelay?: number;
 }
 
 /** What `llmNode` should do. */
 export type EngineCall =
   | { kind: "open" }
-  | { kind: "turn"; text: string; itemId: string; studentInterrupted: boolean }
+  | { kind: "turn"; text: string; itemId: string; studentInterrupted: boolean; metrics?: UserTurnMetrics }
   | { kind: "none" };
 
 /**
@@ -46,7 +55,7 @@ export function pickEngineCall(items: readonly ChatItemLike[], handledId: string
       break;
     }
   }
-  return { kind: "turn", text, itemId: user.id, studentInterrupted };
+  return { kind: "turn", text, itemId: user.id, studentInterrupted, ...(user.metrics ? { metrics: user.metrics } : {}) };
 }
 
 /** A reply waiting for its assistant `conversation_item_added`. */
@@ -56,20 +65,42 @@ export interface AwaitingReply {
   text: string;
 }
 
+/** Result of {@link takeAwaitingReply}. */
+export interface TakenReply {
+  /** The reply the assistant item belongs to. */
+  reply: AwaitingReply;
+  /** Older replies removed from the queue (never produced an item, e.g. interrupted before any audio). */
+  dropped: AwaitingReply[];
+  /** True if no reply matched the heard text and the newest waiting reply was taken instead. */
+  fallback: boolean;
+}
+
+/**
+ * Normalise text for matching heard text against generated text: lowercase, letters and digits only (drops
+ * punctuation and whitespace runs, so LiveKit's markdown / emoji transforms and spacing do not break the match).
+ * @param s Text.
+ * @returns The normalised text.
+ */
+export function normaliseForMatch(s: string): string {
+  return s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
 /**
  * Find which awaiting reply an assistant item belongs to and drop it (and older ones that never produced an item,
- * e.g. interrupted before any audio) from the queue.
+ * e.g. interrupted before any audio) from the queue. Without a prefix match (or with empty heard text) the
+ * **newest** waiting reply is taken (review #3): the item that arrives now belongs to the latest reply far more
+ * often than to one that was superseded.
  * @param queue Awaiting replies, oldest first (mutated).
  * @param heardText Text of the assistant item (possibly truncated by an interruption).
- * @returns The matching reply, or the oldest one if no text matches; undefined if the queue is empty.
+ * @returns The matching reply with the dropped ones; undefined if the queue is empty.
  */
-export function takeAwaitingReply(queue: AwaitingReply[], heardText: string): AwaitingReply | undefined {
-  const norm = (s: string): string => s.replace(/\s+/g, " ").trim();
-  const heard = norm(heardText);
-  let at = heard ? queue.findIndex((r) => norm(r.text).startsWith(heard)) : -1;
-  if (at < 0) at = 0;
-  const hit = queue[at];
-  if (!hit) return undefined;
-  queue.splice(0, at + 1);
-  return hit;
+export function takeAwaitingReply(queue: AwaitingReply[], heardText: string): TakenReply | undefined {
+  const heard = normaliseForMatch(heardText);
+  let at = heard ? queue.findIndex((r) => normaliseForMatch(r.text).startsWith(heard)) : -1;
+  const fallback = at < 0;
+  if (fallback) at = queue.length - 1;
+  const reply = queue[at];
+  if (!reply) return undefined;
+  const dropped = queue.splice(0, at + 1).slice(0, -1);
+  return { reply, dropped, fallback };
 }

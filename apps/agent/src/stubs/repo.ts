@@ -47,7 +47,7 @@ export function loadEngineConfigStub(env: NodeJS.ProcessEnv, root: string): Engi
     speaker: "template",
     speakerModel: env.SPEAKER_MODEL ?? "none",
     repoRoot: root,
-    casesDir: abs(env.CASES_DIR ?? "cases"),
+    casesDir: abs(env.CASES_DIR || "cases"),
     logDir: abs(env.VIP_LOG_DIR ?? "logs"),
     allowDebug: ["true", "1"].includes((env.ALLOW_DEBUG ?? "").toLowerCase()),
   };

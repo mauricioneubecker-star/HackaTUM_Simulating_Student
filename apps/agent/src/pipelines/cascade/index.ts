@@ -1,6 +1,5 @@
 /** Cascade pipeline (B): STT, engine (via Encounter), per-reply TTS. */
 import { voice } from "@livekit/agents";
-import { LatencyTracker } from "../../latency.js";
 import { placeholderLlm } from "../../providers/index.js";
 import { makeTurnDetector, timingToTurnHandling } from "../../turnHandling.js";
 import type { PipelineContext, VoicePipelineImpl } from "../types.js";
@@ -12,45 +11,48 @@ export { pickEngineCall } from "./pickEngineCall.js";
 const E = voice.AgentSessionEventTypes;
 
 /**
- * Wire the AgentSession events to the latency tracker, the agent's commit path and the error / close handling.
+ * Map LiveKit's close reason to the Encounter's end reason.
+ * @param ev The session's `close` event (`reason`: `CloseReason` or a custom shutdown reason; `error` if any).
+ * @returns "error" for an error close, else "user" (participant left, job shutdown, user-initiated close).
+ */
+export function endReasonOfClose(ev: { reason: string; error: unknown }): "user" | "error" {
+  return ev.error || ev.reason === voice.CloseReason.ERROR ? "error" : "user";
+}
+
+/**
+ * Wire the AgentSession events to the agent (latency marks, barge-in, commit path) and the error / close handling.
+ * User-side latency marks come from the user message's metrics in `llmNode`, not from session events (review #3).
  * @param session The session.
  * @param agent The patient agent.
- * @param tracker Latency tracker.
  * @param ctx Pipeline context.
  * @returns Nothing.
  */
-function wireSessionEvents(
-  session: voice.AgentSession,
-  agent: PatientAgent,
-  tracker: LatencyTracker,
-  ctx: PipelineContext,
-): void {
+function wireSessionEvents(session: voice.AgentSession, agent: PatientAgent, ctx: PipelineContext): void {
   session.on(E.UserStateChanged, (ev) => {
-    if (ev.oldState === "speaking" && ev.newState === "listening") agent.noteUserStoppedSpeaking(ev.createdAt);
-  });
-  session.on(E.UserInputTranscribed, (ev) => {
-    if (ev.isFinal) tracker.onFinalTranscript(ev.createdAt);
+    if (ev.newState === "speaking") agent.noteUserTurnStarted(session.agentState === "speaking");
   });
   session.on(E.AgentStateChanged, (ev) => {
-    if (ev.newState === "speaking") tracker.onAgentSpeaking(ev.createdAt);
+    if (ev.newState === "speaking") agent.noteAgentSpeaking(ev.createdAt);
   });
   session.on(E.MetricsCollected, (ev) => {
-    const m = ev.metrics;
-    if (m.type === "eou_metrics") tracker.onEou(m.endOfUtteranceDelayMs);
-    else if (m.type === "tts_metrics") tracker.onTtsMetrics(m.ttfbMs);
+    if (ev.metrics.type === "tts_metrics") agent.noteTtsMetrics(ev.metrics.ttfbMs);
   });
   session.on(E.ConversationItemAdded, (ev) => {
     const item = ev.item;
-    if (item.type === "message" && item.role === "assistant") void agent.onAssistantItem(item);
+    if (item.type === "message" && item.role === "assistant")
+      agent.onAssistantItem(item).catch((e: unknown) => console.warn(`[vip] assistant item handling failed: ${String(e)}`));
   });
-  session.on(E.AgentFalseInterruption, () => console.warn("[vip] agent_false_interruption"));
+  session.on(E.AgentFalseInterruption, () => {
+    agent.noteFalseInterruption();
+    console.warn("[vip] agent_false_interruption");
+  });
   session.on(E.Error, (ev) => {
     const recoverable = ev.error.recoverable !== false;
     console.warn(`[vip] session error (recoverable=${recoverable}): ${String((ev.error as { error?: unknown }).error ?? ev.error)}`);
     ctx.publish({ type: "error", message: "A voice component had a problem.", recoverable });
     if (!recoverable) ctx.encounter.end("error");
   });
-  session.on(E.Close, () => ctx.encounter.end("user"));
+  session.on(E.Close, (ev) => ctx.encounter.end(endReasonOfClose(ev)));
 }
 
 /** The cascade pipeline implementation. */
@@ -65,8 +67,12 @@ export const cascadePipeline: VoicePipelineImpl = {
    */
   async start(ctx: PipelineContext): Promise<voice.AgentSession> {
     const { profile, providers, env } = ctx;
-    const tracker = new LatencyTracker();
-    const agent = new PatientAgent({ encounter: ctx.encounter, profile, tts: providers.tts, tracker });
+    const agent = new PatientAgent({
+      encounter: ctx.encounter,
+      profile,
+      tts: providers.tts,
+      onTtsError: (e) => ctx.publish({ type: "error", message: "The patient's voice had a problem.", recoverable: e.recoverable }),
+    });
     const v = profile.voice;
     const session = new voice.AgentSession({
       vad: ctx.vad,
@@ -76,8 +82,18 @@ export const cascadePipeline: VoicePipelineImpl = {
       tts: providers.tts.forReply({ tts: { voice: v.ttsVoice, instructions: v.baseInstructions, speed: v.speed } }, v),
       turnHandling: { ...timingToTurnHandling(profile.timing, env), turnDetection: makeTurnDetector(env) },
     });
-    wireSessionEvents(session, agent, tracker, ctx);
-    await session.start({ agent, room: ctx.job.room });
+    wireSessionEvents(session, agent, ctx);
+    await session.start({
+      agent,
+      room: ctx.job.room,
+      inputOptions: {
+        // Typed barge-in: note whether the patient is speaking before LiveKit's default callback interrupts it.
+        textInputCallback: (sess, ev) => {
+          agent.noteUserTurnStarted(sess.agentState === "speaking");
+          return voice.DEFAULT_TEXT_INPUT_CALLBACK(sess, ev);
+        },
+      },
+    });
     return session;
   },
 };

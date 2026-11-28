@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickEngineCall, takeAwaitingReply, type ChatItemLike } from "../src/pipelines/cascade/pickEngineCall.js";
+import { normaliseForMatch, pickEngineCall, takeAwaitingReply, type ChatItemLike } from "../src/pipelines/cascade/pickEngineCall.js";
 import { pickPipeline } from "../src/pipelines/index.js";
 
 const user = (id: string, text: string): ChatItemLike => ({ id, type: "message", role: "user", textContent: text });
@@ -52,14 +52,43 @@ describe("takeAwaitingReply", () => {
       { replyId: "r1", text: "Now and then." },
       { replyId: "r2", text: "Twenty a day." },
     ];
-    expect(takeAwaitingReply(q, "Twenty a")?.replyId).toBe("r2");
+    const r = takeAwaitingReply(q, "Twenty a");
+    expect(r?.reply.replyId).toBe("r2");
+    expect(r?.dropped.map((d) => d.replyId)).toEqual(["r1"]);
+    expect(r?.fallback).toBe(false);
     expect(q).toEqual([]);
   });
 
-  it("falls back to the oldest reply", () => {
-    const q = [{ replyId: "r1", text: "Hello" }];
-    expect(takeAwaitingReply(q, "")?.replyId).toBe("r1");
+  it("review #3: without a match falls back to the NEWEST waiting reply and flags it", () => {
+    const q = [
+      { replyId: "r1", text: "Now and then." },
+      { replyId: "r2", text: "Twenty a day." },
+    ];
+    const r = takeAwaitingReply(q, "Something else entirely");
+    expect(r).toMatchObject({ reply: { replyId: "r2" }, fallback: true });
+    expect(r?.dropped.map((d) => d.replyId)).toEqual(["r1"]);
+    expect(q).toEqual([]);
+    const one = [{ replyId: "r1", text: "Hello" }];
+    expect(takeAwaitingReply(one, "")).toMatchObject({ reply: { replyId: "r1" }, fallback: true });
     expect(takeAwaitingReply([], "x")).toBeUndefined();
+  });
+
+  it("review #3: matches after normalising case, punctuation and whitespace runs", () => {
+    const q = [
+      { replyId: "r1", text: "Now and then." },
+      { replyId: "r2", text: "Well,   *twenty* a day!" },
+    ];
+    expect(takeAwaitingReply(q, "well twenty A")).toMatchObject({ reply: { replyId: "r2" }, fallback: false });
+    expect(normaliseForMatch(" Hi,\n  THERE! ")).toBe("hithere");
+  });
+
+  it("keeps newer replies queued when an older one matches", () => {
+    const q = [
+      { replyId: "r1", text: "Now and then." },
+      { replyId: "r2", text: "Twenty a day." },
+    ];
+    expect(takeAwaitingReply(q, "now and")?.reply.replyId).toBe("r1");
+    expect(q.map((r) => r.replyId)).toEqual(["r2"]);
   });
 });
 
