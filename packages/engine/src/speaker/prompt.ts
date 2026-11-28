@@ -163,11 +163,12 @@ export function turnLines(ctx: SpeakerContext, withIds: boolean): string[] {
 /**
  * Short style-only reminder at the end of either actor prompt (example phrases moved to the system prompt, #64). Optional anchors leave older contexts unchanged.
  * @param ctx Speaker context with non-medical examples and a mood-only primer from the case.
- * @returns At most two content lines, preceded by a blank line; never additional medical information.
+ * @returns At most two content lines (reminder, private mood), preceded by a blank line; never additional medical information.
  */
 export function personaReminderLines(ctx: SpeakerContext): string[] {
   const innerMonologue = ctx.innerMonologue?.trim();
-  if (!innerMonologue) return [];
+  const hasExamples = (ctx.examplePhrases ?? []).some((text) => text.trim() !== ""); // listed in the system prompt (#64)
+  if (!hasExamples && !innerMonologue) return [];
   const style = ctx.styleRules.slice(0, 2).join(" ");
   const lines = ["", [
     `Persona reminder: ${ctx.person.name}.`,

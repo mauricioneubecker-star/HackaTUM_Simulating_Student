@@ -50,7 +50,10 @@ describe("actor persona reminder", () => {
     expect(buildSpeakerMessages(ctx)[0]!.content).not.toContain("fourth example");
     expect(lines.join("\n")).not.toMatch(/\{[FI]-|\[[a-z_ ]+\]/);
     expect(lines.join("\n")).toContain("never medical terms");
-    expect(personaReminderLines({ ...downplayerMidTurn, examplePhrases: anchors.examplePhrases })).toEqual([]);
+    const exOnly = personaReminderLines({ ...downplayerMidTurn, examplePhrases: anchors.examplePhrases });
+    expect(exOnly.filter(Boolean)).toHaveLength(1); // #64 review: reminder survives without innerMonologue
+    expect(exOnly.join("\n")).toContain("Persona reminder:");
+    expect(exOnly.join("\n")).not.toContain("Private mood");
     expect(personaReminderLines({ ...downplayerMidTurn, innerMonologue: anchors.innerMonologue }).filter(Boolean)).toHaveLength(2);
   });
 });
