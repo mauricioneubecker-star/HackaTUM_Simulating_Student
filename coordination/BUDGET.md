@@ -29,6 +29,7 @@ Free: `LLM_MODE=replay` / `fake`, `SPEAKER=template`, `DIRECTOR=rules`, `npm run
 ```text
 date time        | who | issue | what                                   | models            | calls / min | est. $ | actual $ | approved by
 2026-11-28 11:20 | MN  | #16   | key received (no run)                  | —                 | —           | 0.00   | 0.00     | —
+2026-11-28 12:11 | CM  | #3    | P1 first live voice test (fake engine, STT+TTS only) | gpt-4o-transcribe, gpt-4o-mini-tts | ~2×5 min    | 0.10   | (pending) | CM (yes in session)
 ```
 
 **Spent so far: $0.00 of $30.00** (update with every line).
