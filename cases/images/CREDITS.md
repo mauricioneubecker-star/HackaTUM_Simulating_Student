@@ -22,3 +22,15 @@ saved as JPEG (quality 85) without EXIF or other metadata, with Pillow. Further 
 - **Licence:** CC0 (Creative Commons Zero, Public Domain Dedication)
 - **Changes:** resized from the 1280 x 1464 px Commons rendering (original 1929 x 2207 px) to 895 x 1024 px.
 - **Checked:** no
+
+## ib-a41f.jpg
+
+- **Shows:** X-ray of the left hand with wrist, dorsopalmar view, normal (by the uploader's description: 31-year-old
+  man, normal anatomy and no injuries). Mirrored lead marker "Sin" (left) in the top left corner.
+- **Commons title:** File:X-ray of normal hand by dorsoplantar projection.jpg ("dorsoplantar" is the uploader's
+  wording; the view is dorsopalmar)
+- **Source:** https://commons.wikimedia.org/wiki/File:X-ray_of_normal_hand_by_dorsoplantar_projection.jpg
+- **Author:** Mikael Häggström, M.D.
+- **Licence:** CC0 (Creative Commons Zero, Public Domain Dedication)
+- **Changes:** resized from the 1280 x 1818 px Commons rendering (original 1466 x 2082 px) to 721 x 1024 px.
+- **Checked:** no

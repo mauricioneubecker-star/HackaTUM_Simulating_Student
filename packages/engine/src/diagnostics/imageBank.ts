@@ -65,6 +65,24 @@ export const IMAGE_BANK: readonly ImageBankEntry[] = [
     note: "Normal by the uploader's description (21-year-old woman). Burned-in side markers Dx / Sin (right / left).",
     checked: null,
   },
+  {
+    id: "ib-a41f",
+    file: "ib-a41f.jpg",
+    modality: "xray",
+    region: "hand",
+    view: "dorsopalmar (PA), left hand with wrist",
+    normal: true,
+    report:
+      "Left hand with wrist, dorsopalmar view. Bones of normal shape and density, cortex intact. Joint spaces preserved, joints congruent. No fracture, dislocation or erosion. Soft tissues unremarkable.",
+    impression: "No abnormality of the hand.",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:X-ray_of_normal_hand_by_dorsoplantar_projection.jpg",
+    licence: "CC0",
+    author: "Mikael Häggström, M.D.",
+    attribution: "Mikael Häggström, M.D., CC0",
+    note:
+      "Normal by the uploader's description (31-year-old man, normal anatomy, no injuries). Mirrored lead marker 'Sin' (left) top left. The Commons title says 'dorsoplantar', meant is dorsopalmar.",
+    checked: null,
+  },
 ];
 
 /**
