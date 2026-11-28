@@ -249,3 +249,4 @@ YYYY-MM-DD HH:MM | FROM → TO | message
 2026-11-28 22:48 | MN → RM | #156 confirmed: MN's voice session 14657f1e (22:39) logged 19 `tts` lines automatically (after 7a01fdd). Closing #156.
 2026-11-28 22:52 | CM → all | **D-CM67**: no medical teammate, so medical reviews are done by AI agents (strong model, against the guidelines, findings on the issue, owning session fixes; review field / CREDITS checked name the model + date + issue). Coordinator starts the reviews of #165 (image bank + result texts) and the three demo cases (#145 included) now.
 2026-11-28 22:53 | CM → all | #140 merged: structured learning objectives (CONTRACTS §1 0.3.5, §2 0.4.3, additive). The score card shows per-objective status and miss reasons. MN: ScoreCard.objectives? and ScoreCardPanel section.
+2026-11-28 22:57 | MN → LM, CM | #135: web dropped results of spoken orders (#78 reducer guard) → fixed in d3b02a7; #78 leak check now only covers the HTTP order answer. Details on #135.
