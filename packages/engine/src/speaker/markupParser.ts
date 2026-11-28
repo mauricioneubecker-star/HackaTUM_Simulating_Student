@@ -131,6 +131,24 @@ export function createMarkupParser(allowedTags: EmotionTag[]): MarkupParserWithW
 }
 
 /**
+ * Sentence spans of clean text: `Intl.Segmenter` sentences, merged after an abbreviation ("Dr. Smith"). Each span
+ * includes its trailing whitespace. Shared by the parser and the canary cut (speaker/canary.ts), so both split alike.
+ * @param clean Clean text.
+ * @returns Spans in order, covering the whole text.
+ */
+export function sentenceSpans(clean: string): { start: number; end: number }[] {
+  const spans: { start: number; end: number }[] = [];
+  const seg = new Intl.Segmenter("en", { granularity: "sentence" });
+  for (const s of seg.segment(clean)) {
+    const end = s.index + s.segment.length;
+    const prev = spans[spans.length - 1];
+    if (prev && ABBREVIATION.test(clean.slice(prev.start, prev.end))) prev.end = end;
+    else spans.push({ start: s.index, end });
+  }
+  return spans;
+}
+
+/**
  * Segments clean text into sentences and attaches tags (to the sentence they precede) and refs (to the sentence they follow).
  * @param clean Clean text so far.
  * @param tagEvents Tags with the clean-text offset where they occurred.
@@ -142,14 +160,7 @@ function buildSentences(
   tagEvents: { offset: number; tag: EmotionTag }[],
   refEvents: { offset: number; ref: FactId | IceId }[],
 ): ParsedSentence[] {
-  const spans: { start: number; end: number }[] = [];
-  const seg = new Intl.Segmenter("en", { granularity: "sentence" });
-  for (const s of seg.segment(clean)) {
-    const end = s.index + s.segment.length;
-    const prev = spans[spans.length - 1];
-    if (prev && ABBREVIATION.test(clean.slice(prev.start, prev.end))) prev.end = end;
-    else spans.push({ start: s.index, end });
-  }
+  const spans = sentenceSpans(clean);
   const sentences: ParsedSentence[] = spans.map((sp) => ({
     text: clean.slice(sp.start, sp.end).trim(),
     tags: [],

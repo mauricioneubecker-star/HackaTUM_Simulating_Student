@@ -7,6 +7,7 @@
  * tells commit whether every planned sentence was generated (a release without a ref counts as heard only then).
  */
 import type { LlmStreamItem, MarkupParser, ParsedSentence, ReplyResult, Speaker, SpeakerContext } from "@vip/shared";
+import { CANARY_LEAK_EVENT } from "../speaker/canary.js";
 
 /** Timings and log fields already known before the Speaker starts. */
 export interface ReplyBase {
@@ -18,6 +19,8 @@ export interface ReplyBase {
   /** Turn events so far; the stream appends `speaker_error` on failure. */
   events: string[];
   director?: ReplyResult["director"];
+  /** The turn's TurnFlagger flags (tutor/debug only, #49); copied into `ReplyResult.flags`. */
+  flags?: ReplyResult["flags"];
 }
 
 /** A running reply. */
@@ -34,7 +37,8 @@ export interface ReplyRun {
 
 /**
  * Start a reply: stream the Speaker through the parser.
- * @param args Speaker, context, parser, abort signal, clock, t0 (= `now()` when respond() was called), base timings.
+ * @param args Speaker, context, parser, abort signal, clock, t0 (= `now()` when respond() was called), base timings,
+ *   optional canary leak counter.
  * @returns The running reply.
  */
 export function startReply(args: {
@@ -45,8 +49,10 @@ export function startReply(args: {
   now: () => number;
   t0: number;
   base: ReplyBase;
+  /** Sentences the canary cut so far (D-CM33 b, #49); more than 0 at the end adds `canary_leak`. */
+  canaryLeaks?: () => number;
 }): ReplyRun {
-  const { speaker, ctx, parser, signal, now, t0, base } = args;
+  const { speaker, ctx, parser, signal, now, t0, base, canaryLeaks } = args;
   const chunks: string[] = [];
   let finished = false;
   let completedCleanly = false;
@@ -115,8 +121,13 @@ export function startReply(args: {
       sentences,
       aborted,
       usage,
-      events: failure !== undefined ? [...base.events, "speaker_error"] : [...base.events],
+      events: [
+        ...base.events,
+        ...(failure !== undefined ? ["speaker_error"] : []),
+        ...(canaryLeaks && canaryLeaks() > 0 ? [CANARY_LEAK_EVENT] : []),
+      ],
       ...(base.director ? { director: base.director } : {}),
+      ...(base.flags ? { flags: base.flags.map((f) => ({ ...f })) } : {}),
       timings: {
         analyzeMs: base.analyzeMs,
         planMs: base.planMs,
@@ -176,6 +187,7 @@ export function emptyReply(args: { now: () => number; t0: number; base: ReplyBas
     usage: { inputTokens: 0, outputTokens: 0 },
     events: [...base.events],
     ...(base.director ? { director: base.director } : {}),
+    ...(base.flags ? { flags: base.flags.map((f) => ({ ...f })) } : {}),
     timings: {
       analyzeMs: base.analyzeMs,
       planMs: base.planMs,

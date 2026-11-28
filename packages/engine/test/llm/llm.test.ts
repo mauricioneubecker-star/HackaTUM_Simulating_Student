@@ -149,6 +149,19 @@ describe("createReplayLlmClient", () => {
     expect(t.endsWith("Bye.")).toBe(true);
   });
 
+  it("actor: identical deflection phrases are said once per reply (#49, RUNBOOK #13 fever + cough)", async () => {
+    const two = [{ topic: "fever", reason: "not_in_case" }, { topic: "cough", reason: "not_in_case" }] as SpeakerContext["deflections"];
+    const many = [...two, { topic: "travel", reason: "not_in_case" }, { topic: "allergies", reason: "not_in_case" }] as SpeakerContext["deflections"];
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const c = createReplayLlmClient({ casesDir: CASES, seed });
+      for (const deflections of [two, many]) {
+        const t = text(await collect(c.stream(actorReq(ctx({ studentUtterance: "Any fever or cough lately?", factsNow: [], deflections })))));
+        for (const phrase of ["No, nothing like that.", "Not that I know of."]) expect(t.split(phrase).length - 1).toBeLessThanOrEqual(1);
+        expect(t.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it("no meta: lay negative", async () => {
     expect(text(await collect(client.stream(base)))).toBe("Not that I've noticed.");
   });

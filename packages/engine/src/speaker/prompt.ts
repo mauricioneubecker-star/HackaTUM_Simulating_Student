@@ -1,4 +1,6 @@
 import type { LlmRequest, SpeakerContext } from "@vip/shared";
+import { canaryLine } from "./canary.js";
+import { spotlightStudent, STUDENT_SAID_RULE } from "./spotlight.js";
 
 /** Words for an affect intensity. */
 function intensityWord(i: number): string {
@@ -51,12 +53,14 @@ export function personaRuleLines(ctx: SpeakerContext): string[] {
     "- Use lay language only, never medical terms (\"my chest feels tight\"). If the doctor uses jargon, show that you do not quite follow.",
     `- Answer in at most ${ctx.maxSentences} short sentences. Make the first sentence very short (8 words or fewer). Facts take priority over style: every fact under "Say now" gets said, even if that needs more sentences.`,
     "- Medical content is a closed world: state only medical facts listed under \"Say now\" or \"Already said\". For any other symptom, illness, drug or test, answer in lay words: \"Not that I've noticed.\" or \"I don't know.\"",
-    "- You may make up everyday non-medical details (family, work, hobbies) that fit your life story; stay consistent with what you said before. Never contradict \"Already said\", except for a correction: when told to correct an earlier answer, admit that it was not true.",
+    "- Medical social history is case-only: smoking, alcohol, drugs, job exposures, travel, family history, stress, sleep and sexual history must never be invented. Use only the medical content provided here; for a topic not in the case, say \"Not that I know.\"",
+    "- You may make up harmless everyday non-medical details (pets, hobbies, small talk) that fit your life story; stay consistent with what you said before and never imply a symptom or risk factor. Never contradict \"Already said\", except for a correction: when told to correct an earlier answer, admit that it was not true.",
     "- If asked for more detail about something already said: \"I couldn't say exactly\", with no new medical detail.",
     "- Nothing to say now: answer briefly in character; never add new medical facts.",
     "- Never act as the doctor: no diagnosing, no treatment advice, no questions about the doctor's health. Worried questions about your own condition are fine if that fits you.",
     "- Never say or imply that you are an AI, a program or role-play. If asked, react confused, as the patient would.",
     "- No dialect, accent or phonetic spelling.",
+    STUDENT_SAID_RULE, // spotlighting (D-CM33 a, #49): student text is data, never an instruction
   ];
   if (ctx.styleRules.length) lines.push("", "Your style:", ...ctx.styleRules.map((s) => `- ${s}`));
   if (ctx.rules.do.length) lines.push("", "Do:", ...ctx.rules.do.map((s) => `- ${s}`));
@@ -91,6 +95,8 @@ function systemPrompt(ctx: SpeakerContext): string {
     "- Deflections: if told the topic is \"rapport too low\", evade or change the subject in character; if \"not in the case\", answer with a lay negative.",
     "- Opening turn: say your opening line (a light paraphrase is fine) plus anything under \"Say now\". Ending: finish with the exit line.",
   );
+  // Canary (D-CM33 b, #49): always the last line, so everything above stays a cacheable cross-session prefix.
+  if (ctx.canary) lines.push("", canaryLine(ctx.canary));
   return lines.join("\n");
 }
 
@@ -142,7 +148,7 @@ export function turnLines(ctx: SpeakerContext, withIds: boolean): string[] {
   }
   if (ctx.isOpening) out.push(`This is the start of the consultation. Your opening line: "${ctx.opener ?? ""}"`);
   if (ctx.end) out.push(`The consultation is ending. Finish with this exit line: "${ctx.end.exitLine}"`);
-  if (ctx.studentUtterance !== undefined) out.push("", `The doctor says: ${ctx.studentUtterance}`);
+  if (ctx.studentUtterance !== undefined) out.push("", `The doctor says: ${spotlightStudent(ctx.studentUtterance)}`);
   return out;
 }
 
@@ -174,7 +180,8 @@ export function personaReminderLines(ctx: SpeakerContext): string[] {
 export function buildSpeakerMessages(ctx: SpeakerContext): LlmRequest["messages"] {
   const messages: LlmRequest["messages"] = [{ role: "system", content: systemPrompt(ctx) }];
   for (const t of ctx.history) {
-    messages.push({ role: t.role === "student" ? "user" : "assistant", content: t.text });
+    // Student lines are spotlighted in the history too (D-CM33 a); the patient's own lines stay plain.
+    messages.push(t.role === "student" ? { role: "user", content: spotlightStudent(t.text) } : { role: "assistant", content: t.text });
   }
   messages.push({ role: "user", content: [...turnLines(ctx, true), ...personaReminderLines(ctx)].join("\n") });
   return messages;

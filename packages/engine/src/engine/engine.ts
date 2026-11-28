@@ -39,8 +39,9 @@ import {
   type TurnPlan,
 } from "@vip/shared";
 import { buildCaseLexicon, effectiveFacts, getPersona } from "../director/caseView.js";
-import { createKeywordFlagger, type TurnFlagger } from "../director/flags.js";
+import { createKeywordFlagger, flagInfos, type TurnFlagger } from "../director/flags.js";
 import { buildActorMonitorView, checkActorText, type ActorMonitorView } from "../speaker/actorMonitor.js";
+import { canaryLine, createCanary, withCanaryCut, withSystemLine } from "../speaker/canary.js";
 import { DEFAULT_HISTORY_TURNS } from "./config.js";
 import { buildSpeakerContext, plainSpeakerPrompt } from "./context.js";
 import { runDirector, type DirectorParts, type DirectorResult } from "./director.js";
@@ -95,6 +96,8 @@ export interface EngineParts {
   /** Turn flagger (deps.flagger, else the keyword flagger). */
   flagger: TurnFlagger;
   brain?: DirectorParts["brain"];
+  /** The session's canary marker (D-CM33 b, #49), in the actor and brain system prompts. */
+  canary: string;
 }
 
 /**
@@ -247,6 +250,7 @@ export class RealPatientEngine implements PatientEngine {
         ...result.timings,
         events: [...events, ...result.events],
         ...(result.director ? { director: result.director } : {}),
+        ...(result.flags.length ? { flags: flagInfos(result.flags) } : {}),
       }, result.direction);
     });
   }
@@ -380,8 +384,9 @@ export class RealPatientEngine implements PatientEngine {
   }
 
   /**
-   * Commit every uncommitted reply as fully heard (CONTRACTS §5 single-writer rule): what was generated so far counts
-   * as heard; a Speaker still streaming is aborted, and releases it never produced stay releasable.
+   * Commit every uncommitted reply as fully heard (CONTRACTS §5 single-writer rule): what was forwarded so far counts
+   * as heard (the canary cut forwards whole sentences, so a sentence still held back is not, #49); a Speaker still
+   * streaming is aborted, and releases it never produced stay releasable.
    * @returns `["autocommit"]` if something was committed, else `[]`.
    */
   private autocommit(): string[] {
@@ -464,6 +469,7 @@ export class RealPatientEngine implements PatientEngine {
       ...(studentUtterance !== undefined ? { studentUtterance } : {}),
       historyTurns: this.historyTurns,
       ...(direction ? { direction } : {}),
+      canary: this.parts.canary,
     });
     const replyId = `${this.sessionId}-r${plan.turn}`;
     const external = config.externalSpeaker === true;
@@ -474,7 +480,8 @@ export class RealPatientEngine implements PatientEngine {
       speed: profile.voice.speed,
     };
     const speakerPrompt = external ? (deps.renderSpeakerPrompt ?? plainSpeakerPrompt)(ctx) : undefined;
-    const parser = external ? undefined : deps.markupParser(profile.voice.allowedTags);
+    // Canary cut on the reply stream (D-CM33 b, #49): a sentence holding the marker never reaches the transport.
+    const parser = external ? undefined : withCanaryCut(deps.markupParser(profile.voice.allowedTags), this.parts.canary);
     const abort = new AbortController();
     /** Forward the caller's abort to the reply. */
     const onAbort = (): void => abort.abort(signal?.reason);
@@ -482,7 +489,7 @@ export class RealPatientEngine implements PatientEngine {
     else signal?.addEventListener("abort", onAbort, { once: true });
     const unlink = (): void => signal?.removeEventListener("abort", onAbort);
     const run = parser
-      ? startReply({ speaker: this.parts.speaker, ctx, parser, signal: abort.signal, now: deps.now, t0, base })
+      ? startReply({ speaker: this.parts.speaker, ctx, parser, signal: abort.signal, now: deps.now, t0, base, canaryLeaks: parser.leaks })
       : emptyReply({ now: deps.now, t0, base });
     this.pending.set(replyId, { plan, run, external, abort, unlink });
     return {
@@ -531,11 +538,14 @@ export function createRealEngine(
   }
   const p = profile as PersonaProfile;
   const config = opts.config;
+  const canary = createCanary();
   let brain: DirectorParts["brain"];
   if (config.director === "llm" && deps.brain) {
     const guard: BrainGuard = deps.brainGuard(opts.caseFile, opts.personaId, p);
     brain = {
-      director: deps.brain(opts.caseFile, config, opts.llm),
+      // Canary hook for the brain (D-CM33 b): the marker line is appended to its system message here, engine-side,
+      // so brain/prompt.ts stays unchanged; the brain's output is never spoken, a leak shows only via the actor.
+      director: deps.brain(opts.caseFile, config, withSystemLine(opts.llm, canaryLine(canary))),
       guard,
       timeoutMs: config.brainTimeoutMs ?? DEFAULT_BRAIN_TIMEOUT_MS,
     };
@@ -554,5 +564,6 @@ export function createRealEngine(
     speaker: deps.speakers[config.speaker ?? DEFAULT_SPEAKER_MODE](opts.llm, config),
     flagger: deps.flagger ?? createKeywordFlagger(),
     ...(brain ? { brain } : {}),
+    canary,
   });
 }

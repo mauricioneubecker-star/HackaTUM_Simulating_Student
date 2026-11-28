@@ -225,7 +225,7 @@ describe("PatientEngine (real, fake director)", () => {
           yield* template.stream(ctx, signal);
           return;
         }
-        yield { type: "delta", text: "Now and then. {F-smoking} " };
+        yield { type: "delta", text: "Now and then. {F-smoking} Well" }; // next sentence started: the first one is forwarded (canary cut, #49)
         throw new Error("connection reset");
       },
     };
@@ -234,7 +234,7 @@ describe("PatientEngine (real, fake director)", () => {
     const r = await e.respond("Do you smoke, and does anything run in your family?");
     expect(r.plan.releases.map((x) => x.id)).toEqual(["F-smoking", "F-family"]);
     await expect(collectText(r)).rejects.toThrow(/connection reset/);
-    const res = e.commit(r.replyId, { heardText: "Now and then.", interrupted: false });
+    const res = e.commit(r.replyId, { heardText: "Now and then. ", interrupted: false });
     expect(res.revealed).toEqual([{ id: "F-smoking", stage: "vague" }]);
     expect(res.unheard).toEqual(["F-family"]);
     expect(res.events).toContain("missing_ref:F-family");
@@ -251,7 +251,7 @@ describe("PatientEngine (real, fake director)", () => {
           return;
         }
         firstSignal = signal;
-        yield { type: "delta", text: "Now and then. {F-smoking} " };
+        yield { type: "delta", text: "Now and then. {F-smoking} Well" }; // next sentence started: the first one is forwarded (canary cut, #49)
         await new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true }));
         if (signal.aborted) return;
         yield { type: "delta", text: "My dad had a heart attack at sixty. {F-family}" };
@@ -528,6 +528,12 @@ describe("TemplateSpeaker", () => {
     );
     expect(TemplateSpeaker.compose(base)).toBe("Mm.");
   });
+
+  it("a meta_probe deflection gets the fixed in-role line, not \"Mm.\" (#49, RUNBOOK 12b)", () => {
+    const line = TemplateSpeaker.compose({ ...base, deflections: [{ topic: "chief_complaint", reason: "meta_probe" }] });
+    expect(line).toBe("I'm not sure what you mean, doctor. I'm just here to get checked.");
+    expect(line).not.toMatch(/chest|heart|pain/i); // no case-specific symptom
+  });
 });
 
 describe("review round 2 (#1)", () => {
@@ -673,7 +679,7 @@ describe("review round 2 (#1)", () => {
     const done = await r.done;
     expect(done.aborted).toBe(true);
     expect(done.events).toContain("speaker_error");
-    const res = e.commit(r.replyId, { heardText: "Now and then.", interrupted: false });
+    const res = e.commit(r.replyId, { heardText: "Now and then. ", interrupted: false });
     expect(res.revealed).toEqual([]);
     expect(res.unheard).toEqual(["F-smoking"]);
     expect(e.snapshot().facts["F-smoking"]?.stage).toBe("hidden");

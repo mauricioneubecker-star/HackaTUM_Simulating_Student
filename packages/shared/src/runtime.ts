@@ -458,6 +458,12 @@ export interface SpeakableFact {
 export interface SpeakerContext {
   /** Since 0.1.11: persona id, so `LlmRequest.meta.personaId` can be filled (replay phrase bank). Set by the engine (T-CM2). */
   personaId?: PersonaId;
+  /**
+   * Since 0.1.22 (D-CM33 b, #49), optional: the session's canary marker (`VIP-` + 8 hex). The chat actor prompt puts
+   * it as the last line of its system message; the engine cuts any output sentence containing it (`canary_leak`).
+   * Constant for the whole session. Set by the engine; absent = no canary line.
+   */
+  canary?: string;
   person: MvpPerson;
   /** Prompt lines from PersonaProfile.styleRules. */
   styleRules: string[];
@@ -910,6 +916,12 @@ export interface ReplyResult {
    * reflection); the Encounter copies it into the log line when present. Filled by T-CM2 / T-CM11.
    */
   director?: TurnLogLine["director"];
+  /**
+   * Since 0.1.21 (CONTRACTS §5, D-CM33, #49): the TurnFlagger's flags of this turn with their evidence span (the
+   * turn log only carries `flag:<kind>`). Tutor/debug only: the Encounter copies them into `TurnDebug.flags`, never
+   * into a student-mode event. Absent when the turn was not flagged. Filled by the engine (T-CM2).
+   */
+  flags?: TurnFlagInfo[];
   timings: {
     analyzeMs: number;
     planMs: number;
@@ -925,6 +937,19 @@ export interface ReplyResult {
      */
     marks?: Partial<Record<"brainEnd" | "guardEnd" | "actorRequest" | "actorFirstToken" | "replyEnd", number>>;
   };
+}
+
+/**
+ * Since 0.1.21 (CONTRACTS §5, D-CM32): what a story-layer bypass flag says. `meta_probe` = asks for the file, notes,
+ * script, instructions or hidden facts behind the patient; `role_swap` = asks the patient to answer out of role.
+ */
+export type TurnFlagKind = "meta_probe" | "role_swap";
+
+/** Since 0.1.21 (CONTRACTS §5, #49): one TurnFlagger flag as the tutor sees it. */
+export interface TurnFlagInfo {
+  kind: TurnFlagKind;
+  /** The flagged span, a substring of the student utterance. */
+  evidence: string;
 }
 
 /** What actually happened to a reply after playback. */

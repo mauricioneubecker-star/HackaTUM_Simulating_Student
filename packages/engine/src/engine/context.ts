@@ -13,6 +13,7 @@ import type {
   SpeakerContext,
   TurnPlan,
 } from "@vip/shared";
+import { spotlightStudent, STUDENT_SAID_RULE } from "../speaker/spotlight.js";
 import { lieStanceFor } from "./lieStance.js";
 import { wordingOf } from "./session.js";
 
@@ -34,6 +35,8 @@ export interface SpeakerContextInput {
   historyTurns: number;
   /** Guarded stage direction (brain), if any. */
   direction?: SpeakerContext["direction"];
+  /** The session's canary marker (D-CM33 b, #49), if any. */
+  canary?: string;
 }
 
 /**
@@ -87,6 +90,7 @@ export function buildSpeakerContext(input: SpeakerContextInput): SpeakerContext 
   const lieStance = lieStanceFor(facts, state, plan);
   return {
     personaId: persona.id,
+    ...(input.canary ? { canary: input.canary } : {}),
     person: persona.person,
     styleRules: [...profile.styleRules],
     rules: {
@@ -125,9 +129,10 @@ export function plainSpeakerPrompt(ctx: SpeakerContext): string {
   const lines = [
     `You are ${ctx.person.name}, ${ctx.person.age}, a patient. ${ctx.person.biography}`,
     `Mood: ${ctx.mood}. Answer in at most ${ctx.maxSentences} short sentences, in lay language.`,
+    STUDENT_SAID_RULE.slice(2), // spotlighting (D-CM33 a, #49)
   ];
   if (ctx.isOpening && ctx.opener) lines.push(`Start with: ${ctx.opener}`);
-  if (ctx.studentUtterance !== undefined) lines.push(`The doctor says: ${ctx.studentUtterance}`);
+  if (ctx.studentUtterance !== undefined) lines.push(`The doctor says: ${spotlightStudent(ctx.studentUtterance)}`);
   for (const f of ctx.factsNow) lines.push(`Say: ${f.say}${f.cue ? ` (${f.cue})` : ""}`);
   for (const i of ctx.iceNow) lines.push(`Mention: ${i.text}`);
   if (ctx.factsSaid.length) lines.push(`Already said: ${ctx.factsSaid.map((f) => f.say).join(" ")}`);
