@@ -3,8 +3,8 @@
 Shared interfaces between components (`CLAUDE.md` §2.4). Every section has a **version**, a
 **status** (`DRAFT` = proposal, `AGREED` = others may rely on it) and an **owner**.
 
-To change a section: edit it, bump the version, list breaking changes under "Changelog",
-and post `→ all` in `MESSAGES.md`.
+All sections are owned by CM (clemens) for now (D-CM8). To change a section: edit it, bump the version, list
+breaking changes under "Changelog", and post `→ CM` in `MESSAGES.md` (plus `→ all` if others must adapt).
 
 Normative TypeScript for every section lives in [`packages/shared/src/`](../packages/shared/src/)
 (`case.ts` §1 · `protocol.ts` §2 + §4 · `turnlog.ts` §3 · `runtime.ts` §5). Keep
@@ -90,7 +90,7 @@ CaseFile
 
 ## §2 LiveKit room protocol
 
-- **Version:** 0.2 · **Status:** DRAFT · **Owner:** CM until T-CM4 claims it
+- **Version:** 0.2 · **Status:** DRAFT · **Owner:** CM (clemens)
 - **Types (normative):** [`packages/shared/src/protocol.ts`](../packages/shared/src/protocol.ts) (section "LiveKit room protocol") · Implemented by T-CM4 (agent, sender) and T-CM5 (web, receiver). Supersedes the v0.1 provider table.
 
 - Voice = cascade on LiveKit Agents for Node (D-CM2): browser ⇄ WebRTC ⇄ LiveKit ⇄ agent worker. Text mode does not use LiveKit (§4).
@@ -113,7 +113,7 @@ CaseFile
 
 ## §3 Turn log line
 
-- **Version:** 0.2 · **Status:** DRAFT · **Owner:** CM until T-CM2 claims it (writer: `createTurnLogger` in `@vip/engine`)
+- **Version:** 0.2 · **Status:** DRAFT · **Owner:** CM (clemens) (writer: `createTurnLogger` in `@vip/engine`)
 - **Types (normative):** [`packages/shared/src/turnlog.ts`](../packages/shared/src/turnlog.ts) (`TurnLogLine`)
 - One JSON object per committed patient turn, JSON Lines, one file per session: `logs/<YYYY-MM-DD>/<sessionId>.jsonl` (gitignored). Written by whoever runs the engine (agent, server text mode, CLI, eval). Our eval data.
 - Fields: `v`, `ts`, `sessionId`, `caseId`, `personaId`, `mode` (`voice`/`text`/`cli`/`eval`), `engine` (impl + git SHA), `models`, `turn`, `student`, `patientRaw` (markup), `patientHeard`, `interrupted`, `topics`, `acts`, `analyzer`, `released` (with `because`), `revealed` (after commit), `iceRevealed`, `deflections`, `rapport`, `affect`, `ttsInstructions`, `latency` (`TurnLatency`), `tokens`, `events`.
@@ -126,7 +126,7 @@ CaseFile
 
 ## §4 HTTP API
 
-- **Version:** 0.1 · **Status:** DRAFT · **Owner:** CM until T-CM4 claims it
+- **Version:** 0.1 · **Status:** DRAFT · **Owner:** CM (clemens)
 - **Types (normative):** [`packages/shared/src/protocol.ts`](../packages/shared/src/protocol.ts) (section "HTTP API") · Server: `apps/server` (Fastify, T-CM4) · Client: `apps/web` (T-CM5).
 
 | Method + path | Request | Response |
@@ -145,7 +145,7 @@ Errors: non-2xx with `ApiError {error, details?}`. Secrets stay server-side; COR
 
 ## §5 Patient runtime contract
 
-- **Version:** 0.1 · **Status:** DRAFT · **Owner:** CM until T-CM2 claims it (persona/affect/speaker parts with T-CM3)
+- **Version:** 0.1 · **Status:** DRAFT · **Owner:** CM (clemens) (persona/affect/speaker parts with T-CM3)
 - **Types (normative):** [`packages/shared/src/runtime.ts`](../packages/shared/src/runtime.ts) · Fake implementation for callers: [`packages/shared/src/testing/fakeEngine.ts`](../packages/shared/src/testing/fakeEngine.ts) (`@vip/shared/testing`). Framework-free (no LiveKit, no OpenAI types).
 
 Per student turn (`PatientEngine.respond`):

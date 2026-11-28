@@ -157,10 +157,12 @@ npm run dev -w @vip/web                       # http://localhost:5173 (Vite prox
 
 ## 9. Open questions for the humans
 
-1. **LiveKit:** local `livekit-server --dev` (not installed yet; `brew install livekit` or Docker) or LiveKit Cloud free tier? Only env vars differ. Cloud is easier for a table demo on venue Wi-Fi; local avoids an account.
-2. **Speaker model:** which OpenAI chat model? Needs a short paid latency probe (first-token time, ~10 calls per model, a few cents) — say yes and the T-CM3 owner runs it.
-3. **The ~1.3 s target:** measured to the first *word* of the answer, or may a short filler ("hm", breath, LiveKit thinking sound) count as first audio?
-4. **Debug overlay in the pitch:** show the tutor panel (released facts, rapport, affect, latency) to judges, or only the student view?
-5. **Privacy (H-15):** OpenAI STT/TTS processes audio outside the EU. OK for a hackathon demo with synthetic cases and team voices only? Say so in the pitch?
-6. **Contract ownership:** CM holds §1–§5 now. Proposal: §1 CM, §2 + §4 → T-CM4 owner, §3 + §5 → T-CM2 owner (persona/speaker parts of §5 with T-CM3). Agree?
-7. **Board hygiene:** T-S1 (layout), T-S2 (voice spike), T-S6 (mock), T-S7 (turn log), T-S9 (UI shell) overlap with D-CM2–D-CM5 and T-CM2–T-CM5. Close or re-scope them?
+Answered 2026-11-28 (clemens): **LiveKit** → local `livekit-server --dev`, no Cloud (D-CM6) · **privacy** → OpenAI
+outside the EU is fine for the demo (D-CM7) · **contracts** → all §1–§5 owned by CM; changes = version bump +
+changelog + message `→ CM` (D-CM8) · **no filler audio** for now: the ~1.3 s target (H-10) is measured to the
+first audio of the real answer (`TurnLatency.firstAudioMs`) · **board** → T-S1, T-S2, T-S6, T-S7, T-S9 closed as superseded.
+
+Still open:
+
+1. **Speaker model:** which OpenAI chat model? Needs a short paid latency probe (first-token time, ~10 calls per model, a few cents) — say yes and the T-CM3 owner runs it.
+2. **Tutor debug panel in the pitch:** show judges the behind-the-scenes view (released facts, lie caught, rapport, affect, latency) or only the student view? Default: student view, panel on a toggle for the "lie caught" moment.

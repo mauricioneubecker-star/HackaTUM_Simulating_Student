@@ -14,15 +14,15 @@ Claim a task by editing **only its line**, then commit and push immediately:
 
 ## Tasks
 
-T-S1 | todo | — | Agree on repo layout and record it (OD-9) | area:infra | files: coordination/DECISIONS.md
-T-S2 | todo | — | Spike voice pipeline options, measure latency, prepare decision OD-1/OD-2 | area:voice | files: spikes/voice/
+T-S1 | done | — | Agree on repo layout and record it (OD-9) (closed: superseded by D-CM5 (repo layout)) | area:infra | files: coordination/DECISIONS.md
+T-S2 | done | — | Spike voice pipeline options, measure latency, prepare decision OD-1/OD-2 (closed: superseded by D-CM2/D-CM6; latency measured in T-CM4) | area:voice | files: spikes/voice/
 T-S3 | review | @clemens 2026-11-28 02:14 | Draft case schema v0.1 → agree → mark CONTRACTS.md §1 as AGREED | area:case-data | files: coordination/CONTRACTS.md, docs/vip-design/
 T-S4 | todo | — | Write first patient case (needs medical review) | area:case-data | files: cases/ (after T-S1)
 T-S5 | todo | — | Second persona for the same case (personality demo) | area:case-data | files: cases/ (after T-S4)
-T-S6 | todo | — | Keyword-based mock patient (works without API key) | area:patient-engine | files: spikes/mock-patient/
-T-S7 | todo | — | Agree on turn log format incl. latency + token usage (CONTRACTS.md §3) | area:infra | files: coordination/CONTRACTS.md
+T-S6 | done | — | Keyword-based mock patient (works without API key) (closed: superseded by FakePatientEngine (@vip/shared/testing)) | area:patient-engine | files: spikes/mock-patient/
+T-S7 | done | — | Agree on turn log format incl. latency + token usage (CONTRACTS.md §3) (closed: superseded by CONTRACTS §3 v0.2 (turnlog.ts)) | area:infra | files: coordination/CONTRACTS.md
 T-S8 | todo | — | Eval harness skeleton: simulated students against the mock | area:eval | files: spikes/eval/
-T-S9 | todo | — | UI shell: case select → conversation → report | area:ui | files: (after T-S1)
+T-S9 | done | — | UI shell: case select → conversation → report (closed: superseded by T-CM5) | area:ui | files: (after T-S1)
 T-S10 | todo | — | Avatar spike, prepare decision OD-6 | area:avatar | files: spikes/avatar/
 T-S11 | todo | — | Ask Avelios mentors: pitch length, live vs. video, weight of evaluation, other APIs allowed? Write answers to DECISIONS.md | area:demo | files: coordination/DECISIONS.md
 T-S12 | todo | — | Record backup demo video (before Sun 29 Nov, 10:00) | area:demo | files: —
