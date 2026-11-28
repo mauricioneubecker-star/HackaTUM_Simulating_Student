@@ -45,6 +45,10 @@ export class FailoverAudioOutput extends voice.AudioOutput {
   #swallowFallbackStart = false;
   /** The segment open at the switch: it ends on the fallback only if a frame of it reaches the fallback. */
   #carry: "none" | "pending" | "on_fallback" = "none";
+  /** The current wrapper segment on the fallback: did the room track count it, did we already settle it. */
+  #seg = { accepted: false, settled: false };
+  /** The capture currently running on the fallback (clearBuffer waits for it before judging acceptance). */
+  #inflight: Promise<void> | undefined;
 
   /**
    * @param primary The avatar's audio output (the Anam plugin's `DataStreamAudioOutput`).
@@ -95,6 +99,7 @@ export class FailoverAudioOutput extends voice.AudioOutput {
 
   override async captureFrame(frame: AudioFrame): Promise<void> {
     await super.captureFrame(frame);
+    if (!this.#open) this.#seg = { accepted: false, settled: false };
     this.#open = true;
     if (this.#phase === "primary") {
       // A write to the departed avatar may never resolve: stop waiting for it once the switch starts (frame lost).
@@ -104,11 +109,38 @@ export class FailoverAudioOutput extends voice.AudioOutput {
     if (this.#phase === "switching") {
       const gen = this.#clearGen;
       await this.#switchDone; // the frame waits for the room track instead of going to the departed avatar
-      if (gen !== this.#clearGen) return;
+      if (gen !== this.#clearGen) {
+        this.#settleEmptyCarry(); // interrupted while held: nothing of this segment will reach the room track
+        return;
+      }
     }
     if (this.#phase !== "fallback") return; // switch failed: the session is being ended
     if (this.#carry === "pending") this.#carry = "on_fallback";
-    await this.#target.captureFrame(frame);
+    const seg = this.#seg;
+    const before = this.#target.capturedPlayoutSegments;
+    const capture = this.#target.captureFrame(frame);
+    this.#inflight = capture.then(
+      () => undefined,
+      () => undefined,
+    );
+    try {
+      await capture;
+    } finally {
+      if (this.#target.capturedPlayoutSegments > before) seg.accepted = true;
+    }
+  }
+
+  /**
+   * After the switch, the room track can drop a whole segment without counting it (a clearBuffer before its first
+   * frame was accepted, ParticipantAudioOutput 1.11.0); nobody would report that segment finished, and the pipeline
+   * waits on SyncedAudioOutput, which never asks this output. Settle it here, once. A carried segment that never
+   * reached the fallback is settled by `#settleEmptyCarry` instead.
+   * @param seg The segment to judge.
+   */
+  #settleIfDropped(seg: { accepted: boolean; settled: boolean }): void {
+    if (seg.accepted || seg.settled || this.pendingPlayoutSegments === 0) return;
+    seg.settled = true;
+    this.onPlaybackFinished({ playbackPosition: 0, interrupted: true });
   }
 
   /**
@@ -118,6 +150,9 @@ export class FailoverAudioOutput extends voice.AudioOutput {
   #settleEmptyCarry(): void {
     if (this.#carry === "pending" && this.pendingPlayoutSegments > 0) {
       this.onPlaybackFinished({ playbackPosition: 0, interrupted: true });
+      // The segment is over: a later frame starts a new one instead of joining a settled segment.
+      this.#open = false;
+      this.abandonOpenSegment();
     }
     this.#carry = "none";
   }
@@ -131,29 +166,39 @@ export class FailoverAudioOutput extends voice.AudioOutput {
   }
 
   override flush(): void {
+    const wasOpen = this.#open;
+    const seg = this.#seg;
     super.flush();
     this.#open = false;
     this.#openStarted = false;
     this.#swallowFallbackStart = false;
     this.#target.flush();
-    this.#settleEmptyCarry();
+    if (this.#phase === "failed") {
+      this.#settle(this.pendingPlayoutSegments);
+      return;
+    }
+    if (this.#carry === "pending") this.#settleEmptyCarry();
+    else if (this.#phase === "fallback" && wasOpen) this.#settleIfDropped(seg);
+    this.#carry = "none";
   }
 
   override clearBuffer(): void {
     this.#clearGen++;
+    const wasOpen = this.#open;
+    const seg = this.#seg;
     this.#target.clearBuffer();
-    this.#settleEmptyCarry();
-  }
-
-  override async waitForPlayout(): Promise<voice.PlaybackFinishedEvent> {
-    if (this.#phase === "failed") this.#settle(this.pendingPlayoutSegments);
-    if (this.#phase === "fallback") {
-      this.#settleEmptyCarry();
-      // Like SyncedAudioOutput: a segment the room track dropped uncounted (clearBuffer before its first frame)
-      // would otherwise never finish.
-      this.#settle(this.pendingPlayoutSegments - this.#target.pendingPlayoutSegments);
+    if (this.#phase === "failed") {
+      this.#settle(this.pendingPlayoutSegments);
+      return;
     }
-    return super.waitForPlayout();
+    if (this.#carry === "pending") {
+      this.#settleEmptyCarry();
+      return;
+    }
+    if (this.#phase === "fallback" && wasOpen) {
+      // Judge only after a capture still running on the room track has been accepted or dropped.
+      void (this.#inflight ?? Promise.resolve()).then(() => this.#settleIfDropped(seg));
+    }
   }
 
   override onAttached(): void {
@@ -188,6 +233,7 @@ export class FailoverAudioOutput extends voice.AudioOutput {
     this.#target = fallback;
     this.#swallowFallbackStart = this.#open && this.#openStarted;
     this.#carry = this.#open ? "pending" : "none";
+    this.#seg = { accepted: false, settled: false }; // a carried segment counts only from its first fallback frame
     this.#settle(this.pendingPlayoutSegments - (this.#open ? 1 : 0));
     this.#phase = "fallback";
     this.#markSwitchDone();

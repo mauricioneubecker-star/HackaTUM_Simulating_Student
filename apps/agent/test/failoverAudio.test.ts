@@ -214,13 +214,59 @@ describe("FailoverAudioOutput", () => {
     expect(late.close).toHaveBeenCalledOnce();
   });
 
-  it("settles a segment the room track dropped uncounted when waiting for playout", async () => {
+  it("settles a segment the room track dropped uncounted on flush", async () => {
     const { fallback, out } = setup();
     await out.failover();
     fallback.dropNext = true; // e.g. clearBuffer landed before its first frame was accepted
     await out.captureFrame(frame());
     out.flush();
+    expect(out.pendingPlayoutSegments).toBe(0);
     await expect(out.waitForPlayout()).resolves.toMatchObject({ interrupted: true });
+  });
+
+  // Production: the pipeline waits on SyncedAudioOutput, which never calls this output's waitForPlayout, so every
+  // settle must already have happened on flush / clearBuffer. These tests check the counters directly.
+  it("settles a room-track-dropped segment on clearBuffer (interruption, no flush)", async () => {
+    const { fallback, out, events } = setup();
+    await out.failover();
+    fallback.dropNext = true;
+    await out.captureFrame(frame());
+    out.clearBuffer();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(out.pendingPlayoutSegments).toBe(0);
+    expect(events).toEqual(["finished:interrupted"]);
+  });
+
+  it("does not settle early: a frame still in flight on the room track is judged after it lands", async () => {
+    const { fallback, out, events } = setup();
+    await out.failover();
+    let release: () => void = () => undefined;
+    const slow = new Promise<void>((r) => (release = r));
+    const orig = fallback.captureFrame.bind(fallback);
+    fallback.captureFrame = async (f: AudioFrame) => {
+      await orig(f); // counted by the room track …
+      await slow; // … but the capture is still running when the interruption comes
+    };
+    const write = out.captureFrame(frame());
+    await new Promise((r) => setTimeout(r, 0));
+    out.clearBuffer();
+    release();
+    await write;
+    await new Promise((r) => setTimeout(r, 0));
+    expect(events).toEqual([]); // accepted: the room track reports its end, not us
+    fallback.finished(true);
+    expect(events).toEqual(["finished:interrupted"]);
+    expect(out.pendingPlayoutSegments).toBe(0);
+  });
+
+  it("after a failed switch, flush and clearBuffer settle everything (the session is being ended)", async () => {
+    for (const end of ["flush", "clearBuffer"] as const) {
+      const out = new FailoverAudioOutput(new FakeOut(), () => Promise.reject(new Error("publish failed")));
+      await expect(out.failover()).rejects.toThrow();
+      await out.captureFrame(frame()); // counted, forwarded nowhere
+      out[end]();
+      expect(out.pendingPlayoutSegments, end).toBe(0);
+    }
   });
 
   it("uses 24 kHz when the avatar output declares no sample rate (the Anam plugin)", () => {
