@@ -5,7 +5,7 @@
 import { EventEmitter } from "node:events";
 import { voice } from "@livekit/agents";
 import { describe, expect, it } from "vitest";
-import { RealtimePatientAgent, wireSessionEvents } from "../../../src/pipelines/realtime/index.js";
+import { RealtimePatientAgent, makeTypedInputCallback, wireSessionEvents } from "../../../src/pipelines/realtime/index.js";
 import { TranscriptInbox } from "../../../src/pipelines/realtime/TranscriptInbox.js";
 import { FakeHandle, assistantItem, stubEncounter, tick } from "./harness.js";
 
@@ -89,15 +89,42 @@ describe("RealtimePatientAgent", () => {
     expect(replies).toHaveLength(1);
   });
 
-  it("regression: the late transcript of a timed-out turn is dropped, so the next turn answers its own utterance", async () => {
+  it("regression: the late final of a timed-out turn is dropped BY ITEM ID, so the next turn answers its own utterance", async () => {
     const { agent, h } = setup({ transcriptTimeoutMs: 20 });
+    agent.notePartialTranscript("item-N"); // turn N's transcription started but its final is slow
     expect(await runHook(agent)).toBeInstanceOf(voice.StopResponse); // turn N: timeout
     expect(h.calls).toHaveLength(0);
     const hook = runHook(agent); // turn N+1 starts waiting
     await tick(5);
-    agent.noteTranscript("late transcript of N", T0 + 3500); // arrives late: belongs to N
-    agent.noteTranscript("Do you smoke?", T0 + 3600); // belongs to N+1
+    agent.noteTranscript("late transcript of N", T0 + 3500, "item-N"); // arrives late: dropped by id
+    agent.noteTranscript("Do you smoke?", T0 + 3600, "item-N1"); // belongs to N+1
     expect(await hook).toBeInstanceOf(voice.StopResponse);
+    expect(h.calls.map((c) => c.text)).toEqual(["Do you smoke?"]);
+  });
+
+  it("regression (HIGH, #14): a timed-out turn whose transcript never comes does not eat the following turns", async () => {
+    const { agent, h, replies, handles } = setup({ transcriptTimeoutMs: 20 });
+    expect(await runHook(agent)).toBeInstanceOf(voice.StopResponse); // turn N: no partial, no final, ever
+    for (const [i, text] of ["Do you smoke?", "Any allergies?"].entries()) {
+      const hook = runHook(agent);
+      await tick(5);
+      agent.notePartialTranscript(`item-${i}`);
+      agent.noteTranscript(text, T0 + 4000 + i, `item-${i}`);
+      expect(await hook).toBeInstanceOf(voice.StopResponse);
+      handles[i]?.finish([assistantItem("ok")]);
+    }
+    expect(h.calls.map((c) => c.text)).toEqual(["Do you smoke?", "Any allergies?"]);
+    expect(replies).toHaveLength(2);
+  });
+
+  it("a final without an item id is never dropped by a late mark", async () => {
+    const { agent, h } = setup({ transcriptTimeoutMs: 20 });
+    agent.notePartialTranscript("item-N");
+    await runHook(agent);
+    const hook = runHook(agent);
+    await tick(5);
+    agent.noteTranscript("Do you smoke?", T0 + 3600);
+    await hook;
     expect(h.calls.map((c) => c.text)).toEqual(["Do you smoke?"]);
   });
 
@@ -171,10 +198,13 @@ describe("wireSessionEvents", () => {
     return { ...s, session, ended, published };
   }
 
-  it("final user transcripts feed the inbox; interim ones do not", async () => {
+  it("final user transcripts feed the inbox; interim ones do not, but their item id is tracked as pending", async () => {
     const { session, agent } = wired();
-    session.emit("user_input_transcribed", { transcript: "Do", isFinal: false, createdAt: T0 });
-    session.emit("user_input_transcribed", { transcript: "Do you smoke?", isFinal: true, createdAt: T0 + 5 });
+    session.emit("user_input_transcribed", { transcript: "Do", isFinal: false, itemId: "i1", createdAt: T0 });
+    session.emit("user_input_transcribed", { transcript: "", isFinal: false, itemId: null, createdAt: T0 });
+    expect(agent.inbox.size).toBe(0);
+    expect(agent.inbox.markLate()).toEqual(["i1"]);
+    session.emit("user_input_transcribed", { transcript: "Do you smoke?", isFinal: true, itemId: "i2", createdAt: T0 + 5 });
     expect(agent.inbox.size).toBe(1);
   });
 
@@ -251,5 +281,65 @@ describe("TranscriptInbox", () => {
     expect(await older).toBeUndefined();
     q.push({ text: "x", at: 1 });
     expect((await newer)?.text).toBe("x");
+  });
+});
+
+describe("TranscriptInbox late ids", () => {
+  it("a timed-out turn with no pending id adds no mark", () => {
+    const q = new TranscriptInbox();
+    expect(q.markLate()).toEqual([]);
+    expect(q.push({ text: "x", at: 1, itemId: "a" })).toBe(true);
+  });
+
+  it("only items that sent partials are marked; their final is dropped once", () => {
+    const q = new TranscriptInbox();
+    q.notePartial("a");
+    q.push({ text: "done", at: 1, itemId: "b" });
+    expect(q.markLate()).toEqual(["a"]);
+    expect(q.push({ text: "late", at: 2, itemId: "a" })).toBe(false);
+    expect(q.push({ text: "again", at: 3, itemId: "a" })).toBe(true);
+  });
+});
+
+describe("typed barge-in (#14 finding 4)", () => {
+  it("awaits the interruption before the engine turn starts", async () => {
+    const { agent, h } = setup();
+    let finish!: () => void;
+    const order: string[] = [];
+    const sess = {
+      agentState: "speaking",
+      interrupt: () => ({
+        await: new Promise<void>((r) => {
+          finish = () => {
+            order.push("interrupted");
+            r();
+          };
+        }),
+      }),
+    };
+    const cb = makeTypedInputCallback(agent, 1000);
+    const p = cb(sess, { text: "Do you smoke?" });
+    await tick(20);
+    expect(h.calls).toHaveLength(0); // not started while the interruption is pending
+    finish();
+    await p;
+    expect(order).toEqual(["interrupted"]);
+    expect(h.calls.map((c) => c.text)).toEqual(["Do you smoke?"]);
+    expect(h.calls[0]?.studentInterrupted).toBe(true);
+  });
+
+  it("the wait is bounded and an interrupt() that throws does not block the typed turn", async () => {
+    const { agent, h } = setup();
+    await makeTypedInputCallback(agent, 30)({ agentState: "listening", interrupt: () => ({ await: new Promise<void>(() => {}) }) }, { text: "a" });
+    await makeTypedInputCallback(agent, 30)(
+      {
+        agentState: "listening",
+        interrupt: () => {
+          throw new Error("AgentSession is not running");
+        },
+      },
+      { text: "b" },
+    );
+    expect(h.calls.map((c) => c.text)).toEqual(["a", "b"]);
   });
 });

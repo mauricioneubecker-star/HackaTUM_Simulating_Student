@@ -17,6 +17,14 @@
  * exactly that reply's heard text. A handle that ends without an assistant item (barge-in before any audio, or a failed
  * / timed-out response, realtime_model.js:1867 rejects after 10 s) is committed at once as unspoken, and a failure also
  * publishes a recoverable error. No text matching, no "newest reply" guess.
+ *
+ * Round-2 review: (a) student text whose engine call was aborted stays in `pending` and is sent joined with the next
+ * non-empty turn (like the cascade's `pickEngineCall`); an empty turn (noise) re-sends it. (b) New speech aborts the
+ * in-flight engine call only after `minInterruptionMs` (persona timing, same value as LiveKit's interruption
+ * `minDuration`, turnHandling.ts). (c) LiveKit's 5 s interruption watchdog (speech_handle.js:332-344) may mark a handle
+ * done before the reply task adds its item (agent_activity.js:3787; `_itemAdded` still pushes it later, :510-517): if
+ * audio had started, the done callback polls for that item for at most `lateItemWaitMs` (250 ms, under the Encounter's
+ * 300 ms pending-commit wait) before committing the reply as unspoken. Not verifiable without a live run.
  */
 import type { Encounter, EncounterReply, VipStateEvent } from "@vip/shared";
 import { LatencyTracker } from "../../latency.js";
@@ -30,7 +38,14 @@ interface SpokenReply {
   tracker: LatencyTracker;
   /** True once its commit was started (guards against a second commit). */
   committed: boolean;
+  /** True once the patient's audio started (`noteAgentSpeaking` while this was the newest reply). */
+  audioStarted: boolean;
 }
+
+/** Default max wait for a late assistant item after the handle was marked done with audio already started, ms. */
+export const DEFAULT_LATE_ITEM_WAIT_MS = 250;
+/** Poll interval of that wait, ms. */
+const LATE_ITEM_POLL_MS = 10;
 
 /** Constructor options of {@link TurnController}. */
 export interface TurnControllerOptions {
@@ -46,6 +61,17 @@ export interface TurnControllerOptions {
   log?: (line: string) => void;
   /** Wall clock in epoch ms (default Date.now; injectable for tests). */
   now?: () => number;
+  /**
+   * Persona `timing.minInterruptionMs`: new student speech aborts the in-flight engine call only after it lasted this
+   * long (a cough must not kill the reply). Default 0 (abort at once).
+   */
+  minInterruptionMs?: number;
+  /**
+   * Max wait for a late assistant item when a handle is done without one although audio had started (LiveKit's 5 s
+   * interruption watchdog, speech_handle.js:332-344). Must stay below the Encounter's 300 ms pending-commit wait.
+   * Default {@link DEFAULT_LATE_ITEM_WAIT_MS}.
+   */
+  lateItemWaitMs?: number;
 }
 
 /** One student turn as the controller needs it. */
@@ -131,6 +157,10 @@ export class TurnController {
   private last: { abort: AbortController; settled: boolean } | undefined;
   /** The student started a turn while the patient was speaking. */
   private bargedIn = false;
+  /** Student text no reply was started for yet (its engine call was aborted); joined with the next turn's text. */
+  private pending: string[] = [];
+  /** Timer that aborts the in-flight engine call once new speech lasted `minInterruptionMs`. */
+  private abortTimer: ReturnType<typeof setTimeout> | undefined;
 
   /**
    * @param opts Encounter, speak function, optional publisher / logger / clock.
@@ -145,13 +175,43 @@ export class TurnController {
    * A student turn starts (VAD `user_state_changed` to speaking, or the typed-input callback before LiveKit interrupts).
    * `studentInterrupted` of the next engine turn is true if any start of the turn happened while the patient spoke.
    * @param agentSpeaking `session.agentState === "speaking"` at that moment.
+   * @param immediate Abort the in-flight engine call at once (typed input), ignoring `minInterruptionMs`.
    * @returns Nothing.
    */
-  noteUserTurnStarted(agentSpeaking: boolean): void {
+  noteUserTurnStarted(agentSpeaking: boolean, immediate = false): void {
     this.bargedIn ||= agentSpeaking;
-    // A reply whose engine call is still running is stale once the student speaks again: abort it now (its reply, if
-    // the engine returns one anyway, is committed as `reply_aborted` and never voiced). A reply already handed to the
-    // realtime model is stopped by LiveKit's own interruption (agent_activity.js:2014-2030), not here.
+    // A reply whose engine call is still running is stale once the student speaks again: abort it (its reply, if the
+    // engine returns one anyway, is committed as `reply_aborted` and never voiced; its text is kept, see `pending`).
+    // Only after the speech lasted `minInterruptionMs`, so a cough does not kill the reply. A reply already handed to
+    // the realtime model is stopped by LiveKit's own interruption (agent_activity.js:2014-2030), not here.
+    const min = this.opts.minInterruptionMs ?? 0;
+    if (immediate || min <= 0) {
+      this.abortInFlight();
+      return;
+    }
+    if (this.abortTimer) return;
+    this.abortTimer = setTimeout(() => {
+      this.abortTimer = undefined;
+      this.abortInFlight();
+    }, min);
+    this.abortTimer.unref?.();
+  }
+
+  /**
+   * The student's speech ended (VAD `user_state_changed` to listening): speech shorter than `minInterruptionMs` does
+   * not abort the engine call.
+   * @returns Nothing.
+   */
+  noteUserTurnEnded(): void {
+    clearTimeout(this.abortTimer);
+    this.abortTimer = undefined;
+  }
+
+  /**
+   * Abort the newest engine call if it has not returned yet.
+   * @returns Nothing.
+   */
+  private abortInFlight(): void {
     if (this.last && !this.last.settled) this.last.abort.abort();
   }
 
@@ -169,7 +229,10 @@ export class TurnController {
    * @returns Nothing.
    */
   noteAgentSpeaking(at: number): void {
-    this.current?.tracker.onAgentSpeaking(at);
+    if (this.current) {
+      this.current.audioStarted = true;
+      this.current.tracker.onAgentSpeaking(at);
+    }
   }
 
   /**
@@ -186,24 +249,39 @@ export class TurnController {
   }
 
   /**
-   * Answer one student turn (spoken: from `onUserTurnCompleted`; typed: from the text input callback).
+   * Answer one student turn (spoken: from `onUserTurnCompleted`; typed: from the text input callback). Unanswered
+   * earlier text (its engine call was aborted) is joined with this text, like the cascade's `pickEngineCall`. An empty
+   * text (cough, noise) re-sends the unanswered text, if any, so the student is not left in silence.
    * @param turn The final text with its latency observations.
    * @returns Resolves when the realtime response was requested (or the turn failed or was skipped).
    */
   async turn(turn: StudentTurn): Promise<void> {
     const text = turn.text.trim();
-    if (!text) return;
+    if (text) {
+      this.pending.push(text);
+    } else {
+      // Noise: wait for the running call (it may still be unwinding after an abort), then re-send what is unanswered.
+      await this.chain;
+      if (this.pending.length === 0 || (this.last && !this.last.settled)) return;
+    }
     const tracker = trackerForTurn(turn);
     let tookBargeIn = false;
+    let taken: string[] = [];
     await this.run(
       tracker,
       (signal, t0) => {
         tookBargeIn = this.bargedIn;
         this.bargedIn = false;
-        return this.opts.encounter.turn(text, { signal, t0, studentInterrupted: tookBargeIn });
+        taken = this.pending.splice(0);
+        return this.opts.encounter.turn(taken.join(" "), { signal, t0, studentInterrupted: tookBargeIn });
       },
       () => {
         if (tookBargeIn) this.bargedIn = true;
+      },
+      () => {
+        // aborted: keep what the engine call carried, ahead of any newer text
+        this.pending = [...taken, ...this.pending];
+        taken = [];
       },
     );
   }
@@ -219,7 +297,18 @@ export class TurnController {
     if (rec.committed) return;
     rec.committed = true;
     if (this.current === rec) this.current = undefined;
-    const item = sh.chatItems.findLast((i) => i.type === "message" && i.role === "assistant");
+    const isAssistant = (i: AssistantItemLike): boolean => i.type === "message" && i.role === "assistant";
+    let item = sh.chatItems.findLast(isAssistant);
+    // LiveKit's interruption watchdog can mark the handle done before the reply task added its item
+    // (agent_activity.js:3787); `_itemAdded` still pushes it afterwards (speech_handle.js:510-517). If audio had
+    // started, give it a bounded moment before committing the reply as unspoken.
+    if (!item && rec.audioStarted && !sh.exception()) {
+      const until = Date.now() + (this.opts.lateItemWaitMs ?? DEFAULT_LATE_ITEM_WAIT_MS);
+      while (!item && Date.now() < until) {
+        await new Promise<void>((r) => setTimeout(r, LATE_ITEM_POLL_MS));
+        item = sh.chatItems.findLast(isAssistant);
+      }
+    }
     if (item) {
       if (!item.interrupted) this.bargedIn = false;
       try {
@@ -243,12 +332,14 @@ export class TurnController {
    * @param tracker The turn's latency tracker.
    * @param call Performs the engine call (`encounter.open` / `turn`) with the call's signal and t0.
    * @param onNoReply Called when the call produced no spoken reply (restores the barge-in flag).
+   * @param onAbort Called when the call was aborted (after `onNoReply`).
    * @returns Resolves when done (never rejects).
    */
   private async run(
     tracker: LatencyTracker,
     call: (signal: AbortSignal, t0: number) => Promise<EncounterReply>,
     onNoReply?: () => void,
+    onAbort?: () => void,
   ): Promise<void> {
     const abort = new AbortController();
     // Abort the previous call if it has not returned yet (running, or queued behind another one).
@@ -263,12 +354,14 @@ export class TurnController {
       await prev;
       if (abort.signal.aborted || encounter.ended) {
         onNoReply?.();
+        if (abort.signal.aborted) onAbort?.();
         return;
       }
       const reply = await call(abort.signal, tracker.t0Value ?? this.now());
       void drain(reply.text);
       if (abort.signal.aborted) {
         onNoReply?.();
+        onAbort?.();
         this.commitUnspoken(reply.replyId, "reply_aborted");
         return;
       }
@@ -284,7 +377,7 @@ export class TurnController {
         onNoReply?.();
         return;
       }
-      const rec: SpokenReply = { replyId: reply.replyId, tracker, committed: false };
+      const rec: SpokenReply = { replyId: reply.replyId, tracker, committed: false, audioStarted: false };
       this.current = rec;
       try {
         const handle = this.opts.speak(prompt);
@@ -301,6 +394,7 @@ export class TurnController {
       }
     } catch (e) {
       onNoReply?.();
+      if (abort.signal.aborted) onAbort?.();
       if (abort.signal.aborted || encounter.ended) return;
       this.log(`engine call failed: ${e instanceof Error ? e.message : String(e)}`);
       this.opts.publish?.({ type: "error", message: "The patient could not answer just now.", recoverable: true });

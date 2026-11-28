@@ -59,6 +59,8 @@ export interface RealtimePatientAgentOptions {
   now?: () => number;
   /** Max wait for the realtime transcript of a turn (default {@link DEFAULT_TRANSCRIPT_TIMEOUT_MS}). */
   transcriptTimeoutMs?: number;
+  /** Persona `timing.minInterruptionMs`: speech must last this long before it aborts an in-flight engine call (default 0). */
+  minInterruptionMs?: number;
 }
 
 /** The patient in pipeline A: the realtime model speaks; this agent only decides when and with which instructions. */
@@ -88,6 +90,7 @@ export class RealtimePatientAgent extends voice.Agent {
       ...(opts.publish ? { publish: opts.publish } : {}),
       log: this.log,
       now: this.now,
+      ...(opts.minInterruptionMs ? { minInterruptionMs: opts.minInterruptionMs } : {}),
     });
   }
 
@@ -100,17 +103,40 @@ export class RealtimePatientAgent extends voice.Agent {
    */
   noteUserState(newState: string, agentSpeaking: boolean, at: number): void {
     if (newState === "speaking") this.controller.noteUserTurnStarted(agentSpeaking);
-    else if (newState === "listening") this.userStoppedAt = at;
+    else if (newState === "listening") {
+      this.userStoppedAt = at;
+      this.controller.noteUserTurnEnded();
+    }
+  }
+
+  /**
+   * Typed input is about to interrupt the patient: flags the barge-in and aborts a running engine call at once (no
+   * minimum speech duration applies to typing).
+   * @param agentSpeaking `session.agentState === "speaking"`.
+   * @returns Nothing.
+   */
+  noteTypedInput(agentSpeaking: boolean): void {
+    this.controller.noteUserTurnStarted(agentSpeaking, true);
   }
 
   /**
    * A final realtime input transcription arrived (`user_input_transcribed`, `isFinal`).
    * @param text The transcript (may be empty).
    * @param at Epoch ms.
+   * @param itemId Realtime item id of the event, if any (a final of a timed-out turn is dropped by id).
    * @returns Nothing.
    */
-  noteTranscript(text: string, at: number): void {
-    this.inbox.push({ text, at });
+  noteTranscript(text: string, at: number, itemId?: string | null): void {
+    this.inbox.push({ text, at, ...(itemId ? { itemId } : {}) });
+  }
+
+  /**
+   * A partial (non-final) realtime input transcription arrived: its item is in transcription.
+   * @param itemId Realtime item id of the event.
+   * @returns Nothing.
+   */
+  notePartialTranscript(itemId: string): void {
+    this.inbox.notePartial(itemId);
   }
 
   /**
@@ -139,10 +165,11 @@ export class RealtimePatientAgent extends voice.Agent {
     const t: FinalTranscript | undefined = await this.inbox.next(this.opts.transcriptTimeoutMs ?? DEFAULT_TRANSCRIPT_TIMEOUT_MS);
     if (this.opts.encounter.ended) throw new voice.StopResponse();
     if (!t) {
-      this.inbox.markLate(this.now());
-      this.log("no realtime transcript for the committed turn; no reply");
+      const late = this.inbox.markLate();
+      this.log(`no realtime transcript for the committed turn; no reply (late item ids: ${late.join(",") || "none"})`);
       this.opts.publish?.({ type: "error", message: "The patient did not catch that.", recoverable: true });
-    } else if (t.text.trim()) {
+    } else {
+      // An empty transcript (cough, noise) still goes to the controller: it re-sends unanswered earlier text, if any.
       await this.controller.turn({
         text: t.text,
         t0,

@@ -121,6 +121,15 @@ export class FakeHandle implements SpeechHandleLike {
   }
 
   /**
+   * Add a chat item after the handle was done (LiveKit's `_itemAdded` still pushes it).
+   * @param item The item.
+   * @returns Nothing.
+   */
+  addItem(item: AssistantItemLike): void {
+    this.items = [...this.items, item];
+  }
+
+  /**
    * End the speech.
    * @param items Chat items it produced (none: barge-in before any audio, or a failure).
    * @param err Error it ended with.

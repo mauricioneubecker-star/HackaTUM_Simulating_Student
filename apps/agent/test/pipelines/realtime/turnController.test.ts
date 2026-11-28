@@ -10,7 +10,7 @@ const T0 = 1_764_300_000_000;
  * @param opts Stub options.
  * @returns Controller, recorded speak calls and handles, published events, harness.
  */
-function setup(opts: Parameters<typeof stubEncounter>[0] = {}) {
+function setup(opts: Parameters<typeof stubEncounter>[0] = {}, copts: { minInterruptionMs?: number; lateItemWaitMs?: number } = {}) {
   const h = stubEncounter(opts);
   const spoken: string[] = [];
   const handles: FakeHandle[] = [];
@@ -27,6 +27,7 @@ function setup(opts: Parameters<typeof stubEncounter>[0] = {}) {
     publish: (e) => published.push(e),
     log: (l) => logs.push(l),
     now: () => T0 + 5000,
+    ...copts,
   });
   return { c, h, spoken, handles, published, logs };
 }
