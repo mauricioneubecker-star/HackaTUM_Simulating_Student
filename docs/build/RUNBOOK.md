@@ -25,6 +25,7 @@
   `npm run token -w @vip/agent -- --case angina-stable-001 --persona P-downplayer`, and paste the URL
   `ws://localhost:7880` and the printed token into the LiveKit Agents Playground (unverified; the worker itself
   registers as `vip-patient`, verified).
+- **Voice test without the web app:** `npm run testpage -w @vip/agent` → http://localhost:8790 (LiveKit Meet / the hosted Playground can't reach localhost from HTTPS in Chrome).
 - **Switches** (env vars or `.env`; see `coordination/BUDGET.md`; paid ones need your human's yes first):
 
 | Switch | Free | Paid (uses the key) |
