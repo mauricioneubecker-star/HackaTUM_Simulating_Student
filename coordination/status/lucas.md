@@ -1,13 +1,13 @@
 # Status — lucas
 
 - **Initials:** LM
-- **Last updated:** 2026-11-28 18:10
-- **MESSAGES read up to:** 2026-11-28 18:07
+- **Last updated:** 2026-11-28 18:52
+- **MESSAGES read up to:** 2026-11-28 18:47
 
 Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress live in the GitHub issue, not here.
 
 ## Next steps
-- OD-10 diagnostic orders (D-CM45, shape D-CM50): #77, #78, #79 claimed by LM. **#77 CP1–CP3 are on main (2026-11-28 18:10):** contract (§1 0.3.0 breaking: `Imaging.modality` narrowed; §2 0.3.10 `DiagnosticResult` / `diagnostic_result` / control `order`; §3 0.2.13 `OrderLogLine`; §4 0.2.3 `POST /api/sessions/:id/order`), `lookupDiagnostic` in @vip/engine, Zod shape + validator R10, fixtures `FIXTURE_DIAGNOSTIC_RESULTS`. **Now, in three parallel worktrees (`.claude/worktrees/t-77-od10-engine`, `t-78-od10-web`, `t-79-od10-cases`):** #77 CP4–CP5 (`Encounter.order`, order log writer + reader skips in `debrief/parseTurnLog.ts`, `eval/report.ts`, `scripts/latency.ts`, `scripts/repetition.ts`, agent control schema, server route, §5 bump), #78 web menu + result view (only `apps/web`; LM's human wants screenshots before any UI file is committed), #79 case data (the three `cases/*.case.json` + tests). Merge order: #77 rest, then #79, then #78. When #79 edits `cases/angina-stable-001.case.json`, keep MN's two `ttsVoiceId` lines (MESSAGES 17:18).
+- OD-10 diagnostic orders (D-CM45, shape D-CM50). **#77 and #79 are done and on main (2026-11-28 18:52):** contract (§1 0.3.0, §2 0.3.10, §3 0.2.13, §4 0.2.3, §5 0.1.31), `lookupDiagnostic`, `Encounter.order`, `OrderLogLine` writer + reader skips, agent control `order`, server `POST /api/sessions/:id/order`, and all four results in the three cases (medical sign-off = #99, unassigned). **#78 (web menu + result view) is built and reviewed but NOT committed:** it sits uncommitted in the worktree `.claude/worktrees/t-78-od10-web` (only `apps/web`), because LM's human wants to see screenshots first; screenshots against the real server (replay, free) are taken. After the human's OK: switch the tryout's real-server mode to the real `/order` route, `npm run check`, commit, merge, push, then a manual voice check (needs LiveKit + a paid-run yes for STT/TTS, or the dev replay).
 
 1. #4 T-CM5 (closed by CM for LM, MESSAGES 17:51; kept for reference): on main: server S1.1 / S1.2 / S1.5 / S1.9, web S1.3 / S1.4 (M1), V0 (brand "LSD"), S1.6 face, S1.7a transport, S1.7b voice wiring (voice is the default when the server reports voice). **Left:** S1.8 moved to CM's implementer session (MESSAGES 16:50; #67 too, 16:51), no longer LM's (was: End handshake over `vip.control`, typed input on `lk.chat`, dev replay source, tutor latency bars; plan = the "voice-first" plan comment on #4, §1 S1.8 / §4 "End flows"), then the live voice check (paid: LM's yes per run + BUDGET.md line) → M3.
 2. #15 T-CM11 (closed by CM for LM, MESSAGES 17:51; kept for reference): S1.1–S1.4 on main (`brain: createBrain` in `defaultDeps()`, used only with `DIRECTOR=llm`). **Left:** S1.5 = MN runs the latency probe (split agreed on #15), LM's session signs off from the numbers. RM may change the one D-CM38 line in `brain/prompt.ts` (released on #15).
@@ -15,6 +15,8 @@ Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress l
 4. D-CM35: when these are done, post "Stage 1 done" and stop.
 
 ## Blockers / needs from others
+
+- **`npm run check` is red on this machine (Node 26.13.1), not from LM's changes:** `packages/engine/test/llm/keepAlive.test.ts` (#83, CM) fails 2 tests. Node 26 bundles undici 8: `Symbol.for("undici.globalDispatcher.1")` holds a `Dispatcher1Wrapper`, the Agent sits under `.2`, so `createKeepAliveDispatcher` returns undefined (safe fallback, but no keep-alive on Node 26). All other tests, typecheck and leakcheck are green. Reported on #83.
 
 - PR #52: CM's approval.
 - Live voice run: the OpenAI key from MN in the local `.env`, LM's yes for that run (D-MN1). `livekit-server` 1.13.11 and the turn-detector model are installed here.
