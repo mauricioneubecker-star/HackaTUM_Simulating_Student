@@ -23,7 +23,7 @@ import { AGENT_NAME, TOPICS, type DispatchMetadata, type EngineEnvConfig, type M
 import { fakeEngineFactory } from "@vip/shared/testing";
 import { handleControlText, forwardStateEvents, stopSessionOnEnd } from "./control.js";
 import { readAgentEnv } from "./env.js";
-import { pickPipeline } from "./pipelines/index.js";
+import { pickPipeline, voiceModelLabels } from "./pipelines/index.js";
 import { parseDispatchMetadata } from "./protocol.js";
 import { createVoiceProviders } from "./providers/index.js";
 
@@ -103,10 +103,7 @@ export default defineAgent({
         debug: meta.debug,
         allowDebug: cfg.allowDebug,
         pipeline: pipeline.name,
-        models: {
-          speaker: cfg.speaker === "llm" ? cfg.speakerModel : cfg.speaker,
-          ...(cfg.analyzerModel ? { analyzer: cfg.analyzerModel } : {}),
-          stt: providers.sttModel, tts: providers.ttsModel },
+        models: voiceModelLabels(pipeline.name, cfg, providers, process.env),
       });
       encounter.on(forwardStateEvents(publish));
 

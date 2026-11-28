@@ -136,3 +136,20 @@ describe("pickPipeline", () => {
     expect(() => pickPipeline({}, { VOICE_PIPELINE: "x" })).toThrow(/unknown voice pipeline/);
   });
 });
+
+describe("voiceModelLabels (T-CM10 §4)", () => {
+  const providers = { sttModel: "stt-x", ttsModel: "tts-x" };
+  it("labels the cascade with speaker, stt and tts", async () => {
+    const { voiceModelLabels } = await import("../src/pipelines/index.js");
+    expect(voiceModelLabels("cascade", { speaker: "template", speakerModel: "m" }, providers, {})).toEqual({
+      speaker: "template", stt: "stt-x", tts: "tts-x",
+    });
+    expect(voiceModelLabels("cascade", { speaker: "llm", speakerModel: "m", analyzerModel: "a" }, providers, {}).speaker).toBe("m");
+  });
+  it("labels pipeline A as realtime:<model> without stt / tts", async () => {
+    const { voiceModelLabels } = await import("../src/pipelines/index.js");
+    expect(voiceModelLabels("realtime", { speaker: "template", speakerModel: "m" }, providers, { REALTIME_MODEL: "rt-1" })).toEqual({
+      speaker: "realtime:rt-1",
+    });
+  });
+});
