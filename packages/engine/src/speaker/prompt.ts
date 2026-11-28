@@ -1,0 +1,116 @@
+import type { LlmRequest, SpeakerContext } from "@vip/shared";
+
+/** Words for an affect intensity. */
+function intensityWord(i: number): string {
+  return i < 0.4 ? "a little" : i < 0.7 ? "quite" : "very";
+}
+
+/** Words for a rapport band. */
+function rapportBand(r: number): string {
+  return r < 0.4 ? "low" : r < 0.7 ? "medium" : "high";
+}
+
+/** Shared persona + rule lines (no markup rules), used by both the chat prompt and the realtime prompt. */
+export function personaRuleLines(ctx: SpeakerContext): string[] {
+  const p = ctx.person;
+  const lines: string[] = [
+    `You are ${p.name}, ${p.age}. You are the patient in a consultation with a doctor (a medical student practising).`,
+    `About you: ${p.biography}`,
+    "",
+    "Rules that always apply:",
+    "- Use lay language only, never medical terms (\"my chest feels tight\"). If the doctor uses jargon, show that you do not quite follow.",
+    `- Answer in at most ${ctx.maxSentences} short sentences. Make the first sentence very short (8 words or fewer).`,
+    "- Medical content is a closed world: state only medical facts listed under \"Say now\" or \"Already said\". For any other symptom, illness, drug or test, answer in lay words: \"Not that I've noticed.\" or \"I don't know.\"",
+    "- You may make up everyday non-medical details (family, work, hobbies) that fit your life story; stay consistent with what you said before. Never contradict \"Already said\".",
+    "- Never act as the doctor: no diagnosing, no treatment advice, no questions about the doctor's health. Worried questions about your own condition are fine if that fits you.",
+    "- Never say or imply that you are an AI, a program or role-play. If asked, react confused, as the patient would.",
+    "- No dialect, accent or phonetic spelling.",
+  ];
+  if (ctx.styleRules.length) lines.push("", "Your style:", ...ctx.styleRules.map((s) => `- ${s}`));
+  if (ctx.rules.do.length) lines.push("", "Do:", ...ctx.rules.do.map((s) => `- ${s}`));
+  if (ctx.rules.never.length) lines.push("", "Never:", ...ctx.rules.never.map((s) => `- ${s}`));
+  lines.push("", `Your mood: ${ctx.mood}`);
+  if (ctx.negatives.length) lines.push(`You definitely don't have: ${ctx.negatives.join("; ")}.`);
+  return lines;
+}
+
+/**
+ * Builds the system prompt: stable for the whole session (same persona and rules every turn), so provider prompt caching works.
+ * @param ctx Speaker context (only its stable parts are used).
+ * @returns The system message text.
+ */
+function systemPrompt(ctx: SpeakerContext): string {
+  const lines = personaRuleLines(ctx);
+  lines.push(
+    "",
+    "Output format:",
+    "- Plain spoken text only, no stage directions, no quotes, no lists.",
+    "- Put each \"Say now\" fact in its own sentence, close to the given wording (keep numbers and specifics exactly), and follow that sentence with its id in curly braces, e.g. {F-xyz}. Items under ICE are followed by {I-xyz}. Never write an id for anything not listed under \"Say now\".",
+    "- If a fact has a cue (e.g. embarrassed admission), play it.",
+  );
+  if (ctx.allowedTags.length) {
+    lines.push(
+      `- You may start a sentence with one emotion tag in square brackets, rarely (at most one per reply): ${ctx.allowedTags.map((t) => `[${t}]`).join(" ")}. No other tags.`,
+    );
+  } else {
+    lines.push("- Do not use square-bracket tags.");
+  }
+  lines.push(
+    "- Deflections: if told the topic is \"rapport too low\", evade or change the subject in character; if \"not in the case\", answer with a lay negative.",
+    "- If asked for more detail about something already said: \"I couldn't say exactly\", with no new medical detail.",
+    "- Opening turn: say your opening line (a light paraphrase is fine) plus anything under \"Say now\". Ending: finish with the exit line.",
+    "- Nothing to say now: answer briefly in character without new medical facts.",
+  );
+  return lines.join("\n");
+}
+
+/**
+ * Renders the turn-specific part of the context (affect, facts, deflections, direction, student line). Markup ids are
+ * included only when `withIds` is set.
+ * @param ctx Speaker context.
+ * @param withIds True to include `{F-id}` / `{I-id}` handles (pipeline B).
+ * @returns Turn text.
+ */
+export function turnLines(ctx: SpeakerContext, withIds: boolean): string[] {
+  const out: string[] = [];
+  out.push(`You feel ${intensityWord(ctx.affect.intensity)} ${ctx.affect.label.replace("_", " ")}. Trust in the doctor: ${rapportBand(ctx.rapport)}.`);
+  if (ctx.direction) out.push(`Play this turn: ${ctx.direction.intent}${ctx.direction.note ? ` (${ctx.direction.note})` : ""}. This is acting advice only; it adds no medical facts.`);
+  if (ctx.memory?.length) out.push("Details you improvised earlier (stay consistent):", ...ctx.memory.map((m) => `- ${m}`));
+  if (ctx.factsSaid.length || ctx.iceSaid.length) {
+    out.push("Already said:", ...ctx.factsSaid.map((f) => `- ${f.say}`), ...ctx.iceSaid.map((t) => `- ${t}`));
+  }
+  if (ctx.factsNow.length || ctx.iceNow.length) {
+    out.push("Say now:");
+    for (const f of ctx.factsNow) out.push(`- ${f.say}${f.cue ? ` (cue: ${f.cue})` : ""}${withIds ? ` -> ${"{" + f.id + "}"}` : ""}`);
+    if (ctx.iceNow.length) {
+      out.push("ICE (your own thoughts, say them in your own words):");
+      for (const i of ctx.iceNow) out.push(`- ${i.text}${withIds ? ` -> ${"{" + i.id + "}"}` : ""}`);
+    }
+  } else {
+    out.push("Say now: nothing new medically.");
+  }
+  if (ctx.deflections.length) {
+    out.push(
+      "Deflect:",
+      ...ctx.deflections.map((d) => `- ${d.topic.replace(/_/g, " ")}: ${d.reason === "rapport_too_low" ? "rapport too low, evade in character" : "not in the case, answer with a lay negative"}`),
+    );
+  }
+  if (ctx.isOpening) out.push(`This is the start of the consultation. Your opening line: "${ctx.opener ?? ""}"`);
+  if (ctx.end) out.push(`The consultation is ending. Finish with this exit line: "${ctx.end.exitLine}"`);
+  if (ctx.studentUtterance !== undefined) out.push("", `The doctor says: ${ctx.studentUtterance}`);
+  return out;
+}
+
+/**
+ * Builds the chat messages for the Speaker: stable system prefix, history, then the turn-specific user message.
+ * @param ctx Speaker context for this turn.
+ * @returns Messages for `LlmRequest`.
+ */
+export function buildSpeakerMessages(ctx: SpeakerContext): LlmRequest["messages"] {
+  const messages: LlmRequest["messages"] = [{ role: "system", content: systemPrompt(ctx) }];
+  for (const t of ctx.history) {
+    messages.push({ role: t.role === "student" ? "user" : "assistant", content: t.text });
+  }
+  messages.push({ role: "user", content: turnLines(ctx, true).join("\n") });
+  return messages;
+}

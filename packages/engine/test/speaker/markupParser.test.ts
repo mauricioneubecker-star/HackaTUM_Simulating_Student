@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import type { EmotionTag } from "@vip/shared";
+import { createMarkupParser } from "../../src/speaker/markupParser.js";
+
+const ALLOWED: EmotionTag[] = ["sighs", "hesitates", "laughs_nervously"];
+
+const FIXTURES = [
+  "[sighs] Okay. It's like a tight band round my chest.{F-pain} Goes away if I rest.",
+  "Not really. {F-smoking} Twenty a day, for thirty years.{F-smoking} [hesitates] Why?",
+  "[laughs nervously] Dr. Smith said so. I'm fine.{I-idea}",
+  "Hello {F-a}  there.   Fine [unknown] then {oops} and [x",
+  "I take 5 [mg] ramipril, {F-med-bp} yes.",
+  "Plain text without any markup at all",
+  "A very long bracket [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa] stays literal. {F-x",
+];
+
+/** Runs a parser over text split into the given chunks. */
+function run(chunks: string[]) {
+  const p = createMarkupParser(ALLOWED);
+  let out = "";
+  for (const c of chunks) out += p.push(c);
+  out += p.end();
+  return { out, sentences: p.sentences(), warnings: p.warnings };
+}
+
+describe("markupParser", () => {
+  it("strips tags and refs and attaches them to sentences", () => {
+    const r = run([FIXTURES[0]!]);
+    expect(r.out).toBe("Okay. It's like a tight band round my chest. Goes away if I rest.");
+    expect(r.sentences.map((s) => s.text)).toEqual(["Okay.", "It's like a tight band round my chest.", "Goes away if I rest."]);
+    expect(r.sentences[0]!.tags).toEqual(["sighs"]);
+    expect(r.sentences[1]!.refs).toEqual(["F-pain"]);
+  });
+
+  it("never emits a leading space and collapses double spaces", () => {
+    expect(run(["[sighs]   Well,  okay."]).out).toBe("Well, okay.");
+  });
+
+  it("normalises 'laughs nervously' and drops unknown tags with a warning", () => {
+    const r = run(["[laughs nervously] Hi. [winces] Ouch."]);
+    expect(r.sentences[0]!.tags).toEqual(["laughs_nervously"]);
+    expect(r.out).toBe("Hi. Ouch.");
+    expect(r.warnings).toHaveLength(1);
+  });
+
+  it("drops an unclosed { at the end", () => {
+    expect(run(["Fine. {F-pa"]).out).toBe("Fine. ");
+  });
+
+  it("does not split at Dr.", () => {
+    const r = run(["Dr. Smith said so. I'm fine."]);
+    expect(r.sentences.map((s) => s.text)).toEqual(["Dr. Smith said so.", "I'm fine."]);
+  });
+
+  it("holds back an unclosed bracket until it closes", () => {
+    const p = createMarkupParser(ALLOWED);
+    expect(p.push("Hello [sig")).toBe("Hello ");
+    expect(p.push("hs] there")).toBe("there");
+  });
+
+  it("keeps long brackets literal", () => {
+    expect(run([FIXTURES[6]!]).out).toContain("[aaaa");
+  });
+
+  for (const [n, fixture] of FIXTURES.entries()) {
+    it(`fixture ${n}: every split position gives identical clean text and sentences`, () => {
+      const whole = run([fixture]);
+      for (let i = 0; i <= fixture.length; i++) {
+        const split = run([fixture.slice(0, i), fixture.slice(i)]);
+        expect(split.out).toBe(whole.out);
+        expect(split.sentences).toEqual(whole.sentences);
+      }
+      const chars = run([...fixture]);
+      expect(chars.out).toBe(whole.out);
+      expect(chars.sentences).toEqual(whole.sentences);
+    });
+  }
+});
