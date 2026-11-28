@@ -24,6 +24,9 @@
 | T-S10 | [#10](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/10) |
 | T-S11 | [#11](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/11) |
 | T-S12 | [#12](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/12) |
+| T-S14 | [#16](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/16) |
+| T-S15 | [#17](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/17) |
+| T-CM11b | [#18](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/18) |
 
 ## Archive (the file-based board before the move; read-only)
 
