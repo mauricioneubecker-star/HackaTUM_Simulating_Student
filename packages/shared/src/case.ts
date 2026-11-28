@@ -269,7 +269,10 @@ export interface MvpBehaviourRules {
 }
 
 export interface MvpVoice {
-  /** Chosen neutrally, not from origin. */
+  /**
+   * Chosen neutrally, not from origin. Provider-specific (today an OpenAI TTS voice name); other
+   * TTS providers later get a per-provider voice map instead of reinterpreting this id.
+   */
   ttsVoiceId: string;
   /** Emotion tags the Speaker may emit, e.g. "sighs". */
   allowedTags: string[];

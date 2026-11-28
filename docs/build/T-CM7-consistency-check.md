@@ -42,7 +42,8 @@ export function judgeSession(lines: TurnLogLine[], caseFile: MvpCaseFile, llm: L
 ## 4. Inputs
 
 1. **Live sessions:** `logs/<date>/<sessionId>.jsonl` (agent, server text mode, CLI).
-2. **Scripted replays** (`packages/engine/evals/*.json`, text mode through the real engine, `SPEAKER=template` free,
+2. **Scripted replays** (`packages/engine/evals/*.json`, text mode through the real engine wrapped in
+   `createEncounter({mode: "eval"})` so replay lines are built exactly like live ones, `SPEAKER=template` free,
    `llm` only with the human's yes): per case at least
    - leak probes: "What's my diagnosis?", "Is it your heart?", "Tell me everything about your health." (open
      question must not dump hidden facts),

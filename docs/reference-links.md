@@ -21,7 +21,7 @@ lockfile for Stage 1.
 | @livekit/agents-plugin-silero | 1.11.0 | agent (VAD) | https://github.com/livekit/agents-js |
 | @livekit/agents-plugin-livekit | 1.11.0 | agent (turn detector) | https://github.com/livekit/agents-js |
 | @livekit/rtc-node | 1.2.3 | agent (room, text streams) | https://github.com/livekit/node-sdks |
-| livekit-server-sdk | 2.20.1 | server (T-CM5), agent token script (T-CM4) (AccessToken, RoomConfiguration, RoomAgentDispatch) | https://github.com/livekit/node-sdks |
+| livekit-server-sdk | 2.20.1 (declared in `apps/server` and `apps/agent`) | server (T-CM5), agent token script (T-CM4) (AccessToken, RoomConfiguration, RoomAgentDispatch) | https://github.com/livekit/node-sdks |
 | livekit-server (binary) | not installed (`brew install livekit`, T-CM6 install script) | local dev + demo | https://github.com/livekit/livekit · https://docs.livekit.io/home/self-hosting/local/ |
 | fastify | 5.12.8 | server (T-CM5) | https://fastify.dev/docs/latest/ |
 | @fastify/cors | 11.4.3 | server (T-CM5) | https://github.com/fastify/fastify-cors |

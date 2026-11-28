@@ -23,7 +23,7 @@ Stage 2: OCEAN / Level-2 fields, per-sentence styling, the scenario runner.
 | `packages/engine/src/llm/` (`OpenAiLlmClient`, `FakeLlmClient`) | `cases/*.json` (propose persona tweaks to CM) |
 | `packages/engine/src/scenarios/` (runner, **stage 2**) + `packages/engine/scenarios/*.json` | `packages/engine/src/eval/` (T-CM7/T-CM8) |
 | `packages/engine/test/{persona,affect,speaker,llm,scenarios}/` (T-CM2 owns `test/{cases,director,engine,log}/`) | |
-| Touchpoints (announce first): `src/engine/deps.ts` (swap stubs → `personaDeps()` in **S1.6 Integration**), `src/index.ts` (send T-CM2 your exports), `package.json` (stage-2 deps via the README §8 lockfile workflow) | |
+| Touchpoints (announce first): `src/engine/deps.ts` (swap stubs → `personaDeps()` in **S1.6 Integration**), `src/engine/llmClient.ts` (T-CM2's `createLlmClient`: wire in `createOpenAiLlmClient` in S1.6), `src/index.ts` (send T-CM2 your exports), `package.json` (stage-2 deps via the README §8 lockfile workflow) | |
 
 ## 3. Interfaces
 
@@ -135,7 +135,10 @@ Optional `tags` (per-sentence styling, **stage 2**): `sighs` → "start with an 
 Message layout (keeps OpenAI prompt caching effective: the prefix is identical every turn of a session):
 
 1. `system` — **stable**: role ("You are {name}, {age}. You are the patient in a consultation with a doctor."), biography, general rules (below), `styleRules`, `rules.do` / `rules.never`, `mood`, `negatives` ("You definitely don't have: …"), output format and markup, `allowedTags`, `maxSentences`.
-2. `history` as alternating `user` (student) / `assistant` (patient, clean heard text) messages.
+2. `history` as alternating `user` (student) / `assistant` (patient, clean heard text) messages — up to
+   `EngineConfig.historyTurns` (default **40**, i.e. the whole interview), so improvised non-medical details
+   stay in context and consistent. Explicit improvisation memory (OD-18: log improvised details, keep them in
+   state) is stage 2.
 3. final `user` — **turn-specific**: current affect (label + intensity as words: "a little / quite / very"), rapport band (low / medium / high), "Already said" (`factsSaid`, `iceSaid`), "Say now" (`factsNow` with ids and cues, `iceNow`), deflections, opening/end instructions, then the student's utterance.
 
 General rules (fixed text in the template; CONTRACTS §1 says they live here, not in cases):
@@ -169,6 +172,9 @@ General rules (fixed text in the template; CONTRACTS §1 says they live here, no
 - `createOpenAiLlmClient`: `openai` SDK `chat.completions.create({model, messages, stream: true, stream_options: {include_usage: true}, max_completion_tokens, temperature?, reasoning_effort?}, {signal})`; yields `delta` items, then one `usage` (`prompt_tokens`, `completion_tokens`, `prompt_tokens_details.cached_tokens`). SDK built-in retries (`maxRetries: 1` for latency), `timeout` ~15 s. No retry library. Abort must cancel the HTTP request.
 - gpt-5.x models are reasoning models: send `reasoning_effort: "none"` or `"minimal"` (values in openai 6.49 `ReasoningEffort`; check which the chosen model accepts), no `temperature`. Option: propose adding optional `reasoningEffort?` and `cacheKey?` (→ `prompt_cache_key`) to `LlmRequest` (non-breaking, §5 → 0.1.1, post in MESSAGES).
 - `FakeLlmClient` (yours; T-CM2 uses its own inline fake, so no cross-dependency): scripted replies (array per call, or function of the request), configurable first-token and per-delta delay, splits text into small random-size deltas (exercises the parser), emits usage, honours `signal`.
+- **Construction goes through T-CM2's `createLlmClient(config)`** (the only place agent, server and CLI get an
+  LLM client; no-op for `SPEAKER=template`). In S1.6 you replace its stub so that it returns
+  `createOpenAiLlmClient({apiKey})` whenever `speaker === "llm"` or `analyzerModel` is set.
 - Models come from env (`SPEAKER_MODEL`, `ANALYZER_MODEL`), never hard-coded. Candidates in the installed SDK's model list: `gpt-5.4-mini`, `gpt-5.4-nano`, `gpt-4.1-mini` (non-reasoning fallback). **Measure first-token latency once** (live test, ~10 calls per model, **paid — needs your human's explicit yes**, estimate < $0.20 first) and record the result in MESSAGES.
 
 ### 4.7 Scenario runner (**stage 2**) (`npm run scenario -w @vip/engine -- <file> [--personas P-a,P-b] [--speaker template|fake|llm]`)
@@ -200,13 +206,18 @@ General rules (fixed text in the template; CONTRACTS §1 says they live here, no
 3. **S1.3 Markup parser** (1 h): streaming, refs, tags, segmenter; split-at-every-position tests. ✔ every split gives identical clean text and sentences.
 4. **S1.4 Prompt + LlmSpeaker** (1 h): `buildSpeakerMessages` snapshot tests, `createLlmSpeaker`. ✔ prompt contains no field outside `SpeakerContext`; stable prefix identical across turns.
 5. **S1.5 LLM clients** (1 h): `FakeLlmClient`, `createOpenAiLlmClient` (abort, usage; mocked `fetch`). ✔ abort stops the stream; usage mapped.
-6. **S1.6 Integration** (0.5–1 h, with T-CM2): `personaDeps()`, swap stubs in `deps.ts`, engine contract suite still green with `speaker: "llm"` + `FakeLlmClient`. **→ M2**
+6. **S1.6 Integration** (0.5–1 h, with T-CM2): `personaDeps()`, swap stubs in `deps.ts`, wire `createOpenAiLlmClient` into `createLlmClient` (`src/engine/llmClient.ts`; test: `template` → no-op, `llm` → OpenAI client, no network), engine contract suite still green with `speaker: "llm"` + `FakeLlmClient`. **→ M2**
 7. **S1.7 Latency probe** (0.5 h, **paid: only after the human's yes**, est. < $0.20): first-token latency per candidate model; propose `SPEAKER_MODEL` in MESSAGES; then listen and tune presets with T-CM4's voice loop.
 
 ### Stage 2 (after the demo works)
 
 - OCEAN / Level-2 fields in the profile; `guarded` / `relieved` labels; full appraisal tables.
-- Per-sentence tags → per-sentence TTS styling (with T-CM4).
+- Per-sentence tags → per-sentence TTS styling (with T-CM4): the engine fills the optional `PatientReply.segments`
+  (`{text, tags}` per sentence, §5 0.1.2) from the parser; a tag-capable TTS (ElevenLabs, Cartesia) or per-sentence
+  OpenAI instructions consume it. `tts {voice, instructions, speed}` stays the OpenAI adapter's view; another provider
+  gets a per-provider voice map instead of reusing `ttsVoiceId`.
+- Improvisation memory (OD-18): record improvised non-medical details (e.g. a dog's name) and keep them in the
+  `SpeakerContext` beyond the history window.
 - Scenario runner + scenario files (§4.7); fast-check property test for the parser.
 
 ## 7. Test plan (all without network unless `VIP_LIVE`)
@@ -231,7 +242,7 @@ Test files live in `packages/engine/test/{persona,affect,speaker,llm,scenarios}/
 
 ## 9. Risks and gotchas
 
-- **gpt-4o-mini-tts has no inline audio tags.** `[sighs]` etc. are Speaker markup only: stripped before TTS and transcript, used for subtitles/face/logs. Tone comes from `instructions` per reply (per-sentence instructions = stretch, needs T-CM4 to synthesize per sentence).
+- **gpt-4o-mini-tts has no inline audio tags.** `[sighs]` etc. are Speaker markup only: stripped before TTS and transcript, used for subtitles/face/logs. Tone comes from `instructions` per reply (per-sentence instructions = stretch, needs T-CM4 to synthesize per sentence). Keep the parser's per-sentence tags available: they are what `PatientReply.segments` will carry for tag-capable providers later.
 - TTS `instructions` are fixed per reply (T-CM4 builds a TTS per reply); affect changes inside a reply are not audible unless per-sentence styling is done.
 - Long first sentences delay first audio (LiveKit synthesizes sentence by sentence for non-streaming TTS). Enforce "first sentence ≤ 8 words".
 - Reasoning models (gpt-5.x) can add seconds before the first token if `reasoning_effort` is not minimal; `max_tokens` is rejected — use `max_completion_tokens`.

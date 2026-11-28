@@ -1,5 +1,6 @@
 /**
- * VIP patient runtime contract v0.1.1 (DRAFT): CONTRACTS.md §5.
+ * VIP patient runtime contract v0.1.2 (DRAFT): CONTRACTS.md §5.
+ * Session orchestration on top of PatientEngine (Encounter): ./encounter.ts.
  *
  * Interfaces between the parts of the conversational engine
  * (packages/engine) and its callers (apps/agent, apps/server, CLI, eval).
@@ -264,7 +265,10 @@ export interface TurnTimingProfile {
 }
 
 export interface VoiceProfile {
-  /** OpenAI TTS voice, from persona.personality.voice.ttsVoiceId. */
+  /**
+   * TTS voice, from persona.personality.voice.ttsVoiceId. Provider-specific: today an OpenAI voice
+   * name; another TTS provider later gets a per-provider voice map (case or adapter), not a new field here.
+   */
   ttsVoice: string;
   /** Persona-constant part of the TTS instructions (accent-free; never from origin). */
   baseInstructions: string;
@@ -373,7 +377,7 @@ export interface SpeakerContext {
   opener?: string;
   /** What the student just said (absent on the opening turn). */
   studentUtterance?: string;
-  /** Last N turns as heard (default N = 8). */
+  /** Last N turns as heard (N = EngineConfig.historyTurns, default 40). */
   history: DialogueTurn[];
   /** Facts to convey this turn. */
   factsNow: SpeakableFact[];
@@ -474,7 +478,10 @@ export interface EngineConfig {
   analyzerModel?: string;
   /** Hard budget for the LLM analyzer before falling back to rules, ms (default 250). */
   analyzerTimeoutMs?: number;
-  /** Dialogue turns passed to the Speaker (default 8). */
+  /**
+   * Dialogue turns passed to the Speaker (default 40, since §5 0.1.2: a whole 15-minute interview,
+   * so improvised non-medical details stay in context; explicit improvisation memory = stage 2, OD-18).
+   */
   historyTurns?: number;
   /** Seed for any randomness (tangents, phrasing choice) — eval reproducibility. */
   seed?: number;
@@ -486,10 +493,20 @@ export interface PatientReply {
   turn: number;
   /** Plan of this turn (debug panel, turn log). Never shown to the student. */
   plan: TurnPlan;
-  /** OpenAI TTS settings for this reply (from VoiceStyler). */
+  /**
+   * TTS settings for this reply (from VoiceStyler). This is the **OpenAI TTS adapter's view**
+   * (per-reply `instructions`, no inline tags); `voice` is provider-specific (VoiceProfile.ttsVoice).
+   * Other providers read what they need from here and/or from `segments`.
+   */
   tts: { voice: string; instructions: string; speed: number };
   /** Clean text deltas (markup removed), ready for TTS and transcript. */
   text: AsyncIterable<string>;
+  /**
+   * Optional per-sentence view of the same reply, emotion tags kept (since §5 0.1.2; stage 2+).
+   * For TTS providers with inline tags (ElevenLabs, Cartesia) or per-sentence styling. Consumers use
+   * either `text` or `segments` (both views of one stream), never both. Unset in Stage 1.
+   */
+  segments?: AsyncIterable<{ text: string; tags: EmotionTag[] }>;
   /** Resolves when the Speaker stream ended (or was aborted). */
   done: Promise<ReplyResult>;
 }
@@ -620,7 +637,47 @@ export interface EngineDeps {
 export type CreateEngineFactory = (deps?: Partial<EngineDeps>) => PatientEngineFactory;
 
 /**
- * Signature of `loadEngineConfig` exported by @vip/engine (T-CM2): reads SPEAKER, SPEAKER_MODEL,
- * ANALYZER_MODEL, ANALYZER_TIMEOUT_MS (README §6) and fills defaults; speaker is always set.
+ * Engine config plus process-level paths, as returned by `loadEngineConfig` (since §5 0.1.2).
+ * Paths are absolute: relative `CASES_DIR` / `VIP_LOG_DIR` are resolved against the repo root,
+ * because `npm run dev -w <ws>` runs inside the workspace folder (apps/*), not the root.
  */
-export type LoadEngineConfig = (env: Record<string, string | undefined>) => EngineConfig & { speaker: SpeakerMode };
+export interface EngineEnvConfig extends EngineConfig {
+  speaker: SpeakerMode;
+  /** Absolute repo root (FindRepoRoot). */
+  repoRoot: string;
+  /** Absolute cases folder (env CASES_DIR, default "cases"). */
+  casesDir: string;
+  /** Absolute turn-log folder (env VIP_LOG_DIR, default "logs"). */
+  logDir: string;
+  /**
+   * Env ALLOW_DEBUG ("true"/"1" → true; default false): whether tutor data (turn_debug, snapshots)
+   * may be sent at all. Passed to `createEncounter({allowDebug})`; not a security boundary.
+   */
+  allowDebug: boolean;
+}
+
+/**
+ * Signature of `loadEngineConfig` exported by @vip/engine (T-CM2): reads SPEAKER, SPEAKER_MODEL,
+ * ANALYZER_MODEL, ANALYZER_TIMEOUT_MS, CASES_DIR, VIP_LOG_DIR, ALLOW_DEBUG (README §6) and fills defaults;
+ * speaker is always set; dirs are absolute (since 0.1.2; was `EngineConfig & { speaker }`).
+ * Callers load `.env` first: `dotenv.config({ path: join(findRepoRoot(), ".env") })`.
+ */
+export type LoadEngineConfig = (
+  env: Record<string, string | undefined>,
+  opts?: { repoRoot?: string },
+) => EngineEnvConfig;
+
+/**
+ * Signature of `findRepoRoot` exported by @vip/engine (T-CM2, since 0.1.2): walks up from `from`
+ * (default: process.cwd()) to the first package.json that has a `"workspaces"` field.
+ * Throws if none is found.
+ */
+export type FindRepoRoot = (from?: string) => string;
+
+/**
+ * Signature of `createLlmClient` exported by @vip/engine (T-CM2 owns it; T-CM3 wires the OpenAI
+ * client in, since 0.1.2). The only place that constructs an LLM client: agent, server and CLI
+ * call it instead of building OpenAI clients. Returns a no-op client (yields nothing, never
+ * calls a network) when `config.speaker` is "template" and no `analyzerModel` is set.
+ */
+export type CreateLlmClient = (config: EngineConfig, opts?: { apiKey?: string }) => LlmClient;

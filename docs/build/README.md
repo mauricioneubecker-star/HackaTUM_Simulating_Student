@@ -1,6 +1,8 @@
 # VIP prototype — build plan (conversational layer)
 
-> Plan from T-CM1 (clemens, 2026-11-28), revised after a cold review (D-CM9, D-CM10). Status: DRAFT.
+> Plan from T-CM1 (clemens, 2026-11-28), revised after a cold review (D-CM9, D-CM10) and a second review (shared
+> Encounter layer, repo-root paths, forward-compatible parsers, `createLlmClient`, TTS seam, lockfile guard,
+> `ALLOW_DEBUG`; CONTRACTS §2 0.3.1, §3 0.2.2, §4 0.2.1, §5 0.1.2). Status: DRAFT.
 > Contracts: [`coordination/CONTRACTS.md`](../../coordination/CONTRACTS.md) §1–§5 · normative types: [`packages/shared/src/`](../../packages/shared/src/).
 > Task briefs: [T-CM2 engine core](T-CM2-engine-core.md) · [T-CM3 persona, emotion & Speaker](T-CM3-persona-emotion-speaker.md) · [T-CM4 voice agent](T-CM4-voice-backend.md) · [T-CM5 server + web](T-CM5-frontend.md) · [T-CM6 demo runbook + integration](T-CM6-demo-integration.md) · Stage 2: [T-CM7 consistency check v1](T-CM7-consistency-check.md) · [T-CM8 conversation benchmark](T-CM8-conversation-benchmark.md).
 
@@ -16,12 +18,12 @@ own ✔ — and **Stage 2 (after the demo works)** — a list nobody starts befo
 
 | Stage 1 (Sunday demo) | Stage 2 (only after M4) | Out of scope |
 |---|---|---|
-| Engine: Zod case load (rules 1–4, 8), rule analyzer (lexicon + case keywords + follow-up cue + fuse.js), release policy (spontaneous, open, specific, vague_then_full, rapport gate, lie — `honest_error` handled like a lie, not_in_case, caps, end), respond/commit, TemplateSpeaker, CLI | LlmAnalyzer, compromise lemmatisation, lint W1–W3, OCEAN / Level-2 fields, `contradiction` kind, scenario runner, property tests | Case creator, generated cases |
-| Persona: style presets (baseline, maxSentences, voice, speed, timing), simple affect model (decay + ~5 signals + labels), VoiceStyler, LlmSpeaker prompt, markup parser (split-delta tests), OpenAI LlmClient, one paid model latency probe (human yes) | per-sentence tags/styling, `guarded` / `relieved` labels | Lip-sync, 3D avatar, voice cloning |
-| Agent: fake engine first, then real; per-reply TTS instructions; persona timing; `patient_emotion` + `session_ended`; firstAudioMs logged; `lk.chat` handled | exact interruption commit, p50/p95 report, git SHA in logs | Exam, labs, ECG, imaging |
-| Server (T-CM5): health, cases, voice token, text SSE, end | reconnect | Login, persistence, deployment |
+| Engine: Zod case load (rules 1–4, 8), rule analyzer (lexicon + case keywords + follow-up cue + fuse.js), release policy (spontaneous, open, specific, vague_then_full, rapport gate, lie — `honest_error` handled like a lie, not_in_case, caps, end), respond/commit, TemplateSpeaker, CLI, `findRepoRoot` / `loadEngineConfig` / `createLlmClient` | LlmAnalyzer, compromise lemmatisation, lint W1–W3, OCEAN / Level-2 fields, `contradiction` kind, scenario runner, property tests, `FileCaseRepository.reload()` | Case creator, generated cases |
+| Persona: style presets (baseline, maxSentences, voice, speed, timing), simple affect model (decay + ~5 signals + labels), VoiceStyler, LlmSpeaker prompt (history 40 turns), markup parser (split-delta tests), OpenAI LlmClient, one paid model latency probe (human yes) | per-sentence tags/styling (`PatientReply.segments`), `guarded` / `relieved` labels, improvisation memory (OD-18) | Lip-sync, 3D avatar, voice cloning |
+| Agent: fake engine first, then real; LiveKit adapter of the Encounter; per-reply TTS instructions; persona timing; firstAudioMs measured; `lk.chat` handled (pending-commit rule) | exact interruption commit, p50/p95 report, git SHA in logs | Exam, labs, ECG, imaging |
+| Server (T-CM5): health, cases, voice token, text SSE (HTTP adapter of the Encounter), end, `ALLOW_DEBUG` | reconnect | Login, persistence, deployment |
 | Web: picker, voice mode, subtitles, simple SVG face, text fallback, End button, raw-JSON debug toggle | full tutor panel (sparklines, chips), end-screen stages, Safari | Evaluation, scoring, debrief |
-| Demo (T-CM6): runbook, install + one-laptop start, backup video | **T-CM7 consistency check v1** (deterministic checks on turn logs + replays, LLM judge behind `VIP_LIVE`); **T-CM8 conversation benchmark** (PriMock57 / Fareez human SP transcripts vs. VIP, same metrics, pitch chart) | |
+| Demo (T-CM6): **Encounter first** (shared session layer), demo script early, runbook, install + one-laptop start, backup video | **T-CM7 consistency check v1** (deterministic checks on turn logs + replays, LLM judge behind `VIP_LIVE`); **T-CM8 conversation benchmark** (PriMock57 / Fareez human SP transcripts vs. VIP, same metrics, pitch chart) | |
 
 ## 2. One turn across the system
 
@@ -36,42 +38,52 @@ POST /api/sessions ───────▶ CreateSessionRequest
 connect(token) ═══ WebRTC ═══════════════════════════▶ room ── dispatch ─────▶ entry(ctx): CaseRepository.get
                                                                               PatientEngineFactory.create ───────────▶ PatientEngine
                                                                               onEnter → session.generateReply()
-                                                                              llmNode: first call → engine.open() ───▶ PatientReply (turn 0)
+                                                                              llmNode: first call → encounter.open() → engine.open() ─▶ PatientReply (turn 0)
 mic audio ═════════════════════════════════════════▶ room ═════════════════▶ VAD + turn detector → STT (gpt-4o-transcribe)
   ◀── lk.transcription (student) ─────────────────────────────────────────── user_input_transcribed
 typed text ── lk.chat ─────────────────────────────────────────────────────▶ (default text callback: interrupt + generateReply({userInput}))
                                                                               ─ both paths: user message lands in chatCtx ─
                                                                               llmNode(chatCtx): last user message (not yet handled)
-                                                                                engine.respond(text) ────────────────▶ TurnAnalyzer.analyze      (rules, ≤30 ms)
+                                                                                encounter.turn(text) → engine.respond ─▶ TurnAnalyzer.analyze      (rules, ≤30 ms)
                                                                                                                         AffectModel.onStudentTurn
                                                                                                                         DisclosurePolicy.plan → TurnPlan
                                                                                                                         AffectModel.onReleases
                                                                                                                         SpeakerContext → Speaker.stream
                                                                                 ◀──────────────────────────────────── PatientReply {plan, tts, text}
-  ◀── vip.state patient_emotion ──────────────────────────────────────────── (from reply.plan.affect, before the first delta)
-                                                                              llmNode  → ReadableStream<string> = reply.text (clean, markup stripped)
+  ◀── vip.state patient_emotion ──────────────────────────────────────────── (Encounter event, before the first delta)
+                                                                              llmNode  → ReadableStream<string> = EncounterReply.text (clean, markup stripped)
                                                                               ttsNode  → OpenAI TTS {voice, speed, instructions = reply.tts}
   ◀══ patient audio track ═══════════════════════════════════════════════════
   ◀── lk.transcription (patient, clean text) ───────────────────────────────
                                                                               conversation_item_added {text, interrupted}
-                                                                                engine.commit(replyId, SpokenReport) ─▶ CommitResult (fact stages advance)
-                                                                                TurnLogLine → logs/<date>/<sessionId>.jsonl
-  ◀── vip.state turn_debug (only if debug) ─────────────────────────────────
-End button ── vip.control {end_session} ───────────────────────────────────▶ vip.state session_ended (snapshot only if debug)
+                                                                                encounter.commit(replyId, SpokenReport, latency) → engine.commit ─▶ CommitResult
+                                                                                Encounter: TurnLogLine → logs/<date>/<sessionId>.jsonl
+  ◀── vip.state turn_debug (Encounter, only if debug && ALLOW_DEBUG) ────────
+End button ── vip.control {end_session} ───────────────────────────────────▶ encounter.control → vip.state session_ended (snapshot only if debug)
 ```
 
-The engine is called **only in `llmNode`**, never in `onUserTurnCompleted`: LiveKit 1.11's default `lk.chat`
-callback (`room_io.js`, `DEFAULT_TEXT_INPUT_CALLBACK`) runs `interrupt()` + `generateReply({userInput})`, which
-never calls `onUserTurnCompleted`, so typed input would bypass the engine.
+The engine is called **only in `llmNode`** (through the Encounter), never in `onUserTurnCompleted`: LiveKit 1.11's
+default `lk.chat` callback (`room_io.js`, `DEFAULT_TEXT_INPUT_CALLBACK`) runs `interrupt()` + `generateReply({userInput})`,
+which never calls `onUserTurnCompleted`, so typed input would bypass the engine. Because that interrupt's commit can
+arrive after the next `llmNode` call, `encounter.turn` waits ≤ 300 ms for it and otherwise commits the cut-off reply as
+interrupted with unknown heard text, never as fully heard (pending-commit rule, `encounter.ts`).
+
+**Encounter (transport-free session layer, `packages/engine/src/encounter/`, T-CM6 S1.0; contract
+`packages/shared/src/encounter.ts`, §5 0.1.2).** `createEncounter({engine, caseFile, logger, mode, debug, allowDebug, models})`
+wraps one engine for one session and is the single place for: `VipStateEvent` construction (`session_started`,
+`patient_emotion`, `turn_debug`, `session_ended`), the debug-gating / leak rule, latency bookkeeping, `TurnLogLine`
+writing (`buildTurnLogLine`) and the pending-commit rule. Agent (LiveKit topics), server (HTTP + SSE) and CLI (readline)
+only adapt their transport to `open / turn / commit / control / on`; they forward only `kind: "state"` events to a
+client. Until it is on main, T-CM4/T-CM5 call the fake engine directly.
 
 Text mode (no LiveKit, no STT/TTS; engine runs in-process in the server):
 
 ```text
-apps/web ── POST /api/sessions {mode:"text"} ──▶ apps/server → PatientEngineFactory.create
-         ── POST /api/sessions/:id/turns {kind:"open"|"student"} ──▶ engine.open / respond
+apps/web ── POST /api/sessions {mode:"text"} ──▶ apps/server → PatientEngineFactory.create → createEncounter
+         ── POST /api/sessions/:id/turns {kind:"open"|"student"} ──▶ encounter.open / turn
          ◀── SSE TextTurnEvent: state(patient_emotion) · patient_delta* · patient_done · state(turn_debug)? · [state(session_ended)]
-             (server commits with heardText = full clean text, or the sent prefix if the client aborted)
-         ── POST /api/sessions/:id/end ──▶ EndSessionResponse {snapshot?}   (snapshot only with debug)
+             (server commits via encounter.commit with heardText = full clean text, or the sent prefix if the client aborted)
+         ── POST /api/sessions/:id/end ──▶ encounter.control(end_session) → EndSessionResponse {snapshot?}   (snapshot only with debug)
 ```
 
 CLI (no server, no LiveKit): `npm run chat -w @vip/engine -- --case angina-stable-001 --persona P-downplayer`.
@@ -80,44 +92,48 @@ CLI (no server, no LiveKit): `npm run chat -w @vip/engine -- --case angina-stabl
 
 | Path | Task | Implements | Consumes |
 |---|---|---|---|
-| `packages/shared` | CM (additive changes: any owner, D-CM9) | all contracts (types only), `EngineDeps`, `TurnLogger`; `@vip/shared/testing` (fake engine, fixtures), `@vip/shared/testing/contract` (contract suite) | — |
-| `packages/engine/src/{cases,director,engine,log,cli}` + `src/index.ts` | **T-CM2** | `FileCaseRepository`, `RuleAnalyzer`, `RuleDisclosurePolicy`, `PatientEngine(Factory)`, `TemplateSpeaker`, turn logger, CLI | T-CM3 parts via `EngineDeps` |
+| `packages/shared` | CM (additive changes: any owner, D-CM9) | all contracts (types only), `EngineDeps`, `TurnLogger`, `Encounter` (`encounter.ts`); `@vip/shared/testing` (fake engine, fixtures), `@vip/shared/testing/contract` (contract suite) | — |
+| `packages/engine/src/{cases,director,engine,log,cli}` + `src/index.ts` | **T-CM2** | `FileCaseRepository`, `RuleAnalyzer`, `RuleDisclosurePolicy`, `PatientEngine(Factory)`, `TemplateSpeaker`, turn-log file writer, CLI, `findRepoRoot`, `loadEngineConfig`, `createLlmClient` | T-CM3 parts via `EngineDeps` |
 | `packages/engine/src/{persona,affect,speaker,llm,scenarios}` + `packages/engine/scenarios/` | **T-CM3** | `PersonaProfileFactory`, `AffectModel`, `VoiceStyler`, `LlmSpeaker`, `MarkupParser`, `LlmClient` (OpenAI + fake), `personaDeps()` | `SpeakerContext` (built by T-CM2) |
-| `apps/agent` | **T-CM4** | LiveKit worker, room protocol sender side (§2), token script for the slice | `PatientEngineFactory`, `CaseRepository`, `TurnLogger` |
-| `apps/server`, `apps/web` | **T-CM5** | HTTP API (§4), room protocol receiver side (§2), UI | `@vip/engine` (server only), `protocol.ts` types (web only) |
-| `scripts/`, root `package.json` scripts, `.env.example`, `docs/build/RUNBOOK.md` | **T-CM6** | install script, `npm run demo`, runbook, integration checks | everything |
+| `apps/agent` | **T-CM4** | LiveKit worker = LiveKit adapter of the Encounter, token script for the slice | `createEncounter`, `PatientEngineFactory`, `CaseRepository`, `TurnLogger` |
+| `apps/server`, `apps/web` | **T-CM5** | HTTP API (§4) = HTTP/SSE adapter of the Encounter, room protocol receiver side (§2), UI | `@vip/engine` (server only), `protocol.ts` types (web only) |
+| `packages/engine/src/encounter/` | **T-CM6** (S1.0) | `createEncounter`, `buildTurnLogLine` | `PatientEngine`, `TurnLogger`, `protocol.ts` |
+| `scripts/`, root `package.json` scripts, `.env.example`, `docs/build/RUNBOOK.md` | **T-CM6** | install script, `npm run demo`, runbook (demo script early), integration checks | everything |
 | `packages/engine/src/eval/`, `packages/engine/{test/eval,evals}/` | **T-CM7** (Stage 2) | deterministic checks, replay runner, optional LLM judge, report | `TurnLogLine` (§3), markup (§5), `createEngineFactory` |
 | `packages/engine/src/eval/benchmark/`, `packages/engine/test/eval/benchmark/`, `data/` (gitignored) | **T-CM8** (Stage 2) | dataset download + normalisers, shared metrics, benchmark report + chart | `TurnLogLine` (§3), T-CM7 metric helpers, T-CM2 analyzer rules |
 | `cases/` | CM drafts; medical teammate reviews | case files v0.2 (`endTriggers: closing`) | — |
 
 Engine test folders (no overlap): T-CM2 `packages/engine/test/{cases,director,engine,log}/`, T-CM3
-`packages/engine/test/{persona,affect,speaker,llm,scenarios}/`, T-CM7 `packages/engine/test/eval/`, T-CM8 `packages/engine/test/eval/benchmark/`.
+`packages/engine/test/{persona,affect,speaker,llm,scenarios}/`, T-CM6 `packages/engine/test/encounter/`, T-CM7
+`packages/engine/test/eval/`, T-CM8 `packages/engine/test/eval/benchmark/`.
 
 Shared touchpoints (announce in MESSAGES before editing):
 `packages/engine/package.json` (both engine tasks; deps via the lockfile rule §8), `packages/engine/src/index.ts`
-(T-CM2 owns; T-CM3 sends its exports), `packages/engine/src/engine/deps.ts` (T-CM2 owns; T-CM3 swaps the stubs
-for `personaDeps()` in its checkpoint **S1.6 "Integration"**), `.env.example` (T-CM6 owns; others add their vars
+(T-CM2 owns; T-CM3 and T-CM6 add their export lines), `packages/engine/src/engine/deps.ts` and
+`packages/engine/src/engine/llmClient.ts` (T-CM2 owns; T-CM3 swaps the stubs for `personaDeps()` /
+`createOpenAiLlmClient` in its checkpoint **S1.6 "Integration"**), `.env.example` (T-CM6 owns; others add their vars
 and say so), root `package.json` scripts (T-CM6).
 
 ## 4. Dependencies between tasks — everyone can start now
 
 ```text
-T-CM4 agent ── S1.1 thin voice slice (fake engine, token script, Playground) ──▶ S1.3 T-CM5 page joins ──▶ ENGINE=real
-T-CM5 server+web ── text loop with ENGINE=fake (or fixtures) ──▶ voice page against T-CM4's agent ──▶ ENGINE=real
+T-CM6 demo ── S1.0 Encounter (fake engine, ~1.5 h) ──▶ used by T-CM4 S1.3, T-CM5 S1.2, T-CM2 CLI ── S1.1b demo script ──▶ T-CM2 analyzer table
+T-CM4 agent ── S1.0 voice budget (human) ── S1.1 thin voice slice (fake engine directly, token script, Playground) ──▶ S1.3 Encounter ──▶ S1.5 T-CM5 page joins ──▶ ENGINE=real
+T-CM5 server+web ── text loop with ENGINE=fake (or fixtures; Encounter once on main) ──▶ voice page against T-CM4's agent ──▶ ENGINE=real
 T-CM2 engine core ── S1.0 compiling skeleton (index.ts + deps.ts) ── TemplateSpeaker ──▶ createEngineFactory() ──┐
 T-CM3 persona/affect/speaker ── own tests + inline fakes ──▶ personaDeps() into deps.ts ──────────────────────────┴─▶ SPEAKER=llm
-T-CM6 demo ── install script + runbook now ──▶ npm run demo once server/agent/web start ──▶ M4/M5 checks, backup video
+T-CM6 demo ── install script + runbook ──▶ npm run demo once server/agent/web start ──▶ M4/M5 checks, backup video
 T-CM7 consistency check (Stage 2) ── after M4: turn logs + replays through createEngineFactory ──▶ pitch numbers
 T-CM8 conversation benchmark (Stage 2) ── after M4: PriMock57/Fareez + VIP logs, T-CM7 helpers ──▶ "VIP vs. human SP" chart
 ```
 
 | Task | Starts now with | Blocks on | Hands over |
 |---|---|---|---|
-| T-CM2 | case files, shared types, own stubs | nothing | skeleton first (S1.0), then `createEngineFactory`, `FileCaseRepository`, `createTurnLogger`, `buildTurnLogLine`, `toCaseSummary`, `loadEngineConfig`, `TemplateSpeaker` |
+| T-CM2 | case files, shared types, own stubs | nothing (demo-script questions from T-CM6 S1.1b for the analyzer table) | skeleton first (S1.0, with real `findRepoRoot`, `loadEngineConfig`, `createLlmClient` no-op), then `createEngineFactory`, `FileCaseRepository`, `createTurnLogger`, `toCaseSummary`, `TemplateSpeaker` |
 | T-CM3 | shared types, hand-built `SpeakerContext` fixtures, its own `FakeLlmClient` | nothing (integration needs T-CM2's engine) | `personaDeps()`, `createOpenAiLlmClient`, `FakeLlmClient` |
-| T-CM4 | `fakeEngineFactory`, raw JSON case loading, local `livekit-server --dev` | nothing | running agent; `ENGINE=real` once T-CM2 works |
-| T-CM5 | `fakeEngineFactory` in the server, fixtures in the web tests | T-CM4's agent for voice mode only | server + web app |
-| T-CM6 | brew, `.env.example`, runbook | the others for integration checks | `npm run demo`, runbook, backup video |
+| T-CM4 | `fakeEngineFactory` (directly), raw JSON case loading, local `livekit-server --dev` | voice-dev budget from the human (S1.0); `createEncounter` for S1.3 | running agent; `ENGINE=real` once T-CM2 works |
+| T-CM5 | `fakeEngineFactory` in the server (directly, then via `createEncounter`), fixtures in the web tests | T-CM4's agent for voice mode only | server + web app |
+| T-CM6 | `fakeEngineFactory` + shared types (Encounter), brew, `.env.example`, runbook | the others for integration checks | `createEncounter` + `buildTurnLogLine` (S1.0), demo script, `npm run demo`, runbook, backup video |
 | T-CM7 (Stage 2) | after M4 | stable `TurnLogLine` (§3) + markup (§5), T-CM2's engine | `npm run eval -w @vip/engine`, report + summary numbers |
 | T-CM8 (Stage 2) | after M4 | stable `TurnLogLine` (§3), T-CM7's metric helpers (jargon list, sentence count) | `npm run benchmark -w @vip/engine`, report + pitch chart |
 
@@ -127,7 +143,7 @@ Now Sat ~04:30. Feature freeze **Sun ~07:00**; submission Sun 10:00.
 
 | M | What works | Who | Target |
 |---|---|---|---|
-| M0 | Revised plan read, tasks claimed, T-CM2 skeleton pushed | all | Sat ~05:30 |
+| M0 | Revised plan read, tasks claimed, T-CM2 skeleton pushed; T-CM6 Encounter on main by ~06:00 | all | Sat ~05:30 |
 | M1v | **Voice slice:** local LiveKit + token script + Playground/minimal page → STT → fake engine → per-reply emotional TTS → audio; `firstAudioMs` logged | T-CM4 alone | Sat ~08:00 |
 | M1 | **Text loop** with the fake engine: web → server text mode → SSE → web | T-CM5 alone | Sat ~09:00 |
 | M2 | Real engine in the CLI with `SPEAKER=template`; then LlmSpeaker with a fake LLM | T-CM2 (+ T-CM3) | Sat ~12:00 |
@@ -142,6 +158,11 @@ Stage 2 work starts only after M4 is green.
 All in `.env` at the repo root (gitignored); `.env.example` (T-CM6) lists them with placeholders.
 The browser never sees any of them.
 
+**Paths:** `npm run dev -w <workspace>` runs inside that workspace folder (e.g. `apps/agent`), not the repo root. So
+agent, server and CLI load the env with `dotenv.config({ path: join(findRepoRoot(), ".env") })` (never
+`import "dotenv/config"`), and `loadEngineConfig` resolves relative `CASES_DIR` / `VIP_LOG_DIR` against the repo root
+(found by walking up to the `package.json` with `"workspaces"`; both from `@vip/engine`, T-CM2 S1.0).
+
 | Var | Used by | Default / example |
 |---|---|---|
 | `OPENAI_API_KEY` | agent, server (text mode), engine live tests | — |
@@ -151,8 +172,9 @@ The browser never sees any of them.
 | `SPEAKER_MODEL` | engine | `gpt-5.4-mini` (candidates: `gpt-5.4-nano`, `gpt-4.1-mini`; T-CM3 probe decides) |
 | `ANALYZER_MODEL` · `ANALYZER_TIMEOUT_MS` | engine (stage 2) | unset = rules only · `250` |
 | `STT_MODEL` · `TTS_MODEL` | agent | `gpt-4o-transcribe` · `gpt-4o-mini-tts` |
-| `CASES_DIR` · `VIP_LOG_DIR` | engine, server, agent | `cases` · `logs` |
+| `CASES_DIR` · `VIP_LOG_DIR` | engine, server, agent | `cases` · `logs` (relative = to the repo root) |
 | `PORT` · `WEB_ORIGIN` | server | `8787` · `http://localhost:5173` |
+| `ALLOW_DEBUG` | server, agent (via `loadEngineConfig` → `createEncounter({allowDebug})`) | `false` (unset); `true` for development / the tutor moment. When false: server forces `debug=false` (text sessions + `DispatchMetadata`), agent ignores `set_debug`. Not a security boundary (§8) |
 | `VIP_LIVE` | tests | unset; `1` enables live tests (`npm run test:live`, human "yes" first) |
 
 ## 7. Run commands (target state)
@@ -192,8 +214,19 @@ npm run demo                                  # T-CM6: livekit-server + server +
   - after a pull: `npm ci` (never plain `npm install`);
   - to add a dependency (Stage 2): `npx -y npm@12.2.3 install -E -w <workspace> <pkg>@<exact-version> --package-lock-only --ignore-scripts`, then `npm ci`, then `npm run check`; commit `package.json` + `package-lock.json` together and push at once;
   - **on a `package-lock.json` merge conflict:** take main's lockfile (`git checkout --ours package-lock.json` while rebasing onto main / `git pull --rebase`; `git checkout --theirs package-lock.json` when merging main into your branch), re-run the add-dependency command for your own additions only (if any), `npm ci`, `npm run check`, commit. Never hand-merge the lockfile.
+  - **guard:** the root `preinstall` script (`scripts/check-npm.mjs`) refuses a plain `npm install` run with npm < 12
+    (`npm ci` and the lock-only npm 12 command are unaffected);
+  - **recovery** — vitest/vite fail with "Cannot find native binding": `git checkout origin/main -- package-lock.json && npm ci`
+    (then re-add your own dependency with the command above, if you had one).
 - **Tests:** vitest in each package's `test/`; every bug found gets a regression test. Default `npm test` **never** calls OpenAI or LiveKit (fakes: `@vip/shared/testing`, inline fake `LlmClient`s, `SPEAKER=template`). Live tests: `describe.skipIf(!process.env.VIP_LIVE)`, run only after the human said yes.
-- **No paid calls** without the human's explicit yes (CLAUDE.md §4 budget). Estimate cost first.
+- **No paid calls** without the human's explicit yes (CLAUDE.md §4 budget). Estimate cost first. Voice dev (STT/TTS
+  on every spoken turn) needs a voice-dev budget from the human before the first live run (T-CM4 S1.0).
+- **Debug is not a security boundary.** `debug` is requested by the client (`CreateSessionRequest.debug`,
+  `vip.control set_debug`), and whatever the server or agent sends reaches the browser. `ALLOW_DEBUG=false` only keeps
+  tutor data out of normal sessions; real tutor access would need authentication (out of scope). The Encounter is the
+  one place that gates `turn_debug` / snapshots; `PersonaSummary.style` is shown only in tutor mode.
+- **Forward-compatible parsers.** Every receiver of `vip.control`, `vip.state` or SSE `TextTurnEvent`s ignores (and
+  logs) an unknown `type`, with one test each, so new message types can be added without breaking older peers.
 - **Library first:** before writing a module, check existing deps, then npm. Each brief lists libraries as *installed* or *stage 2*; record choices in [`docs/reference-links.md`](../reference-links.md). Use docs for the pinned version.
 - **Docstrings:** JSDoc on every function (description, `@param`, `@returns`).
 - **Done** = acceptance criteria of the brief met, tests green, `npm run check` passes, board + status file updated, MESSAGES line posted, pushed.
@@ -217,12 +250,27 @@ keep this possible:
   attribute / participant kind), else the face.
 
 Further extension points:
-- **Providers:** STT/TTS behind the LiveKit plugins, the Speaker LLM behind `LlmClient` (D-CM3) — swap vendors in one place.
-- **`TurnAnalyzer`:** rules now → `LlmAnalyzer` (with timeout) later, same interface.
+- **Encounter (`createEncounter`, `encounter.ts`):** the one session layer between transports and the engine. A new
+  transport (e.g. a phone bridge) is one more adapter; a new in-process consumer subscribes with `encounter.on(…)`.
+- **Providers:** STT/TTS behind the LiveKit plugins, the Speaker LLM behind `LlmClient` (D-CM3) — swap vendors in one
+  place. LLM clients are built only by `createLlmClient(config)` (no-op for `SPEAKER=template`).
+- **TTS seam:** `PatientReply.tts {voice, instructions, speed}` is the OpenAI adapter's view (per-reply instructions, no
+  inline tags). Providers with inline tags (ElevenLabs, Cartesia) read the optional `PatientReply.segments`
+  (`{text, tags}` per sentence, tags kept; unset in Stage 1). `ttsVoiceId` is provider-specific: another provider gets
+  a per-provider voice map, not a reinterpreted id. STT providers swap behind the LiveKit STT plugin.
+- **`TurnAnalyzer`:** rules now → `LlmAnalyzer` (with timeout) later, same interface; its client from `createLlmClient`.
 - **`Speaker`:** `template` / `llm` via `EngineConfig.speaker` and `EngineDeps.speakers`; more modes = one more entry.
-- **`CaseRepository`:** files now → generated cases from a case factory later.
-- **Results / exam lookups (K10):** a later `vip.*` topic (e.g. `vip.exam`) plus an HTTP endpoint; deterministic lookups from the case file.
-- **Debrief / feedback (K13), consistency checker (T-CM7), benchmark (T-CM8):** consume `TurnLogLine` (§3) offline; no hook in the hot path.
+- **`CaseRepository`:** files now → generated cases from a case factory later (stage 2: `FileCaseRepository.reload()`
+  or a second `CaseRepository` implementation; callers don't change).
+- **Exam / results (K10):** goes through the **engine host** (agent or server), deterministic lookups from the case file.
+  Voice: `vip.control {type:"exam", examId}` — **reserved, not yet in the `VipControlMessage` union** (documented in
+  `protocol.ts`); the result comes back as a new `vip.state` event (receivers already ignore unknown types). Text: an HTTP
+  endpoint on the server (e.g. `POST /api/sessions/:id/exam`). Engine side: a future optional `PatientEngine.examine?()`
+  (additive, not added yet), so palpation pain can feed the Director (`exam:X` triggers).
+- **Debrief / feedback (K13):** consumes `TurnLogLine` (§3) after the session, or live via Encounter `turn_logged` events
+  (server-side only); no hook in the hot path. **Consistency checker (T-CM7), benchmark (T-CM8):** consume `TurnLogLine` offline.
+- **Improvisation memory (OD-18, stage 2):** Stage 1 keeps 40 turns of history in the Speaker context; later the engine
+  records improvised details in state.
 
 ## 10. Answered questions and what is still open
 
@@ -235,4 +283,6 @@ Stage 1/2, T-CM6 (D-CM10).
 Still open:
 
 1. **Speaker model:** needs one short paid latency probe (first-token time, ~10 calls per model, a few cents) — T-CM3 asks its human for the yes and runs it.
-2. **Tutor view in the pitch:** Stage 1 has only a raw-JSON debug toggle; the full tutor panel is Stage 2.
+2. **Tutor view in the pitch:** Stage 1 has only a raw-JSON debug toggle; the full tutor panel is Stage 2. Whether the
+   demo laptop runs with `ALLOW_DEBUG=true` for that moment: T-CM6 runbook.
+3. **Voice-dev budget** (STT/TTS for T-CM4's live runs and the M4/M5 checks): **`<to be filled in by the human: $___>`** — no amount decided yet.

@@ -1,7 +1,7 @@
 # T-CM2 — Engine core (cases, Director, session, engine facade, CLI, turn log)
 
 > Self-contained brief. Read first: `CLAUDE.md`, [`docs/build/README.md`](README.md),
-> `coordination/CONTRACTS.md` §1, §3, §5, and `packages/shared/src/{case,runtime,turnlog}.ts`.
+> `coordination/CONTRACTS.md` §1, §3, §5, and `packages/shared/src/{case,runtime,turnlog,encounter}.ts`.
 > Branch: `t-cm2-engine` · Board: `T-CM2` · Area: `patient-engine`.
 > Work **Stage 1** (§6) first; Stage 2 items only after M4 (README §5). **Your first push is the compiling skeleton
 > (S1.0)** so T-CM3, T-CM4 and T-CM5 can import `@vip/engine` right away.
@@ -20,8 +20,8 @@ the server (T-CM5), the CLI and later the eval (T-CM7).
 |---|---|
 | `packages/engine/src/cases/` (Zod schema, `FileCaseRepository`, `toCaseSummary`) | `packages/engine/src/{persona,affect,speaker,llm,scenarios}/` (T-CM3) |
 | `packages/engine/src/director/` (`RuleAnalyzer`, lexicon, `RuleDisclosurePolicy`; `LlmAnalyzer` = stage 2) | `apps/*` (T-CM4, T-CM5) |
-| `packages/engine/src/engine/` (session state, commit, `SpeakerContext` builder, `PatientEngine`, `createEngineFactory`, `deps.ts`, `stubs.ts`, config) | `packages/shared/src` — additive changes allowed (D-CM9: patch bump + changelog + `→ CM`); breaking: ask CM first |
-| `packages/engine/src/log/` (turn-log writer) · `packages/engine/src/cli/` (chat REPL) · `packages/engine/src/index.ts` | `cases/*.json` content (report case defects to CM / medical teammate) |
+| `packages/engine/src/engine/` (session state, commit, `SpeakerContext` builder, `PatientEngine`, `createEngineFactory`, `deps.ts`, `stubs.ts`, config: `loadEngineConfig` + `findRepoRoot`, `llmClient.ts`: `createLlmClient`) | `packages/shared/src` — additive changes allowed (D-CM9: patch bump + changelog + `→ CM`); breaking: ask CM first |
+| `packages/engine/src/log/` (turn-log writer `createTurnLogger`) · `packages/engine/src/cli/` (chat REPL) · `packages/engine/src/index.ts` | `packages/engine/src/encounter/` (T-CM6: `createEncounter`, `buildTurnLogLine`) | `cases/*.json` content (report case defects to CM / medical teammate) |
 | `packages/engine/test/{cases,director,engine,log}/` (T-CM3 owns `test/{persona,affect,speaker,llm,scenarios}/`) | `packages/engine/src/eval/` (T-CM7/T-CM8, stage 2) |
 | Shared touchpoints: `packages/engine/package.json` (step 0), `.gitignore` (`logs/`) | |
 
@@ -40,19 +40,36 @@ In your tests use an **inline fake `LlmClient`** (a few lines: an async generato
 do not depend on T-CM3's `FakeLlmClient`.
 
 **Exports from `@vip/engine`** (`src/index.ts`) — T-CM4 and T-CM5 code against these names; their types are in
-`@vip/shared` (`CreateEngineFactory`, `LoadEngineConfig`, `CreateTurnLogger`, `TurnLogger`, `BuildTurnLogLine`):
+`@vip/shared` (`CreateEngineFactory`, `LoadEngineConfig`, `FindRepoRoot`, `CreateLlmClient`, `CreateTurnLogger`, `TurnLogger`):
 
 ```ts
 export const createEngineFactory: CreateEngineFactory;      // (deps?: Partial<EngineDeps>) => PatientEngineFactory
-export class FileCaseRepository implements CaseRepository { constructor(dir: string) }
+export class FileCaseRepository implements CaseRepository { constructor(dir: string) } // dir absolute (config.casesDir)
 export function toCaseSummary(c: MvpCaseFile): CaseSummary; // no hidden data (protocol.ts)
-export const loadEngineConfig: LoadEngineConfig;            // env → EngineConfig & { speaker: SpeakerMode }
+export const findRepoRoot: FindRepoRoot;                    // walk up to the package.json with "workspaces"
+export const loadEngineConfig: LoadEngineConfig;            // env → EngineEnvConfig (speaker set, absolute casesDir/logDir)
+export const createLlmClient: CreateLlmClient;              // the only place an LLM client is built (no-op for template)
 export const createTurnLogger: CreateTurnLogger;            // ({dir, sessionId}) => TurnLogger
-export const buildTurnLogLine: BuildTurnLogLine;            // one place that maps engine results → TurnLogLine
 export { TemplateSpeaker } from "./engine/stubs.js";        // deterministic Speaker (SPEAKER=template)
 export { defaultDeps } from "./engine/deps.js";
+// + T-CM6 adds (touchpoint): createEncounter, buildTurnLogLine (src/encounter/, T-CM6 S1.0)
 // + re-exports of T-CM3: createOpenAiLlmClient, FakeLlmClient (once T-CM3 lands)
 ```
+
+**Paths (`findRepoRoot`, `loadEngineConfig`).** `npm run dev -w @vip/agent` runs with cwd `apps/agent`, so relative
+paths and `import "dotenv/config"` would look in the wrong folder. `findRepoRoot(from = process.cwd())` walks up to the
+first `package.json` with a `"workspaces"` field (~8 lines, `node:fs` + `node:path`; no library needed) and throws if
+there is none. `loadEngineConfig(env, {repoRoot?})` (zod over env) returns `EngineEnvConfig`: `speaker` (default
+`template`), `speakerModel`, `analyzerModel?`, `analyzerTimeoutMs`, `historyTurns` (default **40**), and `repoRoot`,
+`casesDir`, `logDir` resolved against the repo root when relative (`CASES_DIR` default `cases`, `VIP_LOG_DIR` default
+`logs`), and `allowDebug` (env `ALLOW_DEBUG`, `"true"`/`"1"` → true, default false). Callers (agent, server, CLI) start with:
+`const root = findRepoRoot(); dotenv.config({ path: join(root, ".env") }); const cfg = loadEngineConfig(process.env, { repoRoot: root });`
+
+**LLM client (`createLlmClient(config, {apiKey?})`, `src/engine/llmClient.ts`).** Agent, server and CLI never construct
+an OpenAI client; they call `createLlmClient(cfg)` and pass the result to `factory.create({llm})`. It returns a no-op
+client (yields nothing) when `config.speaker` is `template` and no `analyzerModel` is set. Until T-CM3 delivers
+`createOpenAiLlmClient`, the stub returns the no-op client in every mode (`speakers.llm` throws anyway); T-CM3 wires
+`createOpenAiLlmClient` in during its S1.6 (touchpoint, like `deps.ts`).
 
 `EngineDeps` (type from `@vip/shared`; `src/engine/deps.ts` holds only the default bundle):
 
@@ -68,9 +85,12 @@ export function defaultDeps(): EngineDeps;   // stubs now; T-CM3 swaps in person
 `SPEAKER` (`template` default, `llm`) onto `EngineConfig.speaker`. Callers never build a Speaker. `speakers.template`
 = `TemplateSpeaker` (yours), `speakers.llm` = a stub that throws "LlmSpeaker not wired" until T-CM3's `personaDeps()`.
 
-**S1.0 skeleton (first push, ≤ 30 min):** `src/index.ts` with every export above, exact signatures, bodies that
+**S1.0 skeleton (first push, ≤ 45 min):** `src/index.ts` with every export above, exact signatures, bodies that
 `throw new Error("not implemented (T-CM2 S1.x)")`, plus `src/engine/deps.ts` with `defaultDeps()` and JSDoc. It must
-typecheck so T-CM3/T-CM4/T-CM5 can import it; replace the throwing bodies checkpoint by checkpoint.
+typecheck so T-CM3/T-CM4/T-CM5/T-CM6 can import it; replace the throwing bodies checkpoint by checkpoint.
+**Real already in S1.0** (tiny, and everyone needs them from the start): `findRepoRoot`, `loadEngineConfig`
+(env → `EngineEnvConfig`, path resolution) and `createLlmClient` (no-op stub), with tests in `test/engine/config.test.ts`
+(relative `CASES_DIR` from a cwd inside `apps/agent` resolves to `<root>/cases`; absolute stays; no root → throws).
 
 Stubs in `src/engine/stubs.ts`: profile like `fakeProfile` in `@vip/shared/testing`; affect model
 that returns `prev` unchanged; styler that returns `voice.baseInstructions`; a simple regex
@@ -86,8 +106,8 @@ for a `not_in_case` deflection, "I'd rather not say." for `rapport_too_low`, `en
 - Zod 4 schema mirroring `MvpCaseFile` exactly; Level-2 fields optional (`.passthrough()` or explicit optional fields, so `CaseFile`s also pass). Type-level check: `z.infer<typeof caseSchema>` assignable to `MvpCaseFile` (add a `satisfies`/assignability test).
 - **Stage 1:** rules 1–4 and 8 (CONTRACTS §1) as `superRefine` checks with clear messages (`"F-pain: rule 4: vague_then_full needs vague"`). Rule 8: every fact (after persona `factOverrides`) whose reveal is not `spontaneous`/`open_question` has ≥1 `specific_question:`/`follow_up:` trigger. **Stage 2:** rules 5–7 in Zod (5 and 7 are already covered by `packages/shared/test/cases.test.ts`).
 - **Stage 2:** lint warnings (returned, not thrown): W1 persona `rules`/`opener`/`mood` mention a keyword of a non-spontaneous fact (leak risk) · W2 an `open_question` fact without topic triggers · W3 `allowedTags` not in `EMOTION_TAGS`.
-- `FileCaseRepository(dir)`: reads `*.case.json`, validates, caches; `list()` returns `{cases, errors}` (invalid files reported, never thrown); `get(caseId)`.
-- Keep `packages/shared/test/cases.test.ts` green; add `packages/engine/test/cases.test.ts` that runs the Zod schema over all `cases/` files and over hand-broken copies (one per rule).
+- `FileCaseRepository(dir)`: reads `*.case.json`, validates, caches; `list()` returns `{cases, errors}` (invalid files reported, never thrown); `get(caseId)`. The cache is read once per instance (Stage 1: restart to pick up new files). **Stage 2:** `reload()` (or a no-cache option) so a case factory / case creator can add cases at runtime behind the same `CaseRepository` (README §9).
+- Keep `packages/shared/test/cases.test.ts` green; add `packages/engine/test/cases/schema.test.ts` that runs the Zod schema over all `cases/` files and over hand-broken copies (one per rule).
 
 ### 4.2 Turn analysis (`src/director/`)
 
@@ -107,7 +127,7 @@ Definitions, per turn *t* (`state.turn` after increment), after applying persona
 (override fields `lay`/`vague`/`reveal`/`triggers`/`untruth` **replace** the base field):
 
 - **Topics of a fact** = topics in its `specific_question:x` and `follow_up:x` triggers. ICE item: topics in its `unlock` triggers ∪ the item's type topic (`idea → ideas`, `concern → concerns`, `expectation → expectations`).
-- **Addressed** in turn *t*: `analysis.topics ∩ topics(fact) ≠ ∅`, or a non-topic trigger of the fact fires: `open_question`, `empathy_statement`, `summary`, `asks_medication_list`, `points_out_discrepancy` (the act is in `analysis.acts`), `exam:X` (later). Record *t* in `FactState.addressedTurns` (engine, not policy).
+- **Addressed** in turn *t*: `analysis.topics ∩ topics(fact) ≠ ∅`, or a non-topic trigger of the fact fires: `open_question`, `empathy_statement`, `summary`, `closing`, `asks_medication_list`, `points_out_discrepancy` (the act is in `analysis.acts`), `exam:X` (later). Same list as CONTRACTS §1. Record *t* in `FactState.addressedTurns` (engine, not policy).
 - **`rapport>=x`** never fires alone. It gates: an addressed fact with such a trigger is released only if `rapport ≥ x`. In `caughtWhen`/`clarifiedWhen`/`resolvedWhen` it fires when the fact is addressed on a later turn and `rapport ≥ x`.
 - **`follow_up:x`** fires when topic *x* is addressed in a turn after the one in which the fact's current stage was heard (`spokenAtTurn < t`).
 - **Gate threshold** for `reveal: "rapport"`: the `x` of its `rapport>=x` trigger; default **0.6**. Rapport used = output of `AffectModel.onStudentTurn` for this turn.
@@ -161,7 +181,7 @@ End triggers: when `persona.endTriggers[i].if` fires (act or topic, same semanti
 1. If a reply is uncommitted: commit it as fully heard, add event `"autocommit"`.
 2. `turn += 1`; push student `DialogueTurn`; analyze (with `AnalyzerContext` from previous topics, case lexicon, last patient line).
 3. `AffectModel.onStudentTurn` → rapport; `policy.plan(state, analysis, rapport)`; record `addressedTurns`; `AffectModel.onReleases(snapshot, plan.releases, plan.iceReleases)` → final `TurnPlan.rapport/affect`; write rapport/affect to state.
-4. Build `SpeakerContext` (only from released wording: `factsNow` = releases, `factsSaid` = all facts with stage ≠ hidden using the wording of their current stage, ICE likewise, `history` = last `historyTurns` (default 8) heard turns, `negatives`, `deflections`, `end`). Never put `truth`, `label`, diagnosis or unreleased facts in it (add a test that serialises the context and greps for every hidden fact's `truth`).
+4. Build `SpeakerContext` (only from released wording: `factsNow` = releases, `factsSaid` = all facts with stage ≠ hidden using the wording of their current stage, ICE likewise, `history` = last `historyTurns` (default **40**: a whole 15-minute interview, so improvised non-medical details stay in context; explicit improvisation memory, OD-18, is stage 2) heard turns, `negatives`, `deflections`, `end`). Never put `truth`, `label`, diagnosis or unreleased facts in it (add a test that serialises the context and greps for every hidden fact's `truth`).
 5. `tts = { voice: profile.voice.ttsVoice, speed: profile.voice.speed, instructions: voiceStyler.instructions(profile.voice, affect) }`.
 6. Start `speaker.stream(ctx, signal)`; pipe raw deltas through `MarkupParser.push`; expose clean deltas as `PatientReply.text`; `done` resolves with raw, clean, sentences, usage, `timings` (`analyzeMs`, `planMs`, `speakerFirstTokenMs`, `speakerTotalMs`), `aborted`.
 7. `open()` = same with turn 0, `isOpening: true`, `opener`.
@@ -177,6 +197,8 @@ End triggers: when `persona.endTriggers[i].if` fires (act or topic, same semanti
 
 ### 4.5 Turn log (`src/log/`)
 
+Mapping engine results → `TurnLogLine` (`buildTurnLogLine`) moved to the Encounter (T-CM6, `src/encounter/`), which is
+the one place that writes turn lines for agent, server and CLI. T-CM2 keeps the file writer:
 `createTurnLogger` writes one `TurnLogLine` (v0.2) per committed patient turn to
 `${VIP_LOG_DIR}/<YYYY-MM-DD>/<sessionId>.jsonl` with pino (`pino.destination({dest, mkdir: true, sync: false})`,
 `base: null`, `timestamp: false`, level/msg fields removed via `formatters` — check pino docs; the line must equal the `TurnLogLine` object).
@@ -188,6 +210,10 @@ End triggers: when `persona.endTriggers[i].if` fires (act or topic, same semanti
 `node:readline` loop: prints opener, then for each line: streamed patient text, and with `--debug`
 the plan (topics, acts, releases with `because`, deflections, rapport, affect, timings). `/state`
 prints the snapshot, `/quit` exits. Commits with full text. Writes turn logs (`mode: "cli"`).
+Setup like every caller: `findRepoRoot` + dotenv + `loadEngineConfig` + `createLlmClient`. Once T-CM6's
+`createEncounter` lands, run the loop through it (`mode: "cli"`, `debug: --debug`, `allowDebug: true`): it writes the
+log lines and emits `turn_debug` (topics, acts, releases with `because`, rapport, affect, latency) for the `--debug`
+print. Before that, a direct engine loop is fine.
 
 ## 5. Libraries (all Stage-1 libraries are installed — do not add others in Stage 1)
 
@@ -212,21 +238,22 @@ Adding a stage-2 library: README §8 lockfile workflow (`npx npm@12.2.3 … --pa
 
 ### Stage 1 (first functional prototype) — each step ≤ 1 h with its own ✔
 
-0. **S1.0 Skeleton** (≤ 0.5 h): `src/index.ts` + `src/engine/deps.ts` as in §3, throwing bodies. ✔ `npm run check` green; MESSAGES `→ all`: "@vip/engine skeleton on main".
+0. **S1.0 Skeleton** (≤ 0.75 h): `src/index.ts` + `src/engine/deps.ts` as in §3, throwing bodies; `findRepoRoot`, `loadEngineConfig`, `createLlmClient` (no-op) real. ✔ `npm run check` green; MESSAGES `→ all`: "@vip/engine skeleton on main".
 1. **S1.1a Zod schema + rules** (1 h): `MvpCaseFile` schema (Level-2 fields optional), rules 1–4 and 8, assignability test. ✔ all 3 cases parse; one hand-broken copy per rule fails with the right message.
 2. **S1.1b Repository** (0.5 h): `FileCaseRepository`, `toCaseSummary`. ✔ `list()` returns 3 cases, 0 errors; summary JSON has no `truth`/`facts`/`rules`/`conditions`.
-3. **S1.2 RuleAnalyzer** (1 h): lexicon, case keywords, acts (incl. `closing`), follow-up cue, fuse.js; table tests (≥ 30 utterances). ✔ table green, p95 < 30 ms.
+3. **S1.2 RuleAnalyzer** (1 h): lexicon, case keywords, acts (incl. `closing`), follow-up cue, fuse.js; table tests (≥ 30 utterances, **including every question of T-CM6's demo script**, see §7). ✔ table green, p95 < 30 ms.
 4. **S1.3a Policy core** (1 h): spontaneous, open_question (cap 2), specific_question, vague_then_full, not_in_case, turn caps, purity. ✔ one test per row.
 5. **S1.3b Policy gates + untruths + end** (1 h): rapport gate + `rapport_too_low` deflection, `lie` and `honest_error` (same path), end trigger `closing`, ICE basics. ✔ one test per row; `summary` does not end.
 6. **S1.4a Engine respond/commit** (1 h): state, `SpeakerContext` builder (no hidden data — serialise + grep test), commit with refs, autocommit, `TemplateSpeaker`, stubs. ✔ engine unit tests green.
-7. **S1.4b Contract suite** (0.5 h): `runEngineContract("real engine (template)", createEngineFactory(), { config: { speaker: "template", speakerModel: "none" } })` from `@vip/shared/testing/contract`. ✔ suite green.
-8. **S1.5 Turn log + CLI** (1 h): `createTurnLogger`, `buildTurnLogLine`, `chat.ts`. ✔ manual 10-turn CLI chat on angina/P-downplayer, log has 11 valid lines. **→ M2**
+7. **S1.4b Contract suite** (0.5 h): `runEngineContract("real engine (template)", createEngineFactory(), { config: { speaker: "template", speakerModel: "none" } })` from `@vip/shared/testing/contract` (includes end trigger and `not_in_case`, §5 0.1.2). ✔ suite green.
+8. **S1.5 Turn log + CLI** (1 h): `createTurnLogger`, `chat.ts` (through `createEncounter` if T-CM6 S1.0 is on main). ✔ manual 10-turn CLI chat on angina/P-downplayer, log has 11 valid lines. **→ M2**
 9. **S1.6 Integrate T-CM3** (0.5 h, with T-CM3): `defaultDeps()` uses `personaDeps()`; contract suite still green; CLI `--speaker llm` only after the human's yes.
 
 ### Stage 2 (after the demo works)
 
 - `LlmAnalyzer` with timeout (`analyzer_timeout` event); compromise lemmatisation.
 - Lint warnings W1–W3; rules 5–7 in Zod.
+- `FileCaseRepository.reload()` / no-cache option (case factory as a `CaseRepository` source).
 - `contradiction` untruth kind (full table above); OCEAN / Level-2 fields.
 - Property tests (fast-check) for policy purity / commit; git SHA in turn logs.
 
@@ -234,11 +261,12 @@ Adding a stage-2 library: README §8 lockfile workflow (`npx npm@12.2.3 … --pa
 
 Test files live in `packages/engine/test/{cases,director,engine,log}/`.
 
-- `cases/schema.test.ts`: all cases valid; one broken copy per rule 1–4, 8 (stage 2: 5–7, lint W1/W2).
-- `director/analyzer.test.ts` (table): "Do you smoke?" → `[smoking]`, closed_question · "How many a day?" with previousTopics `[smoking]` → `[smoking]` · "What brings you in today?" → open_question · "That sounds really worrying." → empathy_statement · "Does the pain go anywhere, like your arm?" → `[pain_radiation]` · "Do you smoke and drink?" → `[smoking, alcohol]`, multi_question · "Any dyspnoea on exertion?" → jargon · "Do you smoak?" → `[smoking]` (fuzzy) · "" → unclear · "Nice weather today" → small_talk · "Earlier you said a glass at the weekend" → points_out_discrepancy · "Thank you, that's all for today." → closing · "So, to summarise, you've had chest pain for six weeks" → summary, **not** closing.
+- `cases/schema.test.ts` (`packages/engine/test/cases/schema.test.ts`): all cases valid; one broken copy per rule 1–4, 8 (stage 2: 5–7, lint W1/W2).
+- `engine/config.test.ts`: `findRepoRoot` from a nested folder; `loadEngineConfig` defaults (`speaker: "template"`, `historyTurns: 40`), relative dirs → absolute under the root; `createLlmClient` with `template` yields nothing.
+- `director/analyzer.test.ts` (table): "Do you smoke?" → `[smoking]`, closed_question · "How many a day?" with previousTopics `[smoking]` → `[smoking]` · "What brings you in today?" → open_question · "That sounds really worrying." → empathy_statement · "Does the pain go anywhere, like your arm?" → `[pain_radiation]` · "Do you smoke and drink?" → `[smoking, alcohol]`, multi_question · "Any dyspnoea on exertion?" → jargon · "Do you smoak?" → `[smoking]` (fuzzy) · "" → unclear · "Nice weather today" → small_talk · "Earlier you said a glass at the weekend" → points_out_discrepancy · "Thank you, that's all for today." → closing · "So, to summarise, you've had chest pain for six weeks" → summary, **not** closing · "Have you travelled abroad recently?" → `[travel]` (contract suite: `not_in_case`). **Demo-script block:** every student question of T-CM6's demo script (`docs/build/RUNBOOK.md` § "Demo script", written by T-CM6 in its S1.1b, before this checkpoint) with its expected topics/acts, plus one STT-style variant each (lower case, no punctuation, one misspelling) — the demo must not depend on a topic the analyzer misses in live STT text. If the runbook isn't there yet, ask T-CM6 in MESSAGES.
 - `director/policy.test.ts` (angina, P-downplayer unless noted): spontaneous `F-headache` released on turn 0 · open question releases ≤ 2 open_question facts, `F-pain` first · `F-radiation` hidden until `pain_radiation` asked · `F-smoking` vague → full on a later turn · same-turn double ask does not jump to full · `F-alcohol` lie → `untruth` → caught on `follow_up:alcohol` → `corrected` with cue · P-worrier `F-alcohol` caught by `empathy_statement` · P-worrier `F-smoking` override: `specific_question`, full at once · `F-med-bp` honest_error clarified by `asks_medication_list` · (stage 2) pneumonia `F-onset` contradiction: statement 0, statement 1, then resolved (Stage 1: handled as a lie) · t2dm `F-wound` gated: rapport 0.4 → withheld (deflection only if no other associated_symptoms fact released), rapport 0.65 → released · `travel` asked in angina → `not_in_case` · `I-concern` (P-downplayer) needs empathy + rapport ≥ 0.6 · end trigger `closing` → `plan.end.exitLine`; `summary` act → no `end` · cap: 5 addressed facts → 3 released, 2 held · plan is pure (deep-frozen state passes).
 - `engine/contract.test.ts`: `runEngineContract(...)` from `@vip/shared/testing/contract` against `createEngineFactory()` with `speaker: "template"` (the same suite the fake engine passes; asserts stages and refs, not wording). `engine/engine.test.ts`, extra: interrupted mid-sentence → fact in that sentence unheard, earlier sentence heard · respond without commit → autocommit event · abort signal → `done.aborted = true` and no stage change until commit · `SpeakerContext` contains no hidden `truth`/`label`/unreleased `lay` (serialise + search) · an inline fake `LlmClient` (scripted markup deltas) with `speaker: "llm"` once T-CM3's `LlmSpeaker` is wired — until then the `llm` stub throws a clear error (test it).
-- `log/log.test.ts`: `buildTurnLogLine` output validates against a Zod mirror of `TurnLogLine`; logger writes to a temp dir, one parseable line per call, no extra pino fields.
+- `log/log.test.ts`: logger writes to a temp dir, one parseable line per call, no extra pino fields (`buildTurnLogLine` is tested by T-CM6 in `test/encounter/`).
 
 ## 8. Acceptance criteria (Stage 1)
 
@@ -248,6 +276,7 @@ Test files live in `packages/engine/test/{cases,director,engine,log}/`.
 - `analyze + plan` p95 ≤ 30 ms on the analyzer table (logged by a test).
 - CLI chat works offline (`--speaker template`) and writes valid turn logs.
 - Exports in §3 exist with JSDoc and match the `@vip/shared` signature types; T-CM4/T-CM5 switch `ENGINE=real` without code changes beyond imports.
+- `loadEngineConfig` returns absolute `casesDir`/`logDir` when run from inside `apps/*`.
 
 ## 9. Risks and gotchas
 
@@ -261,4 +290,4 @@ Test files live in `packages/engine/test/{cases,director,engine,log}/`.
 
 ## 10. When done — post in `coordination/MESSAGES.md`
 
-`YYYY-MM-DD HH:MM | <XX> → all | T-CM2 done: @vip/engine exports createEngineFactory, FileCaseRepository, toCaseSummary, loadEngineConfig, createTurnLogger, buildTurnLogLine, TemplateSpeaker; release rules per CONTRACTS §1 0.2.2 (Stage 1 subset); runEngineContract green; ENGINE=real ready for T-CM4/T-CM5; CLI: npm run chat -w @vip/engine. Known gaps: …`
+`YYYY-MM-DD HH:MM | <XX> → all | T-CM2 done: @vip/engine exports createEngineFactory, FileCaseRepository, toCaseSummary, findRepoRoot, loadEngineConfig, createLlmClient, createTurnLogger, TemplateSpeaker; release rules per CONTRACTS §1 0.2.2 (Stage 1 subset); runEngineContract green; ENGINE=real ready for T-CM4/T-CM5; CLI: npm run chat -w @vip/engine. Known gaps: …`

@@ -1,6 +1,6 @@
 /**
- * VIP client ↔ backend protocol (DRAFT): CONTRACTS.md §2 LiveKit room protocol v0.3
- * and §4 HTTP API v0.2.
+ * VIP client ↔ backend protocol (DRAFT): CONTRACTS.md §2 LiveKit room protocol v0.3.1
+ * and §4 HTTP API v0.2.1.
  *
  * The frontend (apps/web, T-CM5) only knows these types. It never sees a
  * case file: case data reaches it as CaseSummary (picker) and, behind the
@@ -8,6 +8,14 @@
  *
  * Voice mode:  web ──HTTP──▶ server (token + dispatch) ; web ◀─WebRTC─▶ LiveKit ◀─▶ agent worker
  * Text mode:   web ──HTTP + SSE──▶ server (engine in-process; works without LiveKit)
+ *
+ * Forward compatibility (since §2 0.3.1 / §4 0.2.1): every receiver parses messages leniently —
+ * a message with an unknown `type` is ignored and logged, never an error — so new union members
+ * (e.g. the reserved `vip.control {type:"exam"}`) can be added without breaking older clients.
+ *
+ * Debug is NOT a security boundary: `debug` is requested by the client, and anything the server
+ * sends reaches the browser. The server env `ALLOW_DEBUG` (default false) only switches tutor data
+ * off for a session; real tutor access would need authentication (out of scope).
  */
 
 import type { PersonaId, Setting, Sex } from "./case.js";
@@ -31,7 +39,10 @@ export interface PersonaSummary {
   name: string;
   age: number;
   sex: Sex;
-  /** behaviour.style, shown as "anxious", "stoic minimiser" … (tutor-facing). */
+  /**
+   * behaviour.style ("anxious", "stoic_minimiser" …). **Tutor-only:** the web app shows it only in
+   * tutor mode (debug toggle on), never on the student's picker, since it primes the student.
+   */
   style: string;
 }
 
@@ -46,6 +57,16 @@ export interface CaseSummary {
 
 export type SessionMode = "voice" | "text";
 
+/** GET /api/health (typed since §4 0.2.1). */
+export interface HealthResponse {
+  ok: true;
+  engine: "fake" | "real";
+  /** LiveKit env present (voice mode possible). */
+  voice: boolean;
+  /** Server env ALLOW_DEBUG; the web app hides the debug toggle when false (since 0.2.1). */
+  debugAllowed?: boolean;
+}
+
 /** POST /api/sessions */
 export interface CreateSessionRequest {
   caseId: string;
@@ -54,6 +75,8 @@ export interface CreateSessionRequest {
   /**
    * Tutor mode: send debug data (turn_debug events, snapshots in session_ended / end response).
    * Default false everywhere; the web app sets it only when the tutor toggle is on.
+   * The server forces it to false (also in DispatchMetadata) when env ALLOW_DEBUG is false.
+   * Not a security boundary (see the file header).
    */
   debug?: boolean;
 }
@@ -77,6 +100,7 @@ export type CreateSessionResponse =
  */
 export type TextTurnRequest = { kind: "open" } | { kind: "student"; text: string };
 
+/** SSE event of a text turn. Clients ignore (and log) events with an unknown `type`. */
 export type TextTurnEvent =
   | { type: "patient_delta"; text: string }
   | { type: "patient_done"; turn: number; text: string; emotion: EmotionLabel }
@@ -149,7 +173,10 @@ export interface TurnLatency {
   firstAudioMs?: number;
 }
 
-/** agent/server → web on `vip.state` (voice) or inside TextTurnEvent (text). */
+/**
+ * agent/server → web on `vip.state` (voice) or inside TextTurnEvent (text).
+ * Emitted by the Encounter (encounter.ts); the web ignores (and logs) unknown `type`s.
+ */
 export type VipStateEvent =
   | {
       type: "session_started";
@@ -194,5 +221,10 @@ export const PARTICIPANT_ROLES = {
   avatarAttribute: "lk.publish_on_behalf",
 } as const;
 
-/** web → agent on `vip.control`. */
+/**
+ * web → agent on `vip.control`. The agent ignores (and logs) unknown `type`s.
+ * `set_debug` is ignored when the agent's env ALLOW_DEBUG is false.
+ * Reserved, not yet a member (K10 exam/results, later): `{ type: "exam"; examId: string }`
+ * (voice-mode exam request; the agent asks the engine host, the result comes back on `vip.state`).
+ */
 export type VipControlMessage = { type: "end_session" } | { type: "set_debug"; debug: boolean };

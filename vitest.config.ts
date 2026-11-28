@@ -7,7 +7,12 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    projects: ["packages/*", "apps/*"],
+    projects: [
+      "packages/*",
+      "apps/*",
+      // Root scripts (preinstall guard etc., T-CM6): plain .mjs tests next to the script.
+      { test: { name: "scripts", include: ["scripts/**/*.test.mjs"] } },
+    ],
     passWithNoTests: true,
   },
 });

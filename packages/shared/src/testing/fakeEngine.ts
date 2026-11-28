@@ -4,14 +4,18 @@
  * (frontend) build and test the full loop before the real engine (T-CM2/T-CM3)
  * exists. Replaced by @vip/engine; keep it for tests and offline demos.
  *
- * Behaviour: the first fact whose keyword occurs in the student text is
- * released (vague first if it has one), otherwise "Not that I've noticed."
+ * Behaviour: a closing cue ("thank you", "that's all", "goodbye") ends the encounter with the
+ * persona's `closing` exit line (plan.end; `ended` once committed). Otherwise the first fact whose
+ * keyword occurs in the student text is released (vague first if it has one), otherwise
+ * "Not that I've noticed." (with a `not_in_case` deflection if a hint topic no fact covers was
+ * detected). Streaming honours the abort signal.
  */
 
-import type { FactId, MvpCaseFile, MvpFact, MvpPersona, PersonaId } from "../case.js";
+import type { FactId, MvpCaseFile, MvpFact, MvpPersona, PersonaId, QuestionTopic } from "../case.js";
 import type {
   AffectState,
   CommitResult,
+  Deflection,
   EmotionTag,
   FactRelease,
   FactStage,
@@ -19,9 +23,11 @@ import type {
   PatientEngineFactory,
   PatientReply,
   PersonaProfile,
+  ReplyResult,
   SessionSnapshot,
   SessionState,
   SpokenReport,
+  StudentAct,
   TurnPlan,
 } from "../runtime.js";
 import { EMOTION_TAGS } from "../runtime.js";
@@ -36,17 +42,70 @@ const CALM: AffectState = {
   intensity: 0.2,
 };
 
+/** Closing cues of the fake analyzer (the real RuleAnalyzer's `closing` act is richer). */
+const CLOSING_CUE = /\b(thank you|thanks|that's all|that is all|goodbye|bye)\b/i;
+
+/** A few topic hints so the fake can emit `not_in_case` deflections (the real analyzer has a full lexicon). */
+const TOPIC_HINTS: Partial<Record<QuestionTopic, string[]>> = {
+  travel: ["travel", "abroad", "trip", "holiday"],
+  fever: ["fever", "temperature"],
+  cough: ["cough"],
+  weight: ["weight"],
+  drugs: ["drugs", "cannabis"],
+};
+
+/** Extra plan fields of one fake turn. */
+interface FakeTurn {
+  topics: QuestionTopic[];
+  acts: StudentAct[];
+  deflections: Deflection[];
+  end?: { exitLine: string };
+}
+
+const NO_TURN: FakeTurn = { topics: [], acts: [], deflections: [] };
+
 /**
- * Yield a string word by word with a small delay, imitating LLM streaming.
+ * Yield a string word by word with a small delay, imitating LLM streaming. Stops early when
+ * `signal` aborts; a stream that stops before the last word counts as aborted.
  * @param text Text to stream.
+ * @param progress Receives the text streamed so far.
+ * @param onEnd Called when the stream ends, with whether it was cut short.
+ * @param signal Abort signal (barge-in / cancel).
  * @param delayMs Delay between words.
  * @returns Async iterable of text deltas.
  */
-async function* streamWords(text: string, delayMs = 15): AsyncIterable<string> {
-  for (const word of text.split(/(?<= )/)) {
-    await new Promise((r) => setTimeout(r, delayMs));
-    yield word;
+async function* streamWords(
+  text: string,
+  progress: { streamed: string },
+  onEnd: (aborted: boolean) => void,
+  signal?: AbortSignal,
+  delayMs = 15,
+): AsyncIterable<string> {
+  let completed = false;
+  try {
+    for (const word of text.split(/(?<= )/)) {
+      if (signal?.aborted) return;
+      await new Promise((r) => setTimeout(r, delayMs));
+      if (signal?.aborted) return;
+      progress.streamed += word;
+      yield word;
+    }
+    completed = true;
+  } finally {
+    onEnd(!completed);
   }
+}
+
+/**
+ * Topics of a fact: the topics of its `specific_question:x` / `follow_up:x` triggers.
+ * @param fact Fact from the case.
+ * @returns Topics.
+ */
+function factTopics(fact: MvpFact): string[] {
+  return (fact.triggers ?? []).flatMap((t) => {
+    const m = /^(?:specific_question|follow_up):(.+)$/.exec(t);
+    return m?.[1] ? [m[1]] : [];
+  });
 }
 
 /**
@@ -78,6 +137,7 @@ class FakePatientEngine implements PatientEngine {
   readonly profile: PersonaProfile;
   private state: SessionState;
   private pending = new Map<string, { plan: TurnPlan; text: string }>();
+  private coveredTopics: Set<string>;
   private persona: MvpPersona;
 
   /**
@@ -96,6 +156,7 @@ class FakePatientEngine implements PatientEngine {
     this.profile = fakeProfile(persona);
     const facts: SessionState["facts"] = {};
     for (const f of caseFile.medical.facts) facts[f.id] = { stage: "hidden", addressedTurns: [] };
+    this.coveredTopics = new Set(caseFile.medical.facts.flatMap(factTopics));
     this.state = {
       sessionId,
       caseId: caseFile.caseId,
@@ -117,25 +178,40 @@ class FakePatientEngine implements PatientEngine {
     return this.persona.id;
   }
 
-  /** @returns Opening reply (opener only). */
-  async open(): Promise<PatientReply> {
-    return this.reply(this.persona.opener, [], "");
+  /**
+   * @param signal Aborts the streamed text.
+   * @returns Opening reply (opener only).
+   */
+  async open(signal?: AbortSignal): Promise<PatientReply> {
+    return this.reply(this.persona.opener, [], NO_TURN, signal);
   }
 
   /**
-   * Keyword-match the student text against fact keywords.
+   * Closing cue → end trigger; else keyword-match the student text against fact keywords.
    * @param studentText Student utterance.
+   * @param opts signal aborts the streamed text.
    * @returns Reply with at most one released fact.
    */
-  async respond(studentText: string): Promise<PatientReply> {
+  async respond(studentText: string, opts?: { signal?: AbortSignal }): Promise<PatientReply> {
     this.autocommit();
     this.state.turn += 1;
     this.state.history.push({ role: "student", text: studentText, turn: this.state.turn });
     const lower = studentText.toLowerCase();
+    const exitLine = this.persona.endTriggers.find((t) => t.if === "closing")?.exitLine;
+    if (exitLine && CLOSING_CUE.test(studentText))
+      return this.reply(exitLine, [], { ...NO_TURN, acts: ["closing"], end: { exitLine } }, opts?.signal);
     const fact = this.caseFile.medical.facts.find((f) => (f.keywords ?? []).some((k) => lower.includes(k)));
-    if (!fact) return this.reply("Not that I've noticed.", [], studentText);
+    if (!fact) {
+      const topics = (Object.keys(TOPIC_HINTS) as QuestionTopic[]).filter((t) =>
+        TOPIC_HINTS[t]!.some((k) => lower.includes(k)),
+      );
+      const deflections = topics
+        .filter((t) => !this.coveredTopics.has(t))
+        .map((topic): Deflection => ({ topic, reason: "not_in_case" }));
+      return this.reply("Not that I've noticed.", [], { ...NO_TURN, topics, deflections }, opts?.signal);
+    }
     const release = this.releaseFor(fact);
-    return this.reply(release.say, [release], studentText);
+    return this.reply(release.say, [release], NO_TURN, opts?.signal);
   }
 
   /**
@@ -162,6 +238,7 @@ class FakePatientEngine implements PatientEngine {
       turn: p.plan.turn,
       interrupted: spoken.interrupted,
     });
+    if (p.plan.end) this.state.ended = true;
     return result;
   }
 
@@ -208,36 +285,49 @@ class FakePatientEngine implements PatientEngine {
    * Package text as a PatientReply.
    * @param text Patient text.
    * @param releases Released facts.
-   * @param _student Student text (unused).
+   * @param turn Topics, acts, deflections and end trigger of this turn.
+   * @param signal Aborts the streamed text (done resolves with aborted: true).
    * @returns The reply.
    */
-  private reply(text: string, releases: FactRelease[], _student: string): PatientReply {
+  private reply(text: string, releases: FactRelease[], turn: FakeTurn, signal?: AbortSignal): PatientReply {
     const replyId = `${this.sessionId}-r${this.state.turn}`;
     const plan: TurnPlan = {
       turn: this.state.turn,
-      analysis: { topics: [], acts: [], source: "rules", ms: 0 },
+      analysis: { topics: turn.topics, acts: turn.acts, source: "rules", ms: 0 },
       releases,
       iceReleases: [],
-      deflections: [],
+      deflections: turn.deflections,
       rapport: this.state.rapport,
       affect: this.state.affect,
+      ...(turn.end ? { end: turn.end } : {}),
     };
     this.pending.set(replyId, { plan, text });
     const started = Date.now();
+    let resolveDone!: (r: ReplyResult) => void;
+    const done = new Promise<ReplyResult>((r) => (resolveDone = r));
+    const progress = { streamed: "" };
+    /**
+     * Resolve `done` (first call wins).
+     * @param aborted Whether the stream was cut short.
+     * @returns Nothing.
+     */
+    const finish = (aborted: boolean): void =>
+      resolveDone({
+        raw: aborted ? progress.streamed : text,
+        clean: aborted ? progress.streamed : text,
+        sentences: [{ text, tags: [], refs: releases.map((r) => r.id as FactId) }],
+        aborted,
+        usage: { inputTokens: 0, outputTokens: 0 },
+        timings: { analyzeMs: 0, planMs: 0, speakerTotalMs: Date.now() - started },
+      });
+    signal?.addEventListener("abort", () => finish(true), { once: true });
     return {
       replyId,
       turn: this.state.turn,
       plan,
       tts: { voice: this.profile.voice.ttsVoice, instructions: this.profile.voice.baseInstructions, speed: 1 },
-      text: streamWords(text),
-      done: Promise.resolve({
-        raw: text,
-        clean: text,
-        sentences: [{ text, tags: [], refs: releases.map((r) => r.id as FactId) }],
-        aborted: false,
-        usage: { inputTokens: 0, outputTokens: 0 },
-        timings: { analyzeMs: 0, planMs: 0, speakerTotalMs: Date.now() - started },
-      }),
+      text: streamWords(text, progress, finish, signal),
+      done,
     };
   }
 }

@@ -35,6 +35,22 @@ describe("fake engine specifics (wording)", () => {
     expect(await collectText(await e.respond("Do you smoke?"))).toBe("Now and then.");
   });
 
+  it("stops streaming when the signal aborts; done reports aborted", async () => {
+    const e = engine();
+    const ac = new AbortController();
+    const r = await e.open(ac.signal);
+    let text = "";
+    for await (const d of r.text) {
+      text += d;
+      ac.abort();
+    }
+    expect(text.length).toBeGreaterThan(0);
+    expect(text.length).toBeLessThan(caseFile.personas[0].opener.length);
+    const done = await r.done;
+    expect(done.aborted).toBe(true);
+    expect(done.clean).toBe(text);
+  });
+
   it("answers an unknown topic with a lay negative", async () => {
     const e = engine();
     expect(await collectText(await e.respond("Have you travelled to the tropics?"))).toBe("Not that I've noticed.");

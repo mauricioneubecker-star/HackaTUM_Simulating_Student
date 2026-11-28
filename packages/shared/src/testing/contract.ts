@@ -73,6 +73,7 @@ export function runEngineContract(name: string, factory: PatientEngineFactory, o
   const personaId = opts.personaId ?? "P-downplayer";
   const llm: LlmClient = opts.llm ?? { stream: async function* () {} };
   const config: EngineConfig = opts.config ?? { speaker: "template", speakerModel: "none" };
+  const persona = caseFile.personas.find((p) => p.id === personaId);
   const spontaneous = new Set(caseFile.medical.facts.filter((f) => f.reveal === "spontaneous").map((f) => f.id));
 
   /**
@@ -132,6 +133,26 @@ export function runEngineContract(name: string, factory: PatientEngineFactory, o
       const r = await e.respond("Have you travelled to the tropics?");
       expect(r.plan.releases).toEqual([]);
       expect((await collectText(r)).trim().length).toBeGreaterThan(0);
+    });
+
+    it("not_in_case: a detected topic that no fact covers is deflected", async () => {
+      const e = await opened();
+      const r = await e.respond("Have you travelled abroad recently?");
+      expect(r.plan.releases).toEqual([]);
+      expect(r.plan.deflections).toContainEqual({ topic: "travel", reason: "not_in_case" });
+    });
+
+    it("end trigger: a closing utterance ends with the persona's exit line; a summary does not", async () => {
+      const exitLine = persona?.endTriggers.find((t) => t.if === "closing")?.exitLine;
+      expect(exitLine).toBeTruthy();
+      const e = await opened();
+      const recap = await e.respond("So, to summarise, you've had chest pain for a few weeks.");
+      expect(recap.plan.end).toBeUndefined();
+      await hearAll(e, recap);
+      const r = await e.respond("Thank you, that's all for today.");
+      expect(r.plan.end?.exitLine).toBe(exitLine);
+      await hearAll(e, r);
+      expect(e.snapshot().ended).toBe(true);
     });
 
     it("autocommit: respond() without commit counts the previous reply as heard", async () => {

@@ -14,10 +14,10 @@ The three design documents: [requirements](requirements.md) · [architecture](ar
 | H-2 | A believable **medical case** in a structured case file (CONTRACTS §1). It is the single source of truth: anything medical not in the file gets a lay "Not that I've noticed" | Judging: medical consistency |
 | H-3 | **Controlled disclosure:** facts are released only on the right question (`spontaneous · open_question · specific_question · vague_then_full · rapport`); the speaking model only sees released facts | Challenge; research 01/02 (EasyMED, MedConceal) |
 | H-4 | **Distinct personalities:** at least 2 personas on the same case that clearly feel different (style, verbosity, disclosure, behaviour rules) | Judging: personality |
-| H-5 | **Emotion in the voice** via inline tags (e.g. `[sighs]`) driven by the persona's mood | Must-have list |
+| H-5 | **Emotion in the voice** via inline tags (e.g. `[sighs]`) driven by the persona's mood. *→ prototype: emotion via per-reply TTS `instructions`; inline tags are Speaker markup only (D-CM3), see [architecture §0b](architecture.md#0b-prototype-deviations-2026-11-28) P2.* | Must-have list |
 | H-6 | The **student can interrupt** the patient (barge-in); only what was actually spoken counts as revealed | Naturalness |
-| H-7 | **One scripted lie that can be caught** (e.g. alcohol), labelled as intended in logs and debrief | Our differentiator; not found in prior work (research 02) |
-| H-8 | **Exam and results are lookups**: clickable body map, one lab panel, one ECG (real PTB-XL record); never generated live | Consistency; research 01 (AgentClinic results agent) |
+| H-7 | **One scripted lie that can be caught** (e.g. alcohol), labelled as intended in logs and debrief. *→ prototype: the debrief part is not in stage 1 ([architecture §0b](architecture.md#0b-prototype-deviations-2026-11-28) P4); logs label it (`because`, stage `untruth` → `corrected`).* | Our differentiator; not found in prior work (research 02) |
+| H-8 | **Exam and results are lookups**: clickable body map, one lab panel, one ECG (real PTB-XL record); never generated live. *→ prototype: not in stage 1 ([architecture §0b](architecture.md#0b-prototype-deviations-2026-11-28) P4); the lookup rule still holds when it is built.* | Consistency; research 01 (AgentClinic results agent) |
 | H-9 | Patient **never** uses jargon, takes the clinician role, says it's an AI, or invents medical facts. It **may** invent harmless non-medical details (a dog's name) and keeps them consistent | Domain rules; decision on improvisation |
 | H-10 | **Latency target:** first patient audio within **~1.3 s** after the student stops; measured and logged per turn | Naturalness; research 06 |
 | H-11 | **Turn log** per conversation turn (CONTRACTS §3) incl. revealed facts, latency, tokens | Eval data |
@@ -61,7 +61,7 @@ Synthea / disease-prediction models (Delphi-2M) · process mining of the student
 
 - **Team decisions** (DECISIONS.md): voice pipeline (OD-1), disclosure strategy (OD-5), embodiment (OD-6), case format/validation (OD-7, recommendation Zod), evaluation (OD-8), repo layout (OD-9).
 - **Demo case** not decided (stable angina is the working example).
-- **Focus** (a–d above) not decided.
+- **Focus** (a–d above) not decided. *→ prototype: focuses on (a) persona realism and (b) patient-history realism with lies caught live ([architecture §0b](architecture.md#0b-prototype-deviations-2026-11-28)).*
 - **Other API keys:** the cascade recommendation needs speech-to-text and text-to-speech vendors besides OpenAI. Are they allowed, and who pays (T-S11)?
 - **To confirm:** where the line between medical and non-medical life details runs. Proposal: smoking, alcohol, drugs, exposures, travel, family history, stress, sleep and sexual history are medical, so they're never improvised.
 

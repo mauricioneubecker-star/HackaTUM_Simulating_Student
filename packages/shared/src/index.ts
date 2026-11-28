@@ -1,9 +1,10 @@
 /**
  * @vip/shared: contracts shared by engine, agent, server and web.
- * case.ts = CONTRACTS §1 · protocol.ts = §2 + §4 · turnlog.ts = §3 · runtime.ts = §5.
+ * case.ts = CONTRACTS §1 · protocol.ts = §2 + §4 · turnlog.ts = §3 · runtime.ts + encounter.ts = §5.
  * Types and constants only (fake engine + fixtures under ./testing, vitest contract suite under ./testing/contract).
  */
 export * from "./case.js";
 export * from "./runtime.js";
 export * from "./protocol.js";
 export * from "./turnlog.js";
+export * from "./encounter.js";

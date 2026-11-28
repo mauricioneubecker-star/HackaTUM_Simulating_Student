@@ -1,0 +1,171 @@
+/**
+ * Encounter: transport-free session orchestration (CONTRACTS.md §5, since 0.1.2).
+ *
+ * One Encounter wraps one PatientEngine for one session and is the single place for
+ *   - the debug-gating / leak rule (turn_debug and snapshots only when debug is on and allowed),
+ *   - latency bookkeeping (TurnLatency per turn),
+ *   - VipStateEvent emission (session_started, patient_emotion, turn_debug, session_ended),
+ *   - TurnLogLine writing (one line per committed patient turn),
+ *   - the "pending commit" rule (below).
+ * Transports only adapt it: the agent (T-CM4) maps LiveKit hooks and topics onto it, the server
+ * (T-CM5) maps HTTP + SSE onto it, the CLI (T-CM2) maps readline onto it. Implemented by
+ * `createEncounter` in @vip/engine (packages/engine/src/encounter/, T-CM6 S1.0).
+ *
+ *   open() ─▶ state(session_started) · state(patient_emotion) ─▶ EncounterReply (stream text)
+ *   commit(replyId, spoken, extra) ─▶ engine.commit ─▶ state(turn_debug)? ─▶ TurnLogLine ─▶ turn_logged
+ *                                  ─▶ state(session_ended {reason:"end_trigger"}) if the reply ended the encounter
+ *   turn(text) ─▶ (pending commit rule) ─▶ engine.respond ─▶ state(patient_emotion) ─▶ EncounterReply
+ *   control({type:"end_session"}) ─▶ state(session_ended {reason:"user", snapshot only if debug})
+ *
+ * Pending commit rule (typed input vs. interrupted reply): if turn() is called while the previous
+ * reply is still uncommitted (voice: `lk.chat` interrupts the patient, and LiveKit's
+ * `conversation_item_added` for the cut-off reply may arrive after the next `llmNode` call),
+ * turn() first waits up to `pendingCommitWaitMs` (default 300 ms) for that commit. If it is still
+ * missing, it commits the reply as **interrupted with unknown heard text** (`heardText: ""`,
+ * `interrupted: true`, event "commit_missing"), never as fully heard (the engine's own autocommit
+ * would count unheard facts as revealed). A late commit for that reply is ignored (empty result,
+ * event "late_commit").
+ */
+
+import type { MvpCaseFile, Unit } from "./case.js";
+import type { CommitResult, EmotionLabel, PatientEngine, PatientReply, ReplyResult, SpokenReport } from "./runtime.js";
+import type { TurnLatency, VipControlMessage, VipStateEvent } from "./protocol.js";
+import type { TurnLogger, TurnLogLine } from "./turnlog.js";
+
+/** Default wait for a missing commit before the next turn (see the pending commit rule above). */
+export const DEFAULT_PENDING_COMMIT_WAIT_MS = 300;
+
+/** Options of `createEncounter`. */
+export interface EncounterOptions {
+  /** Engine for this session (fake or real); the Encounter is its only caller. */
+  engine: PatientEngine;
+  /** The case being played; used only for `session_started` (persona name, door note). */
+  caseFile: MvpCaseFile;
+  /** Where TurnLogLines go (`createTurnLogger` from @vip/engine, or an in-memory fake in tests). */
+  logger: TurnLogger;
+  /** Turn-log mode of the caller. */
+  mode: TurnLogLine["mode"];
+  /** Tutor mode requested by the client (CreateSessionRequest.debug / DispatchMetadata.debug). */
+  debug: boolean;
+  /**
+   * Server-side switch (env `ALLOW_DEBUG`, README §6). When false, `debug` is forced to false and
+   * `set_debug` is ignored. A convenience switch, not a security boundary (CONTRACTS §2/§4).
+   */
+  allowDebug: boolean;
+  /** Models for the turn log (speaker, stt, tts, analyzer). */
+  models: TurnLogLine["models"];
+  /** `TurnLogLine.engine`, default "engine@dev" (stage 2: "engine@" + git SHA). */
+  engineLabel?: string;
+  /** Pending commit rule wait, ms (default DEFAULT_PENDING_COMMIT_WAIT_MS). */
+  pendingCommitWaitMs?: number;
+  /** Wall clock in epoch ms (default Date.now; injectable for tests). */
+  now?: () => number;
+}
+
+/** Per-turn options of `open()` / `turn()`. */
+export interface EncounterTurnOptions {
+  /** Aborts the Speaker (client disconnect, barge-in, stream cancel). */
+  signal?: AbortSignal;
+  /** The student cut the patient off before this turn (affect signal). */
+  studentInterrupted?: boolean;
+  /**
+   * t0 of this turn's latency, epoch ms: end of student speech (voice) or request start (text).
+   * Default: the time `turn()` / `open()` was called.
+   */
+  t0?: number;
+}
+
+/**
+ * What a transport gets for one reply. Deliberately narrow: no plan, no fact ids, so a transport
+ * cannot leak hidden data by accident (the plan reaches clients only as turn_debug, debug only).
+ */
+export interface EncounterReply {
+  replyId: string;
+  turn: number;
+  /** Emotion of this reply (also sent as `patient_emotion` before the reply is returned). */
+  emotion: { label: EmotionLabel; intensity: Unit };
+  /** TTS settings for the agent's ttsNode (OpenAI adapter view, see PatientReply.tts). */
+  tts: PatientReply["tts"];
+  /** Clean text deltas; the Encounter records the first delta's time (text-mode firstAudioMs). */
+  text: AsyncIterable<string>;
+  /** Per-sentence view with tags, only if the engine provides it (PatientReply.segments, stage 2+). */
+  segments?: PatientReply["segments"];
+  /** True if this reply ends the encounter (end trigger); `session_ended` follows its commit. */
+  ending: boolean;
+  /** Resolves when the Speaker stream ended or was aborted. */
+  done: Promise<Pick<ReplyResult, "clean" | "aborted">>;
+}
+
+/** Measurements only the transport can make, passed with the commit. */
+export interface EncounterCommitExtra {
+  /** e.g. voice: sttMs, ttsFirstAudioMs, firstAudioMs (t0 → first audio frame). Text mode: omit (first delta is used). */
+  latency?: Partial<TurnLatency>;
+  /** Extra TurnLogLine events, e.g. "stt_empty". */
+  events?: string[];
+}
+
+/**
+ * Events of an Encounter. Only `kind: "state"` is client-safe: transports forward those (and only
+ * those) to the browser. `turn_logged` carries hidden data (releases, because) for in-process
+ * consumers such as a later debrief (K13) or live checker; never send it to a client.
+ */
+export type EncounterEvent =
+  | { kind: "state"; event: VipStateEvent }
+  | { kind: "turn_logged"; line: TurnLogLine };
+
+/** One session, transport-free. Calls are sequential, like PatientEngine's. */
+export interface Encounter {
+  readonly sessionId: string;
+  /** Effective debug flag (requested debug && allowDebug, then `set_debug`). */
+  readonly debug: boolean;
+  /** True after `session_ended` was emitted. */
+  readonly ended: boolean;
+  /** Reply awaiting its commit, if any. */
+  readonly pendingReplyId: string | undefined;
+  /**
+   * Start the encounter: emits `session_started` and `patient_emotion`, returns the opener.
+   * @param opts Signal and latency t0.
+   * @returns The opener reply in flight.
+   */
+  open(opts?: EncounterTurnOptions): Promise<EncounterReply>;
+  /**
+   * One student turn: applies the pending commit rule, calls engine.respond, emits `patient_emotion`.
+   * @param studentText Final transcript or typed text.
+   * @param opts Signal, studentInterrupted, latency t0.
+   * @returns The reply in flight.
+   */
+  turn(studentText: string, opts?: EncounterTurnOptions): Promise<EncounterReply>;
+  /**
+   * Report what was heard: commits to the engine, emits `turn_debug` (debug only), writes the
+   * TurnLogLine, emits `turn_logged`, and `session_ended {reason:"end_trigger"}` if the reply ended the encounter.
+   * @param replyId Reply to commit.
+   * @param spoken Heard text and interruption flag (text mode: full clean text, or the sent prefix + interrupted).
+   * @param extra Transport-side latency and events.
+   * @returns The engine's commit result (empty for unknown or already committed replies).
+   */
+  commit(replyId: string, spoken: SpokenReport, extra?: EncounterCommitExtra): Promise<CommitResult>;
+  /**
+   * Apply a control message (`end_session` → session_ended(user); `set_debug` → toggles debug if allowed).
+   * Transports parse `vip.control` leniently and drop unknown types before calling this.
+   * @param msg Parsed control message.
+   * @returns Nothing.
+   */
+  control(msg: VipControlMessage): void;
+  /**
+   * End the encounter from the transport side (idempotent): emits `session_ended` once.
+   * @param reason Why it ended.
+   * @returns Nothing.
+   */
+  end(reason: "user" | "timeout" | "error"): void;
+  /**
+   * Subscribe to events (synchronous delivery, in order).
+   * @param listener Called for every event.
+   * @returns Unsubscribe function.
+   */
+  on(listener: (e: EncounterEvent) => void): () => void;
+  /** Flush and close the turn logger. @returns Resolves when the log is on disk. */
+  close(): Promise<void>;
+}
+
+/** Signature of `createEncounter` exported by @vip/engine (T-CM6). */
+export type CreateEncounter = (opts: EncounterOptions) => Encounter;

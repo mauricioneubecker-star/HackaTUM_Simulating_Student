@@ -13,7 +13,7 @@ All sections are owned by CM (clemens) (D-CM8, amended by D-CM9):
   or meaning — need CM's OK **first** (ask in `MESSAGES.md` `→ CM`); then minor bump + changelog + `→ all`.
 
 Normative TypeScript for every section lives in [`packages/shared/src/`](../packages/shared/src/)
-(`case.ts` §1 · `protocol.ts` §2 + §4 · `turnlog.ts` §3 · `runtime.ts` §5). Keep
+(`case.ts` §1 · `protocol.ts` §2 + §4 · `turnlog.ts` §3 · `runtime.ts` + `encounter.ts` §5). Keep
 `npx tsc --noEmit -p packages/shared` and `npm test` green when changing them.
 Build plan using these contracts: [`docs/build/README.md`](../docs/build/README.md).
 
@@ -96,8 +96,8 @@ CaseFile
 
 ## §2 LiveKit room protocol
 
-- **Version:** 0.3 · **Status:** DRAFT · **Owner:** CM (clemens)
-- **Types (normative):** [`packages/shared/src/protocol.ts`](../packages/shared/src/protocol.ts) (section "LiveKit room protocol") · Implemented by T-CM4 (agent, sender) and T-CM5 (web, receiver). Golden example events: `FIXTURE_VOICE_TURN` in [`@vip/shared/testing`](../packages/shared/src/testing/fixtures.ts). Supersedes the v0.1 provider table.
+- **Version:** 0.3.1 · **Status:** DRAFT · **Owner:** CM (clemens)
+- **Types (normative):** [`packages/shared/src/protocol.ts`](../packages/shared/src/protocol.ts) (section "LiveKit room protocol") · Implemented by T-CM4 (agent, sender; events built by the Encounter, §5) and T-CM5 (web, receiver). Golden example events: `FIXTURE_VOICE_TURN` in [`@vip/shared/testing`](../packages/shared/src/testing/fixtures.ts). Supersedes the v0.1 provider table.
 
 - Voice = cascade on LiveKit Agents for Node (D-CM2): browser ⇄ WebRTC ⇄ LiveKit ⇄ agent worker. Text mode does not use LiveKit (§4).
 - Dispatch: the worker registers as `AGENT_NAME = "vip-patient"` (explicit dispatch). The server puts `roomConfig.agents = [{agentName, metadata: JSON DispatchMetadata {sessionId, caseId, personaId, debug}}]` into the participant token (§4).
@@ -115,47 +115,52 @@ CaseFile
 - **Embodiment input:** `patient_emotion {turn, emotion, intensity, at?}` is the only input any patient embodiment uses (Stage 1 SVG face; later a live avatar). `at` = sender time (epoch ms) of the reply start.
 - **Reserved participant role — avatar (stage 2+):** an avatar worker (LiveKit `AvatarSession`) may join as its own participant with attribute `lk.publish_on_behalf` = agent identity (`PARTICIPANT_ROLES.avatarAttribute`); it consumes the agent's audio and publishes video + lip-synced audio. Therefore the agent sends patient audio only through `AgentSession`'s standard audio output (`session.output.audio`), and the web app renders the patient only through its `PatientView` component (video of the avatar participant if present, else the face).
 - Patient audio carries emotion via per-reply TTS `instructions`; emotion tags (`[sighs]`) never reach TTS or `lk.transcription`.
+- **Forward compatibility (0.3.1):** receivers parse `vip.state` / `vip.control` leniently — malformed JSON or an unknown `type` is ignored and logged, never an error. **Reserved** (not yet a union member): `vip.control {type: "exam", examId}` for K10 exam/results in voice mode; its result will be a new `vip.state` event.
+- **Debug is not a security boundary (0.3.1):** `DispatchMetadata.debug` and `set_debug` come from the client side. Env `ALLOW_DEBUG` (default false): the server puts `debug: false` into `DispatchMetadata` and the agent ignores `set_debug` when it is false. It keeps tutor data out of normal sessions; real tutor access would need authentication (out of scope). Gating happens in one place, the Encounter (§5).
 
-**Changelog:** 0.1 — "Patient provider interface" table (start/sendText/interrupt; student_transcript, patient_text_delta, patient_turn_end, speech_started/stopped, error). 0.2 — replaced by the LiveKit room protocol in `protocol.ts` (built-in transcription/chat topics + `vip.state`/`vip.control`); breaking: no generic provider API, the text path moved to the HTTP API §4 (CM, T-CM1). 0.3 (breaking for readers, CM OK) — `session_ended.snapshot` is optional and only sent with debug on (fixes a fact-id leak in student mode); `debug` default false; `lk.chat` handling note; additive: `patient_emotion.at?`, reserved avatar participant role (`PARTICIPANT_ROLES`), embodiment rule (CM, plan revision 2026-11-28).
+**Changelog:** 0.1 — "Patient provider interface" table (start/sendText/interrupt; student_transcript, patient_text_delta, patient_turn_end, speech_started/stopped, error). 0.2 — replaced by the LiveKit room protocol in `protocol.ts` (built-in transcription/chat topics + `vip.state`/`vip.control`); breaking: no generic provider API, the text path moved to the HTTP API §4 (CM, T-CM1). 0.3 (breaking for readers, CM OK) — `session_ended.snapshot` is optional and only sent with debug on (fixes a fact-id leak in student mode); `debug` default false; `lk.chat` handling note; additive: `patient_emotion.at?`, reserved avatar participant role (`PARTICIPANT_ROLES`), embodiment rule (CM, plan revision 2026-11-28). 0.3.1 (additive, doc) — lenient parsers (unknown `type` ignored + logged); reserved `vip.control {type:"exam", examId}`; `ALLOW_DEBUG` + "debug is not a security boundary"; events emitted by the Encounter (CM, review fixes 2026-11-28).
 
 ---
 
 ## §3 Turn log line
 
-- **Version:** 0.2.1 (line format unchanged, `v: "0.2"`) · **Status:** DRAFT · **Owner:** CM (clemens) (writer: `createTurnLogger` in `@vip/engine`)
+- **Version:** 0.2.2 (line format unchanged, `v: "0.2"`) · **Status:** DRAFT · **Owner:** CM (clemens) (lines built by `buildTurnLogLine` inside the Encounter, §5; file writer: `createTurnLogger` in `@vip/engine`)
 - **Types (normative):** [`packages/shared/src/turnlog.ts`](../packages/shared/src/turnlog.ts) (`TurnLogLine`)
-- One JSON object per committed patient turn, JSON Lines, one file per session: `logs/<YYYY-MM-DD>/<sessionId>.jsonl` (gitignored). Written by whoever runs the engine (agent, server text mode, CLI, eval). Our eval data.
+- One JSON object per committed patient turn, JSON Lines, one file per session: `logs/<YYYY-MM-DD>/<sessionId>.jsonl` (gitignored; `VIP_LOG_DIR` relative to the repo root). Written by the Encounter of whoever runs the engine (agent, server text mode, CLI, eval). Our eval data; also the input of a later debrief (K13), live via Encounter `turn_logged` events (server-side only).
 - Fields: `v`, `ts`, `sessionId`, `caseId`, `personaId`, `mode` (`voice`/`text`/`cli`/`eval`), `engine` (impl + git SHA), `models`, `turn`, `student`, `patientRaw` (markup), `patientHeard`, `interrupted`, `topics`, `acts`, `analyzer`, `released` (with `because`), `revealed` (after commit), `iceRevealed`, `deflections`, `rapport`, `affect`, `ttsInstructions`, `latency` (`TurnLatency`), `tokens`, `events`.
 
 **Breaking changes from 0.1:** `session` → `sessionId` · `case` → `caseId` + `personaId` · `provider` → `mode` + `engine` · `version` → `v: "0.2"` · `patient` → `patientRaw` + `patientHeard` · `revealed: ["smoking:vague"]` → `revealed: [{id, stage}]` plus `released: [{id, toStage, because}]` · `latency_ms` → `latency` object (`TurnLatency`, `firstAudioMs` = end of student speech → first patient audio) · `tokens {in, out}` → `{speakerIn, speakerOut, speakerCached?, analyzerIn?, analyzerOut?}` · added `ts`, `models`, `topics`, `acts`, `analyzer`, `iceRevealed`, `deflections`, `rapport`, `affect`, `ttsInstructions`, `interrupted`; camelCase keys.
 
-**Changelog:** 0.1 — first draft. 0.2 — typed in `turnlog.ts`, fields above (CM, T-CM1). 0.2.1 (additive) — `TurnLogger {write, close}`, `CreateTurnLogger`, `BuildTurnLogLineArgs` / `BuildTurnLogLine` typed in `turnlog.ts` so agent, server and CLI code against them before `@vip/engine` exists (CM, plan revision 2026-11-28).
+**Changelog:** 0.1 — first draft. 0.2 — typed in `turnlog.ts`, fields above (CM, T-CM1). 0.2.1 (additive) — `TurnLogger {write, close}`, `CreateTurnLogger`, `BuildTurnLogLineArgs` / `BuildTurnLogLine` typed in `turnlog.ts` so agent, server and CLI code against them before `@vip/engine` exists (CM, plan revision 2026-11-28). 0.2.2 (doc) — lines are written by the Encounter (`buildTurnLogLine` owned by T-CM6 in `packages/engine/src/encounter/`); K13 debrief as a consumer (CM, review fixes 2026-11-28).
 
 ---
 
 ## §4 HTTP API
 
-- **Version:** 0.2 · **Status:** DRAFT · **Owner:** CM (clemens)
+- **Version:** 0.2.1 · **Status:** DRAFT · **Owner:** CM (clemens)
 - **Types (normative):** [`packages/shared/src/protocol.ts`](../packages/shared/src/protocol.ts) (section "HTTP API") · Server: `apps/server` (Fastify) and client `apps/web` — both T-CM5 (D-CM10). Golden SSE sequences: `FIXTURE_TEXT_OPEN_TURN`, `FIXTURE_TEXT_STUDENT_TURN`, `FIXTURE_CASES` in [`@vip/shared/testing`](../packages/shared/src/testing/fixtures.ts).
 
 | Method + path | Request | Response |
 |---|---|---|
-| `GET /api/health` | — | `{ok, engine, voice}` |
-| `GET /api/cases` | — | `CaseSummary[]` (door note, setting, review, persona summaries; no hidden data) |
+| `GET /api/health` | — | `HealthResponse {ok, engine, voice, debugAllowed?}` |
+| `GET /api/cases` | — | `CaseSummary[]` (door note, setting, review, persona summaries; no hidden data; `PersonaSummary.style` is shown only in tutor mode) |
 | `POST /api/sessions` | `CreateSessionRequest {caseId, personaId, mode, debug? (default false)}` | 201 `CreateSessionResponse`: voice `{sessionId, livekitUrl, token (TTL ≤ 15 min, with agent dispatch), roomName}` · text `{sessionId}` |
 | `POST /api/sessions/:id/turns` | `TextTurnRequest` (`{kind:"open"}` first, then `{kind:"student", text}`) | `text/event-stream`, one JSON `TextTurnEvent` per `data:` line (`patient_delta`, `patient_done`, `state` wrapping a `VipStateEvent`, `error`) |
 | `POST /api/sessions/:id/end` | — | `EndSessionResponse {snapshot?}` — snapshot only if the session has `debug: true` (text mode; voice ends via `vip.control`) |
 
-Errors: non-2xx with `ApiError {error, details?}`. Secrets stay server-side; CORS only for the dev origin. Text mode runs the engine in-process and commits each reply as fully heard (or the sent prefix if the client aborted).
+Errors: non-2xx with `ApiError {error, details?}`. Secrets stay server-side; CORS only for the dev origin. Text mode runs the engine in-process, wrapped in an Encounter (§5), and commits each reply as fully heard (or the sent prefix if the client aborted).
 
-**Changelog:** 0.1 — first version (was "not defined yet", depended on OD-4 → D-CM1) (CM, T-CM1). 0.2 (breaking for readers, CM OK) — `EndSessionResponse.snapshot` optional, only with debug; `debug` default false; server owner T-CM4 → T-CM5 (CM, plan revision 2026-11-28).
+- **`ALLOW_DEBUG`** (server env, default false): when false, `CreateSessionRequest.debug` is ignored (forced false, also in voice `DispatchMetadata`); `HealthResponse.debugAllowed` tells the web app to hide the toggle. **Debug is not a security boundary** — the flag comes from the client; real tutor access would need authentication (out of scope).
+- **Forward compatibility:** the web app ignores (and logs) SSE events with an unknown `type`, including unknown `state` event types.
+
+**Changelog:** 0.1 — first version (was "not defined yet", depended on OD-4 → D-CM1) (CM, T-CM1). 0.2 (breaking for readers, CM OK) — `EndSessionResponse.snapshot` optional, only with debug; `debug` default false; server owner T-CM4 → T-CM5 (CM, plan revision 2026-11-28). 0.2.1 (additive) — `HealthResponse` typed (+ `debugAllowed?`); `ALLOW_DEBUG`; `PersonaSummary.style` tutor-only display; lenient SSE parsing; "debug is not a security boundary" (CM, review fixes 2026-11-28).
 
 ---
 
 ## §5 Patient runtime contract
 
-- **Version:** 0.1.1 · **Status:** DRAFT · **Owner:** CM (clemens) (persona/affect/speaker parts with T-CM3)
-- **Types (normative):** [`packages/shared/src/runtime.ts`](../packages/shared/src/runtime.ts) · Fake implementation for callers: [`fakeEngine.ts`](../packages/shared/src/testing/fakeEngine.ts) (`@vip/shared/testing`) · **Contract suite** both engines must pass: `runEngineContract(name, factory, opts?)` in [`contract.ts`](../packages/shared/src/testing/contract.ts) (`@vip/shared/testing/contract`, test files only). Framework-free (no LiveKit, no OpenAI types).
+- **Version:** 0.1.2 · **Status:** DRAFT · **Owner:** CM (clemens) (persona/affect/speaker parts with T-CM3; Encounter with T-CM6)
+- **Types (normative):** [`packages/shared/src/runtime.ts`](../packages/shared/src/runtime.ts) · [`packages/shared/src/encounter.ts`](../packages/shared/src/encounter.ts) · Fake implementation for callers: [`fakeEngine.ts`](../packages/shared/src/testing/fakeEngine.ts) (`@vip/shared/testing`) · **Contract suite** both engines must pass: `runEngineContract(name, factory, opts?)` in [`contract.ts`](../packages/shared/src/testing/contract.ts) (`@vip/shared/testing/contract`, test files only). Framework-free (no LiveKit, no OpenAI types).
 
 Per student turn (`PatientEngine.respond`):
 
@@ -176,5 +181,8 @@ playback    → PatientEngine.commit(replyId, SpokenReport {heardText, interrupt
 - **Factories:** callers depend only on `PatientEngineFactory.create({caseFile, personaId, llm, config, sessionId})` and `CaseRepository`.
 - **Wiring (0.1.1):** `EngineDeps` (analyzer, policy, personaFactory, affectModel, voiceStyler, `speakers: {llm, template}`, markupParser, now) is typed in `runtime.ts`; `@vip/engine` exports `createEngineFactory: CreateEngineFactory` and `loadEngineConfig: LoadEngineConfig`. **Speaker selection, one rule:** `EngineConfig.speaker` (`"llm" | "template"`, default `DEFAULT_SPEAKER_MODE = "template"`); the factory picks `deps.speakers[mode]`; `loadEngineConfig` maps env `SPEAKER`. Callers never construct a Speaker.
 - **Heard text is approximate in voice mode:** OpenAI TTS has no word alignment, so LiveKit estimates where playback was cut; "sentence fully heard" can be off by a few words.
+- **Encounter (0.1.2, `encounter.ts`):** `createEncounter({engine, caseFile, logger, mode, debug, allowDebug, models})` (in `@vip/engine`, T-CM6) wraps one engine for one session and is the only caller of it in agent, server and CLI. It is the single place for `VipStateEvent` construction (`session_started`, `patient_emotion`, `turn_debug`, `session_ended`), the debug-gating / leak rule, latency bookkeeping and `TurnLogLine` writing. Transports call `open / turn / commit / control / end` and forward only `kind: "state"` events. **Pending-commit rule:** `turn()` while a reply is uncommitted waits ≤ 300 ms (`DEFAULT_PENDING_COMMIT_WAIT_MS`) for its commit, else commits it as interrupted with unknown heard text (`heardText: ""`), never as fully heard (typed `lk.chat` input interrupts the patient before LiveKit reports what was heard).
+- **Process config (0.1.2):** `loadEngineConfig` returns `EngineEnvConfig` (speaker set, absolute `casesDir` / `logDir` resolved against the repo root found by `findRepoRoot`, `allowDebug`); callers load `.env` from the repo root. LLM clients are built only by `createLlmClient(config)` (no-op for `SPEAKER=template` without analyzer model).
+- **TTS seam (0.1.2):** `PatientReply.tts {voice, instructions, speed}` is the OpenAI adapter's view; `VoiceProfile.ttsVoice` / case `ttsVoiceId` are provider-specific (a per-provider voice map later). Optional `PatientReply.segments` (`{text, tags}` per sentence, tags kept) is reserved for providers with inline tags (ElevenLabs, Cartesia); unset in Stage 1.
 
-**Changelog:** 0.1 — first version: analyzer, session state, disclosure plan, persona/affect, Speaker + markup, LLM client, engine facade; `SpeakerContext` v0.3 (supersedes v0.2 in the case types); `AffectModel.onReleases` takes optional `iceReleases` (CM, T-CM1). 0.1.1 (additive) — `SpeakerMode`, `DEFAULT_SPEAKER_MODE`, optional `EngineConfig.speaker`, `EngineDeps`, `CreateEngineFactory`, `LoadEngineConfig`; `SpokenReport.heardText` approximation note; contract suite + fixtures in `@vip/shared/testing` (CM, plan revision 2026-11-28).
+**Changelog:** 0.1 — first version: analyzer, session state, disclosure plan, persona/affect, Speaker + markup, LLM client, engine facade; `SpeakerContext` v0.3 (supersedes v0.2 in the case types); `AffectModel.onReleases` takes optional `iceReleases` (CM, T-CM1). 0.1.1 (additive) — `SpeakerMode`, `DEFAULT_SPEAKER_MODE`, optional `EngineConfig.speaker`, `EngineDeps`, `CreateEngineFactory`, `LoadEngineConfig`; `SpokenReport.heardText` approximation note; contract suite + fixtures in `@vip/shared/testing` (CM, plan revision 2026-11-28). 0.1.2 (additive) — `encounter.ts` (`Encounter`, `EncounterOptions`, `EncounterReply`, `EncounterEvent`, `CreateEncounter`, `DEFAULT_PENDING_COMMIT_WAIT_MS`); `PatientReply.segments?`; `EngineEnvConfig`, `FindRepoRoot`, `CreateLlmClient`; `LoadEngineConfig` returns `EngineEnvConfig` (superset of the old return type; new optional `opts`); `EngineConfig.historyTurns` default 8 → **40** (no implementation yet); provider notes on `tts` / `ttsVoice`; contract suite: end trigger (`closing` → `plan.end.exitLine`, `ended` after commit; summary does not end) and `not_in_case` (`travel`) tests; fake engine: `closing` end trigger, `not_in_case` hints, honours the abort signal (CM, review fixes 2026-11-28).

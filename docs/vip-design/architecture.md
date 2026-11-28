@@ -3,6 +3,7 @@
 By CM (clemens), from the brainstorming and research on 27–28 Nov 2026. **Proposals and research input, not team decisions**: decisions live in `coordination/DECISIONS.md`, interfaces in `coordination/CONTRACTS.md` (case schema §1 v0.2).
 
 Prototype (conversational layer) build plan and interfaces: docs/build/README.md and packages/shared/src/.
+Where the prototype deviates from this design, §0b [Prototype deviations](#0b-prototype-deviations-2026-11-28) lists it; the original text below is kept and marked "→ prototype".
 
 The three design documents: [requirements](requirements.md) · [architecture](architecture.md) · [ideas backlog](ideas-backlog.md). Research reports and their summary: [`research/`](research/README.md).
 
@@ -67,7 +68,7 @@ Five building blocks, connected through three data structures (case file, turn p
 
 | Component | Role | Proposal |
 |---|---|---|
-| **Director** | Per turn: map the student's utterance to question topics → decide which facts may be said, update rapport/mood, handle lies (stated → caught) | Fast LLM tagging against the case's own small fact list + rules; state kept outside the LLM |
+| **Director** | Per turn: map the student's utterance to question topics → decide which facts may be said, update rapport/mood, handle lies (stated → caught) | Fast LLM tagging against the case's own small fact list + rules; state kept outside the LLM. *→ prototype: see [Prototype deviations](#0b-prototype-deviations-2026-11-28) (P1).* |
 | **Speaker** | Turns the released facts into short lay speech with emotion tags | Fast non-reasoning frontier model, thinking off; receives a `SpeakerContext` only (CONTRACTS §1), so it can't leak |
 | **Voice** | Speech in/out, turn-taking, barge-in | Research recommends a **cascade** (streaming speech-to-text → our Speaker → expressive text-to-speech) on LiveKit Agents or Pipecat; see OD-1 |
 | **Results server** | Exam, labs, ECG, imaging | Lookups from the case file |
@@ -81,7 +82,7 @@ live in the Speaker prompt template, case-specific ones in the case file.
 
 **MVP cut (Sunday 10:00 submission):** case file + 2 personas · Director + Speaker in text mode first · voice loop
 with barge-in and emotion tags · body map + one lab panel + one ECG · turn log · offline consistency run for the
-pitch numbers · text fallback and recorded backup demo. Everything in §2 "Later" is pitch only.
+pitch numbers · text fallback and recorded backup demo. Everything in §2 "Later" is pitch only. *→ prototype: see [Prototype deviations](#0b-prototype-deviations-2026-11-28) (P4–P7).*
 
 **Focus options** (pick one to go deep, others thin): (a) persona realism · (b) patient-history realism with lies
 caught live · (c) case generation from statistics · (d) adherence to guidelines. (a) and (b) map directly onto the
@@ -121,6 +122,27 @@ judging criteria and are what research found least solved; (c) and (d) are mostl
 | Generated case medically wrong | Rule skeleton for numbers; medical-LLM review; medical teammate signs off |
 | Integration crunch | Schemas first; text-mode loop before voice; feature freeze Sunday ~07:00 (submission 10:00) |
 
+
+## 0b. Prototype deviations (2026-11-28)
+
+The first functional prototype ([`docs/build/README.md`](../build/README.md), Stage 1 = Sunday demo) builds the
+conversational layer only and deviates from this design in the points below. The design text elsewhere is kept as
+the full vision; the places concerned carry a short "→ prototype" note pointing here. **Focus:** the prototype goes
+deep on focus options **(a) persona realism** and **(b) patient-history realism with lies caught live** (§6a); (c)
+case generation and (d) guideline adherence stay on slides.
+
+| # | Design (this document) | Prototype | Why | Decision / source |
+|---|---|---|---|---|
+| P1 | Director as fast LLM tagger + rules (K7, OD-2 (a)) | **Rule-based Director**: `RuleAnalyzer` (lexicon + case keywords + follow-up cue + fuse.js, ≤ 30 ms) + deterministic release rules; an `LlmAnalyzer` only as stage 2 behind a 250 ms timeout, same `TurnAnalyzer` interface | Latency budget (H-10) and determinism; leak-proof by construction | [OD-5 recommendation](../../coordination/DECISIONS.md) (team to confirm) · CONTRACTS §1 release rules · [T-CM2](../build/T-CM2-engine-core.md) |
+| P2 | STT Deepgram Flux / AssemblyAI, TTS ElevenLabs v4 Turbo / Cartesia with inline emotion tags (K6, §2a) | **OpenAI only**: STT `gpt-4o-transcribe`, TTS `gpt-4o-mini-tts`. No inline audio tags: emotion via **per-reply TTS `instructions`**; `[sighs]` etc. are Speaker markup only (subtitles, face, logs). TTS is non-streaming (audio starts after the first full sentence → first sentence ≤ 8 words) | One capped key, no extra vendor accounts; providers stay swappable (LiveKit plugins; `PatientReply.segments` reserved for tag-capable TTS) | [D-CM3](../../coordination/DECISIONS.md) · [D-CM7](../../coordination/DECISIONS.md) (non-EU processing OK for the demo) |
+| P3 | LiveKit adaptive interruption, managed cloud option (K6, OD-1) | **Local `livekit-server --dev`** with **VAD interruption** (`interruption.mode: "vad"`) and the local `EnglishModel` turn detector; per-persona timing → `turnHandling` | No Cloud account/cost; adaptive interruption and the default inference turn detector call LiveKit Cloud | [D-CM6](../../coordination/DECISIONS.md) · [T-CM4](../build/T-CM4-voice-backend.md) §4.4 |
+| P4 | Body map, lab panel, ECG (K10) and checklist debrief (K13) are Must | **Not in stage 1.** Extension points kept: exam/results through the engine host (reserved `vip.control {type:"exam"}`, HTTP endpoint, future `PatientEngine.examine?()`); debrief consumes the turn log / Encounter events | Cut to what the Sunday demo needs | [D-CM10](../../coordination/DECISIONS.md) · build README §1, §9 |
+| P5 | Offline consistency run (K9 + K15 test 1) is Must | **T-CM7, stage 2** (after M4): deterministic checks on turn logs + replays, LLM judge behind `VIP_LIVE` | Working demo first | [D-CM10](../../coordination/DECISIONS.md) · [T-CM7](../build/T-CM7-consistency-check.md) |
+| P6 | Demo case generated by a one-off K3 + K4 run (§6 Must #2) | **Hand-drafted cases**: 3 cases × 2 personas (`cases/*.case.json`, `review: "unreviewed"` until the medical teammate signs off) | No time for the case factory; CLAUDE.md medical-review rule | CONTRACTS §1 · build README §3 |
+| P7 | Rich event log (§3.3, K12: exam, order, visit, checker events …) | **Turn log**: one `TurnLogLine` per committed patient turn (CONTRACTS §3), written by the Encounter | Only conversation events exist in stage 1; richer events come with K10/K11 | CONTRACTS §3 · [D-CM10](../../coordination/DECISIONS.md) |
+| P8 | Speaker = fast **non-reasoning** frontier model (K8) | A short paid **latency probe** (T-CM3 S1.7) decides between a reasoning model with minimal effort (`gpt-5.4-mini` / `-nano`) and a non-reasoning one (`gpt-4.1-mini`); `SPEAKER=template` (no LLM) is the free default | Measure first-token latency instead of assuming | [D-CM3](../../coordination/DECISIONS.md) · [T-CM3](../build/T-CM3-persona-emotion-speaker.md) §4.6 |
+| P9 | Phase-2 avatar: Simli / HeyGen fed by our TTS audio (§2a, OD-21) | **Via LiveKit `AvatarSession`** (stage 2+): an avatar worker takes the agent's standard audio output and publishes video; the web renders the patient only through `PatientView` | Keeps the controlled pipeline; no agent change needed to add it | CONTRACTS §2 0.3 (reserved avatar role) · build README §9 |
+| P10 | Stylised 2D face is "Should, Sunday morning at the earliest" (§6) | **Pulled forward to stage 1**: SVG face from `patient_emotion` (T-CM5 S1.6) | Cheap, no added latency, and it is the embodiment seam the avatar plugs into later | [T-CM5](../build/T-CM5-frontend.md) · build README §9 |
 
 ---
 
@@ -262,12 +284,12 @@ The **MVP** column refers to §6 (M = must for Sunday demo, S = should, P = pitc
 | Aspect | Content |
 |---|---|
 | Responsibility | Mic → voice activity detection → streaming speech-to-text with end-of-turn detection → (K7/K8) → streaming expressive text-to-speech → speaker; barge-in when the student interrupts. Reports **exactly which part of the patient's reply was played** before an interruption, so the event log and the Director only count facts that were really said (LiveKit/Pipecat keep only spoken words in context, 06). |
-| Stack (research 06 recommendation) | **Cascade on LiveKit Agents or Pipecat** (pick the one the team knows; Pipecat if patient backchannels matter, because of `pipecat-backchannel`). STT: **Deepgram Flux** (built-in end-of-turn, median < 300 ms, vendor figure) or AssemblyAI. LLM: our K8 Speaker, streaming, with **inline emotion tags**. TTS: **ElevenLabs v4 Turbo** (tags such as `[sighs]`, ~100 ms) as primary, **Cartesia Sonic 3.x** as backup. It's the only option that keeps our controlled text step (gating, lies, persona) in the loop. |
-| Fallback | **ElevenLabs Agents with a Custom LLM** (an OpenAI-compatible endpoint we host, wrapping K7 + K8). Hours of work, prosody-aware turn-taking. Caveat: can't be combined with ElevenLabs realtime models; tag passthrough unverified (06). Build the endpoint once so that both paths can use it. |
+| Stack (research 06 recommendation) | **Cascade on LiveKit Agents or Pipecat** (pick the one the team knows; Pipecat if patient backchannels matter, because of `pipecat-backchannel`). STT: **Deepgram Flux** (built-in end-of-turn, median < 300 ms, vendor figure) or AssemblyAI. LLM: our K8 Speaker, streaming, with **inline emotion tags**. TTS: **ElevenLabs v4 Turbo** (tags such as `[sighs]`, ~100 ms) as primary, **Cartesia Sonic 3.x** as backup. It's the only option that keeps our controlled text step (gating, lies, persona) in the loop. *→ prototype: see [Prototype deviations](#0b-prototype-deviations-2026-11-28) (P2, P3).* |
+| Fallback | **ElevenLabs Agents with a Custom LLM** (an OpenAI-compatible endpoint we host, wrapping K7 + K8). Hours of work, prosody-aware turn-taking. Caveat: can't be combined with ElevenLabs realtime models; tag passthrough unverified (06). Build the endpoint once so that both paths can use it. *→ prototype: see [Prototype deviations](#0b-prototype-deviations-2026-11-28) (P2: no ElevenLabs fallback; text mode is the fallback).* |
 | Not chosen | **Speech-to-speech APIs** (gpt-realtime-2.1, Gemini 3.8 Live, Nova 2.5 Sonic): the only published voice virtual-patient study (Nova Sonic, IWSDS 2026, n=20) reported **role confusion and oversharing**, which are our judging criteria. Gemini 3.8 removed affective dialogue and caps audio sessions at 15 min. Comparison slide only. **Hume** reportedly shut down on 2026-11-13. Full-duplex PersonaPlex-7B (H100) is pitch only: no tools, no transcript, ~2.5 min memory (06). |
 | Decided constraint | Cloud APIs for voice (F2). Open TTS on the 4090/H100 (Orpheus, Chatterbox) only as an emergency plan B; it conflicts with F2. |
 | Latency target | < ~1 s to first patient sound (backlog). Research 06 estimates **0.8–1.3 s** (turn detection ~0.3 s + LLM first token 0.3–0.6 s + TTS 0.1–0.2 s), *without* a separate Director call. Add 50–500 ms for K7 (OD-2). Tricks: start the reply with a short streamed reaction ("Hmm… well,"), cached filler clips, short sentences, EU region. |
-| Turn-taking per persona (A3, A5) | Student barge-in and filtering of the student's own "mhm" are solved (LiveKit adaptive interruption, Pipecat). **The patient backchannelling or talking over the student is built by us** as a per-persona policy (06): `talkativeness` (backchannel probability, tangent frequency), `assertiveness` (min student words before the patient yields), `hesitancy` (fillers, sighs), `speech_rate`. Backchannel clips pre-synthesised in the patient's voice; ships with a low probability and a kill switch. |
+| Turn-taking per persona (A3, A5) | Student barge-in and filtering of the student's own "mhm" are solved (LiveKit adaptive interruption, Pipecat). **The patient backchannelling or talking over the student is built by us** as a per-persona policy (06): `talkativeness` (backchannel probability, tangent frequency), `assertiveness` (min student words before the patient yields), `hesitancy` (fillers, sighs), `speech_rate`. Backchannel clips pre-synthesised in the patient's voice; ships with a low probability and a kill switch. *→ prototype: see [Prototype deviations](#0b-prototype-deviations-2026-11-28) (P3: VAD interruption, per-persona endpointing/interruption timing; patient backchannels not in stage 1).* |
 | Vendor checks (research 11) | ElevenLabs tag passthrough with a custom LLM is **undocumented → test first**. `eleven_v3` fails on LiveKit's multi-context WebSocket; check that the plugin accepts v4 Turbo. Privacy for the demo (F9): team voices or scripted speech, EU STT endpoint (Deepgram EU or AssemblyAI Dublin) with training opt-out, nothing stored. Later product: EU LiveKit, EU STT, LLM via EU Bedrock/Vertex, ElevenLabs Enterprise EU + zero retention. |
 | Anti-failure settings | Headset or echo cancellation; VAD stop time ~0.5–0.8 s plus semantic turn detection so a hesitant student isn't cut off; prompt rule "never ask the doctor about symptoms" (the role-confusion failure seen with Nova Sonic, 06). |
 | Requirements | C1, A1, A3, A5, F2, F6 |
@@ -282,7 +304,7 @@ The **MVP** column refers to §6 (M = must for Sunday demo, S = should, P = pitc
 | Kinds of untruth (A6a, to confirm) | The Director handles three scripted kinds, each with its own trigger: **deliberate lie** (patient knows the truth; Speaker gets `stated` until `caught_when`, then the truth plus a scripted reaction, "…okay, it's more like a bottle a day") · **honest incorrect fact** (misremembered or wrong lay belief; Speaker gets `stated` as sincere belief; `clarified_when`, e.g. student checks the medication list or asks for the packaging, lets the patient correct it without shame) · **contradiction** (two statements that don't fit, from a lie or from low recall; the second statement is `released_at` a later turn or topic, `resolved_when` the student points it out). Whether the evaluator scores them differently is open (Q-A3, OD-24). |
 | Red herrings (B9, to confirm) | Symptoms of a harmless side condition are ordinary facts with `relevance: red_herring`; the Speaker may volunteer them (speaking motivation 1–2) like a real patient. Comorbidities (B8) are ordinary facts tied to a second condition. |
 | State | `revealed{fact_id: turn}`, `rapport 0–1`, `emotion {anxiety, pain, irritation, sadness}`, `lies{id: stated|caught}`, `topics_covered`, `turn_count`, `visit`. Lives outside the LLM (02). |
-| Technology (OD-2) | Options: (a) fast LLM with structured output mapping the question to the case's own small fact list (open-vocabulary tagging against a short list is reliable, 04); (b) embedding similarity + rules, LLM only when unsure; (c) run speculatively on partial STT transcripts to hide latency. |
+| Technology (OD-2) | Options: (a) fast LLM with structured output mapping the question to the case's own small fact list (open-vocabulary tagging against a short list is reliable, 04); (b) embedding similarity + rules, LLM only when unsure; (c) run speculatively on partial STT transcripts to hide latency. *→ prototype: see [Prototype deviations](#0b-prototype-deviations-2026-11-28) (P1).* |
 | Inputs / outputs | in: student text, case file, visit snapshot, state, exam events → out: `turn_plan {allowed_facts[], lie_overrides[], emotion, rapport, tangent_ok, end_scene?}` + events |
 | Requirements | C3, A2, A6, B5, D2, Q-X1 |
 | MVP | M (this is the core differentiator) |
@@ -336,7 +358,7 @@ The **MVP** column refers to §6 (M = must for Sunday demo, S = should, P = pitc
 | Aspect | Content |
 |---|---|
 | Responsibility | Append-only, structured record of everything: student utterances (with mapped fact IDs and question type), patient utterances (only the part actually played), reveals, lies stated/caught, exam clicks, orders, results, hypotheses, interruptions, emotion changes, checker flags, visit boundaries. Basis for D2, D4, the bias swap tests and the eval harness. |
-| Technology | JSON Lines per session; in-memory during the session. pm4py export (process mining) is pitch only (04). |
+| Technology | JSON Lines per session; in-memory during the session. pm4py export (process mining) is pitch only (04). *→ prototype: see [Prototype deviations](#0b-prototype-deviations-2026-11-28) (P7).* |
 | Requirements | D2, D4, G1 |
 | MVP | M |
 
@@ -398,13 +420,13 @@ Every part sits behind a narrow interface, so implementations can be swapped or 
 | `GuidelineSource` | K3, K13 | long-context files (K17) | semantic retrieval (C-6), FHIR CPG import |
 | `CaseGenerator`, `CaseReviewer` | K3, K4 | frontier model; MedGemma reviewer | other LLM families; human review UI (Q-C3) |
 | `ProgressionEngine` | K11 | hand state machine | Synthea modules, prediction models |
-| `Director` | K7 | LLM tagger + rules | embeddings + rules, speculative mode (OD-2) |
+| `Director` | K7 | LLM tagger + rules *→ prototype: see [Prototype deviations](#0b-prototype-deviations-2026-11-28) (P1).* | embeddings + rules, speculative mode (OD-2) |
 | `Speaker` (OpenAI-compatible endpoint) | K6, K8 | fast frontier model | other models; ElevenLabs Agents fallback calls the same endpoint |
-| `STT`, `TTS`, `TurnPolicy` | K6 | Deepgram Flux; ElevenLabs v4 Turbo; per-persona turn policy | Cartesia, AssemblyAI, open TTS on GPU, backchannel plugin |
+| `STT`, `TTS`, `TurnPolicy` | K6 | Deepgram Flux; ElevenLabs v4 Turbo; per-persona turn policy *→ prototype: see [Prototype deviations](#0b-prototype-deviations-2026-11-28) (P2, P3).* | Cartesia, AssemblyAI, open TTS on GPU, backchannel plugin |
 | `Checker` | K9 | async claim check | blocking guard (OD-7), improvisation classifier (A7a) |
 | `ResultsServer` | K10 | lookups from the case file | imaging provider (R27), timed/costed results (Q-B1) |
 | `Evaluator` | K13 | checklist + per-item LLM judgement | communication metrics, SPIKES, process mining export |
-| `Avatar` | K16 | none / stylised 2D face | **phase 2: live-generated avatar** (Simli, HeyGen LiveAvatar Lite) fed by our TTS audio |
+| `Avatar` | K16 | none / stylised 2D face *→ prototype: see [Prototype deviations](#0b-prototype-deviations-2026-11-28) (P10).* | **phase 2: live-generated avatar** (Simli, HeyGen LiveAvatar Lite) fed by our TTS audio *→ prototype: see [Prototype deviations](#0b-prototype-deviations-2026-11-28) (P9).* |
 
 Rule: components talk through the **case file**, the **turn plan** and the **event log** (§3), never through each other's internals. A new provider only has to read and write those structures.
 
@@ -792,6 +814,8 @@ case
 
 ### 3.3 Event log entry
 
+*→ prototype: see [Prototype deviations](#0b-prototype-deviations-2026-11-28) (P7): stage 1 writes the turn log of CONTRACTS §3 (one `TurnLogLine` per committed patient turn) instead of this entry.*
+
 ```jsonc
 {"session": "s-…", "visit": 1, "t": 132.4, "seq": 57,
  "type": "student_utterance | patient_utterance | fact_revealed | lie_stated | lie_caught |
@@ -914,9 +938,9 @@ Status = covered / partial / not covered **by this architecture** (design), not 
 | C4 | Judging criteria | K7, K8, K9, K15, §6 | partial (latency unproven) | yes |
 | C5 | Focus beats breadth | §6 | covered | – |
 | C6 | Deadline | §6 | – | – |
-| A1 | Emotions in the voice | K7 emotion state, K8 inline tags, K6 expressive TTS (ElevenLabs / Cartesia) | covered (tag quality to test) | yes |
+| A1 | Emotions in the voice | K7 emotion state, K8 inline tags, K6 expressive TTS (ElevenLabs / Cartesia) *→ prototype: see [Prototype deviations](#0b-prototype-deviations-2026-11-28) (P2: per-reply TTS instructions).* | covered (tag quality to test) | yes |
 | A2 | Persona followed consistently | K8, K7, K9, K15 | covered | yes |
-| A3 | Interruptions | K6 barge-in (solved, 06), K7 played-text rule; patient backchannel / talk-over as own per-persona policy | partial (patient side is our build) | student barge-in yes; patient side S |
+| A3 | Interruptions | K6 barge-in (solved, 06), K7 played-text rule; patient backchannel / talk-over as own per-persona policy *→ prototype: see [Prototype deviations](#0b-prototype-deviations-2026-11-28) (P3).* | partial (patient side is our build) | student barge-in yes; patient side S |
 | A4 | Tangents | K8 + `tangent_rate`, topic pool | covered | yes |
 | A5 | Noise level per persona | K2 `tangent_rate`, `verbosity`, K6 `talkativeness` | covered | yes |
 | A6 | Lies / contradictory symptoms | K5 `untruth`, K7, K9, K13 | covered (Q-A2 open) | one scripted lie |
@@ -979,16 +1003,16 @@ Status = covered / partial / not covered **by this architecture** (design), not 
 | # | Item | Simplification |
 |---|---|---|
 | 1 | **Case file schema frozen** (§3.1) | first thing, a few hours in; everyone builds against it |
-| 2 | **One demo case** (Q-X3 open) × **2–3 personas** | generated by a one-off run of K3 + K4, then edited and signed off by the medical teammate |
-| 3 | **Director + Speaker** with speaking motivation, `reveal_when`, rapport, one scripted lie with `caught_when`, one hidden concern | Director as fast LLM tagger on the case's own fact list; rules for state |
-| 4 | **Voice loop** with student barge-in and emotion tags | cascade on LiveKit or Pipecat: Deepgram Flux → K7/K8 → ElevenLabs v4 Turbo (06); ElevenLabs Agents + Custom LLM as fallback; **text-chat fallback** in the same UI |
-| 5 | **Body map** (~6–10 regions) + **one lab panel + one ECG** | lookups only, results instant (Q-B1 default) |
-| 6 | **Event log** + **post-encounter checklist debrief** with quotes and "lie caught?" | reference path hand-checked |
-| 7 | **Offline consistency run** (K9 + K15 test 1) on 5–10 replayed dialogues | gives the "x% entailed, 0 leaks" slide |
+| 2 | **One demo case** (Q-X3 open) × **2–3 personas** | generated by a one-off run of K3 + K4, then edited and signed off by the medical teammate. *→ prototype: see [Prototype deviations](#0b-prototype-deviations-2026-11-28) (P6).* |
+| 3 | **Director + Speaker** with speaking motivation, `reveal_when`, rapport, one scripted lie with `caught_when`, one hidden concern | Director as fast LLM tagger on the case's own fact list; rules for state. *→ prototype: see [Prototype deviations](#0b-prototype-deviations-2026-11-28) (P1).* |
+| 4 | **Voice loop** with student barge-in and emotion tags | cascade on LiveKit or Pipecat: Deepgram Flux → K7/K8 → ElevenLabs v4 Turbo (06); ElevenLabs Agents + Custom LLM as fallback; **text-chat fallback** in the same UI. *→ prototype: see [Prototype deviations](#0b-prototype-deviations-2026-11-28) (P2, P3).* |
+| 5 | **Body map** (~6–10 regions) + **one lab panel + one ECG** | lookups only, results instant (Q-B1 default). *→ prototype: see [Prototype deviations](#0b-prototype-deviations-2026-11-28) (P4: not in stage 1).* |
+| 6 | **Event log** + **post-encounter checklist debrief** with quotes and "lie caught?" | reference path hand-checked. *→ prototype: see [Prototype deviations](#0b-prototype-deviations-2026-11-28) (P7 turn log; P4 debrief not in stage 1).* |
+| 7 | **Offline consistency run** (K9 + K15 test 1) on 5–10 replayed dialogues | gives the "x% entailed, 0 leaks" slide. *→ prototype: see [Prototype deviations](#0b-prototype-deviations-2026-11-28) (P5: T-CM7, stage 2).* |
 
 ### Should (if Must is stable by Saturday night)
 
-Live dev overlay (Director state, checker flags) · per-persona patient backchannels and talk-over policy (with kill switch) · one honest error and one contradiction besides the lie (A6a) · one red-herring symptom (B9) · stylised 2D face from emotion tags (Sunday morning at the earliest, 06) · persona sliders in the UI · distribution-audit chart (code-only sampler vs. LLM-picked baseline) · K1 sampler running for real on a small table, shown as a trace · difficulty bars · radiology report · bias-test toggle on the demo case · communication metrics · one scripted follow-up visit.
+Live dev overlay (Director state, checker flags) · per-persona patient backchannels and talk-over policy (with kill switch) · one honest error and one contradiction besides the lie (A6a) · one red-herring symptom (B9) · stylised 2D face from emotion tags (~~Sunday morning at the earliest~~, 06; *→ prototype: see [Prototype deviations](#0b-prototype-deviations-2026-11-28) (P10: stage 1)*) · persona sliders in the UI · distribution-audit chart (code-only sampler vs. LLM-picked baseline) · K1 sampler running for real on a small table, shown as a trace · difficulty bars · radiology report · bias-test toggle on the demo case · communication metrics · one scripted follow-up visit.
 
 ### Pitch only
 
@@ -1010,13 +1034,14 @@ Automatic generation for arbitrary seeds at scale · full multi-visit progressio
 | **(d) Adherence to medical guidelines** | guideline-grounded facts and lay phrasings with quotes, reference path, feedback against the guideline, optional semantic search | K17, K3, K13 | **medical consistency**, plus the feedback-coach direction | In the debrief screen | medium |
 
 **Observation (not a decision):** (a) and (b) map directly onto Avelios' judging criteria and are what research found least solved (lying, distinct personalities, voice turn-taking). (c) and (d) are strong pitch material but mostly invisible in a live conversation. A typical split would be one deep (a or b) plus thin versions of the others to show the pipeline end to end.
+**→ prototype:** the prototype focuses on (a) persona realism and (b) patient-history realism with lies caught live; see [Prototype deviations](#0b-prototype-deviations-2026-11-28).
 
 ## 7. Open architectural decisions
 
 | ID | Decision | Options and trade-offs | Linked |
 |---|---|---|---|
 | **OD-1** | **Voice architecture** *(research 06 recommends; team to confirm)* | **Cascade on LiveKit Agents or Pipecat** (recommended): full gating control, emotion via tags, ~0.8–1.3 s plus the Director. **LiveKit vs. Pipecat**: LiveKit has adaptive interruption and a managed cloud; Pipecat has the community backchannel package. Pick by team experience. **ElevenLabs Agents + Custom LLM**: fastest to build, black box, vendor lock-in; keep as fallback. **S2S realtime**: best prosody, but role confusion and oversharing in the only published voice-VP study; comparison only. | Q-F10, F2, A1, A3, R22 |
-| **OD-2** | **Director implementation / latency** (new) | (a) LLM tagger per turn: accurate, +300–500 ms. (b) Embeddings + rules, LLM fallback: fast, misses subtle questions. (c) Speculative run on partial transcripts: hides latency, more complexity. (d) Merge Director into the Speaker: fastest, but the Speaker sees all facts, so the leak protection is gone. | Q-F9, C4 |
+| **OD-2** | **Director implementation / latency** (new) | (a) LLM tagger per turn: accurate, +300–500 ms. (b) Embeddings + rules, LLM fallback: fast, misses subtle questions. (c) Speculative run on partial transcripts: hides latency, more complexity. (d) Merge Director into the Speaker: fastest, but the Speaker sees all facts, so the leak protection is gone. *→ prototype: see [Prototype deviations](#0b-prototype-deviations-2026-11-28) (P1: (b) without embeddings, rules only on the hot path).* | Q-F9, C4 |
 | **OD-3** | **What the Speaker sees** ⚠ | Only allowed facts (research 01/02; leak-proof by construction, more prompt churn) vs. the full case file in cached prompt (research 05; cheaper, faster TTFT with caching, relies on the model to hold back). Proposed: cache persona only, append dynamic facts at the end. | Q-F9 |
 | ~~OD-4~~ | Who generates cases | **Decided:** frontier model generates, medical LLM reviews (F4 rephrased). | F4 |
 | OD-5 | Where lay wording happens | At generation time (lay phrasings in the case file, 04/05) vs. by the role-play model at runtime (Q-F4's assumption). Proposed: both, with the case file as the source and the Speaker adapting it. | Q-F4, C-5 |
@@ -1057,7 +1082,7 @@ Automatic generation for arbitrary seeds at scale · full multi-visit progressio
 | 6b | **Patient backchannels badly timed** (sound worse than silence) | medium / medium | Low probability, per-persona setting, kill switch (06). |
 | 7 | **Generated case is medically wrong** | medium / high | Rule skeleton for numbers; different-family auditor; medical teammate signs off the demo case; guideline quotes in the case file. |
 | 8 | **Integration crunch** (many components, ~30 h) | high / high | Freeze case-file and event-log schemas first; build the text-mode Director/Speaker loop before voice; strict Must list; feature freeze Sunday ~07:00 for rehearsal (submission Sun 10:00). |
-| 9 | **Voice vendor problem** (quota, outage, a service shut down like Hume) | medium / medium | Keep K6 behind a narrow interface (`text in → audio out`, `played_text` callback); Director/Speaker behind an OpenAI-compatible endpoint; second TTS (Cartesia) configured. |
+| 9 | **Voice vendor problem** (quota, outage, a service shut down like Hume) | medium / medium | Keep K6 behind a narrow interface (`text in → audio out`, `played_text` callback); Director/Speaker behind an OpenAI-compatible endpoint; second TTS (Cartesia) configured. *→ prototype: see [Prototype deviations](#0b-prototype-deviations-2026-11-28) (P2: OpenAI only; fallback = text mode + backup video; second provider = later, behind the LiveKit plugin / `PatientReply.segments` seam).* |
 | 10 | **Bias claims over-reach** | low / medium (credibility) | Report small tests with a noise floor; wording per 07 ("surfaces anchoring", "equal exposure"); no "bias-free" claim. |
 | 11 | **API cost overruns** in audits and replays | low / low | Estimate before batch runs (paid-call rule); cap seeds; cheap models for bulk; cache. |
 | 12 | **Licences** (GMA CC BY attribution, Nemotron CC BY, PTB-XL CC BY; AWMF unclear; Fareez/PriMock57 unconfirmed) | low / medium | Attribution slide and README; don't redistribute guideline text; reference transcripts only after licence check. |

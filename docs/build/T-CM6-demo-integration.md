@@ -1,27 +1,62 @@
 # T-CM6 — Demo runbook + integration
 
 > Self-contained brief. Read first: `CLAUDE.md` (§6 milestones: always keep a backup video and a text fallback),
-> [`docs/build/README.md`](README.md) (§5 milestones, §6 env vars, §7 commands, §8 lockfile rule), the other briefs'
+> [`docs/build/README.md`](README.md) (§2–§4, §5 milestones, §6 env vars, §7 commands, §8 lockfile rule),
+> `packages/shared/src/{encounter,protocol,turnlog}.ts`, `coordination/CONTRACTS.md` §2, §3, §5, the other briefs'
 > acceptance criteria. Branch: `t-cm6-demo` · Board: `T-CM6` · Area: `demo` · Owner: CM (or whoever claims it).
 
 ## 1. Goal
 
-Make the demo **start on one laptop with one command** and survive a noisy hall: install script, complete
-`.env.example`, `npm run demo`, warm-up, a headset + push-to-talk / mic-mute fallback, a rehearsed runbook, a backup
-video, and the cross-task integration checks for M4 and M5. This task writes little product code; it finds and
+First, the **Encounter** (S1.0): the transport-free session layer that agent (T-CM4), server (T-CM5) and CLI (T-CM2)
+share, so session orchestration exists once instead of three times. Then make the demo **start on one laptop with one
+command** and survive a noisy hall: install script, complete `.env.example`, `npm run demo`, warm-up, a headset +
+push-to-talk / mic-mute fallback, a rehearsed runbook with an early demo script, a backup video, and the cross-task
+integration checks for M4 and M5. Apart from the Encounter this task writes little product code; it finds and
 reports integration gaps early (MESSAGES `→ owner`).
 
 ## 2. Ownership
 
 | Owns | Must not touch |
 |---|---|
-| `scripts/` (install + demo helpers) | `packages/**`, `apps/**` source (report gaps to the owners) |
-| root `package.json` **scripts** (`demo`, `setup`) | dependencies — `concurrently` 10.0.7 is installed; nothing else in Stage 1 |
+| `packages/engine/src/encounter/` (`createEncounter`, `buildTurnLogLine`) · `packages/engine/test/encounter/` | all other `packages/**` and `apps/**` source (report gaps to the owners) |
+| Touchpoint: `packages/engine/src/index.ts` (T-CM2 owns; add the two export lines, announce `→ T-CM2`) | `packages/shared/src` — additive changes allowed (D-CM9); breaking: ask CM first |
+| `scripts/` (install + demo helpers; `check-npm.mjs` preinstall guard exists) | dependencies — `concurrently` 10.0.7 is installed; nothing else in Stage 1 |
+| root `package.json` **scripts** (`demo`, `setup`; `preinstall` exists) | |
 | `.env.example` (all vars of README §6; others post theirs `→ CM`) | `.env` (never committed) |
 | `docs/build/RUNBOOK.md` (demo runbook) | |
 | T-S12 backup video (with its owner) | |
 
 ## 3. Behaviour spec
+
+### 3.0 Encounter (`packages/engine/src/encounter/`, S1.0 — first, ≤ 1–1.5 h)
+
+Contract: `packages/shared/src/encounter.ts` (`Encounter`, `EncounterOptions`, `EncounterReply`, `EncounterEvent`,
+`CreateEncounter`, `DEFAULT_PENDING_COMMIT_WAIT_MS`; CONTRACTS §5 0.1.2). Build and test it against
+`fakeEngineFactory` only (no LiveKit, no Fastify, no network). Exports from `@vip/engine`: `createEncounter`,
+`buildTurnLogLine` (moved here from T-CM2: the Encounter is the one place that writes turn lines; type
+`BuildTurnLogLine` in `turnlog.ts`).
+
+- **Events:** `open()` emits `state(session_started)` (persona name + door note from `caseFile`) then
+  `state(patient_emotion {turn, emotion, intensity, at})` before it resolves; `turn()` emits `patient_emotion`.
+  `commit()` emits `state(turn_debug)` (only if debug), writes the `TurnLogLine` via `logger`, emits
+  `turn_logged`, then `state(session_ended {reason:"end_trigger"})` if the reply carried `plan.end`.
+- **Debug / leak rule (single place):** effective debug = `debug && allowDebug`; `set_debug` changes it only if
+  `allowDebug`; `turn_debug` and `snapshot` (in `session_ended`) only when debug is on. `EncounterReply` exposes no
+  plan or fact ids. Only `kind: "state"` events are client-safe.
+- **Latency bookkeeping:** t0 = `opts.t0` or call time; `analyzeMs`/`planMs`/`llmFirstTokenMs` from `ReplyResult.timings`;
+  first text delta time recorded by wrapping `reply.text`; `firstAudioMs` = `extra.latency.firstAudioMs` (voice) or
+  t0 → first delta (text/CLI); `sttMs`/`ttsFirstAudioMs` from `extra.latency`.
+- **Pending commit rule:** `turn()` while a reply is uncommitted → wait ≤ `pendingCommitWaitMs` (default 300) for its
+  commit; if missing, commit it as `{heardText: "", interrupted: true}` + event `commit_missing` (never as fully
+  heard). A later commit for that reply → empty result + event `late_commit`.
+- **Control:** `end_session` → `end("user")`; `end(reason)` emits `session_ended` once (idempotent); after that,
+  `turn()` rejects. `close()` closes the logger.
+- **Tests** (`test/encounter/encounter.test.ts`, fake engine + in-memory `TurnLogger` + injected `now`): event order
+  equals `FIXTURE_TEXT_OPEN_TURN` / `FIXTURE_TEXT_STUDENT_TURN` (state events); no `turn_debug` / `snapshot` with
+  debug false, or with `allowDebug` false even after `set_debug`; one log line per commit with `latency.firstAudioMs`;
+  end trigger ("Thank you, that's all") → `session_ended {reason:"end_trigger"}` after commit; pending commit rule
+  (no commit within the wait → cut-off fact stays `hidden`, event `commit_missing`; late commit ignored);
+  `buildTurnLogLine` output validates against a Zod mirror of `TurnLogLine`.
 
 ### 3.1 Install (`scripts/install.sh`, `npm run setup`)
 
@@ -29,7 +64,8 @@ Idempotent, prints what it does, never prints secrets:
 
 1. Check Node ≥ 22 (`node -v`), npm present; warn if Node < 22.13 (jsdom 29 for web tests).
 2. `brew install livekit` if `livekit-server` is missing (macOS; Linux: `curl -sSL https://get.livekit.io | bash` — verify on the LiveKit docs first).
-3. `npm ci` (not `npm install`, README §8).
+3. `npm ci` (not `npm install`, README §8; the root `preinstall` guard `scripts/check-npm.mjs` refuses a plain
+   `npm install` with npm < 12).
 4. Turn-detector / VAD model files: `npx livekit-agents download-files` run from `apps/agent` (check the exact
    invocation against `@livekit/agents` 1.11 docs; the `cli.runApp download-files` subcommand is deprecated).
 5. `cp .env.example .env` if `.env` is missing, then remind to fill `OPENAI_API_KEY`.
@@ -38,7 +74,9 @@ Idempotent, prints what it does, never prints secrets:
 
 Every variable of README §6 with a placeholder or the local default (`LIVEKIT_URL=ws://localhost:7880`,
 `LIVEKIT_API_KEY=devkey`, `LIVEKIT_API_SECRET=secret`, `ENGINE=fake`, `SPEAKER=template`, `PORT=8787`,
-`WEB_ORIGIN=http://localhost:5173`, `CASES_DIR=cases`, `VIP_LOG_DIR=logs`, models). One comment line per var.
+`WEB_ORIGIN=http://localhost:5173`, `CASES_DIR=cases`, `VIP_LOG_DIR=logs` (relative = to the repo root),
+`ALLOW_DEBUG=false` (set `true` locally for development; decide in the runbook whether the demo laptop enables it
+for the "behind the scenes" moment), models). One comment line per var.
 
 ### 3.3 One-laptop start (`npm run demo`)
 
@@ -63,18 +101,28 @@ small wait loop in `scripts/`. `ENGINE` / `SPEAKER` come from `.env`; document `
 ### 3.5 Runbook (`docs/build/RUNBOOK.md`)
 
 Setup, start, warm-up, the 3-minute demo script (which case, which personas back to back, which questions show
-vague → full, the caught lie and the closing line; debug toggle for the "behind the scenes" moment), known failure
-modes with the fix for each, fallback order, how to show turn logs / `firstAudioMs`.
+vague → full, the caught lie and the closing line; debug toggle for the "behind the scenes" moment, needs
+`ALLOW_DEBUG=true`), known failure modes with the fix for each (incl. "Cannot find native binding" →
+`git checkout origin/main -- package-lock.json && npm ci`), fallback order, how to show turn logs / `firstAudioMs`.
+
+**Demo script first (S1.1b):** the section "Demo script" lists every student question of the demo, in order, with the
+expected topics / acts (e.g. "Do you smoke?" → `[smoking]`, closed_question) and the fact stage it should produce.
+T-CM2 copies these questions (plus STT-style variants) into its analyzer table test — the biggest demo risk is the
+rule analyzer missing a topic in live STT text. Changing a question later = post `→ T-CM2` in MESSAGES.
 
 ## 4. Plan
 
 > **Before each checkpoint: fine-grained planning step** (README §8): files, commands, checks, risks → written down
 > and OK'd by your human (subagents: by the coordinating session), then implement.
 
-### Stage 1 (first functional prototype) — each step ≤ 1 h with its own ✔
+### Stage 1 (first functional prototype) — each step ≤ 1 h with its own ✔ (S1.0: ≤ 1.5 h)
 
+0. **S1.0 Encounter** (1–1.5 h, **first**, before T-CM4 S1.3 / T-CM5 S1.2 need it; target Sat ~06:00): 3.0.
+   ✔ encounter tests green against the fake engine; `npm run check` green; MESSAGES `→ all`: "createEncounter on main".
 1. **S1.1 Install + env** (1 h): `scripts/install.sh`, `npm run setup`, `.env.example`. ✔ fresh clone → `npm run setup`
    → `livekit-server --dev` starts; `npm run check` green.
+1b. **S1.1b Demo script questions** (0.25 h, before T-CM2 S1.2, target Sat ~07:00): the "Demo script" section of
+   `RUNBOOK.md` (3.5). ✔ MESSAGES `→ T-CM2`: "demo script questions in RUNBOOK.md".
 2. **S1.2 Runbook draft** (0.5 h): sections of 3.5 with placeholders. ✔ reviewed by one teammate.
 3. **S1.3 `npm run demo`** (1 h, once server, agent and web have a `dev` script): 3.3. ✔ one command, all four
    processes up, picker reachable at :5173, Ctrl-C stops everything.
@@ -106,4 +154,4 @@ modes with the fix for each, fallback order, how to show turn logs / `firstAudio
 
 ## 7. When done — post in `coordination/MESSAGES.md`
 
-`YYYY-MM-DD HH:MM | <XX> → all | T-CM6 done: npm run setup / npm run demo; runbook docs/build/RUNBOOK.md; M4/M5 checks <result>; backup video <link>. Known gaps: …`
+`YYYY-MM-DD HH:MM | <XX> → all | T-CM6 done: createEncounter (S1.0); npm run setup / npm run demo; runbook docs/build/RUNBOOK.md; M4/M5 checks <result>; backup video <link>. Known gaps: …`

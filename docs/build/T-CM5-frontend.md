@@ -1,7 +1,7 @@
 # T-CM5 — HTTP server + frontend (Fastify + React/Vite)
 
 > Self-contained brief. Read first: `CLAUDE.md`, [`docs/build/README.md`](README.md) (§2 diagram, §8 conventions),
-> `coordination/CONTRACTS.md` §2 and §4, `packages/shared/src/protocol.ts`, `packages/shared/src/testing/`
+> `coordination/CONTRACTS.md` §2 and §4, `packages/shared/src/{protocol,encounter}.ts`, `packages/shared/src/testing/`
 > (fake engine + golden fixtures). Branch: `t-cm5-web` · Board: `T-CM5` · Area: `ui`.
 > Since D-CM10 this task owns **`apps/server`** too (its only consumer is the web app).
 
@@ -27,11 +27,16 @@ The web app imports **only** `@vip/shared` types and `@vip/shared/testing` fixtu
 
 - **Server implements** HTTP API §4 (`protocol.ts`: `CaseSummary`, `CreateSessionRequest/Response`, `TextTurnRequest`,
   `TextTurnEvent`, `EndSessionResponse`, `ApiError`) and voice tokens with agent dispatch (`AGENT_NAME`, `DispatchMetadata`).
-- **Server consumes** `PatientEngineFactory`, `CaseRepository`, `EngineConfig`, `TurnLogger` (`@vip/shared` types);
-  from `@vip/engine` (T-CM2): `createEngineFactory`, `FileCaseRepository`, `toCaseSummary`, `loadEngineConfig`,
-  `createTurnLogger`, `buildTurnLogLine`; fake: `fakeEngineFactory` from `@vip/shared/testing`.
+- **Server consumes** `Encounter`, `CreateEncounter` (`encounter.ts`), `PatientEngineFactory`, `CaseRepository`,
+  `EngineEnvConfig`, `TurnLogger` (`@vip/shared` types); from `@vip/engine`: `createEncounter` (T-CM6),
+  `createEngineFactory`, `FileCaseRepository`, `toCaseSummary`, `findRepoRoot`, `loadEngineConfig`, `createLlmClient`,
+  `createTurnLogger` (T-CM2); fake: `fakeEngineFactory` from `@vip/shared/testing`.
+  **The server is the HTTP/SSE transport adapter of the Encounter:** the Encounter (T-CM6) builds `patient_emotion`,
+  `turn_debug`, `session_ended`, applies the debug-gating / leak rule, does latency bookkeeping and writes the
+  `TurnLogLine`s; the server maps requests and SSE onto it and never re-implements those.
   **Before T-CM2 lands:** a 10-line `RawCaseRepository` (JSON.parse of `cases/*.case.json`) + local `toCaseSummary`
-  + 5-line JSONL `TurnLogger`; delete when `@vip/engine` exports them.
+  + 5-line JSONL `TurnLogger`; delete when `@vip/engine` exports them. **Before the Encounter lands (T-CM6 S1.0):** call
+  the fake engine directly; switch as soon as `createEncounter` is on main.
 - **Web consumes** HTTP §4 and the LiveKit room (§2): `TOPICS.transcription` (`lk.transcription`, both speakers),
   `TOPICS.chat` (`lk.chat`, typed input), `TOPICS.state` (`vip.state`, JSON `VipStateEvent`), `TOPICS.control`
   (`vip.control`, JSON `VipControlMessage`).
@@ -42,17 +47,28 @@ The browser never receives API keys; only the short-lived LiveKit token from the
 
 ## 4. Behaviour spec — HTTP server (`apps/server`)
 
+Startup: `const root = findRepoRoot(); dotenv.config({ path: join(root, ".env") }); const cfg = loadEngineConfig(process.env, { repoRoot: root });`
+(`npm run dev -w @vip/server` runs with cwd `apps/server`; `import "dotenv/config"` would miss the root `.env`, and
+`cfg.casesDir` / `cfg.logDir` are absolute). Before T-CM2's S1.0 is on main, resolve the root by hand.
+
 Fastify on `PORT` (8787), prefix `/api`, JSON, CORS only for `WEB_ORIGIN` (Vite dev, `http://localhost:5173`).
 Body validation with zod. Errors: `ApiError` body. `ENGINE=fake|real` switch; `SPEAKER` is read by
-`loadEngineConfig` and applied inside the engine factory (never build a Speaker in the server).
+`loadEngineConfig` and applied inside the engine factory (never build a Speaker in the server); the LLM client comes
+from `createLlmClient(cfg)` (never construct an OpenAI client in the server).
+
+**`ALLOW_DEBUG`** (env, `cfg.allowDebug`, default false): when false, the server forces `debug = false` for every
+session — text sessions (`createEncounter({debug: false, allowDebug: false})`) and `DispatchMetadata.debug` in voice
+tokens (the agent reads the same env and ignores `set_debug`). `GET /api/health` reports it as `debugAllowed`.
+**Debug is not a security boundary:** the flag is chosen by the client, so it only keeps tutor data out of normal
+student sessions; real tutor access would need authentication (out of scope).
 
 | Method + path | Request | Response | Notes |
 |---|---|---|---|
-| `GET /api/health` | — | `{ ok: true, engine: "fake"\|"real", voice: boolean }` | `voice` = LiveKit env present |
+| `GET /api/health` | — | `HealthResponse { ok: true, engine: "fake"\|"real", voice: boolean, debugAllowed }` | `voice` = LiveKit env present; `debugAllowed` = `ALLOW_DEBUG` |
 | `GET /api/cases` | — | `CaseSummary[]` | via `toCaseSummary`: no facts, truth, conditions or persona rules |
-| `POST /api/sessions` | `CreateSessionRequest` (`debug` default **false**) | 201 `CreateSessionResponse` | 400 unknown case/persona; 503 voice without LiveKit env |
+| `POST /api/sessions` | `CreateSessionRequest` (`debug` default **false**; forced false unless `ALLOW_DEBUG`) | 201 `CreateSessionResponse` | 400 unknown case/persona; 503 voice without LiveKit env |
 | `POST /api/sessions/:id/turns` | `TextTurnRequest` | `text/event-stream` of `TextTurnEvent` | text sessions only; 404 unknown, 409 turn in flight, 400 voice session |
-| `POST /api/sessions/:id/end` | — | `EndSessionResponse` (`snapshot` only if the session has debug) | text; voice sessions end via `vip.control` (return 400) |
+| `POST /api/sessions/:id/end` | — | `EndSessionResponse` (`snapshot` = the one in the Encounter's `session_ended` event, present only if debug) | text; voice sessions end via `vip.control` (return 400) |
 
 **Voice session:** `sessionId = crypto.randomUUID()`, `roomName = "vip-" + sessionId`,
 `AccessToken(LIVEKIT_API_KEY, LIVEKIT_API_SECRET, {identity: "student-" + sessionId, ttl: "15m"})`,
@@ -61,17 +77,26 @@ Body validation with zod. Errors: `ApiError` body. `ENGINE=fake|real` switch; `S
 (`livekit-server-sdk` 2.20.1; same code as T-CM4's `scripts/token.ts`). Return
 `{mode:"voice", sessionId, livekitUrl: LIVEKIT_URL, token: await at.toJwt(), roomName}`.
 
-**Text session:** create the engine in-process, keep `Map<sessionId, {engine, busy, debug, logger, createdAt}>`,
-expire after 30 min idle. Per `POST …/turns` (route with `@fastify/sse`, e.g. `{ sse: 'only' }` or `'manual'`;
-`reply.sse.send(asyncIterable)`; check the 0.6.2 README for POST):
+**Text session:** create the engine in-process and wrap it:
+`createEncounter({ engine, caseFile, logger: createTurnLogger({dir: cfg.logDir, sessionId}), mode: "text", debug: req.debug && cfg.allowDebug, allowDebug: cfg.allowDebug, models: {speaker} })`;
+keep `Map<sessionId, {encounter, busy, createdAt}>`, expire after 30 min idle (`encounter.end("timeout")`, then
+`close()`). Per `POST …/turns` (route with `@fastify/sse`, e.g. `{ sse: 'only' }` or `'manual'`;
+`reply.sse.send(asyncIterable)`; check the 0.6.2 README for POST) — the server only adapts:
 
-1. `{kind:"open"}` → `engine.open()`; `{kind:"student", text}` → `engine.respond(text, {signal})` (signal aborts when the client disconnects). The first turn must be `open` (400 otherwise); the open turn starts with `state(session_started)`.
-2. `state(patient_emotion)` (from `reply.plan.affect`), then `patient_delta` per clean delta, then `patient_done {turn, text, emotion}`.
-3. Commit: `engine.commit(replyId, {heardText: full clean text, interrupted: false})`; if the client aborted, commit the sent prefix with `interrupted: true`.
-4. If `debug`: `state(turn_debug)` (TurnDebug + commit + rapport + affect + latency + snapshot); `firstAudioMs` = request start → first delta.
-5. If `reply.plan.end`: `state(session_ended {reason:"end_trigger"})` — `snapshot` only with debug. Write a `TurnLogLine` (`mode:"text"`). Close the stream.
+1. Subscribe for this request: `encounter.on(e => e.kind === "state" && push({type: "state", event: e.event}))` —
+   forward **only** `kind: "state"` events (never `turn_logged`); unsubscribe when the stream closes.
+2. `{kind:"open"}` → `encounter.open({signal, t0: requestStart})`; `{kind:"student", text}` → `encounter.turn(text, {signal, t0: requestStart})`
+   (signal aborts when the client disconnects). The first turn must be `open` (400 otherwise). The Encounter has
+   already emitted `state(session_started)` (open only) and `state(patient_emotion)` when the call resolves.
+3. `patient_delta` per clean delta of `reply.text`, then `patient_done {turn, text, emotion: reply.emotion.label}`.
+4. `await encounter.commit(replyId, {heardText: full clean text, interrupted: false})`; if the client aborted, commit
+   the sent prefix with `interrupted: true`. During the commit the Encounter emits `state(turn_debug)` (debug only;
+   `firstAudioMs` = t0 → first delta, measured by the Encounter), writes the `TurnLogLine` (`mode:"text"`) and, after
+   an end-trigger reply, `state(session_ended {reason:"end_trigger"})`. Then close the stream.
 
 Exact expected event order: `FIXTURE_TEXT_OPEN_TURN` / `FIXTURE_TEXT_STUDENT_TURN`.
+`POST …/end` → `encounter.control({type: "end_session"})`; return the `snapshot` of the emitted `session_ended` event if
+it has one (it has one only with debug).
 
 ## 5. Behaviour spec — web (`apps/web`)
 
@@ -80,8 +105,10 @@ Picker ──Start──▶ Encounter (voice | text) ──End / session_ended�
 ```
 
 **Picker.** Cases from `GET /api/cases`: door note, setting, `review` badge ("unreviewed"), persona cards (name,
-age, sex). Mode switch voice/text (voice disabled with a hint if `GET /api/health` says `voice: false`). Debug
-toggle (default off; remembered in localStorage, wrapped in try/catch). Start = the user gesture that unlocks audio.
+age, sex). `PersonaSummary.style` is **tutor-only**: show it on the card only while the debug toggle is on. Mode
+switch voice/text (voice disabled with a hint if `GET /api/health` says `voice: false`). Debug toggle (default off;
+remembered in localStorage, wrapped in try/catch; hidden when health says `debugAllowed: false`). Start = the user
+gesture that unlocks audio.
 
 **Encounter.**
 - Header: door note (always visible), End button.
@@ -117,11 +144,14 @@ Implementation notes:
   `LiveKitRoom` (or `new Room().connect(url, token)`) + `useVoiceAssistant`; the beta `useSession` / `SessionProvider`
   / `useAgent` (components-react 2.9.26) are optional — verify each hook against the 2.9.26 docs before use.
 - `vip.state`: `room.registerTextStreamHandler("vip.state", …)` (or `useTextStream`); parse each message as one
-  `VipStateEvent` (guard `JSON.parse`).
+  `VipStateEvent` with a lenient parser `parseStateEvent(text)` (guard `JSON.parse`; an **unknown `type` is ignored and
+  logged**, not an error — forward compatibility for later events such as exam results).
 - `vip.control`: `localParticipant.sendText(JSON.stringify({type:"end_session"}), {topic: "vip.control"})`; wait for
   `session_ended` (timeout 3 s), then disconnect.
 - Text mode SSE over POST: `fetchEventSource(url, {method:"POST", body, signal, onmessage, openWhenHidden: true})`
-  (`@microsoft/fetch-event-source`); abort (End / new turn) via `AbortController`.
+  (`@microsoft/fetch-event-source`); abort (End / new turn) via `AbortController`. Parse each `data:` line with a
+  lenient `parseTextTurnEvent(text)`: malformed JSON or an unknown `type` (also an unknown `state` event type) is
+  ignored and logged.
 - API base: relative `/api`; `vite.config.ts` `server.proxy["/api"] = "http://localhost:8787"`.
 - Face mapping in a pure function `faceParams(emotion, intensity) → {browTilt, browRaise, eyeOpen, mouthCurve, mouthOpen}`
   (unit-tested); plain SVG + CSS transitions. Large subtitles, high contrast (table demo).
@@ -152,8 +182,10 @@ Implementation notes:
 
 1. **S1.1 Server skeleton** (1 h): Fastify app factory (`buildServer(deps)` for tests), health, cases (raw repo),
    CORS, zod bodies, `ApiError`. ✔ inject tests for health + cases (no `facts`/`truth`/`rules`/`conditions` keys).
-2. **S1.2 Text sessions + SSE** (1 h): create text session, turns via `@fastify/sse`, end, fake engine. ✔ `curl -N`
-   shows deltas one by one; `sse.test.ts` event order equals the fixtures' order.
+2. **S1.2 Text sessions + SSE** (1 h): create text session, turns via `@fastify/sse`, end, fake engine wrapped in
+   `createEncounter` (T-CM6 S1.0; if it is not on main yet, a temporary direct engine loop without own turn_debug /
+   turn-log code, replaced as soon as it lands); dotenv from the repo root; `ALLOW_DEBUG`. ✔ `curl -N` shows deltas
+   one by one; `sse.test.ts` event order equals the fixtures' order.
 3. **S1.3 Web skeleton + picker** (1 h): `index.html`, `main.tsx`, `vite.config.ts` (react plugin + proxy), picker from
    `GET /api/cases` (tests with `FIXTURE_CASES`). ✔ picker lists 3 cases against the running server.
 4. **S1.4 Text mode** (1 h): reducer, SSE client, transcript, input, End, end screen. ✔ full text conversation with the
@@ -178,18 +210,21 @@ Implementation notes:
 
 ## 8. Test plan
 
-- `server/test/api.test.ts` (`fastify.inject`): health; cases (3 cases × 2 personas, no hidden keys anywhere in the
-  JSON); text session → 201; unknown persona → 400 `ApiError`; voice without env → 503; voice with dummy env → JWT
-  payload check (above); `debug` absent → treated as false.
+- `server/test/api.test.ts` (`fastify.inject`): health (incl. `debugAllowed`); cases (3 cases × 2 personas, no hidden
+  keys anywhere in the JSON); text session → 201; unknown persona → 400 `ApiError`; voice without env → 503; voice
+  with dummy env → JWT payload check (above); `debug` absent → treated as false; `ALLOW_DEBUG` false + `debug: true` →
+  `DispatchMetadata.debug === false` in the JWT.
 - `server/test/sse.test.ts`: open turn → `session_started`, `patient_emotion`, `patient_delta+`, `patient_done`;
   "Do you smoke?" → `patient_done.text === "Now and then."` (fake engine); `turn_debug` only with `debug:true`;
-  concurrent turn → 409; first turn not `open` → 400; `end` → `{}` without debug, `{snapshot}` with debug.
+  concurrent turn → 409; first turn not `open` → 400; `end` → `{}` without debug, `{snapshot}` with debug;
+  `ALLOW_DEBUG` false + `debug: true` → no `turn_debug`, `end` → `{}`.
 - `web/test/session.test.ts` (node env): reducer over `FIXTURE_TEXT_OPEN_TURN` + `FIXTURE_TEXT_STUDENT_TURN` and
   `FIXTURE_VOICE_TURN`: deltas concatenate, `patient_done` finalises, `turn_debug` dropped when debug is off,
   `session_ended` → `ended`, error → `error` with text-mode offer.
 - `web/test/patientView.test.tsx` (jsdom): renders the face without `avatarTrack`; neutral face when `emotion` is null.
 - `web/test/face.test.ts`: `faceParams` for every `EmotionLabel` × intensity 0 / 0.5 / 1 stays in range; `calm` at 0 = neutral.
-- `web/test/protocol.test.ts`: `vip.state` parser rejects malformed JSON without throwing.
+- `web/test/protocol.test.ts`: `parseStateEvent` rejects malformed JSON without throwing and **ignores an unknown
+  `type`** (returns `undefined`, logs once); `parseTextTurnEvent` likewise ignores an unknown SSE event `type`.
 - Optional jsdom component test: debug toggle off → no `<pre>` in the DOM.
 - Manual checklist (status file): Chrome mic permission, autoplay after Start, text mode with the server only
   (no LiveKit running), debug toggle off shows no debug data (DevTools).
@@ -201,7 +236,9 @@ Implementation notes:
 - Face reacts to `patient_emotion`; subtitles show both speakers; End produces the end screen with the transcript.
 - The patient is rendered only by `PatientView`: swapping the face for a video tile (avatar track) touches only that
   component (plus passing `avatarTrack` from the voice container).
-- Nothing from `turn_debug` or snapshots is rendered or requested in student mode (`debug` false by default).
+- Nothing from `turn_debug` or snapshots is rendered or requested in student mode (`debug` false by default); persona
+  `style` only shown in tutor mode; with `ALLOW_DEBUG` false the server never sends tutor data.
+- Unknown `vip.state` / SSE event types are ignored and logged.
 - No API key or case-file content in the bundle (`grep` `dist/` for `truth`, `sk-`).
 
 ## 10. Risks and gotchas

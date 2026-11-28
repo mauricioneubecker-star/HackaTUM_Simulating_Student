@@ -1,7 +1,7 @@
 # T-CM4 — Voice agent (LiveKit Agents worker)
 
 > Self-contained brief. Read first: `CLAUDE.md`, [`docs/build/README.md`](README.md) (§2 diagram, §8 conventions),
-> `coordination/CONTRACTS.md` §2, §3, §5, `packages/shared/src/{protocol,runtime,turnlog}.ts`,
+> `coordination/CONTRACTS.md` §2, §3, §5, `packages/shared/src/{protocol,runtime,turnlog,encounter}.ts`,
 > `packages/shared/src/testing/` (fake engine, fixtures). Branch: `t-cm4-voice` · Board: `T-CM4` · Area: `voice`.
 > Since D-CM10 the HTTP server is **T-CM5**; this task is the LiveKit agent only.
 
@@ -24,19 +24,23 @@ as T-CM2's engine works.
 
 ## 3. Interfaces
 
-**Consumes:** `PatientEngineFactory`, `PatientEngine`, `PatientReply`, `ReplyResult`, `SpokenReport`, `CommitResult`,
-`CaseRepository`, `EngineConfig`, `SpeakerMode` (`runtime.ts`); `TurnLogger`, `CreateTurnLogger`, `BuildTurnLogLine`
-(`turnlog.ts`); from `@vip/engine` (T-CM2): `createEngineFactory`, `FileCaseRepository`, `loadEngineConfig`,
-`createTurnLogger`, `buildTurnLogLine`, `createOpenAiLlmClient` (T-CM3); fake: `fakeEngineFactory` from `@vip/shared/testing`.
-All engine signatures are typed in `@vip/shared` (`CreateEngineFactory`, `LoadEngineConfig`, …), so you can code
-against them before `@vip/engine` exists.
+**Consumes:** `Encounter`, `EncounterReply`, `EncounterEvent`, `CreateEncounter` (`encounter.ts`);
+`PatientEngineFactory`, `CaseRepository`, `EngineEnvConfig`, `SpokenReport` (`runtime.ts`); `TurnLogger`,
+`CreateTurnLogger` (`turnlog.ts`); from `@vip/engine`: `createEncounter` (T-CM6), `createEngineFactory`,
+`FileCaseRepository`, `findRepoRoot`, `loadEngineConfig`, `createLlmClient`, `createTurnLogger` (T-CM2); fake:
+`fakeEngineFactory` from `@vip/shared/testing`. All signatures are typed in `@vip/shared`, so you can code against them
+before `@vip/engine` exists.
 
-**Implements:** room protocol sender side (`AGENT_NAME`, `DispatchMetadata`, `TOPICS`, `VipStateEvent`, `TurnDebug`,
-`TurnLatency`), receiver of `VipControlMessage`, turn-log writing (`TurnLogLine`, `mode: "voice"`).
+**Implements:** the LiveKit **transport adapter** for the Encounter: LiveKit hooks → `encounter.open/turn/commit`,
+Encounter `state` events → `vip.state`, `vip.control` → `encounter.control`, plus voice-only measurements (STT, first
+audio). The Encounter (T-CM6, `packages/engine/src/encounter/`) owns everything transport-free: `patient_emotion` /
+`turn_debug` / `session_ended` construction, the debug-gating / leak rule, latency bookkeeping, `TurnLogLine` writing,
+the pending-commit rule. Do not re-implement those here.
 
-**Before T-CM2 lands:** load cases with a 10-line `RawCaseRepository` (JSON.parse of `cases/*.case.json`, no
-validation) behind `CaseRepository`; write turn logs with a 5-line `TurnLogger` (append `JSON.stringify(line)`);
-delete both when `@vip/engine` exports the real ones.
+**Before the Encounter lands (T-CM6 S1.0, Sat ~06:00):** S1.1/S1.2 use the fake engine directly (`engine.open` /
+`engine.respond` in `llmNode`, `reply.tts` in `ttsNode`). **Before T-CM2 lands:** load cases with a 10-line
+`RawCaseRepository` (JSON.parse of `cases/*.case.json`, no validation) behind `CaseRepository`; write turn logs with a
+5-line `TurnLogger` (append `JSON.stringify(line)`); delete both when `@vip/engine` exports the real ones.
 
 ## 4. Behaviour spec
 
@@ -46,9 +50,9 @@ delete both when `@vip/engine` exports the real ones.
 `new AccessToken(LIVEKIT_API_KEY, LIVEKIT_API_SECRET, {identity: "student-" + sessionId, ttl: "15m"})`,
 `addGrant({roomJoin: true, room: "vip-" + sessionId, canPublish: true, canSubscribe: true, canPublishData: true})`,
 `at.roomConfig = new RoomConfiguration({ agents: [new RoomAgentDispatch({ agentName: AGENT_NAME, metadata: JSON.stringify(meta satisfies DispatchMetadata) })] })`;
-print `LIVEKIT_URL` and `await at.toJwt()`. `livekit-server-sdk` 2.20.1 is already in the tree (apps/server);
-declare it in `apps/agent/package.json` with the add-dependency command in README §8 (lockfile gets only a
-workspace entry). T-CM5's server uses the same code — copy it into a shared helper only if both need it.
+print `LIVEKIT_URL` and `await at.toJwt()`. `livekit-server-sdk` 2.20.1 is already declared in
+`apps/agent/package.json` and installed (`npm ci`). T-CM5's server uses the same code — copy it into a shared helper
+only if both need it.
 
 Join with the **LiveKit Agents Playground** (https://agents-playground.livekit.io → manual URL + token). If the
 browser refuses `ws://localhost:7880` from the https page, use a minimal page `apps/agent/scripts/slice.html`
@@ -62,14 +66,24 @@ Entry: `defineAgent({ prewarm, entry })` + `cli.runApp(new ServerOptions({ agent
 
 `prewarm`: load Silero VAD (`silero.VAD.load()`) into `proc.userData`.
 
+Startup (module top, before anything reads env): `const root = findRepoRoot(); dotenv.config({ path: join(root, ".env") });`
+— `npm run dev -w @vip/agent` runs with cwd `apps/agent`, so `import "dotenv/config"` would miss the root `.env`.
+`const cfg = loadEngineConfig(process.env, { repoRoot: root })` gives absolute `casesDir` / `logDir`. Before T-CM2's
+S1.0 is on main, resolve `join(import.meta.dirname, "../../..")` by hand and replace it later.
+
 `entry(ctx)`:
 
 1. `await ctx.connect()`; parse `ctx.job.metadata` with zod as `DispatchMetadata`.
-2. Load the case, create the engine (`ENGINE=fake|real`; real: `createEngineFactory()`, LLM client from T-CM3,
-   config from `loadEngineConfig(process.env)` — `SPEAKER` selects the Speaker inside the factory, never here).
-3. `new voice.AgentSession({ vad, stt: new openai.STT({ model: STT_MODEL, language: "en" }), llm: <placeholder>, tts: new openai.TTS({ model: TTS_MODEL, voice: profile.voice.ttsVoice as TTSVoices }), turnHandling })` — see 4.4.
-4. `session.start({ agent: new PatientAgent(engine, …), room: ctx.room })` (room text input stays on: `lk.chat`).
-5. `ctx.room.registerTextStreamHandler(TOPICS.control, …)`; publish `session_started`.
+2. Load the case (`new FileCaseRepository(cfg.casesDir)`), create the engine (`ENGINE=fake|real`; real:
+   `createEngineFactory().create({caseFile, personaId, llm: createLlmClient(cfg), config: cfg, sessionId})` —
+   `SPEAKER` selects the Speaker inside the factory and `createLlmClient` builds (or no-ops) the LLM client; never
+   construct an OpenAI client here).
+3. `const encounter = createEncounter({ engine, caseFile, logger: createTurnLogger({dir: cfg.logDir, sessionId}), mode: "voice", debug: meta.debug, allowDebug: cfg.allowDebug, models: {speaker, stt, tts} })`;
+   `encounter.on(e => { if (e.kind === "state") publish(e.event) })` — forward **only** `kind: "state"` events.
+4. `new voice.AgentSession({ vad, stt: new openai.STT({ model: STT_MODEL, language: "en" }), llm: <placeholder>, tts: new openai.TTS({ model: TTS_MODEL, voice: profile.voice.ttsVoice as TTSVoices }), turnHandling })` — see 4.4.
+5. `session.start({ agent: new PatientAgent(encounter, …), room: ctx.room })` (room text input stays on: `lk.chat`).
+6. `ctx.room.registerTextStreamHandler(TOPICS.control, …)` → `parseControlMessage(text)` → `encounter.control(msg)`.
+   `session_started` is emitted by `encounter.open()`.
 
 ### 4.3 Hook mapping (`class PatientAgent extends voice.Agent`, verified in `@livekit/agents` 1.11 `dist/voice/agent.d.ts`)
 
@@ -81,17 +95,16 @@ Entry: `defineAgent({ prewarm, entry })` + `cli.runApp(new ServerOptions({ agent
 | LiveKit hook / event | Engine call | Notes |
 |---|---|---|
 | `onEnter()` | — | `this.session.generateReply()` → `llmNode` opens the encounter |
-| `llmNode(chatCtx, toolCtx, modelSettings)` | first call: `engine.open(signal)`; later: last user `ChatMessage` in `chatCtx.items` whose `id` ≠ last handled id → `engine.respond(msg.textContent, {signal, studentInterrupted})`; nothing new / empty text → return `null` | `studentInterrupted` = the assistant message before it has `interrupted: true`. Set `this.current = reply`, publish `patient_emotion` (from `reply.plan.affect`) **before** returning `ReadableStream.from(reply.text)`; the stream's `cancel()` aborts the reply's `AbortController`. Put the "which call?" decision in a pure helper `pickEngineCall(items, handledId, opened)` (unit-tested) |
+| `llmNode(chatCtx, toolCtx, modelSettings)` | first call: `encounter.open({signal, t0})`; later: last user `ChatMessage` in `chatCtx.items` whose `id` ≠ last handled id → `encounter.turn(msg.textContent, {signal, studentInterrupted, t0})`; nothing new / empty text → return `null` | `studentInterrupted` = the assistant message before it has `interrupted: true`. Set `this.current = reply` (an `EncounterReply`; `patient_emotion` is already published by the Encounter when `turn()` resolves), return `ReadableStream.from(reply.text)`; the stream's `cancel()` aborts the turn's `AbortController`. Put the "which call?" decision in a pure helper `pickEngineCall(items, handledId, opened)` (unit-tested). **Typed input vs. interrupted reply:** `lk.chat` interrupts the patient, and the cut-off reply's `conversation_item_added` may come *after* this `llmNode` call. `encounter.turn` handles it (pending-commit rule, `encounter.ts`): it waits ≤ 300 ms for that commit, else commits the reply as interrupted with unknown heard text (`heardText: ""`), never as fully heard. So never call `engine.respond` directly (its autocommit counts the cut-off reply as heard) |
 | `onUserTurnCompleted` | — | not used for the engine (would miss `lk.chat`) |
 | `ttsNode(text, modelSettings)` | uses `this.current.tts` | `new openai.TTS({model, voice: tts.voice as TTSVoices, speed, instructions})` per reply (cache by voice+instructions+speed); wrap in `tts.StreamAdapter` with a sentence tokenizer, mirror `Agent.default.ttsNode` (`dist/voice/agent.js` ≈ l. 422). Text is already clean — strip nothing |
 | `transcriptionNode` | default | patient transcript on `lk.transcription` is the clean text |
-| `conversation_item_added` (role assistant) | `engine.commit(current.replyId, {heardText: item.textContent, interrupted: item.interrupted})` | then `TurnLogLine` + `turn_debug` (if debug); if `plan.end` → `session_ended {reason:"end_trigger"}` |
-| `user_state_changed` speaking → listening | — | t0 of `firstAudioMs` (typed input: t0 = `llmNode` start) |
-| `agent_state_changed` → speaking | — | first audio → `firstAudioMs = now − t0`; log it every turn |
-| `metrics_collected` | — | EOU delay → `sttMs`; TTS `ttfb` → `ttsFirstAudioMs`; LLM timings come from `ReplyResult.timings` |
-| `agent_false_interruption`, `error`, `close` | — | log; `error` → `vip.state error`; `close` → `session_ended` |
-| `vip.control {end_session}` | `engine.snapshot()` (debug only) | `session_ended {reason:"user", snapshot?}` — **snapshot only if debug** (CONTRACTS §2 0.3); then `session.close()` |
-| `vip.control {set_debug}` | — | toggle `turn_debug` sending |
+| `conversation_item_added` (role assistant) | `encounter.commit(replyId, {heardText: item.textContent, interrupted: item.interrupted}, {latency: {sttMs, ttsFirstAudioMs, firstAudioMs}})` | `replyId` = the reply that produced this item (remember it per `llmNode` call; a late commit for a reply the Encounter already closed is ignored). The Encounter then emits `turn_debug` (debug only), writes the `TurnLogLine` and, after an end-trigger reply, `session_ended {reason:"end_trigger"}` |
+| `user_state_changed` speaking → listening | — | t0 of the turn (typed input: t0 = `llmNode` start); passed as `t0` to `turn()` |
+| `agent_state_changed` → speaking | — | first audio → `firstAudioMs = now − t0`, passed in the commit's `latency` |
+| `metrics_collected` | — | EOU delay → `sttMs`; TTS `ttfb` → `ttsFirstAudioMs` (both in the commit's `latency`); LLM timings come from the engine via the Encounter |
+| `agent_false_interruption`, `error`, `close` | — | log; recoverable `error` → publish `vip.state {type:"error", message, recoverable}` (generic text, no case data); fatal error → `encounter.end("error")`; `close` → `encounter.end("user")` (idempotent) |
+| `vip.control` (any) | `parseControlMessage(text)` → `encounter.control(msg)` | lenient parser: malformed JSON or an **unknown `type` is ignored and logged** (forward compatibility: e.g. the reserved `{type:"exam"}`), never thrown. `end_session` → the Encounter emits `session_ended {reason:"user"}` (snapshot only if debug), then the agent calls `session.close()`; `set_debug` → the Encounter toggles debug (ignored when `ALLOW_DEBUG` is false) |
 
 **Audio-output rule (avatar-ready, README §9):** patient audio goes only through the `AgentSession`'s standard audio
 output (`session.output.audio`, fed by `ttsNode`). Never publish a custom audio track or write audio around the
@@ -99,10 +112,10 @@ session. Then a live avatar (LiveKit `AvatarSession` from `@livekit/agents` `voi
 `session.start` — its base class warns if started after) can replace that output with a `DataStreamAudioOutput`
 without any other change here.
 
-Publishing `vip.state`: `ctx.room.localParticipant.sendText(JSON.stringify(event), { topic: TOPICS.state })`.
-`patient_emotion` carries `turn` and `at: Date.now()` (reply start) — it is the only input any embodiment uses.
-`patient_emotion` always; `turn_debug` and snapshots only when `DispatchMetadata.debug` (or `set_debug`) is true.
-Golden event shapes: `FIXTURE_VOICE_TURN` in `@vip/shared/testing`.
+Publishing `vip.state`: `ctx.room.localParticipant.sendText(JSON.stringify(event), { topic: TOPICS.state })` for every
+Encounter event with `kind: "state"` (never `turn_logged`). The Encounter decides what is sent: `patient_emotion`
+always (`turn`, `at` = reply start; the only input any embodiment uses), `turn_debug` and snapshots only when debug is
+on and allowed. Golden event shapes: `FIXTURE_VOICE_TURN` in `@vip/shared/testing`.
 
 ### 4.4 Persona timing → `turnHandling` (field names verified in `dist/voice/turn_config/*.d.ts`, ms)
 
@@ -126,7 +139,8 @@ const turnHandling: Partial<TurnHandlingOptions> = {
 ### 4.5 ENGINE switch
 
 `fake` → `fakeEngineFactory` (no chat LLM cost; STT/TTS still cost); `real` → `@vip/engine`. With `real`,
-`SPEAKER=template` (default) is free; `SPEAKER=llm` costs tokens — only after your human's yes.
+`SPEAKER=template` (default) is free; `SPEAKER=llm` costs tokens — only after your human's yes. Either way the Encounter
+wraps the engine, so nothing else changes.
 
 ## 5. Libraries (all Stage-1 libraries are installed — do not add others in Stage 1)
 
@@ -134,10 +148,11 @@ const turnHandling: Partial<TurnHandlingOptions> = {
 |---|---|---|
 | Voice agent, VAD, turn detector, OpenAI STT/TTS | `@livekit/agents` 1.11.0, `@livekit/agents-plugin-silero` / `-livekit` / `-openai` 1.11.0 | installed |
 | Room API (`sendText`, `registerTextStreamHandler`) | `@livekit/rtc-node` 1.2.3 | installed |
-| Token script | `livekit-server-sdk` 2.20.1 (`AccessToken`, `RoomConfiguration`, `RoomAgentDispatch`) | in the tree; declare in agent (README §8) |
-| Validation, env | `zod` 4.6.7, `dotenv` 18.0.10 (`import "dotenv/config"` with the repo-root `.env` path) | installed |
+| Token script | `livekit-server-sdk` 2.20.1 (`AccessToken`, `RoomConfiguration`, `RoomAgentDispatch`) | installed (declared in `apps/agent`) |
+| Validation, env | `zod` 4.6.7, `dotenv` 18.0.10 (`dotenv.config({ path: join(findRepoRoot(), ".env") })`, not `import "dotenv/config"`) | installed |
+| Session orchestration, turn-log lines | `createEncounter` (T-CM6, `@vip/engine`) | S1.0 of T-CM6 |
 | Dev runner | `tsx` 4.23.15 (root) | installed |
-| Turn logs | `createTurnLogger` (T-CM2); until then a 5-line JSONL writer typed as `TurnLogger` | — |
+| Turn logs | `createTurnLogger` (T-CM2), passed to the Encounter; until then a 5-line JSONL writer typed as `TurnLogger` | — |
 
 ## 6. Plan
 
@@ -146,21 +161,28 @@ const turnHandling: Partial<TurnHandlingOptions> = {
 
 ### Stage 1 (first functional prototype)
 
+0. **S1.0 Voice-dev budget (paid, before the first live run):** STT + TTS cost money on every spoken turn. Ask your
+   human for a voice-dev budget and write it into your status file: **budget: `<to be filled in by the human: $___>`**
+   (no amount decided yet). Estimate per session before running (OpenAI STT/TTS per-minute prices, check the pricing
+   page), track usage on the OpenAI usage page, and stop and ask again when the budget is used up. No live run
+   before this line is filled in.
 1. **S1.1 Local LiveKit + token + bare worker** (1 h): `brew install livekit`, `livekit-server --dev`,
-   `npx livekit-agents download-files`, `scripts/token.ts`, `main.ts` with `fakeEngineFactory`, placeholder LLM,
-   `PatientAgent.llmNode` calling `open`/`respond`, default TTS voice. ✔ join from the Playground (or `slice.html`),
-   hear the opener; say "Do you smoke?" → hear "Now and then."; OpenAI usage shows no chat-completion request.
+   `npx livekit-agents download-files`, `scripts/token.ts`, `main.ts` with `fakeEngineFactory` (directly, no
+   Encounter yet), dotenv from the repo root, placeholder LLM, `PatientAgent.llmNode` calling `open`/`respond`,
+   default TTS voice. ✔ (within the S1.0 budget) join from the Playground (or `slice.html`), hear the opener; say
+   "Do you smoke?" → hear "Now and then."; OpenAI usage shows no chat-completion request.
 2. **S1.2 Emotional TTS + latency** (1 h): `ttsNode` override with per-reply `instructions`/`speed`/voice;
    `firstAudioMs` per turn logged. ✔ log shows a different `ttsInstructions` for two personas and `firstAudioMs` for
    every turn. **→ M1v (target Sat ~08:00)**
-3. **S1.3 Commit + `vip.state` + `lk.chat`** (1 h): commit on `conversation_item_added`; `session_started`,
-   `patient_emotion` (before the first delta), `session_ended` on end trigger and on `vip.control end_session`
-   (snapshot only with debug); `pickEngineCall` tests. ✔ typing "Do you smoke?" on `lk.chat` (Playground chat box)
-   advances `F-smoking` exactly like the spoken question (log).
-4. **S1.4 Persona timing + turn log** (1 h): `timingToTurnHandling(profile.timing)` (4.4), one `TurnLogLine` per
-   commit (`mode:"voice"`, `latency.firstAudioMs`, `ttsInstructions`), `turn_debug` when debug. ✔ log shows the
-   `turnHandling` used per persona and no adaptive-interruption / inference connection; P-impatient answers sooner
-   after you stop than P-withdrawn.
+3. **S1.3 Adapt to the Encounter + `lk.chat`** (1 h, once T-CM6 S1.0 is on main): `llmNode` → `encounter.open/turn`,
+   `conversation_item_added` → `encounter.commit`, Encounter `state` events → `vip.state`, `vip.control` →
+   `parseControlMessage` → `encounter.control`; `pickEngineCall` + parser tests. ✔ typing "Do you smoke?" on `lk.chat`
+   (Playground chat box) advances `F-smoking` exactly like the spoken question (log); typing while the patient speaks
+   leaves the cut-off fact releasable (log event `commit_missing` or a proper interrupted commit, never "fully heard").
+4. **S1.4 Persona timing + voice latency** (1 h): `timingToTurnHandling(profile.timing)` (4.4); t0 / first audio /
+   STT / TTS measurements passed to the Encounter (`t0`, commit `latency`). ✔ log shows the `turnHandling` used per
+   persona, `latency.firstAudioMs` on every `TurnLogLine` and no adaptive-interruption / inference connection;
+   P-impatient answers sooner after you stop than P-withdrawn.
 5. **S1.5 Web page** (0.5 h, with T-CM5): T-CM5's page connects with the server token. ✔ spoken conversation in our
    page with the fake engine. **→ M3**
 6. **S1.6 Real engine** (0.5–1 h, when T-CM2's `createEngineFactory` works): `ENGINE=real`, `SPEAKER=template`;
@@ -181,8 +203,9 @@ Default tests use `fakeEngineFactory` and never open LiveKit or OpenAI connectio
 - `agent/test/mapping.test.ts`: pure helpers only (extract them): `pickEngineCall` (opener, new user message,
   same id twice → skip, empty text → skip, `studentInterrupted` from the previous assistant item), `timingToTurnHandling`
   (always `interruption.mode === "vad"`, `preemptiveGeneration.enabled === false`), `latencyFrom(events)`,
-  `toTurnDebug(plan, commit, …)`, `parseDispatchMetadata` (bad JSON → error), control-message parsing,
-  `sessionEndedEvent(reason, debug, snapshot)` (no `snapshot` key when debug is false).
+  `parseDispatchMetadata` (bad JSON → error), `parseControlMessage` (valid messages; malformed JSON → `undefined`;
+  **unknown `type` (e.g. `{"type":"exam","examId":"X-1"}`) → `undefined` + one log line, no throw**).
+  `turn_debug` / `session_ended` construction and debug gating are tested once, in T-CM6's Encounter tests.
 - Manual check (write it into the status file): 5-minute voice chat per persona with the fake engine, then the real
   engine; note `firstAudioMs` per turn, stuck turns, interruption behaviour, typed `lk.chat` input.
 
@@ -193,7 +216,9 @@ Default tests use `fakeEngineFactory` and never open LiveKit or OpenAI connectio
   10 turns work, typed `lk.chat` input goes through the engine, end via `vip.control`.
 - Per-reply TTS instructions applied (log `ttsInstructions`); persona timing applied (log the `turnHandling`).
 - One `TurnLogLine` per committed turn with `latency.firstAudioMs`.
-- `turn_debug` and snapshots never sent when `debug` is false; no secret in logs.
+- `turn_debug` and snapshots never sent when `debug` is false or `ALLOW_DEBUG` is false (the agent forwards only
+  Encounter `state` events); no secret in logs.
+- Unknown `vip.control` types are ignored and logged.
 - Avatar-ready (documented, not implemented): the code path works unchanged if an `AvatarSession` is started before
   `session.start` — all patient audio goes through `session.output.audio`; note in the status file how to plug one in.
 
@@ -201,8 +226,9 @@ Default tests use `fakeEngineFactory` and never open LiveKit or OpenAI connectio
 
 - **The session needs an `llm` instance** even though `llmNode` is overridden: `agent_activity.js` returns early on
   user turns when `this.llm === undefined`, and `generateReply()` throws "trying to generate reply without an LLM
-  model". Pass a placeholder (`new openai.LLM({ model: "gpt-4.1-mini" })`, never called because `llmNode` never
-  delegates) — verify no request is made (OpenAI usage page).
+  model". Pass a placeholder LiveKit plugin instance (`new openai.LLM({ model: "gpt-4.1-mini" })`, never called
+  because `llmNode` never delegates) — verify no request is made (OpenAI usage page). This is LiveKit's plugin
+  object, not our `LlmClient`; the engine's client always comes from `createLlmClient(cfg)`.
 - `openai.TTS` `voice` is typed `TTSVoices` (`'alloy' | 'ash' | 'ballad' | 'coral' | 'echo' | 'fable' | 'nova' | 'onyx' | 'sage' | 'shimmer'`,
   `@livekit/agents-plugin-openai/dist/models.d.ts`); our `VoiceProfile.ttsVoice` is a `string` → validate with a zod
   enum and cast (`as TTSVoices`).
@@ -225,4 +251,4 @@ Default tests use `fakeEngineFactory` and never open LiveKit or OpenAI connectio
 
 ## 10. When done — post in `coordination/MESSAGES.md`
 
-`YYYY-MM-DD HH:MM | <XX> → all | T-CM4 Stage 1 done: agent (npm run dev -w @vip/agent, agentName vip-patient, §2 events, engine called in llmNode incl. lk.chat); ENGINE=fake|real; firstAudioMs per turn = <n> ms (<model set>). Known gaps: …`
+`YYYY-MM-DD HH:MM | <XX> → all | T-CM4 Stage 1 done: agent (npm run dev -w @vip/agent, agentName vip-patient, §2 events via the Encounter, encounter called in llmNode incl. lk.chat); ENGINE=fake|real; firstAudioMs per turn = <n> ms (<model set>). Known gaps: …`

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "HTTP API: cases, sessions/tokens, text mode (T-CM4)",
+  "description": "HTTP API: cases, sessions/tokens, text mode (T-CM5)",
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run --passWithNoTests",
