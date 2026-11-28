@@ -2,6 +2,12 @@
   "caseId": "gen-angina-stable-r0-s7",
   "schemaVersion": "0.2",
   "review": "unreviewed",
+  "provenance": {
+    "source": "case-factory",
+    "llmDrafted": true,
+    "generator": "case-factory",
+    "assembly": "assembly@1"
+  },
   "medical": {
     "scenario": {
       "setting": "GP",

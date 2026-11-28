@@ -17,6 +17,7 @@ import { findRepoRoot } from "../../../packages/engine/src/engine/config.js";
 import { createCachedLlm, DEFAULT_MODEL, readLedger } from "./llm.js";
 import { defaultOutDir, explain, generate } from "./pipeline.js";
 import { ENRICH_PROMPT_VERSION, ENRICH_PROMPT_VERSION_V3, type EnrichVersion } from "./persona/enrich.js";
+import { ASSEMBLY_VERSIONS, DEFAULT_ASSEMBLY_VERSION, type AssemblyVersion } from "./assembly.js";
 import { createRealStages } from "./stages-real.js";
 import { defaultLints } from "./lints.js";
 import type { Stages } from "./types.js";
@@ -40,18 +41,21 @@ export interface CliArgs {
   /** Reasoning effort of the auditor (default "medium"; offline, latency does not matter). */
   auditReasoning: "none" | "low" | "medium" | "high";
   enrichVersion: EnrichVersion;
+  /** Assembly version (#150); default `assembly@1` keeps the committed replay cache valid. */
+  assembly: AssemblyVersion;
 }
 
 /** Default spend ledger (committed, so the total survives across sessions). */
 export const DEFAULT_LEDGER = join(import.meta.dirname, "..", "cache", "spend.json");
 
 /** Usage text (also printed on `--help`). */
-export const USAGE = `usage: case generate|explain --disease <id> --row <n> [--seed <s>] [--live] [--max-usd 1.5] [--max-usd-total <usd>] [--budget-ledger <file>] [--model <m>] [--audit-model <m>] [--audit-reasoning medium]
+export const USAGE = `usage: case generate|explain --disease <id> --row <n> [--seed <s>] [--live] [--max-usd 1.5] [--max-usd-total <usd>] [--budget-ledger <file>] [--model <m>] [--audit-model <m>] [--audit-reasoning medium] [--assembly assembly@1|assembly@2]
   --live              paid calls (needs an explicit yes); default is free replay from the cache
   --max-usd <usd>     spend cap for THIS PROCESS only (default 1.5); a second process starts again at 0
   --max-usd-total     cap on the ledger total across all processes (off if omitted)
   --audit-reasoning   reasoning effort of the auditor only: none|low|medium|high (default medium; the drafter is unchanged)
   --enrich-version    persona enrichment prompt: 2 (default, committed cache) or 3 (English occupation, former occupation, no-dialect rule; needs a paid regenerate, #149)
+  --assembly          assembly version: assembly@1 (default, committed cache) | assembly@2 (#150 fixes; changes the prompts, so replay needs a paid regenerate)
   --budget-ledger     file that accumulates spend across processes (default spikes/case-factory/cache/spend.json)`;
 
 /**
@@ -77,6 +81,7 @@ export function parseCliArgs(argv: string[]): CliArgs {
       "audit-model": { type: "string" },
       "audit-reasoning": { type: "string", default: "medium" },
       "enrich-version": { type: "string", default: "2" },
+      assembly: { type: "string", default: DEFAULT_ASSEMBLY_VERSION },
       help: { type: "boolean", default: false },
     },
   });
@@ -92,8 +97,11 @@ export function parseCliArgs(argv: string[]): CliArgs {
   const reasoning = values["audit-reasoning"] ?? "medium";
   if (!["none", "low", "medium", "high"].includes(reasoning)) throw new Error("--audit-reasoning must be none|low|medium|high");
   if (values["enrich-version"] !== "2" && values["enrich-version"] !== "3") throw new Error("--enrich-version must be 2 or 3");
+  const assembly = values.assembly ?? DEFAULT_ASSEMBLY_VERSION;
+  if (!(ASSEMBLY_VERSIONS as readonly string[]).includes(assembly)) throw new Error(`--assembly must be ${ASSEMBLY_VERSIONS.join("|")}`);
   return {
     command,
+    assembly: assembly as AssemblyVersion,
     enrichVersion: values["enrich-version"] === "3" ? ENRICH_PROMPT_VERSION_V3 : ENRICH_PROMPT_VERSION,
     auditReasoning: reasoning as CliArgs["auditReasoning"],
     disease: values.disease,
@@ -111,12 +119,12 @@ export function parseCliArgs(argv: string[]): CliArgs {
 /**
  * Run the CLI.
  * @param argv Arguments after the script name.
- * @param stages Stage implementations (default: stubs).
+ * @param injected Stage implementations (default: the real stages for `--enrich-version` and `--assembly`).
  * @returns Process exit code.
  */
 export async function main(argv: string[], injected?: Stages): Promise<number> {
   const a = parseCliArgs(argv);
-  const stages = injected ?? createRealStages({ enrichVersion: a.enrichVersion });
+  const stages = injected ?? createRealStages({ enrichVersion: a.enrichVersion, assemblyVersion: a.assembly });
   const root = findRepoRoot();
   if (a.live) {
     const envFile = join(root, ".env");

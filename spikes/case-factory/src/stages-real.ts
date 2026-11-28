@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { assembleCase } from "./assemble.js";
-import { deriveExposures, loadAssembly, resolveAssembly, type Assembly } from "./assembly.js";
+import { applyAssemblyV2, DEFAULT_ASSEMBLY_VERSION, deriveExposures, loadAssembly, loadAssemblyV2, resolveAssembly, type Assembly, type AssemblyV2, type AssemblyVersion, type ExposureDraw } from "./assembly.js";
 import { auditWithRepair } from "./audit/audit.js";
 import { draftBinding } from "./binding/draft.js";
 import { explainResults } from "./constraints/explain.js";
@@ -41,6 +41,12 @@ export interface RealStagesOptions {
   rowsPath?: string;
   /** Persona enrichment prompt version (default `persona-enrich@2`; `@3` = English occupation, former occupation, no-dialect rule, #149). */
   enrichVersion?: EnrichVersion;
+  /**
+   * Assembly version (#150). `assembly@1` (default) is the behaviour the committed replay cache was recorded with.
+   * `assembly@2` adds the seeded smoking timeline, the medication fact, the GI-alarm pertinent negative and symmetric
+   * under-threshold constraints; it changes the LLM prompts, so it needs a paid regenerate (cache miss on replay).
+   */
+  assemblyVersion?: AssemblyVersion;
 }
 
 /**
@@ -90,10 +96,11 @@ function constraintRowOf(index: number, row: NemotronRow): ConstraintRow {
  * Timeline facts that follow from the assembly's exposure parameters and the age alone (no LLM).
  * @param assembly Assembly data.
  * @param age Persona age.
+ * @param draw Seed and row for the seeded `assembly@2` draws.
  * @returns Smoking and hypertension facts (only those the assembly defines).
  */
-function exposureFacts(assembly: Assembly, age: number): PersonaFacts {
-  const d = deriveExposures(assembly, age);
+function exposureFacts(assembly: Assembly, age: number, draw: ExposureDraw): PersonaFacts {
+  const d = deriveExposures(assembly, age, draw);
   return {
     ...(d.smoking ? { smoking: { startAge: d.smoking.startAge, packsPerDay: d.smoking.packsPerDay, packYears: d.smoking.packYears } } : {}),
     ...(d.hypertension ? { hypertension: { yearsAgo: d.hypertension.yearsAgo } } : {}),
@@ -107,7 +114,8 @@ function exposureFacts(assembly: Assembly, age: number): PersonaFacts {
  */
 export function createRealStages(opts: RealStagesOptions = {}): Stages {
   const dir = opts.registryDir ?? REGISTRY_DIR;
-  const assemblies = new Map<string, { assembly: Assembly; text: string }>();
+  const version = opts.assemblyVersion ?? DEFAULT_ASSEMBLY_VERSION;
+  const assemblies = new Map<string, { assembly: Assembly; text: string; overlay?: { overlay: AssemblyV2; text: string } }>();
 
   /**
    * Load (and cache) the assembly data of a disease, recording its hash for the lock.
@@ -118,8 +126,17 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
     const slug = slugOf(ctx.disease);
     let a = assemblies.get(slug);
     if (!a) {
-      a = loadAssembly(join(dir, `${slug}.assembly.json`));
+      const base = loadAssembly(join(dir, `${slug}.assembly.json`));
+      if (version === "assembly@2") {
+        const overlay = loadAssemblyV2(join(dir, `${slug}.assembly-v2.json`));
+        const redFlagIds = (JSON.parse(readFileSync(join(dir, `${slug}.module.json`), "utf8")) as { redFlags?: { id: string }[] }).redFlags?.map((r) => r.id) ?? [];
+        a = { assembly: applyAssemblyV2(base.assembly, overlay.overlay, redFlagIds), text: base.text, overlay };
+      } else a = base;
       assemblies.set(slug, a);
+    }
+    if (a.overlay) {
+      ctx.recordInput(`registry/diseases/${slug}.assembly-v2.json`, a.overlay.text);
+      ctx.recordPrompt("assembly", version);
     }
     // Record on every run, not only on the first load: a long-lived Stages instance (the #142 server) runs many
     // pipelines, and each lock needs the assembly hash (MN, 2026-11-28).
@@ -135,7 +152,7 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
    * @param persona Persona draft.
    * @returns Assembly with placeholders replaced.
    */
-  const assemblyFor = (ctx: StageContext, persona: PersonaDraft): Assembly => resolveAssembly(assemblyOf(ctx), persona.person.age);
+  const assemblyFor = (ctx: StageContext, persona: PersonaDraft): Assembly => resolveAssembly(assemblyOf(ctx), persona.person.age, { seed: ctx.seed, row: persona.rowIndex });
 
   return {
     async disease(ctx): Promise<DiseaseModule> {
@@ -143,7 +160,15 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
       const text = readFileSync(join(dir, `${slug}.module.json`), "utf8");
       ctx.recordInput(`registry/diseases/${slug}.module.json`, text);
       assemblyOf(ctx);
-      const module = DiseaseModuleSchema.parse(JSON.parse(text));
+      const parsed = DiseaseModuleSchema.parse(JSON.parse(text));
+      // assembly@2: symmetric under-threshold constraints (same mechanism and weight for both sexes), by id from the overlay
+      const overrides = assemblies.get(slug)?.overlay?.overlay.constraintOverrides ?? [];
+      const module: DiseaseModule = overrides.length
+        ? { ...parsed, constraints: parsed.constraints.map((c) => {
+            const o = overrides.find((x) => x.id === c.id);
+            return o ? { ...c, strength: o.strength, ...(o.weight !== undefined ? { weight: o.weight } : {}) } : c;
+          }) }
+        : parsed;
       const excerptText = readExcerptFile(SPIKE_DIR, module.source.excerptFile);
       ctx.recordInput(module.source.excerptFile, excerptText);
       excerpts.set(slug, renderExcerpts(excerptText, citedIds(module)));
@@ -153,7 +178,7 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
     async prescreen(ctx, disease): Promise<Verdict> {
       const seeded = samplePersona(loadRows(opts.rowsPath ?? DEFAULT_ROWS_PATH), ctx.seed, ctx.row);
       const row = constraintRowOf(seeded.rowIndex, seeded.row);
-      return verdictOf(disease.label, row, evaluateModule(disease, row, exposureFacts(assemblyOf(ctx), row.age)));
+      return verdictOf(disease.label, row, evaluateModule(disease, row, exposureFacts(assemblyOf(ctx), row.age, { seed: ctx.seed, row: seeded.rowIndex })));
     },
 
     async persona(ctx): Promise<PersonaDraft> {
@@ -190,7 +215,7 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
       const row = seeded.row;
       const crow = constraintRowOf(seeded.rowIndex, row);
       const facts: PersonaFacts = {
-        ...exposureFacts(assemblyOf(ctx), row.age),
+        ...exposureFacts(assemblyOf(ctx), row.age, { seed: ctx.seed, row: seeded.rowIndex }),
         yearsInCurrentJob: e.yearsInCurrentJob,
         children: e.children.map((c) => ({ age: c.age })),
         claims: [...(e.partnerLivesWithPerson ? (["lives-with-partner"] as const) : (["no-partner-at-home"] as const)), ...(e.children.some((c) => c.livesWithPerson) ? (["child-at-home"] as const) : [])],
@@ -241,7 +266,7 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
     },
 
     async assemble(ctx, disease, persona, binding) {
-      return assembleCase({ disease, persona, binding, assembly: assemblyFor(ctx, persona), row: ctx.row, seed: ctx.seed });
+      return assembleCase({ disease, persona, binding, assembly: assemblyFor(ctx, persona), row: ctx.row, seed: ctx.seed, assemblyVersion: version });
     },
   };
 }

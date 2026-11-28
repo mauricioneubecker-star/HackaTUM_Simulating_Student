@@ -11,7 +11,7 @@ realtime prompt, SpeakerContext), persona-factory (derived PersonaProfile), voic
 debrief, monitor (leak checks), validation (validate.ts only). Reaches patient: yes = shapes what the patient
 says or does; indirect = only via a brain/director decision or a leak check; no = UI, validation or debrief only.
 
-Totals: 121 schema leaf fields, 6 GAP (read by nothing), 44 more that never reach the patient.
+Totals: 125 schema leaf fields, 6 GAP (read by nothing), 48 more that never reach the patient.
 
 | Field | Consumed by | Reaches patient | Note / gap |
 | --- | --- | --- | --- |
@@ -134,6 +134,10 @@ Totals: 121 schema leaf fields, 6 GAP (read by nothing), 44 more that never reac
 | `personas[].personality.rules.never[]` | speaker-prompt: `engine/src/engine/context.ts:buildSpeakerContext` | yes | Not shown to the brain. |
 | `personas[].personality.voice.allowedTags[]` | persona-factory: `engine/src/persona/personaFactory.ts:personaFactory`<br>speaker-prompt: `engine/src/speaker/markupParser.ts:createMarkupParser` | yes |  |
 | `personas[].personality.voice.ttsVoiceId` | voice: `agent/src/providers/openai.ts:parseOpenAiVoice`<br>voice: `agent/src/pipelines/realtime/voices.ts:realtimeVoiceFor`<br>persona-factory: `engine/src/persona/personaFactory.ts:personaFactory` | yes |  |
+| `provenance.assembly` | validation: `engine/src/cases/validate.ts:semanticIssues` | no | Origin marker (#150): assembly rules version; display only. |
+| `provenance.generator` | validation: `engine/src/cases/validate.ts:semanticIssues` | no | Origin marker (#150); display only. |
+| `provenance.llmDrafted` | validation: `engine/src/cases/validate.ts:semanticIssues` | no | Origin marker (#150); display only. |
+| `provenance.source` | validation: `engine/src/cases/validate.ts:semanticIssues` | no | Origin marker (#150); display only. |
 | `review` | ui: `engine/src/cases/summary.ts:toCaseSummary` | no | Picker chip "unreviewed". |
 | `schemaVersion` | validation: `engine/src/cases/schema.ts:caseSchema` | no | Only shape-checked by cases/schema.ts (literal "0.2"); no behaviour by design. |
 
