@@ -35,12 +35,14 @@ export function makeContext(o: Pick<GenerateOptions, "disease" | "row" | "seed" 
   models: Record<string, string>;
   findings: AuditFinding[];
   auditRounds: AuditRound[];
+  lie: () => Lock["lieDecision"];
 } {
   const inputs: Lock["inputs"] = [];
   const prompts: Record<string, string> = {};
   const models: Record<string, string> = {};
   const findings: AuditFinding[] = [];
   const auditRounds: AuditRound[] = [];
+  let lieDecision: Lock["lieDecision"];
   const ctx: StageContext = {
     disease: o.disease,
     row: o.row,
@@ -61,11 +63,14 @@ export function makeContext(o: Pick<GenerateOptions, "disease" | "row" | "seed" 
       // once per input and run (stages may ask for the same input several times; MN, #142)
       if (!inputs.some((i) => i.id === id)) inputs.push({ id, sha256: sha256(content) });
     },
+    recordLie: (d) => {
+      lieDecision = { rule: d.rule, p: Math.round(d.p * 100) / 100, ...(d.factId ? { factId: d.factId } : {}) };
+    },
     recordPrompt: (stage, version) => {
       prompts[stage] = version;
     },
   };
-  return { ctx, inputs, prompts, models, findings, auditRounds };
+  return { ctx, inputs, prompts, models, findings, auditRounds, lie: () => lieDecision };
 }
 
 /**
@@ -75,7 +80,7 @@ export function makeContext(o: Pick<GenerateOptions, "disease" | "row" | "seed" 
  * @throws If a hard constraint fails, a stage is missing, or the writer refuses.
  */
 export async function generate(o: GenerateOptions): Promise<ReturnType<typeof writeCase>> {
-  const { ctx, inputs, prompts, models, findings, auditRounds } = makeContext(o);
+  const { ctx, inputs, prompts, models, findings, auditRounds, lie } = makeContext(o);
   const disease = await o.stages.disease(ctx);
   // Free pre-screen on the raw dataset row first: a row the module rejects never reaches the (paid) persona enrichment.
   const pre = await o.stages.prescreen?.(ctx, disease);
@@ -99,6 +104,7 @@ export async function generate(o: GenerateOptions): Promise<ReturnType<typeof wr
       seed: o.seed,
       model: o.llm.model,
       promptVersions: prompts,
+      ...(lie() ? { lieDecision: lie() } : {}),
       models: { ...models, default: o.llm.model },
       findings,
       auditRounds,

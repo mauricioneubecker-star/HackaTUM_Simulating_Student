@@ -2,8 +2,8 @@
  * Versioned prompt of the fusion/binding drafter (`binding-draft@2`). Bump {@link BINDING_PROMPT_VERSION} on any change
  * of the text (it is part of the cache key). The drafter sees the persona and the disease facts and writes only the
  * persona-specific lay wording; it never decides medical facts or numbers. Since @2 (#148, D-CM55) it no longer decides
- * the lie: code tells it which fact to lie about (or that there is none), and it no longer sees the dataset
- * demographics line (migration background, region, household, ...); the auditor keeps the full profile.
+ * the lie: code tells it which fact to lie about (or that there is none), and its demographics line leaves out the
+ * migration background; the auditor keeps the full profile.
  */
 import { demographicsLine } from "../../../../packages/engine/src/brain/demographics.js";
 import type { FactView } from "../assembly.js";
@@ -14,18 +14,18 @@ import { BINDING_PROMPT_VERSION } from "./schema.js";
 
 /**
  * Compact English profile of a persona for prompts. The auditor gets the full profile (world checks need the dataset
- * demographics); the drafter gets it without the demographics line (#148: wording needs age, sex and occupation for the
- * voice, not migration background or region).
+ * demographics); the drafter gets the same line without the migration background (#148, D-CM55: the lie decision is
+ * code, so wording may use the world facts, but the migration background is left out).
  * @param p Persona draft.
- * @param opts.demographics Include the dataset demographics line (default true).
+ * @param opts.migrationBackground Include the migration background in the demographics line (default true).
  * @returns Multi-line text.
  */
-export function personaProfile(p: PersonaDraft, opts: { demographics?: boolean } = {}): string {
+export function personaProfile(p: PersonaDraft, opts: { migrationBackground?: boolean } = {}): string {
   const b = p.personality.behaviour;
   const o = p.personality.ocean;
   return [
     `Name: ${p.person.name}; ${p.person.age}-year-old ${p.person.sex}; occupation (German dataset value): "${p.person.occupation ?? "n/a"}".`,
-    opts.demographics === false ? "" : (demographicsLine(p.person) ?? ""),
+    demographicsLine(opts.migrationBackground === false ? { ...p.person, migrationBackground: undefined } : p.person) ?? "",
     `Biography: ${p.person.biography}`,
     `Family: ${p.family}`,
     `Hobbies: ${p.hobbies.join(", ")}`,
@@ -62,6 +62,7 @@ export function lieInstruction(lie: LieDecision, facts: FactView[]): string {
     `Lie (decided by the case rules, not by you): the patient lies about ${f.fact.id} (topic ${lie.topic}). Truth: ${f.fact.truth}. Truthful wording, said only once caught: "${f.fact.lay}".`,
     "Write `lie.stated`: the false, played-down claim this patient makes instead of the truth, in their own voice, one or two short sentences, no numbers, different from the truthful wording.",
     "Write `lie.onCaught`: a short description (two to five words) of how this patient reacts when caught, e.g. \"embarrassed admission\" or \"grudging admission\"; a description, not a spoken line.",
+    "The opener, ICE items and exitLine must not reveal the truth of the lied-about fact; innerMonologue may.",
     "Do not write anything else about the lie: when it is caught, how it is held and what is not volunteered are set by the case rules.",
   ].join("\n");
 }
@@ -91,7 +92,7 @@ export function buildBindingMessages(a: { disease: DiseaseModule; persona: Perso
     "Answer with one JSON object matching the schema.",
   ].join("\n");
   const user = [
-    `Persona:\n${a.persona.id}\n${personaProfile(a.persona, { demographics: false })}`,
+    `Persona:\n${a.persona.id}\n${personaProfile(a.persona, { migrationBackground: false })}`,
     `Presenting complaint (plain words): ${a.chiefComplaint}. Condition (never said by the patient): ${a.disease.label}.`,
     `Facts (ids to use in factOverrides):\n${renderFacts(a.facts, a.lie.factId)}`,
     lieInstruction(a.lie, a.facts),

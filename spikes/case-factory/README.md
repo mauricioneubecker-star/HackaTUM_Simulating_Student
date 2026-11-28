@@ -28,6 +28,9 @@ post-enrichment checks (job tenure, children, household claims) need the persona
 2. **persona**: dataset row (demographics, never LLM-chosen, B8) + seeded OCEAN keyed on (seed, row) and behaviour derived from OCEAN
    plus seeded noise (`persona/sample.ts`, `behaviour-map@1`, research 10; #146, #147) + first name and surname drawn in code
    (`persona/names.ts`, by sex and birth cohort) + LLM enrichment (non-medical biography/family, `persona-enrich@2`; it no longer picks the first name) with the **purity lint** (B7, EN+DE) and 2 repair rounds.
+   Known deviations of `behaviour-map@1` from research 10 (found in review, #148): style base rates are skewed (neutral about 5 %, stoic 22 %,
+   withdrawn 17 %, anxious 12 %); the extreme-score override is not implemented; the distrustful preset comes out concealing about 99 % of
+   the time; the overanxious preset comes out mostly guarded; stoic without minimising disclosure is not under the 0.5 rapport cap.
 3. **constraints** (part C, `constraints/`): the module's own age/sex constraints (hard / warn / weight; e.g. the hard adult minimum 18)
    plus timeline and household checks. Smoking years and hypertension onset are derived from the assembly's `exposures` parameters
    relative to the persona's age in code (smoking years = min(30, age - 16), hypertension min(5, age - 18)) and feed both the fact texts
@@ -40,7 +43,7 @@ post-enrichment checks (job tenure, children, household claims) need the persona
    lie-eligible fact (assembly `lieAllowed` + `lieTopic`) come from OCEAN A and behaviour only, never demographics, drawn from the stream
    (seed, row, "lie"); logit = -1.5 + 0.8·(50-A)/10 + disclosure (open -1.5, guarded +0.5, minimising +1, concealing +1.5) + style
    (distrustful +1, stoic_minimiser +0.75), p clamped 0.02-0.95 (about a third of sampled personas lie). The drafter is told the fact (or
-   "Lie: none") and writes only `stated` and `onCaught`; it no longer sees the dataset demographics line. Code builds `caughtWhen`
+   "Lie: none") and writes only `stated` and `onCaught`; its demographics line leaves out only the migration background (the auditor sees it all). The lock records `lieDecision` `{rule, p, factId?}` next to `lie-rule@1`. Code builds `caughtWhen`
    (`follow_up:<topic>`, `empathy_statement`, `rapport>=min(0.9, rapportStart+0.15)`, no gate at rapportStart ≥ 0.9), `maintainStance`
    (a behaviour description by style) and `doNotAdd` (content details by topic). Strict JSON schema. **Numbers never come from the LLM**:
    the schema offers only coarse enums (rapport gate none/low/medium/high is mapped to a threshold by code), and the guard rejects any
@@ -49,7 +52,7 @@ post-enrichment checks (job tenure, children, household claims) need the persona
 5. **audit** (`audit/`, `case-audit@4`, separate call, `--audit-model`, default = drafting model): medical (lay is a subset of the truth,
    plausible course, nothing against pertinent negatives) and world (job, family names, place, age) -> findings
    `{severity, path, problem, fix}`. Error findings go back to the drafter, max 2 rounds, else the run fails.
-   The auditor prompt (`case-audit@3`) also gets the guideline excerpt texts the module cites (the excerpts file is hashed into the lock). Severity rubric: `error` only for a concrete contradiction with a named fact or cited
+   The auditor prompt (`case-audit@4`) also gets the guideline excerpt texts the module cites (the excerpts file is hashed into the lock). Severity rubric: `error` only for a concrete contradiction with a named fact or cited
    excerpt, or a world inconsistency with the dataset row; opinions are `warn`. Every finding carries `evidence {ref, quote}`; code
    demotes an error with an unknown ref or a quote not found in that source to `warn` (recorded in the lock's `auditRounds`). In repair
    rounds the auditor gets the previous findings and states fixed / not_fixed for each. The auditor runs with `--audit-reasoning`

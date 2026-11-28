@@ -110,6 +110,8 @@ export interface Lock {
   seed: number;
   model: string;
   promptVersions: Record<string, string>;
+  /** Code's lie decision (#148): rule version, probability (2 decimals) and the fact lied about, if any. */
+  lieDecision?: { rule: string; p: number; factId?: string };
   /** Input files and registry entries with their content hashes. */
   inputs: { id: string; sha256: string }[];
   /** Cache keys of every LLM call that produced this case, in call order. */
@@ -135,6 +137,8 @@ export interface StageContext {
   recordInput(id: string, content: string): void;
   /** Report a prompt version for the lock. */
   recordPrompt(stage: string, version: string): void;
+  /** Report the lie decision (lock, #148). */
+  recordLie?(d: { rule: string; p: number; factId?: string }): void;
   /** Report the model a stage used (lock). */
   recordModel(stage: string, model: string): void;
   /** Report findings worth a human look (lock). */

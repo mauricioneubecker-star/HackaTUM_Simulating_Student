@@ -113,6 +113,7 @@ export async function draftBinding(
   const candidates = facts.filter((f) => f.lieTopic).map((f) => ({ factId: f.fact.id as string, topic: f.lieTopic as string }));
   const lie = lieDecisionFor(persona, candidates, ctx.seed);
   ctx.recordPrompt("lie-rule", LIE_RULE_VERSION);
+  ctx.recordLie?.({ rule: lie.rule, p: lie.p, ...(lie.factId ? { factId: lie.factId } : {}) });
   const schema = buildBindingSchema({ overridableFactIds: overridable, lie: lie.factId !== undefined });
   let current = prior;
   let last: AuditFinding[] = [];

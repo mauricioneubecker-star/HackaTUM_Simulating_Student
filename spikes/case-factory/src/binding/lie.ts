@@ -119,7 +119,6 @@ const DO_NOT_ADD_BY_TOPIC: Record<string, string[]> = {
   diet: ["exact foods", "sweets or soft drinks", "portion sizes"],
   drugs: ["which substances", "how much", "how often"],
   medication: ["which tablets were skipped", "how often", "why"],
-  medication_adherence: ["which tablets were skipped", "how often", "why"],
   exercise: ["what kind of activity", "how often", "how long"],
 };
 /** Fallback for a topic without an entry. */

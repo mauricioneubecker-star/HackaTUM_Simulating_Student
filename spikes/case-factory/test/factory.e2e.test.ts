@@ -356,16 +356,20 @@ describe("lie decided by code, lie fields well-formed (#148, D-CM55)", () => {
     expect(gate).toBeGreaterThan(p.personality.behaviour.rapportStart);
   });
 
-  it("the drafter is told the lie (or that there is none) and no longer sees the demographics line; the auditor sees every lie field (#148)", async () => {
+  it("the drafter is told the lie (or that there is none) and sees the world facts but not the migration background; the auditor sees every lie field (#148)", async () => {
     const ft = fakeTransport(goodScript);
-    const r = await run(tmp(), tmp(), "live", ft.transport, { rowsPath: rowsFile({}), seed: LYING_SEED });
+    const r = await run(tmp(), tmp(), "live", ft.transport, { rowsPath: rowsFile({ migration_background: "Mit Einwanderungsgeschichte" }), seed: LYING_SEED });
     const person = JSON.parse(readFileSync(r.casePath, "utf8")).personas[0].person;
     const demo = demographicsLine(person);
-    expect(demo).toBeTruthy();
+    expect(demo).toContain("migration background");
+    const noMigration = demographicsLine({ ...person, migrationBackground: undefined }) as string;
+    expect(noMigration).toContain("married");
     const drafter = ft.prompts.binding_draft?.[0] ?? "";
     expect(drafter).toMatch(/Lie \(decided by the case rules, not by you\): the patient lies about F-alcohol/);
     expect(drafter).not.toMatch(/lie allowed/);
-    expect(drafter).not.toContain(demo);
+    expect(drafter).toContain(noMigration);
+    expect(drafter).not.toMatch(/migration background/);
+    expect(drafter).toContain("The opener, ICE items and exitLine must not reveal the truth of the lied-about fact; innerMonologue may.");
     const audit = ft.prompts.case_audit?.[0] ?? "";
     expect(audit).toContain(demo);
     expect(audit).toMatch(/onCaught: "embarrassed admission"/);
@@ -377,6 +381,44 @@ describe("lie decided by code, lie fields well-formed (#148, D-CM55)", () => {
     await run(tmp(), tmp(), "live", none.transport);
     expect(none.prompts.binding_draft?.[0]).toMatch(/Lie: none/);
     expect(none.prompts.case_audit?.[0]).toMatch(/Lie \(intended; check its fields\):\nnone/);
+  });
+
+  it("the lock records the lie decision (p to two decimals, fact or none) next to lie-rule@1 (#148)", async () => {
+    const lying = await run(tmp(), tmp(), "live", fakeTransport(goodScript).transport, { rowsPath: rowsFile({}), seed: LYING_SEED });
+    const lock = JSON.parse(readFileSync(lying.lockPath, "utf8"));
+    expect(lock.promptVersions["lie-rule"]).toBe("lie-rule@1");
+    expect(lock.lieDecision).toMatchObject({ rule: "lie-rule@1", factId: "F-alcohol" });
+    expect(lock.lieDecision.p).toBe(Math.round(lock.lieDecision.p * 100) / 100);
+    const none = JSON.parse(readFileSync((await run(tmp(), tmp(), "live", fakeTransport(goodScript).transport)).lockPath, "utf8"));
+    expect(none.lieDecision.factId).toBeUndefined();
+    expect(none.lieDecision.p).toBeGreaterThan(0);
+  });
+
+  it("an auditor error quoting a code-built lie field is demoted whatever the ref or path (#148)", async () => {
+    const lyingQuote = [
+      { ref: "F-alcohol", quote: "Goes quiet and answers in as few words as possible", path: "ice[0].text" },
+      { ref: "F-alcohol", quote: "what they drink", path: "factOverrides.F-alcohol.doNotAdd" },
+      { ref: "factOverrides.F-alcohol.untruth", quote: "Goes quiet", path: "lie.maintainStance" },
+    ];
+    for (const q of lyingQuote) {
+      const err = { findings: [{ area: "world", severity: "error", path: q.path, problem: "stance is odd", fix: "change it", evidence: { ref: q.ref, quote: q.quote } }], previous: [] };
+      const ft = fakeTransport({ ...goodScript, case_audit: () => err });
+      const r = await run(tmp(), tmp(), "live", ft.transport, { rowsPath: rowsFile({}), seed: LYING_SEED });
+      expect(ft.calls.case_audit, q.path).toBe(1); // demoted, so no repair round
+      expect(JSON.parse(readFileSync(r.lockPath, "utf8")).findings.some((f: { demoted?: string }) => f.demoted)).toBe(true);
+    }
+  });
+
+  it("swapping sex, age and migration background (same seed and row) gives the same lie decision and behaviour (#148, R25 rule 4)", async () => {
+    const a = await run(tmp(), tmp(), "live", fakeTransport(goodScript).transport, { rowsPath: rowsFile({}), seed: LYING_SEED });
+    const b = await run(tmp(), tmp(), "live", fakeTransport(goodScript).transport, { rowsPath: rowsFile({ sex: "Weiblich", age: 62, migration_background: "Mit Einwanderungsgeschichte" }), seed: LYING_SEED });
+    const ca = JSON.parse(readFileSync(a.casePath, "utf8")).personas[0];
+    const cb = JSON.parse(readFileSync(b.casePath, "utf8")).personas[0];
+    expect(cb.person).toMatchObject({ sex: "female", age: 62 });
+    expect(cb.personality.behaviour).toEqual(ca.personality.behaviour); // the voice may follow sex; behaviour and OCEAN may not
+    expect(cb.personality.ocean).toEqual(ca.personality.ocean);
+    expect(cb.factOverrides["F-alcohol"].untruth).toEqual(ca.factOverrides["F-alcohol"].untruth);
+    expect(JSON.parse(readFileSync(b.lockPath, "utf8")).lieDecision).toEqual(JSON.parse(readFileSync(a.lockPath, "utf8")).lieDecision);
   });
 
   it("the writer's lint rejects meta doNotAdd, a spoken maintainStance and a gate at or below rapportStart (#148)", () => {

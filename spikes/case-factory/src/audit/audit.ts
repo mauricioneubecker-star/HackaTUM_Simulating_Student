@@ -69,6 +69,11 @@ export function evidenceSources(a: { disease: DiseaseModule; persona: PersonaDra
     if (lie) {
       add(`factOverrides.${fact.id}.untruth`, lieText(lie));
       add("lie", lieText(lie));
+      // code-built fields have their own refs (#148); they are not part of the fact's text
+      for (const [ref, text] of [["maintainStance", lie.maintainStance ?? ""], ["doNotAdd", (lie.doNotAdd ?? []).join(" ")]] as const) {
+        add(`factOverrides.${fact.id}.untruth.${ref}`, text);
+        add(`lie.${ref}`, text);
+      }
     }
   }
   const items = [...a.disease.symptoms.map((x) => [x.id, `${x.truth} ${x.lay}`]), ...a.disease.pertinentNegatives.map((x) => [x.id, x.text]), ...a.disease.redFlags.map((x) => [x.id, x.text])];
@@ -102,12 +107,13 @@ export function evidenceProblem(f: { evidence: { ref: string; quote: string } },
 }
 
 /**
- * All lie fields as one text (evidence source).
+ * The drafter-written lie fields as one text (evidence source for the fact id and the `lie` refs). The code-built
+ * fields (`maintainStance`, `doNotAdd`) are not included (#148): an error quoting them must not pass the evidence check.
  * @param l The lie.
- * @returns stated, onCaught, maintainStance and doNotAdd joined.
+ * @returns stated and onCaught joined.
  */
 function lieText(l: Lie): string {
-  return [l.stated, l.onCaught ?? "", l.maintainStance ?? "", ...(l.doNotAdd ?? [])].join(" ");
+  return [l.stated, l.onCaught ?? ""].join(" ");
 }
 
 /**
@@ -121,13 +127,14 @@ export function renderLie(id: string, l: Lie): string {
 }
 
 /**
- * Whether a finding's path is a lie field that code builds (#148): the drafter cannot fix it, so an error there is
- * demoted to warn (kept for the human reviewer; the writer's lie lint enforces the form).
- * @param path Finding path.
+ * Whether a finding's path (or evidence ref) names a lie field that code builds (#148): the drafter cannot fix it, so
+ * an error there is demoted to warn (kept for the human reviewer; the writer's lie lint enforces the form). The field
+ * name counts anywhere in the path (`lie.maintainStance`, `factOverrides.F-x.untruth.doNotAdd[0]`, ...).
+ * @param path Finding path or evidence ref.
  * @returns The demotion reason, or undefined.
  */
 export function codeBuiltLieField(path: string): string | undefined {
-  const m = /untruth\.(caughtWhen|maintainStance|doNotAdd)\b/.exec(path);
+  const m = /\b(caughtWhen|maintainStance|doNotAdd)\b/.exec(path);
   return m ? `${m[1]} is built by the lie rule (#148), not by the drafter` : undefined;
 }
 
@@ -205,7 +212,7 @@ export async function auditOnce(ctx: StageContext, disease: DiseaseModule, perso
   ctx.recordModel("audit", model);
   const sources = evidenceSources({ disease, persona, binding, assembly, excerpts });
   const findings = res.output.findings.map((f, i): AuditFinding => {
-    const problem = f.severity === "error" ? (codeBuiltLieField(f.path) ?? evidenceProblem(f, sources)) : undefined;
+    const problem = f.severity === "error" ? (codeBuiltLieField(f.path) ?? codeBuiltLieField(f.evidence.ref) ?? evidenceProblem(f, sources)) : undefined;
     return {
       id: `audit-${f.area}-${i + 1}`, source: "auditor", severity: problem ? "warn" : f.severity, path: f.path, message: f.problem, suggestion: f.fix,
       ...(f.evidence.ref || f.evidence.quote ? { evidence: f.evidence } : {}),

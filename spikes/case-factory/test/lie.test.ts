@@ -120,4 +120,22 @@ describe("auditor and code-built lie fields (#148)", () => {
     expect(codeBuiltLieField("factOverrides.F-alcohol.untruth.onCaught")).toBeUndefined();
     expect(codeBuiltLieField("factOverrides.F-alcohol.untruth.stated")).toBeUndefined();
   });
+
+  it("the demotion matches the field name anywhere in the path: lie.*, factOverrides.<id>.* and untruth itself with a field (#148)", () => {
+    for (const path of ["lie.maintainStance", "lie.doNotAdd[1]", "lie.caughtWhen", "factOverrides.F-smoking.maintainStance", "factOverrides.F-smoking.doNotAdd", "factOverrides.F-smoking.untruth.maintainStance", "personas[0].factOverrides.F-smoking.untruth.caughtWhen[2]"]) {
+      expect(codeBuiltLieField(path), path).toMatch(/lie rule/);
+    }
+    for (const path of ["factOverrides.F-smoking.untruth", "factOverrides.F-smoking.lay", "lie.stated", "lie.onCaught", "opener"]) expect(codeBuiltLieField(path), path).toBeUndefined();
+  });
+});
+
+describe("lie topic tables (#148)", () => {
+  it("every doNotAdd key is a real question topic (no dead key such as medication_adherence)", async () => {
+    const { QUESTION_TOPICS } = await import("../../../packages/engine/src/cases/schema.js");
+    const src = (await import("node:fs")).readFileSync(new URL("../src/binding/lie.ts", import.meta.url), "utf8");
+    const block = /DO_NOT_ADD_BY_TOPIC[^{]*\{([\s\S]*?)\n\};/.exec(src)?.[1] ?? "";
+    const keys = [...block.matchAll(/^\s+(\w+):/gm)].map((m) => m[1]);
+    expect(keys.length).toBeGreaterThan(3);
+    for (const k of keys) expect(QUESTION_TOPICS as readonly string[], k).toContain(k);
+  });
 });
