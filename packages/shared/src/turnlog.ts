@@ -98,6 +98,9 @@ export interface TurnLogLine {
    * holding it was cut before it was spoken, `patientRaw` keeps it for the audit).
    * Since §3 0.2.10 (D-CM38, #53), "social_history_topic:<topic>" logs narrow keyword mentions only;
    * supported/negated mentions may match. It is not an invention verdict and never changes a release, direction or speech.
+   * Since §3 0.2.11 (#71), "stage_coerced:<factId>:<proposed>><next>": the brain guard replaced a valid but
+   * out-of-order proposed stage with the fact's one legal next stage before the release checks (done facts stay
+   * "release_blocked:<factId>:illegal_step").
    */
   events: string[];
 }

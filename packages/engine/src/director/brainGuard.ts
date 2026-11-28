@@ -12,7 +12,8 @@
  *     (normalised, whole words; else `topic_dropped_no_evidence:<topic>`), valid acts, `appraisal` clamped
  *     (±APPRAISAL_MAX_DELTA, rapport ±APPRAISAL_RAPPORT_MAX_DELTA, reason ≤ APPRAISAL_REASON_MAX_CHARS). Flags
  *     applied ({@link withFlags}). The RuleAnalyzer result is not merged in.
- *  2. Releases: ids exist (sanitised before they go into events), legal single steps, and the shared predicate
+ *  2. Releases: ids exist (sanitised before they go into events), a valid but out-of-order stage is coerced to the
+ *     fact's one legal next stage (`stage_coerced:<id>:<proposed>><next>`, #71; done facts stay `illegal_step`), and the shared predicate
  *     `isReleaseAllowed` evaluated on the guarded analysis: teaching points (key / untruth / rapport gate) need
  *     their case trigger to fire from the brain's topics / acts (reveal, rapport gate on `min(rapport,
  *     gateRapport)`, `caughtWhen` with D-CM19); other facts: the brain decides addressing. Caps: min(3,
@@ -80,6 +81,8 @@ export const GUARD_EVENT = {
   TOPIC_DROPPED: "topic_dropped_no_evidence:",
   TOPIC_UNKNOWN: "topic_dropped_unknown:",
   RELEASE_BLOCKED: "release_blocked:",
+  /** `stage_coerced:<id>:<proposed>><next>` (#71): a valid but out-of-order stage replaced by the one legal next stage. */
+  STAGE_COERCED: "stage_coerced:",
   DEFLECTION_DROPPED: "deflection_dropped:",
   DIRECTION_LEAK: "direction_dropped_leak",
   DIRECTION_REF_DROPPED: "direction_ref_dropped:",
@@ -138,6 +141,21 @@ export function safeId(id: unknown): string {
  */
 function safeToken(x: unknown): string {
   return typeof x === "string" && /^[a-z_]{1,40}$/u.test(x) ? x : "?";
+}
+
+/**
+ * Stage coercion of the brain guard (#71, T-CM40): a proposed release stage that is valid but not the fact's legal
+ * next stage becomes that next stage. A done fact (no next stage) keeps the proposal, so the release predicate still
+ * blocks it as `illegal_step`. Only the stage changes: trigger, rapport gate and `caughtWhen` are checked afterwards.
+ * @param next The fact's one legal next stage (`ReleaseRules.nextStage`), or undefined when the fact is done.
+ * @param proposed The brain's proposed stage (already checked to be a release stage).
+ * @returns The stage to check and release.
+ */
+export function coerceStage(
+  next: FactRelease["toStage"] | undefined,
+  proposed: FactRelease["toStage"],
+): FactRelease["toStage"] {
+  return next ?? proposed;
 }
 
 /**
@@ -418,9 +436,14 @@ export class BrainGuard {
         continue;
       }
       seen.add(id);
+      // #71 (T-CM40): the brain often proposes a valid stage out of order (full for a vague_then_full / untruth
+      // fact). Coerce it to the one legal next stage; every other rule still runs on the coerced stage. A done fact
+      // (no next stage) keeps the proposal and is blocked as illegal_step by the predicate.
+      const toStage = coerceStage(rules.nextStage(fact, factStateOf(state, fact.id).stage), proposal.toStage);
+      if (toStage !== proposal.toStage) events.push(`${GUARD_EVENT.STAGE_COERCED}${id}:${proposal.toStage}>${toStage}`);
       const verdict = isTeachingPoint(fact)
-        ? rules.isReleaseAllowed(state, analysis, gate, id, proposal.toStage)
-        : rules.isReleaseAllowed(state, analysis, gate, id, proposal.toStage, { addressed: true });
+        ? rules.isReleaseAllowed(state, analysis, gate, id, toStage)
+        : rules.isReleaseAllowed(state, analysis, gate, id, toStage, { addressed: true });
       if (!verdict.ok) {
         if (verdict.rule === "rapport_gate") {
           for (const t of topicsOfFact(fact)) if (analysis.topics.includes(t)) withheldGatedTopics.add(t);
@@ -435,7 +458,7 @@ export class BrainGuard {
         continue;
       }
       if (openPick) openPicks += 1;
-      releases.push(releaseOf(fact, proposal.toStage, `brain:${safeToken(proposal.addressedBy)}|${verdict.because}`));
+      releases.push(releaseOf(fact, toStage, `brain:${safeToken(proposal.addressedBy)}|${verdict.because}`));
     }
 
     // ICE releases.
@@ -466,7 +489,7 @@ export class BrainGuard {
     }
 
     // Step 3: deflections, end, direction.
-    const deflections = this.policy.deflections(analysis, releases, withheldGatedTopics);
+    const deflections = this.policy.deflections(analysis, releases, withheldGatedTopics, state);
     const metaProbe = analysis.acts.includes("meta_probe"); // one in-role meta_probe deflection only
     for (const d of decision.deflections) {
       const topic = d?.topic;

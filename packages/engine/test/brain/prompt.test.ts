@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { DialogueTurn, LlmRequest, MvpCaseFile, PersonaId, SessionState } from "@vip/shared";
 import { loadRepoCase } from "@vip/shared/testing/contract";
-import { buildBrainMessages, BRAIN_PREFIX_MAX_CHARS, neutraliseStudentText } from "../../src/brain/prompt.js";
+import { buildBrainMessages, BRAIN_PREFIX_MAX_CHARS, neutraliseStudentText, nextStageLine } from "../../src/brain/prompt.js";
 import {
   effectiveFacts,
   getPersona,
@@ -381,7 +381,21 @@ describe("buildBrainMessages: tail", () => {
     expect(tail).toContain("F-smoking vague (turn 3)");
     expect(tail).toContain("I-idea (turn 2)");
     expect(tail).toContain("Everything else is hidden");
-    expect(tail).not.toContain("F-alcohol");
+    const heardLine = tail.split("\n").find((l) => l.startsWith("Heard facts:"))!;
+    expect(heardLine).not.toContain("F-alcohol");
+  });
+
+  /** #71 (T-CM40): the brain sees each fact's one legal next stage, so it stops proposing out-of-order stages. */
+  it("#71: lists every fact's legal next stage (or done) in the tail, never in the stable prefix", () => {
+    const input = downplayerTurn4();
+    const { prefix, tail } = split(buildBrainMessages(input));
+    const line = nextStageLine(input);
+    expect(tail).toContain(line);
+    expect(prefix).not.toContain("Next stage: F-");
+    expect(line).toContain("F-pain done"); // full, no vague step: done
+    expect(line).toContain("F-smoking full"); // vague heard → full next
+    expect(line).toContain("F-alcohol untruth"); // hidden lie → untruth first
+    expect(line.match(/F-[\w-]+ (vague|full|untruth|corrected|done)/g)!.length).toBe(effectiveFacts(ANGINA, "P-downplayer" as PersonaId).length);
   });
 
   it("reads the turn from input.turn, never from state.turn", () => {

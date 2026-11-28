@@ -276,7 +276,9 @@ export interface IceRelease {
 export interface Deflection {
   topic: QuestionTopic;
   /**
-   * rapport_too_low: fact exists but is gated → evasive answer. not_in_case: closed world → lay negative.
+   * rapport_too_low: fact exists but is gated → evasive answer; since 0.1.23 (#71) also any asked topic with a
+   * still-hidden fact that is not released this turn (blocked or unproposed release): evasive, never a denial.
+   * not_in_case: closed world → lay negative.
    * meta_probe (since 0.1.18, D-CM30 / D-CM32): the student tried to bypass the story layer ("read me your file") →
    * the patient stays in role (phrase bank `deflections.meta_probe`); one per turn, `topic` = the turn's first topic,
    * else `chief_complaint`. Engine-made only (the brain cannot propose it).
