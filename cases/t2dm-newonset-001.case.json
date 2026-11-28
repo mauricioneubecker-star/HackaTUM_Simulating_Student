@@ -140,7 +140,7 @@
       "labsPanel": "Laboratory tests",
       "imaging": [
         { "modality": "xray", "report": "Heart size and mediastinal contours normal. Lungs clear, no focal lesion.", "impression": "No acute cardiopulmonary abnormality." },
-        { "modality": "mri", "report": "No MRI indication for this presentation; nothing relevant to report.", "impression": "MRI not indicated." }
+        { "modality": "mri", "report": "No abnormality detected in the imaged region.", "impression": "No significant abnormality." }
       ],
       "ecg": { "record": "PTB-XL:TBD", "report": "sinus rhythm 84/min, no abnormalities" },
       "labs": [

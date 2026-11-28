@@ -139,7 +139,7 @@
       "labsPanel": "Laboratory tests",
       "imaging": [
         { "modality": "xray", "report": "Heart size and mediastinal contours normal. Lungs clear, no consolidation, effusion or pneumothorax.", "impression": "No acute cardiopulmonary abnormality." },
-        { "modality": "mri", "report": "No MRI indication for this presentation; nothing relevant to report.", "impression": "MRI not indicated." }
+        { "modality": "mri", "report": "No abnormality detected in the imaged region.", "impression": "No significant abnormality." }
       ],
       "labs": [
         { "name": "haemoglobin", "value": 14.2, "unit": "g/dL", "ref": "12.0-17.5" },
