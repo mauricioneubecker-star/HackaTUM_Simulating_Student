@@ -276,7 +276,7 @@ export interface DiagnosticResult {
   method: DiagnosticMethod;
   /**
    * X-ray / MRI only: the region that was ordered, or the region of the case entry that answered an order without
-   * one. Never set for labs / ecg. Since §2 0.3.13 / §4 0.2.5 (#132).
+   * one. Never set for labs / ecg. Since §2 0.3.13 / §4 0.2.6 (#132).
    */
   region?: ImagingRegion;
   /** False = the case defines no result for this method; the web shows its own "not available in this case" text. */
@@ -295,7 +295,7 @@ export interface DiagnosticResult {
 /** POST /api/sessions/:id/order (text mode; voice mode orders via vip.control). Since §4 0.2.3. */
 export interface OrderRequest {
   method: DiagnosticMethod;
-  /** X-ray / MRI: the region to image; ignored for labs / ecg. An unknown value is 400 `invalid_body`. Since §4 0.2.5 (#132). */
+  /** X-ray / MRI: the region to image; ignored for labs / ecg. An unknown value is 400 `invalid_body`. Since §4 0.2.6 (#132). */
   region?: ImagingRegion;
 }
 

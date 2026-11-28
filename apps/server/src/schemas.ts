@@ -63,7 +63,7 @@ export function parseTextTurn(body: unknown): TextTurnRequest {
 
 /**
  * Validate `POST /api/sessions/:id/order` (OD-10, #77): only a known `DiagnosticMethod` passes, so an unchecked string
- * never reaches `lookupDiagnostic`. Since §4 0.2.5 (#132): an optional `region` from `IMAGING_REGIONS`.
+ * never reaches `lookupDiagnostic`. Since §4 0.2.6 (#132): an optional `region` from `IMAGING_REGIONS`.
  * @param body Parsed request body.
  * @returns `{ method }`, plus `region` when the body has one.
  * @throws ApiHttpError 400 `invalid_body` (missing body, unknown method, unknown region).
