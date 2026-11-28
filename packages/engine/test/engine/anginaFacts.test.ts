@@ -62,6 +62,19 @@ describe("#124 angina: one question, one fact (Frank)", () => {
     expect(text).toMatch(wording);
   });
 
+  it.each([
+    ["How often does it happen?"],
+    ["Is it getting worse?"],
+    ["How long has this been going on?"],
+  ] as const)("%s releases F-onset, not F-duration", async (question) => {
+    const { ids } = await askFrank(question);
+    expect(ids).toEqual(["F-onset"]);
+  });
+
+  it("'Does anything help?' releases F-relief only", async () => {
+    expect((await askFrank("Does anything help?")).ids).toEqual(["F-relief"]);
+  });
+
   it("'at night' beside a trigger question is not a timing question (F-duration stays hidden)", async () => {
     const e = freeEngine("P-downplayer");
     await hear(e, await e.open());

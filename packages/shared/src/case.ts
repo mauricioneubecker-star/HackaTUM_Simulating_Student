@@ -62,7 +62,7 @@ export type Reveal = "spontaneous" | "open_question" | "specific_question" | "va
  */
 export type QuestionTopic =
   | "chief_complaint" | "pain_site" | "pain_character" | "pain_radiation" | "pain_severity"
-  | "onset" | "timing" | "triggers" | "relief" | "associated_symptoms"
+  | "onset" | "timing" | "duration" | "triggers" | "relief" | "associated_symptoms"
   | "breathing" | "cough" | "fever" | "weight" | "appetite" | "bowel" | "urination" | "sleep"
   | "medication" | "allergies" | "past_history" | "surgery" | "family_history"
   | "smoking" | "alcohol" | "drugs" | "diet" | "exercise"

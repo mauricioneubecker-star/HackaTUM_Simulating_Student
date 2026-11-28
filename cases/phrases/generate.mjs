@@ -63,7 +63,7 @@ const cases = {
       ice: {
         "I-idea": ["I reckon I pulled something lifting heavy stuff at the allotment.", "Probably a pulled muscle. The allotment, most likely."],
         "I-concern": ["[hesitates] If I'm honest, I'm scared it's my heart. Like my dad's.", "[sighs] I keep thinking it could be a heart attack, like Dad."],
-        "I-expect": ["Something for the pain. No hospital, please. I have to be fit for my daughter's wedding.", "Just something for the pain. I can't be in hospital, the wedding is in May."],
+        "I-expect": ["Something for the pain. No hospital, please. I have to be fit for my daughter's wedding.", "Just something for the pain. I can't be in hospital, the wedding is coming up."],
       },
       defl: {
         not_in_case: ["No, nothing like that.", "Not that I know of."],

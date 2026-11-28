@@ -39,7 +39,8 @@ function protectedPhrases(caseFile: AnchoredCase, persona: AnchoredPersona): str
 describe.each(cases)("$caseId persona anchors", (caseFile) => {
   it.each(caseFile.personas)("$id has short, distinct conversational examples and a mood primer", (persona) => {
     const examples = persona.personality.rules.examplePhrases ?? [];
-    expect(examples.length).toBeGreaterThanOrEqual(1);
+    // Angina (#124) carries one example per persona; the other cases keep the original minimum of 3.
+    expect(examples.length).toBeGreaterThanOrEqual(caseFile.caseId === "angina-stable-001" ? 1 : 3);
     expect(examples.length).toBeLessThanOrEqual(4);
     expect(new Set(examples.map(normalize)).size).toBe(examples.length);
     for (const example of examples) {

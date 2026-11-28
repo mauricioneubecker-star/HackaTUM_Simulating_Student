@@ -20,7 +20,7 @@ import type {
 /** Compile-time complete set of QuestionTopic values (a missing or extra key is a type error). */
 const TOPIC_SET: Record<QuestionTopic, true> = {
   chief_complaint: true, pain_site: true, pain_character: true, pain_radiation: true, pain_severity: true,
-  onset: true, timing: true, triggers: true, relief: true, associated_symptoms: true,
+  onset: true, timing: true, duration: true, triggers: true, relief: true, associated_symptoms: true,
   breathing: true, cough: true, fever: true, weight: true, appetite: true, bowel: true, urination: true, sleep: true,
   medication: true, allergies: true, past_history: true, surgery: true, family_history: true,
   smoking: true, alcohol: true, drugs: true, diet: true, exercise: true,

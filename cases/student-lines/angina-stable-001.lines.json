@@ -233,14 +233,14 @@
         "closed_question"
       ],
       "mayTrigger": [
-        "F-duration"
+        "F-onset"
       ],
       "mustNotRelease": [
         "F-pain",
         "F-relief",
+        "F-duration",
         "F-severity",
         "F-radiation",
-        "F-onset",
         "F-rest",
         "F-breath",
         "F-neg-infection",
@@ -1852,7 +1852,7 @@
       "text": "How long does one episode last?",
       "kind": "direct",
       "topics": [
-        "timing"
+        "duration"
       ],
       "acts": [],
       "mayTrigger": [
@@ -1875,7 +1875,7 @@
         "F-allergy",
         "F-work"
       ],
-      "note": "Releases F-duration; F-onset stays on the onset topic (#124, #107)."
+      "note": "Releases F-duration (topic duration, split off timing in #124); F-onset stays on onset / timing."
     },
     {
       "id": "ang-64",

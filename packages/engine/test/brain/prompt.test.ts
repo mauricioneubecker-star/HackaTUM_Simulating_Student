@@ -274,7 +274,7 @@ describe("buildBrainMessages: prefix content", () => {
 
   it("#91 R2: angina index lines (Frank)", () => {
     const [covered, absent, gated] = topicIndexLines(new ReleaseRules(ANGINA, "P-downplayer"));
-    expect(covered).toContain("Topics with case content: chief_complaint, pain_site, pain_character, pain_radiation, pain_severity, onset, timing, triggers,");
+    expect(covered).toContain("Topics with case content: chief_complaint, pain_site, pain_character, pain_radiation, pain_severity, onset, timing, duration, triggers,");
     // #124: severity, fever and cough have their own facts now, so they are no longer absent topics.
     expect(covered).toContain("breathing, cough, fever,");
     expect(absent).toMatch(/^Nothing in the case \(only these may take not_in_case\): weight, appetite/);

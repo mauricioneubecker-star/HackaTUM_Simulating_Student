@@ -41,7 +41,7 @@ const ROWS: Row[] = [
   { n: 2, topics: ["pain_radiation"], acts: ["closed_question"], frank: { facts: [["F-radiation", "full"]] } },
   { n: 3, topics: ["onset"], acts: ["open_question"], frank: { facts: [["F-onset", "full"]] } },
   // #124: own rows for F-duration / F-severity (RUNBOOK §4 rows 3b / 3c); relief is F-relief.
-  { n: 3.1, label: "3b", topics: ["timing"], acts: ["closed_question"], frank: { facts: [["F-duration", "full"]] } },
+  { n: 3.1, label: "3b", topics: ["duration"], acts: ["closed_question"], frank: { facts: [["F-duration", "full"]] } },
   { n: 3.2, label: "3c", topics: ["pain_severity"], acts: ["closed_question"], frank: { facts: [["F-severity", "full"]] } },
   { n: 4, topics: ["triggers"], acts: ["closed_question"], frank: { facts: [["F-rest", "full"]] } },
   { n: 4.1, label: "4b", topics: ["relief"], acts: ["closed_question"], frank: { facts: [["F-relief", "full"]] } },

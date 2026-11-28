@@ -23,6 +23,7 @@ export const TOPIC_KIND: Readonly<Record<QuestionTopic, TopicKind>> = {
   pain_severity: "detail",
   onset: "detail",
   timing: "detail",
+  duration: "detail",
   triggers: "detail",
   relief: "detail",
   associated_symptoms: "symptom",

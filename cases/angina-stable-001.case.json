@@ -38,7 +38,7 @@
         "truth": "each episode lasts 5-10 minutes",
         "lay": "Five, ten minutes, then it eases.",
         "reveal": "specific_question",
-        "triggers": ["specific_question:timing"]
+        "triggers": ["specific_question:duration"]
       },
       {
         "id": "F-severity", "category": "symptom", "relevance": "key",
@@ -61,7 +61,7 @@
         "truth": "first noticed about 6 weeks ago, more frequent over the last 2 weeks",
         "lay": "About six weeks ago, and it's been coming more often the last couple of weeks.",
         "reveal": "specific_question",
-        "triggers": ["specific_question:onset"],
+        "triggers": ["specific_question:onset", "specific_question:timing"],
         "keywords": ["when", "start", "how long", "weeks"]
       },
       {

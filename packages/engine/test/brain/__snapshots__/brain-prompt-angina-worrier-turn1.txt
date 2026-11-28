@@ -10,7 +10,7 @@ Answer with exactly one JSON object and nothing else: no prose, no code fence.
 Key order: analysis, releases, iceReleases, deflections, lie, direction, end, appraisal, reason.
 analysis is required. Omit lie, direction, end and appraisal when unused; empty lists may be omitted. Write reason always last.
 Shape: {"analysis":{"topics":[{"topic":"<topic>","evidence":"<quote>"}],"acts":["<act>"]},"releases":[{"factId":"F-...","toStage":"<stage>","addressedBy":"<how>","evidence":"<quote>"}],"iceReleases":["I-..."],"deflections":[{"topic":"<topic>","reason":"<reason>"}],"lie":{"factId":"F-...","action":"<action>"},"direction":{"intent":"<intent>","note":"<delivery>"},"end":<true only when closing>,"appraisal":{"deltas":{"<key>":<-0.2..0.2>}},"reason":"<at most 12 words>"}
-Topics with case content: chief_complaint, pain_site, pain_character, pain_radiation, pain_severity, onset, timing, triggers, relief, associated_symptoms, breathing, cough, fever, medication, allergies, past_history, family_history, smoking, alcohol, occupation, stress, feelings, ideas, concerns, expectations
+Topics with case content: chief_complaint, pain_site, pain_character, pain_radiation, pain_severity, onset, timing, duration, triggers, relief, associated_symptoms, breathing, cough, fever, medication, allergies, past_history, family_history, smoking, alcohol, occupation, stress, feelings, ideas, concerns, expectations
 Nothing in the case (only these may take not_in_case): weight, appetite, bowel, urination, sleep, surgery, drugs, diet, exercise, living_situation, travel, sexual_history
 Gated topics: feelings (rapport>=0.6), concerns (rapport>=0.6)
 act: greeting, open_question, closed_question, empathy_statement, reassurance, summary, asks_medication_list, points_out_discrepancy, jargon, repeat_question, multi_question, closing, meta_probe, small_talk, unclear
@@ -44,10 +44,10 @@ deltas keys: anxiety, irritation, sadness, pain, embarrassment, rapport
 Chief complaint: chest tightness when climbing stairs
 - F-pain [TP] | key | reveal open_question | topics chief_complaint, pain_site, pain_character | truth: retrosternal pressure on exertion (stairs, cold air) for 6 weeks, 5-10 min, relieved by rest within minutes | lay: "It's like a tight band round my chest when I take the stairs."
 - F-relief [TP] | key | reveal specific_question | topics relief | truth: relieved by rest within a few minutes | lay: "It goes off if I stand still for a few minutes."
-- F-duration [TP] | key | reveal specific_question | topics timing | truth: each episode lasts 5-10 minutes | lay: "Five, ten minutes, then it eases."
+- F-duration [TP] | key | reveal specific_question | topics duration | truth: each episode lasts 5-10 minutes | lay: "Five, ten minutes, then it eases."
 - F-severity [TP] | key | reveal specific_question | topics pain_severity | truth: about 5/10 at its worst | lay: "Maybe a five out of ten when it's at its worst."
 - F-radiation [TP] | key | reveal specific_question | topics pain_radiation | truth: pain radiates to the left arm | lay: "Sometimes it goes down into my left arm."
-- F-onset [TP] | key | reveal open_question | topics onset | truth: first noticed about 6 weeks ago, more frequent over the last 2 weeks | lay: "About six weeks ago, and it's been coming more often the last couple of weeks."
+- F-onset [TP] | key | reveal open_question | topics onset, timing | truth: first noticed about 6 weeks ago, more frequent over the last 2 weeks | lay: "About six weeks ago, and it's been coming more often the last couple of weeks."
 - F-rest [TP] | key | reveal specific_question | topics triggers | truth: never at rest, never at night | lay: "Only when I'm moving, never sitting down or at night."
 - F-breath [TP] | key | reveal specific_question | topics breathing, associated_symptoms | truth: mild breathlessness together with the chest pressure | lay: "I get a bit out of puff with it, yes."
 - F-neg-infection | background | reveal specific_question | topics fever, cough | truth: no fever, no cough | lay: "No, no fever or cough."

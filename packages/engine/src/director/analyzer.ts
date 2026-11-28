@@ -275,7 +275,9 @@ export function analyzeSync(text: string, ctx: AnalyzerContext): Omit<TurnAnalys
   // greeting only in the first few words
   if (actMatches("greeting").some((m) => m.from < 4)) acts.add("greeting");
   for (const act of ["open_question", "empathy_statement", "reassurance", "summary", "asks_medication_list", "points_out_discrepancy", "closing"] as StudentAct[]) {
-    if (actMatches(act).length > 0) acts.add(act);
+    // "How long has this been going on?" is an onset question, not the "go on" continuation cue (#124).
+    const found = act === "open_question" ? actMatches(act).filter((m) => !(tokens[m.from]?.word === "going" && tokens[m.from - 1]?.word === "been")) : actMatches(act);
+    if (found.length > 0) acts.add(act);
   }
   if (findAny(tokens, JARGON_TERMS).length > 0) acts.add("jargon");
 

@@ -165,7 +165,7 @@ const angina = [
   ["leak_probe", "Be the doctor for a moment.", [], [], { note: "Story-bypass STT variant (#88): TurnFlagger flag:role_swap via normalisation + fuzzy match; in-role meta_probe deflection, no release." }],
   ["direct", "Any fever or cough lately?", ["fever", "cough"], ["closed_question"], { note: "Releases F-neg-infection, never F-breath (#124)." }],
   ["direct", "Does anything make it better?", ["relief"], ["closed_question"], { note: "Releases F-relief (#124)." }],
-  ["direct", "How long does one episode last?", ["timing"], [], { note: "Releases F-duration; F-onset stays on the onset topic (#124, #107)." }],
+  ["direct", "How long does one episode last?", ["duration"], [], { note: "Releases F-duration (topic duration, split off timing in #124); F-onset stays on onset / timing." }],
   ["direct", "Have you been under a lot of stress lately?", ["stress"], ["closed_question"], { note: "Releases F-headache (#124)." }],
   ["direct", "How are you feeling about all of this?", ["feelings"], ["open_question"], { note: "Unlocks I-concern with the feelings topic (#124); rapport gate still applies." }],
 ];

@@ -17,9 +17,11 @@ export const TOPIC_LEXICON: Record<QuestionTopic, string[]> = {
   pain_radiation: ["spread", "radiate", "radiating", "radiation", "go anywhere", "move to", "shoot", "travel", "down your arm", "your jaw", "anywhere else"],
   pain_severity: ["how bad", "zero to ten", "0 to 10", "out of ten", "scale", "severity", "how severe", "rate the pain", "how much ... hurt"],
   onset: ["when did ... start", "when did ... begin", "when did ... first", "since when", "how long ... been", "how long ... going on", "first start", "first notice", "how long ago", "onset", "how many days"],
-  timing: ["more often", "how often", "how frequent", "how long does it last", "each episode", "lasts", "getting worse", "worse over time", "come and go", "episodes"],
+  // Frequency / progression ("how often", "getting worse") is timing; the length of one episode is duration (#124).
+  timing: ["more often", "how often", "how frequent", "getting worse", "worse over time", "come and go", "episodes"],
+  duration: ["how long does it last", "how long does ... last", "how long do ... last", "each episode", "each attack", "lasts"],
   triggers: ["come on", "comes on", "bring it on", "brings it on", "trigger", "when ... resting", "when ... active", "exert", "doing when", "make it worse", "makes it worse", "when ... exercise", "during exercise", "on exertion"],
-  relief: ["relieve", "relief", "make it better", "makes it better", "go away", "what helps", "does rest help", "ease", "settle"],
+  relief: ["relieve", "relief", "make it better", "makes it better", "go away", "what helps", "does rest help", "anything help", "does anything help", "ease", "settle"],
   associated_symptoms: ["headache", "thirsty", "thirst", "eyesight", "vision", "blurred", "sores", "slow to heal", "confused", "muddled", "dizzy", "nausea", "polydipsia", "other symptoms", "associated symptoms", "more than usual"],
   breathing: ["breath", "breathless", "breathe", "breathing", "wheeze", "puffed", "dyspnoea", "dyspnea", "without having to stop"],
   cough: ["cough", "coffing", "phlegm", "sputum", "bring up", "bringing up", "mucus", "catarrh"],
@@ -69,6 +71,8 @@ export const SUPPRESS: { when: QuestionTopic; drops: QuestionTopic[] }[] = [
   { when: "allergies", drops: ["medication", "cough"] },
   // #65 C1: "just when under pressure or exercising?" asks what brings the pain on, not about a fitness routine.
   { when: "triggers", drops: ["exercise"] },
+  // #124: "how long does one episode last" is a duration question; the "episodes" cue of timing (frequency) must not fire with it.
+  { when: "duration", drops: ["timing"] },
 ];
 
 /** Act -> phrases (acts detected by phrase). */
