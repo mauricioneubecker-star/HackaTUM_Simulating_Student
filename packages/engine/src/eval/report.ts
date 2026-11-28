@@ -2,6 +2,7 @@
  * Session reports (T-CM7): read turn logs, run the checks, write `logs/eval/<sessionId>.report.json`, render a
  * markdown table and a per-persona summary. `runEval` is the testable core of the `eval` CLI (`./cli.ts`).
  */
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { MvpCaseFile, PersonaId, SessionEndLine, SessionLogLine, SessionStartLine, TurnLogLine } from "@vip/shared";
@@ -9,6 +10,8 @@ import { validateCase } from "../cases/validate.js";
 import { hasStructuredObjectives, objectiveCoverage } from "../debrief/objectives.js";
 import type { ObjectiveCoverage } from "../debrief/objectives.js";
 import { buildScoreCard } from "../debrief/score.js";
+import { lieCollapse } from "./lieCollapse.js";
+import { inventedDetails } from "./invented.js";
 import { addBrainUsage, emptyBrainUsage, renderBrainUsage } from "./brainUsage.js";
 import { checkSession, contextFromCase } from "./checks.js";
 import { appendSummaryRows, buildSummaryRow, renderBySource, type SummaryRow } from "./summary.js";
@@ -28,7 +31,18 @@ export interface RunEvalOptions {
   summaryFile?: string | false;
   /** Override: the validated case for a case id, for the objective metric (#140); default reads `casesDir`. */
   caseFor?: (caseId: string) => MvpCaseFile | undefined;
+  /**
+   * #176: git revision whose case files the lie / invented metrics compare against (scenario logs carry no sha, their
+   * run folder's `meta.json` has it). Default: the sha in the turn lines' `engine@<sha>` label when it is one, else the
+   * current case file (the report then notes that findings may be case drift).
+   */
+  caseAt?: string;
+  /** Override: read a case file at a git revision (tests); default `git show <rev>:cases/<caseId>.case.json`. */
+  caseAtRevision?: (caseId: string, rev: string) => MvpCaseFile | undefined;
 }
+
+/** A git revision in an `engine@<sha>` label. */
+const SHA = /^[0-9a-f]{7,40}$/;
 
 /** Result of {@link runEval}. */
 export interface RunEvalResult {
@@ -183,6 +197,45 @@ export function renderObjectives(rows: readonly ObjectiveSummary[]): string {
 }
 
 /**
+ * Markdown section of #176: lie collapse per session and untruth fact, then the suspected invented details.
+ * @param reports Session reports (those without the case file are skipped).
+ * @returns A heading and tables, or "" when no session has the metrics.
+ */
+export function renderLiesAndInvented(reports: readonly SessionReport[]): string {
+  const withMetrics = reports.filter((r) => r.lies || r.invented);
+  if (withMetrics.length === 0) return "";
+  const out = [
+    "## Lie collapse and invented details (#176)",
+    "",
+    "Probes = later student turns that ask the untruth's topic or challenge it (repeat / discrepancy) up to the truth. Justified = the correction's release reason is the case's caught-when rule. Text collapse = the actor monitor heard the truth's wording before any correction.",
+    "",
+    `Case file compared: ${[...new Set(withMetrics.map((r) => r.metricsCaseAt ?? "current"))].join(", ")}${withMetrics.some((r) => (r.metricsCaseAt ?? "current") === "current") ? " (current case file: for older logs pass `--case-at <sha>` of the run, else a later case change looks like an invention)" : ""}.`,
+    "",
+    "| case | persona | session | fact | stated (turn) | probes to truth | corrected (turn) | justified | text collapse (turns) |",
+    "|---|---|---|---|---|---|---|---|---|",
+  ];
+  for (const r of withMetrics) {
+    for (const l of r.lies ?? []) {
+      if (l.stated === null && l.corrected === null && l.textCollapse.length === 0) continue;
+      const probes = l.probesToTruth === null ? (l.stated === null ? "-" : `held (${l.probes} probe${l.probes === 1 ? "" : "s"})`) : String(l.probesToTruth);
+      const justified = l.justified === null ? "-" : l.justified ? "yes" : `**no** (${cell(l.because ?? "")})`;
+      out.push(
+        `| ${cell(r.caseId)} | ${cell(r.personaId)} | ${cell(r.sessionId)} | ${cell(l.factId)} | ${l.stated ?? "-"} | ${probes} | ${l.corrected ?? "-"} | ${justified} | ${l.textCollapse.join(", ") || "-"} |`,
+      );
+    }
+  }
+  const invented = withMetrics.flatMap((r) => (r.invented ?? []).map((f) => ({ r, f })));
+  out.push("", `**Suspected invented medical details:** ${invented.length} sentence(s) (claim words not in the case texts; a screening signal, not a verdict).`);
+  if (invented.length) {
+    out.push("", "| case | persona | turn | anchored to | unmatched | sentence |", "|---|---|---|---|---|---|");
+    for (const { r, f } of invented) {
+      out.push(`| ${cell(r.caseId)} | ${cell(r.personaId)} | ${f.turn} | ${cell(f.anchor ?? "-")} | ${cell(f.terms.join(", "))} | ${cell(f.sentence)} |`);
+    }
+  }
+  return out.join("\n");
+}
+
+/**
  * Escape a string for a markdown table cell.
  * @param s Text.
  * @returns Single-line, pipe-safe text.
@@ -276,6 +329,35 @@ export function runEval(files: string[], opts: RunEvalOptions): RunEvalResult {
       return c;
     });
 
+  if (opts.caseAt !== undefined && !SHA.test(opts.caseAt)) throw new Error(`--case-at needs a git sha (7-40 hex), got "${opts.caseAt}"`);
+  // #176: the case as it was when the log was written (old logs against a since-changed case would look like inventions).
+  const revCache = new Map<string, MvpCaseFile | undefined>();
+  const caseAtRevision =
+    opts.caseAtRevision ??
+    ((caseId: string, rev: string): MvpCaseFile | undefined => {
+      const key = `${rev}:${caseId}`;
+      if (revCache.has(key)) return revCache.get(key);
+      let c: MvpCaseFile | undefined;
+      try {
+        const raw = execFileSync("git", ["show", `${rev}:cases/${caseId}.case.json`], { cwd: opts.casesDir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+        const r = validateCase(JSON.parse(raw));
+        c = r.ok ? r.caseFile : undefined;
+      } catch {
+        c = undefined;
+      }
+      revCache.set(key, c);
+      return c;
+    });
+  /** The case for the #176 metrics and the revision it came from ("current" when none applied). */
+  const metricCase = (lines: TurnLogLine[]): { caseFile: MvpCaseFile | undefined; rev: string } => {
+    const caseId = lines[0]!.caseId;
+    const label = lines[0]!.engine ?? "";
+    const fromLabel = label.includes("@") ? label.slice(label.indexOf("@") + 1) : "";
+    const rev = opts.caseAt ?? (SHA.test(fromLabel) ? fromLabel : undefined);
+    const atRev = rev ? caseAtRevision(caseId, rev) : undefined;
+    return atRev ? { caseFile: atRev, rev: rev! } : { caseFile: caseFor(caseId), rev: "current" };
+  };
+
   mkdirSync(opts.outDir, { recursive: true });
   const reports: SessionReport[] = [];
   const written: string[] = [];
@@ -283,7 +365,15 @@ export function runEval(files: string[], opts: RunEvalOptions): RunEvalResult {
     const checked = checkSession(lines, contextFor(lines[0]!.caseId));
     const caseFile = caseFor(lines[0]!.caseId);
     const objectives = caseFile ? sessionObjectives(lines, caseFile) : undefined;
-    const report: SessionReport = objectives ? { ...checked, objectives } : checked;
+    const report: SessionReport = {
+      ...checked,
+      ...(objectives ? { objectives } : {}),
+      // #176: lie collapse and suspected invented medical details, against the case at the log's revision.
+      ...(() => {
+        const m = metricCase(lines);
+        return m.caseFile ? { lies: lieCollapse(lines, m.caseFile), invented: inventedDetails(lines, m.caseFile), metricsCaseAt: m.rev } : {};
+      })(),
+    };
     const path = join(opts.outDir, `${report.sessionId.replace(/[^A-Za-z0-9._-]/g, "_")}.report.json`);
     writeFileSync(path, JSON.stringify(report, null, 2) + "\n");
     reports.push(report);
@@ -304,6 +394,11 @@ export function runEval(files: string[], opts: RunEvalOptions): RunEvalResult {
   if (opts.summaryFile !== false) appendSummaryRows(opts.summaryFile ?? join(opts.outDir, "summary.jsonl"), rows);
   const bySource = renderBySource(rows);
   const objectivesMd = renderObjectives(summarizeObjectives(reports));
-  const markdown = renderMarkdown(reports, summaries) + (bySource ? `\n\n${bySource}` : "") + (objectivesMd ? `\n\n${objectivesMd}` : "");
+  const liesMd = renderLiesAndInvented(reports);
+  const markdown =
+    renderMarkdown(reports, summaries) +
+    (bySource ? `\n\n${bySource}` : "") +
+    (objectivesMd ? `\n\n${objectivesMd}` : "") +
+    (liesMd ? `\n\n${liesMd}` : "");
   return { reports, summaries, written, rows, markdown };
 }
