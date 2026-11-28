@@ -240,6 +240,17 @@ body {
   overflow-y: auto;
 }
 
+/* UI audit: on the end screen the transcript is a record, read from the top (no chat-style bottom alignment) */
+.end-screen__transcript .transcript > :first-child {
+  margin-top: 0;
+}
+
+.end-screen__transcript .transcript {
+  -webkit-mask-image: none;
+  mask-image: none;
+  padding-top: 4px;
+}
+
 .end-screen__transcript {
   flex: 1 0 auto;
   min-height: 280px;

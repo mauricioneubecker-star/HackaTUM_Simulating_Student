@@ -253,6 +253,23 @@
     min-height: 52px;
   }
 
+  /* UI audit 22:1x: the classic voice call bar ran off the screen (mic and "use text" cut) */
+  .encounter__call,
+  .call-bar {
+    width: 100%;
+  }
+
+  .call-bar__row {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 6px;
+  }
+
+  .call-bar__text {
+    margin-left: 0;
+  }
+
   /* end screen + score card */
   .end-screen__head {
     flex-direction: column;

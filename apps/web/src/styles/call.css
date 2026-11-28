@@ -287,3 +287,14 @@
   width: 100%;
   min-height: 44px;
 }
+
+/* UI audit (phone): the scene is drawn "cover", so on a portrait screen the face filled the whole height and lost
+   its ears and hair. In portrait the stage is a centred square: the whole face shows, the room is cropped. */
+@media (max-aspect-ratio: 4/5) {
+  .call-look__stage .patient-view {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    aspect-ratio: 1;
+  }
+}

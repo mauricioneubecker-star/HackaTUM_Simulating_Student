@@ -7,11 +7,37 @@
  * An order (`vip.control {type:"order"}`, OD-10) is answered with the fixture's `diagnostic_result`.
  */
 import type { SessionControllerOptions } from "../state/useSessionController.js";
+import type { ScoreCard } from "@vip/shared";
 import type { ApiClient } from "../api/client.js";
 import { createLiveKitTransport } from "../voice/livekitTransport.js";
 import type { VipControlMessage } from "@vip/shared";
 import { FIXTURE_CASES, FIXTURE_DIAGNOSTIC_RESULTS, FIXTURE_VOICE_TURN } from "@vip/shared/testing";
 import { createFakeRoom, type FakeRoom } from "./fakeRoom.js";
+
+/** Example score card for the replay end screen (placeholder wording, no case facts). */
+const REPLAY_SCORE_CARD: ScoreCard = {
+  caseId: "replay",
+  personaId: "P-replay" as ScoreCard["personaId"],
+  scoredTurns: 6,
+  enough: true,
+  rapportEnd: 0.55,
+  note: "Judged from the words in the transcript, not your tone of voice.",
+  medical: {
+    score: 50,
+    missed: [{ id: "x-1", label: "Example key item", kind: "key_fact", weight: 3, status: "missed", hint: "ask about it next time" }],
+    covered: [{ id: "x-2", label: "Example item", kind: "fact", weight: 1, status: "covered", turn: 1, studentQuote: "Do you smoke?" }],
+  },
+  communication: {
+    score: 60,
+    rating: "mixed",
+    summary: "Done: the opening. Partly: open questions. Missing: the wrap-up (summary, closing).",
+    items: [
+      { id: "opening", label: "Opening", points: 2, max: 2, evidence: [{ turn: 1, student: "Hello" }] },
+      { id: "question_style", label: "Question style", points: 1, max: 2, evidence: [], tip: "Ask more open questions." },
+      { id: "structure", label: "Structure", points: 0, max: 2, evidence: [], tip: "Summarise before you finish." },
+    ],
+  },
+};
 
 const AGENT = "agent-replay";
 const STUDENT = "student-replay";
@@ -133,7 +159,8 @@ export function createVoiceReplay(params: URLSearchParams): { api: ApiClient; vo
     },
     endSession: async () => {},
     setSessionDebug: async (_id, debug) => ({ debug }),
-    getScore: async () => ({ pending: true }),
+    // A canned example card so the end screen's score card can be seen in replay (UI audit); not real case data.
+    getScore: async () => ({ card: REPLAY_SCORE_CARD }),
     order: async () => {
       throw new Error("Replay supports voice sessions only.");
     },
