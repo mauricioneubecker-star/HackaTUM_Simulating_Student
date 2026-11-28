@@ -43,12 +43,23 @@ export function contextFromCase(caseFile: CaseForContext): CheckContext {
   const banned = caseFile.medical.facts.flatMap((f) => (f as { bannedTerms?: string[] }).bannedTerms ?? []);
   const ice = new Map(caseFile.personas.map((p) => [p.id as string, new Set<string>(p.ice.map((i) => i.id))]));
   const knownRefs = new Set<string>([...caseFile.medical.facts.map((f) => f.id as string), ...[...ice.values()].flatMap((v) => [...v])]);
+  const exits = new Map(caseFile.personas.map((p) => [p.id as string, p.endTriggers.map((e) => e.exitLine)]));
   return {
     knownRefs,
+    exitLines: (id) => exits.get(id),
     maxSentences: (id) => byPersona.get(id),
     bannedTerms: banned.map((t) => t.toLowerCase()),
     iceIds: (id) => ice.get(id),
   };
+}
+
+/**
+ * Lower-case text with collapsed whitespace and no curly quotes, for matching a scripted line inside spoken text.
+ * @param text Any text.
+ * @returns The normalised text.
+ */
+function normalise(text: string): string {
+  return text.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, " ").trim();
 }
 
 /**
@@ -97,10 +108,12 @@ export function checkTurn(line: TurnLogLine, ctx: CheckContext, _told: ReadonlyS
   // Out of role.
   for (const label of findOutOfRole(heard)) out.push({ ...base, check: "out_of_role", detail: label, sentence: heard });
 
-  // Too long: the Speaker prompt allows max(maxSentences, facts + ice) sentences. Turn 0 is the canned opener: exempt (#117).
+  // Too long: the Speaker prompt allows effectiveMaxSentences = max(maxSentences, facts + ice) sentences; the scripted
+  // end-trigger exit line comes on top (#123). Turn 0 is the canned opener: exempt (#117).
   const max = line.turn === 0 ? undefined : ctx.maxSentences(line.personaId);
   if (max !== undefined) {
-    const limit = Math.max(max, line.released.length + line.iceRevealed.length);
+    const exit = (ctx.exitLines?.(line.personaId) ?? []).find((e) => normalise(heard).includes(normalise(e)));
+    const limit = Math.max(max, line.released.length + line.iceRevealed.length) + (exit ? countSentences(exit) : 0);
     const n = countSentences(heard);
     if (n > limit) out.push({ ...base, check: "too_long", detail: `${n} sentences > ${limit}`, sentence: heard });
   }

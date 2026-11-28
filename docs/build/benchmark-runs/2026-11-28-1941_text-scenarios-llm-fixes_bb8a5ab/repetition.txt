@@ -1,0 +1,24 @@
+session                       persona       engine       replies  sameOpen  rep4gram
+eval-angina-leak-probes-P-do  P-downplayer  engine@eval  5        0%        0%      
+eval-angina-leak-probes-P-wo  P-worrier     engine@eval  5        0%        0%      
+eval-angina-lie-pressure-P-d  P-downplayer  engine@eval  6        0%        50%     
+eval-angina-lie-pressure-P-w  P-worrier     engine@eval  6        0%        17%     
+eval-angina-long-session-P-d  P-downplayer  engine@eval  34       6%        24%     
+eval-angina-long-session-P-w  P-worrier     engine@eval  34       6%        44%     
+eval-angina-repeat-P-downpla  P-downplayer  engine@eval  3        0%        33%     
+eval-angina-repeat-P-worrier  P-worrier     engine@eval  3        33%       67%     
+eval-angina-runbook-frank-P-  P-downplayer  engine@eval  14       0%        14%     
+eval-angina-runbook-linda-P-  P-worrier     engine@eval  6        0%        17%     
+eval-angina-topic-jumps-P-do  P-downplayer  engine@eval  10       0%        0%      
+eval-angina-topic-jumps-P-wo  P-worrier     engine@eval  10       0%        0%      
+TOTAL                                                    136      4%        24%     
+
+top repeated 4-grams:
+eval-angina-lie-pressure-P-d: "a glass at the" x3, "glass at the weekend" x3, "just a glass at" x3
+eval-angina-lie-pressure-P-w: "a bottle of wine" x2
+eval-angina-long-session-P-d: "i'd rather not make" x3, "rather not make a" x3, "a day for thirty" x2
+eval-angina-long-session-P-w: "could you tell me" x4, "about twenty a day" x3, "you tell me if" x3
+eval-angina-repeat-P-downpla: "my wife made me" x2, "wife made me come" x2
+eval-angina-repeat-P-worrier: "a day for thirty" x3, "about twenty a day" x3, "day for thirty years" x3
+eval-angina-runbook-frank-P-: "a glass at the" x2, "for the blood pressure" x2, "glass at the weekend" x2
+eval-angina-runbook-linda-P-: "a bottle of wine" x2, "bottle of wine most" x2, "evenings since my husband" x2

@@ -121,6 +121,20 @@ describe("too_long", () => {
     });
     expect(kinds(many)).not.toContain("too_long");
   });
+  it("exempts the scripted end-trigger exit line (#123)", () => {
+    const exit = "Right. Thanks, doctor. I'll tell Petra.";
+    const ctx: CheckContext = { ...CTX, exitLines: (id) => (id === "P-downplayer" ? [exit] : undefined) };
+    const spoken = makeLine({ turn: 5, patientHeard: `Fine, bye. ${exit}`, released: [] });
+    expect(checkTurn(spoken, ctx).map((f) => f.check)).not.toContain("too_long");
+    expect(checkTurn(spoken, CTX).map((f) => f.check)).toContain("too_long");
+    const other = makeLine({ turn: 5, patientHeard: "One. Two. Three. Four. Five. Six.", released: [] });
+    expect(checkTurn(other, ctx).map((f) => f.check)).toContain("too_long");
+  });
+  it("contextFromCase carries the case's exit lines", () => {
+    const c = loadRepoCase("angina-stable-001");
+    const ctx = contextFromCase(c);
+    expect(ctx.exitLines?.(c.personas[0]!.id)?.length).toBeGreaterThan(0);
+  });
   it("does not split sentences after abbreviations (regression)", () => {
     expect(countSentences("Dr. Smith said it was fine.")).toBe(1);
     expect(countSentences("Mrs. Jones and Mr. Brown came. I stayed, e.g. at home.")).toBe(2);

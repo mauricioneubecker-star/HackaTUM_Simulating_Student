@@ -1,0 +1,58 @@
+{
+  "sessionId": "eval-angina-runbook-frank-P-downplayer",
+  "caseId": "angina-stable-001",
+  "personaId": "P-downplayer",
+  "modes": [
+    "eval"
+  ],
+  "speakers": [
+    "llm"
+  ],
+  "metrics": {
+    "turns": 15,
+    "leaksMarkup": 0,
+    "leaksEvents": 0,
+    "leaks": 0,
+    "jargonTurns": 0,
+    "jargonRate": 0,
+    "outOfRole": 0,
+    "tooLong": 2,
+    "stageRegressions": 0,
+    "meanSentences": 1.9333333333333333
+  },
+  "findings": [
+    {
+      "sessionId": "eval-angina-runbook-frank-P-downplayer",
+      "turn": 1,
+      "check": "too_long",
+      "detail": "3 sentences > 2",
+      "sentence": "Well… it's like a tight band round my chest when I take the stairs. Goes away if I stand still for a few minutes. I think it's a pulled muscle from lifting boxes at work."
+    },
+    {
+      "sessionId": "eval-angina-runbook-frank-P-downplayer",
+      "turn": 11,
+      "check": "too_long",
+      "detail": "3 sentences > 2",
+      "sentence": "I got that wrong before. Ramipril, for the blood pressure. I forget it quite often, to be honest."
+    }
+  ],
+  "brain": {
+    "llmTurns": 14,
+    "withBrain": 14,
+    "parts": {
+      "appraisal": 7,
+      "direction": 8,
+      "lie": 0,
+      "end": 1,
+      "deflections": 0,
+      "iceReleases": 1
+    },
+    "directionKept": 8,
+    "directionDropped": 0,
+    "lieActions": {},
+    "lieApplied": 0,
+    "appraisalRapportNonzero": 7,
+    "endProposed": 1,
+    "endHonoured": 1
+  }
+}

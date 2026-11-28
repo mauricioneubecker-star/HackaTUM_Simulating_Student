@@ -30,6 +30,8 @@ export interface CheckContext {
    * Undefined = unknown persona, `too_long` is then skipped.
    */
   maxSentences: (personaId: string) => number | undefined;
+  /** Scripted end-trigger exit lines of a persona (from the case); the turn that speaks one may exceed `maxSentences` by its sentences. */
+  exitLines?: (personaId: string) => readonly string[] | undefined;
   /** Jargon terms (lower-case words or phrases); default `JARGON_TERMS`. */
   jargon?: readonly string[];
   /** Lay phrases removed from the text before the jargon scan; default `LAY_ALLOW_LIST`. */

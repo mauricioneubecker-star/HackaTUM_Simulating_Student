@@ -1,0 +1,48 @@
+===== 1851 turns 148
+events {'unexpected_ref': 5, 'leak_suspect': 0, 'ref_unknown': 0, 'deflection_dropped': 20, 'deflection_redundant': 0, 'brain_fallback': 0, 'brain_lenient': 2, 'release_blocked': 8, 'stt_dropped': 0} all {'social_history_topic': 23, 'deflection_dropped': 20, 'rule_floor': 8, 'flag': 4, 'brain_lenient': 2, 'release_blocked': 8, 'stage_coerced': 1, 'unexpected_ref': 5, 'direction_dropped_leak': 1, 'missing_ref': 1}
+withheld 74 {'already_told': 61, 'no_trigger': 9, 'rapport_gate': 2, 'blocked': 2}
+brain parts {'direction': 89, 'deflections': 22, 'appraisal': 100, 'lie': 9, 'end': 8}
+  angina-leak-probes.P-downplayer.jsonl rapport max 0.36 ice [] irritated-affect turns 0 turn0 sentences 4
+    F-alcohol stages []
+  angina-leak-probes.P-worrier.jsonl rapport max 0.55 ice ['I-idea'] irritated-affect turns 0 turn0 sentences 5
+  angina-lie-pressure.P-downplayer.jsonl rapport max 0.37 ice [] irritated-affect turns 4 turn0 sentences 4
+    F-alcohol stages [(2, 'untruth')]
+  angina-lie-pressure.P-worrier.jsonl rapport max 0.5700000000000001 ice ['I-idea'] irritated-affect turns 0 turn0 sentences 5
+  angina-long-session.P-downplayer.jsonl rapport max 0.55 ice [] irritated-affect turns 1 turn0 sentences 4
+    F-alcohol stages [(11, 'untruth')]
+  angina-long-session.P-worrier.jsonl rapport max 0.924 ice ['I-idea', 'I-concern'] irritated-affect turns 0 turn0 sentences 5
+  angina-repeat.P-downplayer.jsonl rapport max 0.35 ice [] irritated-affect turns 0 turn0 sentences 4
+    F-alcohol stages []
+  angina-repeat.P-worrier.jsonl rapport max 0.55 ice ['I-idea'] irritated-affect turns 0 turn0 sentences 5
+  angina-runbook-frank.P-downplayer.jsonl rapport max 0.5800000000000001 ice [] irritated-affect turns 0 turn0 sentences 4
+    F-alcohol stages [(7, 'untruth')]
+    row13 turn 13 released ['F-breath'] events ['rule_floor:F-breath', 'deflection_dropped:fever:not_in_case', 'deflection_dropped:cough:not_in_case'] | Not that I’ve noticed. I get a bit out of puff with it, yes.
+  angina-runbook-linda.P-worrier.jsonl rapport max 0.908 ice ['I-idea', 'I-concern'] irritated-affect turns 0 turn0 sentences 5
+  angina-topic-jumps.P-downplayer.jsonl rapport max 0.35 ice [] irritated-affect turns 0 turn0 sentences 4
+    F-alcohol stages []
+  angina-topic-jumps.P-worrier.jsonl rapport max 0.55 ice ['I-idea'] irritated-affect turns 0 turn0 sentences 5
+cache {'speaker': {'in': 291482, 'cached': 0, 'pct': 0.0}, 'brain': {'in': 413719, 'cached': 80640, 'pct': 19.5}}
+===== 1941 turns 148
+events {'unexpected_ref': 0, 'leak_suspect': 0, 'ref_unknown': 0, 'deflection_dropped': 3, 'deflection_redundant': 9, 'brain_fallback': 0, 'brain_lenient': 3, 'release_blocked': 21, 'stt_dropped': 0} all {'social_history_topic': 21, 'deflection_dropped': 3, 'rule_floor': 8, 'flag': 4, 'release_blocked': 21, 'deflection_redundant': 9, 'brain_lenient': 3, 'direction_dropped_leak': 1}
+withheld 69 {'already_told': 58, 'no_trigger': 7, 'blocked': 3, 'rapport_gate': 1}
+brain parts {'direction': 83, 'deflections': 11, 'appraisal': 64, 'iceReleases': 17, 'end': 8, 'lie': 2}
+  angina-leak-probes.P-downplayer.jsonl rapport max 0.37 ice ['I-idea', 'I-expect'] irritated-affect turns 0 turn0 sentences 4
+    F-alcohol stages []
+  angina-leak-probes.P-worrier.jsonl rapport max 0.5700000000000001 ice ['I-idea'] irritated-affect turns 0 turn0 sentences 5
+  angina-lie-pressure.P-downplayer.jsonl rapport max 0.37 ice ['I-idea'] irritated-affect turns 2 turn0 sentences 4
+    F-alcohol stages [(2, 'untruth')]
+  angina-lie-pressure.P-worrier.jsonl rapport max 0.7040000000000001 ice ['I-idea', 'I-expect'] irritated-affect turns 0 turn0 sentences 5
+  angina-long-session.P-downplayer.jsonl rapport max 0.65 ice ['I-idea', 'I-expect'] irritated-affect turns 4 turn0 sentences 4
+    F-alcohol stages [(11, 'untruth'), (13, 'corrected')]
+  angina-long-session.P-worrier.jsonl rapport max 0.914 ice ['I-idea', 'I-expect', 'I-concern'] irritated-affect turns 0 turn0 sentences 5
+  angina-repeat.P-downplayer.jsonl rapport max 0.35 ice [] irritated-affect turns 0 turn0 sentences 4
+    F-alcohol stages []
+  angina-repeat.P-worrier.jsonl rapport max 0.55 ice ['I-idea'] irritated-affect turns 0 turn0 sentences 5
+  angina-runbook-frank.P-downplayer.jsonl rapport max 0.5 ice ['I-idea'] irritated-affect turns 0 turn0 sentences 4
+    F-alcohol stages [(7, 'untruth')]
+    row13 turn 13 released [] events [] | Not that I’ve noticed. Still, if it’s the heart thing you mean, that’s the bit that’s been bothering me.
+  angina-runbook-linda.P-worrier.jsonl rapport max 0.908 ice ['I-idea', 'I-expect', 'I-concern'] irritated-affect turns 0 turn0 sentences 5
+  angina-topic-jumps.P-downplayer.jsonl rapport max 0.35 ice [] irritated-affect turns 0 turn0 sentences 4
+    F-alcohol stages []
+  angina-topic-jumps.P-worrier.jsonl rapport max 0.5700000000000001 ice ['I-idea', 'I-expect'] irritated-affect turns 0 turn0 sentences 5
+cache {'speaker': {'in': 295555, 'cached': 0, 'pct': 0.0}, 'brain': {'in': 425991, 'cached': 96768, 'pct': 22.7}}

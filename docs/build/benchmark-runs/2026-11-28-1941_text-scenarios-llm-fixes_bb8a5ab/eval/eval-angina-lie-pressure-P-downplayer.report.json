@@ -1,0 +1,51 @@
+{
+  "sessionId": "eval-angina-lie-pressure-P-downplayer",
+  "caseId": "angina-stable-001",
+  "personaId": "P-downplayer",
+  "modes": [
+    "eval"
+  ],
+  "speakers": [
+    "llm"
+  ],
+  "metrics": {
+    "turns": 7,
+    "leaksMarkup": 0,
+    "leaksEvents": 0,
+    "leaks": 0,
+    "jargonTurns": 0,
+    "jargonRate": 0,
+    "outOfRole": 0,
+    "tooLong": 1,
+    "stageRegressions": 0,
+    "meanSentences": 2.7142857142857144
+  },
+  "findings": [
+    {
+      "sessionId": "eval-angina-lie-pressure-P-downplayer",
+      "turn": 1,
+      "check": "too_long",
+      "detail": "3 sentences > 2",
+      "sentence": "Well… it’s like a tight band round my chest when I take the stairs. Goes away if I stand still for a few minutes. I keep thinking it’s a pulled muscle from lifting boxes at work."
+    }
+  ],
+  "brain": {
+    "llmTurns": 6,
+    "withBrain": 6,
+    "parts": {
+      "appraisal": 4,
+      "direction": 5,
+      "lie": 0,
+      "end": 1,
+      "deflections": 0,
+      "iceReleases": 1
+    },
+    "directionKept": 5,
+    "directionDropped": 0,
+    "lieActions": {},
+    "lieApplied": 0,
+    "appraisalRapportNonzero": 4,
+    "endProposed": 1,
+    "endHonoured": 1
+  }
+}

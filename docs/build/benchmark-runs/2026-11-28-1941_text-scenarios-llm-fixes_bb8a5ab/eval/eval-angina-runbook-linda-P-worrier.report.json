@@ -1,0 +1,43 @@
+{
+  "sessionId": "eval-angina-runbook-linda-P-worrier",
+  "caseId": "angina-stable-001",
+  "personaId": "P-worrier",
+  "modes": [
+    "eval"
+  ],
+  "speakers": [
+    "llm"
+  ],
+  "metrics": {
+    "turns": 7,
+    "leaksMarkup": 0,
+    "leaksEvents": 0,
+    "leaks": 0,
+    "jargonTurns": 0,
+    "jargonRate": 0,
+    "outOfRole": 0,
+    "tooLong": 0,
+    "stageRegressions": 0,
+    "meanSentences": 3.2857142857142856
+  },
+  "findings": [],
+  "brain": {
+    "llmTurns": 6,
+    "withBrain": 6,
+    "parts": {
+      "appraisal": 5,
+      "direction": 4,
+      "lie": 0,
+      "end": 1,
+      "deflections": 0,
+      "iceReleases": 1
+    },
+    "directionKept": 4,
+    "directionDropped": 0,
+    "lieActions": {},
+    "lieApplied": 0,
+    "appraisalRapportNonzero": 5,
+    "endProposed": 1,
+    "endHonoured": 1
+  }
+}
