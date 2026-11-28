@@ -73,3 +73,22 @@ saved as JPEG (quality 85) without EXIF or other metadata, with Pillow. Further 
   https://creativecommons.org/licenses/by-sa/4.0/); this re-encoded file is shared under the same licence.
 - **Changes:** re-encoded as greyscale JPEG at the original size (902 x 895 px); no crop, no resize.
 - **Checked:** no
+
+## ib-b90c.jpg
+
+- **Shows:** chest X-ray, PA view, with an airspace opacity in the right mid to lower zone. By the uploader's
+  description (German): pneumococcal pneumonia of the apical segment of the right lower lobe in a 59-year-old woman;
+  the lateral view assigns the opacity to segment VI. No arrows, circles or text in the image. Not a normal study.
+- **Commons title:** File:Pneumokokkenpneumonie apikaler Unterlappen rechts 59W - CR pa und seitlich - 001.jpg (the
+  title names the diagnosis: it must not be shown to a student; the app shows author + licence only)
+- **Source:** https://commons.wikimedia.org/wiki/File:Pneumokokkenpneumonie_apikaler_Unterlappen_rechts_59W_-_CR_pa_und_seitlich_-_001.jpg
+- **Author:** Hellerhoff
+- **Licence:** CC BY-SA 4.0 (Creative Commons Attribution-Share Alike 4.0,
+  https://creativecommons.org/licenses/by-sa/4.0/); this cropped file is shared under the same licence.
+- **Changes:** the source shows the PA and the lateral view side by side in one file; **cropped to the PA view**
+  (left 643 of 1280 px of the Commons rendering, full height 742 px; original 2016 x 1169 px). The lateral view is
+  not used. No resize.
+- **Open points for the medical check:** on the PA view the opacity lies in the mid zone, while the case's exam
+  findings are at the right base; the film shows a female chest, the case also has a male persona; the case's mild
+  COPD (hyperinflation) is not visible on this film.
+- **Checked:** no

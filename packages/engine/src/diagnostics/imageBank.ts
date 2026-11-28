@@ -137,6 +137,24 @@ export const IMAGE_BANK: readonly ImageBankEntry[] = [
       "NORMALITY UNCONFIRMED: the Commons description gives sequence and device only ('Knee MRI (sagittal T1 TSE)', Siemens MAGNETOM Aera 1.5T) and makes no normal claim. The image looked unremarkable to a non-radiologist (agent draft). Needs a medical check before it is shown as a normal study; if it fails, set normal to false or remove the entry (the knee MRI then falls back to the case's region-less text).",
     checked: null,
   },
+  {
+    id: "ib-b90c",
+    file: "ib-b90c.jpg",
+    modality: "xray",
+    region: "chest",
+    view: "PA (cropped from a PA + lateral pair)",
+    normal: false,
+    report:
+      "PA view. Ill-defined area of increased density in the right mid to lower zone, lateral to the hilum. The right heart border and the right hemidiaphragm stay visible. Left lung clear. No pleural effusion, no cavity. Heart size normal.",
+    impression: "Airspace opacity in the right mid to lower zone, in keeping with consolidation in the right lower lobe. Clinical correlation advised.",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Pneumokokkenpneumonie_apikaler_Unterlappen_rechts_59W_-_CR_pa_und_seitlich_-_001.jpg",
+    licence: "CC BY-SA 4.0",
+    author: "Hellerhoff",
+    attribution: "Hellerhoff, CC BY-SA 4.0",
+    note:
+      "Not a normal study. Uploader's description (German): pneumococcal pneumonia of the apical segment of the right lower lobe, 59-year-old woman; the lateral view (cropped away here) assigns the opacity to segment VI. On the PA view the opacity lies in the mid zone rather than at the base, and breast shadows show a female patient. The source URL and title name the diagnosis: never send them to a student.",
+    checked: null,
+  },
 ];
 
 /**

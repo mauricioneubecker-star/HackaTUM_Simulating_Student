@@ -136,7 +136,7 @@
     "diagnostics": {
       "labsPanel": "Laboratory tests",
       "imaging": [
-        { "modality": "xray", "region": "chest", "report": "Consolidation in the right lower zone with air bronchograms. No pleural effusion or cavity. Mild hyperinflation. Heart size normal.", "impression": "Consolidation in the right lower zone, clinical correlation advised. Mild hyperinflation." },
+        { "modality": "xray", "region": "chest", "imageBankId": "ib-b90c", "report": "PA view. Ill-defined area of increased density in the right mid to lower zone, lateral to the hilum. The right heart border and the right hemidiaphragm stay visible. Left lung clear. No pleural effusion, no cavity. Heart size normal.", "impression": "Airspace opacity in the right mid to lower zone, in keeping with consolidation in the right lower lobe. Clinical correlation advised." },
         { "modality": "mri", "report": "No abnormality detected in the imaged region.", "impression": "No significant abnormality." },
         { "modality": "mri", "region": "chest", "report": "Area of increased T2 signal in the right lower lobe with air-filled bronchi running through it. No pleural effusion. No enlarged mediastinal lymph nodes. Heart and great vessels normal.", "impression": "Airspace consolidation in the right lower lobe, clinical correlation advised." }
       ],
