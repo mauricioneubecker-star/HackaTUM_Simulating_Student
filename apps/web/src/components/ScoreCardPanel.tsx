@@ -22,6 +22,20 @@ export interface ScoreCardPanelProps {
   maxTries?: number;
 }
 
+/** Traffic-light level of a 0–100 score or of 0–2 points (good ≥ 70 % of the maximum, mid ≥ 40 %). */
+type Level = "good" | "mid" | "bad" | "na";
+
+/**
+ * @param value Score or points, null when not applicable.
+ * @param max Maximum (100 or 2).
+ * @returns The level.
+ */
+function levelOf(value: number | null | undefined, max: number): Level {
+  if (value === null || value === undefined) return "na";
+  const r = value / max;
+  return r >= 0.7 ? "good" : r >= 0.4 ? "mid" : "bad";
+}
+
 /**
  * @param e One evidence quote.
  * @returns "turn N: you: "…" → patient: "…", note".
@@ -35,35 +49,63 @@ function evidenceText(e: ScoreEvidence): string {
 }
 
 /**
+ * @param props.label Tile label.
+ * @param props.score 0–100 or null.
+ * @returns A score tile with a coloured value and bar.
+ */
+function ScoreTile({ label, score }: { label: string; score: number | null }) {
+  const level = levelOf(score, 100);
+  return (
+    <div className={`score__big score--${level}`}>
+      <span className="score__label">{label}</span>
+      <span className="score__value">{score === null ? "n/a" : `${score}/100`}</span>
+      <span className="score__bar" aria-hidden="true">
+        <span className="score__bar-fill" style={{ width: `${score ?? 0}%` }} />
+      </span>
+    </div>
+  );
+}
+
+/**
  * @param props.item A checklist item.
- * @returns Its list entry.
+ * @returns Its row.
  */
 function MissedItem({ item }: { item: ScoreItem }) {
   return (
-    <li className="score__item">
-      {item.label}
-      {item.kind === "key_fact" ? <span className="score__key"> key fact</span> : null}
-      {item.hint ? <div className="score__hint">{item.hint}</div> : null}
+    <li className="score__row score--bad">
+      <span className="score__dot" aria-hidden="true" />
+      <span>
+        {item.label}
+        {item.kind === "key_fact" ? <span className="score__key"> key fact</span> : null}
+        {item.hint ? <span className="score__hint"> {item.hint}</span> : null}
+      </span>
     </li>
   );
 }
 
 /**
  * @param props.item A communication item.
- * @returns Its block.
+ * @returns Its row: coloured points, label, tip; quotes to expand.
  */
 function CommItem({ item }: { item: CommunicationItem }) {
+  const level = levelOf(item.points, item.max);
   return (
-    <li className="score__item">
-      <strong>{item.label}</strong> {item.points === null ? "n/a" : `${item.points}/${item.max}`}
-      {item.evidence.length > 0 ? (
-        <ul className="score__quotes">
-          {item.evidence.map((e, i) => (
-            <li key={i}>{evidenceText(e)}</li>
-          ))}
-        </ul>
-      ) : null}
-      {item.tip ? <div className="score__hint">{item.tip}</div> : null}
+    <li className={`score__comm score--${level}`}>
+      <span className="score__pill">{item.points === null ? "n/a" : `${item.points}/${item.max}`}</span>
+      <div className="score__comm-body">
+        <strong>{item.label}</strong>
+        {item.tip ? <div className="score__tip">{item.tip}</div> : null}
+        {item.evidence.length > 0 ? (
+          <details className="score__more">
+            <summary>Quotes ({item.evidence.length})</summary>
+            <ul className="score__quotes">
+              {item.evidence.map((e, i) => (
+                <li key={i}>{evidenceText(e)}</li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
+      </div>
     </li>
   );
 }
@@ -105,18 +147,14 @@ export function ScoreCardPanel({ api, sessionId, pollMs = POLL_MS, maxTries = MA
   const { card } = load;
   const med = card.medical;
   const comm = card.communication;
+  const missedKey = med?.missed.filter((i) => i.kind === "key_fact") ?? [];
+  const missedOther = med?.missed.filter((i) => i.kind !== "key_fact") ?? [];
   return (
     <section className="score" aria-label="Score card">
       {!card.enough ? <p className="score__msg">{card.message ?? "Not enough conversation to score."}</p> : null}
       <div className="score__numbers">
-        <div className="score__big">
-          <span className="score__label">Medical history</span>
-          <span className="score__value">{med ? `${med.score}/100` : "n/a"}</span>
-        </div>
-        <div className="score__big">
-          <span className="score__label">Communication</span>
-          <span className="score__value">{comm && comm.score !== null ? `${comm.score}/100` : "n/a"}</span>
-        </div>
+        <ScoreTile label="Medical history" score={med ? med.score : null} />
+        <ScoreTile label="Communication" score={comm ? comm.score : null} />
       </div>
       {card.rapportEnd !== undefined ? (
         <p className="score__rapport">
@@ -124,56 +162,6 @@ export function ScoreCardPanel({ api, sessionId, pollMs = POLL_MS, maxTries = MA
         </p>
       ) : null}
       <p className="score__note">{card.note}</p>
-      {med ? (
-        <div className="score__block">
-          <h2 className="score__h">Medical history</h2>
-          {med.lieCaught ? <p>{med.lieCaught}</p> : null}
-          {med.missed.some((i) => i.kind === "key_fact") ? (
-            <>
-              <h3 className="score__h3">Missed key facts</h3>
-              <ul className="score__list">
-                {med.missed
-                  .filter((i) => i.kind === "key_fact")
-                  .map((i) => (
-                    <MissedItem key={i.id} item={i} />
-                  ))}
-              </ul>
-            </>
-          ) : null}
-          {med.missed.some((i) => i.kind !== "key_fact") ? (
-            <details>
-              <summary>Also missed ({med.missed.filter((i) => i.kind !== "key_fact").length})</summary>
-              <ul className="score__list">
-                {med.missed
-                  .filter((i) => i.kind !== "key_fact")
-                  .map((i) => (
-                    <MissedItem key={i.id} item={i} />
-                  ))}
-              </ul>
-            </details>
-          ) : null}
-          {med.covered.length > 0 ? (
-            <details>
-              <summary>Covered ({med.covered.length})</summary>
-              <ul className="score__list">
-                {med.covered.map((i) => (
-                  <li key={i.id} className="score__item">
-                    {i.label}
-                    {i.turn !== undefined ? ` (turn ${i.turn})` : ""}
-                    {i.studentQuote || i.patientQuote ? (
-                      <div className="score__hint">
-                        {i.studentQuote ? `you: "${i.studentQuote}"` : ""}
-                        {i.studentQuote && i.patientQuote ? " → " : ""}
-                        {i.patientQuote ? `patient: "${i.patientQuote}"` : ""}
-                      </div>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          ) : null}
-        </div>
-      ) : null}
       {comm ? (
         <div className="score__block">
           <h2 className="score__h">Communication</h2>
@@ -182,6 +170,59 @@ export function ScoreCardPanel({ api, sessionId, pollMs = POLL_MS, maxTries = MA
               <CommItem key={i.id} item={i} />
             ))}
           </ul>
+        </div>
+      ) : null}
+      {med ? (
+        <div className="score__block">
+          <h2 className="score__h">Medical history</h2>
+          {med.lieCaught ? (
+            <p className="score__row score--good">
+              <span className="score__dot" aria-hidden="true" />
+              {med.lieCaught}
+            </p>
+          ) : null}
+          {missedKey.length > 0 ? (
+            <>
+              <h3 className="score__h3">Missed key facts ({missedKey.length})</h3>
+              <ul className="score__list">
+                {missedKey.map((i) => (
+                  <MissedItem key={i.id} item={i} />
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="score__row score--good">
+              <span className="score__dot" aria-hidden="true" />
+              All key facts covered.
+            </p>
+          )}
+          {missedOther.length > 0 ? (
+            <details className="score__more">
+              <summary>Also missed ({missedOther.length})</summary>
+              <ul className="score__list">
+                {missedOther.map((i) => (
+                  <MissedItem key={i.id} item={i} />
+                ))}
+              </ul>
+            </details>
+          ) : null}
+          {med.covered.length > 0 ? (
+            <details className="score__more">
+              <summary>Covered ({med.covered.length})</summary>
+              <ul className="score__list">
+                {med.covered.map((i) => (
+                  <li key={i.id} className="score__row score--good">
+                    <span className="score__dot" aria-hidden="true" />
+                    <span>
+                      {i.label}
+                      {i.turn !== undefined ? ` (turn ${i.turn})` : ""}
+                      {i.studentQuote ? <span className="score__hint"> you: "{i.studentQuote}"</span> : null}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
         </div>
       ) : null}
     </section>
