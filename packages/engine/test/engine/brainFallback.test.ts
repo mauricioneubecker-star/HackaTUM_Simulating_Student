@@ -15,6 +15,7 @@ import type {
 } from "@vip/shared";
 import { collectText, loadRepoCase } from "@vip/shared/testing/contract";
 import { defaultDeps } from "../../src/engine/deps.js";
+import { RuleAnalyzerError } from "../../src/engine/director.js";
 import { createEngineFactory, type EngineDepsOverrides } from "../../src/engine/factory.js";
 import { stubBrainGuard, TemplateSpeaker } from "../../src/engine/stubs.js";
 import type { BrainGuardFactory } from "../../src/engine/types.js";
@@ -172,6 +173,18 @@ describe("brain path (director: llm)", () => {
     const { reply, result } = await ask(e, "Does anything run in your family?");
     expect(result.events).toEqual(["brain_fallback", "brain_error:guard"]);
     expect(reply.plan.releases.map((r) => r.id)).toEqual(["F-family"]);
+  });
+
+  it("brain fine but RuleAnalyzer rejects: a tagged throw (rule_analyzer_error), not brain_error:guard (review fix 4, #1)", async () => {
+    const e = await opened({
+      brain: () => ({ decide: async () => DECISION }),
+      analyzer: () => ({ analyze: () => Promise.reject(new Error("lexicon broken")) }),
+    });
+    const err = await e.respond("Does anything run in your family?").catch((x: unknown) => x);
+    expect(err).toBeInstanceOf(RuleAnalyzerError);
+    expect((err as RuleAnalyzerError).code).toBe("rule_analyzer_error");
+    expect(((err as RuleAnalyzerError).cause as Error).message).toBe("lexicon broken");
+    expect(e.snapshot().turn).toBe(0);
   });
 
   it("director: rules never calls the brain and logs no director block", async () => {

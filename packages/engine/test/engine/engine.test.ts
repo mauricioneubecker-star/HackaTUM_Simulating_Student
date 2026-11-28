@@ -3,10 +3,11 @@
  * Analyzer and policy are inline fakes (test/engine/fakes.ts); persona parts are T-CM3's real ones.
  */
 import { describe, expect, it } from "vitest";
-import type { LlmStreamItem, PatientEngine, PatientReply, Speaker, SpeakerContext } from "@vip/shared";
+import type { LlmStreamItem, PatientEngine, PatientReply, SessionState, Speaker, SpeakerContext } from "@vip/shared";
 import { collectText, loadRepoCase } from "@vip/shared/testing/contract";
 import { defaultDeps } from "../../src/engine/deps.js";
 import { createEngineFactory, type EngineDepsOverrides } from "../../src/engine/factory.js";
+import { heardSentences } from "../../src/engine/heard.js";
 import { stubPersonaDeps, TemplateSpeaker } from "../../src/engine/stubs.js";
 import { fakeDirectorDeps, scriptedLlm } from "./fakes.js";
 
@@ -128,13 +129,139 @@ describe("PatientEngine (real, fake director)", () => {
     expect(again.plan.releases.map((x) => x.id)).toEqual(["F-family"]);
   });
 
-  it("voice approximation: a sentence counts as heard at ≥ 90 % coverage", async () => {
-    const e = engineWith();
+  it("voice approximation: the sentence counts without its final punctuation, but not with a truncated word", async () => {
+    /**
+     * Commit the family answer with a heard prefix.
+     * @param heardText What the student heard.
+     * @returns Revealed ids.
+     */
+    const commitFamily = async (heardText: string): Promise<string[]> => {
+      const e = engineWith();
+      await hear(e, await e.open());
+      const r = await e.respond("Does anything run in your family?");
+      await collectText(r);
+      return e.commit(r.replyId, { heardText, interrupted: true }).revealed.map((x) => x.id);
+    };
+    expect(await commitFamily("My dad had a heart attack at sixty")).toEqual(["F-family"]);
+    // Review fix 3 (#1): "six" for "sixty" changes the meaning; a cut-off word never counts.
+    expect(await commitFamily("My dad had a heart attack at six")).toEqual([]);
+  });
+
+  it("heardSentences: ≥ 90 % covered but more than 8 characters missing is not heard (review fix 3, #1)", () => {
+    const long = `${"word ".repeat(19)}extremely.`; // 76 + 9 normalised characters
+    const sentences = [{ text: long, tags: [], refs: [] }];
+    const cut = long.slice(0, long.lastIndexOf(" ")); // last word (9 chars) missing: 89 % covered
+    expect(heardSentences(sentences, { heardText: cut, interrupted: true })).toEqual([false]);
+    const short = "It hurts here, doctor.";
+    expect(
+      heardSentences([{ text: short, tags: [], refs: [] }], { heardText: "It hurts here, doctor", interrupted: true }),
+    ).toEqual([true]);
+    const ninety = `${"word ".repeat(20)}mostly.`; // 80 + 6: 93 % covered, 6 missing
+    expect(
+      heardSentences([{ text: ninety, tags: [], refs: [] }], { heardText: ninety.slice(0, ninety.lastIndexOf(" ")), interrupted: true }),
+    ).toEqual([true]);
+  });
+
+  it("a release the Speaker never generated is not heard after a Speaker error (review fix 2a, #1)", async () => {
+    const template = new TemplateSpeaker();
+    const speaker: Speaker = {
+      async *stream(ctx, signal): AsyncIterable<LlmStreamItem> {
+        if (ctx.isOpening) {
+          yield* template.stream(ctx, signal);
+          return;
+        }
+        yield { type: "delta", text: "Now and then. {F-smoking} " };
+        throw new Error("connection reset");
+      },
+    };
+    const e = engineWith({ speakers: { ...defaultDeps().speakers, template: () => speaker } });
     await hear(e, await e.open());
+    const r = await e.respond("Do you smoke, and does anything run in your family?");
+    expect(r.plan.releases.map((x) => x.id)).toEqual(["F-smoking", "F-family"]);
+    await expect(collectText(r)).rejects.toThrow(/connection reset/);
+    const res = e.commit(r.replyId, { heardText: "Now and then.", interrupted: false });
+    expect(res.revealed).toEqual([{ id: "F-smoking", stage: "vague" }]);
+    expect(res.unheard).toEqual(["F-family"]);
+    expect(res.events).toContain("missing_ref:F-family");
+    expect(e.snapshot().facts["F-family"]?.stage).toBe("hidden");
+  });
+
+  it("respond() while the previous reply still streams: autocommit aborts it, unproduced releases stay hidden (review fix 2b, #1)", async () => {
+    let firstSignal: AbortSignal | undefined;
+    const template = new TemplateSpeaker();
+    const speaker: Speaker = {
+      async *stream(ctx, signal): AsyncIterable<LlmStreamItem> {
+        if (!ctx.factsNow.some((f) => f.id === "F-family")) {
+          yield* template.stream(ctx, signal);
+          return;
+        }
+        firstSignal = signal;
+        yield { type: "delta", text: "Now and then. {F-smoking} " };
+        await new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true }));
+        if (signal.aborted) return;
+        yield { type: "delta", text: "My dad had a heart attack at sixty. {F-family}" };
+      },
+    };
+    const e = engineWith({ speakers: { ...defaultDeps().speakers, template: () => speaker } });
+    await hear(e, await e.open());
+    const r1 = await e.respond("Do you smoke, and does anything run in your family?");
+    await new Promise((resolve) => setTimeout(resolve, 5)); // first sentence streamed, Speaker now waiting
+    const r2 = await e.respond("Any allergies?");
+    expect(firstSignal?.aborted).toBe(true);
+    expect((await r1.done).aborted).toBe(true);
+    expect((await r2.done).events).toContain("autocommit");
+    expect(e.snapshot().facts["F-smoking"]?.stage).toBe("vague");
+    expect(e.snapshot().facts["F-family"]?.stage).toBe("hidden");
+  });
+
+  it("a failure after the Director step (TTS instructions) leaves no trace (review fix 1, #1)", async () => {
+    let failTts = false;
+    const styler = defaultDeps().voiceStyler;
+    const e = engineWith({
+      voiceStyler: {
+        instructions: (...args: Parameters<typeof styler.instructions>) => {
+          if (failTts) throw new Error("tts down");
+          return styler.instructions(...args);
+        },
+      },
+    });
+    await hear(e, await e.open());
+    await hear(e, await e.respond("Do you smoke?"));
+    const inner = e as unknown as { state: SessionState; previousTopics: string[]; pending: Map<string, unknown> };
+    const before = structuredClone(inner.state);
+    const topicsBefore = [...inner.previousTopics];
+    failTts = true;
+    await expect(e.respond("Does anything run in your family? That must be hard.")).rejects.toThrow(/tts down/);
+    expect(inner.state).toEqual(before); // turn, history, rapport, affect, addressedTurns, stages
+    expect(inner.previousTopics).toEqual(topicsBefore);
+    expect(inner.pending.size).toBe(0);
+    failTts = false;
     const r = await e.respond("Does anything run in your family?");
-    await collectText(r);
-    const res = e.commit(r.replyId, { heardText: "My dad had a heart attack at six", interrupted: true });
-    expect(res.revealed.map((x) => x.id)).toEqual(["F-family"]);
+    expect(r.turn).toBe(2);
+    expect(r.plan.releases.map((x) => x.id)).toEqual(["F-family"]);
+    expect((await r.done).events).not.toContain("autocommit");
+  });
+
+  it("a failing external-speaker prompt renderer also rolls the turn back (review fix 1, #1)", async () => {
+    let fail = true;
+    const e = createEngineFactory({
+      ...fakeDirectorDeps,
+      renderSpeakerPrompt: () => {
+        if (fail) throw new Error("render failed");
+        return "PROMPT";
+      },
+    }).create({
+      caseFile: CASE,
+      personaId: "P-downplayer",
+      llm: NOOP,
+      config: { speaker: "template", speakerModel: "none", externalSpeaker: true },
+    });
+    await expect(e.open()).rejects.toThrow(/render failed/);
+    expect(e.snapshot().facts["F-headache"]?.stage).toBe("hidden");
+    fail = false;
+    const r = await e.open();
+    expect(r.speakerPrompt).toBe("PROMPT");
+    expect((e as unknown as { pending: Map<string, unknown> }).pending.size).toBe(1);
   });
 
   it("respond without commit autocommits as fully heard and reports `autocommit`", async () => {

@@ -2,8 +2,9 @@
  * Speaker stream → MarkupParser → clean text deltas (T-CM2 S1.4a, brief §4.4 step 6; timings S1.4d).
  *
  * The Speaker is pumped eagerly into a buffer, so `done` resolves even if nobody reads `text` and the actor marks
- * measure the model, not the consumer. One consumer per reply. A Speaker error ends the reply as aborted with event
- * `speaker_error` (`done` never rejects); reading `text` rethrows the error, so callers see it.
+ * measure the model, not the consumer. One consumer per reply. A Speaker or parser error ends the reply as aborted with
+ * event `speaker_error` (`done` never rejects); reading `text` rethrows the error, so callers see it. `completed()`
+ * tells commit whether every planned sentence was generated (a release without a ref counts as heard only then).
  */
 import type { LlmStreamItem, MarkupParser, ParsedSentence, ReplyResult, Speaker, SpeakerContext } from "@vip/shared";
 
@@ -27,6 +28,8 @@ export interface ReplyRun {
   sentences(): ParsedSentence[];
   /** Clean text so far. */
   clean(): string;
+  /** True once the Speaker stream ran to its end without abort or error (every planned sentence was generated). */
+  completed(): boolean;
 }
 
 /**
@@ -46,6 +49,7 @@ export function startReply(args: {
   const { speaker, ctx, parser, signal, now, t0, base } = args;
   const chunks: string[] = [];
   let finished = false;
+  let completedCleanly = false;
   let failure: unknown;
   let wake: (() => void) | undefined;
   let raw = "";
@@ -89,19 +93,26 @@ export function startReply(args: {
           if (item.cachedTokens !== undefined) usage.cachedTokens = (usage.cachedTokens ?? 0) + item.cachedTokens;
         }
       }
+      push(parser.end());
     } catch (err) {
       if (!signal.aborted) failure = err;
     }
-    push(parser.end());
+    let sentences: ParsedSentence[] = [];
+    try {
+      sentences = parser.sentences();
+    } catch (err) {
+      failure ??= err; // `done` never rejects
+    }
     const tEnd = now();
     marks.replyEnd = tEnd - t0;
+    const aborted = signal.aborted || failure !== undefined;
+    completedCleanly = !aborted;
     finished = true;
     wake?.();
-    const aborted = signal.aborted || failure !== undefined;
     return {
       raw,
       clean,
-      sentences: parser.sentences(),
+      sentences,
       aborted,
       usage,
       events: failure !== undefined ? [...base.events, "speaker_error"] : [...base.events],
@@ -140,7 +151,13 @@ export function startReply(args: {
   }
 
   signal.addEventListener("abort", () => wake?.(), { once: true });
-  return { text: text(), done: pump(), sentences: () => parser.sentences(), clean: () => clean };
+  return {
+    text: text(),
+    done: pump(),
+    sentences: () => parser.sentences(),
+    clean: () => clean,
+    completed: () => completedCleanly,
+  };
 }
 
 /**
@@ -175,5 +192,5 @@ export function emptyReply(args: { now: () => number; t0: number; base: ReplyBas
   async function* none(): AsyncIterable<string> {
     // the words come from the external speech model
   }
-  return { text: none(), done: Promise.resolve(result), sentences: () => [], clean: () => "" };
+  return { text: none(), done: Promise.resolve(result), sentences: () => [], clean: () => "", completed: () => true };
 }

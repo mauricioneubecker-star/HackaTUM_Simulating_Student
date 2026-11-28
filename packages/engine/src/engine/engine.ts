@@ -50,6 +50,8 @@ interface Pending {
   plan: TurnPlan;
   run: ReplyRun;
   external: boolean;
+  /** Reply-owned abort (linked to the caller's signal); aborted on commit / autocommit so a late Speaker stops. */
+  abort: AbortController;
 }
 
 /** Everything `create()` resolved for one session. */
@@ -128,23 +130,25 @@ export class RealPatientEngine implements PatientEngine {
     const { deps, policy, affect } = this.parts;
     const now = deps.now;
     const t0 = now();
-    const analysis: TurnAnalysis = { topics: [], acts: [], source: "rules", ms: 0 };
-    const planned = policy.plan(this.state, analysis, this.state.rapport);
-    const after = affect.onReleases(
-      { rapport: this.state.rapport, affect: this.state.affect },
-      planned.releases,
-      planned.iceReleases,
-    );
-    const plan: TurnPlan = { ...planned, rapport: after.rapport, affect: after.affect };
-    const tPlan = now() - t0;
-    this.applyAffect(plan, analysis);
-    return this.reply(plan, undefined, signal, t0, {
-      analyzeMs: 0,
-      planMs: tPlan,
-      brainMs: 0,
-      guardMs: tPlan,
-      marks: { brainEnd: 0, guardEnd: tPlan },
-      events: [],
+    return this.transaction(() => {
+      const analysis: TurnAnalysis = { topics: [], acts: [], source: "rules", ms: 0 };
+      const planned = policy.plan(this.state, analysis, this.state.rapport);
+      const after = affect.onReleases(
+        { rapport: this.state.rapport, affect: this.state.affect },
+        planned.releases,
+        planned.iceReleases,
+      );
+      const plan: TurnPlan = { ...planned, rapport: after.rapport, affect: after.affect };
+      const tPlan = now() - t0;
+      this.applyAffect(plan, analysis);
+      return this.reply(plan, undefined, signal, t0, {
+        analyzeMs: 0,
+        planMs: tPlan,
+        brainMs: 0,
+        guardMs: tPlan,
+        marks: { brainEnd: 0, guardEnd: tPlan },
+        events: [],
+      });
     });
   }
 
@@ -161,28 +165,47 @@ export class RealPatientEngine implements PatientEngine {
     const now = this.parts.deps.now;
     const t0 = now();
     const events = this.autocommit();
-    this.state.turn += 1;
-    const turn = this.state.turn;
-    const lastPatient = [...this.state.history].reverse().find((t) => t.role === "patient");
-    this.state.history.push({ role: "student", text: studentText, turn });
-    let result: DirectorResult;
+    return this.transaction(async () => {
+      this.state.turn += 1;
+      const turn = this.state.turn;
+      const lastPatient = [...this.state.history].reverse().find((t) => t.role === "patient");
+      this.state.history.push({ role: "student", text: studentText, turn });
+      const result: DirectorResult = await this.runDirectorFor(studentText, lastPatient?.text, opts, t0);
+      const { plan } = result;
+      this.recordAddressed(plan.analysis, turn);
+      this.previousTopics = [...plan.analysis.topics];
+      this.applyAffect(plan, plan.analysis);
+      return this.reply(plan, studentText, opts.signal, t0, {
+        ...result.timings,
+        events: [...events, ...result.events],
+        ...(result.director ? { director: result.director } : {}),
+      }, result.direction);
+    });
+  }
+
+  /**
+   * Run one turn's state changes all-or-nothing: if anything throws before the reply is registered (Director,
+   * context, parser, TTS instructions, speaker prompt), state, `previousTopics` and the pending map are restored,
+   * so a retry neither skips a turn nor autocommits a reply the student never got.
+   * @param body The turn; mutates the state and ends by calling `reply()`.
+   * @returns The body's reply.
+   */
+  private async transaction(body: () => PatientReply | Promise<PatientReply>): Promise<PatientReply> {
+    const backup = structuredClone(this.state);
+    const topics = [...this.previousTopics];
+    const pendingBefore = new Set(this.pending.keys());
     try {
-      result = await this.runDirectorFor(studentText, lastPatient?.text, opts, t0);
+      return await body();
     } catch (err) {
-      // No reply for this turn: undo the turn so the state stays consistent (the caller may retry).
-      this.state.history.pop();
-      this.state.turn -= 1;
+      Object.assign(this.state, backup);
+      this.previousTopics = topics;
+      for (const [id, p] of [...this.pending]) {
+        if (pendingBefore.has(id)) continue;
+        p.abort.abort();
+        this.pending.delete(id);
+      }
       throw err;
     }
-    const { plan } = result;
-    this.recordAddressed(plan.analysis, turn);
-    this.previousTopics = [...plan.analysis.topics];
-    this.applyAffect(plan, plan.analysis);
-    return this.reply(plan, studentText, opts.signal, t0, {
-      ...result.timings,
-      events: [...events, ...result.events],
-      ...(result.director ? { director: result.director } : {}),
-    }, result.direction);
   }
 
   /**
@@ -226,6 +249,7 @@ export class RealPatientEngine implements PatientEngine {
     const p = this.pending.get(replyId);
     if (!p) return { revealed: [], iceRevealed: [], unheard: [] };
     this.pending.delete(replyId);
+    p.abort.abort(); // a Speaker still streaming stops here; completed() stays false for it
     const { plan } = p;
     const released = new Set<string>(plan.releases.map((r) => r.id));
     const heard = p.external
@@ -236,7 +260,7 @@ export class RealPatientEngine implements PatientEngine {
           this.persona.ice,
           this.facts.filter((f) => this.state.facts[f.id]?.stage === "hidden" && !released.has(f.id)),
         )
-      : resolveMarked(plan, p.run.sentences(), spoken);
+      : resolveMarked(plan, p.run.sentences(), spoken, p.run.completed());
     const result: CommitResult = { revealed: [], iceRevealed: [], unheard: [] };
     for (const r of plan.releases) {
       if (!heard.facts.has(r.id)) {
@@ -284,7 +308,8 @@ export class RealPatientEngine implements PatientEngine {
   }
 
   /**
-   * Commit every uncommitted reply as fully heard (CONTRACTS §5 single-writer rule).
+   * Commit every uncommitted reply as fully heard (CONTRACTS §5 single-writer rule): what was generated so far counts
+   * as heard; a Speaker still streaming is aborted, and releases it never produced stay releasable.
    * @returns `["autocommit"]` if something was committed, else `[]`.
    */
   private autocommit(): string[] {
@@ -372,29 +397,28 @@ export class RealPatientEngine implements PatientEngine {
     });
     const replyId = `${this.sessionId}-r${plan.turn}`;
     const external = config.externalSpeaker === true;
-    const run = external
-      ? emptyReply({ now: deps.now, t0, base })
-      : startReply({
-          speaker: this.parts.speaker,
-          ctx,
-          parser: deps.markupParser(profile.voice.allowedTags),
-          signal: signal ?? new AbortController().signal,
-          now: deps.now,
-          t0,
-          base,
-        });
-    this.pending.set(replyId, { plan, run, external });
+    // Everything that can throw comes before the Speaker starts and before the reply is registered.
+    const tts = {
+      voice: profile.voice.ttsVoice,
+      instructions: deps.voiceStyler.instructions(profile.voice, plan.affect),
+      speed: profile.voice.speed,
+    };
+    const speakerPrompt = external ? (deps.renderSpeakerPrompt ?? plainSpeakerPrompt)(ctx) : undefined;
+    const parser = external ? undefined : deps.markupParser(profile.voice.allowedTags);
+    const abort = new AbortController();
+    if (signal?.aborted) abort.abort(signal.reason);
+    else signal?.addEventListener("abort", () => abort.abort(signal.reason), { once: true });
+    const run = parser
+      ? startReply({ speaker: this.parts.speaker, ctx, parser, signal: abort.signal, now: deps.now, t0, base })
+      : emptyReply({ now: deps.now, t0, base });
+    this.pending.set(replyId, { plan, run, external, abort });
     return {
       replyId,
       turn: plan.turn,
       plan,
-      tts: {
-        voice: profile.voice.ttsVoice,
-        instructions: deps.voiceStyler.instructions(profile.voice, plan.affect),
-        speed: profile.voice.speed,
-      },
+      tts,
       text: run.text,
-      ...(external ? { speakerPrompt: (deps.renderSpeakerPrompt ?? plainSpeakerPrompt)(ctx) } : {}),
+      ...(speakerPrompt !== undefined ? { speakerPrompt } : {}),
       done: run.done,
     };
   }

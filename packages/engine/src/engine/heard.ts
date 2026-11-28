@@ -2,8 +2,9 @@
  * What did the student actually hear? (T-CM2 S1.4a / S1.5b, brief §4.4 commit; CONTRACTS §5 commit semantics, 0.1.3.)
  *
  * - Our Speaker (marker-based): a sentence counts as heard if the heard text covers ≥ 90 % of its normalised
- *   characters (voice: LiveKit's cut-off estimate is approximate, so prefer recall); a release counts as heard if a
- *   heard sentence carries its `{F-id}` / `{I-id}` ref. No ref at all → heard unless interrupted (`missing_ref:x`);
+ *   characters and misses ≤ 8 of them, cut back to whole words (voice: LiveKit's cut-off estimate is approximate);
+ *   a release counts as heard if a heard sentence carries its `{F-id}` / `{I-id}` ref. No ref at all → heard only if
+ *   not interrupted and the stream completed (`missing_ref:x`);
  *   refs to items not released this turn → ignored (`unexpected_ref:x`).
  * - External speaker (marker-free): a release counts as heard if the heard transcript matches its wording or case
  *   keywords; no match → heard if not interrupted (`unconfirmed_release:x`), else unheard. A hidden, unreleased fact
@@ -17,6 +18,8 @@ import { NON_DISCRIMINATING_KEYWORDS } from "../director/caseView.js";
 
 /** Share of a sentence's normalised characters that must be covered for it to count as heard. */
 export const HEARD_SENTENCE_COVERAGE = 0.9;
+/** Max normalised characters a heard sentence may miss at its end (on top of the coverage share). */
+export const HEARD_SENTENCE_MAX_MISSING = 8;
 /** Share of a wording's content words that must occur in the heard text for a marker-free match. */
 export const WORDING_OVERLAP = 0.6;
 
@@ -50,7 +53,9 @@ export function wordsOf(s: string): string[] {
 }
 
 /**
- * Which sentences were heard.
+ * Which sentences were heard. A sentence counts as heard when the heard text covers at least
+ * HEARD_SENTENCE_COVERAGE of its normalised characters **and** misses at most HEARD_SENTENCE_MAX_MISSING of them;
+ * the coverage is first cut back to the last complete word, so a truncated word ("six" for "sixty") never counts.
  * @param sentences Parsed sentences of the reply (clean text).
  * @param spoken Heard text and interruption flag.
  * @returns One flag per sentence.
@@ -63,10 +68,19 @@ export function heardSentences(sentences: readonly ParsedSentence[], spoken: Spo
   let common = 0;
   while (common < heard.length && common < full.length && heard[common] === full[common]) common++;
   // A heard text that is (nearly) a prefix of the reply covers its own length; otherwise only the common prefix.
-  const coverage = common >= 0.8 * heard.length ? Math.min(heard.length, full.length) : common;
+  const raw = common >= 0.8 * heard.length ? Math.min(heard.length, full.length) : common;
+  // Snap down to the end of the last complete word of the reply.
+  let coverage = 0;
+  let offset = 0;
+  for (const s of sentences) {
+    for (const w of wordsOf(s.text)) {
+      offset += w.length;
+      if (offset <= raw) coverage = offset;
+    }
+  }
   let start = 0;
   return norms.map((n) => {
-    const needed = start + Math.ceil(HEARD_SENTENCE_COVERAGE * n.length);
+    const needed = start + Math.max(Math.ceil(HEARD_SENTENCE_COVERAGE * n.length), n.length - HEARD_SENTENCE_MAX_MISSING);
     start += n.length;
     return n.length > 0 && coverage >= needed;
   });
@@ -77,12 +91,15 @@ export function heardSentences(sentences: readonly ParsedSentence[], spoken: Spo
  * @param plan The turn's plan.
  * @param sentences Parsed sentences (with refs) at commit time.
  * @param spoken Heard text and interruption flag.
+ * @param completed Whether the Speaker stream ran to its end cleanly. A release without any ref is heard only if
+ *   the reply was not interrupted **and** completed: otherwise its sentence may never have been generated.
  * @returns Heard facts / ICE and events (`missing_ref:x`, `unexpected_ref:x`).
  */
 export function resolveMarked(
   plan: Pick<TurnPlan, "releases" | "iceReleases">,
   sentences: readonly ParsedSentence[],
   spoken: SpokenReport,
+  completed: boolean,
 ): HeardResolution {
   const flags = heardSentences(sentences, spoken);
   const carried = new Set<string>();
@@ -97,7 +114,7 @@ export function resolveMarked(
   const decide = (id: string): boolean => {
     if (carried.has(id)) return heardRefs.has(id);
     events.push(`missing_ref:${id}`);
-    return !spoken.interrupted;
+    return !spoken.interrupted && completed;
   };
   const facts = new Set<FactId>(plan.releases.filter((r) => decide(r.id)).map((r) => r.id));
   const ice = new Set<IceId>(plan.iceReleases.filter((r) => decide(r.id)).map((r) => r.id));

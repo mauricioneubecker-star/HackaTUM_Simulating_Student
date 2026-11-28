@@ -4,11 +4,13 @@
  * - `director: "llm"` with a fake brain + guard, and with a brain that always fails (rule fallback): runs now;
  * - `defaultDeps()`: switches on by itself once the real RuleAnalyzer / RuleDisclosurePolicy replace the stubs.
  */
-import { describe } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { BrainDecision, LlmDirector } from "@vip/shared";
 import { loadRepoCase, runEngineContract } from "@vip/shared/testing/contract";
 import { createRuleAnalyzer } from "../../src/director/analyzer.js";
+import { defaultDeps } from "../../src/engine/deps.js";
 import { createEngineFactory } from "../../src/engine/factory.js";
+import { stubAnalyzer, stubPolicy } from "../../src/engine/stubs.js";
 import type { BrainGuardFactory } from "../../src/engine/types.js";
 import { fakeDirectorDeps, fakePolicy } from "./fakes.js";
 
@@ -79,4 +81,14 @@ runEngineContract(
 
 describe.skipIf(!defaultsReady())("default deps (real RuleAnalyzer + RuleDisclosurePolicy)", () => {
   runEngineContract("real engine (template, defaultDeps)", createEngineFactory());
+});
+
+describe("defaultDeps contract run is not silently skipped", () => {
+  it("skips exactly while deps.ts still uses the analyzer or policy stub", () => {
+    const deps = defaultDeps();
+    const usesStub = deps.analyzer === stubAnalyzer || deps.policy === stubPolicy;
+    expect(defaultsReady(), usesStub ? "a stub is wired, so the run must skip" : "no stub left, so the run must run").toBe(
+      !usesStub,
+    );
+  });
 });

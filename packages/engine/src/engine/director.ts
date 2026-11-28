@@ -80,6 +80,20 @@ class BrainStop extends Error {
 }
 
 /**
+ * The RuleAnalyzer rejected on the brain path (`director: "llm"`). There is no reply for the turn (the engine undoes
+ * it), so the distinct code travels on the error instead of an event: `code: "rule_analyzer_error"`, `cause` = the
+ * analyzer's own error.
+ */
+export class RuleAnalyzerError extends Error {
+  readonly code = "rule_analyzer_error";
+  /** @param cause The analyzer's rejection reason. */
+  constructor(cause: unknown) {
+    super(`rule analyzer failed: ${cause instanceof Error ? cause.message : String(cause)}`, { cause });
+    this.name = "RuleAnalyzerError";
+  }
+}
+
+/**
  * Event code of a brain failure: `timeout` / `aborted` (engine), the `code` of T-CM11's BrainError, else `llm_error`.
  * @param err Rejection reason.
  * @returns Code for `brain_error:<code>`.
@@ -200,8 +214,11 @@ export async function runDirector(parts: DirectorParts, turn: DirectorTurn): Pro
   }
 
   if (decision) {
+    // The RuleAnalyzer failing is not a guard bug and has no fallback (the fallback needs it): rethrow, tagged.
+    const rules = await ruleAnalysis.catch((err: unknown) => {
+      throw new RuleAnalyzerError(err);
+    });
     try {
-      const rules = await ruleAnalysis;
       const tBrainEnd = now();
       const phase1 = guard.analysis({ decision, ruleAnalysis: rules, utterance: turn.utterance, state: turn.state });
       const prev: AffectSnapshot = { rapport: turn.state.rapport, affect: turn.state.affect };
@@ -233,7 +250,9 @@ export async function runDirector(parts: DirectorParts, turn: DirectorTurn): Pro
   }
 
   events.push("brain_fallback", `brain_error:${brainErrorCode(failure)}`);
-  const analysis = await ruleAnalysis;
+  const analysis = await ruleAnalysis.catch((err: unknown) => {
+    throw new RuleAnalyzerError(err);
+  });
   const tBrainEnd = now();
   const plan = rulePlan(parts, turn, analysis);
   const tGuardEnd = now();
