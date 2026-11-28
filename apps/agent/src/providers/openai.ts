@@ -45,6 +45,8 @@ export function parseOpenAiVoice(voice: string): (typeof OPENAI_VOICES)[number] 
  */
 export function openaiTts(env: Record<string, string | undefined>, model: string): TtsAdapter {
   const cache = new Map<string, lkTts.TTS>();
+  /** Per-sentence instances (plain `openai.TTS`, no StreamAdapter), same key scheme as `cache`. */
+  const segCache = new Map<string, lkTts.TTS>();
   return {
     forReply(reply: { tts: PatientReply["tts"] }, voice: VoiceProfile): lkTts.TTS {
       const v = parseOpenAiVoice(reply.tts.voice || voice.ttsVoice);
@@ -57,6 +59,18 @@ export function openaiTts(env: Record<string, string | undefined>, model: string
           new openai.TTS({ model, voice: v as PluginVoice, speed, instructions, apiKey: env.OPENAI_API_KEY }),
         );
         cache.set(key, hit);
+      }
+      return hit;
+    },
+    forSegment(reply: { tts: PatientReply["tts"] }, instructions: string, voice: VoiceProfile): lkTts.TTS {
+      const v = parseOpenAiVoice(reply.tts.voice || voice.ttsVoice);
+      const { speed } = reply.tts;
+      const key = JSON.stringify([v, instructions, speed]);
+      let hit = segCache.get(key);
+      if (!hit) {
+        if (segCache.size >= MAX_CACHE) segCache.clear();
+        hit = new openai.TTS({ model, voice: v as PluginVoice, speed, instructions, apiKey: env.OPENAI_API_KEY });
+        segCache.set(key, hit);
       }
       return hit;
     },

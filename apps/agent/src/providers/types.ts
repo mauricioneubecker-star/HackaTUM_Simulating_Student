@@ -19,6 +19,19 @@ export interface TtsAdapter {
    * @returns A LiveKit TTS ready for `session.tts` / `ttsNode`.
    */
   forReply(reply: { tts: PatientReply["tts"] }, voice: VoiceProfile): tts.TTS;
+
+  /**
+   * Optional (#75 step 4): per-sentence synthesis. Return a TTS instance for ONE sentence with its own `instructions`
+   * (voice and speed come from `reply.tts`, as in `forReply`). Unlike `forReply` the instance is NOT wrapped in a
+   * `StreamAdapter`: the agent calls `synthesize(text)` once per sentence, so it can start the next sentence's request
+   * while the previous one is still being heard. Instances are cached by voice, instructions and speed. An adapter
+   * without this method gets the one-TTS-per-reply path (`forReply`).
+   * @param reply The reply whose `tts.voice` / `tts.speed` apply.
+   * @param instructions TTS instructions of this sentence (`segment.instructions ?? reply.tts.instructions`).
+   * @param voice The persona's voice profile.
+   * @returns A LiveKit TTS whose `synthesize(text)` is called per sentence.
+   */
+  forSegment?(reply: { tts: PatientReply["tts"] }, instructions: string, voice: VoiceProfile): tts.TTS;
 }
 
 /** Builds a fresh LiveKit STT instance (one per session). */

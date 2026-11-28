@@ -48,6 +48,16 @@ describe("createVoiceProviders", () => {
     expect(tts.forReply(reply("calm", "onyx"), voice)).not.toBe(a);
   });
 
+  it("#75: forSegment caches per voice, instructions and speed, apart from forReply", () => {
+    const tts = createVoiceProviders(env).tts;
+    const a = tts.forSegment!(reply("calm"), "sad", voice);
+    expect(tts.forSegment!(reply("other"), "sad", voice)).toBe(a); // reply instructions are not part of the key
+    expect(tts.forSegment!(reply("calm"), "angry", voice)).not.toBe(a);
+    expect(tts.forSegment!(reply("calm", "coral", 1.2), "sad", voice)).not.toBe(a);
+    expect(tts.forSegment!(reply("calm", "onyx"), "sad", voice)).not.toBe(a);
+    expect(a).not.toBe(tts.forReply(reply("sad"), voice));
+  });
+
   it("rejects an invalid voice with a clear error", () => {
     const { tts } = createVoiceProviders(env);
     expect(() => tts.forReply(reply("x", "bogus"), voice)).toThrow(/Invalid OpenAI ttsVoiceId "bogus"/);

@@ -1,5 +1,5 @@
 /**
- * Provider-independent abort filter (#3): applied by `createVoiceProviders` to every TTS instance an adapter returns
+ * Provider-independent abort filter (#3): applied by `createVoiceProviders` to every TTS instance an adapter returns (`forReply` and `forSegment`)
  * and every STT instance a factory builds, whatever the provider.
  *
  * Why at the provider seam: LiveKit 1.11 turns any error a TTS stream fails with into a `tts_error` with
@@ -59,7 +59,14 @@ export function quietAborts<T extends tts.TTS | stt.STT>(emitter: T, kind: "tts"
  * @returns The filtered adapter.
  */
 export function quietTtsAdapter(adapter: TtsAdapter): TtsAdapter {
-  return { forReply: (reply, voice) => quietAborts(adapter.forReply(reply, voice), "tts") };
+  const { forSegment } = adapter;
+  return {
+    forReply: (reply, voice) => quietAborts(adapter.forReply(reply, voice), "tts"),
+    // Only present when the provider has it: the agent falls back to `forReply` otherwise.
+    ...(forSegment
+      ? { forSegment: (reply, instructions, voice) => quietAborts(forSegment.call(adapter, reply, instructions, voice), "tts") }
+      : {}),
+  };
 }
 
 /**

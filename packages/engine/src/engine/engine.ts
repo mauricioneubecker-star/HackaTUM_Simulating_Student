@@ -491,7 +491,18 @@ export class RealPatientEngine implements PatientEngine {
     else signal?.addEventListener("abort", onAbort, { once: true });
     const unlink = (): void => signal?.removeEventListener("abort", onAbort);
     const run = parser
-      ? startReply({ speaker: this.parts.speaker, ctx, parser, signal: abort.signal, now: deps.now, t0, base, canaryLeaks: parser.leaks })
+      ? startReply({
+          speaker: this.parts.speaker,
+          ctx,
+          parser,
+          signal: abort.signal,
+          now: deps.now,
+          t0,
+          base,
+          canaryLeaks: parser.leaks,
+          sentencesSettled: true, // the canary cut lists decided sentences only
+          segmentInstructions: (tags) => deps.voiceStyler.instructions(profile.voice, plan.affect, tags),
+        })
       : emptyReply({ now: deps.now, t0, base });
     this.pending.set(replyId, { plan, run, external, abort, unlink });
     return {
@@ -500,6 +511,7 @@ export class RealPatientEngine implements PatientEngine {
       plan,
       tts,
       text: run.text,
+      ...(run.segments ? { segments: run.segments } : {}),
       ...(speakerPrompt !== undefined ? { speakerPrompt } : {}),
       done: run.done,
     };

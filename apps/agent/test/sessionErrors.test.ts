@@ -119,6 +119,24 @@ describe("quietAborts: provider-independent abort filter (#3 review)", () => {
     expect(seen).toEqual([real, { ttfbMs: 1 }]);
   });
 
+  it("#75: quietTtsAdapter covers forSegment too, and omits it when the adapter has none", () => {
+    const inner = new EventEmitter();
+    const calls: string[] = [];
+    const adapter = quietTtsAdapter({
+      forReply: () => new EventEmitter() as unknown as lkTts.TTS,
+      forSegment: (_r, instructions) => (calls.push(instructions), inner as unknown as lkTts.TTS),
+    });
+    const t = adapter.forSegment!({ tts: { voice: "x", instructions: "", speed: 1 } }, "sad", voice);
+    expect(t).toBe(inner);
+    expect(calls).toEqual(["sad"]);
+    const seen: unknown[] = [];
+    inner.on("error", (e) => seen.push(e));
+    expect(inner.emit("error", abortedTtsError())).toBe(false);
+    inner.emit("error", realError());
+    expect(seen).toHaveLength(1);
+    expect(quietTtsAdapter({ forReply: () => inner as unknown as lkTts.TTS }).forSegment).toBeUndefined();
+  });
+
   it("#3 review: any STT factory's instances drop abort errors and pass real ones", () => {
     const stt = quietSttFactory(() => new EventEmitter() as unknown as ReturnType<SttFactory>)();
     const seen: unknown[] = [];

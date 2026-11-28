@@ -74,6 +74,7 @@ export const cascadePipeline: VoicePipelineImpl = {
       encounter: ctx.encounter,
       profile,
       tts: providers.tts,
+      perSentenceTts: env.TTS_PER_SENTENCE?.trim() === "1", // #75 step 4, off until the listen check
       publish: ctx.publish,
       onTtsError: (e) => ctx.publish({ type: "error", message: "The patient's voice had a problem.", recoverable: e.recoverable }),
     });
