@@ -41,3 +41,4 @@ Full reports and a critical review: [`research/`](research/README.md). Sources a
 | [10-ocean-behaviour-mapping.md](10-ocean-behaviour-mapping.md) | Big Five → patient behaviour evidence, mapping, presets | R29 | done |
 | [11-voice-privacy-vendor-checks.md](11-voice-privacy-vendor-checks.md) | GDPR, EU residency per vendor, ElevenLabs tag passthrough, German STT/TTS | R30 | done |
 | [12-nemotron-and-dataset-licences.md](12-nemotron-and-dataset-licences.md) | Nemotron-Personas-Germany schema/Big Five, evaluation dataset licences | Q-C11, Q-F6 | done |
+| [13-architecture-vs-prior-work.md](13-architecture-vs-prior-work.md) | our architecture and build plan (K1–K18, P1–P10, D-CM13–D-CM15, T-CM2–T-CM11) checked against reports 01–12: what follows, contradicts or goes beyond the evidence; ranked changes | analysis of 01–12 (no new research) | done |
