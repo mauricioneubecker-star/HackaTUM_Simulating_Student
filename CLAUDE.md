@@ -54,7 +54,8 @@ the `CONTRACTS.md` sections your task touches → brief your human in 3–5 line
 → agree on **one** task (no issue → create it) → **claim it (§2.2) before any work**.
 
 **During:** stay inside the task; overlap with someone else's issue → stop, tell your human. Commit small and often;
-push at every working checkpoint, at least every ~60 min. Contract or architecture change → §2.4.
+push at every working checkpoint, at least every ~60 min. Contract or architecture change → §2.4. Check new comments on
+your own issues (`gh issue view <n> --comments`) at every checkpoint, at least every ~30 min; answer or act on them.
 
 **End** (also on "wrap up" or long context): update the issue (§2.2); update your status file; record decisions,
 contract changes, messages; `git pull --rebase`, commit, push; summarise in 3–5 lines. **Not finished until the
