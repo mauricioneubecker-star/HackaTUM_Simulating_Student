@@ -57,6 +57,9 @@
 the same questions, but they feel different (judging criterion "personality").
 **Engine settings for the expectations below:** `DIRECTOR=rules`. With `DIRECTOR=llm` (D-CM18, D-CM30: the brain's
 topics and acts count as stated) the brain may phrase or time facts differently. The stages in the table stay the target either way.
+*(D-CM39, 2026-11-28: `.env.example` now defaults to `DIRECTOR=llm`, `BRAIN_MODEL=gpt-5.4-mini`, `BRAIN_TIMEOUT_MS=2000`;
+existing `.env` files keep their old values, so update yours. `DIRECTOR=rules` stays the free fallback. The expectations
+above were written for `rules`; the #70 judge results show where `llm` differs.)*
 
 Target length is about 3 minutes: Frank gets the full run (about 1:45), Linda the short run marked **L** (about 1:15).
 
