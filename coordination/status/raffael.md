@@ -1,12 +1,14 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-28 16:47
-- **MESSAGES read up to:** 2026-11-28 16:47 (main 7443ee8 and final layout handoff)
+- **Last updated:** 2026-11-28 17:36
+- **MESSAGES read up to:** 2026-11-28 17:31 (main 3231b97)
 
 Only this person's agent edits this file (`CLAUDE.md` §2).
 
 ## Now working on
+
+**17:36 new-account pickup:** nothing actionable for RM. #32 is `status:review`: CM's human marked the live voice run on the real engine done (coordinator 16:33); CM's implementer session closes it with a pointer, and the probe write-up is optional. #7 stays parked (D-CM34/D-CM35); the audit issues #82–#91 are Stage 2 and parked as well (17:28). RM is waiting for a new task from Raffael/CM, with no paid run and no product work.
 
 Raffael is switching Codex/chat accounts and requested `raffael_handoff.md` (#73). Portable context is published at [raffael_handoff.md](raffael_handoff.md); stop after this final handoff. D-CM42 arrived during the handoff: existing RM replay/evaluation logs were preserved after JSON/secret checks; no new runs. No product implementation resumes; Stage 2 stays parked and Stage 3 excluded.
 
