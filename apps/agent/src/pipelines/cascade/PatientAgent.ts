@@ -27,7 +27,7 @@
  * `metrics.stoppedSpeakingAt` (spoken) or the `llmNode` call time (typed); `ttsFirstAudio` is measured in `ttsNode`.
  */
 import { tts as lkTts, toStream, voice } from "@livekit/agents";
-import type { llm, stt } from "@livekit/agents";
+import type { llm, metrics, stt } from "@livekit/agents";
 import { ReadableStream } from "node:stream/web";
 import type { AudioFrame } from "@livekit/rtc-node";
 import type { Encounter, EncounterReply, PersonaProfile, VipStateEvent } from "@vip/shared";
@@ -55,6 +55,12 @@ export interface PatientAgentOptions {
    * session TTS's events to the session). Default: log only.
    */
   onTtsError?: (error: TtsErrorEvent) => void;
+  /**
+   * Called for every `metrics_collected` (TTSMetrics) of per-reply / per-sentence TTS instances that are not the
+   * session TTS (LiveKit forwards only the session TTS's metrics to `session.on(MetricsCollected)`), so the usage
+   * recording (#72) sees them (#153). Default: none.
+   */
+  onTtsMetrics?: (m: metrics.TTSMetrics) => void;
   /** Sends one `vip.state` event (used for a recoverable `error` when an engine call fails). Default: none. */
   publish?: (e: VipStateEvent) => void;
   /** Wall clock in epoch ms (default Date.now; injectable for tests). */
@@ -484,6 +490,9 @@ export class PatientAgent extends voice.Agent {
       this.log(`tts error (recoverable=${e.recoverable}): ${e.error?.message ?? String(e.error)}`);
       this.opts.onTtsError?.(e);
     });
+    // Not the session TTS (skipped above), so its metrics never reach the session handler: route them here (#153).
+    // A StreamAdapter forwards its wrapped TTS's metrics, so subscribing to the instance we got is enough (no double).
+    t.on("metrics_collected", (m) => this.opts.onTtsMetrics?.(m));
   }
 
   /**

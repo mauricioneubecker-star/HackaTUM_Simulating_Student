@@ -13,6 +13,7 @@ import { fakeEngineFactory } from "@vip/shared/testing";
 import { loadRepoCase } from "@vip/shared/testing/contract";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PatientAgent, type TtsErrorEvent } from "../src/pipelines/cascade/PatientAgent.js";
+import { usageMetricsHandler } from "../src/usageMetrics.js";
 import type { TtsAdapter } from "../src/providers/index.js";
 
 const CASE = loadRepoCase("angina-stable-001");
@@ -289,6 +290,7 @@ function setup(o: { ignoreAbort?: boolean; pendingCommitWaitMs?: number; engine?
   const adapter: TtsAdapter = o.adapter?.(fakeTts) ?? { forReply: () => fakeTts as unknown as lkTts.TTS };
   const logs: string[] = [];
   const ttsErrors: TtsErrorEvent[] = [];
+  const ttsMetrics: unknown[] = [];
   const agent = new PatientAgent({
     encounter: enc,
     profile: wrapped.engine.profile,
@@ -297,11 +299,12 @@ function setup(o: { ignoreAbort?: boolean; pendingCommitWaitMs?: number; engine?
     ...(o.sttJunkFilter !== undefined ? { sttJunkFilter: o.sttJunkFilter } : {}),
     log: (l) => logs.push(l),
     onTtsError: (e) => ttsErrors.push(e),
+    onTtsMetrics: (m) => ttsMetrics.push(m),
     publish: (e) => published.push(e),
     now: () => clock.t,
   });
   Object.defineProperty(agent, "session", { value: { connOptions: { ttsConnOptions: {} }, tts: sessionTts } });
-  return { agent, enc, logger, clock, logs, ttsErrors, fakeTts, sessionTts, states, published, ...wrapped };
+  return { agent, enc, logger, clock, logs, ttsErrors, ttsMetrics, fakeTts, sessionTts, states, published, ...wrapped };
 }
 
 /** One chat message for a context. */
@@ -727,6 +730,27 @@ describe("PatientAgent: aborts are not errors (#3, live voice test)", () => {
     const real = { type: "tts_error", timestamp: 0, label: "fake", error: new Error("429 quota"), recoverable: false };
     h.fakeTts.emit("error", real);
     expect(h.ttsErrors).toEqual([real]);
+  });
+
+  it("#153: metrics of per-reply / per-segment TTS instances are routed once each; the session TTS's are not", () => {
+    const h = setup();
+    const watch = (t: unknown) => (h.agent as unknown as { watchTts(t: unknown): void }).watchTts(t);
+    const seg = Object.assign(new EventEmitter(), {});
+    const tm = { type: "tts_metrics", charactersCount: 10, audioDurationMs: 1000 };
+    watch(h.fakeTts); // forReply instance
+    watch(h.fakeTts); // same instance again (cached adapter): still one listener
+    watch(seg); // forSegment instance
+    watch(h.sessionTts); // the session's own TTS: LiveKit already forwards it
+    h.fakeTts.emit("metrics_collected", tm);
+    seg.emit("metrics_collected", tm);
+    h.sessionTts.emit("metrics_collected", tm);
+    expect(h.ttsMetrics).toEqual([tm, tm]);
+    // through the real usage mapping: exactly one gpt-4o-mini-tts entry per emitted metric
+    const entries: unknown[] = [];
+    const record = usageMetricsHandler({ record: (e) => void entries.push(e), flush: async () => {} }, { stt: "gpt-4o-transcribe", tts: "gpt-4o-mini-tts", realtime: "gpt-realtime" });
+    for (const m of h.ttsMetrics) record(m as never);
+    expect(entries).toHaveLength(2);
+    expect(entries[0]).toMatchObject({ kind: "tts", model: "gpt-4o-mini-tts" });
   });
 
   it("#3: preemptive generation on the real engine: overlapping, aborted and interrupted replies never hit EngineBusyError", async () => {

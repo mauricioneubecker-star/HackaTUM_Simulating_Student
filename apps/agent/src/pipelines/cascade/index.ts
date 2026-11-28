@@ -75,6 +75,7 @@ export const cascadePipeline: VoicePipelineImpl = {
    */
   async start(ctx: PipelineContext): Promise<voice.AgentSession> {
     const { profile, providers, env } = ctx;
+    const recordUsage = ctx.voiceModels ? usageMetricsHandler(ctx.usage, ctx.voiceModels) : undefined;
     const agent = new PatientAgent({
       encounter: ctx.encounter,
       profile,
@@ -83,6 +84,7 @@ export const cascadePipeline: VoicePipelineImpl = {
       sttJunkFilter: sttJunkFilterEnabled(env), // #98, default on
       sttPrompt: sttPrompt(env), // #98: an echo of the opt-in STT prompt is dropped
       publish: ctx.publish,
+      onTtsMetrics: (m) => recordUsage?.(m), // #153: per-reply/per-sentence TTS instances are not the session TTS
       onTtsError: (e) => ctx.publish({ type: "error", message: "The patient's voice had a problem.", recoverable: e.recoverable }),
     });
     const v = profile.voice;
