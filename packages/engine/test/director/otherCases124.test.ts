@@ -63,7 +63,7 @@ describe("#124 p12 — lays and openers", () => {
   });
   it("t2dm replay phrase bank openers do not repeat the F-fatigue tiredness (p12)", () => {
     const bank = JSON.parse(readFileSync(new URL("../../../../cases/phrases/t2dm-newonset-001.phrases.json", import.meta.url), "utf8"));
-    const openers: string[] = JSON.stringify(bank).includes("opener") ? collectOpeners(bank) : [];
+    const openers: string[] = JSON.stringify(bank).includes("openers") ? collectOpeners(bank) : [];
     expect(openers.length).toBeGreaterThan(0);
     for (const o of openers) expect(o).not.toMatch(/tired/i);
   });
@@ -78,7 +78,7 @@ function collectOpeners(node: unknown): string[] {
   if (Array.isArray(node)) return node.flatMap(collectOpeners);
   if (node && typeof node === "object") {
     return Object.entries(node).flatMap(([k, v]) =>
-      k === "opener" && Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : collectOpeners(v));
+      k === "openers" && Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : collectOpeners(v));
   }
   return [];
 }
