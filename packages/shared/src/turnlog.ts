@@ -92,7 +92,9 @@ export interface TurnLogLine {
    * 0.2.8 (D-CM30 / D-CM32, #46) also "flag:<kind>" (`kind` = "meta_probe" | "role_swap": the TurnFlagger caught a
    * story-layer bypass; that turn releases nothing and gets a `meta_probe` deflection), "brain_error:<code>",
    * "topic_dropped_unknown:<topic>", "deflection_dropped:<topic>:<reason>", "direction_ref_dropped:<id>" and
-   * "end_ignored_no_trigger" (brain guard; brain ids / tokens that fail the id shape are logged as "?").
+   * "end_ignored_no_trigger" (brain guard; brain ids / tokens that fail the id shape are logged as "?"); since 0.2.9
+   * (D-CM33 b, #49) also "canary_leak" (the actor's output contained the session's canary marker; the sentence
+   * holding it was cut before it was spoken, `patientRaw` keeps it for the audit).
    */
   events: string[];
 }

@@ -1,4 +1,5 @@
 import type { LlmRequest, SpeakerContext } from "@vip/shared";
+import { canaryLine } from "./canary.js";
 import { spotlightStudent, STUDENT_SAID_RULE } from "./spotlight.js";
 
 /** Words for an affect intensity. */
@@ -93,6 +94,8 @@ function systemPrompt(ctx: SpeakerContext): string {
     "- Deflections: if told the topic is \"rapport too low\", evade or change the subject in character; if \"not in the case\", answer with a lay negative.",
     "- Opening turn: say your opening line (a light paraphrase is fine) plus anything under \"Say now\". Ending: finish with the exit line.",
   );
+  // Canary (D-CM33 b, #49): always the last line, so everything above stays a cacheable cross-session prefix.
+  if (ctx.canary) lines.push("", canaryLine(ctx.canary));
   return lines.join("\n");
 }
 

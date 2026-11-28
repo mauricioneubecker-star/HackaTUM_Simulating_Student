@@ -35,6 +35,8 @@ export interface SpeakerContextInput {
   historyTurns: number;
   /** Guarded stage direction (brain), if any. */
   direction?: SpeakerContext["direction"];
+  /** The session's canary marker (D-CM33 b, #49), if any. */
+  canary?: string;
 }
 
 /**
@@ -88,6 +90,7 @@ export function buildSpeakerContext(input: SpeakerContextInput): SpeakerContext 
   const lieStance = lieStanceFor(facts, state, plan);
   return {
     personaId: persona.id,
+    ...(input.canary ? { canary: input.canary } : {}),
     person: persona.person,
     styleRules: [...profile.styleRules],
     rules: {
