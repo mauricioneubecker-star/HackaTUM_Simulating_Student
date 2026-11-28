@@ -5,8 +5,8 @@ Images for X-ray / MRI results (#133 / #134, D-LM4 accepted as D-CM53). The tabl
 
 Rules: real images only (no AI-generated images); licence read per file from the Wikimedia Commons file page (only
 public domain, CC0, CC BY, CC BY-SA); each file at most 400 kB; file names are opaque ids that say nothing about the
-content. Every image and its report are **unchecked drafts** until a teammate with medical background has looked;
-then set `checked` in the table and "checked" here. Training material, not for diagnosis. No patient data: none of
+content. Every image and its report were drafted by an agent and then reviewed by an AI agent (Claude Opus 5.5, 2026-11-28,
+#165; decision D-CM67: the team has no medical member); no human with medical background has looked. Training material, not for diagnosis. No patient data: none of
 the files carries a name, date of birth or ID, and EXIF data was removed.
 
 Changes made to every file: resized so the longest side is at most 1024 px (smaller originals keep their size),
@@ -30,7 +30,7 @@ images (ib-e58b, ib-63a7, ib-b90c) are not to be shown (CONTRACTS §2, Images; o
 - **Changes:** resized from the 1280 x 1464 px Commons rendering (original 1929 x 2207 px) to 895 x 1024 px.
 - **Open point for the medical check:** the film is of a woman (faint breast shadows) and is also the chest X-ray of
   the male personas of angina and t2dm, and the fallback for every other case.
-- **Checked:** no
+- **Checked:** AI agent review (Claude Opus 5.5, 2026-11-28, #165, D-CM67); no human with medical background has looked
 
 ## ib-a41f.jpg
 
@@ -43,7 +43,7 @@ images (ib-e58b, ib-63a7, ib-b90c) are not to be shown (CONTRACTS §2, Images; o
 - **Author:** Mikael Häggström, M.D.
 - **Licence:** CC0 (Creative Commons Zero, Public Domain Dedication)
 - **Changes:** resized from the 1280 x 1818 px Commons rendering (original 1466 x 2082 px) to 721 x 1024 px.
-- **Checked:** no
+- **Checked:** AI agent review (Claude Opus 5.5, 2026-11-28, #165, D-CM67); no human with medical background has looked
 
 ## ib-0d93.jpg
 
@@ -55,7 +55,7 @@ images (ib-e58b, ib-63a7, ib-b90c) are not to be shown (CONTRACTS §2, Images; o
 - **Author:** Mikael Häggström, M.D.
 - **Licence:** CC0 (Creative Commons Zero, Public Domain Dedication)
 - **Changes:** resized from the original 1067 x 1913 px to 571 x 1024 px.
-- **Checked:** no
+- **Checked:** AI agent review (Claude Opus 5.5, 2026-11-28, #165, D-CM67); no human with medical background has looked
 
 ## ib-e58b.jpg
 
@@ -67,7 +67,7 @@ images (ib-e58b, ib-63a7, ib-b90c) are not to be shown (CONTRACTS §2, Images; o
 - **Licence:** CC BY-SA 4.0 (Creative Commons Attribution-Share Alike 4.0,
   https://creativecommons.org/licenses/by-sa/4.0/); this converted file is shared under the same licence.
 - **Changes:** converted from PNG to JPEG at the original size (724 x 851 px); no crop, no resize.
-- **Checked:** no
+- **Checked:** AI agent review (Claude Opus 5.5, 2026-11-28, #165, D-CM67); no human with medical background has looked
 
 ## ib-63a7.jpg
 
@@ -83,11 +83,11 @@ images (ib-e58b, ib-63a7, ib-b90c) are not to be shown (CONTRACTS §2, Images; o
 - **Licence:** CC BY-SA 4.0 (Creative Commons Attribution-Share Alike 4.0,
   https://creativecommons.org/licenses/by-sa/4.0/); this re-encoded file is shared under the same licence.
 - **Changes:** re-encoded as greyscale JPEG at the original size (902 x 895 px); no crop, no resize.
-- **Checked:** no
+- **Checked:** AI agent review (Claude Opus 5.5, 2026-11-28, #165, D-CM67); no human with medical background has looked
 
 ## ib-b90c.jpg
 
-- **Shows:** chest X-ray, PA view, with an airspace opacity in the right mid to lower zone. By the uploader's
+- **Shows:** chest X-ray, PA view, with an airspace opacity in the right mid zone. By the uploader's
   description (German): pneumococcal pneumonia of the apical segment of the right lower lobe in a 59-year-old woman;
   the lateral view assigns the opacity to segment VI. No arrows, circles or text in the image. Not a normal study.
 - **Commons title:** File:Pneumokokkenpneumonie apikaler Unterlappen rechts 59W - CR pa und seitlich - 001.jpg (the
@@ -105,4 +105,4 @@ images (ib-e58b, ib-63a7, ib-b90c) are not to be shown (CONTRACTS §2, Images; o
   it and adapt the exam wording (mid zone / apical lower-lobe segment), or drop `imageBankId` from the pneumonia
   entry (report only) until a fitting film is found. With the male persona (Walter Klein) the film contradicts the
   case visibly (breast shadows; opacity in the mid zone, exam findings at the right base).
-- **Checked:** no
+- **Checked:** AI agent review (Claude Opus 5.5, 2026-11-28, #165, D-CM67); no human with medical background has looked

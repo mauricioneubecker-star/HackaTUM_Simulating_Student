@@ -175,7 +175,7 @@
     "diagnostics": {
       "labsPanel": "Laboratory tests",
       "imaging": [
-        { "modality": "xray", "region": "chest", "imageBankId": "ib-7c2e", "report": "PA view. Lungs clear, no consolidation, pleural effusion or pneumothorax. Heart size and mediastinal contours normal. Costophrenic angles sharp. No bony injury seen.", "impression": "No acute cardiopulmonary abnormality." },
+        { "modality": "xray", "region": "chest", "imageBankId": "ib-7c2e", "report": "PA view. Lungs clear, no consolidation, pleural effusion or pneumothorax. Heart size and mediastinal contours normal. Costophrenic angles sharp. Bony thorax unremarkable.", "impression": "No acute cardiopulmonary abnormality." },
         { "modality": "mri", "report": "No abnormality detected in the imaged region.", "impression": "No significant abnormality." }
       ],
       "indications": [
