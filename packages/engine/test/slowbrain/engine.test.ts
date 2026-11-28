@@ -21,6 +21,8 @@ import { personaFactory } from "../../src/persona/index.js";
 import { mostRepeatedGrams } from "../../src/slowbrain/antiRepeat.js";
 import { buildSpeakerMessages } from "../../src/speaker/prompt.js";
 import { replay, type EvalScript } from "../../src/eval/replay.js";
+import { inventsFamilyMedicalHistory } from "../../src/slowbrain/keeper.js";
+import { UsageMeter } from "../../src/scenarios/core.js";
 import { FileCaseRepository } from "../../src/cases/repository.js";
 
 const ANGINA = loadRepoCase("angina-stable-001");
@@ -249,6 +251,46 @@ describe("slow brain cannot touch lie stance, releases, gates or ICE (#105)", ()
     expect(log[4]!.events).toContain("slow_brain_dropped:note");
     expect(seen[4]!.slowNote).toBeUndefined();
     expect(seen[4]!.avoidPhrases).toEqual(["fine"]);
+  });
+});
+
+describe("improvised-detail deny-list (#105 cold review)", () => {
+  it("flags a relative together with an illness, either order; harmless details pass", () => {
+    for (const t of ["father had a heart attack", "uncle: died of cancer at 60", "my diabetes runs in the family", "mother stroke last year"]) expect(inventsFamilyMedicalHistory(t)).toBe(true);
+    for (const t of ["dog Max", "brother Tom lives in Leipzig", "weekend: gardening", "pet: cat named Luna"]) expect(inventsFamilyMedicalHistory(t)).toBe(false);
+  });
+
+  it("an improvised family-history detail is dropped, the harmless one kept", async () => {
+    const seen: SpeakerContext[] = [];
+    const llm = planLlm(() => ({ improvised: [{ key: "father", value: "had a heart attack at 55" }, { key: "dog", value: "Max" }] }));
+    const log = await drive(engine(llm, { slowBrain: lockstep }, seen), LINES.slice(0, 5));
+    expect(log[4]!.events).toContain("slow_brain_dropped:improvised");
+    expect(seen[4]!.memory).toEqual(["dog: Max"]);
+  });
+});
+
+describe("slow call at session end (#105 cold review)", () => {
+  it("settleSlowBrain({all}) awaits a pending call, so its usage is metered; without it the call is still in flight", async () => {
+    const llm = new FakeLlmClient(() => JSON.stringify({ note: "x" }), { firstTokenMs: 40 });
+    const meter = new UsageMeter(llm, false);
+    const e = engine(meter as unknown as FakeLlmClient, { slowBrain: lockstep }, []);
+    await drive(e, LINES.slice(0, 2)); // call started after turn 2, no later turn
+    expect(meter.byModel["gpt-5.4-mini"]?.outputTokens ?? 0).toBe(0);
+    await e.settleSlowBrain?.({ all: true });
+    expect(meter.byModel["gpt-5.4-mini"]!.outputTokens).toBeGreaterThan(0);
+  });
+
+  it("replay() starts no call that no later turn can use (slow_brain_skip:end) and meters all it started", async () => {
+    const repo = new FileCaseRepository(join(findRepoRoot(), "cases"));
+    const caseFile = (await repo.get("angina-stable-001"))!;
+    const llm = new FakeLlmClient(() => JSON.stringify({ note: "slow" }), { firstTokenMs: 20 });
+    const meter = new UsageMeter(llm, false);
+    const script: EvalScript = { id: "t", description: "", caseId: "angina-stable-001", personas: ["P-worrier"], kind: "long", turns: LINES.slice(0, 4) };
+    const lines = await replay(script, createEngineFactory(), { caseFile, personaId: "P-worrier" as PersonaId, llm: meter, config: { speaker: "template", speakerModel: "none", llmMode: "fake", slowBrain: { ...SLOW_CFG } } });
+    // every=2: after turn 2 (usable at 4) yes; after turn 4 no turn 6 exists, skipped
+    expect(llm.requests).toHaveLength(1);
+    expect(meter.byModel["gpt-5.4-mini"]!.calls).toBe(1);
+    expect(lines.find((l) => l.turn === 4)!.events).toContain("slow_brain_skip:end");
   });
 });
 

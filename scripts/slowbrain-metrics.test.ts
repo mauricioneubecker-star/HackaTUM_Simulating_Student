@@ -5,7 +5,7 @@
  */
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { computeMetrics, dimStats, parseArmArgs, parseRunText, percentile, renderMarkdown, scriptIdOf, slowBrainOf } from "./slowbrain-metrics.js";
+import { computeMetrics, dimStats, hygieneLine, hygieneOf, metaCostUsd, usageCacheByKind, parseArmArgs, parseRunText, percentile, renderMarkdown, scriptIdOf, slowBrainOf } from "./slowbrain-metrics.js";
 
 const FIX = join(import.meta.dirname, "fixtures", "slowbrain");
 const specs = [
@@ -14,6 +14,12 @@ const specs = [
 ];
 
 describe("helpers", () => {
+  it("metaCostUsd prices known models and ignores unpriced labels instead of throwing", () => {
+    const known = metaCostUsd({ "gpt-5.4-mini": { inputTokens: 1_000_000, outputTokens: 0 } });
+    expect(known).toBeCloseTo(0.75, 5);
+    expect(metaCostUsd({ "gpt-5.4-mini": { inputTokens: 1_000_000, outputTokens: 0 }, "fake-model": { inputTokens: 5, outputTokens: 5 } })).toBeCloseTo(0.75, 5);
+    expect(metaCostUsd(undefined)).toBe(0);
+  });
   it("percentile is nearest-rank and null when empty", () => {
     expect(percentile([], 0.5)).toBeNull();
     expect(percentile([10, 20, 30, 40], 0.5)).toBe(20);
@@ -98,5 +104,36 @@ describe("computeMetrics on fixtures", () => {
   });
   it("throws on a missing folder", () => {
     expect(() => computeMetrics([{ arm: "X", dirs: [join(FIX, "nope")] }])).toThrow(/not found/);
+  });
+});
+
+describe("cache and hygiene (#120 / #121 / #122)", () => {
+  const turn = (o: Record<string, unknown>): Record<string, any> => ({ turn: 1, released: [{ id: "F-a" }], iceRevealed: [], events: [], tokens: { speakerIn: 1000, speakerCached: 0 }, patientRaw: "Hi.", ...o });
+  it("speaker cached share counts calls and tokens", () => {
+    const h = hygieneOf([turn({ tokens: { speakerIn: 1000, speakerCached: 800 } }), turn({}), turn({ tokens: { speakerIn: 0 } })]);
+    expect(h).toMatchObject({ speakerCalls: 2, speakerCachedCalls: 1, speakerIn: 2000, speakerCached: 800 });
+  });
+  it("counts invented / unreleased ref markers and the engine's ref events, not released ones", () => {
+    const h = hygieneOf([turn({ patientRaw: "Twenty a day {F-a}. Maybe {F-1}{I-1}." }), turn({ patientRaw: "{}", events: ["unexpected_ref:F-9", "flag:meta_probe"] })]);
+    expect(h.strayRefs).toBe(3); // {F-1}, {I-1}, and the empty marker
+    expect(h.refEvents).toBe(1);
+    expect(h.metaProbeTurns).toBe(1);
+  });
+  it("usageCacheByKind splits brain and speaker, skips junk lines", () => {
+    const text = [
+      { kind: "brain", inputTokens: 2000, cachedTokens: 1500 },
+      { kind: "brain", inputTokens: 2000, cachedTokens: 0 },
+      { kind: "speaker", inputTokens: 1000 },
+    ].map((x) => JSON.stringify(x)).join("\n") + "\nnot json\n";
+    const k = usageCacheByKind(text);
+    expect(k.brain).toEqual({ calls: 2, cachedCalls: 1, inputTokens: 4000, cachedTokens: 1500 });
+    expect(k.speaker).toMatchObject({ calls: 1, cachedCalls: 0 });
+  });
+  it("the report has one hygiene line per arm; brain share is n/a without a usage file", () => {
+    const r = computeMetrics(specs);
+    const md = renderMarkdown(r);
+    expect(md).toContain("## Cache and prompt hygiene");
+    expect(md).toContain("- **A**: brain n/a");
+    expect(hygieneLine(r.arms[0]!)).toMatch(/speaker 0\/\d+ calls cached \(0% of input tokens\); stray ref markers 0/);
   });
 });

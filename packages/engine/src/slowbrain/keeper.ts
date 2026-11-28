@@ -12,6 +12,21 @@ import type { SlowPlan } from "./schema.js";
 /** Most improvised details kept over a session (oldest dropped first). */
 export const IMPROVISED_KEEP_MAX = 12;
 
+const KIN = "(?:father|mother|dad|mom|mum|brother|sister|sibling|uncle|aunt|grandfather|grandmother|grandpa|grandma|parent|parents|son|daughter|cousin|husband|wife|family)";
+const DISEASE = "(?:heart attack|heart disease|stroke|cancer|diabetes|angina|cardiac|infarct|aneurysm|blood pressure|cholesterol|died of|passed away from)";
+/** Kinship near a medical term (either order, within 60 characters): invented family medical history is a medical fact. */
+const KIN_MEDICAL = new RegExp(`\\b${KIN}\\b[^.]{0,60}\\b${DISEASE}|\\b${DISEASE}\\b[^.]{0,60}\\b${KIN}\\b`, "i");
+
+/**
+ * Deny-list for improvised details: a relative together with an illness would let the slow brain invent family history
+ * (a medical fact only the case may state).
+ * @param text Key and value of one improvised detail.
+ * @returns True when the detail must be dropped.
+ */
+export function inventsFamilyMedicalHistory(text: string): boolean {
+  return KIN_MEDICAL.test(text);
+}
+
 /** The part of the newest plan that is still in force. */
 export interface ActivePlan {
   moodTarget?: NonNullable<SlowPlan["moodTarget"]>;
@@ -61,7 +76,14 @@ export class SlowPlanKeeper {
     const clean: SlowPlan = {
       moodTarget: { ...p.moodTarget },
       note: p.note && !drop("note", p.note) ? p.note : "",
-      improvised: p.improvised.filter((i) => !drop("improvised", `${i.key} ${i.value}`)),
+      improvised: p.improvised.filter((i) => {
+        const text = `${i.key} ${i.value}`;
+        if (inventsFamilyMedicalHistory(text)) {
+          events.push("slow_brain_dropped:improvised");
+          return false;
+        }
+        return !drop("improvised", text);
+      }),
       avoidPhrases: p.avoidPhrases.filter((a) => !drop("avoid", a)),
     };
     for (const i of clean.improvised) {

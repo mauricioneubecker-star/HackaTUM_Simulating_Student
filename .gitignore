@@ -30,3 +30,7 @@ playwright-report/
 # Claude Code: agent worktrees and personal settings (local only)
 .claude/worktrees/
 .claude/settings.local.json
+
+# #105 dry runs of scripts/slowbrain-run.ts (free, notional cost)
+logs/scenarios/dry-*
+logs/slowbrain-runs/ledger.dry.jsonl

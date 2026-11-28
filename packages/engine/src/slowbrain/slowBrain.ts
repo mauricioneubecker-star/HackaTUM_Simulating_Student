@@ -10,7 +10,7 @@ import { buildSlowMessages, type SlowBrainInput } from "./prompt.js";
 import { parseSlowPlan, SlowBrainError, type SlowBrainErrorCode, type SlowPlan } from "./schema.js";
 
 /** Output token cap of one call (reasoning tokens count against it on reasoning models). */
-export const SLOW_MAX_TOKENS = 2000;
+export const SLOW_MAX_TOKENS = 4000;
 
 /** Token usage of one call. */
 export interface SlowUsage {

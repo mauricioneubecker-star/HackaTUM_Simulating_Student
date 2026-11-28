@@ -21,9 +21,9 @@ import { loadEvalScripts, replay, type EvalScript } from "../eval/replay.js";
 export const DEFAULT_MAX_USD_LIVE = 1;
 
 /** Usage text. */
-export const SCENARIO_USAGE = `Usage: npm run scenario -w @vip/engine -- [--scripts <dir>] [--only <id,...>] [--out <dir>]
+export const SCENARIO_USAGE = `Usage: npm run scenario -w @vip/engine -- [--scripts <dir[,dir…]>] [--only <id,...>] [--out <dir>]
        [--live] [--max-usd <n>] [--label <s>]
-Runs every script x persona of <dir> (default packages/engine/evals, includes the RUNBOOK §4 scripts) through the real
+Runs every script x persona of <dir>(s) (default packages/engine/evals, includes the RUNBOOK §4 scripts; not evals/experiments/) through the real
 engine. Engine switches from env: SPEAKER, LLM_MODE, DIRECTOR, BRAIN_MODEL, BRAIN_TIMEOUT_MS, BRAIN_REASONING, SLOW_BRAIN[_MODEL|_REASONING|_EVERY|_TIMEOUT_MS], SPEAKER_ANTI_REPEAT (free by default).
 A config that makes paid calls refuses to start without --live; --max-usd (default ${DEFAULT_MAX_USD_LIVE.toFixed(2)} with --live) stops before the next turn.
 Output: <out>/<scriptId>.<personaId>.jsonl + meta.json (default out: logs/scenarios/<YYYY-MM-DD-HHMM>_<label>).`;
@@ -253,8 +253,11 @@ export async function runScenarios(args: ScenarioArgs, ctx: ScenarioContext): Pr
   const maxUsd = args.maxUsd ?? (paid ? DEFAULT_MAX_USD_LIVE : undefined);
 
   const abs = (p: string): string => (isAbsolute(p) ? p : resolve(cwd, p));
-  const scriptsDir = args.scripts ? abs(args.scripts) : join(ctx.repoRoot, "packages", "engine", "evals");
-  let scripts = loadEvalScripts(scriptsDir);
+  // `--scripts` takes one folder or a comma-separated list (#105: `evals` plus `evals/experiments`); ids must be unique.
+  const scriptsDirs = args.scripts ? args.scripts.split(",").map((d) => abs(d.trim())).filter(Boolean) : [join(ctx.repoRoot, "packages", "engine", "evals")];
+  let scripts = scriptsDirs.flatMap((d) => loadEvalScripts(d));
+  const dup = scripts.map((s) => s.id).filter((id, i, a) => a.indexOf(id) !== i);
+  if (dup.length) throw new Error(`duplicate script id(s) across --scripts folders: ${[...new Set(dup)].join(", ")}`);
   if (args.only) {
     const unknown = args.only.filter((id) => !scripts.some((s) => s.id === id));
     if (unknown.length) throw new Error(`unknown script id(s): ${unknown.join(", ")} (have ${scripts.map((s) => s.id).join(", ")})`);

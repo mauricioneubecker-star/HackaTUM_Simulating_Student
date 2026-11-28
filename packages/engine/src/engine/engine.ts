@@ -165,6 +165,8 @@ export class RealPatientEngine implements PatientEngine {
   private readonly slowKeeper: SlowPlanKeeper;
   /** #105: rapport and affect after each turn, for the slow brain's input (last entry per turn). */
   private readonly trail: AffectTrailEntry[] = [];
+  /** #105: scripted student turns (text runner), so no slow call starts that no later turn can use. */
+  private plannedTurns: number | undefined;
 
   /** @param parts Case, persona, config and the resolved per-session parts. */
   constructor(private readonly parts: EngineParts) {
@@ -491,11 +493,13 @@ export class RealPatientEngine implements PatientEngine {
    * #105: start a slow-brain call after a committed turn when it is due (every N-th turn, not the opener, not at the end).
    * Never throws: the commit must not fail because of it.
    * @param turn The committed turn.
-   * @returns Events for the committed turn's log line (`slow_brain_start:<model>`, or `slow_brain_skip:busy`).
+   * @returns Events for the committed turn's log line (`slow_brain_start:<model>`, `slow_brain_skip:busy`, or
+   *   `slow_brain_skip:end` when lockstep and the script has no turn t+2 to use the plan).
    */
   private startSlow(turn: number): string[] {
     const cfg = this.parts.config.slowBrain;
     if (!this.slow || !cfg || turn < 1 || turn % cfg.every !== 0 || this.state.ended) return [];
+    if (cfg.lockstep && this.plannedTurns !== undefined && turn + 2 > this.plannedTurns) return ["slow_brain_skip:end"];
     try {
       return this.slow.start(this.slowInput(turn)) ? [`slow_brain_start:${cfg.model}`] : ["slow_brain_skip:busy"];
     } catch {
@@ -541,10 +545,20 @@ export class RealPatientEngine implements PatientEngine {
 
   /**
    * #105: lets the text scenario runner wait for the slow call started after turn t before turn t+2 (`lockstep` only).
+   * @param opts `all`: wait for any pending call (session end), so its usage is metered.
    * @returns Resolves when the call the next turn would use has finished; at once otherwise.
    */
-  async settleSlowBrain(): Promise<void> {
-    if (this.slow && this.parts.config.slowBrain?.lockstep) await this.slow.settle(this.state.turn - 1);
+  async settleSlowBrain(opts?: { all?: boolean }): Promise<void> {
+    if (!this.slow || !this.parts.config.slowBrain?.lockstep) return;
+    await this.slow.settle(opts?.all ? Infinity : this.state.turn - 1);
+  }
+
+  /**
+   * #105: the text runner's script length (see `PatientEngine.expectTurns`).
+   * @param n Number of scripted student turns.
+   */
+  expectTurns(n: number): void {
+    this.plannedTurns = n;
   }
 
   /**

@@ -36,6 +36,15 @@ const expensive: LlmClient & { calls: number } = {
 };
 
 describe("scenario runner (#70)", () => {
+  it("--scripts takes several folders; the default set excludes evals/experiments (#105)", async () => {
+    const dflt = await runScenarios(parseScenarioArgs(["--only", "angina-repeat", "--out", tmp()]), { env: FREE, repoRoot: ROOT });
+    expect(dflt.runs).toHaveLength(2);
+    await expect(runScenarios(parseScenarioArgs(["--only", "angina-detail-recall", "--out", tmp()]), { env: FREE, repoRoot: ROOT })).rejects.toThrow(/unknown script id/);
+    const both = join(ROOT, "packages/engine/evals") + "," + join(ROOT, "packages/engine/evals/experiments");
+    const r = await runScenarios(parseScenarioArgs(["--scripts", both, "--only", "angina-detail-recall", "--out", tmp()]), { env: FREE, repoRoot: ROOT });
+    expect(r.runs.map((x) => x.scriptId)).toEqual(["angina-detail-recall", "angina-detail-recall"]);
+  });
+
   it("free run writes eval-mode JSONL that runEval accepts, plus meta.json without secrets", async () => {
     const out = tmp();
     const args = parseScenarioArgs(["--only", "angina-repeat,angina-runbook-linda", "--out", out]);

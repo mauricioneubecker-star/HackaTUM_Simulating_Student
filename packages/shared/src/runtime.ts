@@ -910,9 +910,9 @@ export interface EngineConfig {
   historyTurns?: number;
   /**
    * Since §5 0.1.35 (#105): reasoning effort override of the brain (`LlmDirector`) call; unset = `modelParams` default
-   * (`none` on gpt-5.x / gpt-6 / o-series). Env `BRAIN_REASONING` (none|minimal|low|medium). Experiment arm B.
+   * (`none` on gpt-5.x / gpt-6 / o-series). Env `BRAIN_REASONING` (none|low|medium). Experiment arm B.
    */
-  brainReasoning?: "none" | "minimal" | "low" | "medium";
+  brainReasoning?: "none" | "low" | "medium";
   /**
    * Since §5 0.1.35 (#105): the asynchronous slow brain (a strict-JSON plan every N turns, off the critical path).
    * Unset = off. Env `SLOW_BRAIN`, `SLOW_BRAIN_MODEL`, `SLOW_BRAIN_REASONING`, `SLOW_BRAIN_EVERY`, `SLOW_BRAIN_TIMEOUT_MS`.
@@ -922,7 +922,7 @@ export interface EngineConfig {
     enabled: boolean;
     /** Model id (default: the brain model, else `DEFAULT_BRAIN_MODEL`). */
     model: string;
-    reasoning: "none" | "minimal" | "low" | "medium" | "high";
+    reasoning: "none" | "low" | "medium" | "high";
     /** A call starts after every N-th turn (default 3). */
     every: number;
     /** Hard budget of one call, ms (default 20000). */
@@ -1112,9 +1112,17 @@ export interface PatientEngine {
   /**
    * Since 0.1.35 (#105), optional: with `config.slowBrain.lockstep` (text scenario runner) wait until the slow call
    * started after turn t has finished, once the next turn would be t+2; call it before `respond()`. No-op otherwise.
-   * @returns Resolves when nothing the next turn needs is in flight.
+   * With `{ all: true }` (session end) wait for every pending call, so its token usage is metered before the run ends.
+   * @param opts `all`: wait for any pending call, not only the one the next turn needs.
+   * @returns Resolves when nothing the next turn needs (or, with `all`, nothing at all) is in flight.
    */
-  settleSlowBrain?(): Promise<void>;
+  settleSlowBrain?(opts?: { all?: boolean }): Promise<void>;
+  /**
+   * Since 0.1.35 (#105), optional: the text runner tells the engine how many student turns the script has, so the slow
+   * brain does not start a call that no later turn could use (it would only cost tokens). No-op without lockstep.
+   * @param n Number of scripted student turns (the opener is turn 0).
+   */
+  expectTurns?(n: number): void;
 }
 
 /** Creates engines; the agent and server depend only on this. */
