@@ -252,6 +252,7 @@ agent, server and CLI load the env with `dotenv.config({ path: join(findRepoRoot
 | `VOICE_PIPELINE` | agent (default when the token has no `pipeline`) | `cascade` (B) \| `realtime` (A, T-CM10) |
 | `REALTIME_MODEL` · `REALTIME_GATING` | agent, pipeline A | `gpt-realtime` (plugin default) · `gated` \| `open` (comparison only) |
 | `REALTIME_TRANSCRIBE_MODEL` | agent, pipeline A | `gpt-4o-mini-transcribe` (input transcription model) |
+| `TURN_MODEL_CHECK` | agent (#155) | unset = on: `dev`/`start` exit with one line `` turn-detector model missing: run `npm run agent:models` `` if the model files are missing; `off` skips the check (escape hatch if it ever misfires) |
 | `ENDPOINT_FLOOR_MS` | agent | `500` (endpointing floor in ms; decimal integer 500–5000; invalid values warn and use 500) |
 | `INTERRUPTION_MIN_WORDS` | agent (#58) | `2` (words the student must say before the patient stops talking; integer 0–5; `0` = any speech interrupts; keeps a lone noise word or "mhm" from cutting the patient off) |
 | `TTS_PER_SENTENCE` | agent (#75) | `0` (`1` = cascade synthesizes every sentence with its own request and tag-aware instructions from `PatientReply.segments`, prefetched, frames in order, each sentence's first frame carries its text as a LiveKit timed transcript for the web transcript and commit (#92); off until a live listen check confirms it) |
@@ -272,11 +273,12 @@ agent, server and CLI load the env with `dotenv.config({ path: join(findRepoRoot
 
 ```bash
 npm ci                                        # after every pull (NOT npm install, see §8)
+npm run agent:models                          # after every npm ci: turn-detector model files (#155; npm ci wipes the tokenizer)
 npm run check                                 # typecheck + tests + web leakcheck (#56; no paid calls)
 npm run chat -w @vip/engine -- --case angina-stable-001 --persona P-downplayer   # CLI, SPEAKER=template is free
 livekit-server --dev                          # local LiveKit (brew install livekit; T-CM6 install script)
 npm run token -w @vip/agent -- --case angina-stable-001 --persona P-downplayer   # voice slice: token + dispatch (T-CM4)
-npm run dev -w @vip/agent                     # LiveKit worker (once: npx livekit-agents download-files)
+npm run dev -w @vip/agent                     # LiveKit worker (needs npm run agent:models after every npm ci, #155)
 npm run dev -w @vip/server                    # http://localhost:8787/api/health (T-CM5)
 npm run dev -w @vip/web                       # http://localhost:5173 (Vite proxies /api → :8787)
 npm run demo                                  # T-CM6: livekit-server + server + agent + web in one terminal (concurrently)

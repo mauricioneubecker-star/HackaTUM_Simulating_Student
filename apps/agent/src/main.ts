@@ -29,6 +29,7 @@ import { AGENT_NAME, TOPICS, type DispatchMetadata, type UsageRecorder, type Eng
 import { fakeEngineFactory } from "@vip/shared/testing";
 import { handleControlText, forwardStateEvents, stopSessionOnEnd } from "./control.js";
 import { readAgentEnv } from "./env.js";
+import { turnDetectorModelError } from "./modelFiles.js";
 import { pickPipeline, voiceModelLabels } from "./pipelines/index.js";
 import { parseDispatchMetadata } from "./protocol.js";
 import { createVoiceProviders } from "./providers/index.js";
@@ -174,5 +175,12 @@ export default defineAgent({
     }
   },
 });
+
+// #155: `npm ci` wipes the turn-detector tokenizer (it lives in node_modules); say so in one line, not a stack trace.
+const modelError = turnDetectorModelError(process.argv, process.env);
+if (modelError) {
+  console.error(`[vip] ${modelError}`);
+  process.exit(1);
+}
 
 cli.runApp(new ServerOptions({ agent: fileURLToPath(import.meta.url), agentName: AGENT_NAME }));

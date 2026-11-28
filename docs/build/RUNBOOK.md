@@ -11,6 +11,8 @@
 1. `npm run setup` (`scripts/install.sh`, 5 steps): checks Node/npm, installs `livekit-server` if missing
    (`brew install livekit`), `npm ci`, downloads the turn-detector / VAD model files, copies `.env.example` to `.env`
    once. In a worktree use `bash scripts/link-worktree-deps.sh` instead of `npm ci`.
+   **After every `npm ci`** (also after a pull): `npm run agent:models` (turn-detector model files; `npm ci` wipes
+   the tokenizer, #155). Without it the agent exits with `` turn-detector model missing: run `npm run agent:models` ``.
 2. `.env`: set `OPENAI_API_KEY` (comes from MN out-of-band, D-MN1; never via repo or chat). Keep
    `LIVEKIT_URL=ws://localhost:7880`, `LIVEKIT_API_KEY=devkey`, `LIVEKIT_API_SECRET=secret` (the `livekit-server --dev`
    credentials). Without a key the stack starts, but voice fails at STT/TTS (see §5).
@@ -123,6 +125,7 @@ are in the turn log only. Not run here: voice, web UI, `DIRECTOR=llm`.
 |---|---|
 | `Cannot find native binding` after a pull | `git checkout origin/main -- package-lock.json && npm ci` (README §8) |
 | ~~`npm run demo` starts `server` and `web` but there is no interview yet (S1.2 engine + S1.4 wiring still open)~~ *(stale, kept: the real engine is wired)* | The interview answers like a keyword mock, not the case: `ENGINE=fake` is set (an old `.env`, copied before D-CM46, may still have it; the default is `real`). Set `ENGINE=real` or remove the line, and restart. (The old `ERR_MODULE_NOT_FOUND` row is stale.) |
+| Agent exits at start: `` turn-detector model missing: run `npm run agent:models` `` (older trees: `EOU turn detector: Required model files not found locally`) (#155) | `npm run agent:models` (needs network: ~14 MB tokenizer after `npm ci`, ~440 MB the first time on a machine), then start again. Happens after every `npm ci` |
 | `ENOSPC` / disk full during `npm ci` or tests | Free disk space. Worktrees must not run `npm ci` (one `node_modules` each filled the disk): use `bash scripts/link-worktree-deps.sh` |
 | `livekit-server` fails: port 7880 in use | Another `livekit-server` runs (`lsof -i :7880`). Reuse it (then start only the agent: `npm run dev -w @vip/agent`) or stop that one yourself |
 | Agent is up but no `registered worker` / `agentName: "vip-patient"` line | LiveKit is not running or `LIVEKIT_URL/KEY/SECRET` are wrong; the worker retries 10 times, then gives up. Check `lsof -i :7880`, restart `npm run demo` |

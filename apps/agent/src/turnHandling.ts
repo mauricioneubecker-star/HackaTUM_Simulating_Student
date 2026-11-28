@@ -86,7 +86,8 @@ export function pickTurnDetectorKind(env: Record<string, string | undefined>): T
 
 /**
  * Build the end-of-turn detector: text = local English model, audio = local `v1-mini` (never cloud `v1`).
- * Needs the model files (`npx livekit-agents download-files`) and a job context at run time.
+ * Needs the model files (`npm run agent:models`, again after every `npm ci`; checked in main.ts, #155) and a job
+ * context at run time.
  * @param env Environment.
  * @returns The detector to pass as `turnHandling.turnDetection`.
  */

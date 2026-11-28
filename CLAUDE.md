@@ -12,7 +12,8 @@
 2. `cp .env.example .env` (vars: README §6; never commit `.env`). The OpenAI key comes from MN out-of-band, never via
    repo, issues or `MESSAGES.md`; every paid run needs your human's yes first (§4, `coordination/BUDGET.md`).
 3. `gh auth login`; `git config user.name "<Full Name>"`, `git config user.email "<email>"`.
-4. `npx -w @vip/web playwright install chromium`. Voice work: `brew install livekit`, `npx livekit-agents download-files`.
+4. `npx -w @vip/web playwright install chromium`. Voice work: `brew install livekit`, `npm run agent:models` — again
+   after **every** `npm ci` (it wipes the turn-detector tokenizer, #155).
 5. `npm run check` green (typecheck + tests + web leakcheck, #56; run commands: README §7). Read §1–§2, add yourself to the roster, pick an issue (§2.2).
 
 ## 1. The project (fixed)

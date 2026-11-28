@@ -49,12 +49,12 @@ fi
 step "3/5 npm ci (never npm install: README §8)"
 npm ci
 
-step "4/5 turn-detector / VAD model files (@livekit/agents 1.11: npx livekit-agents download-files)"
+step "4/5 turn-detector / VAD model files (npm run agent:models; again after every npm ci, #155)"
 if [ "${SKIP_MODELS:-}" = "1" ]; then
   echo "skipped (SKIP_MODELS=1)"
 else
-  (cd apps/agent && npx --no-install livekit-agents download-files) ||
-    warn "model download failed (offline?); rerun later: cd apps/agent && npx livekit-agents download-files"
+  npm run agent:models ||
+    warn "model download failed (offline?); rerun later: npm run agent:models"
 fi
 
 step "5/5 .env"
