@@ -160,6 +160,8 @@ export interface CaseFactoryExplainResponse {
 export interface CaseFactoryGenerateRequest extends CaseFactoryExplainRequest {
   /** `replay` = committed cache, free. `live` = paid; 403 `live_disabled` unless server env CASE_FACTORY_LIVE=1. */
   mode: "replay" | "live";
+  /** Since §4 0.2.32 (#219): pin the personality before binding (absent = drawn; the case id then carries a pin suffix). */
+  personality?: CaseFactoryPersonalityPin;
 }
 
 /** One auditor finding of an audit round. */
@@ -338,6 +340,126 @@ export interface CaseFactoryVariantRequest {
 export interface CaseFactoryVariantResponse extends CaseFactoryPlayResponse {
   baseCaseId: string;
   personality: CaseFactoryPersonalityView;
+}
+
+// ── Generate patient (since §4 0.2.32, #219, T-CM115): GET /api/case-factory/catalog, POST /api/case-factory/draw ──
+
+/** Personality slot of a recipe: drawn from the seed, or pinned. A pin enters the pipeline before binding (never a post-hoc variant). */
+export type CaseFactoryPersonalityPin =
+  | { kind: "drawn" }
+  /** "Like <named persona>": that persona's OCEAN and behaviour only; the person stays a dataset row. */
+  | { kind: "persona"; caseId: string; personaId: PersonaId }
+  | { kind: "preset"; preset: CaseFactoryPresetName }
+  /** Custom OCEAN scores (clamped to 20-80); the behaviour is derived from them like a drawn one. */
+  | { kind: "ocean"; ocean: CaseFactoryOcean };
+
+/** Person slot of a recipe request: a dataset row, a filter the seed draws from, or a whole named person. */
+export type CaseFactoryPersonPin =
+  | { kind: "row"; row: number }
+  | { kind: "filter"; ageMin?: number; ageMax?: number; sex?: Sex }
+  /** "Keep <named person>": the existing keep-person path (D-CM93); the personality stays as authored. */
+  | { kind: "keep"; caseId: string; personaId: PersonaId };
+
+/** Body of POST /api/case-factory/draw: every slot but the seed is optional (absent = drawn from the seed). */
+export interface CaseFactoryRecipeRequest {
+  seed: number;
+  /** Registry slug. */
+  disease?: string;
+  person?: CaseFactoryPersonPin;
+  personality?: CaseFactoryPersonalityPin;
+}
+
+/** A fully resolved recipe: every slot concrete. `code` is a short copyable string that reproduces the draw. */
+export interface CaseFactoryRecipe {
+  seed: number;
+  disease: string;
+  person: { kind: "row"; row: number } | { kind: "keep"; caseId: string; personaId: PersonaId };
+  personality: CaseFactoryPersonalityPin;
+  code: string;
+}
+
+/** A named authored person the recipe can reuse (catalog). */
+export interface CaseFactoryCatalogPersona {
+  caseId: string;
+  personaId: PersonaId;
+  name: string;
+  age: number;
+  sex: Sex;
+  personality: CaseFactoryPersonalityView;
+}
+
+/** A previously generated case (catalog `recent`, newest first). */
+export interface CaseFactoryRecentCase {
+  caseId: string;
+  personaName: string;
+  age: number;
+  sex: Sex;
+  /** Disease label, when the case names one. */
+  disease?: string;
+  /** Case file mtime, ISO 8601. */
+  createdAt: string;
+}
+
+/** Spend state of this server process (live generation only). */
+export interface CaseFactoryBudget {
+  capUsd: number;
+  spentUsd: number;
+  remainingUsd: number;
+}
+
+/** GET /api/case-factory/catalog → 200: everything the recipe form offers. */
+export interface CaseFactoryCatalogResponse {
+  diseases: CaseFactoryDisease[];
+  rowCount: number;
+  /** Ranges the person filter can use. */
+  rowFacets: { ageMin: number; ageMax: number; sexes: Sex[] };
+  namedPersonas: CaseFactoryCatalogPersona[];
+  presets: CaseFactoryVariantBasesResponse["presets"];
+  /** Allowed behaviour values (from the server so the web bundle carries no style names, see leakcheck). */
+  options: CaseFactoryVariantBasesResponse["options"];
+  /** True when paid `mode: "live"` generation is allowed (CASE_FACTORY_LIVE=1). */
+  live: boolean;
+  budget: CaseFactoryBudget;
+  recent: CaseFactoryRecentCase[];
+}
+
+/** Whether a drawn recipe can be turned into a case now: `cached` = free replay, `live` = paid, the rest cannot. */
+export type CaseFactoryAvailability = "cached" | "live" | "live_disabled" | "rejected" | "budget_exceeded";
+
+/** The person a draw produced (dataset demographics, or the kept named person). */
+export interface CaseFactoryDrawnPerson {
+  kind: "row" | "keep";
+  /** Only for a kept person (a dataset row's name is drawn during generation). */
+  name?: string;
+  age: number;
+  sex: Sex;
+  occupation?: string;
+  place?: string;
+}
+
+/** A row the draw skipped because the disease rejects it. */
+export interface CaseFactoryDrawAttempt {
+  row: number;
+  age: number;
+  sex: Sex;
+  /** Why the disease module rejected it. */
+  reasons: string[];
+}
+
+/** POST /api/case-factory/draw → 200. Free, deterministic, no LLM call. */
+export interface CaseFactoryDrawResponse {
+  recipe: CaseFactoryRecipe;
+  person: CaseFactoryDrawnPerson;
+  /** The OCEAN and behaviour the generated case will get (drawn or pinned), shown before any generation. */
+  personality: CaseFactoryPersonalityView;
+  explain: CaseFactoryExplainResponse;
+  /** Rows skipped before this one (empty when the first draw fit). */
+  attempts: CaseFactoryDrawAttempt[];
+  /** Id the generated case will have. */
+  caseId: string;
+  availability: CaseFactoryAvailability;
+  /** Rough cost of a live generation in USD; present when `availability` is `live` or `budget_exceeded`. */
+  estimateUsd?: number;
 }
 
 /** One line of a scripted student (#205): plain student speech plus tutor labels. */
