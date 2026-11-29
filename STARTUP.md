@@ -10,6 +10,43 @@
 > `voice` and `full` are paid runs: they also need the human's explicit yes **for this run**, a planned BUDGET.md line
 > before the start and the actuals after it (CLAUDE.md §4). Never pick a paid mode on your own.
 
+## Start: `./start.sh` (since #195)
+
+One command starts everything and ends with a website you can open:
+
+```bash
+./start.sh                  # asks the three questions above, then starts
+./start.sh free             # without any paid additions
+./start.sh voice --yes      # paid: --yes = your human said yes for this run
+./start.sh full --yes --open  # paid, with the avatar; opens the browser when ready
+./start.sh free --dry-run   # print mode, processes and settings; start nothing
+npm start -- free           # the same through npm
+```
+
+What it does, in order:
+
+1. **Mode.** Takes it from the argument (or `VIP_MODE` in the environment). Without one it asks in the terminal; with no
+   terminal (an agent's background task) it refuses, so the human is always asked first.
+2. **Paid check.** `voice` / `full` need `--yes`, or typing `yes` at the prompt.
+3. **Basics.** Node >= 22, `node_modules` present (else it stops and asks you to run `npm ci`), `.env` (paid modes),
+   ports 5173 and 8787 free on IPv4 and IPv6 (else a session is already running), `PORT` unset or 8787 (the web's
+   `/api` proxy is fixed to it).
+4. **Start.** Runs `scripts/session.ts` with `VIP_MODE=<mode>` (it sets everything else, see the tables below), logs to
+   `$TMPDIR/vip-session/session-<time>-<mode>.log` (`/tmp` when `TMPDIR` is unset; on macOS a `/var/folders/…`
+   path) and shows the log live.
+5. **Ready.** Waits until <http://localhost:5173/api/health> answers through the web's proxy (web and server up) and,
+   for `voice` / `full`, until the agent logged `registered worker`. Then it prints:
+
+   ```text
+   [start] VIP_READY http://localhost:5173  (mode: free)
+   ```
+
+   Open <http://localhost:5173>. Not ready after 240 s (`--timeout <s>`), or a process died: it prints the last log
+   lines, stops everything and exits 1.
+6. **Stop.** Ctrl+C stops every process it started. An agent stops its background task (TERM). Even a hard kill of
+   `start.sh` leaves nothing behind: a watchdog in the session's process group stops the session within about 2 s.
+   After a paid mode it reminds you of `npm run usage -- --collect …` and the BUDGET.md actuals line.
+
 ## One variable: `VIP_MODE`
 
 The mode is chosen by **one variable**, `VIP_MODE`. Everything else follows from it (`scripts/session.ts`).
@@ -20,16 +57,9 @@ The mode is chosen by **one variable**, `VIP_MODE`. Everything else follows from
 | `voice` | "only voice and brain paid" | server + agent + web (+ `livekit-server --dev` if `LIVEKIT_URL` is local) | voice call, LLM brain + speaker, OpenAI STT / TTS, SVG face | OpenAI | `OPENAI_API_KEY`, `LIVEKIT_URL` / `_API_KEY` / `_API_SECRET` |
 | `full` | "with all paid additions" | server + agent + web | like `voice`, plus the Anam live avatar (falls back to the SVG face) | OpenAI + Anam minutes (Free plan: 30 min/month, 3-min sessions) | as `voice` + a **public** `LIVEKIT_URL` (LiveKit Cloud) + `ANAM_API_KEY` |
 
-## Start and stop
-
-```bash
-VIP_MODE=voice npm run session      # recommended: the mode for this run only
-npm run session                     # VIP_MODE from .env (keep it at free there; a paid default makes every start paid)
-npm run session -- --dry-run        # print mode, processes and settings; start nothing
-```
-
-Open <http://localhost:5173>. Stop with Ctrl+C (agents: stop the background task). The script refuses to start a paid
-mode without its keys, and `full` without a public LiveKit URL; it never prints key values.
+Starting `voice` / `full` costs nothing until someone starts a **call** in the browser: OpenAI and Anam are billed per
+call. The scripts refuse a paid mode without its keys, and `full` without a public LiveKit URL; they never print key
+values.
 
 ## What the mode sets
 
@@ -46,16 +76,28 @@ The mode's values override `.env` **for this run only** (the apps' dotenv never 
 | `VOICE_PIPELINE` | (no voice) | cascade | cascade (the avatar needs it) |
 | `CASE_FACTORY_LIVE` (Case lab live generate, paid) | blank (off) | blank (off) | from `.env` |
 
-For `voice` and `full` the script first runs `npm run agent:models` (the turn-detector model that `npm ci` wipes, #155).
+For `voice` and `full` the session first runs `npm run agent:models` (the turn-detector model that `npm ci` wipes, #155).
 Other settings (`ALLOW_DEBUG` for the tutor view, `TTS_PER_SENTENCE`, `VIP_WHO`, models) still come from `.env`.
 
 ## Agent checklist
 
 1. Ask your human the three options above (verbatim is fine) and wait for the answer.
 2. Paid mode: state what runs and the estimated cost, get the yes, append the planned BUDGET.md line, check `VIP_WHO` in `.env`.
-3. Start `VIP_MODE=<mode> npm run session` in the background; wait for `[server] … config loaded`, `[web] … Local:` and,
-   for voice, `[agent] … registered worker`.
-4. Afterwards: stop it, `npm run usage -- --collect --who XX --issue "#n" --append`, add the actuals line to BUDGET.md,
-   commit the session logs (D-CM42).
+3. Start `./start.sh <mode>` (paid: `./start.sh <mode> --yes`) as a **background** task and wait for the line
+   `VIP_READY http://localhost:5173`; then give your human the URL.
+4. Afterwards: stop the task, `npm run usage -- --collect --who XX --issue "#n" --append`, add the actuals line to
+   BUDGET.md, commit the session logs (D-CM42).
 
-Older commands still work (`npm run demo`, `npm run dev -w …`, `docs/build/RUNBOOK.md`); they use `.env` as it is.
+## Without start.sh
+
+`start.sh` is a wrapper; underneath it runs the same `npm run session` as before #195, which still works on its own
+(no mode prompt, no readiness wait, no watchdog):
+
+```bash
+VIP_MODE=voice npm run session      # the mode for this run only
+npm run session                     # VIP_MODE from .env (keep it at free there; a paid default makes every start paid)
+npm run session -- --dry-run        # print mode, processes and settings; start nothing
+```
+
+Stop with Ctrl+C. Older commands still work too (`npm run demo`, `npm run dev -w …`, `docs/build/RUNBOOK.md`); they use
+`.env` as it is.

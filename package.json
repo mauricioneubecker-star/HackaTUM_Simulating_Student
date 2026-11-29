@@ -14,6 +14,7 @@
     "preinstall": "node scripts/check-npm.mjs",
     "setup": "bash scripts/install.sh",
     "agent:models": "npm run models -w @vip/agent",
+    "start": "bash start.sh",
     "session": "tsx scripts/session.ts",
     "demo": "concurrently -n lk,server,agent,web -c auto --kill-others-on-fail \"livekit-server --dev\" \"npm run dev -w @vip/server\" \"node scripts/wait-for-port.mjs 7880 20000 && npm run dev -w @vip/agent\" \"npm run dev -w @vip/web\"",
     "demo:voice": "concurrently -n lk,agent -c auto \"livekit-server --dev\" \"node scripts/wait-for-port.mjs 7880 20000 && npm run dev -w @vip/agent\"",
