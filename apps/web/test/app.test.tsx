@@ -6,7 +6,7 @@
 import { StrictMode } from "react";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DiagnosticMethod, DiagnosticResult, HealthResponse, TextTurnEvent } from "@vip/shared";
 import {
   FIXTURE_CASES,
@@ -531,6 +531,8 @@ describe("App", () => {
     expect(api.endSession).not.toHaveBeenCalled();
   });
   describe("diagnostic orders (#78)", () => {
+  beforeEach(() => vi.stubGlobal("matchMedia", () => ({ matches: true }))); // reduced motion: no black screen in order tests
+  afterEach(() => vi.unstubAllGlobals());
     it("order shows the result, keeps it after the next turn, and is allowed while a turn runs", async () => {
       let finish: (() => void) | undefined;
       const api = fakeApi({

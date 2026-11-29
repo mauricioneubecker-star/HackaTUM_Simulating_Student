@@ -9,6 +9,7 @@ import type { CaseSummary, HealthResponse, PersonaId, SessionMode, VoicePipeline
 import type { VoiceOffer } from "../state/mode.js";
 import { isDebugAllowed } from "../state/session.js";
 import { Icon, type IconName } from "./Icon.js";
+import { personaPortrait } from "../personaPortrait.js";
 import { ageSexLabel, pipelineLabel, settingLabel } from "./labels.js";
 
 export interface PickerProps {
@@ -116,6 +117,24 @@ function PipelineChoice({
   );
 }
 
+/**
+ * Round portrait of a persona in the picker; initials when it has none or the image fails.
+ * @param props.personaId Persona id.
+ * @param props.name Persona name (alt text, initials).
+ * @returns The avatar.
+ */
+function PersonaAvatar({ personaId, name }: { personaId: string; name: string }) {
+  const [failed, setFailed] = useState(false);
+  const src = personaPortrait(personaId);
+  return src && !failed ? (
+    <img className="persona__avatar" src={src} alt={name} width={52} height={52} loading="lazy" draggable={false} onError={() => setFailed(true)} />
+  ) : (
+    <span className="persona__avatar persona__avatar--initials" aria-hidden="true">
+      {name.trim().charAt(0).toUpperCase()}
+    </span>
+  );
+}
+
 interface Choice {
   caseId: string;
   personaId: PersonaId;
@@ -197,6 +216,7 @@ export function Picker({
                       onChange={() => setChoice({ caseId: c.caseId, personaId: p.personaId })}
                       aria-label={`${p.name}, ${p.age}, ${p.sex}`}
                     />
+                    <PersonaAvatar personaId={p.personaId} name={p.name} />
                     <span className="persona__text">
                       <span className="persona__name">{p.name}</span>
                       <span className="persona__meta">{ageSexLabel(p.age, p.sex)}</span>

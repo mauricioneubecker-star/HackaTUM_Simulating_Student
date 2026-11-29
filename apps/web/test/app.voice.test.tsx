@@ -428,7 +428,7 @@ describe("App (voice)", () => {
   it("#93: the avatar's video replaces the SVG face while the avatar is in the room", async () => {
     const { fakes } = await setup();
     await joinCall(() => fakes[0]!);
-    expect(document.querySelector(".patient-view svg")).toBeTruthy();
+    expect(document.querySelector(".patient-view:not(.patient-view--avatar)")).toBeTruthy();
     const track = { attach: vi.fn((el: HTMLMediaElement) => el), detach: vi.fn((el: HTMLMediaElement) => el) };
     await room(() => {
       fakes[0]!.join("anam-avatar-agent", { "lk.publish_on_behalf": AGENT });
@@ -436,11 +436,11 @@ describe("App (voice)", () => {
     });
     const video = document.querySelector("video.patient-view__avatar");
     expect(video).toBeTruthy();
-    expect(document.querySelector(".patient-view svg")).toBeNull();
+    expect(document.querySelector(".patient-view:not(.patient-view--avatar)")).toBeNull();
     expect(track.attach).toHaveBeenCalledWith(video);
     await room(() => fakes[0]!.leave("anam-avatar-agent"));
     expect(document.querySelector("video.patient-view__avatar")).toBeNull();
-    expect(document.querySelector(".patient-view svg")).toBeTruthy();
+    expect(document.querySelector(".patient-view:not(.patient-view--avatar)")).toBeTruthy();
   });
 
   it("the agent leaving → 'The patient left the call.' after the 1.5 s grace", async () => {
@@ -625,6 +625,8 @@ describe("S1.8 end flows and typed input", () => {
 });
 
 describe("diagnostic orders in a call (#78)", () => {
+  beforeEach(() => vi.stubGlobal("matchMedia", () => ({ matches: true }))); // reduced motion: no black screen in order tests
+  afterEach(() => vi.unstubAllGlobals());
   it("a result the agent sends for a spoken order shows without a menu click (#135)", async () => {
     const { fakes } = await setup();
     await joinCall(() => fakes[0]!);

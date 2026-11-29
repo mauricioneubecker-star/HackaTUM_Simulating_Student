@@ -7,9 +7,10 @@
  * frame instead: centred, upright, never mirrored or rotated. The avatar's own expression follows
  * the brain's emotion on the agent side (#93 CP2); its audio plays through `<RoomAudioRenderer>`.
  */
-import { useEffect, useId, useRef, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import type { EmotionLabel } from "@vip/shared";
 import { faceParams, facePaths } from "../face/faceParams.js";
+import { personaPortrait } from "../personaPortrait.js";
 import type { AvatarVideo } from "../voice/transport.js";
 
 export interface PatientViewProps {
@@ -19,6 +20,10 @@ export interface PatientViewProps {
   speaking: boolean;
   /** Video of the live avatar participant (#93); the SVG face when absent. */
   avatarVideo?: AvatarVideo | undefined;
+  /** Persona id: without a live avatar, its still portrait is shown instead of the SVG face (when it has one). */
+  personaId?: string | undefined;
+  /** Persona's name (alt text of the portrait). */
+  personaName?: string | undefined;
 }
 
 /**
@@ -53,7 +58,7 @@ function pathStyle(d: string): CSSProperties {
  * @param props See PatientViewProps.
  * @returns The patient view.
  */
-export function PatientView({ emotion, speaking, avatarVideo }: PatientViewProps) {
+export function PatientView({ emotion, speaking, avatarVideo, personaId, personaName }: PatientViewProps) {
   if (avatarVideo) {
     return (
       <div
@@ -66,7 +71,42 @@ export function PatientView({ emotion, speaking, avatarVideo }: PatientViewProps
       </div>
     );
   }
+  const src = personaPortrait(personaId);
+  if (src) return <PortraitView key={src} src={src} name={personaName} emotion={emotion} speaking={speaking} />;
   return <SvgFace emotion={emotion} speaking={speaking} />;
+}
+
+/**
+ * The persona's still portrait (no live avatar): a round photo on the room backdrop; a soft ring pulses while the
+ * patient talks. The SVG face takes over if the image fails to load.
+ * @param props Image URL, name and emotion / speaking state.
+ * @returns The portrait, or the SVG face after a load error.
+ */
+function PortraitView({
+  src,
+  name,
+  emotion,
+  speaking,
+}: Pick<PatientViewProps, "emotion" | "speaking"> & { src: string; name: string | undefined }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <SvgFace emotion={emotion} speaking={speaking} />;
+  return (
+    <div
+      className="patient-view patient-view--portrait"
+      data-emotion={emotion?.label ?? "neutral"}
+      data-speaking={speaking ? "true" : "false"}
+      data-avatar="portrait"
+    >
+      <div className="patient-view__room" aria-hidden="true" />
+      <img
+        className="patient-view__portrait"
+        src={src}
+        alt={name ?? "Patient"}
+        draggable={false}
+        onError={() => setFailed(true)}
+      />
+    </div>
+  );
 }
 
 /**

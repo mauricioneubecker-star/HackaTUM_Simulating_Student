@@ -27,6 +27,40 @@
   transform: none;
 }
 
+/* Still portrait of the persona (no live avatar): round photo centred on the room backdrop, a soft ring while talking. */
+.patient-view--portrait {
+  overflow: hidden;
+}
+
+.patient-view__portrait {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: min(84%, 100%);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 0 0 rgba(52, 86, 209, 0.35);
+}
+
+.patient-view--portrait[data-speaking="true"] .patient-view__portrait {
+  animation: portrait-ring 1.6s ease-out infinite;
+}
+
+@keyframes portrait-ring {
+  0% { box-shadow: 0 0 0 0 rgba(52, 86, 209, 0.35); }
+  100% { box-shadow: 0 0 0 16px rgba(52, 86, 209, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .patient-view--portrait[data-speaking="true"] .patient-view__portrait {
+    animation: none;
+    box-shadow: 0 0 0 5px rgba(52, 86, 209, 0.3);
+  }
+}
+
 .patient-view__room {
   position: absolute;
   inset: 0;

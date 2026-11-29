@@ -1,6 +1,6 @@
 // @vitest-environment jsdom-web
 /** PatientView (src/components/PatientView.tsx): the only component that renders the patient. */
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PatientView } from "../src/components/PatientView.js";
 import { NEUTRAL_FACE, faceParams, facePaths } from "../src/face/faceParams.js";
@@ -164,5 +164,19 @@ describe("PatientView", () => {
     const { container } = render(<PatientView emotion={{ label: "neutral", intensity: 0.7 }} speaking={false} />);
     expect(container.textContent).toBe("");
     expect(container.innerHTML).not.toMatch(/F-[a-z]/);
+  });
+
+  it("shows the persona portrait without an avatar, and the face when the image fails or the persona is unknown", () => {
+    const { container, rerender } = render(<PatientView emotion={null} speaking personaId="P-worrier" personaName="Linda" />);
+    const img = container.querySelector("img");
+    expect(img?.getAttribute("src")).toMatch(/personas\/P-worrier\.webp$/);
+    expect(img?.getAttribute("alt")).toBe("Linda");
+    expect(container.querySelector("[data-avatar]")?.getAttribute("data-speaking")).toBe("true");
+    expect(container.querySelector("svg")).toBeNull();
+    fireEvent.error(img!);
+    expect(container.querySelector("svg")).toBeTruthy();
+    rerender(<PatientView emotion={null} speaking={false} personaId="P-generated" personaName="X" />);
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("svg")).toBeTruthy();
   });
 });

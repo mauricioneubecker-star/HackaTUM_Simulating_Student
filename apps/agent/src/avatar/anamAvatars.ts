@@ -26,4 +26,9 @@ export const ANAM_AVATARS: Readonly<Record<string, { avatarId: string; name: str
   // Sabine Wolf, 54, chef de partie in a restaurant kitchen, distrustful and tired: dark work shirt, closest to kitchen
   // workwear (#131 re-pick; was Maria in an office). Compromise: a slight smile; guardedness comes from voice and cues.
   "P-distrustful": { avatarId: "7318f791-ef13-42d5-9d66-a33c50f1513b", name: "Susan" },
+  // migraine case
+  // Nina Becker, 32, project manager, overthinker: grey blazer, home setting.
+  "P-overthinker": { avatarId: "ae2ea8c1-db28-47e3-b6ea-493e4ed3c554", name: "Layla (home)" },
+  // Lea Hartmann, 29, surgical-ward nurse, pragmatic: cream cardigan, desk setting.
+  "P-pragmatic": { avatarId: "bdaaedfa-00f2-417a-8239-8bb89adec682", name: "Astrid (desk)" },
 };

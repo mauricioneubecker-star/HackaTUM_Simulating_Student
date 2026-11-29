@@ -22,7 +22,7 @@ import { UntruthBadges } from "./UntruthBadges.js";
 import { DoorNote } from "./DoorNote.js";
 import { InterviewHeader } from "./InterviewHeader.js";
 import { OrdersPanel } from "./OrdersPanel.js";
-import { TestTransition } from "./TestTransition.js";
+import { useTestTransition } from "./TestTransition.js";
 import { pipelineLabel } from "./labels.js";
 import { PatientView } from "./PatientView.js";
 import { RevealedList } from "./RevealedList.js";
@@ -83,6 +83,8 @@ export function Encounter({ state, onSend, onOrder, onEnd, onDebugChange, onTogg
   const markers = useMemo(() => markersFromPoints(state.bodyPoints), [state.bodyPoints]);
   // Experimental full-screen call look (?look=call, remembered); voice only, text keeps the layout.
   const [look] = useState(() => resolveLook(typeof window === "undefined" ? "" : window.location.search));
+  // Black screen around a test; the student sees the new result only once the screen is black.
+  const { shownResults, overlay } = useTestTransition(state.results, state.ordered);
   if (!session) return null;
 
   const side = (
@@ -92,7 +94,7 @@ export function Encounter({ state, onSend, onOrder, onEnd, onDebugChange, onTogg
           {/* Points come only from patient_body: felt wordings of facts the student has heard in full. */}
           <BodyView points={markers} />
           {/* Student-visible: only results the student ordered (the reducer drops any other). */}
-          <OrdersPanel results={state.results} onOrder={onOrder} disabled={state.phase !== "active"} />
+          <OrdersPanel results={shownResults} onOrder={onOrder} disabled={state.phase !== "active"} />
           {tutor && (
             <div className="tutor-block">
               {/* Labels A/B runs (brief §5); only the tutor view knows which pipeline was asked for. */}
@@ -131,8 +133,14 @@ export function Encounter({ state, onSend, onOrder, onEnd, onDebugChange, onTogg
   // The black-screen transition when a test result arrives (portal to the body, so it covers both looks).
   const patient = (
     <>
-      <PatientView emotion={state.emotion} speaking={isPatientSpeaking(state)} avatarVideo={voice ? avatarVideo : undefined} />
-      <TestTransition results={state.results} />
+      <PatientView
+        emotion={state.emotion}
+        speaking={isPatientSpeaking(state)}
+        avatarVideo={voice ? avatarVideo : undefined}
+        personaId={session.personaId}
+        personaName={session.personaName}
+      />
+      {overlay}
     </>
   );
 

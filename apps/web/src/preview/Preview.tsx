@@ -185,7 +185,14 @@ function EncounterPreview({
         header={
           <InterviewHeader status={call === "joining" ? "Connecting …" : "In progress · History-taking"} onEnd={noop} />
         }
-        patient={<PatientView emotion={face.emotion} speaking={face.speaking || call === "speaking"} />}
+        patient={
+          <PatientView
+            emotion={face.emotion}
+            speaking={face.speaking || call === "speaking"}
+            personaId={new URLSearchParams(window.location.search).get("persona") ?? undefined}
+            personaName={NAME}
+          />
+        }
         {...(call ? { call: <CallBar activity={activity} mic={mic} onToggleMic={noop} onUseText={noop} /> } : {})}
         transcript={<Transcript lines={lines} patientName={NAME} />}
         composer={<Composer disabled={call === "joining"} onSend={() => true} variant={call ? "fallback" : "primary"} />}

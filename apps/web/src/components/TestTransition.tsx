@@ -1,15 +1,25 @@
 /**
- * Black-screen transition when a test result arrives (Mauricio, 2026-11-29): instead of the result just popping in,
- * the whole screen fades to black with a short caption ("Chest X-ray in progress…") and back, like a cut in a film
- * while the patient has the test. Menu and spoken orders alike (both end in a stored result). Purely visual: the call
- * goes on underneath, clicks pass through.
+ * Black-screen transition around a diagnostic test (Mauricio, 2026-11-29): the whole screen fades to black with a short
+ * caption ("Chest X-ray in progress…") like a cut in a film while the patient has the test. It starts at once on a menu
+ * order (before the HTTP answer) and on a result that arrives without one (spoken or chat order). While the screen
+ * fades to black the student-visible results stay the PREVIOUS ones; only once it is fully black the new results are
+ * swapped in, then the screen fades out, so the result never pops in before the black screen. Purely visual: the call
+ * goes on underneath, clicks pass through. Reduced motion: no overlay, results are swapped in directly.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { DiagnosticMethod, DiagnosticResult } from "@vip/shared";
 
-/** How long the black screen stays, fade in and out included (styles/app.css `.test-transition`). */
-export const TEST_TRANSITION_MS = 2200;
+/** Fade to black; equals the `test-transition-in` animation in styles/app.css. */
+export const TEST_TRANSITION_COVER_MS = 400;
+/** Black time after the result was swapped in (the caption stays readable). */
+export const TEST_TRANSITION_HOLD_MS = 900;
+/** Fade out; equals the `test-transition-out` animation in styles/app.css. */
+export const TEST_TRANSITION_OUT_MS = 700;
+/** Longest wait for the answer to a menu order before the screen fades out anyway. */
+export const TEST_TRANSITION_MAX_WAIT_MS = 6000;
+
+export type Results = Partial<Record<DiagnosticMethod, DiagnosticResult>>;
 
 const METHOD_LABEL: Record<DiagnosticMethod, string> = { labs: "Blood tests", ecg: "ECG", xray: "X-ray", mri: "MRI" };
 
@@ -24,33 +34,102 @@ export function transitionCaption(r: DiagnosticResult): string {
   return `${label} in progress…`;
 }
 
+interface Run {
+  n: number;
+  caption: string;
+  phase: "in" | "out";
+  /** Results shown to the student while the screen is not yet black; null = the live ones. */
+  freeze: Results | null;
+  covered: boolean;
+  /** The result for this run has arrived (or none is awaited). */
+  got: boolean;
+}
+
 /**
- * Watches the stored results; shows the black screen once per new or changed result.
- * @param props.results The encounter's results (state.results).
- * @returns The overlay (portal to the body) while it runs, else null.
+ * @returns True when the user asks for reduced motion.
  */
-export function TestTransition({ results }: { results: Partial<Record<DiagnosticMethod, DiagnosticResult>> }) {
-  const seen = useRef(results);
-  const [shown, setShown] = useState<{ caption: string; n: number } | null>(null);
+function reducedMotion(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function"
+    ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    : false;
+}
+
+/**
+ * Drives the black screen and the results the student sees.
+ * @param results The encounter's results (state.results).
+ * @param ordered Methods ordered so far (state.ordered); a new one starts the black screen on the click.
+ * @returns `shownResults` for every student-visible consumer, and the `overlay` node (portal to the body) or null.
+ */
+export function useTestTransition(
+  results: Results,
+  ordered: Partial<Record<DiagnosticMethod, true>> = {},
+): { shownResults: Results; overlay: ReactNode } {
+  const prev = useRef({ results, ordered });
+  const [run, setRun] = useState<Run | null>(null);
 
   useEffect(() => {
-    const prev = seen.current;
-    seen.current = results;
-    const fresh = (Object.keys(results) as DiagnosticMethod[]).find((m) => results[m] && results[m] !== prev[m]);
-    if (fresh) setShown((s) => ({ caption: transitionCaption(results[fresh]!), n: (s?.n ?? 0) + 1 }));
-  }, [results]);
+    const before = prev.current;
+    prev.current = { results, ordered };
+    const fresh = (Object.keys(results) as DiagnosticMethod[]).find((m) => results[m] && results[m] !== before.results[m]);
+    const order = (Object.keys(ordered) as DiagnosticMethod[]).find((m) => !before.ordered[m]);
+    if (!fresh && !order) return;
+    if (reducedMotion()) return;
+    setRun((r) => {
+      if (fresh) {
+        const caption = transitionCaption(results[fresh]!);
+        // Already waiting for this answer (menu order): keep the screen, release the results.
+        if (r && r.phase === "in" && !r.got) return { ...r, caption, got: true };
+        return { n: (r?.n ?? 0) + 1, caption, phase: "in", freeze: before.results, covered: false, got: true };
+      }
+      if (r && r.phase === "in") return r;
+      return { n: (r?.n ?? 0) + 1, caption: `${METHOD_LABEL[order!]} in progress…`, phase: "in", freeze: results, covered: false, got: false };
+    });
+  }, [results, ordered]);
 
+  const n = run?.n;
+  const phase = run?.phase;
+  const covered = run?.covered;
+  const got = run?.got;
+
+  // Fully black after the fade in.
   useEffect(() => {
-    if (!shown) return;
-    const t = setTimeout(() => setShown(null), TEST_TRANSITION_MS);
+    if (n === undefined || phase !== "in") return;
+    const t = setTimeout(() => setRun((r) => (r && r.n === n ? { ...r, covered: true } : r)), TEST_TRANSITION_COVER_MS);
     return () => clearTimeout(t);
-  }, [shown]);
+  }, [n, phase]);
 
-  if (!shown) return null;
-  return createPortal(
-    <div key={shown.n} className="test-transition" aria-live="polite" data-testid="test-transition">
-      <p className="test-transition__caption">{shown.caption}</p>
-    </div>,
-    document.body,
-  );
+  // Black and answered: swap the results in, keep the black screen a moment, fade out.
+  useEffect(() => {
+    if (n === undefined || phase !== "in" || !covered || !got) return;
+    setRun((r) => (r && r.n === n ? { ...r, freeze: null } : r));
+    const t = setTimeout(() => setRun((r) => (r && r.n === n ? { ...r, phase: "out" } : r)), TEST_TRANSITION_HOLD_MS);
+    return () => clearTimeout(t);
+  }, [n, phase, covered, got]);
+
+  // No answer in time: let go anyway.
+  useEffect(() => {
+    if (n === undefined || phase !== "in" || got) return;
+    const t = setTimeout(
+      () => setRun((r) => (r && r.n === n ? { ...r, phase: "out", freeze: null } : r)),
+      TEST_TRANSITION_MAX_WAIT_MS,
+    );
+    return () => clearTimeout(t);
+  }, [n, phase, got]);
+
+  // Gone after the fade out.
+  useEffect(() => {
+    if (n === undefined || phase !== "out") return;
+    const t = setTimeout(() => setRun((r) => (r && r.n === n ? null : r)), TEST_TRANSITION_OUT_MS);
+    return () => clearTimeout(t);
+  }, [n, phase]);
+
+  const overlay = run
+    ? createPortal(
+        <div key={run.n} className="test-transition" data-phase={run.phase} aria-live="polite" data-testid="test-transition">
+          <p className="test-transition__caption">{run.caption}</p>
+        </div>,
+        document.body,
+      )
+    : null;
+  return { shownResults: run?.freeze ?? results, overlay };
 }

@@ -279,8 +279,8 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 11px 14px;
+  gap: 14px;
+  padding: 10px 14px;
   border: 1px solid var(--c-line-strong);
   border-radius: var(--r-control);
   background: var(--c-card);
@@ -294,6 +294,29 @@
 .persona[data-checked] {
   border-color: var(--c-accent);
   background: var(--c-accent-soft);
+}
+
+.persona__avatar {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--c-line);
+  border: 1px solid var(--c-line-strong);
+}
+
+.persona__avatar--initials {
+  display: grid;
+  place-items: center;
+  color: var(--c-ink-3);
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-lg);
+}
+
+.persona[data-checked] .persona__avatar {
+  border-color: var(--c-accent);
+  box-shadow: 0 0 0 2px var(--c-accent-soft), 0 0 0 3px var(--c-accent);
 }
 
 .persona__input {
@@ -1695,7 +1718,7 @@
 }
 .score__numbers--second { margin-top: 12px; }
 
-/* Black-screen transition while a test runs (TestTransition.tsx): fade to black, caption, fade back (2.2 s). */
+/* Black-screen transition while a test runs (TestTransition.tsx): fade to black (0.4 s), caption, fade out (0.7 s); timings in the hook. */
 .test-transition {
   position: fixed;
   inset: 0;
@@ -1704,27 +1727,26 @@
   place-items: center;
   background: #000;
   pointer-events: none;
-  animation: test-transition 2.2s ease-in-out forwards;
+  opacity: 1;
 }
+.test-transition[data-phase="in"] { animation: test-transition-in 0.4s ease-in forwards; }
+.test-transition[data-phase="out"] { animation: test-transition-out 0.7s ease-out forwards; }
 .test-transition__caption {
   margin: 0;
   color: rgba(255, 255, 255, 0.85);
   font-size: var(--text-lg);
   letter-spacing: 0.02em;
-  animation: test-transition-caption 2.2s ease-in-out forwards;
+  animation: test-transition-caption 0.6s ease-out 0.2s backwards;
 }
-@keyframes test-transition {
-  0% { opacity: 0; }
-  18% { opacity: 1; }
-  72% { opacity: 1; }
-  100% { opacity: 0; }
+@keyframes test-transition-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes test-transition-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 @keyframes test-transition-caption {
-  0%, 20% { opacity: 0; }
-  35%, 65% { opacity: 1; }
-  80%, 100% { opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .test-transition,
-  .test-transition__caption { animation-duration: 0.01s; animation-fill-mode: none; }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
