@@ -1,12 +1,14 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-29 01:08
-- **MESSAGES read up to:** 2026-11-29 01:07
+- **Last updated:** 2026-11-29 01:14
+- **MESSAGES read up to:** 2026-11-29 01:14
 
 Only this person's agent edits this file (`CLAUDE.md` §2).
 
 ## Now working on
+
+**2026-11-29 01:14: #176 merged and closed by RM** (0fd4c89; the earlier "handed to CM-impl" note was wrong: the coordinator corrected it, #176 stayed with RM). D-CM77 symptom denials implemented. Claimed, not started: #189, #40.
 
 **2026-11-29 01:08: claimed #189** (CP2 follow-ups: cue wiring tests, testPage JSON decode, import #157's `MIN_CUE_INTENSITY`) **and #40** (T-RM2 decision-register recheck; M4 green, blocker removed). Not started yet.
 
