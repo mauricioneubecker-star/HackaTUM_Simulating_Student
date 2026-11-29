@@ -14,6 +14,18 @@
  *   (`DirectorTurn.askBackPending`) and the utterance is only a body part ("The chest."), the fallback plans from no
  *   topics (event `ask_back_answer_unplaced`): the rule Director knows no orders, and the body part is the answer to
  *   "of what?", not a question about it, so it releases nothing. No order is placed on such a turn.
+ * - T-LM13 (#135 follow-up, D-LM4 "matcher at Encounter level"): the deterministic order matcher
+ *   (`diagnostics/orderMatcher.ts`) backs the brain up; the brain stays primary. On the brain path the region guard
+ *   runs on the brain's orders first (a region the utterance does not name is dropped, `order_region_dropped:*`, so
+ *   the patient asks back), and when none of the brain's orders survives the evidence check the matcher's orders in
+ *   `explicit` mode replace them before the guard (`order_fallback:<method>[:<region>|:other]`): only a clause that
+ *   starts with an explicit order trigger ("let's do", "I'll order", "can we get"), never a question or history talk
+ *   the brain read as no order, nor talk about an existing study ("let's get the MRI back": the brain's call); their words still release nothing. On a fallback or rules turn the matcher's orders
+ *   in `full` mode go onto the rule plan (same events), and the topics are read again from the utterance without the
+ *   order words ("Let's do a chest X-ray." asks nothing about the chest). With the imaging methods the patient asked
+ *   back for (`DirectorTurn.askBackMethods`), a bare body part ("The chest.", "My leg.") completes that order. With
+ *   the kill switch (`DirectorParts.orderSpeech === false`, `ORDER_SPEECH=off`) none of this runs: no matching, no
+ *   region guard, no topic re-reading.
  *
  * Timings (ms; marks are relative to `t0` = the moment `respond()` was called): `brainEnd` = the Director's reading
  * of the turn is ready (rules: analyzer done; llm: decision or fallback analysis), `guardEnd` = plan ready.
@@ -40,6 +52,16 @@ import { flagEvents, withFlags, type TurnFlag, type TurnFlagger } from "../direc
 import { buildBrainLog } from "../director/brainLog.js";
 import { nextGateRapport } from "../director/releaseAllowed.js";
 import { regionAnswer } from "../diagnostics/regionAnswer.js";
+import { guardOrders, planOrders } from "../diagnostics/orderGuard.js";
+import {
+  fallbackOrders,
+  orderFallbackEvent,
+  reconcileOrderRegions,
+  withoutOrderWords,
+  type ImagingMethod,
+  type MatchedOrder,
+} from "../diagnostics/orderMatcher.js";
+import { evidenceInUtterance, normaliseText } from "../director/brainGuard.js";
 import { recentHistory } from "./context.js";
 import type { BrainGuard } from "./types.js";
 
@@ -57,6 +79,11 @@ export interface DirectorParts {
   brainMissing?: boolean;
   /** Turn flagger (story-layer bypass, D-CM32), run once per student turn in both modes. */
   flagger: TurnFlagger;
+  /**
+   * T-LM13: `false` = the kill switch `ORDER_SPEECH=off` (`EngineConfig.orderSpeech`): the order matcher, the region
+   * guard and the topic re-reading without order words are skipped. Absent = on.
+   */
+  orderSpeech?: boolean;
   now: () => number;
 }
 
@@ -75,6 +102,11 @@ export interface DirectorTurn {
   t0: number;
   /** #135: the plan of the turn before held an X-ray / MRI order without a body part (the patient asked back). */
   askBackPending?: boolean;
+  /**
+   * T-LM13: with `askBackPending`, the imaging methods the patient asked back for; a bare body part then completes
+   * those orders. Absent (an older caller) keeps the #135 behaviour: such an answer is held back and places nothing.
+   */
+  askBackMethods?: readonly ImagingMethod[];
   /** #105: the active slow-brain plan's mood target; the affect model drifts towards it (bounded). */
   moodTarget?: NonNullable<SlowMoodTarget>;
 }
@@ -231,6 +263,90 @@ function rulePlan(parts: DirectorParts, turn: DirectorTurn, analysis: TurnAnalys
   return { ...planned, rapport: after.rapport, affect: after.affect };
 }
 
+/** The brain guard's evidence check and normalisation, for the order guard (T-LM13). */
+const ORDER_TEXT = { inUtterance: evidenceInUtterance, normalise: normaliseText };
+
+/**
+ * T-LM13: the imaging methods whose ask-back the utterance may answer.
+ * @param turn The turn.
+ * @returns The methods; empty when no ask-back is pending (or an older caller did not say which).
+ */
+function askBackOf(turn: DirectorTurn): readonly ImagingMethod[] {
+  return turn.askBackPending === true ? (turn.askBackMethods ?? []) : [];
+}
+
+/**
+ * T-LM13, brain path: the region guard on the brain's orders, and the matcher's `explicit` orders when none of the
+ * brain's survives the evidence check. Runs before the brain guard, so the guard treats matched orders like the
+ * brain's own (their words release nothing).
+ * @param decision The brain's decision.
+ * @param utterance The student's utterance.
+ * @param askBack Methods of the pending ask-back.
+ * @returns The decision to guard (the same object when nothing changed) and the events.
+ */
+function withMatchedOrders(
+  decision: BrainDecision,
+  utterance: string,
+  askBack: readonly ImagingMethod[],
+): { decision: BrainDecision; events: string[] } {
+  const reconciled = reconcileOrderRegions(decision.orders, utterance, askBack);
+  if (guardOrders(reconciled.orders, utterance, ORDER_TEXT).orders.length > 0) {
+    return reconciled.events.length
+      ? { decision: { ...decision, orders: reconciled.orders as BrainDecision["orders"] }, events: reconciled.events }
+      : { decision, events: [] };
+  }
+  // The brain read the turn: only an explicit order clause may add an order it missed (never a question, history talk).
+  const matched = fallbackOrders(utterance, askBack, "explicit");
+  if (matched.length === 0) {
+    return reconciled.events.length
+      ? { decision: { ...decision, orders: reconciled.orders as BrainDecision["orders"] }, events: reconciled.events }
+      : { decision, events: [] };
+  }
+  const orders = matched.map(({ start: _s, end: _e, ...o }) => o);
+  return { decision: { ...decision, orders }, events: [...reconciled.events, ...matched.map(orderFallbackEvent)] };
+}
+
+/**
+ * T-LM13, fallback / rules path: the matcher's `full` orders for a turn the rule Director plans (none with the kill
+ * switch `parts.orderSpeech === false`). With orders, the topics are
+ * read again from the utterance without the order words (the RuleAnalyzer, i.e. the session's analyzer), so "Let's
+ * do a chest X-ray." releases nothing about the chest while "Does your chest hurt? Let's do an X-ray." still does.
+ * @param parts Director parts (analyzer).
+ * @param turn The turn.
+ * @param heard The analyzer's reading of the whole utterance.
+ * @returns The analysis to plan from, the matched orders (empty when none) and their events.
+ */
+async function ruleTurnOrders(
+  parts: DirectorParts,
+  turn: DirectorTurn,
+  heard: TurnAnalysis,
+): Promise<{ analysis: TurnAnalysis; orders: MatchedOrder[]; events: string[] }> {
+  if (parts.orderSpeech === false) return { analysis: heard, orders: [], events: [] };
+  const orders = fallbackOrders(turn.utterance, askBackOf(turn), "full");
+  if (orders.length === 0) return { analysis: heard, orders, events: [] };
+  const rest = withoutOrderWords(turn.utterance, orders);
+  let topics: TurnAnalysis["topics"] = [];
+  if (/[\p{L}\p{N}]/u.test(rest)) {
+    try {
+      topics = (await parts.analyzer.analyze(rest, turn.analyzerContext, turn.signal)).topics;
+    } catch {
+      topics = []; // the order words are known; reading less is the safe side
+    }
+  }
+  return { analysis: { ...heard, topics }, orders, events: orders.map(orderFallbackEvent) };
+}
+
+/**
+ * The plan with the matched orders on it (T-LM13).
+ * @param plan Rule plan.
+ * @param orders Matched orders (empty = the plan unchanged).
+ * @returns The plan.
+ */
+function withPlanOrders(plan: TurnPlan, orders: readonly MatchedOrder[]): TurnPlan {
+  const planned = planOrders(orders);
+  return planned ? { ...plan, orders: planned } : plan;
+}
+
 /**
  * Cap events of a rule-path plan (#181), the same names the brain guard emits: `carry_over:<id>` for a fact carried
  * from the turn before (its `because` starts with `carry_over:`), `release_blocked:<id>:cap` for each fact the
@@ -265,15 +381,21 @@ export async function runDirector(parts: DirectorParts, turn: DirectorTurn): Pro
   const flagEv = flagEvents(flags);
 
   if (!parts.brain) {
-    const analysis = await ruleAnalysis;
+    const matched = await ruleTurnOrders(parts, turn, await ruleAnalysis); // T-LM13
+    const analysis = matched.analysis;
     const tBrainEnd = now();
     const gated = advanceGate(turn, analysis);
-    const plan = rulePlan(parts, gated.turn, withFlags(analysis, flags));
+    const plan = withPlanOrders(rulePlan(parts, gated.turn, withFlags(analysis, flags)), matched.orders);
     const tGuardEnd = now();
     return {
       plan,
       flags,
-      events: [...flagEv, ...(parts.brainMissing ? ["brain_fallback", "brain_error:no_brain"] : []), ...rulePlanCapEvents(plan)],
+      events: [
+        ...flagEv,
+        ...(parts.brainMissing ? ["brain_fallback", "brain_error:no_brain"] : []),
+        ...matched.events,
+        ...rulePlanCapEvents(plan),
+      ],
       ...(parts.brainMissing ? { director: { source: "fallback" as const } } : {}),
       ...(gated.gateRapport !== undefined ? { gateRapport: gated.gateRapport } : {}),
       timings: {
@@ -313,6 +435,11 @@ export async function runDirector(parts: DirectorParts, turn: DirectorTurn): Pro
       const tBrainEnd = now();
       const gated = advanceGate(turn, rules);
       const state = gated.turn.state;
+      // T-LM13: region guard on the brain's orders, the matcher's orders when none of them holds.
+      const matched =
+        parts.orderSpeech === false ? { decision, events: [] } : withMatchedOrders(decision, turn.utterance, askBackOf(turn));
+      const brainDecision = decision;
+      decision = matched.decision;
       const phase1 = guard.analysis({ decision, ruleAnalysis: rules, utterance: turn.utterance, state, flags });
       const prev: AffectSnapshot = { rapport: state.rapport, affect: state.affect };
       const before = parts.affect.onStudentTurn(prev, phase1.analysis, {
@@ -328,10 +455,10 @@ export async function runDirector(parts: DirectorParts, turn: DirectorTurn): Pro
         plan: { ...phase2.plan, rapport: after.rapport, affect: after.affect },
         ...(phase2.direction ? { direction: phase2.direction } : {}),
         flags,
-        events: [...flagEv, ...parseEventsOf(decision), ...phase1.events, ...phase2.events],
+        events: [...flagEv, ...parseEventsOf(brainDecision), ...matched.events, ...phase1.events, ...phase2.events],
         director: {
           source: "llm",
-          brain: buildBrainLog(decision, { directionKept: !!phase2.direction, endHonoured: !!phase2.plan.end }),
+          brain: buildBrainLog(brainDecision, { directionKept: !!phase2.direction, endHonoured: !!phase2.plan.end }),
           ...(appraisal && Object.keys(appraisal).length ? { appraisal: { ...appraisal } } : {}),
         },
         ...(gated.gateRapport !== undefined ? { gateRapport: gated.gateRapport } : {}),
@@ -353,13 +480,17 @@ export async function runDirector(parts: DirectorParts, turn: DirectorTurn): Pro
   const heard = await ruleAnalysis.catch((err: unknown) => {
     throw new RuleAnalyzerError(err);
   });
-  // #135: a bare body part right after the patient's "of what?" is the answer to it, not a question about that part.
-  const regionOnly = turn.askBackPending === true && regionAnswer(turn.utterance) !== undefined;
+  // T-LM13: the matcher's orders (an order phrase, or the answer to a pending ask-back) go onto the rule plan.
+  const matched = await ruleTurnOrders(parts, turn, heard);
+  events.push(...matched.events);
+  // #135: a bare body part right after the patient's "of what?" is the answer to it, not a question about that part
+  // (only reached when the methods asked back for are unknown, so the matcher could not complete the order).
+  const regionOnly = matched.orders.length === 0 && turn.askBackPending === true && regionAnswer(turn.utterance) !== undefined;
   if (regionOnly) events.push(ASK_BACK_ANSWER_UNPLACED);
-  const analysis: TurnAnalysis = regionOnly ? { ...heard, topics: [] } : heard;
+  const analysis: TurnAnalysis = regionOnly ? { ...matched.analysis, topics: [] } : matched.analysis;
   const tBrainEnd = now();
   const gated = advanceGate(turn, analysis);
-  const plan = rulePlan(parts, gated.turn, withFlags(analysis, flags));
+  const plan = withPlanOrders(rulePlan(parts, gated.turn, withFlags(analysis, flags)), matched.orders);
   const tGuardEnd = now();
   events.push(...rulePlanCapEvents(plan)); // #181
   return {

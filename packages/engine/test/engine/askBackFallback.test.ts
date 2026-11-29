@@ -71,15 +71,16 @@ describe("brain fallback right after an ask-back (#135 A2)", () => {
     expect(reply.plan.releases.map((r) => r.id)).toContain("F-pain");
   });
 
-  it("'The chest.' after 'An X-ray of what, doctor?' releases nothing when the brain fails; no order is placed", async () => {
+  it("'The chest.' after 'An X-ray of what, doctor?' releases nothing when the brain fails; T-LM13: the order is completed", async () => {
     const e = await opened([XRAY_NO_REGION, undefined]);
     expect((await turn(e, "Let's get an X-ray.")).heard).toBe("An X-ray of what, doctor?");
     const { reply, result } = await turn(e, "The chest.");
     expect(result.director?.source).toBe("fallback");
-    expect(result.events).toEqual(expect.arrayContaining(["brain_fallback", "brain_error:llm_error", ASK_BACK_ANSWER_UNPLACED]));
+    expect(result.events).toEqual(expect.arrayContaining(["brain_fallback", "brain_error:llm_error", "order_fallback:xray:chest"]));
+    expect(result.events).not.toContain(ASK_BACK_ANSWER_UNPLACED);
     expect(reply.plan.analysis.topics).toEqual([]);
     expect([...reply.plan.releases, ...reply.plan.iceReleases]).toEqual([]);
-    expect(reply.plan.orders).toBeUndefined();
+    expect(reply.plan.orders).toEqual([{ method: "xray", region: "chest" }]);
     expect(e.snapshot().facts["F-pain"]?.stage).toBe("hidden");
   });
 

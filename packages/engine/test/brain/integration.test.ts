@@ -290,7 +290,8 @@ describe("brain failures fall back to the rule Director for that turn (c, d)", (
     // #80: a schema rejection names its first failing path; unknown keys are stripped now (see the lenient test)
     // #91 R4: a bad release item is dropped leniently now; the release list itself stays strict
     ["a schema violation (releases not a list)", JSON.stringify({ ...decision({}), releases: {} }), "schema:releases"],
-    ["a schema violation (missing acts)", JSON.stringify({ analysis: { topics: [] } }), "schema:analysis.acts"],
+    // T-LM13: missing acts are coerced leniently now; missing topics still reject
+    ["a schema violation (missing topics)", JSON.stringify({ analysis: { acts: [] } }), "schema:analysis.topics"],
     ["an empty reply", "", "empty"],
     ["a whitespace-only reply", "   ", "empty"],
   ];
