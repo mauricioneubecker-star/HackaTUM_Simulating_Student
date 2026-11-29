@@ -30,6 +30,7 @@ import type {
 import { collectText, loadRepoCase } from "@vip/shared/testing/contract";
 import { effectiveFacts, getPersona } from "../../src/director/caseView.js";
 import { createEncounter } from "../../src/encounter/createEncounter.js";
+import { pickSwitches } from "../../src/encounter/switches.js";
 import { defaultDeps } from "../../src/engine/deps.js";
 import { loadEngineConfig } from "../../src/engine/config.js";
 import { createEngineFactory, type EngineDepsOverrides } from "../../src/engine/factory.js";
@@ -739,5 +740,14 @@ describe("SPECULATIVE_SPEAKER env (#218)", () => {
     expect(loadEngineConfig({}, root)).not.toHaveProperty("speculativeSpeaker");
     expect(() => loadEngineConfig({ SPECULATIVE_SPEAKER: "yes" }, root)).toThrow(/SPECULATIVE_SPEAKER/);
     expect(() => loadEngineConfig({ SPECULATIVE_SPEAKER: "on", SPECULATIVE_SPEAKER_STRICTNESS: "loose" }, root)).toThrow(/SPECULATIVE_SPEAKER_STRICTNESS/);
+  });
+});
+
+describe("SPECULATIVE_SPEAKER in the session switches (#218)", () => {
+  it("both names are allowlisted, so the session start line records them", () => {
+    expect(pickSwitches({ SPECULATIVE_SPEAKER: "on", SPECULATIVE_SPEAKER_STRICTNESS: "strict", OPENAI_API_KEY: "sk-x" })).toEqual({
+      SPECULATIVE_SPEAKER: "on",
+      SPECULATIVE_SPEAKER_STRICTNESS: "strict",
+    });
   });
 });

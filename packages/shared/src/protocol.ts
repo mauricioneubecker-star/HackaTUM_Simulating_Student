@@ -726,11 +726,11 @@ export type LatencyMarkName =
   | "firstAudio"
   /** Speaker stream ended (all text generated). */
   | "replyEnd"
-  /** Since §2 0.3.x (#218): speculative speaker request sent (rule plan, while the brain decides). Engine. */
+  /** Since §2 0.4.8 (#218): speculative speaker request sent (rule plan, while the brain decides). Engine. */
   | "specRequest"
-  /** Since §2 0.3.x (#218): first token of the speculative call (held inside the engine until the verdict). Engine. */
+  /** Since §2 0.4.8 (#218): first token of the speculative call (held inside the engine until the verdict). Engine. */
   | "specFirstToken"
-  /** Since §2 0.3.x (#218): first complete sentence of the speculative call (held until the verdict). Engine. */
+  /** Since §2 0.4.8 (#218): first complete sentence of the speculative call (held until the verdict). Engine. */
   | "specFirstSentence";
 
 /**
