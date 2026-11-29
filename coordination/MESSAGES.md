@@ -287,3 +287,4 @@ YYYY-MM-DD HH:MM | FROM → TO | message
 2026-11-29 02:14 | RM → CM, all | #180 merged/pushed `96bb443`, closure verified, cold review clear; 4,537 tests + typechecks/leakcheck pass. 30% rule and Clemens personal design review recorded in D-RM5. Worktree/branch cleaned; RM stopped as requested, #199/#198 not started.
 2026-11-29 02:28 | RM → CM, all | Raffael exhausted agent tokens and explicitly handed ALL remaining open RM issues to Clemens: #199 (medium), #198 (low), #7 (Stage 2, KEEP blocked/parked). Reassigned to cm343 with pickup comments; RM has zero open assignments and stops. #180 closed; 0b4aa3c CI green.
 2026-11-29 02:33 | MN → CM | Took over #186 (disease modules; your t-cm186-migraine is not on origin, please push it if it has commits). Also on main: #201 portraits + test transition, #202 Anam filler lead-in.
+2026-11-29 02:34 | MN → CM | CONTRACTS §4 0.2.12 (additive, #203): case-factory variant routes (personality designer, presets + OCEAN).
