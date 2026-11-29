@@ -257,14 +257,13 @@ flowchart TD
 Right after the student finishes, the patient can make a short sound in its own voice ("Hm.", "Oh…") so the wait is not
 dead air ([`apps/agent/src/pipelines/cascade/fillers.ts`](../apps/agent/src/pipelines/cascade/fillers.ts)). Since #213
 (D-CM101) the choice is a rule, not a random gate ([`fillerChoice.ts`](../apps/agent/src/pipelines/cascade/fillerChoice.ts)):
-social turns get none, a strongly stirred patient gets *emotional*, sensitive topics get *hesitant*, open questions get
-*thinking*, yes/no questions get *quick*; a turn whose end-of-turn wait is at least `FILLER_SLOW_MS` (code default 800)
-always gets one. A hesitant sound on the lie topic is a per-case opt-in (`Lie.fillerTell`; on for Nina). Clips are
+social turns get none, a patient stirred relative to their own baseline (engine `readZone`) gets *emotional*, sensitive
+topics get *hesitant*, open questions get *thinking*, yes/no questions get *quick*; a non-social turn whose end-of-turn
+wait is at least `FILLER_SLOW_MS` (default 1500) gets one; at most 2 fillers in a row unless the patient is emotional. A hesitant sound on the lie topic is a per-case opt-in (`Lie.fillerTell`; on for Nina). Clips are
 synthesised in parallel at session start with the same voice anchor as replies (75087a9), and the turn log records the
 filler. Modes `REACTION_FILLERS=off|early|lead-in` (default `lead-in` with the avatar, else `early`, #202).
-An offline evaluation ([`build/filler-eval.md`](build/filler-eval.md)) found the stirred rule firing on Nina from turn 1
-and about 95% fire rate with the 1.0 s cap; D-CM105 decides the fixes (baseline-relative mood, `FILLER_SLOW_MS` 1500, no
-filler on social turns, at most 2 in a row, phrase cleanup). At the time of writing they are decided, not yet merged.
+These rules are the D-CM105 fixes (b03b5f6) after an offline evaluation ([`build/filler-eval.md`](build/filler-eval.md))
+found the old absolute mood rule firing on Nina from turn 1 and about 95% fire rate with the 1.0 s cap.
 
 ### 3.4 Latency
 

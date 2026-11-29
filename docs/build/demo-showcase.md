@@ -79,7 +79,7 @@ from the LLM speaker, and the phrase bank (`cases/phrases/`) is the free fallbac
   get no avatar. *(Stale, kept: the map now has `P-overthinker` and `P-pragmatic`.)*
 - Thinking sounds (D-CM101): the hesitant filler on the lie topic is opted in for this case (`Lie.fillerTell`), so turn #5
   can carry a hesitation tell. The filler eval ([`filler-eval.md`](filler-eval.md)) found Nina getting "emotional" fillers
-  from turn 1, which hides that tell; D-CM105 decides the fix (baseline-relative mood).
+  from turn 1, which hid that tell; fixed by D-CM105 (b03b5f6: mood relative to the persona baseline).
 - Score card: the D-CM104 changes (key-facts headline, lie caught pill, objectives capped at 2 misses) landed after the
   expected numbers here were written; re-check the expected card in a dry run (unverified).
 - `ecg.record` is the same `PTB-XL:TBD` placeholder as in the other cases.

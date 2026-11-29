@@ -19,8 +19,8 @@
 2. *Evaluation you can trust.* Gold expected releases per student line with recall / false-denial report (#89), a
    15-minute team red-team turned into regression lines (#87), a persona-drift curve over long sessions (#162), and the
    blocked consistency check and human-transcript benchmark (#6, #7) unblocked on today's turn logs.
-3. *Finish the filler and avatar loop.* Merge the D-CM105 filler fixes, make avatar delay measurable (playback stamp),
-   and run the avatar A/B once (latency-analysis §2 to §4).
+3. *Finish the filler and avatar loop.* Listen-check the D-CM105 filler rules live, make avatar delay measurable
+   (playback stamp), and run the avatar A/B once (latency-analysis §2 to §4).
 
 **Month 2: a grader that teaches**
 
@@ -57,7 +57,7 @@ from an LLM; every paid run needs a human yes and a budget line.
 | Further latency measurement: venue baseline (#173), cap check at the new 1000 ms setting, avatar A/B | numbers after the D-CM94 / D-CM95 / D-CM98 cuts; each run ~$0.10 to $0.15, needs a human yes | parked | latency-analysis §4 (the cap check there still names 1500 ms), #173 |
 | Avatar delay measurable (`waitPlaybackStart` stamp) | avatar sessions understate delay today | partly built (allowlist done) | latency-analysis §2 |
 | Avatar early filler (blink / nod at end of speech) | perceived latency; needs an avatar control channel | idea | latency-analysis §3 |
-| Filler fixes after the eval (baseline-relative mood, slow threshold 1500 ms, no filler on social turns, max 2 in a row) | eval found ~95% fire rate and a Nina false positive | decided, not merged | D-CM105, [filler-eval](build/filler-eval.md) |
+| Live listen check of the filler rules after the eval fixes (baseline-relative mood, slow threshold 1500 ms, no filler on social turns, max 2 in a row) | eval found ~95% fire rate and a Nina false positive before the fixes | fixes built (b03b5f6); live check open | D-CM105, [filler-eval](build/filler-eval.md) |
 | Reaction-first opening and avatar lead-in | sound inside the reply stream for the avatar | partly built (#85 doing, #202 review) | #85, #202, D-CM101 |
 | Patient backchannels, talk-over, proactive turn | "mhm" while the student talks; real conversation dynamics | parked | #34, requirements S-2, research 06 |
 | Live avatar expansion: longer sessions (Free plan caps 3 min), per-case appearance, other providers behind the seam | avatar built and optional; scale and choice open | partly built | D-CM48, D-RM3, [research 18](vip-design/research/18-live-avatar-options.md) |
