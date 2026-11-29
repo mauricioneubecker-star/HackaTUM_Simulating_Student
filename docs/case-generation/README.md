@@ -45,7 +45,7 @@ Both paths end in the same pipeline stages `constraints -> binding -> audit -> B
       -> assemble (module facts + author-written assembly: labs, exam, ECG, imaging) -> validateCase + B-lints
       -> write cases/generated/gen-<disease>-r<row>-s<seed>.case.json + .lock.json -> replay cache
 
-Stage 1 of the same path via CLI: `npm run case -- explain|generate --disease <slug> --row <n> --seed <n>` (`--live --max-usd` for paid runs).
+CLI for this path: `npm run case -- explain|generate --disease <slug> --row <n> --seed <n>` (`--live --max-usd` for paid runs).
 
 ### Keep-person path (#208, D-CM93)
 
