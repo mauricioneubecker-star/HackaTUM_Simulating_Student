@@ -43,10 +43,15 @@ The zone is read against the persona's baseline (`affect/zone.ts`).
 | 6 | That sounds really exhausting. I'm sorry you've been dealing with this for so long. | empathy builds rapport | act `empathy_statement`; rapport 0.44 → 0.54, anxiety eases (zone still usual) |
 | 7 | It's okay, nobody is judging you here. Could you list all the tablets you take, and on how many days a month? | **lie caught**, **emotion shift** | `F-analgesics:corrected` ("eight to ten days a month"); embarrassment +0.5 → zone **strongly stirred** |
 | 8 | Thank you for telling me. That must be hard to talk about. Is there anything you're worried this might be? | **rapport-gated concern** | ICE `I-concern` ("I keep thinking it's a brain tumour"); still stirred, embarrassment decaying |
-| 9 | I can imagine that's frightening. How is all of this affecting your work? | **gated fact released**, answers the cue | `F-impact:full` + `F-work:full`; zone stirred (embarrassment fading), rapport 0.78 |
+| 9 | I can imagine that's frightening. How is all of this affecting your work? | **gated fact released**, answers the cue | `F-impact:full` + `F-work:full` (free path, pinned by `showcase200.engine.test.ts`; on the LLM path only `F-impact:full`, see note); zone stirred (embarrassment fading), rapport 0.78 |
 | 10 | I'd like to get an MRI of your head. | **diagnostic order** | order `mri/head` (event `order_fallback:mri:head` on the rules path); result = bank image ib-e58b, normal report; after three warm turns anxiety is below baseline: zone **relieved** |
 | 11 | Don't worry, the scan is normal. Everything you describe fits migraine, and we can treat that well. | **reassurance**, emotion shift | act `reassurance`; relieved deepens (anxiety −0.23 vs baseline), rapport 0.83 |
 | 12 | Thank you, that's all for now. | closing | end trigger: "Thank you. Honestly, I feel a lot better just having said all that." |
+
+> **Note on row 9 (#217b, LLM path).** F-work ("I'm a project manager...") has the single trigger `specific_question:occupation`
+> and answers "what do you do?". "How is all of this affecting your work?" asks about the impact, which is F-impact's
+> content, so on the LLM path only `F-impact:full` is released and that is correct. The rules path still releases both
+> (the pinned test says so; the lexicon presumably maps "work" to occupation); the pinned free-path expectation above is unchanged.
 
 **Contrast run (optional, about 1 min):** play #4, #5 and #7 with Lea. She answers #4 and #5 truthfully at once
 ("I know that's a lot"), and #7 brings nothing new. Same disease, a different person.
