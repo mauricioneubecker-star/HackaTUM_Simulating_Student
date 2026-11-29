@@ -4,20 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VIP pitch deck</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
-:root{--bg:#f6f5f1;--fg:#1d1d1f;--muted:#5d5d63;--accent:#2f6f6a;--tbd:#b3261e;--card:#fff;--line:#d8d6cf}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#151517;--fg:#ececec;--muted:#a3a3a8;--accent:#6cc0b8;--tbd:#ff8a80;--card:#1f1f22;--line:#333}}
-:root[data-theme="dark"]{--bg:#151517;--fg:#ececec;--muted:#a3a3a8;--accent:#6cc0b8;--tbd:#ff8a80;--card:#1f1f22;--line:#333}
+:root{--bg:#111b35;--fg:#141d36;--muted:#56617e;--accent:#3456d1;--tbd:#b3261e;--card:#fff;--line:#e3e8f3}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0b1226;--fg:#fff;--muted:#c9d4ec;--accent:#8ea4ff;--tbd:#ff8a80;--card:#1b2b52;--line:#34467a}}
+:root[data-theme="dark"]{--bg:#0b1226;--fg:#fff;--muted:#c9d4ec;--accent:#8ea4ff;--tbd:#ff8a80;--card:#1b2b52;--line:#34467a}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;padding:16px}
-section.slide{max-width:960px;aspect-ratio:16/9;margin:0 auto 24px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:40px 48px;display:flex;flex-direction:column;overflow:hidden}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 "Inter",system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px}
+section.slide{max-width:960px;aspect-ratio:16/9;margin:0 auto 24px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:40px 48px;display:flex;flex-direction:column;overflow:hidden}
 @media (max-width:700px){section.slide{aspect-ratio:auto;padding:24px 20px}}
 h1{font-size:2.4em;margin:0 0 .3em}h2{font-size:1.6em;margin:0 0 .6em;color:var(--accent)}
 p,li{font-size:1.05em}ul{margin:.2em 0;padding-left:1.2em}li{margin:.25em 0}
 .sub{color:var(--muted);font-size:1.2em}
 .tbd{color:var(--tbd);font-weight:600}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:24px}@media (max-width:700px){.cols{grid-template-columns:1fr}}
-table{border-collapse:collapse;width:100%;font-size:.92em}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+table{border-collapse:collapse;width:100%;font-size:.92em}td,th{border-bottom:1px solid var(--line);padding:3px 8px;text-align:left;vertical-align:top}
 .flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:.4em 0 1em}
 .box{border:1px solid var(--accent);border-radius:8px;padding:8px 10px;font-size:.92em}
 .box.key{background:var(--accent);color:var(--card)}
