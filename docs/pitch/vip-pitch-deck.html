@@ -31,6 +31,8 @@ table{border-collapse:collapse;width:100%;font-size:.92em}td,th{border-bottom:1p
 .back,.legend{font-size:.8em;color:var(--muted);margin:.1em 0}
 .layers{display:grid;grid-template-columns:118px 1fr;gap:0 10px;align-items:center}.layers>div{padding:4px 0;border-bottom:1px solid var(--line)}
 .ll{font-size:.74em;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);line-height:1.2}.ll small{text-transform:none;font-weight:400}
+.data .convo{align-items:stretch;margin:.3em 0}.data .convo .arrow{align-self:center}.data .layers>div{padding:9px 0}.data .box{font-size:.74em}
+.special h3{margin:0 0 .3em;font-size:1.05em}.special li{font-size:.9em}
 .lc{display:flex;flex-wrap:wrap;gap:5px}.full .box{font-size:.72em;padding:4px 7px}
 aside.notes{margin-top:auto;border-top:1px dashed var(--line);padding-top:8px;color:var(--muted);font-size:.85em}
 aside.notes::before{content:"Speaker notes: ";font-weight:600}
@@ -135,8 +137,90 @@ aside.notes::before{content:"Speaker notes: ";font-weight:600}
   <aside class="notes">Research 13 R8: any rating scale is "adapted, not validated".</aside>
 </section>
 
+<section class="slide arch full data">
+  <h2>Architecture: what data goes where</h2>
+  <div class="layers">
+    <div class="ll">1 · Before<br><small>case generator</small></div>
+    <div class="convo">
+      <span class="box">Person<br><small>age, sex, job, biography, OCEAN personality</small></span><span class="arrow">+</span>
+      <span class="box">Disease module<br><small>symptoms, findings, lab numbers</small></span><span class="arrow">→</span>
+      <span class="box key">Generator (LLM)<br><small>invents the medical history; a 2nd LLM audits it; code checks</small></span><span class="arrow">→</span>
+      <span class="box">Case file<br><small>facts, when each may be revealed, the lie, the persona</small></span>
+    </div>
+    <div class="ll">2 · Each turn<br><small>patient engine</small></div>
+    <div>
+      <div class="convo">
+        <span class="box">Speech-to-text<br><small>student audio → text</small></span><span class="arrow">→</span>
+        <span class="box key">Brain (LLM)<br><small><b>in:</b> case file, state, student text<br><b>out:</b> what was asked, facts to release, how empathic</small></span><span class="arrow">→</span>
+        <span class="box">Rules (code)<br><small>check each release against the case file</small></span><span class="arrow">→</span>
+        <span class="box">State (code)<br><small>mood, rapport, revealed facts</small></span><span class="arrow">→</span>
+        <span class="box key">Actor (LLM)<br><small><b>in:</b> released facts, mood, persona, history<br><b>never</b> the case file</small></span><span class="arrow">→</span>
+        <span class="box">Speech API<br><small>text + emotion → audio</small></span>
+      </div>
+      <p class="back">↩ Only what the student actually heard is stored as told. The state goes into the brain again on the next turn.</p>
+    </div>
+    <div class="ll">3 · After<br><small>evaluation</small></div>
+    <div class="convo">
+      <span class="box">Turn log<br><small>transcript, brain output per turn, revealed facts, ordered tests</small></span><span class="arrow">→</span>
+      <span class="box">Score card (code, no LLM)<br><small>history score + communication score, every point with a quote</small></span>
+    </div>
+  </div>
+  <p class="legend">Dark = LLM call · outline = code or data · lab numbers never come from an LLM</p>
+  <aside class="notes">Three phases. Before: person (demographics + OCEAN) plus disease module go into an LLM that writes the history; a second LLM call audits; the lie is set by code from personality. Each turn: the brain reads the whole case and proposes; code rules decide; the actor only gets released facts, so it cannot leak. After: score card is deterministic code over the turn log.</aside>
+</section>
+
+<section class="slide special">
+  <h2>What makes VIP special, and what comes next</h2>
+  <div class="cols">
+    <div>
+      <h3>What makes us special</h3>
+      <ul>
+        <li><b>Emotion tracking.</b> Mood and rapport move every turn with the student's empathy and are heard in the voice.</li>
+        <li><b>Conditional disclosure.</b> Facts are released only when asked the right way; sensitive ones need a rapport threshold, set from the patient's character traits.</li>
+        <li><b>Diagnostic tools simulated.</b> The student orders ECG, labs and imaging and gets results from the case.</li>
+        <li><b>The actor cannot leak.</b> The LLM that speaks never sees the case file.</li>
+        <li><b>A score you can check.</b> Every point shows the quote behind it.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Next steps</h3>
+      <ul>
+        <li><b>Answers in ≤ 2 s:</b> streaming speech-to-text, faster speech, test the realtime pipeline.</li>
+        <li><b>Clinician review</b> of every case (today: AI-reviewed).</li>
+        <li><b>Grading validated with tutors</b>, with a target per case.</li>
+        <li><b>More diseases</b> with real ECGs, images and lab data.</li>
+        <li><b>Live avatar</b> (code is in, switched off).</li>
+        <li><b>EU-hosted speech</b> for data protection.</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">Left: all built and on main. Right: docs/FUTURE.md. Latency was 4.6 s p50 before the latest cuts.</aside>
+</section>
+<section class="slide">
+  <h2>Honest about limits</h2>
+  <ul>
+    <li><b>Synthetic cases only:</b> no real patient data, ever.</li>
+    <li>Medical content: <span class="tbd">TBD: "reviewed by &lt;teammate/mentor&gt;" or "not yet medically reviewed" (#9)</span></li>
+    <li>Speech is processed by OpenAI (outside the EU). Fine for a demo with team voices, not yet for real student data.</li>
+    <li>A training tool, not medical advice.</li>
+    <li>Latency and eval numbers are our own measurements, shown as measured.</li>
+  </ul>
+  <aside class="notes">Pitch hygiene: research 13 R8. No "validated" claims.</aside>
+</section>
+
+
+<section class="slide">
+  <h2>Team</h2>
+  <div class="cols">
+    <ul><li><span class="tbd">TBD name</span>: role</li><li><span class="tbd">TBD name</span>: role</li></ul>
+    <ul><li><span class="tbd">TBD name</span>: role</li><li><span class="tbd">TBD name</span>: role</li></ul>
+  </div>
+  <p>Thanks to the Avelios mentors. <span class="tbd">TBD: contact / repo link</span></p>
+  <aside class="notes">Each member fills in their own name and role.</aside>
+</section>
+
 <section class="slide arch">
-  <h2>Architecture: what we built, what is missing</h2>
+  <h2>Backup: what we built, what is missing</h2>
   <div class="lane">Conversation: student speaks → patient answers</div>
   <div class="convo">
     <span class="box">Listen<br><small>turn detection, speech-to-text</small></span><span class="arrow">→</span>
@@ -168,41 +252,6 @@ aside.notes::before{content:"Speaker notes: ";font-weight:600}
   <p class="legend">Solid = built and running · dashed = missing</p>
   <aside class="notes">Brain says what was asked; rules decide what is revealed; the actor never sees the case file, so it cannot leak. One shared interface (Encounter), so providers swap. 4.6 s p50 was before the D-CM94/95/98 cuts. Anam code exists, AVATAR=none. Cases AI-reviewed (D-CM67). docs/ARCHITECTURE.md, docs/FUTURE.md.</aside>
 </section>
-
-<section class="slide">
-  <h2>Honest about limits</h2>
-  <ul>
-    <li><b>Synthetic cases only:</b> no real patient data, ever.</li>
-    <li>Medical content: <span class="tbd">TBD: "reviewed by &lt;teammate/mentor&gt;" or "not yet medically reviewed" (#9)</span></li>
-    <li>Speech is processed by OpenAI (outside the EU). Fine for a demo with team voices, not yet for real student data.</li>
-    <li>A training tool, not medical advice.</li>
-    <li>Latency and eval numbers are our own measurements, shown as measured.</li>
-  </ul>
-  <aside class="notes">Pitch hygiene: research 13 R8. No "validated" claims.</aside>
-</section>
-
-<section class="slide">
-  <h2>What's next</h2>
-  <ul>
-    <li><b>Debrief:</b> a checklist of what the student covered and missed, compared with a reference path (#22)</li>
-    <li><b>Exam and results lookups:</b> body map, lab panel, ECG (#21)</li>
-    <li><b>Case factory:</b> cases and personas sampled from statistics, a generator plus an auditor (#24, #25), and a bias audit (#26)</li>
-    <li><b>Follow-up visits</b> with disease progression (#27)</li>
-    <li>A "slow brain" that reflects between turns for long conversations (#18)</li>
-  </ul>
-  <aside class="notes">All Stage 2. Say "planned", never "done".</aside>
-</section>
-
-<section class="slide">
-  <h2>Team</h2>
-  <div class="cols">
-    <ul><li><span class="tbd">TBD name</span>: role</li><li><span class="tbd">TBD name</span>: role</li></ul>
-    <ul><li><span class="tbd">TBD name</span>: role</li><li><span class="tbd">TBD name</span>: role</li></ul>
-  </div>
-  <p>Thanks to the Avelios mentors. <span class="tbd">TBD: contact / repo link</span></p>
-  <aside class="notes">Each member fills in their own name and role.</aside>
-</section>
-
 <section class="slide arch full">
   <h2>Backup: full architecture, built and target</h2>
   <div class="layers">
