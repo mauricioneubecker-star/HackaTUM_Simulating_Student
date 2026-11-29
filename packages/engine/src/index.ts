@@ -80,3 +80,6 @@ export type { ScoreCard } from "./debrief/index.js";
 
 // ── #205 (MN): scripted student built from any case ──
 export { buildScriptedStudent, TOPIC_PHRASES, SCRIPT_PHRASES, SCRIPT_MAX_LINES } from "./scripted/scriptedStudent.js";
+
+// ── #220 (T-CM116): appearance by demographics ──
+export * from "./appearance/index.js";

@@ -5,7 +5,7 @@ import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FileCaseRepository, toCaseSummary } from "../../src/index.js";
+import { FileCaseRepository, resolveAppearance, toCaseSummary } from "../../src/index.js";
 
 const CASES_DIR = resolve(import.meta.dirname, "../../../../cases");
 const CASE_IDS = ["angina-stable-001", "pneumonia-cap-001", "t2dm-newonset-001"];
@@ -84,6 +84,7 @@ describe("toCaseSummary", () => {
         age: p.person.age,
         sex: p.person.sex,
         style: p.personality.behaviour.style,
+        appearance: resolveAppearance(c, p.id).look, // #220
       })),
     );
   });
