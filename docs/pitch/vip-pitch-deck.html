@@ -36,6 +36,7 @@ table{border-collapse:collapse;width:100%;font-size:.92em}td,th{border-bottom:1p
 .special h3{margin:0 0 .3em;font-size:1.05em}.special li{font-size:1.05em;margin:.5em 0}
 .title{justify-content:center;text-align:center}.title h1{font-size:5.5em;letter-spacing:.08em;color:var(--accent);margin:0}.slogan{font-size:2em;font-weight:600;margin:0 0 .3em}.hook{font-size:1.4em;font-style:italic;color:var(--accent);margin:0 0 .9em}.title .notes{text-align:left}
 .pill{flex:1 1 0;min-width:0;background:var(--soft);border-radius:14px;padding:5px 8px;font-size:.7em;line-height:1.25;text-align:center;align-self:center}.data .convo{gap:3px}
+.data .main .box{font-size:.84em;padding:8px 9px}.data .main .big{flex:1.7 1 0}.data .layers>div{padding:14px 0}
 .lc{display:flex;flex-wrap:wrap;gap:5px}.full .box{font-size:.72em;padding:4px 7px}
 aside.notes{margin-top:auto;border-top:1px dashed var(--line);padding-top:8px;color:var(--muted);font-size:.85em}
 aside.notes::before{content:"Speaker notes: ";font-weight:600}
@@ -53,30 +54,24 @@ aside.notes::before{content:"Speaker notes: ";font-weight:600}
   <h2>Architecture: what data goes where</h2>
   <div class="layers">
     <div class="ll">1 · Before<br><small>case generator</small></div>
-    <div class="convo">
-      <span class="pill">Person<br><small>age, sex, job, biography, OCEAN personality</small></span><span class="arrow">+</span>
-      <span class="pill">Disease module<br><small>symptoms, findings, lab numbers</small></span><span class="arrow">→</span>
-      <span class="box key">Generator (LLM)<br><small>invents the medical history</small></span><span class="arrow">→</span>
-      <span class="box key">Auditor (LLM)<br><small>checks it, plus code checks</small></span><span class="arrow">→</span>
-      <span class="pill">Case file<br><small>facts, when each may be revealed, the lie</small></span>
+    <div class="convo side">
+      <span class="box">Person<br><small>age, sex, job, OCEAN</small></span><span class="arrow">+</span>
+      <span class="box">Disease module<br><small>symptoms, lab numbers</small></span><span class="arrow">→</span>
+      <span class="box key">Case generator (LLM)<br><small>invents the medical history</small></span><span class="arrow">→</span>
+      <span class="box">Case file<br><small>facts and when to reveal them</small></span>
     </div>
     <div class="ll">2 · Each turn<br><small>patient engine</small></div>
-    <div class="convo">
-      <span class="box">Speech to text</span><span class="arrow">→</span>
-      <span class="pill">Student text</span><span class="arrow">→</span>
-      <span class="box key">Brain (LLM)<br><small>reads case file + state</small></span><span class="arrow">→</span>
-      <span class="pill">Proposal<br><small>what was asked, facts to release, how empathic</small></span><span class="arrow">→</span>
-      <span class="box">Rules (code)<br><small>check each release</small></span><span class="arrow">→</span>
-      <span class="pill">Updated state<br><small>mood, rapport, revealed facts</small></span><span class="arrow">→</span>
-      <span class="box key">Actor (LLM)<br><small>never sees the case file</small></span><span class="arrow">→</span>
-      <span class="pill">Text + emotion</span><span class="arrow">→</span>
-      <span class="box">Speech API</span>
+    <div class="convo main">
+      <span class="box">Student speaks<br><small>speech to text</small></span><span class="arrow">→</span>
+      <span class="box key big">Brain (LLM)<br><small>reads the case file<br>tracks mood, rapport, revealed facts<br>rates the student's empathy<br>proposes what to release</small></span><span class="arrow">→</span>
+      <span class="box">Rules (code)<br><small>check each release against the case file</small></span><span class="arrow">→</span>
+      <span class="box key big">Actor (LLM)<br><small>gets released facts and mood only<br>never the case file</small></span><span class="arrow">→</span>
+      <span class="box">Voice<br><small>text + emotion → audio</small></span>
     </div>
     <div class="ll">3 · After<br><small>evaluation</small></div>
-    <div class="convo">
-      <span class="pill">Turn log<br><small>transcript, brain output per turn, revealed facts, ordered tests</small></span><span class="arrow">→</span>
-      <span class="box">Score card (code)<br><small>counts and matches, no LLM call</small></span><span class="arrow">→</span>
-      <span class="pill">Two scores<br><small>history + communication, every point with a quote</small></span>
+    <div class="convo side">
+      <span class="box">Transcript + brain output</span><span class="arrow">→</span>
+      <span class="box">Score card (code)<br><small>history + communication, every point with a quote</small></span>
     </div>
   </div>
 </section>
