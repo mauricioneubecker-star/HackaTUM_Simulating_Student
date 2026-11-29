@@ -560,6 +560,7 @@ class EncounterImpl implements Encounter {
         latency,
         events,
         ...(result?.director ? { director: result.director } : {}),
+        ...(extra.filler ? { filler: extra.filler } : {}),
         ...(this.rules ? { withheld: buildWithheld(this.rules, p.reply.plan, snapshot, events) } : {}),
       });
       const plan = p.reply.plan;

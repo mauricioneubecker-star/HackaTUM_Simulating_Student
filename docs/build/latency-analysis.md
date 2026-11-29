@@ -38,7 +38,7 @@ delay. Every number above is therefore the no-avatar path. T-CM109 adds `AVATAR`
 |---|---|---|---|
 | Cap max endpointing (`MAX_ENDPOINTING_MS_CAP=1500`) | real (cuts up to 1.5 to 2.5 s on slow-detector turns; risk: cuts hesitant students) | demo | done (T-CM109); verify with the paid check |
 | Thinking / typing state at once | perceived | demo | done (T-CM109): typing dots (text and voice), thinking at end of speech via local active-speaker |
-| Filler rate (more or earlier "Hm." sounds, #85) | perceived | demo | not chosen (D-CM92); knob exists in `fillers.ts` |
+| Filler choice (#85, #213, D-CM101) | perceived | demo | done (T-CM112): the sound follows the topic of the final transcript (sensitive: hesitant, open: thinking, yes/no: quick, stirred patient: emotional, greeting/closing: none), always one when the end-of-turn wait is at least `FILLER_SLOW_MS` (800); clips prepared in parallel before the session starts; the turn log has `filler`; replaces the random 45% rate (D-CM92) |
 | Streaming STT | real (~0.1 s final instead of ~1 s) | post-hackathon | needs a streaming provider |
 | Faster TTS (first audio ~1 s) | real | post-hackathon | provider choice (ElevenLabs dropped, D-MN3) |
 | Speculative speaker (start the reply before the brain is final) | real | post-hackathon | engine change |

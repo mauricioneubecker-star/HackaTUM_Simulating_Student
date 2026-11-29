@@ -25,6 +25,7 @@ describe("case field coverage (#91)", () => {
   it("lists a reasonable number of schema leaf paths (introspection works)", () => {
     expect(CASE_SCHEMA_PATHS.length).toBeGreaterThan(60);
     expect(CASE_SCHEMA_PATHS).toContain("medical.facts[].untruth.maintainStance");
+    expect(CASE_SCHEMA_PATHS).toContain("medical.facts[].untruth.fillerTell"); // #213
     expect(CASE_SCHEMA_PATHS).toContain("personas[].factOverrides.*.lay");
   });
 

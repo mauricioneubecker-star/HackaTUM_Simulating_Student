@@ -1328,14 +1328,16 @@ describe("opener locks the microphone (2026-11-29)", () => {
 
 describe("#85 reaction first: a thinking sound before the reply", () => {
   /** A bank stub that always hands out one clip. */
-  const bank = { next: () => ({ text: "Hm.", frames: [] }) };
+  const bank = { next: () => ({ text: "Hm.", category: "hesitant", frames: [] }), passesGate: () => true };
+  /** A completed user turn: "Do you smoke?" is a sensitive topic, so the rules pick a hesitant sound. */
+  const msg = { textContent: "Do you smoke?", metrics: {} } as never;
 
   it("onUserTurnCompleted says the clip with its audio, interruptible, outside the chat context", async () => {
     const h = setup();
     const said: { text: string; opts: Record<string, unknown> }[] = [];
     (h.agent as unknown as { opts: Record<string, unknown> }).opts.fillers = bank;
     Object.assign(h.agent.session, { say: (text: string, opts: Record<string, unknown>) => said.push({ text, opts }) });
-    await h.agent.onUserTurnCompleted();
+    await h.agent.onUserTurnCompleted(undefined as never, msg);
     expect(said).toHaveLength(1);
     expect(said[0]!.text).toBe("Hm.");
     expect(said[0]!.opts).toMatchObject({ allowInterruptions: true, addToChatCtx: false });
@@ -1346,7 +1348,7 @@ describe("#85 reaction first: a thinking sound before the reply", () => {
     const plain = setup();
     const said: string[] = [];
     Object.assign(plain.agent.session, { say: (t: string) => said.push(t) });
-    await plain.agent.onUserTurnCompleted();
+    await plain.agent.onUserTurnCompleted(undefined as never, msg);
     expect(said).toEqual([]);
   });
 
@@ -1355,14 +1357,14 @@ describe("#85 reaction first: a thinking sound before the reply", () => {
     const said: string[] = [];
     (avatar.agent as unknown as { opts: Record<string, unknown> }).opts.fillers = bank;
     Object.assign(avatar.agent.session, { say: (t: string) => said.push(t) });
-    await avatar.agent.onUserTurnCompleted();
+    await avatar.agent.onUserTurnCompleted(undefined as never, msg);
     expect(said).toEqual(["Hm."]);
   });
 });
 
 describe("#202 lead-in filler: prepended to the reply audio inside ttsNode", () => {
-  const clip = { text: "Hm.", frames: [{ id: "fill1" }, { id: "fill2" }] };
-  const bank = () => ({ nextCalls: 0, next() { this.nextCalls++; return clip; } });
+  const clip = { text: "Hm.", category: "hesitant", frames: [{ id: "fill1" }, { id: "fill2" }] };
+  const bank = () => ({ nextCalls: 0, next() { this.nextCalls++; return clip; }, passesGate: () => true });
   const textStream = (text: string) => new ReadableStream<string>({ start: (c) => (c.enqueue(text), c.close()) });
 
   /** Agent in lead-in mode (short grace), real audio held back by `gate` if given. */
@@ -1373,7 +1375,9 @@ describe("#202 lead-in filler: prepended to the reply audio inside ttsNode", () 
     Object.assign((h.agent as unknown as { opts: Record<string, unknown> }).opts, { fillers: b, fillerLeadInGraceMs: 20 });
     h.agent.setFillerMode("lead-in");
     Object.assign(h.agent.session, { say: (t: string) => said.push(t) });
+    await playOpener(h);
     if (gate) h.fakeTts.frameGate = gate;
+    await h.agent.onUserTurnCompleted(undefined as never, { textContent: "Do you smoke?", metrics: {} } as never);
     const text = await readAll(await h.agent.llmNode(chat({ role: "user", text: "Do you smoke?", id: "u1" })));
     return { h, b, said, text };
   }
@@ -1409,7 +1413,65 @@ describe("#202 lead-in filler: prepended to the reply audio inside ttsNode", () 
 
   it("onUserTurnCompleted does not say anything in lead-in mode", async () => {
     const { h, said } = await leadIn();
-    await h.agent.onUserTurnCompleted();
+    await h.agent.onUserTurnCompleted(undefined as never, { textContent: "Do you smoke?", metrics: {} } as never);
     expect(said).toEqual([]);
+  });
+});
+
+describe("#213 filler choice and log", () => {
+  const bank = {
+    next: (category: string) => ({ text: `${category}-clip`, category, frames: [] }),
+    passesGate: () => true,
+  };
+  const user = (text: string, metrics: Record<string, unknown> = {}) => ({ textContent: text, metrics }) as never;
+
+  it("early mode: the category follows the topic, and the commit's turn log line carries the filler", async () => {
+    const h = setup();
+    (h.agent as unknown as { opts: Record<string, unknown> }).opts.fillers = bank;
+    const said: string[] = [];
+    Object.assign(h.agent.session, { say: (t: string) => said.push(t) });
+    await playOpener(h);
+    const stopped = (T - 300) / 1000; // the injected clock reads T: the sound starts 300 ms after the student stopped
+    await h.agent.onUserTurnCompleted(undefined as never, user("Do you smoke?", { stoppedSpeakingAt: stopped }));
+    expect(said).toEqual(["hesitant-clip"]);
+    const text = await readAll(await h.agent.llmNode(chat({ role: "user", text: "Do you smoke?", id: "u1" })));
+    await h.agent.onAssistantItem({ textContent: text, interrupted: false });
+    const line = h.logger.lines.at(-1) as { filler?: { category: string; phrase: string; reason: string; startMs: number }; events: string[] };
+    expect(line.filler).toMatchObject({ category: "hesitant", phrase: "hesitant-clip", reason: "sensitive" });
+    expect(line.filler!.startMs).toBe(300);
+    expect(line.events).toContain("reaction_filler");
+  });
+
+  it("a greeting gets no sound; a slow turn always does (thinking)", async () => {
+    const h = setup();
+    (h.agent as unknown as { opts: Record<string, unknown> }).opts.fillers = bank;
+    const said: string[] = [];
+    Object.assign(h.agent.session, { say: (t: string) => said.push(t) });
+    await h.agent.onUserTurnCompleted(undefined as never, user("Hello, good morning", { endOfTurnDelay: 0.2 }));
+    expect(said).toEqual([]);
+    await h.agent.onUserTurnCompleted(undefined as never, user("Hello, good morning", { endOfTurnDelay: 1.2 }));
+    expect(said).toEqual(["thinking-clip"]);
+  });
+
+  it("typed input gets no filler (the hook never runs) and a stale lead-in plan is not reused for it", async () => {
+    const h = setup();
+    (h.agent as unknown as { opts: Record<string, unknown> }).opts.fillers = bank;
+    h.agent.setFillerMode("lead-in");
+    await h.agent.onUserTurnCompleted(undefined as never, user("Do you smoke?"));
+    // The next engine call is a different (typed) text: the plan must not apply to it.
+    await readAll(await h.agent.llmNode(chat({ role: "user", text: "How old are you?", id: "u9" })));
+    expect((h.agent as unknown as { activeFiller?: unknown }).activeFiller).toBeUndefined();
+  });
+
+  it("lie tell: the case opt-in decides whether a lie topic gets a hesitant sound", async () => {
+    const lie = { lieTopics: new Set(["medication"]) };
+    for (const [tell, expected] of [[true, "hesitant-clip"], [false, undefined]] as const) {
+      const h = setup();
+      Object.assign((h.agent as unknown as { opts: Record<string, unknown> }).opts, { fillers: bank, fillerCase: { ...lie, lieTell: tell } });
+      const said: string[] = [];
+      Object.assign(h.agent.session, { say: (t: string) => said.push(t) });
+      await h.agent.onUserTurnCompleted(undefined as never, user("Do you take any medication?"));
+      expect(said[0]).toBe(expected === undefined ? "quick-clip" : expected);
+    }
   });
 });

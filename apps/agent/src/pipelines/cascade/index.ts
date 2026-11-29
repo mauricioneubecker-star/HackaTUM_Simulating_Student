@@ -8,6 +8,7 @@ import { makeTurnDetector, timingToTurnHandling } from "../../turnHandling.js";
 import { usageMetricsHandler } from "../../usageMetrics.js";
 import { handleSessionError } from "../sessionErrors.js";
 import type { PipelineContext, VoicePipelineImpl } from "../types.js";
+import { lieTopicsOf, fillerSlowMs } from "./fillerChoice.js";
 import { FillerBank, fillerInstructions, fillerMode, fillerPhrases, fillersEnabled } from "./fillers.js";
 import { PatientAgent } from "./PatientAgent.js";
 
@@ -98,6 +99,8 @@ export const cascadePipeline: VoicePipelineImpl = {
     const agent = new PatientAgent({
       encounter: ctx.encounter,
       ...(fillers ? { fillers } : {}),
+      ...(ctx.caseFile ? { fillerCase: lieTopicsOf(ctx.caseFile, ctx.meta.personaId) } : {}), // #213: lie-tell opt-in
+      fillerSlowMs: fillerSlowMs(env), // #213: FILLER_SLOW_MS, default 800
       profile,
       tts: providers.tts,
       perSentenceTts: env.TTS_PER_SENTENCE?.trim() === "1", // #75 step 4, off until the listen check
@@ -123,6 +126,16 @@ export const cascadePipeline: VoicePipelineImpl = {
     // Anam reads as JSON lines (Anam LiveKit configuration). Without an avatar nothing changes.
     const avatarOptions = avatarStartOptions(agent, avatar);
     agent.setFillerMode(fillerMode(env, avatar.active)); // #202: lead-in with the avatar, early say() otherwise
+    // #85: synthesise the thinking sounds once, in the background and in parallel, started before the session so the clips are ready from turn 1 (a few characters of TTS; usage logged like replies).
+    // Also with the avatar (Anam lip-syncs them like replies). A turn before they are ready simply gets no sound.
+    if (fillers) {
+      const fillerTts = providers.tts.forReply(
+        { tts: { voice: v.ttsVoice, instructions: fillerInstructions(v.baseInstructions), speed: v.speed } },
+        v,
+      );
+      fillerTts.on("metrics_collected", (m) => recordUsage?.(m));
+      void fillers.prepare(fillerTts);
+    }
     await session.start({
       agent,
       room: ctx.job.room,
@@ -145,16 +158,6 @@ export const cascadePipeline: VoicePipelineImpl = {
         ctx.encounter.end("error");
       },
     });
-    // #85: synthesise the thinking sounds once, in the background (a few characters of TTS; usage logged like replies).
-    // Also with the avatar (Anam lip-syncs them like replies). Until they are ready, turns simply get no sound.
-    if (fillers) {
-      const fillerTts = providers.tts.forReply(
-        { tts: { voice: v.ttsVoice, instructions: fillerInstructions(v.baseInstructions), speed: v.speed } },
-        v,
-      );
-      fillerTts.on("metrics_collected", (m) => recordUsage?.(m));
-      void fillers.prepare(fillerTts);
-    }
     return session;
   },
 };

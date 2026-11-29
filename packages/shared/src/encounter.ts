@@ -130,6 +130,8 @@ export interface EncounterCommitExtra {
   latency?: Partial<TurnLatency>;
   /** Extra TurnLogLine events, e.g. "stt_empty". */
   events?: string[];
+  /** Since §5 0.1.37 (#213): the reaction filler that played before this reply (voice); copied to `TurnLogLine.filler`. */
+  filler?: TurnLogLine["filler"];
 }
 
 /**

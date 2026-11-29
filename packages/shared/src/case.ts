@@ -123,6 +123,12 @@ export interface Lie {
   maintainStance?: string;
   /** Since §1 0.2.6 (#30): details the patient must not volunteer while lying (drink type, amounts, …). */
   doNotAdd?: string[];
+  /**
+   * Since §1 0.3.8 (#213, D-CM101): opt-in "lie tell". When true, a question on this lie's topic may get a hesitant
+   * thinking sound ("Um…", "Well, I— um…") before the answer (voice only, content-free, never the lie itself). Unset or
+   * false = the lie topic never gets a hesitant sound. Read only by the voice agent's filler choice.
+   */
+  fillerTell?: boolean;
 }
 export interface HonestError {
   kind: "honest_error";

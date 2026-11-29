@@ -11,7 +11,7 @@ realtime prompt, SpeakerContext), persona-factory (derived PersonaProfile), voic
 debrief, monitor (leak checks), validation (validate.ts only). Reaches patient: yes = shapes what the patient
 says or does; indirect = only via a brain/director decision or a leak check; no = UI, validation or debrief only.
 
-Totals: 126 schema leaf fields, 6 GAP (read by nothing), 48 more that never reach the patient.
+Totals: 128 schema leaf fields, 6 GAP (read by nothing), 48 more that never reach the patient.
 
 | Field | Consumed by | Reaches patient | Note / gap |
 | --- | --- | --- | --- |
@@ -54,6 +54,7 @@ Totals: 126 schema leaf fields, 6 GAP (read by nothing), 48 more that never reac
 | `medical.facts[].untruth.caughtWhen[]` | rules-director: `engine/src/director/releaseAllowed.ts:ReleaseRules` | yes |  |
 | `medical.facts[].untruth.clarifiedWhen[]` | rules-director: `engine/src/director/releaseAllowed.ts:ReleaseRules` | yes |  |
 | `medical.facts[].untruth.doNotAdd[]` | speaker-prompt: `engine/src/engine/lieStance.ts:lieStanceFor`<br>speaker-prompt: `engine/src/speaker/prompt.ts:lieStanceLine` | yes |  |
+| `medical.facts[].untruth.fillerTell` | voice: `agent/src/pipelines/cascade/fillerChoice.ts:lieTopicsOf` | yes | Opt-in hesitant thinking sound on the lie topic (voice only, #213). |
 | `medical.facts[].untruth.kind` | rules-director: `engine/src/director/releaseAllowed.ts:ReleaseRules`<br>brain-prompt: `engine/src/brain/prompt.ts:factLine` | yes |  |
 | `medical.facts[].untruth.maintainStance` | speaker-prompt: `engine/src/engine/lieStance.ts:lieStanceFor` | yes |  |
 | `medical.facts[].untruth.onCaught` | rules-director: `engine/src/director/policy.ts:cueFor` | yes |  |
@@ -85,6 +86,7 @@ Totals: 126 schema leaf fields, 6 GAP (read by nothing), 48 more that never reac
 | `personas[].factOverrides.*.untruth.caughtWhen[]` | rules-director: `engine/src/director/releaseAllowed.ts:ReleaseRules` | yes |  |
 | `personas[].factOverrides.*.untruth.clarifiedWhen[]` | rules-director: `engine/src/director/releaseAllowed.ts:ReleaseRules` | yes |  |
 | `personas[].factOverrides.*.untruth.doNotAdd[]` | speaker-prompt: `engine/src/engine/lieStance.ts:lieStanceFor`<br>speaker-prompt: `engine/src/speaker/prompt.ts:lieStanceLine` | yes |  |
+| `personas[].factOverrides.*.untruth.fillerTell` | voice: `agent/src/pipelines/cascade/fillerChoice.ts:lieTopicsOf` | yes | Opt-in hesitant thinking sound on the lie topic (voice only, #213). |
 | `personas[].factOverrides.*.untruth.kind` | rules-director: `engine/src/director/releaseAllowed.ts:ReleaseRules`<br>brain-prompt: `engine/src/brain/prompt.ts:factLine` | yes |  |
 | `personas[].factOverrides.*.untruth.maintainStance` | speaker-prompt: `engine/src/engine/lieStance.ts:lieStanceFor` | yes |  |
 | `personas[].factOverrides.*.untruth.onCaught` | rules-director: `engine/src/director/policy.ts:cueFor` | yes |  |

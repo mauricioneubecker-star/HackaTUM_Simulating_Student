@@ -1,0 +1,147 @@
+/** #213 (D-CM101): the rules that pick the filler category, with no TTS and no model. */
+import { describe, expect, it } from "vitest";
+import type { MvpCaseFile } from "@vip/shared";
+import {
+  chooseFiller,
+  fillerSlowMs,
+  lieTopicsOf,
+  FILLER_SLOW_MS_DEFAULT,
+  type FillerCaseInfo,
+} from "../src/pipelines/cascade/fillerChoice.js";
+
+const NO_LIE: FillerCaseInfo = { lieTopics: new Set(), lieTell: false };
+const pick = (transcript: string, extra: Partial<Parameters<typeof chooseFiller>[0]> = {}, info = NO_LIE, slow?: number) =>
+  chooseFiller({ transcript, ...extra }, info, slow);
+
+describe("chooseFiller: topic and act to category", () => {
+  it.each([
+    ["Do you drink alcohol?", "hesitant"],
+    ["Do you smoke?", "hesitant"],
+    ["Do you use any recreational drugs?", "hesitant"],
+    ["Are you sexually active?", "hesitant"],
+    ["Are you taking any medication?", "hesitant"],
+    ["How are you feeling about all this?", "hesitant"],
+    ["Is there a lot of stress at work?", "hesitant"],
+  ])("sensitive: %s -> %s", (text, category) => {
+    expect(pick(text).category).toBe(category);
+    expect(pick(text).reason).toBe("sensitive");
+  });
+
+  it("open question -> thinking", () => {
+    expect(pick("Tell me more about the headaches").category).toBe("thinking");
+    expect(pick("What do you think is causing this?").category).toBe("thinking");
+  });
+
+  it("simple yes/no question -> quick", () => {
+    expect(pick("Do you have any allergies?")).toMatchObject({ category: "quick", reason: "closed" });
+  });
+
+  it("greeting, closing, small talk -> none", () => {
+    expect(pick("Hello, good morning").category).toBeUndefined();
+    expect(pick("Thank you, that's all, goodbye").category).toBeUndefined();
+    expect(pick("Nice weather today, isn't it").category).toBeUndefined();
+  });
+
+  it("a plain fact lookup (no yes/no, no open question) -> none", () => {
+    expect(pick("Where exactly is the pain").category).toBeUndefined();
+  });
+
+  it("an unclassifiable (empty) transcript falls back to thinking, gated by the random rate", () => {
+    expect(pick("")).toMatchObject({ category: "thinking", reason: "fallback", gated: true });
+  });
+});
+
+describe("chooseFiller: mood", () => {
+  it("a strongly stirred patient -> emotional, also over a sensitive topic; a mild one does not", () => {
+    expect(pick("Do you smoke?", { moodLabel: "distressed", moodIntensity: 0.8 }).category).toBe("emotional");
+    expect(pick("Do you smoke?", { moodLabel: "distressed", moodIntensity: 0.4 }).category).toBe("hesitant");
+    expect(pick("Do you smoke?", { moodLabel: "warm", moodIntensity: 0.9 }).category).toBe("hesitant");
+  });
+
+  it("greeting stays silent even when stirred", () => {
+    expect(pick("Hello", { moodLabel: "angry", moodIntensity: 0.9 }).category).toBeUndefined();
+  });
+});
+
+describe("chooseFiller: slow turns", () => {
+  it("at or above the threshold a filler always plays: thinking where the rules say none", () => {
+    expect(pick("Hello", { endpointingMs: 799 }).category).toBeUndefined();
+    expect(pick("Hello", { endpointingMs: 800 })).toMatchObject({ category: "thinking", reason: "slow_turn" });
+    expect(pick("Where exactly is the pain", { endpointingMs: 2000 }).category).toBe("thinking");
+  });
+
+  it("a slow turn keeps the rule's own category", () => {
+    expect(pick("Do you smoke?", { endpointingMs: 2000 }).category).toBe("hesitant");
+  });
+
+  it("a slow turn with a failed classification is not gated", () => {
+    expect(pick("", { endpointingMs: 1500 })).toMatchObject({ category: "thinking", reason: "slow_turn" });
+    expect(pick("", { endpointingMs: 1500 }).gated).toBeUndefined();
+  });
+
+  it("the threshold is a parameter", () => {
+    expect(pick("Hello", { endpointingMs: 500 }, NO_LIE, 400).category).toBe("thinking");
+  });
+
+  it("FILLER_SLOW_MS: default 800, env overrides, invalid values fall back", () => {
+    expect(fillerSlowMs({})).toBe(FILLER_SLOW_MS_DEFAULT);
+    expect(FILLER_SLOW_MS_DEFAULT).toBe(800);
+    expect(fillerSlowMs({ FILLER_SLOW_MS: "1200" })).toBe(1200);
+    expect(fillerSlowMs({ FILLER_SLOW_MS: "abc" })).toBe(800);
+    expect(fillerSlowMs({ FILLER_SLOW_MS: "-5" })).toBe(800);
+  });
+});
+
+describe("chooseFiller: lie tell", () => {
+  const lie = (lieTell: boolean): FillerCaseInfo => ({ lieTopics: new Set(["medication"]), lieTell });
+
+  it("opt-in on: a question on the lie topic is hesitant (the tell)", () => {
+    expect(pick("Are you taking any medication?", {}, lie(true))).toMatchObject({ category: "hesitant", reason: "lie_tell" });
+  });
+
+  it("opt-in off: the lie topic gets the normal rule but never hesitant", () => {
+    expect(pick("Are you taking any medication?", {}, lie(false)).category).toBe("quick"); // closed question, not hesitant
+    expect(pick("Tell me about the tablets you take for it", {}, lie(false)).category).not.toBe("hesitant");
+  });
+
+  it("opt-in on does not make other sensitive topics differ, and off leaves other topics hesitant", () => {
+    expect(pick("Do you smoke?", {}, lie(false)).category).toBe("hesitant");
+  });
+});
+
+describe("lieTopicsOf", () => {
+  const caseFile = {
+    medical: {
+      facts: [
+        { id: "F-a", triggers: ["specific_question:medication", "asks_medication_list"] },
+        { id: "F-b", triggers: ["specific_question:alcohol"], untruth: { kind: "lie", stated: "x", caughtWhen: [] } },
+        { id: "F-c", triggers: ["specific_question:smoking"] },
+      ],
+    },
+    personas: [
+      { id: "P-1", factOverrides: { "F-a": { untruth: { kind: "lie", stated: "y", caughtWhen: [], fillerTell: true } } } },
+      { id: "P-2", factOverrides: {} },
+    ],
+  } as unknown as MvpCaseFile;
+
+  it("collects the topics of the persona's effective lies and the opt-in", () => {
+    const p1 = lieTopicsOf(caseFile, "P-1");
+    expect([...p1.lieTopics].sort()).toEqual(["alcohol", "medication"]);
+    expect(p1.lieTell).toBe(true);
+    const p2 = lieTopicsOf(caseFile, "P-2");
+    expect([...p2.lieTopics]).toEqual(["alcohol"]);
+    expect(p2.lieTell).toBe(false);
+  });
+
+  it("migraine-noaura-001 / P-overthinker opts in; no other persona of any case does", async () => {
+    const { readFileSync, readdirSync } = await import("node:fs");
+    const dir = new URL("../../../cases/", import.meta.url);
+    for (const f of readdirSync(dir).filter((n) => n.endsWith(".case.json"))) {
+      const cf = JSON.parse(readFileSync(new URL(f, dir), "utf8")) as MvpCaseFile;
+      for (const p of cf.personas) {
+        const expected = cf.caseId === "migraine-noaura-001" && p.id === "P-overthinker";
+        expect(lieTopicsOf(cf, p.id).lieTell, `${cf.caseId}/${p.id}`).toBe(expected);
+      }
+    }
+  });
+});

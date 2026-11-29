@@ -5,6 +5,10 @@
  * and starts at once. They are not part of the conversation (no chat item, no engine fact): pure delivery.
  * Kill switch: `REACTION_FILLERS=off`.
  *
+ * Since #213 (D-CM101) which sound plays is chosen by `fillerChoice.ts` (topic / act of the student's final transcript,
+ * the patient's mood, the end-of-turn wait, the case's lie-tell opt-in) instead of a random 45% gate; the sounds are
+ * grouped by category (hesitant / thinking / quick / emotional) and synthesised in parallel at session start.
+ *
  * Modes (#202, `REACTION_FILLERS=off|early|lead-in`; default: `lead-in` with the Anam avatar, else `early`):
  * - `early`: `PatientAgent.onUserTurnCompleted` says the clip at once; the reply (brain ~2 s + TTS) follows later, so
  *   the student hears "Hmm…", a gap, then the answer. Fine for audio only.
@@ -18,21 +22,69 @@ import type { tts as lkTts } from "@livekit/agents";
 import type { AudioFrame } from "@livekit/rtc-node";
 import { VOICE_ANCHOR } from "@vip/engine";
 
-/** Thinking sounds per persona style; each style keeps its character (anxious rushes in, stoic barely grunts). */
-export const FILLER_PHRASES: Readonly<Record<string, readonly string[]>> = {
-  anxious: ["Oh—", "Um…", "Oh, um…", "Oh gosh, um…", "Well, I— um…", "Hmm, let me think…", "Oh dear…"],
-  stoic_minimiser: ["Mm.", "Hm.", "Well…", "Hmm, let's see.", "Uh…"],
-  verbose: ["Oh, well…", "Ah, now…", "Hmm, let me think…", "Oh, now that you ask…", "Well, you know…", "Ooh, let me see…"],
-  impatient: ["Hm.", "Right…", "Uh, look…", "Well…", "Mm, okay…"],
-  withdrawn: ["Mm…", "Um…", "Hmm…", "I… um…", "Well…"],
-  distrustful: ["Hm.", "Well…", "Hmm. Why…", "Uh…", "Mm, let me think."],
+/** The kinds of thinking sound (#213, D-CM101); `fillerChoice.ts` picks one per turn. */
+export const FILLER_CATEGORIES = ["hesitant", "thinking", "quick", "emotional"] as const;
+/** One of {@link FILLER_CATEGORIES}. */
+export type FillerCategory = (typeof FILLER_CATEGORIES)[number];
+/** Sounds of one persona style by category (at least 2 each). Content-free: no medical words, no facts. */
+export type FillerSet = Readonly<Record<FillerCategory, readonly string[]>>;
+
+/**
+ * Thinking sounds per persona style and category; each style keeps its character (anxious rushes in, stoic barely
+ * grunts). hesitant = unwilling or embarrassed; thinking = working out an answer; quick = a short beat before an easy
+ * answer; emotional = the patient is stirred.
+ */
+export const FILLER_PHRASES: Readonly<Record<string, FillerSet>> = {
+  anxious: {
+    hesitant: ["Well, I— um…", "Oh, um…", "Um, well…"],
+    thinking: ["Hmm, let me think…", "Um…", "Hmm, let me see…"],
+    quick: ["Oh—", "Um—"],
+    emotional: ["Oh dear…", "Oh gosh, um…"],
+  },
+  stoic_minimiser: {
+    hesitant: ["Uh…", "Well… hm."],
+    thinking: ["Hmm, let's see.", "Hm."],
+    quick: ["Mm.", "Hm—"],
+    emotional: ["…Hm.", "Mm… well."],
+  },
+  verbose: {
+    hesitant: ["Oh, well…", "Well, you know…"],
+    thinking: ["Hmm, let me think…", "Ooh, let me see…"],
+    quick: ["Ah, now…", "Oh, right—"],
+    emotional: ["Oh, now that you ask…", "Oh, goodness…"],
+  },
+  impatient: {
+    hesitant: ["Uh, look…", "Well…"],
+    thinking: ["Hm.", "Mm, okay…"],
+    quick: ["Right…", "Okay—"],
+    emotional: ["Ugh, look…", "Honestly…"],
+  },
+  withdrawn: {
+    hesitant: ["I… um…", "Um…"],
+    thinking: ["Hmm…", "Mm…"],
+    quick: ["Mm.", "Well…"],
+    emotional: ["Mm… um…", "I… I…"],
+  },
+  distrustful: {
+    hesitant: ["Hm. Why…", "Well…"],
+    thinking: ["Mm, let me think.", "Hm."],
+    quick: ["Uh…", "Hm—"],
+    emotional: ["Hm. Look…", "Mm. Right…"],
+  },
 };
-/** Fallback for a style without its own list. */
-export const DEFAULT_FILLERS: readonly string[] = ["Hmm…", "Um…", "Well…", "Let me think…"];
-/** Share of turns that get a sound (every turn would become a tic; Mauricio: "only now and then"). */
+/** Fallback for a style without its own set. */
+export const DEFAULT_FILLERS: FillerSet = {
+  hesitant: ["Um…", "Well, um…"],
+  thinking: ["Hmm…", "Let me think…"],
+  quick: ["Oh—", "Mm."],
+  emotional: ["Oh…", "Oh, um…"],
+};
+/** Share of turns that get a sound when the transcript could not be classified (the old random gate, kept as fallback only). */
 export const FILLER_RATE = 0.45;
 /** A sound used in the last this-many turns with a sound is not picked again (when there is a choice). */
 export const FILLER_NO_REPEAT = 3;
+/** How many clips are synthesised at once at session start. */
+export const FILLER_PREPARE_CONCURRENCY = 4;
 /** Appended to the persona's base TTS instructions when the sounds are synthesised. */
 export const FILLER_INSTRUCTIONS =
   "This is only a brief, quiet thinking sound before an answer, not a sentence: soft, natural, trailing off.";
@@ -51,9 +103,9 @@ export function fillerInstructions(base: string): string {
 /**
  * The sounds of a persona style.
  * @param style Persona behaviour style.
- * @returns Its phrases, or DEFAULT_FILLERS.
+ * @returns Its set, or DEFAULT_FILLERS.
  */
-export function fillerPhrases(style?: string): readonly string[] {
+export function fillerPhrases(style?: string): FillerSet {
   return (style && FILLER_PHRASES[style]) || DEFAULT_FILLERS;
 }
 
@@ -88,8 +140,10 @@ export function fillersEnabled(env: Record<string, string | undefined>): boolean
 
 /** One cached sound. */
 export interface FillerClip {
-  /** Its text (goes to the transcript). */
+  /** Its text (goes to the transcript; also the phrase id in the turn log, fillers are content-free). */
   text: string;
+  /** Its category. */
+  category: FillerCategory;
   /** Its audio. */
   frames: readonly AudioFrame[];
 }
@@ -100,11 +154,11 @@ export class FillerBank {
   private readonly recent: string[] = [];
 
   /**
-   * @param phrases The persona's sounds.
-   * @param opts `rate` (share of turns, default FILLER_RATE), `random` (tests), `log`.
+   * @param set The persona's sounds by category.
+   * @param opts `rate` (gate for `gated` choices, default FILLER_RATE), `random` (tests), `log`.
    */
   constructor(
-    private readonly phrases: readonly string[],
+    private readonly set: FillerSet,
     private readonly opts: { rate?: number; random?: () => number; log?: (line: string) => void } = {},
   ) {}
 
@@ -114,37 +168,53 @@ export class FillerBank {
   }
 
   /**
-   * Synthesise every sound once. A failed one is skipped (logged); the bank then plays the others or none.
+   * Whether the random fallback gate lets this turn through (only used when the transcript could not be classified).
+   * @returns True on ~FILLER_RATE of calls.
+   */
+  passesGate(): boolean {
+    return (this.opts.random ?? Math.random)() < (this.opts.rate ?? FILLER_RATE);
+  }
+
+  /**
+   * Synthesise every distinct sound once, up to FILLER_PREPARE_CONCURRENCY at a time. A failed one is skipped
+   * (logged); the bank then plays the others or none.
    * @param tts The persona's TTS (voice, base instructions + FILLER_INSTRUCTIONS).
    * @returns Resolves when all were tried.
    */
   async prepare(tts: lkTts.TTS): Promise<void> {
-    for (const phrase of this.phrases) {
-      try {
-        const frames: AudioFrame[] = [];
-        for await (const a of tts.synthesize(phrase)) frames.push(a.frame);
-        if (frames.length) this.clips.set(phrase, frames);
-      } catch (err) {
-        this.opts.log?.(`filler "${phrase}" not synthesised: ${err instanceof Error ? err.message : String(err)}`);
+    const phrases = [...new Set(FILLER_CATEGORIES.flatMap((c) => this.set[c]))];
+    let i = 0;
+    const worker = async (): Promise<void> => {
+      while (i < phrases.length) {
+        const phrase = phrases[i++]!;
+        try {
+          const frames: AudioFrame[] = [];
+          for await (const a of tts.synthesize(phrase)) frames.push(a.frame);
+          if (frames.length) this.clips.set(phrase, frames);
+        } catch (err) {
+          this.opts.log?.(`filler "${phrase}" not synthesised: ${err instanceof Error ? err.message : String(err)}`);
+        }
       }
-    }
+    };
+    await Promise.all(Array.from({ length: Math.min(FILLER_PREPARE_CONCURRENCY, phrases.length) }, worker));
   }
 
   /**
-   * The sound for this turn, if any: skipped on ~(1 - rate) of turns; none of the last FILLER_NO_REPEAT sounds again
-   * (as far as the bank has other sounds ready).
-   * @returns A clip or undefined.
+   * The sound for this turn in a category: one of its ready phrases, none of the last FILLER_NO_REPEAT sounds again
+   * (as far as the category has other sounds ready), chosen at random among the rest.
+   * @param category The category the choice rules picked.
+   * @returns A clip, or undefined when no sound of that category is ready.
    */
-  next(): FillerClip | undefined {
-    const random = this.opts.random ?? Math.random;
-    if (this.clips.size === 0 || random() >= (this.opts.rate ?? FILLER_RATE)) return undefined;
-    const all = [...this.clips.keys()];
+  next(category: FillerCategory): FillerClip | undefined {
+    const all = this.set[category].filter((p) => this.clips.has(p));
+    if (all.length === 0) return undefined;
     const fresh = all.filter((p) => !this.recent.includes(p));
     const choices = fresh.length ? fresh : all.filter((p) => p !== this.recent.at(-1) || all.length === 1);
+    const random = this.opts.random ?? Math.random;
     const text = choices[Math.min(choices.length - 1, Math.floor(random() * choices.length))]!;
     this.recent.push(text);
     if (this.recent.length > FILLER_NO_REPEAT) this.recent.shift();
-    return { text, frames: this.clips.get(text)! };
+    return { text, category, frames: this.clips.get(text)! };
   }
 }
 

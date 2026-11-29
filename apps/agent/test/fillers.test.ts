@@ -4,6 +4,9 @@ import type { AudioFrame } from "@livekit/rtc-node";
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_FILLERS,
+  FILLER_CATEGORIES,
+  FILLER_PREPARE_CONCURRENCY,
+  type FillerSet,
   FILLER_PHRASES,
   FillerBank,
   fillerPhrases,
@@ -33,12 +36,26 @@ const seq = (...xs: number[]) => {
   return () => xs[i++ % xs.length]!;
 };
 
-describe("fillers (#85)", () => {
-  it("phrases per style, a default for unknown styles, never empty", () => {
+/** A small set with distinct phrases per category. */
+const SET: FillerSet = { hesitant: ["H1", "H2"], thinking: ["T1", "T2", "T3", "T4", "T5"], quick: ["Q1", "Q2"], emotional: ["E1", "E2"] };
+
+describe("fillers (#85, #213)", () => {
+  it("phrases per style, a default for unknown styles; every style has at least 2 phrases per category", () => {
     expect(fillerPhrases("anxious")).toBe(FILLER_PHRASES.anxious);
     expect(fillerPhrases("nope")).toBe(DEFAULT_FILLERS);
     expect(fillerPhrases(undefined)).toBe(DEFAULT_FILLERS);
-    for (const list of Object.values(FILLER_PHRASES)) expect(list.length).toBeGreaterThan(0);
+    for (const set of [...Object.values(FILLER_PHRASES), DEFAULT_FILLERS])
+      for (const c of FILLER_CATEGORIES) expect(set[c].length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("phrases are short and content-free (no medical words)", () => {
+    const medical = /pain|ache|chest|head|drink|smok|pill|tablet|blood|breath|doctor/i;
+    for (const set of [...Object.values(FILLER_PHRASES), DEFAULT_FILLERS])
+      for (const c of FILLER_CATEGORIES)
+        for (const p of set[c]) {
+          expect(p.length).toBeLessThanOrEqual(30);
+          expect(p).not.toMatch(medical);
+        }
   });
 
   it("on by default; REACTION_FILLERS=off / 0 / false turns it off", () => {
@@ -47,45 +64,80 @@ describe("fillers (#85)", () => {
     for (const v of ["off", "0", "false", " OFF "]) expect(fillersEnabled({ REACTION_FILLERS: v })).toBe(false);
   });
 
-  it("prepare synthesises each phrase once; a failed phrase is skipped and logged", async () => {
+  it("prepare synthesises each distinct phrase once; a failed phrase is skipped and logged", async () => {
     const logs: string[] = [];
-    const bank = new FillerBank(["Hm.", "Mm."], { log: (l) => logs.push(l) });
-    const { tts, calls } = fakeTts("Mm.");
+    const bank = new FillerBank({ ...SET, quick: ["H1", "Q2"] }, { log: (l) => logs.push(l) });
+    const { tts, calls } = fakeTts("Q2");
     await bank.prepare(tts);
-    expect(calls).toEqual(["Hm.", "Mm."]);
-    expect(bank.ready).toBe(1);
-    expect(logs.some((l) => l.includes('"Mm."'))).toBe(true);
+    expect(calls.filter((c) => c === "H1")).toHaveLength(1); // shared by two categories
+    expect(bank.ready).toBe(9); // 10 distinct phrases, one failed
+    expect(logs.some((l) => l.includes('"Q2"'))).toBe(true);
   });
 
-  it("next: nothing before prepare, skipped above the rate, never the same sound twice in a row", async () => {
-    const bank = new FillerBank(["A", "B", "C"], { rate: 0.7, random: seq(0.1, 0.0, 0.1, 0.0, 0.9, 0.1, 0.0) });
-    expect(bank.next()).toBeUndefined(); // not prepared
-    await bank.prepare(fakeTts().tts);
-    const first = bank.next()!;
-    const second = bank.next()!;
-    expect(first.text).not.toBe(second.text);
-    expect(first.frames).toHaveLength(2);
-    expect(bank.next()).toBeUndefined(); // 0.9 >= rate: this turn gets no sound
+  it("prepare runs in parallel, at most FILLER_PREPARE_CONCURRENCY at a time", async () => {
+    let running = 0;
+    let peak = 0;
+    const tts = {
+      synthesize() {
+        return (async function* () {
+          running++;
+          peak = Math.max(peak, running);
+          await new Promise((r) => setTimeout(r, 5));
+          running--;
+          yield { frame: {} as unknown as AudioFrame };
+        })();
+      },
+    } as unknown as lkTts.TTS;
+    const bank = new FillerBank(SET);
+    await bank.prepare(tts);
+    expect(bank.ready).toBe(11);
+    expect(peak).toBe(FILLER_PREPARE_CONCURRENCY);
+    expect(FILLER_PREPARE_CONCURRENCY).toBeGreaterThan(1);
   });
 
-  it("rotates: none of the last three sounds comes back while others are ready", async () => {
-    const bank = new FillerBank(["A", "B", "C", "D", "E"], { rate: 1, random: () => 0 });
+  it("next: nothing before prepare; only phrases of the asked category", async () => {
+    const bank = new FillerBank(SET, { random: () => 0 });
+    expect(bank.next("hesitant")).toBeUndefined(); // not prepared
     await bank.prepare(fakeTts().tts);
-    const picked = Array.from({ length: 10 }, () => bank.next()!.text);
+    const clip = bank.next("hesitant")!;
+    expect(SET.hesitant).toContain(clip.text);
+    expect(clip.category).toBe("hesitant");
+    expect(clip.frames).toHaveLength(2);
+  });
+
+  it("next: a category whose clips failed to synthesise gives none", async () => {
+    const bank = new FillerBank({ ...SET, quick: ["Q1", "Q2"] });
+    const { tts } = fakeTts();
+    const failing = { synthesize: (t: string) => (t.startsWith("Q") ? fakeTts(t).tts.synthesize(t) : tts.synthesize(t)) } as unknown as lkTts.TTS;
+    await bank.prepare(failing);
+    expect(bank.next("quick")).toBeUndefined();
+    expect(bank.next("thinking")).toBeDefined();
+  });
+
+  it("no-repeat: none of the last three sounds comes back while others are ready", async () => {
+    const bank = new FillerBank(SET, { random: () => 0 });
+    await bank.prepare(fakeTts().tts);
+    const picked = Array.from({ length: 10 }, () => bank.next("thinking")!.text);
     for (let i = 3; i < picked.length; i++) expect(picked.slice(i - 3, i)).not.toContain(picked[i]);
   });
 
-  it("every style has at least five sounds and the default rate is below one half", async () => {
-    const { FILLER_RATE } = await import("../src/pipelines/cascade/fillers.js");
-    for (const list of Object.values(FILLER_PHRASES)) expect(list.length).toBeGreaterThanOrEqual(5);
-    expect(FILLER_RATE).toBeLessThan(0.5);
+  it("never the same sound twice in a row when the category has two", async () => {
+    const bank = new FillerBank(SET, { random: () => 0 });
+    await bank.prepare(fakeTts().tts);
+    const picked = Array.from({ length: 6 }, () => bank.next("hesitant")!.text);
+    for (let i = 1; i < picked.length; i++) expect(picked[i]).not.toBe(picked[i - 1]);
   });
 
   it("a single sound may repeat (no choice)", async () => {
-    const bank = new FillerBank(["Hm."], { rate: 1, random: () => 0 });
+    const bank = new FillerBank({ ...SET, quick: ["Hm."] }, { random: () => 0 });
     await bank.prepare(fakeTts().tts);
-    expect(bank.next()?.text).toBe("Hm.");
-    expect(bank.next()?.text).toBe("Hm.");
+    expect(bank.next("quick")?.text).toBe("Hm.");
+    expect(bank.next("quick")?.text).toBe("Hm.");
+  });
+
+  it("the random gate is only a fallback: passesGate follows the rate", () => {
+    expect(new FillerBank(SET, { rate: 0.5, random: () => 0.4 }).passesGate()).toBe(true);
+    expect(new FillerBank(SET, { rate: 0.5, random: () => 0.6 }).passesGate()).toBe(false);
   });
 
   it("framesStream yields the cached frames, fresh each time", async () => {

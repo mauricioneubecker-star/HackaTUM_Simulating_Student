@@ -156,6 +156,7 @@ export default defineAgent({
       session = await pipeline.start({
         encounter,
         profile: engine.profile,
+        caseFile,
         meta,
         cfg,
         room: ctx.room,

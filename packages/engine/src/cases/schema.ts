@@ -89,6 +89,7 @@ const UntruthSchema = z.discriminatedUnion("kind", [
     onCaught: z.string().optional(),
     maintainStance: z.string().min(1).optional(),
     doNotAdd: z.array(z.string().min(1)).optional(),
+    fillerTell: z.boolean().optional(),
   }),
   z.looseObject({ kind: z.literal("honest_error"), stated: z.string().min(1), clarifiedWhen: z.array(TriggerSchema) }),
   z.looseObject({

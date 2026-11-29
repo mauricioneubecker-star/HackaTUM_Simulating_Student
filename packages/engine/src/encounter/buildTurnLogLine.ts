@@ -61,6 +61,7 @@ export const buildTurnLogLine: BuildTurnLogLine = (args: BuildTurnLogLineArgs): 
     },
     ...(args.director ? { director: forMode(args.director, args.mode) } : {}),
     ...(args.withheld?.length ? { withheld: args.withheld } : {}),
+    ...(args.filler ? { filler: args.filler } : {}),
     events: args.events ?? [],
   };
 };

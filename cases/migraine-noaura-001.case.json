@@ -248,7 +248,7 @@
       ],
       "factOverrides": {
         "F-analgesics": {
-          "untruth": { "kind": "lie", "stated": "Just a paracetamol now and then.", "caughtWhen": ["asks_medication_list", "points_out_discrepancy", "follow_up:medication", "rapport>=0.55"], "onCaught": "embarrassed admission", "maintainStance": "Laughs it off nervously and changes the subject back to the headache", "doNotAdd": ["names of other tablets", "how many days a month", "how many tablets a day"] }
+          "untruth": { "kind": "lie", "stated": "Just a paracetamol now and then.", "caughtWhen": ["asks_medication_list", "points_out_discrepancy", "follow_up:medication", "rapport>=0.55"], "onCaught": "embarrassed admission", "maintainStance": "Laughs it off nervously and changes the subject back to the headache", "fillerTell": true, "doNotAdd": ["names of other tablets", "how many days a month", "how many tablets a day"] }
         }
       },
       "endTriggers": [{ "if": "closing", "exitLine": "Thank you. Honestly, I feel a lot better just having said all that." }]

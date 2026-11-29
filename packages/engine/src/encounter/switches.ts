@@ -34,6 +34,7 @@ export const SWITCH_ALLOWLIST: readonly string[] = [
   "AVATAR",
   "INTERRUPTION_MIN_WORDS",
   "TTS_PER_SENTENCE",
+  "FILLER_SLOW_MS",
   "STT_PROVIDER",
   "STT_PROVIDERS",
   "STT_MODEL",

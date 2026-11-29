@@ -140,6 +140,7 @@ const TurnLogLineSchema = z.strictObject({
   ttsInstructions: z.string().optional(),
   ttsVoice: z.string().optional(),
   withheld: z.array(z.strictObject({ id: z.string(), topic: z.string(), why: z.string() })).optional(),
+  filler: z.strictObject({ category: z.enum(["hesitant", "thinking", "quick", "emotional"]), phrase: z.string(), reason: z.string(), startMs: z.number() }).optional(),
   latency: z.object({
     analyzeMs: z.number(),
     planMs: z.number(),
@@ -407,6 +408,21 @@ describe("Encounter: engine log channel (T-CM12, #19)", () => {
     expect(line.director).toEqual({ source: "fallback" });
     expect(line.events).toEqual(["brain_fallback", "stt_empty"]);
     expect(() => TurnLogLineSchema.parse(line)).not.toThrow();
+  });
+
+  it("#213: a filler passed with the commit lands in the turn log line (category, phrase, reason, startMs); none = no field", async () => {
+    const { enc, logger } = setup();
+    const r = await enc.open();
+    await read(r);
+    const filler = { category: "hesitant", phrase: "Um…", reason: "sensitive", startMs: 420 } as const;
+    await enc.commit(r.replyId, { heardText: "x", interrupted: false }, { events: ["reaction_filler"], filler });
+    expect(logger.lines[0]!.filler).toEqual(filler);
+    expect(() => TurnLogLineSchema.parse(logger.lines[0])).not.toThrow();
+    const again = setup();
+    const r2 = await again.enc.open();
+    await read(r2);
+    await again.enc.commit(r2.replyId, { heardText: "x", interrupted: false });
+    expect(again.logger.lines[0]!.filler).toBeUndefined();
   });
 
   it("merges commit-time engine events (CommitResult.events, MN on #19) after reply events, before transport events", async () => {

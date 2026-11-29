@@ -149,6 +149,8 @@ export interface TurnLogLine {
    * turn's `release_blocked:*` events; at most `WITHHELD_MAX` entries. Not-in-case topics are not listed (see `deflections`).
    */
   withheld?: WithheldEntry[];
+  /** Since §3 0.3.5 (#213), voice only, absent when no filler played: which reaction filler played and when. */
+  filler?: FillerLog;
   /**
    * Free-form events, e.g. "analyzer_timeout", "autocommit", "stt_empty"; since 0.2.3 also
    * "direction_dropped_leak", "memory_dropped_leak", "reflection_skipped" (not ready), "reflection_failed"
@@ -182,6 +184,21 @@ export interface TurnLogLine {
    * "brain_lenient:releases.0.toStage=done".
    */
   events: string[];
+}
+
+/**
+ * Since §3 0.3.5 (#213, D-CM101): the reaction filler ("Hm.", "Oh—") of a voice turn. Fillers are content-free, so the
+ * phrase is logged as is.
+ */
+export interface FillerLog {
+  /** Which kind of sound was chosen: `hesitant`, `thinking`, `quick` or `emotional`. */
+  category: "hesitant" | "thinking" | "quick" | "emotional";
+  /** The phrase that played. */
+  phrase: string;
+  /** Why it played: the rule that chose it, e.g. `sensitive`, `open`, `closed`, `stirred`, `lie_tell`, `slow_turn`, `fallback`. */
+  reason: string;
+  /** When it started, ms after the student stopped speaking (t0). */
+  startMs: number;
 }
 
 /** Max entries of `TurnLogLine.withheld` per turn. */
@@ -322,6 +339,8 @@ export interface BuildTurnLogLineArgs {
   director?: TurnLogLine["director"];
   /** Since §3 0.2.17: copied to `TurnLogLine.withheld` when non-empty. */
   withheld?: TurnLogLine["withheld"];
+  /** Since §3 0.3.5: copied to `TurnLogLine.filler` when present. */
+  filler?: TurnLogLine["filler"];
 }
 
 /** Signature of `buildTurnLogLine` exported by @vip/engine. */

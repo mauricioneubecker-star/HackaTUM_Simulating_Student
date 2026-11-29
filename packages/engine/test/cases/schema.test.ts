@@ -60,6 +60,22 @@ function expectRules(r: ReturnType<typeof validateCase>, rules: string[]) {
   return r.errors;
 }
 
+describe("Lie.fillerTell (#213, CONTRACTS §1 0.3.8)", () => {
+  it("is optional and boolean: absent and true are valid, a non-boolean is a shape error", () => {
+    expect(broken(() => {}).ok).toBe(true);
+    expect(broken((c) => (fact(c, "F-diet").untruth.fillerTell = true)).ok).toBe(true);
+    const r = broken((c) => (fact(c, "F-diet").untruth.fillerTell = "yes"));
+    expect(r.ok).toBe(false);
+  });
+
+  it("the migraine case opts in for Nina only", () => {
+    const c = load("migraine-noaura-001");
+    expect(validateCase(c).ok).toBe(true);
+    const tells = c.personas.filter((p: J) => p.factOverrides?.["F-analgesics"]?.untruth?.fillerTell === true).map((p: J) => p.id);
+    expect(tells).toEqual(["P-overthinker"]);
+  });
+});
+
 describe("validateCase: real cases", () => {
   for (const name of FILES) {
     it(`${name} has 0 errors`, () => {

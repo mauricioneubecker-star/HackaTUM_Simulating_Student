@@ -30,7 +30,7 @@ import { tts as lkTts, toStream, voice } from "@livekit/agents";
 import type { llm, metrics, stt } from "@livekit/agents";
 import { ReadableStream } from "node:stream/web";
 import type { AudioFrame } from "@livekit/rtc-node";
-import type { Encounter, EncounterReply, PersonaProfile, VipStateEvent } from "@vip/shared";
+import type { Encounter, EncounterReply, FillerLog, PersonaProfile, QuestionTopic, VipStateEvent } from "@vip/shared";
 import { isAbortError } from "../../abort.js";
 import { segmentAudio } from "./segmentAudio.js";
 import { cueTagFor, stripCueTags, withCueTag } from "../../avatar/cue.js";
@@ -38,7 +38,8 @@ import { filterJunkTranscripts, type JunkReason } from "../../sttJunkFilter.js";
 import { LatencyTracker, ReplyLatencies } from "../../latency.js";
 import type { TtsAdapter } from "../../providers/index.js";
 import { pickEngineCall, takeAwaitingReply, type AwaitingReply, type ChatItemLike, type EngineCall } from "./pickEngineCall.js";
-import { FILLER_LEAD_IN_GRACE_MS, framesStream, type FillerBank, type FillerMode } from "./fillers.js";
+import { FILLER_LEAD_IN_GRACE_MS, framesStream, type FillerBank, type FillerCategory, type FillerMode } from "./fillers.js";
+import { chooseFiller, FILLER_SLOW_MS_DEFAULT, type FillerCaseInfo } from "./fillerChoice.js";
 
 /** Constructor options of {@link PatientAgent}. */
 export interface PatientAgentOptions {
@@ -83,6 +84,10 @@ export interface PatientAgentOptions {
   fillerMode?: FillerMode;
   /** #202: lead-in grace in ms (default FILLER_LEAD_IN_GRACE_MS; tests shorten it). */
   fillerLeadInGraceMs?: number;
+  /** #213: the persona's lie topics and lie-tell opt-in (fillerChoice.ts `lieTopicsOf`); default: no lie. */
+  fillerCase?: FillerCaseInfo;
+  /** #213: end-of-turn wait (ms) from which a filler always plays (default FILLER_SLOW_MS_DEFAULT; env `FILLER_SLOW_MS`). */
+  fillerSlowMs?: number;
   /** Active STT prompt (`STT_PROMPT`, opt-in); transcripts echoing it are dropped as `stt_dropped:prompt_echo` (#98). */
   sttPrompt?: string;
 }
@@ -110,6 +115,18 @@ async function drain(text: AsyncIterable<string>): Promise<void> {
   }
 }
 
+/** A filler chosen for a turn (#213), before or while it plays. */
+interface PlannedFiller {
+  category: FillerCategory;
+  reason: string;
+  /** The student's transcript it was chosen for (matches the engine call's text). */
+  text: string;
+  /** Epoch ms when the student stopped speaking. */
+  t0: number;
+  /** Lead-in mode: already put in front of the reply audio. */
+  played?: boolean;
+}
+
 /** The patient: LiveKit agent whose "LLM" is the engine behind the Encounter. */
 export class PatientAgent extends voice.Agent {
   private readonly opts: PatientAgentOptions;
@@ -135,6 +152,14 @@ export class PatientAgent extends voice.Agent {
   private readonly watchedTts = new WeakSet<object>();
   /** `stt_dropped:<reason>` events not yet written; they go with the next commit's turn log line (#98). */
   private sttEvents: string[] = [];
+  /** #213: the filler chosen for the turn just completed, until `llmNode` matches it to its engine call. */
+  private plannedFiller: PlannedFiller | undefined;
+  /** #213: the filler of the turn being answered (lead-in mode plays it in `ttsNode`). */
+  private activeFiller: PlannedFiller | undefined;
+  /** #213: the filler that played, until the next commit writes it to the turn log line. */
+  private playedFiller: FillerLog | undefined;
+  /** #213: topics of the previous student turn (an elliptic follow-up keeps its topic). */
+  private prevTopics: QuestionTopic[] = [];
 
   /**
    * @param opts Encounter, persona profile, TTS adapter, optional logger / TTS error sink / clock.
@@ -206,16 +231,49 @@ export class PatientAgent extends voice.Agent {
    * tags it with the last reply's emotion: the face keeps its mood. Typed input never reaches this hook.
    * @returns Resolves at once (the sound plays in the background).
    */
-  override async onUserTurnCompleted(): Promise<void> {
-    if (!this.opts.fillers || this.fillerMode !== "early") return;
-    const clip = this.opts.fillers.next();
+  override async onUserTurnCompleted(_chatCtx: llm.ChatContext, newMessage: llm.ChatMessage): Promise<void> {
+    const bank = this.opts.fillers;
+    if (!bank || this.fillerMode === "off") return;
+    const m = newMessage.metrics;
+    const text = newMessage.textContent ?? "";
+    const t0 = m?.stoppedSpeakingAt !== undefined ? Math.round(m.stoppedSpeakingAt * 1000) : this.now();
+    const endpointingMs = m?.endOfTurnDelay !== undefined ? m.endOfTurnDelay * 1000 : undefined;
+    const mood = this.current?.emotion;
+    const choice = chooseFiller(
+      {
+        transcript: text,
+        ...(mood ? { moodLabel: mood.label, moodIntensity: mood.intensity } : {}),
+        ...(endpointingMs !== undefined ? { endpointingMs } : {}),
+        previousTopics: this.prevTopics,
+      },
+      this.opts.fillerCase ?? { lieTopics: new Set(), lieTell: false },
+      this.opts.fillerSlowMs ?? FILLER_SLOW_MS_DEFAULT,
+    );
+    if (choice.topics.length > 0) this.prevTopics = choice.topics;
+    const category = choice.category;
+    if (!category || (choice.gated && !bank.passesGate())) return;
+    if (this.fillerMode === "lead-in") {
+      this.plannedFiller = { category, reason: choice.reason, text, t0 };
+      return;
+    }
+    const clip = bank.next(category);
     if (!clip) return;
     try {
       this.session.say(clip.text, { audio: framesStream(clip.frames), allowInterruptions: true, addToChatCtx: false });
-      if (this.sttEvents.length < MAX_STT_EVENTS) this.sttEvents.push("reaction_filler");
+      this.notePlayedFiller({ category, phrase: clip.text, reason: choice.reason, startMs: Math.max(0, this.now() - t0) });
     } catch (err) {
       this.log(`filler not played: ${String(err)}`);
     }
+  }
+
+  /**
+   * Remember a played filler for the next commit's log line (`reaction_filler` event + `filler` field, #213).
+   * @param f What played, why and when.
+   * @returns Nothing.
+   */
+  private notePlayedFiller(f: FillerLog): void {
+    this.playedFiller = f;
+    if (this.sttEvents.length < MAX_STT_EVENTS) this.sttEvents.push("reaction_filler");
   }
 
   /**
@@ -283,6 +341,11 @@ export class PatientAgent extends voice.Agent {
     const items: readonly ChatItemLike[] = chatCtx.items;
     const first = pickEngineCall(items, this.handledId, this.opened);
     if (first.kind === "none") return null;
+    // #213: the filler chosen at `onUserTurnCompleted` belongs to this call only if it was chosen for the same text
+    // (typed input never reaches that hook, so a typed turn gets none).
+    const planned = this.plannedFiller;
+    this.plannedFiller = undefined;
+    this.activeFiller = planned && first.kind === "turn" && planned.text.trim() !== "" && first.text.trim().endsWith(planned.text.trim()) ? planned : undefined;
 
     const enteredAt = this.now();
     const abort = new AbortController();
@@ -458,24 +521,26 @@ export class PatientAgent extends voice.Agent {
     // context, and they are not counted in `frames` / `ttsFirstAudio` (those stay about the real reply audio; a reply
     // cancelled during the filler is committed as unspoken, as nothing of it was heard).
     const leadIn = this.fillerMode === "lead-in" ? this.opts.fillers : undefined;
+    const planned = this.fillerMode === "lead-in" ? this.activeFiller : undefined;
     const graceMs = this.opts.fillerLeadInGraceMs ?? FILLER_LEAD_IN_GRACE_MS;
-    const noteFiller = (): void => {
-      if (this.sttEvents.length < MAX_STT_EVENTS) this.sttEvents.push("reaction_filler");
+    const noteFiller = (clip: { text: string; category: FillerCategory }, p: PlannedFiller): void => {
+      p.played = true;
+      this.notePlayedFiller({ category: clip.category, phrase: clip.text, reason: p.reason, startMs: Math.max(0, this.now() - p.t0) });
     };
     return new ReadableStream<AudioFrame>({
       async start(controller) {
         try {
           const it = source.frames[Symbol.asyncIterator]();
           let next = it.next();
-          if (leadIn) {
+          if (leadIn && planned && !planned.played) {
             const GRACE = Symbol("grace");
             let timer: ReturnType<typeof setTimeout> | undefined;
             const first = await Promise.race([next, new Promise<typeof GRACE>((r) => (timer = setTimeout(() => r(GRACE), graceMs)))]);
             clearTimeout(timer);
             if (first === GRACE && !closed) {
-              const clip = leadIn.next();
+              const clip = leadIn.next(planned.category);
               if (clip) {
-                noteFiller();
+                noteFiller(clip, planned);
                 for (const f of clip.frames) {
                   if (closed) break;
                   controller.enqueue(f);
@@ -565,11 +630,13 @@ export class PatientAgent extends voice.Agent {
     if (taken.fallback) this.log(`assistant item matched no reply text; committing newest reply ${taken.reply.replyId}`);
     const latency = this.latency.take(taken.reply.replyId);
     const events = [...(taken.fallback ? ["commit_match_fallback"] : []), ...this.takeSttEvents()];
+    const filler = this.playedFiller;
+    this.playedFiller = undefined;
     try {
       await this.opts.encounter.commit(
         taken.reply.replyId,
         { heardText, interrupted: item.interrupted },
-        { latency, ...(events.length > 0 ? { events } : {}) },
+        { latency, ...(events.length > 0 ? { events } : {}), ...(filler ? { filler } : {}) },
       );
     } catch (e) {
       this.log(`commit failed: ${e instanceof Error ? e.message : String(e)}`);
