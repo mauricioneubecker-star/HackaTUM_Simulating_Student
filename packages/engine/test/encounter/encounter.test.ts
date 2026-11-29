@@ -134,6 +134,7 @@ const TurnLogLineSchema = z.strictObject({
   released: z.array(z.strictObject({ id: z.string(), toStage: Stage, because: z.string() })),
   revealed: z.array(z.strictObject({ id: z.string(), stage: Stage })),
   iceRevealed: z.array(z.string()),
+  iceReleased: z.array(z.string()).optional(),
   deflections: z.array(z.strictObject({ topic: z.string(), reason: z.enum(["rapport_too_low", "not_in_case"]) })),
   rapport: z.number(),
   affect: z.object({ label: z.string(), intensity: z.number() }),
@@ -574,6 +575,32 @@ describe("buildTurnLogLine", () => {
       events: ["stt_empty"],
       patientRaw: CASE.personas[1]!.opener,
     });
+  });
+
+  /** #218 review: the planned ICE ids are logged (`iceReleased`), also those the student did not hear (`iceRevealed`). */
+  it("logs the plan's ICE ids as iceReleased, next to the heard iceRevealed", async () => {
+    const engine = fakeEngineFactory.create({ caseFile: CASE, personaId: "P-worrier", llm: {} as LlmClient, config: { speakerModel: "none" }, sessionId: "s2" });
+    const reply = await engine.open();
+    for await (const _ of reply.text);
+    const result = await reply.done;
+    const ice = { id: "I-concern", type: "concern", text: "x", because: "t" } as const;
+    const planned = { ...reply, plan: { ...reply.plan, iceReleases: [ice] } } as typeof reply;
+    const args = {
+      mode: "text" as const,
+      engine: "engine@abc",
+      models: { speaker: "gpt-x" },
+      snapshot: engine.snapshot(),
+      student: "",
+      result,
+      spoken: { heardText: "", interrupted: true },
+      commit: { revealed: [], iceRevealed: [], unheard: ["I-concern" as const] },
+      latency: { analyzeMs: 0, planMs: 0 },
+    };
+    const line = buildTurnLogLine({ ...args, reply: planned });
+    expect(TurnLogLineSchema.parse(line)).toBeTruthy();
+    expect(line.iceReleased).toEqual(["I-concern"]);
+    expect(line.iceRevealed).toEqual([]);
+    expect(buildTurnLogLine({ ...args, reply: { ...reply, plan: { ...reply.plan, iceReleases: [] } } }).iceReleased).toEqual([]);
   });
 });
 

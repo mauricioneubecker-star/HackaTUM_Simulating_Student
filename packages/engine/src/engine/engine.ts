@@ -44,6 +44,7 @@ import {
   type TurnAnalyzer,
   type TurnLogLine,
   type TurnPlan,
+  type Unit,
 } from "@vip/shared";
 import { AMBIENT_CUES, expressCue } from "../affect/expression.js";
 import { inferStyle } from "../persona/presets.js";
@@ -156,12 +157,89 @@ function release(p: Pending): void {
  * @param orders The turn's speaker orders.
  * @returns E.g. `["xray"]`; empty without an ask-back.
  */
-function askBackMethodsOf(orders: SpeakerContext["orders"]): ImagingMethod[] {
+export function askBackMethodsOf(orders: SpeakerContext["orders"]): ImagingMethod[] {
   const out: ImagingMethod[] = [];
   for (const o of orders ?? []) {
     if (o.needsRegion && (o.method === "xray" || o.method === "mri") && !out.includes(o.method)) out.push(o.method);
   }
   return out;
+}
+
+/**
+ * What the plan-finishing steps need besides the Director's result (#218: the engine, its speculation and
+ * `scripts/spec-agreement.ts` run the same steps).
+ */
+export interface TurnPlanEnv {
+  profile: PersonaProfile;
+  policy: DisclosurePolicy;
+  /** The persona's effective facts (addressed facts when the policy is not address-aware). */
+  facts: readonly MvpFact[];
+  /** `EngineConfig.orderSpeech`; `false` = the kill switch (#135). */
+  orderSpeech?: boolean;
+  /** #157: the last turn that showed an ambient cue; undefined = none. */
+  ambientCueTurn: number | undefined;
+}
+
+/**
+ * The turn's plan from a Director result: orders kill switch (#135) and the cue step (#95 / #157). Reads `state.affect`
+ * (the affect after the last turn), writes nothing.
+ * @param result The Director's plan and guarded direction.
+ * @param state The state before this turn's writes.
+ * @param turn This turn.
+ * @param env Profile, kill switch, cue cooldown.
+ * @returns The plan the Speaker gets.
+ */
+export function cuedPlan(
+  result: Pick<DirectorResult, "plan" | "direction">,
+  state: Readonly<SessionState>,
+  turn: number,
+  env: TurnPlanEnv,
+): TurnPlan {
+  // #135: with the kill switch (`config.orderSpeech === false`) the plan carries no orders, so the patient does
+  // not ask back or acknowledge a test that nobody places.
+  const directed = env.orderSpeech === false ? withoutOrders(result.plan) : result.plan;
+  const { profile } = env;
+  // #95: a positive / reactive Anam cue when no negative feeling is on (expression.ts); dimensions unchanged.
+  // #157: "no negative feeling" = at the persona's fixed baseline, none rose since the last turn; ambient cooldown.
+  return {
+    ...directed,
+    affect: expressCue(directed.affect, {
+      acts: directed.analysis.acts,
+      intent: result.direction?.intent,
+      rapport: directed.rapport,
+      style: profile.style ?? inferStyle(profile.baselineAffect, profile.timing.minEndpointingMs),
+      baseline: profile.baselineAffect,
+      previous: state.affect, // the affect after the last turn
+      turnsSinceAmbientCue: env.ambientCueTurn === undefined ? undefined : turn - env.ambientCueTurn,
+    }),
+  };
+}
+
+/**
+ * Write a turn's plan into a state (the engine's, or a copy for the speculation, #218): gate rapport (#31, rule acts
+ * only), addressed facts, capped facts (#181), rapport and affect.
+ * @param plan The turn's plan (after `cuedPlan`).
+ * @param gateRapport `DirectorResult.gateRapport`, if any.
+ * @param state The state to write into.
+ * @param turn This turn.
+ * @param env Policy and facts.
+ * @returns Nothing.
+ */
+export function writePlanState(plan: TurnPlan, gateRapport: Unit | undefined, state: SessionState, turn: number, env: TurnPlanEnv): void {
+  if (gateRapport !== undefined) state.gateRapport = gateRapport;
+  // Addressed facts: after the plan, so the policy sees earlier turns only.
+  const ids = isAddressAware(env.policy) ? env.policy.addressedFacts(plan.analysis) : addressedFactIds(env.facts, plan.analysis);
+  for (const id of ids) {
+    const fs = state.facts[id];
+    if (fs && !fs.addressedTurns.includes(turn)) fs.addressedTurns.push(turn);
+  }
+  // #181: the facts the per-turn cap dropped are carried by the next turn (rolled back with the turn's transaction).
+  for (const id of plan.capped ?? []) {
+    const fs = state.facts[id];
+    if (fs) fs.cappedAtTurn = turn;
+  }
+  state.rapport = plan.rapport;
+  state.affect = { ...plan.affect };
 }
 
 /**
@@ -407,39 +485,32 @@ export class RealPatientEngine implements PatientEngine {
   }
 
   /**
-   * The turn's plan from a Director result, and its state changes written into `state` (the engine's state, or a copy
-   * for the speculation, #218): orders kill switch (#135), the cue step (#95 / #157), gate rapport (#31), addressed and
-   * capped facts (#181), rapport and affect. Engine fields (cue cooldown, ask-back, topics, trail) are left to the caller.
+   * The turn's plan from a Director result (`cuedPlan`), and its state changes written into `state` (the engine's
+   * state, or a copy for the speculation, #218; `writePlanState`). Engine fields (cue cooldown, ask-back, topics,
+   * trail) are left to the caller.
    * @param result The Director's result.
    * @param state The state to write into.
    * @param turn This turn.
    * @returns The plan and the ask-back methods.
    */
   private finishPlan(result: DirectorResult, state: SessionState, turn: number): FinishedPlan {
-    // #135: with the kill switch (`config.orderSpeech === false`) the plan carries no orders, so the patient does
-    // not ask back or acknowledge a test that nobody places.
-    const directed = this.parts.config.orderSpeech === false ? withoutOrders(result.plan) : result.plan;
-    // #95: a positive / reactive Anam cue when no negative feeling is on (expression.ts); dimensions unchanged.
-    // #157: "no negative feeling" = at the persona's fixed baseline, none rose since the last turn; ambient cooldown.
-    const plan: TurnPlan = {
-      ...directed,
-      affect: expressCue(directed.affect, {
-        acts: directed.analysis.acts,
-        intent: result.direction?.intent,
-        rapport: directed.rapport,
-        style: this.profile.style ?? inferStyle(this.profile.baselineAffect, this.profile.timing.minEndpointingMs),
-        baseline: this.profile.baselineAffect,
-        previous: state.affect, // before the write below: the affect after the last turn
-        turnsSinceAmbientCue: this.ambientCueTurn === undefined ? undefined : turn - this.ambientCueTurn,
-      }),
+    const env = this.planEnv();
+    const plan = cuedPlan(result, state, turn, env);
+    writePlanState(plan, result.gateRapport, state, turn, env);
+    return { plan, askBack: askBackMethodsOf(speakerOrders(plan)) };
+  }
+
+  /**
+   * @returns The plan-finishing inputs of this session (`cuedPlan`, `writePlanState`).
+   */
+  private planEnv(): TurnPlanEnv {
+    return {
+      profile: this.profile,
+      policy: this.parts.policy,
+      facts: this.facts,
+      ...(this.parts.config.orderSpeech === false ? { orderSpeech: false } : {}),
+      ambientCueTurn: this.ambientCueTurn,
     };
-    const askBack = askBackMethodsOf(speakerOrders(plan));
-    if (result.gateRapport !== undefined) state.gateRapport = result.gateRapport; // #31, rule acts only
-    this.recordAddressed(plan.analysis, turn, state);
-    this.recordCapped(plan.capped, turn, state);
-    state.rapport = plan.rapport;
-    state.affect = { ...plan.affect };
-    return { plan, askBack };
   }
 
   /**
@@ -599,37 +670,6 @@ export class RealPatientEngine implements PatientEngine {
     if (this.pending.size === 0) return [];
     for (const [id, p] of [...this.pending]) this.commit(id, { heardText: p.run.clean(), interrupted: false });
     return ["autocommit"];
-  }
-
-  /**
-   * Record this turn in `addressedTurns` of every addressed fact (after the plan: the policy sees earlier turns only).
-   * @param analysis The turn's (guarded) analysis.
-   * @param turn The turn.
-   * @param state The state to write into (the engine's, or the speculation's copy, #218).
-   * @returns Nothing.
-   */
-  private recordAddressed(analysis: TurnAnalysis, turn: number, state: SessionState): void {
-    const { policy } = this.parts;
-    const ids = isAddressAware(policy) ? policy.addressedFacts(analysis) : addressedFactIds(this.facts, analysis);
-    for (const id of ids) {
-      const fs = state.facts[id];
-      if (fs && !fs.addressedTurns.includes(turn)) fs.addressedTurns.push(turn);
-    }
-  }
-
-  /**
-   * Stamp `FactState.cappedAtTurn` on the facts the per-turn cap dropped this turn (#181), so the next turn's policy
-   * or brain guard carries them (released first while still allowed). Rolled back with the turn's transaction.
-   * @param capped The plan's `capped` ids (absent when none).
-   * @param turn This turn.
-   * @param state The state to write into (the engine's, or the speculation's copy, #218).
-   * @returns Nothing.
-   */
-  private recordCapped(capped: readonly FactId[] | undefined, turn: number, state: SessionState): void {
-    for (const id of capped ?? []) {
-      const fs = state.facts[id];
-      if (fs) fs.cappedAtTurn = turn;
-    }
   }
 
   /**

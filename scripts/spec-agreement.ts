@@ -1,29 +1,42 @@
 /**
- * Offline agreement replay for the speculative speaker (#218, T-CM114 checkpoint 0; free, no LLM).
+ * Offline agreement replay for the speculative speaker (#218, T-CM114 checkpoint 0, corrected after the cold review;
+ * free, no LLM).
  *
  * Question: on how many logged brain turns would the speaker request built from the rule Director's plan have been
  * the same as the one built from the brain's guarded plan? That is the hit rate of speculating on the rule plan.
  *
- * For every tracked turn log (default: `docs/build/benchmark-runs/` and `logs/scenarios/`, walked recursively; duplicate
- * sessions counted once, `sessionKey`), the session is replayed along the **logged** path: each turn's state is the
- * one the log reached (stages from `revealed`, ICE from `iceRevealed`, rapport / affect, addressed turns, capped facts,
- * heard history, the last ambient cue). On that state, today's rule Director (`runDirector` without a brain, the RuleAnalyzer, the rule
- * policy, the keyword flagger, the order matcher) plans the logged utterance. On turns the brain planned
- * (`director.source === "llm"`) the rule plan is compared with the logged plan per field:
- *   - `releases`: fact id + target stage;
- *   - `deflections`: topic + reason;
- *   - `ice`: the rule plan's ICE releases vs the logged `iceRevealed` (the log keeps heard ICE only, a proxy);
- *   - `end`: rule plan ends vs `director.brain.end.honoured`;
- *   - `orders`: rule plan orders vs the Encounter's `order:<method>[:<region>]` events;
- *   - `affect`: the rendered affect lines of the speaker prompt (mood word, band, rapport band, pause and feeling line),
- *     after the engine's cue step (`expressCue`) on the rule plan, as `respond()` runs it;
- *   - `direction`: a kept brain direction (rule plans have none). With `neutral-direction-ignored` (the recommended
- *     predicate) a `neutral` direction does not count; with `strict` every kept direction is a miss.
- * A turn is a hit when no field differs. The rule plan never sees the brain's direction, so this is a lower bound of
- * nothing in particular: it estimates, it does not prove (live hit rate unverified).
+ * The predicate is the engine's own: for each brain turn (`director.source === "llm"`), both plans go through the
+ * engine's plan-finishing steps (`cuedPlan` for the rule plan, `writePlanState` for both, on copies of the replayed
+ * state) and `buildSpeakerContext`; the turn is a hit when `createLlmSpeaker(...).fingerprint` of the two contexts
+ * is equal after `normaliseForSpec`, for each strictness. Order, wording, cues, lie stance, orders and the rendered
+ * affect lines all count, exactly as in the engine.
+ *
+ * The rule plan is made as the engine's `onRulePlan` hook makes it (`ruleDirectorResult` with the brain-fallback
+ * options: the order matcher, the #135 bare body part rule), with the inputs the engine passes: ask-back methods from
+ * the previous logged plan's orders, the analyzer context, the gate rapport. The brain's plan is rebuilt from the log:
+ * releases (`releaseOf` + the carry cue for `carry_over:` releases, in logged order), ICE (`iceReleased`, §3 0.3.7),
+ * deflections, the end (persona end trigger of the logged analysis when `director.brain.end.honoured`), orders (the
+ * Encounter's `order:*` / `order_incomplete:*` / `order_region_unknown:*` events, in order), capped facts, rapport and
+ * affect (logged after the cue step), the kept direction.
+ *
+ * Inputs the logs do not hold make a turn **uncertain** instead of guessed; the verdict with the best guess is still
+ * reported, separately (`UnknownInput`):
+ *   - `ice`: line without `iceReleased` (older logs): the heard ICE (`iceRevealed`) stands in for the brain's planned
+ *     ICE. Bias both ways: an item the brain planned but the student did not hear is missing from the brain side; that
+ *     is a false hit when the rule plan did not plan it, and a false miss when the rule plan planned it too;
+ *   - `brain_block`: no `director.brain` block (older logs): kept direction and end unknown (taken as none);
+ *   - `exit_line`: an honoured end whose trigger the logged analysis does not fire;
+ *   - `mood_target`: a slow-brain session (the rule side's affect step would get the plan's mood target);
+ *   - `barge_in`: voice turn after an interrupted reply (the rule side's `studentInterrupted` is taken from it);
+ *   - `case_changed`: a logged fact / ICE id the current case no longer has.
+ * A miss on a field no unknown touches is certain (`exact`). Logs from older engine versions are compared as logged:
+ * the question is whether today's rule plan would have matched the brain plan that run produced.
+ *
+ * Sessions: files are split into sessions by `kind: "session"` start lines and by `turn` going back (a rerun with the
+ * same session id in the same file), then de-duplicated across files by id and dialogue (`sessionKey`).
  *
  * Usage: `npx tsx scripts/spec-agreement.ts [<dir or .jsonl> ...] [--json]`. Prints counts and shares only (never
- * transcripts); both predicates are counted.
+ * transcripts).
  */
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -31,9 +44,16 @@ import { basename, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import type {
   AnalyzerContext,
+  Deflection,
+  DiagnosticMethod,
   FactId,
+  FactRelease,
   IceId,
+  IceRelease,
+  ImagingRegion,
+  LlmClient,
   MvpCaseFile,
+  MvpFact,
   PersonaId,
   QuestionTopic,
   SessionState,
@@ -42,36 +62,58 @@ import type {
   StudentAct,
   TurnPlan,
 } from "@vip/shared";
-import { AMBIENT_CUES, expressCue } from "../packages/engine/src/affect/expression.js";
+import { AMBIENT_CUES } from "../packages/engine/src/affect/expression.js";
 import { FileCaseRepository } from "../packages/engine/src/cases/repository.js";
 import { buildCaseLexicon, effectiveFacts, getPersona } from "../packages/engine/src/director/caseView.js";
+import { CARRY_CUE, iceReleaseOf, releaseOf, type RuleDisclosurePolicy } from "../packages/engine/src/director/policy.js";
 import { nextGateRapport } from "../packages/engine/src/director/releaseAllowed.js";
-import { findRepoRoot } from "../packages/engine/src/engine/config.js";
+import type { ImagingMethod } from "../packages/engine/src/diagnostics/orderMatcher.js";
+import { DEFAULT_HISTORY_TURNS, findRepoRoot } from "../packages/engine/src/engine/config.js";
+import { buildSpeakerContext, speakerOrders } from "../packages/engine/src/engine/context.js";
 import { defaultDeps } from "../packages/engine/src/engine/deps.js";
-import { runDirector, type DirectorParts } from "../packages/engine/src/engine/director.js";
+import { ruleDirectorResult, type DirectorParts, type DirectorTurn } from "../packages/engine/src/engine/director.js";
+import { askBackMethodsOf, cuedPlan, writePlanState, type TurnPlanEnv } from "../packages/engine/src/engine/engine.js";
+import { challengedUntruth } from "../packages/engine/src/engine/lieStance.js";
 import { createSessionState } from "../packages/engine/src/engine/session.js";
-import { inferStyle } from "../packages/engine/src/persona/presets.js";
-import { turnLines } from "../packages/engine/src/speaker/prompt.js";
+import { normaliseForSpec, specDiff } from "../packages/engine/src/engine/speculate.js";
+import { createLlmSpeaker } from "../packages/engine/src/speaker/llmSpeaker.js";
 
-/** How a brain direction counts in the predicate (#218 open question; `neutral-direction-ignored` recommended). */
+/** How a brain direction counts in the predicate (CONTRACTS §5 `SpecStrictness`). */
 export type SpecStrictness = "neutral-direction-ignored" | "strict";
 
-/** Fields the speculation predicate compares (same names as `TurnLogLine.speculation.diff`). */
-export type AgreementField = "releases" | "deflections" | "ice" | "end" | "orders" | "affect" | "direction";
+/** A log input the replay could not rebuild exactly (see the file header). */
+export type UnknownInput = "ice" | "brain_block" | "exit_line" | "mood_target" | "barge_in" | "case_changed";
 
-/** The parts of a logged turn line the replay reads. */
+/** The `SpeculationLog.diff` names each unknown input can change. */
+const UNKNOWN_FIELDS: Readonly<Record<UnknownInput, readonly string[]>> = {
+  ice: ["ice"],
+  brain_block: ["direction", "end"],
+  exit_line: ["end"],
+  mood_target: ["affect"],
+  barge_in: ["affect"],
+  case_changed: ["releases", "ice"],
+};
+
+/** The parts of a logged line the replay reads (turn lines and session lines). */
 export interface AgreementLine {
+  kind?: string;
+  phase?: string;
+  switches?: Record<string, unknown>;
   sessionId?: string;
   caseId?: string;
   personaId?: string;
+  mode?: string;
   turn?: number;
   student?: string;
   patientHeard?: string;
+  interrupted?: boolean;
   topics?: QuestionTopic[];
   acts?: StudentAct[];
-  released?: { id: string; toStage: string }[];
+  released?: { id: string; toStage: string; because?: string }[];
   revealed?: { id: string; stage: string }[];
   iceRevealed?: string[];
+  /** §3 0.3.7: planned ICE ids; absent in older logs. */
+  iceReleased?: string[];
   deflections?: { topic: string; reason: string }[];
   rapport?: number;
   affect?: TurnPlan["affect"];
@@ -79,127 +121,62 @@ export interface AgreementLine {
   director?: {
     source?: "llm" | "rules" | "fallback";
     brain?: { direction?: { intent: StageIntent; kept: boolean }; end?: { proposed: boolean; honoured: boolean } };
+    slowBrain?: unknown;
   };
 }
 
-/** Result of one compared turn. */
-export interface TurnAgreement {
-  /** Fields that differ (empty = hit). */
-  diff: AgreementField[];
-  /** Both plans release nothing. */
-  bothEmpty: boolean;
+/** One logged session: its turn lines in order, and the switches of its start line (if any). */
+export interface LoggedSession {
+  lines: AgreementLine[];
+  switches?: Record<string, unknown>;
+}
+
+/** The verdict of one strictness on one turn. */
+export interface Verdict {
+  hit: boolean;
+  /** `specDiff` names of the differing request parts (empty on a hit). */
+  diff: string[];
+  /** True when no unknown input could change the verdict. */
+  exact: boolean;
 }
 
 /** One compared (brain) turn of a replayed session. */
 export interface ReplayedTurn {
   turn: number;
-  agreement: TurnAgreement;
-  /** The kept brain direction's intent, if any. */
-  direction?: StageIntent;
+  neutral: Verdict;
+  strict: Verdict;
+  /** Inputs the log did not hold (empty = rebuilt exactly). */
+  unknown: UnknownInput[];
+}
+
+/** Counts of one strictness. */
+export interface StrictnessCounts {
+  /** Turns with an exact verdict, and their hits. */
+  exactTurns: number;
+  exactHits: number;
+  /** Uncertain turns, and their hits with the best guess. */
+  uncertainTurns: number;
+  uncertainHits: number;
+  /** Of the uncertain turns, those whose only unknown input is the ICE proxy (`ice`), and their hits. */
+  iceOnlyTurns: number;
+  iceOnlyHits: number;
 }
 
 /** Totals of a replay. */
 export interface AgreementSummary {
   sessions: number;
-  /** Sessions skipped (case file not found). */
+  /** Sessions skipped (case or persona not found, replay error). */
   skipped: number;
   /** Compared brain turns. */
   turns: number;
-  /** Turns per field where that field agrees. */
-  equal: Record<AgreementField, number>;
-  /** Turns where the releases agree and both are empty. */
-  releasesBothEmpty: number;
-  /** Turns where rule and brain agree on releases, deflections and ICE. */
-  contentEqual: number;
-  /** Hits under the `neutral-direction-ignored` predicate. */
-  hitNeutralIgnored: number;
-  /** Hits under the `strict` predicate. */
-  hitStrict: number;
-  /** Hits if the affect lines were ignored too (neutral direction ignored), an upper bound. */
-  hitIgnoringAffect: number;
-  /** Per run folder (first folder below an input path): compared turns and both hit counts. */
-  byRun: Record<string, { turns: number; hitNeutralIgnored: number; hitStrict: number }>;
-}
-
-const FIELDS: readonly AgreementField[] = ["releases", "deflections", "ice", "end", "orders", "affect", "direction"];
-
-/**
- * Sorted, comma-joined keys (set comparison as a string).
- * @param keys Keys.
- * @returns Canonical string.
- */
-function canon(keys: readonly string[]): string {
-  return [...keys].sort().join(",");
-}
-
-/**
- * The rendered affect lines of the speaker prompt for an affect / rapport (mood word and band, rapport band, pause
- * line, feeling line); everything else of the context is left empty.
- * @param plan Affect and rapport.
- * @param profile Persona baseline and tags.
- * @param profile.baselineAffect Baseline affect.
- * @param profile.allowedTags Allowed emotion tags.
- * @returns The lines joined with `|`.
- */
-export function affectLines(
-  plan: Pick<TurnPlan, "affect" | "rapport">,
-  profile: { baselineAffect: TurnPlan["affect"]; allowedTags: readonly string[] },
-): string {
-  const b = profile.baselineAffect;
-  const ctx = {
-    affect: plan.affect,
-    baselineAffect: { anxiety: b.anxiety, irritation: b.irritation, sadness: b.sadness, pain: b.pain, embarrassment: b.embarrassment },
-    rapport: plan.rapport,
-    allowedTags: [...profile.allowedTags],
-    factsNow: [],
-    factsSaid: [],
-    iceNow: [],
-    iceSaid: [],
-    deflections: [],
-    history: [],
-    negatives: [],
-    maxSentences: 2,
-  } as unknown as SpeakerContext;
-  return turnLines(ctx, true)
-    .slice(0, 3)
-    .filter((s) => /^You feel|^Pauses|^Feeling/.test(s))
-    .join("|");
-}
-
-/**
- * Compare the rule Director's plan of a turn with the logged (brain) plan, field by field.
- * @param rule The rule plan.
- * @param line The logged line of the same turn.
- * @param profile Persona baseline and tags (affect lines).
- * @param profile.baselineAffect Baseline affect.
- * @param profile.allowedTags Allowed emotion tags.
- * @param strictness How a kept `neutral` brain direction counts.
- * @returns The differing fields.
- */
-export function compareTurn(
-  rule: Pick<TurnPlan, "releases" | "iceReleases" | "deflections" | "end" | "orders" | "affect" | "rapport">,
-  line: AgreementLine,
-  profile: { baselineAffect: TurnPlan["affect"]; allowedTags: readonly string[] },
-  strictness: SpecStrictness,
-): TurnAgreement {
-  const diff: AgreementField[] = [];
-  const ruleRel = canon(rule.releases.map((r) => `${r.id}>${r.toStage}`));
-  const logRel = canon((line.released ?? []).map((r) => `${r.id}>${r.toStage}`));
-  if (ruleRel !== logRel) diff.push("releases");
-  if (canon(rule.deflections.map((d) => `${d.topic}:${d.reason}`)) !== canon((line.deflections ?? []).map((d) => `${d.topic}:${d.reason}`))) {
-    diff.push("deflections");
-  }
-  if (canon(rule.iceReleases.map((r) => r.id)) !== canon(line.iceRevealed ?? [])) diff.push("ice");
-  if (!!rule.end !== (line.director?.brain?.end?.honoured === true)) diff.push("end");
-  const ruleOrders = canon((rule.orders ?? []).map((o) => `${o.method}${o.region ? `:${o.region}` : ""}`));
-  const logOrders = canon((line.events ?? []).filter((e) => /^order:/.test(e)).map((e) => e.slice("order:".length)));
-  if (ruleOrders !== logOrders) diff.push("orders");
-  if (line.affect && line.rapport !== undefined && affectLines(rule, profile) !== affectLines({ affect: line.affect, rapport: line.rapport }, profile)) {
-    diff.push("affect");
-  }
-  const dir = line.director?.brain?.direction;
-  if (dir && dir.kept !== false && (strictness === "strict" || dir.intent !== "neutral")) diff.push("direction");
-  return { diff, bothEmpty: ruleRel === "" && logRel === "" };
+  neutral: StrictnessCounts;
+  strict: StrictnessCounts;
+  /** Turns (neutral-direction-ignored) whose differing parts include the field. */
+  fieldMisses: Record<string, number>;
+  /** Turns per unknown input. */
+  unknown: Record<string, number>;
+  /** Per run folder (first folder below an input path). */
+  byRun: Record<string, { turns: number; neutral: StrictnessCounts; strict: StrictnessCounts }>;
 }
 
 /**
@@ -221,54 +198,217 @@ export function parseLines(text: string): AgreementLine[] {
 }
 
 /**
- * Turn lines of a session (the lines with a numeric `turn` and a `released` list), in file order.
- * @param lines Parsed lines of one file.
- * @returns Turn lines.
+ * @param l A parsed line.
+ * @returns True for a turn line (numeric `turn`, a `released` list, no `kind`).
  */
-export function turnLinesOf(lines: readonly AgreementLine[]): AgreementLine[] {
-  return lines.filter((l) => typeof l.turn === "number" && Array.isArray(l.released));
+function isTurnLine(l: AgreementLine): boolean {
+  return l.kind === undefined && typeof l.turn === "number" && Array.isArray(l.released);
 }
 
 /**
- * Replay one session along its logged path and compare the rule plan with every brain turn.
- * @param lines The session's turn lines (from `turnLinesOf`).
+ * Split a file's lines into sessions. A session ends at a `kind: "session"` start line for its id, or when a turn line
+ * of its id does not go forward (a rerun with the same session id in the same file). Sessions of different ids may
+ * interleave.
+ * @param lines Parsed lines of one file, in file order.
+ * @returns Sessions in order of their first line.
+ */
+export function splitSessions(lines: readonly AgreementLine[]): LoggedSession[] {
+  const out: LoggedSession[] = [];
+  const open = new Map<string, LoggedSession>();
+  const startSwitches = new Map<string, Record<string, unknown>>();
+  for (const l of lines) {
+    const id = l.sessionId ?? "";
+    if (l.kind === "session" && l.phase === "start") {
+      open.delete(id);
+      startSwitches.set(id, l.switches ?? {});
+      continue;
+    }
+    if (!isTurnLine(l)) continue;
+    let s = open.get(id);
+    const last = s?.lines.at(-1)?.turn;
+    if (!s || (last !== undefined && l.turn! <= last)) {
+      const switches = startSwitches.get(id);
+      startSwitches.delete(id);
+      s = { lines: [], ...(switches ? { switches } : {}) };
+      open.set(id, s);
+      out.push(s);
+    }
+    s.lines.push(l);
+  }
+  return out;
+}
+
+/**
+ * Turn lines of a file's first session-less view (all turn lines, in file order). Kept for callers that already split.
+ * @param lines Parsed lines.
+ * @returns Turn lines.
+ */
+export function turnLinesOf(lines: readonly AgreementLine[]): AgreementLine[] {
+  return lines.filter(isTurnLine);
+}
+
+/** A fixed canary (both contexts get the same; the fingerprint compares requests, not sessions). */
+const CANARY = "spec-agreement-canary";
+
+/** Fingerprinting Speaker: the real LLM speaker on a client that is never called. */
+const FINGERPRINT = createLlmSpeaker({ stream: async function* () {} } as LlmClient, { speakerModel: "spec-agreement" }).fingerprint!;
+
+/**
+ * The brain's plan of a turn, rebuilt from its log line.
+ * @param l The line.
+ * @param factMap Effective facts by id.
+ * @param iceMap The persona's ICE items by id.
+ * @param policy The persona's rule policy (end triggers).
+ * @returns The plan (rapport / affect as logged, after the cue step) and the inputs that were not in the log.
+ */
+export function loggedPlan(
+  l: AgreementLine,
+  factMap: ReadonlyMap<FactId, MvpFact>,
+  iceMap: ReadonlyMap<string, Parameters<typeof iceReleaseOf>[0]>,
+  policy: { endTrigger?: RuleDisclosurePolicy["endTrigger"] },
+): { plan: TurnPlan; unknown: Set<UnknownInput> } {
+  const unknown = new Set<UnknownInput>();
+  const releases: FactRelease[] = [];
+  for (const r of l.released ?? []) {
+    const fact = factMap.get(r.id as FactId);
+    if (!fact) {
+      unknown.add("case_changed");
+      continue;
+    }
+    const because = r.because ?? "";
+    const base = releaseOf(fact, r.toStage as FactRelease["toStage"], because);
+    releases.push(because.startsWith("carry_over:") ? { ...base, cue: base.cue ?? CARRY_CUE } : base); // #181 carry cue
+  }
+  if (!l.iceReleased) unknown.add("ice");
+  const iceReleases: IceRelease[] = [];
+  for (const id of l.iceReleased ?? l.iceRevealed ?? []) {
+    const item = iceMap.get(id);
+    if (item) iceReleases.push(iceReleaseOf(item, "log"));
+    else unknown.add("case_changed");
+  }
+  const analysis = { topics: l.topics ?? [], acts: l.acts ?? [], source: "llm" as const, ms: 0 };
+  const brain = l.director?.brain;
+  if (l.director?.source === "llm" && !brain) unknown.add("brain_block");
+  let end: TurnPlan["end"];
+  if (brain?.end?.honoured) {
+    end = policy.endTrigger?.(analysis);
+    if (!end) unknown.add("exit_line");
+  }
+  const orders: NonNullable<TurnPlan["orders"]> = [];
+  const capped: FactId[] = [];
+  for (const e of l.events ?? []) {
+    let m: RegExpExecArray | null;
+    if ((m = /^order:([a-z_]+)(?::([a-z_]+))?$/.exec(e))) {
+      orders.push({ method: m[1] as DiagnosticMethod, ...(m[2] ? { region: m[2] as ImagingRegion } : {}) });
+    } else if ((m = /^order_incomplete:([a-z_]+)$/.exec(e))) {
+      orders.push({ method: m[1] as DiagnosticMethod });
+    } else if ((m = /^order_region_unknown:([a-z_]+)$/.exec(e))) {
+      const method = m[1];
+      const o = [...orders].reverse().find((x) => x.method === method && !x.region);
+      if (o) o.regionUnknown = true;
+    } else if ((m = /^release_blocked:(.+):cap$/.exec(e))) {
+      capped.push(m[1] as FactId);
+    }
+  }
+  const plan: TurnPlan = {
+    turn: l.turn ?? 0,
+    analysis,
+    releases,
+    iceReleases,
+    deflections: (l.deflections ?? []).map((d) => ({ topic: d.topic, reason: d.reason }) as Deflection),
+    rapport: l.rapport ?? 0,
+    affect: l.affect!,
+    ...(end ? { end } : {}),
+    ...(orders.length ? { orders } : {}),
+    ...(capped.length ? { capped } : {}),
+  };
+  return { plan, unknown };
+}
+
+/**
+ * A verdict from the two contexts of a turn.
+ * @param rule The rule plan's context.
+ * @param brain The brain plan's context.
+ * @param strictness Predicate strictness.
+ * @param unknown Inputs the log did not hold.
+ * @returns Hit, differing parts, exactness.
+ */
+export function verdictOf(rule: SpeakerContext, brain: SpeakerContext, strictness: SpecStrictness, unknown: ReadonlySet<UnknownInput>): Verdict {
+  const a = normaliseForSpec(rule, strictness);
+  const b = normaliseForSpec(brain, strictness);
+  const hit = FINGERPRINT(a) === FINGERPRINT(b);
+  const diff = hit ? [] : specDiff(a, b);
+  const touched = new Set([...unknown].flatMap((u) => UNKNOWN_FIELDS[u]));
+  const exact = hit ? unknown.size === 0 : diff.some((f) => !touched.has(f));
+  return { hit, diff, exact };
+}
+
+/**
+ * Replay one session along its logged path and compare the rule plan's request with the brain plan's on every brain
+ * turn (the engine's predicate, see the file header).
+ * @param session The session's turn lines (and start-line switches).
  * @param caseFile The session's case.
- * @param strictness Predicate strictness for `diff` (both predicates are counted in the summary anyway).
  * @returns One result per compared (brain) turn.
  */
-export async function replaySession(
-  lines: readonly AgreementLine[],
-  caseFile: MvpCaseFile,
-  strictness: SpecStrictness = "neutral-direction-ignored",
-): Promise<ReplayedTurn[]> {
+export async function replaySession(session: LoggedSession | readonly AgreementLine[], caseFile: MvpCaseFile): Promise<ReplayedTurn[]> {
+  const { lines, switches } = Array.isArray(session) ? { lines: session as readonly AgreementLine[], switches: undefined } : (session as LoggedSession);
   const first = lines[0];
   if (!first) return [];
   const personaId = first.personaId as PersonaId;
   const deps = defaultDeps();
   const persona = getPersona(caseFile, personaId);
   const facts = effectiveFacts(caseFile, personaId);
+  const factMap = new Map(facts.map((f) => [f.id, f]));
+  const iceMap = new Map(persona.ice.map((i) => [i.id as string, i]));
   const profile = deps.personaFactory.build(caseFile, personaId);
-  const policy = deps.policy(caseFile, personaId, profile) as ReturnType<typeof deps.policy> & {
-    addressedFacts?: (a: { topics: QuestionTopic[]; acts: StudentAct[]; source: "rules"; ms: number }) => FactId[];
-  };
+  const policy = deps.policy(caseFile, personaId, profile);
   const analyzer = deps.analyzer(caseFile, { speakerModel: "none" }, { stream: async function* () {} });
-  const parts: DirectorParts = {
-    analyzer,
-    policy,
-    affect: deps.affectModel(profile),
-    flagger: deps.flagger!,
-    now: () => 0,
-  };
+  const parts: DirectorParts = { analyzer, policy, affect: deps.affectModel(profile), flagger: deps.flagger!, now: () => 0 };
   const lexicon = buildCaseLexicon(caseFile, personaId);
   const state: SessionState = createSessionState({ sessionId: "agreement", caseId: caseFile.caseId, persona, facts, profile });
-  const prof = { baselineAffect: profile.baselineAffect, allowedTags: profile.voice.allowedTags };
-  const style = profile.style ?? inferStyle(profile.baselineAffect, profile.timing.minEndpointingMs);
+  const slowBrainOn = switches?.SLOW_BRAIN !== undefined && switches.SLOW_BRAIN !== "off";
+  let ambientCueTurn: number | undefined;
+  let askBackTurn = 0;
+  let askBackMethods: ImagingMethod[] = [];
   let previousTopics: QuestionTopic[] = [];
   let lastPatient: string | undefined;
-  let ambientCueTurn: number | undefined;
+  let prevInterrupted = false;
   const out: ReplayedTurn[] = [];
+  /**
+   * Context of a plan on a copy of the state, after the plan's state writes (as `respond()` builds it).
+   * @param plan The plan (after the cue step).
+   * @param gateRapport The turn's gate rapport.
+   * @param student The student's words.
+   * @param direction Kept direction, if any.
+   * @param env Plan-finishing inputs.
+   * @returns The context.
+   */
+  const contextOf = (
+    plan: TurnPlan,
+    gateRapport: SessionState["gateRapport"],
+    student: string,
+    direction: SpeakerContext["direction"] | undefined,
+    env: TurnPlanEnv,
+  ): SpeakerContext => {
+    const copy = structuredClone(state);
+    writePlanState(plan, gateRapport, copy, plan.turn, env);
+    return buildSpeakerContext({
+      persona,
+      profile,
+      facts: factMap,
+      negatives: caseFile.medical.pertinentNegatives,
+      state: copy,
+      plan,
+      studentUtterance: student,
+      historyTurns: DEFAULT_HISTORY_TURNS,
+      ...(direction ? { direction } : {}),
+      canary: CANARY,
+    });
+  };
   for (const l of lines) {
     const turn = l.turn!;
+    const logged = loggedPlan(l, factMap, iceMap, policy as unknown as RuleDisclosurePolicy);
+    const env: TurnPlanEnv = { profile, policy, facts, ambientCueTurn };
     if (turn >= 1) {
       const student = l.student ?? "";
       state.turn = turn;
@@ -279,78 +419,124 @@ export async function replaySession(
         pertinentNegatives: caseFile.medical.pertinentNegatives,
         ...(lastPatient !== undefined ? { lastPatientText: lastPatient } : {}),
       };
+      const studentInterrupted = l.mode === "voice" && prevInterrupted;
+      const dturn: DirectorTurn = {
+        state,
+        utterance: student,
+        analyzerContext,
+        caseFile,
+        personaId,
+        studentInterrupted,
+        historyTurns: DEFAULT_HISTORY_TURNS,
+        t0: 0,
+        ...(askBackTurn > 0 && askBackTurn === turn - 1 ? { askBackPending: true, askBackMethods: [...askBackMethods] } : {}),
+      };
+      const heard = await analyzer.analyze(student, analyzerContext);
+      const gateRapport = state.gateRapport === undefined ? undefined : nextGateRapport(state.gateRapport, heard);
       if (l.director?.source === "llm") {
-        const res = await runDirector(parts, {
-          state,
-          utterance: student,
-          analyzerContext,
-          caseFile,
-          personaId,
-          studentInterrupted: false,
-          historyTurns: 40,
-          t0: 0,
-        });
+        const unknown = logged.unknown;
+        if (slowBrainOn || l.director.slowBrain !== undefined) unknown.add("mood_target");
+        if (studentInterrupted) unknown.add("barge_in");
+        // The rule plan as `onRulePlan` hands it to the engine (brain-fallback options), then the engine's steps.
+        const flags = parts.flagger.flag(student, { caseFile, personaId });
+        const rule = await ruleDirectorResult(parts, dturn, heard, flags, { unplacedAskBack: true });
+        const rulePlan = cuedPlan({ plan: rule.plan }, state, turn, env);
+        const ruleCtx = contextOf(rulePlan, rule.gateRapport, student, undefined, env);
         const dir = l.director.brain?.direction;
-        // The engine's cue step (#95 / #157) as respond() runs it on a plan without a direction (the rule plan's case).
-        const affect = expressCue(res.plan.affect, {
-          acts: res.plan.analysis.acts,
-          rapport: res.plan.rapport,
-          style,
-          baseline: profile.baselineAffect,
-          previous: state.affect,
-          turnsSinceAmbientCue: ambientCueTurn === undefined ? undefined : turn - ambientCueTurn,
-        });
+        const direction = dir?.kept ? { intent: dir.intent, note: "", refs: [] } : undefined;
+        const brainCtx = contextOf(logged.plan, gateRapport, student, direction, env);
         out.push({
           turn,
-          agreement: compareTurn({ ...res.plan, affect }, l, prof, strictness),
-          ...(dir && dir.kept !== false ? { direction: dir.intent } : {}),
+          neutral: verdictOf(ruleCtx, brainCtx, "neutral-direction-ignored", unknown),
+          strict: verdictOf(ruleCtx, brainCtx, "strict", unknown),
+          unknown: [...unknown].sort(),
         });
       }
-      // Advance along the logged path: gate rapport from the rule acts, addressed and capped facts, topics.
-      const ra = await analyzer.analyze(student, analyzerContext);
-      if (state.gateRapport !== undefined) state.gateRapport = nextGateRapport(state.gateRapport, ra);
-      for (const id of policy.addressedFacts?.({ topics: l.topics ?? [], acts: l.acts ?? [], source: "rules", ms: 0 }) ?? []) {
-        state.facts[id]?.addressedTurns.push(turn);
+      // Advance along the logged path, as respond() and commit() do.
+      writePlanState(logged.plan, gateRapport, state, turn, env);
+      if (AMBIENT_CUES.has(logged.plan.affect.label)) ambientCueTurn = turn;
+      const askBack = askBackMethodsOf(speakerOrders(logged.plan));
+      if (askBack.length) {
+        askBackTurn = turn;
+        askBackMethods = askBack;
       }
-      for (const e of l.events ?? []) {
-        const m = /^release_blocked:(.+):cap$/.exec(e);
-        const fs = m ? state.facts[m[1] as FactId] : undefined;
-        if (fs) fs.cappedAtTurn = turn;
+      previousTopics = [...logged.plan.analysis.topics];
+      const challenged = challengedUntruth(factMap, state, logged.plan, student);
+      const cfs = challenged ? state.facts[challenged] : undefined;
+      if (cfs) {
+        cfs.challengeCount = (cfs.challengeCount ?? 0) + 1;
+        cfs.challengedAtTurn = turn;
       }
-      previousTopics = [...(l.topics ?? [])];
+    } else if (l.affect) {
+      state.rapport = l.rapport ?? state.rapport;
+      state.affect = { ...l.affect };
     }
     for (const r of l.revealed ?? []) {
       const fs = state.facts[r.id as FactId];
-      if (fs) Object.assign(fs, { stage: r.stage, spokenAtTurn: turn });
+      const fact = factMap.get(r.id as FactId);
+      if (!fs) continue;
+      const contradiction = fact?.untruth?.kind === "contradiction" && r.stage === "untruth";
+      state.facts[r.id as FactId] = { ...fs, stage: r.stage as typeof fs.stage, spokenAtTurn: turn, ...(contradiction ? { contradictionIndex: 0 } : {}) };
     }
     for (const id of l.iceRevealed ?? []) state.ice[id as IceId] = { released: true, spokenAtTurn: turn };
-    if (l.rapport !== undefined) state.rapport = l.rapport;
-    if (l.affect) state.affect = { ...l.affect };
-    if (l.affect && AMBIENT_CUES.has(l.affect.label)) ambientCueTurn = turn;
-    state.history.push({ role: "patient", text: l.patientHeard ?? "", turn });
-    lastPatient = l.patientHeard ?? "";
+    const heardText = (l.patientHeard ?? "").trim();
+    state.history.push({ role: "patient", text: heardText, turn, ...(l.interrupted ? { interrupted: true } : {}) });
+    if (logged.plan.end) state.ended = true;
+    lastPatient = heardText;
+    prevInterrupted = l.interrupted === true;
   }
   return out;
 }
 
 /**
- * Add one session's results to a summary (both predicates, whatever strictness the diff was made with).
- * @param sum Summary (mutated).
- * @param results The session's compared turns.
+ * Empty counts of one strictness.
+ * @returns Zero counts.
+ */
+function emptyCounts(): StrictnessCounts {
+  return { exactTurns: 0, exactHits: 0, uncertainTurns: 0, uncertainHits: 0, iceOnlyTurns: 0, iceOnlyHits: 0 };
+}
+
+/**
+ * Count one verdict.
+ * @param c Counts (mutated).
+ * @param v Verdict.
+ * @param unknown The turn's unknown inputs.
  * @returns Nothing.
  */
-export function addToSummary(sum: AgreementSummary, results: readonly ReplayedTurn[]): void {
-  for (const { agreement, direction } of results) {
+function count(c: StrictnessCounts, v: Verdict, unknown: readonly UnknownInput[]): void {
+  if (v.exact) {
+    c.exactTurns += 1;
+    if (v.hit) c.exactHits += 1;
+    return;
+  }
+  c.uncertainTurns += 1;
+  if (v.hit) c.uncertainHits += 1;
+  if (unknown.length === 1 && unknown[0] === "ice") {
+    c.iceOnlyTurns += 1;
+    if (v.hit) c.iceOnlyHits += 1;
+  }
+}
+
+/**
+ * Add one session's results to a summary.
+ * @param sum Summary (mutated).
+ * @param results The session's compared turns.
+ * @param run Run folder label (`byRun`), if any.
+ * @returns Nothing.
+ */
+export function addToSummary(sum: AgreementSummary, results: readonly ReplayedTurn[], run?: string): void {
+  const r = run === undefined ? undefined : (sum.byRun[run] ??= { turns: 0, neutral: emptyCounts(), strict: emptyCounts() });
+  for (const t of results) {
     sum.turns += 1;
-    const content = agreement.diff.filter((f) => f !== "direction");
-    const neutral = direction === undefined || direction === "neutral";
-    for (const f of FIELDS) if (f !== "direction" && !content.includes(f)) sum.equal[f] += 1;
-    if (neutral) sum.equal.direction += 1;
-    if (agreement.bothEmpty) sum.releasesBothEmpty += 1;
-    if (!content.some((f) => f === "releases" || f === "deflections" || f === "ice")) sum.contentEqual += 1;
-    if (content.length === 0 && neutral) sum.hitNeutralIgnored += 1;
-    if (content.length === 0 && direction === undefined) sum.hitStrict += 1;
-    if (content.every((f) => f === "affect") && neutral) sum.hitIgnoringAffect += 1;
+    count(sum.neutral, t.neutral, t.unknown);
+    count(sum.strict, t.strict, t.unknown);
+    for (const f of t.neutral.diff) sum.fieldMisses[f] = (sum.fieldMisses[f] ?? 0) + 1;
+    for (const u of t.unknown) sum.unknown[u] = (sum.unknown[u] ?? 0) + 1;
+    if (r) {
+      r.turns += 1;
+      count(r.neutral, t.neutral, t.unknown);
+      count(r.strict, t.strict, t.unknown);
+    }
   }
 }
 
@@ -359,8 +545,7 @@ export function addToSummary(sum: AgreementSummary, results: readonly ReplayedTu
  * @returns Zero counts.
  */
 export function emptySummary(): AgreementSummary {
-  const equal = Object.fromEntries(FIELDS.map((f) => [f, 0])) as Record<AgreementField, number>;
-  return { sessions: 0, skipped: 0, turns: 0, equal, releasesBothEmpty: 0, contentEqual: 0, hitNeutralIgnored: 0, hitStrict: 0, hitIgnoringAffect: 0, byRun: {} };
+  return { sessions: 0, skipped: 0, turns: 0, neutral: emptyCounts(), strict: emptyCounts(), fieldMisses: {}, unknown: {}, byRun: {} };
 }
 
 /**
@@ -409,20 +594,12 @@ export async function agreementOf(paths: readonly string[], root: string): Promi
   const seen = new Set<string>();
   const files = paths.flatMap((p) => jsonlFiles([p]).map((file) => ({ file, run: relative(p, file).split(sep)[0] || basename(file) })));
   for (const { file, run } of files) {
-    const lines = turnLinesOf(parseLines(readFileSync(file, "utf8")));
-    // A file may hold several sessions (eval runs): group by sessionId, in order.
-    const bySession = new Map<string, AgreementLine[]>();
-    for (const l of lines) {
-      const id = l.sessionId ?? file;
-      if (!bySession.has(id)) bySession.set(id, []);
-      bySession.get(id)!.push(l);
-    }
-    for (const session of bySession.values()) {
-      const key = sessionKey(session);
+    for (const session of splitSessions(parseLines(readFileSync(file, "utf8")))) {
+      const key = sessionKey(session.lines);
       if (seen.has(key)) continue; // the same session copied into two folders
       seen.add(key);
-      if (!session.some((l) => l.director?.source === "llm")) continue;
-      const caseId = session[0]!.caseId ?? "";
+      if (!session.lines.some((l) => l.director?.source === "llm")) continue;
+      const caseId = session.lines[0]!.caseId ?? "";
       let caseFile: MvpCaseFile | undefined;
       for (const repo of repos) caseFile ??= await repo.get(caseId);
       if (!caseFile) {
@@ -430,13 +607,7 @@ export async function agreementOf(paths: readonly string[], root: string): Promi
         continue;
       }
       try {
-        const results = await replaySession(session, caseFile);
-        const before = { turns: sum.turns, n: sum.hitNeutralIgnored, s: sum.hitStrict };
-        addToSummary(sum, results);
-        const r = (sum.byRun[run] ??= { turns: 0, hitNeutralIgnored: 0, hitStrict: 0 });
-        r.turns += sum.turns - before.turns;
-        r.hitNeutralIgnored += sum.hitNeutralIgnored - before.n;
-        r.hitStrict += sum.hitStrict - before.s;
+        addToSummary(sum, await replaySession(session, caseFile), run);
         sum.sessions += 1;
       } catch {
         sum.skipped += 1; // e.g. a persona the current case no longer has
@@ -447,36 +618,60 @@ export async function agreementOf(paths: readonly string[], root: string): Promi
 }
 
 /**
+ * Share as a whole percent.
+ * @param n Count.
+ * @param d Total.
+ * @returns E.g. `42%`, or `n/a`.
+ */
+function pct(n: number, d: number): string {
+  return d ? `${Math.round((100 * n) / d)}%` : "n/a";
+}
+
+/**
  * Markdown table of a summary.
  * @param s Summary.
  * @returns Table lines.
  */
 export function renderTable(s: AgreementSummary): string[] {
-  const pct = (v: number): string => (s.turns ? `${Math.round((100 * v) / s.turns)}%` : "n/a");
-  const row = (label: string, v: number): string => `| ${label} | ${v} | ${pct(v)} |`;
+  const n = (c: StrictnessCounts): number => c.exactTurns + c.uncertainTurns;
+  const share = (v: number, c: StrictnessCounts): string => `${v} / ${n(c)} (${pct(v, n(c))})`;
+  const guess = (c: StrictnessCounts): string => share(c.exactHits + c.uncertainHits, c);
+  const upper = (c: StrictnessCounts): string => share(n(c) - (c.exactTurns - c.exactHits), c);
+  const row = (label: string, f: (c: StrictnessCounts) => string): string => `| ${label} | ${f(s.neutral)} | ${f(s.strict)} |`;
   return [
     `Sessions: ${s.sessions} (skipped: ${s.skipped}); compared brain turns: ${s.turns}.`,
     "",
-    "| Rule plan vs logged brain plan | Turns | Share |",
+    "| Hit rate (engine predicate: equal actor request) | Neutral direction ignored | Strict |",
     "|---|---|---|",
-    row("Releases equal (id + stage)", s.equal.releases),
-    row("… of which both release nothing", s.releasesBothEmpty),
-    row("Deflections equal", s.equal.deflections),
-    row("ICE equal (heard ICE as proxy)", s.equal.ice),
-    row("End equal", s.equal.end),
-    row("Orders equal", s.equal.orders),
-    row("Affect lines equal", s.equal.affect),
-    row("No non-neutral brain direction", s.equal.direction),
-    row("Content equal (releases + deflections + ICE)", s.contentEqual),
-    row("**Hit, neutral direction ignored (recommended)**", s.hitNeutralIgnored),
-    row("Hit, strict (any kept direction misses)", s.hitStrict),
-    row("Hit if affect lines were ignored too (upper bound)", s.hitIgnoringAffect),
+    row("**Best guess** (uncertain turns with the proxies)", guess),
+    row("Upper bound (every uncertain turn a hit)", upper),
+    row("Lower bound (every uncertain turn a miss)", (c) => share(c.exactHits, c)),
+    row("Certain misses (a part no unknown input touches differs)", (c) => share(c.exactTurns - c.exactHits, c)),
+    row("Uncertain turns", (c) => share(c.uncertainTurns, c)),
+    row("… best-guess hits among them", (c) => `${c.uncertainHits} / ${c.uncertainTurns}`),
+    row("… uncertain only through the ICE proxy (hits / turns)", (c) => `${c.iceOnlyHits} / ${c.iceOnlyTurns}`),
     "",
-    "| Run folder | Brain turns | Hit, neutral ignored | Hit, strict |",
+    "| Differing request part (neutral direction ignored, best guess) | Turns | Share of all turns |",
+    "|---|---|---|",
+    ...Object.entries(s.fieldMisses)
+      .sort((x, y) => y[1] - x[1])
+      .map(([f, v]) => `| ${f} | ${v} | ${pct(v, s.turns)} |`),
+    "",
+    "| Input not in the log | Turns |",
+    "|---|---|",
+    ...Object.entries(s.unknown)
+      .sort((x, y) => y[1] - x[1])
+      .map(([u, v]) => `| ${u} | ${v} |`),
+    "",
+    "| Run folder | Brain turns | Neutral ignored: best guess (upper bound) | Strict: best guess (upper bound) |",
     "|---|---|---|---|",
     ...Object.entries(s.byRun)
       .filter(([, r]) => r.turns > 0)
-      .map(([run, r]) => `| ${run} | ${r.turns} | ${Math.round((100 * r.hitNeutralIgnored) / r.turns)}% | ${Math.round((100 * r.hitStrict) / r.turns)}% |`),
+      .map(([run, r]) => {
+        const cell = (c: StrictnessCounts): string =>
+          `${pct(c.exactHits + c.uncertainHits, n(c))} (${pct(n(c) - (c.exactTurns - c.exactHits), n(c))})`;
+        return `| ${run} | ${r.turns} | ${cell(r.neutral)} | ${cell(r.strict)} |`;
+      }),
   ];
 }
 

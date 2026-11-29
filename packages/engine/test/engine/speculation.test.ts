@@ -619,6 +619,18 @@ describe("speculative speaker in the engine (#218)", () => {
   });
 });
 
+/**
+ * Log lines without `iceReleased` (§3 0.3.7, added after the golden's base commit), key order otherwise unchanged.
+ * @param lines JSON lines.
+ * @returns The lines re-serialised without that key.
+ */
+function withoutIceReleased(lines: readonly string[]): string[] {
+  return lines.map((l) => {
+    const { iceReleased: _ice, ...rest } = JSON.parse(l) as Record<string, unknown>;
+    return JSON.stringify(rest);
+  });
+}
+
 describe("speculative speaker switch off (#218)", () => {
   /**
    * A full text-mode Encounter session with the scripted brain (one turn falls back), constant clocks.
@@ -714,7 +726,8 @@ describe("speculative speaker switch off (#218)", () => {
       expect(disabled.fingerprints).toBe(0);
       expect(unset.lines.join("\n")).not.toMatch(/spec_|speculation|specRequest/);
       // Golden: written by this test at the commit before the engine wiring (8520b0b), where the switch did not exist.
-      expect(unset.lines.join("\n")).toMatchSnapshot();
+      // `iceReleased` (§3 0.3.7) is the one field added since, on every line whatever the switch: left out here.
+      expect(withoutIceReleased(unset.lines).join("\n")).toMatchSnapshot();
     } finally {
       vi.useRealTimers();
     }

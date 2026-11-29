@@ -135,6 +135,11 @@ export interface TurnLogLine {
   /** Actually heard (after commit). */
   revealed: { id: FactId; stage: Exclude<FactStage, "hidden"> }[];
   iceRevealed: IceId[];
+  /**
+   * Since §3 0.3.7 (#218): the ICE items the plan released this turn (ids, plan order), heard or not; `iceRevealed` holds
+   * the heard ones only. Written on every line since then (empty when none); absent in older lines.
+   */
+  iceReleased?: IceId[];
   deflections: Deflection[];
   rapport: number;
   affect: AffectState;

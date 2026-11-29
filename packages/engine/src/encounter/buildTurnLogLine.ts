@@ -48,6 +48,7 @@ export const buildTurnLogLine: BuildTurnLogLine = (args: BuildTurnLogLineArgs): 
     released: plan.releases.map((r) => ({ id: r.id, toStage: r.toStage, because: r.because })),
     revealed: commit.revealed,
     iceRevealed: commit.iceRevealed,
+    iceReleased: plan.iceReleases.map((r) => r.id), // §3 0.3.7 (#218): planned ICE, heard or not
     deflections: plan.deflections,
     rapport: plan.rapport,
     affect: plan.affect,

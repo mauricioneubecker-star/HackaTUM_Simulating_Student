@@ -67,6 +67,90 @@ D-CM94: the endpointing floor `ENDPOINT_FLOOR_MS` now defaults to 300 ms and acc
 
 ## 6. Speculative speaker: offline agreement replay (#218, T-CM114)
 
+### 6.1 Corrected replay: the engine's own predicate (2026-11-29, after the cold review)
+
+The first replay (6.2, kept below) compared hand-modelled fields as sorted sets. The actor prompt lists facts, ICE and
+deflections in plan order and the fingerprint is order-sensitive; it also ignored each release's cue, the lie stance and
+the inputs the engine gives the rule Director. [`scripts/spec-agreement.ts`](../../scripts/spec-agreement.ts) now applies
+**exactly the engine's predicate**: both plans go through the engine's plan-finishing steps (`cuedPlan`, `writePlanState`,
+exported from `engine.ts`) and `buildSpeakerContext`; a turn is a hit when `createLlmSpeaker(...).fingerprint` of the two
+contexts is equal after `normaliseForSpec`. The rule plan is made as the `onRulePlan` hook makes it (brain-fallback
+options, ask-back methods from the previous logged plan, gate rapport). Sessions are split at session start lines and
+where `turn` goes back (a rerun with the same id in one file; none in the tracked logs today), then de-duplicated.
+
+**Inputs the logs do not hold** make a turn *uncertain* (counted apart, with the best guess shown): `ice` (no planned ICE
+in logs before §3 0.3.7, `iceReleased`; the heard `iceRevealed` stands in), `brain_block` (older logs without
+`director.brain`: direction and end taken as none), `mood_target` (slow-brain sessions), `barge_in` (voice turn after an
+interrupted reply), `exit_line`, `case_changed`. **ICE proxy bias, both ways:** an ICE item the brain planned but the
+student did not hear is missing from the brain side; that gives a false hit when the rule plan did not plan it either, and
+a false miss when it did. Every tracked log predates `iceReleased`, so **no hit is certain** (lower bound 0%); the upper
+bound counts every uncertain turn as a hit. Logs from older engine versions are compared as logged (e.g. older affect
+labels and brain prompts): the question is whether today's rule plan would match the brain plan that run produced. Run
+2026-11-29 on branch `t-cm114-brain-speaker-overlap`:
+
+Sessions: 99 (skipped: 0); compared brain turns: 1523.
+
+| Hit rate (engine predicate: equal actor request) | Neutral direction ignored | Strict |
+|---|---|---|
+| **Best guess** (uncertain turns with the proxies) | 779 / 1523 (51%) | 511 / 1523 (34%) |
+| Upper bound (every uncertain turn a hit) | 862 / 1523 (57%) | 571 / 1523 (37%) |
+| Lower bound (every uncertain turn a miss) | 0 / 1523 (0%) | 0 / 1523 (0%) |
+| Certain misses (a part no unknown input touches differs) | 661 / 1523 (43%) | 952 / 1523 (63%) |
+| Uncertain turns | 862 / 1523 (57%) | 571 / 1523 (37%) |
+| … best-guess hits among them | 779 / 862 | 511 / 571 |
+| … uncertain only through the ICE proxy (hits / turns) | 473 / 493 | 245 / 256 |
+
+| Differing request part (neutral direction ignored, best guess) | Turns | Share of all turns |
+|---|---|---|
+| affect | 357 | 23% |
+| releases | 281 | 18% |
+| deflections | 184 | 12% |
+| direction | 159 | 10% |
+| ice | 94 | 6% |
+| end | 23 | 2% |
+| lieStance | 20 | 1% |
+| orders | 1 | 0% |
+
+| Input not in the log | Turns |
+|---|---|
+| ice | 1523 |
+| brain_block | 360 |
+| mood_target | 203 |
+| barge_in | 2 |
+
+| Run folder | Brain turns | Neutral ignored: best guess (upper bound) | Strict: best guess (upper bound) |
+|---|---|---|---|
+| 2026-11-28-1535_voice-demo_5c93065 | 21 | 43% (43%) | 43% (43%) |
+| 2026-11-28-1604_text-scenarios-llm_3a6f473 | 115 | 43% (45%) | 43% (45%) |
+| 2026-11-28-1640_text-scenarios-llm-after71_cd69064 | 110 | 56% (63%) | 56% (63%) |
+| 2026-11-28-1734_text-scenarios-llm-after80_65bfe1e | 114 | 54% (60%) | 54% (60%) |
+| 2026-11-28-1851_text-scenarios-llm-brain-ctx_5abc6d9 | 136 | 50% (58%) | 22% (24%) |
+| 2026-11-28-1941_text-scenarios-llm-fixes_bb8a5ab | 136 | 52% (54%) | 26% (27%) |
+| 2026-11-28-2259_claude-students_eef9b96 | 98 | 22% (23%) | 15% (16%) |
+| 2026-11-29-0107_calibration_164fec6 | 158 | 21% (22%) | 3% (4%) |
+| 2026-11-29-0441_showcase-text_eddad83 | 24 | 21% (25%) | 13% (17%) |
+| 2026-11-28-2323_lie-check-a | 35 | 60% (60%) | 26% (26%) |
+| 2026-11-28-2324_lie-check-b | 68 | 62% (62%) | 12% (12%) |
+| sb-A-r1 | 101 | 74% (75%) | 49% (50%) |
+| sb-A-r2 | 102 | 68% (69%) | 48% (49%) |
+| sb-C1-r1 | 101 | 64% (86%) | 47% (62%) |
+| sb-C2-r1 | 102 | 59% (82%) | 37% (53%) |
+| sb-D-r1 | 102 | 66% (67%) | 41% (42%) |
+
+Reading: overall **51% best guess, at most 57%** (neutral direction ignored), **34%, at most 37%** (strict). **The newest
+runs with freely phrased students (claude-students, calibration, showcase; 280 brain turns together) hit 21% (at most 23%)
+neutral-ignored and 8% (at most 9%) strict.** The order-sensitive predicate barely moves the overall numbers against 6.2
+(51% / 33% there); the per-field picture is sharper: the rendered affect lines differ most (23%), then releases (18%),
+deflections (12%) and a kept non-neutral direction (10%); the lie stance (1%) was invisible to 6.2. The breaker bounds
+the cost on low-hit sessions; the live hit rate is unverified until the paid A/B (checkpoint 5 of #218). Future logs carry
+`iceReleased`, so a rerun on them gives certain hits.
+
+### 6.2 First replay, hand-modelled fields (superseded by 6.1, kept)
+
+*Superseded by 6.1 (2026-11-29, cold review of #218): this version compared sorted sets, so release / ICE / deflection
+order, release cues, the lie stance and the rule Director's ask-back input were not compared; ICE used the heard ICE
+without saying so in the hit rate.*
+
 How often would the speaker request built from the **rule** Director's plan equal the one built from the brain's guarded plan?
 That is the hit rate of the speculative speaker (start the speaker on the rule plan while the brain runs; keep the text only on
 equality). Measured offline and free with [`scripts/spec-agreement.ts`](../../scripts/spec-agreement.ts)
