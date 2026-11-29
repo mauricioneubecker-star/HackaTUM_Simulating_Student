@@ -269,6 +269,61 @@ describe("live order failures, replayed through the Encounter (T-LM13)", () => {
     expect(results.map((r) => [r.method, r.region])).toEqual([["xray", "knee"]]);
   });
 
+  it("review round 2: a choice of tests on the brain path is no order (no ask-back, no fallback event)", async () => {
+    const { say, results, orders, last } = await encounter([NOTHING, NOTHING]);
+    for (const text of ["Let's do an X-ray or an MRI.", "Shall we do an X-ray or an MRI?"]) {
+      expect(await say(text), text).not.toContain("of what");
+      expect(orderEvents(last()), text).toEqual([]);
+    }
+    expect(results).toEqual([]);
+    expect(orders).toEqual([]);
+  });
+
+  it("review round 2: a retraction cancels the order before it; an order after it stands (brain path)", async () => {
+    const { say, results, last } = await encounter([NOTHING, NOTHING]);
+    await say("Let's do an x-ray. Actually, never mind.");
+    expect(orderEvents(last())).toEqual([]);
+    expect(await say("Let's do an X-ray. Actually no, let's do an MRI.")).toBe("An MRI of what, doctor?");
+    expect(orderEvents(last())).toEqual(expect.arrayContaining(["order_fallback:mri", "order_incomplete:mri"]));
+    expect(orderEvents(last()).filter((e) => e.includes("xray"))).toEqual([]);
+    expect(results).toEqual([]);
+  });
+
+  it("review round 2: 'back of your hand' keeps the brain's hand (no lumbar_spine)", async () => {
+    const hand: BrainDecision = { ...NOTHING, orders: [{ method: "xray", region: "hand", evidence: "x-ray" }] };
+    const { say, results, last } = await encounter([hand]);
+    await say("Let's do an x-ray of the back of your hand.");
+    expect(results.map((r) => [r.method, r.region])).toEqual([["xray", "hand"]]);
+    expect(orderEvents(last())).toContain("order:xray:hand");
+    expect(orderEvents(last()).filter((e) => e.startsWith("order_region"))).toEqual([]);
+  });
+
+  it("review round 2: a spoken self-correction of the body part keeps the brain's corrected region", async () => {
+    const knee: BrainDecision = { ...NOTHING, orders: [{ method: "xray", region: "knee", evidence: "x-ray" }] };
+    const { say, results, last } = await encounter([knee]);
+    await say("Let's do an x-ray of your chest, uh, I mean knee.");
+    expect(results.map((r) => [r.method, r.region])).toEqual([["xray", "knee"]]);
+    expect(orderEvents(last()).filter((e) => e.startsWith("order_region"))).toEqual([]);
+  });
+
+  it("review round 2: 'let me do an ECG' / 'let's take some blood' add the order the brain missed", async () => {
+    const { say, results, last } = await encounter([NOTHING, NOTHING]);
+    await say("Let me do an ECG.");
+    expect(orderEvents(last())).toEqual(expect.arrayContaining(["order_fallback:ecg", "order:ecg"]));
+    await say("Let's take some blood.");
+    expect(orderEvents(last())).toEqual(expect.arrayContaining(["order_fallback:labs", "order:labs"]));
+    expect(results.map((r) => r.method)).toEqual(["ecg", "labs"]);
+  });
+
+  it("review round 2, fallback path: 'I've ordered an x-ray.' asks back; 'the x-ray from your GP' orders nothing", async () => {
+    const { say, results, last } = await encounter(["fail", "fail"]);
+    expect(await say("I want the x-ray from your GP.")).not.toContain("of what");
+    expect(orderEvents(last())).toEqual([]);
+    expect(await say("I've ordered an x-ray.")).toContain("An X-ray of what, doctor?");
+    expect(orderEvents(last())).toEqual(expect.arrayContaining(["order_fallback:xray", "order_incomplete:xray"]));
+    expect(results).toEqual([]);
+  });
+
   it("ORDER_SPEECH=off: no matcher, no region guard, no topic stripping (the pre-T-LM13 behaviour)", async () => {
     const off: EngineConfig = { ...CONFIG, orderSpeech: false };
     const on = await encounter(["timeout"]);

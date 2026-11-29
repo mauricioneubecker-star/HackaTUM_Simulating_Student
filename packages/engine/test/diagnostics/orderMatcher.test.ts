@@ -294,7 +294,7 @@ describe("matchOrders: explicit mode (brain path) reads only explicit order clau
     "I'd like to do an X-ray of your hand.",
     "How about an MRI of the head?",
     "I'm ordering an EKG now.",
-    "Let me get some bloods.",
+    "I want to order an ECG.",
     "I think we should do an X-ray.",
     "So I think let's do an X-ray.",
   ])("%j → nothing in explicit mode, an order in full mode", (text) => {
@@ -356,6 +356,132 @@ describe("reconcileOrderRegions: review round 1", () => {
     const same = reconcileOrderRegions([{ method: "xray", region: "chest", evidence: "chest" }], "The chest.", ["xray"]);
     expect(same.orders).toEqual([{ method: "xray", region: "chest", evidence: "chest" }]);
     expect(same.events).toEqual([]);
+  });
+});
+
+describe("matchOrders: review round 2, positives that must still order", () => {
+  it.each<[string, string[], string[]]>([
+    // [utterance, full, explicit]
+    // A choice stays a choice only with a second test word; the region choice and the chain still work.
+    ["Let's do an X-ray of the chest or the knee.", ["xray"], ["xray"]],
+    ["Let's get an ECG and an X-ray.", ["ecg", "xray"], ["ecg", "xray"]],
+    ["Let's do an X-ray or something like that.", ["xray"], ["xray"]],
+    ["Let's do an x-ray but not an MRI.", ["xray"], ["xray"]],
+    // A retraction cancels only the orders before it.
+    ["Let's do an X-ray. Actually no, let's do an MRI.", ["mri"], ["mri"]],
+    ["Never mind the questions, let's do an X-ray.", ["xray"], ["xray"]],
+    ["Let's do an X-ray of your chest, actually no, the knee.", ["xray:knee"], ["xray:knee"]],
+    // No deferral, no record, no attribute: the order stands.
+    ["Let's do an X-ray now.", ["xray"], ["xray"]],
+    ["Let's do an X-ray in the clinic.", ["xray"], ["xray"]],
+    ["Can we get an ECG?", ["ecg"], ["ecg"]],
+    ["Let's do an MRI of your knee from the side.", ["mri:knee"], ["mri:knee"]],
+    // Coverage: "let me do / get / run / take", a bare "blood" after take / draw, "book you in", "refer you".
+    ["Let me do an ECG", ["ecg"], ["ecg"]],
+    ["Let me take an ECG", ["ecg"], ["ecg"]],
+    ["Let me get a blood sample", ["labs"], ["labs"]],
+    ["Let me get some bloods.", ["labs"], ["labs"]],
+    ["Let me run a full blood count.", ["labs"], ["labs"]],
+    ["Let's take some blood.", ["labs"], ["labs"]],
+    ["Let's draw blood for the labs.", ["labs"], ["labs"]],
+    ["I'll book you in for an MRI.", ["mri"], ["mri"]],
+    ["I'll refer you for an MRI.", ["mri"], ["mri"]],
+    // "instead of X" names the replaced test, not a negation of the order.
+    ["Instead of an x-ray let's do an MRI.", ["mri"], ["mri"]],
+    ["Rather than a chest x-ray, let's do an MRI of the head.", ["mri:head"], ["mri:head"]],
+    ["Let's do an MRI instead of an X-ray.", ["mri"], ["mri"]],
+    // Full mode only: "I've ordered".
+    ["I've ordered an x-ray.", ["xray"], []],
+    ["We have arranged an ECG for you.", ["ecg"], []],
+    // Region: "back of your hand", a spoken self-correction of the body part.
+    ["Let's do an x-ray of the back of your hand.", ["xray:hand"], ["xray:hand"]],
+    ["Let's do an MRI of the back of the knee.", ["mri:knee"], ["mri:knee"]],
+    ["Let's do an X-ray of your back.", ["xray:lumbar_spine"], ["xray:lumbar_spine"]],
+    ["Let's do an x-ray of your chest, uh, I mean knee.", ["xray:knee"], ["xray:knee"]],
+    ["Let's do a chest X-ray, sorry, a knee X-ray.", ["xray:knee"], ["xray:knee"]],
+  ])("%s → full %j, explicit %j", (text, full, explicit) => {
+    expect(read2(text, "full")).toEqual(full);
+    expect(read2(text, "explicit")).toEqual(explicit);
+  });
+
+  it.each<string>([
+    // "let me" with a record word stays no order; a bare "blood" is no test outside take / draw.
+    "Let me get your x-ray.",
+    "Let me get the x-ray.",
+    "Let me take your blood pressure.",
+    "Let's take some blood pressure readings.",
+    "Let's check for blood in your urine.",
+    "Let me do a quick check of your x-ray.",
+    // "I've / I have" with a past test, not an order.
+    "I have ordered an X-ray before.",
+    "We have done an X-ray.",
+    "I've had an X-ray.",
+    // Choice, retraction, deferral, feasibility, record, attribute, "but not".
+    "Let's do an X-ray or perhaps an MRI.",
+    "Let's do an x-ray, or an MRI.",
+    "Let's do an X-ray. On second thought, no.",
+    "Let's do an X-ray, no wait.",
+    "Let's do an X-ray. Not today though.",
+    "Let's get an ECG and an X-ray, but not today.",
+    "Let's do an MRI later.",
+    "Let's do an X-ray at some point.",
+    "We'll do an X-ray in the future.",
+    "Let's do an MRI in the next few weeks.",
+    "Could we do an MRI despite the implant?",
+    "Can we do an MRI at all?",
+    "I'll get the MRI from your orthopaedist.",
+    "Let's do the X-ray from last year again.",
+    "Let's go to the X-ray department.",
+    "I'll take you to the MRI machine.",
+    "Let's do an x-ray, but maybe not yet.",
+  ])("%j → nothing in either mode", (text) => {
+    expect(matchOrders(text, "full")).toEqual([]);
+    expect(matchOrders(text, "explicit")).toEqual([]);
+  });
+
+  it.each<string>([
+    // Known misses (documented): the safe side is no order; the brain still reads these on its own.
+    "Let's do a physical exam first, then maybe an x-ray.",
+    "Let's do an ECG now and bloods next week.",
+    "Let's do an X-ray when you're ready.",
+    "Let's not do an X-ray, instead let's do an MRI.",
+  ])("known miss (documented): %j → nothing", (text) => {
+    expect(matchOrders(text, "full")).toEqual([]);
+  });
+});
+
+describe("reconcileOrderRegions: review round 2", () => {
+  it("'back of your hand' keeps the brain's hand (no lumbar_spine)", () => {
+    const r = reconcileOrderRegions([{ method: "xray", region: "hand", evidence: "x-ray" }], "Let's do an x-ray of the back of your hand.", []);
+    expect(r.orders).toEqual([{ method: "xray", region: "hand", evidence: "x-ray" }]);
+    expect(r.events).toEqual([]);
+  });
+
+  it("'back of your hand' replaces a wrong brain region with the hand", () => {
+    const r = reconcileOrderRegions([{ method: "xray", region: "lumbar_spine", evidence: "x-ray" }], "Let's do an x-ray of the back of your hand.", []);
+    expect(r.orders).toEqual([{ method: "xray", region: "hand", evidence: "x-ray" }]);
+    expect(r.events).toEqual(["order_region_set:xray:hand"]);
+  });
+
+  it("a plain 'back' is still the lumbar spine", () => {
+    const r = reconcileOrderRegions([{ method: "xray", region: "lumbar_spine", evidence: "x-ray" }], "Let's do an x-ray of your back.", []);
+    expect(r.orders).toEqual([{ method: "xray", region: "lumbar_spine", evidence: "x-ray" }]);
+    expect(r.events).toEqual([]);
+  });
+
+  it("a spoken self-correction: the corrected body part wins", () => {
+    const keep = reconcileOrderRegions([{ method: "xray", region: "knee", evidence: "x-ray" }], "Let's do an x-ray of your chest, uh, I mean knee.", []);
+    expect(keep.orders).toEqual([{ method: "xray", region: "knee", evidence: "x-ray" }]);
+    expect(keep.events).toEqual([]);
+    const fix = reconcileOrderRegions([{ method: "xray", region: "chest", evidence: "x-ray" }], "Let's do an x-ray of your chest, uh, I mean knee.", []);
+    expect(fix.orders).toEqual([{ method: "xray", region: "knee", evidence: "x-ray" }]);
+    expect(fix.events).toEqual(["order_region_set:xray:knee"]);
+  });
+
+  it("no correction word: two body parts after a comma stay a body part next to the test word plus talk", () => {
+    const r = reconcileOrderRegions([{ method: "xray", region: "knee", evidence: "x-ray" }], "Let's do an X-ray of your knee, your chest sounds fine.", []);
+    expect(r.orders).toEqual([{ method: "xray", region: "knee", evidence: "x-ray" }]);
+    expect(r.events).toEqual([]);
   });
 });
 

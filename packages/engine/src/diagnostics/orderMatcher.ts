@@ -6,12 +6,23 @@
  * instead of an answer). So the matcher reads only a declarative or proposal form with an order verb right before the
  * test word, and nothing in a question (unless it starts with a proposal: "can we / could I / shall we get", "how
  * about getting", "why don't we"), in a sentence about a past test or a result, in a conditional ("if it gets worse"),
- * in reported speech ("your GP said") or under a negation.
+ * in reported speech ("your GP said") or under a negation. Review round 2 adds: a choice of tests ("an X-ray or an
+ * MRI") orders neither; a retraction later in the turn ("never mind", "forget it", "just kidding", "actually no", "not
+ * today") cancels the orders before it; a deferral after the test word ("when ...", "once ...", "next time", "later",
+ * "eventually", "in a few weeks") is no order; neither is a record ("the X-ray from your GP"), an attribute ("an MRI
+ * study", "the X-ray department"), a proposal question that asks whether a test is possible ("Can we do an MRI with
+ * your pacemaker?") or a "but not today" clause right after the order.
+ *
+ * Known misses (documented, the safe side; the brain still reads them on its own): "Let's do a physical exam first,
+ * then maybe an x-ray." (no trigger before the X-ray), "Let's do an ECG now and bloods next week." (the deferral
+ * covers the whole clause), "Let's do an X-ray when you're ready." (any "when" defers), "Let's not do an X-ray, instead
+ * let's do an MRI." (a bare "instead" is a negation).
  *
  *  - {@link matchOrders}: "let's do a chest X-ray", "I'll order an ECG", "get some bloods" -> orders. Two modes:
  *    `full` (every known phrasing; used when the brain produced no decision: fallback, error, timeout, rules mode) and
  *    `explicit` (only a clause that starts with an explicit order trigger: let's / I'll / I will / we'll / I'm going to
- *    / let me order|arrange / can|could|shall we|I get|do|order / how about we do|getting / why don't we; used on the
+ *    / let me order|arrange (or do|get|run|take|draw with no "the / your" before the test) / can|could|shall
+ *    we|I get|do|order / how about we do|getting / why don't we; used on the
  *    brain path, where it may add an order the brain missed but never overrides the brain's "no order" on other talk);
  *  - {@link bodyPartAnswer}: a short answer that is only a body part ("The chest.", "my leg"), read only right after
  *    the patient asked back "An X-ray of what?";
@@ -174,7 +185,7 @@ const BODY_PREPOSITIONS: ReadonlySet<string> = new Set(["of", "on", "for", "from
 /** Order verbs whose test word may follow over the {@link STRONG_GAP} fillers ("let's do the full blood count"). */
 const STRONG_VERBS: ReadonlySet<string> = new Set([
   "do", "get", "order", "arrange", "run", "book", "schedule", "organise", "organize", "request", "perform", "obtain",
-  "grab", "draw", "repeat", "redo", "send",
+  "grab", "draw", "repeat", "redo", "send", "refer",
 ]);
 /**
  * Verbs that order only with the test word right after (over {@link WEAK_GAP}): "let's take an X-ray", but "let me take
@@ -194,13 +205,27 @@ const ING_VERBS: ReadonlySet<string> = new Set([
 const PROPOSAL_VERBS: ReadonlySet<string> = new Set([
   "get", "do", "order", "arrange", "run", "book", "schedule", "request", "organise", "organize",
 ]);
-/** Verbs after "let me" in `explicit` mode. */
-const LET_ME_VERBS: ReadonlySet<string> = new Set(["order", "arrange"]);
+/**
+ * Verbs after "let me" in `explicit` mode: "order / arrange" over the usual fillers, "do / get / run / take / draw"
+ * only over {@link LET_ME_GAP} ("let me do an ECG", but not "let me get your X-ray" / "let me get the X-ray").
+ */
+const LET_ME_VERBS: ReadonlySet<string> = new Set(["order", "arrange", "do", "get", "run", "take", "draw"]);
+/** "let me" verbs that read only over {@link LET_ME_GAP} (in both modes). */
+const LET_ME_NARROW: ReadonlySet<string> = new Set(["do", "get", "run", "take", "draw"]);
+/** Words between "let me do / get / run / take" and the test word: no "the", "your", "it" (an existing record). */
+const LET_ME_GAP: ReadonlySet<string> = new Set([
+  "a", "an", "some", "another", "quick", "new", "plain", "simple", "full", "urgent", "routine", "basic", "standard",
+  "couple", "of", "also", "just", "quickly", "now", ...SPEECH_FILLERS,
+]);
+/** Participles after "I've / we've / I have" in `full` mode ("I've ordered an X-ray"). */
+const DONE_VERBS: ReadonlySet<string> = new Set([
+  "ordered", "arranged", "booked", "requested", "scheduled", "organised", "organized",
+]);
 /** Words between a strong verb and the test word ("get you a quick full blood count"). */
 const STRONG_GAP: ReadonlySet<string> = new Set([
   "a", "an", "the", "some", "another", "quick", "new", "plain", "simple", "full", "urgent", "routine", "basic",
   "standard", "both", "two", "couple", "of", "you", "me", "us", "also", "just", "quickly", "now", "then", "up", "for",
-  "with", "ahead", "off", "it", "left", "right", ...SPEECH_FILLERS,
+  "with", "ahead", "off", "it", "left", "right", "in", ...SPEECH_FILLERS,
 ]);
 /** Words between a weak verb and the test word ("finish it off with a blood count"). */
 const WEAK_GAP: ReadonlySet<string> = new Set([
@@ -209,6 +234,10 @@ const WEAK_GAP: ReadonlySet<string> = new Set([
 /** Words between two chained tests ("an ECG and also an X-ray"); never "or" (a choice is no order). */
 const CHAIN_GAP: ReadonlySet<string> = new Set([
   "and", "plus", "also", "then", "maybe", "a", "an", "the", "some", "quick", "another", "as", "well", ...SPEECH_FILLERS,
+]);
+/** Words between "or" and the second test of a choice ("an X-ray or maybe an MRI", "an X-ray, or rather an MRI"). */
+const OR_GAP: ReadonlySet<string> = new Set([
+  ...CHAIN_GAP, "perhaps", "possibly", "even", "rather", "alternatively", "else", "just", "probably", "instead",
 ]);
 /** Words that may stand between a trigger and its verb ("let's also quickly do", "let's go ahead and do"). */
 const ADVERBS: ReadonlySet<string> = new Set([
@@ -250,6 +279,8 @@ interface TriggerDef {
   explicit: boolean;
   /** A proposal may start a question ("Can we get an ECG?"). */
   proposal?: boolean;
+  /** `done` = {@link DONE_VERBS} ("I've ordered"). */
+  done?: boolean;
 }
 
 /**
@@ -277,6 +308,9 @@ const VERB_TRIGGERS: readonly TriggerDef[] = [
     ["we", "have", "to"], ["we", "should"], ["we", "must"],
   ].map((seq): TriggerDef => ({ seq, verbs: "any", explicit: false })),
   ...[["i", "am"], ["we", "are"], ["i'm"], ["im"], ["we're"]].map((seq): TriggerDef => ({ seq, verbs: "ing", explicit: false })),
+  ...[["i've"], ["ive"], ["we've"], ["i", "have"], ["we", "have"]].map(
+    (seq): TriggerDef => ({ seq, verbs: "any", explicit: false, done: true }),
+  ),
 ];
 /** `full` mode: triggers that order on their own at a clause start ("You need an X-ray.", "I'd like an ECG."). */
 const DIRECT_TRIGGERS: readonly (readonly string[])[] = [
@@ -313,6 +347,50 @@ const POLITE_IF: readonly (readonly string[])[] = [
   ["you", "dont", "mind"], ["you", "agree"], ["possible"],
 ];
 const POLITE_WORDS: ReadonlySet<string> = new Set(["ok", "okay", "alright", "fine", "good"]);
+/**
+ * Words after the test word that put the order off to later ("when you're feeling better", "once the swelling goes
+ * down", "eventually"); {@link DEFER_PAIRS} for two-word ones ("next time", "some day").
+ */
+const DEFERRALS: ReadonlySet<string> = new Set([
+  "when", "once", "later", "eventually", "someday", "sometime", "tomorrow", "afterwards", "whenever",
+]);
+/** First word and the words after it that make a deferral ("next time", "next week", "some point", "another day"). */
+const DEFER_PAIRS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ["next", new Set(["time", "week", "month", "year", "visit", "appointment", "day", "session", "monday", "friday"])],
+  ["another", new Set(["time", "day", "visit", "week"])],
+  ["some", new Set(["point", "day", "time", "stage"])],
+  ["at", new Set(["some"])],
+  ["in", new Set(["future", "the", "a", "two", "three", "few", "six"])],
+]);
+/** Words after "in a / in two ..." that make it a deferral ("in a few weeks", "in the future"). */
+const DEFER_UNITS: ReadonlySet<string> = new Set(["future", "days", "weeks", "months", "years", "week", "month", "year"]);
+/**
+ * Phrases that take back an order said before them in the same turn ("Let's do an X-ray. Actually, never mind.");
+ * an order after the phrase stands.
+ */
+const RETRACTIONS: readonly (readonly string[])[] = [
+  ["never", "mind"], ["nevermind"], ["forget", "it"], ["forget", "that"], ["forget", "about", "it"],
+  ["forget", "about", "that"], ["scratch", "that"], ["just", "kidding"], ["just", "joking"], ["only", "joking"],
+  ["kidding"], ["cancel", "that"], ["cancel", "it"], ["on", "second", "thought"], ["on", "second", "thoughts"],
+  ["actually", "no"], ["no", "wait"], ["wait", "no"], ["not", "today"], ["not", "now"], ["not", "yet"],
+  ["not", "right", "now"], ["not", "this", "time"],
+];
+/** "from" + one of these after the test word: an existing record, not an order ("the X-ray from your GP"). */
+const SOURCES: ReadonlySet<string> = new Set([
+  "gp", "gps", "gp's", "doctor", "doctors", "doctor's", "hospital", "clinic", "practice", "surgery", "specialist",
+  "cardiologist", "physician", "orthopaedist", "orthopedist", "physio", "radiology", "emergency", "er", "last",
+  "before", "them", "him", "her", "there", "records", "file", "files", "previous", "other", "home", "abroad",
+]);
+/** Words between "from" and its source ("from your family doctor", "from the other hospital"). */
+const SOURCE_FILLERS: ReadonlySet<string> = new Set(["your", "the", "my", "his", "her", "their", "a", "family", "local", "old"]);
+/** Nouns right after a test word that make it an attribute, not a test ("an MRI study", "the X-ray department"). */
+const ATTRIBUTIVE: ReadonlySet<string> = new Set([
+  "study", "studies", "research", "machine", "machines", "scanner", "scanners", "room", "rooms", "department", "unit",
+  "course", "technician", "technicians", "tech", "lecture", "class", "paper", "project", "training", "safety",
+  "physics", "place", "center", "centre", "vision", "glasses", "specs",
+]);
+/** Words after the test word in a proposal question that ask whether it is possible ("Can we do an MRI with your pacemaker?"). */
+const FEASIBILITY: ReadonlySet<string> = new Set(["with", "despite", "given", "even", "safely", "considering"]);
 
 /** Words a body-part answer may hold besides the body part ("Um, the lower back, please."). */
 const ANSWER_FILLERS: ReadonlySet<string> = new Set([
@@ -342,26 +420,65 @@ function seqAt(toks: readonly Tok[], i: number, seq: readonly string[], sentence
 }
 
 /**
- * The test named at index i, if any.
+ * The test named at index i, if any. A bare "blood" is a blood test only right after "take / draw (some)" with nothing
+ * but a link word after it ("let's take some blood", "draw blood for the labs"), never "take your blood pressure".
  * @param toks Words.
  * @param i Index.
  * @returns Method and number of words, or undefined.
  */
 function testAt(toks: readonly Tok[], i: number): { method: DiagnosticMethod; len: number } | undefined {
   for (const [seq, method] of TEST_PATTERNS) if (seqAt(toks, i, seq, toks[i]?.sentence)) return { method, len: seq.length };
+  const t = toks[i];
+  if (t?.w !== "blood") return undefined;
+  const same = (k: number): Tok | undefined => (toks[k]?.sentence === t.sentence ? toks[k] : undefined);
+  const prev = same(i - 1)?.w ?? "";
+  const verb = prev === "some" ? (same(i - 2)?.w ?? "") : prev;
+  const next = same(i + 1)?.w;
+  if (BLOOD_DRAW_VERBS.has(verb) && (next === undefined || BLOOD_NEXT.has(next))) return { method: "labs", len: 1 };
   return undefined;
 }
 
+/** Verbs before a bare "blood" that make it a blood test ("take some blood", "draw blood"). */
+const BLOOD_DRAW_VERBS: ReadonlySet<string> = new Set(["take", "draw", "taking", "drawing"]);
+/** Words that may follow such a bare "blood" (anything else, like "pressure" or "sugar", is no blood test). */
+const BLOOD_NEXT: ReadonlySet<string> = new Set([
+  "and", "from", "now", "today", "please", "too", "first", "then", "for", "as", "quickly", "doctor", "okay", "ok", "so",
+  "to", "real", "also",
+]);
+
 /**
- * The body part named at index i, if any.
+ * The body part named at index i, if any. "back of your hand" / "back of the knee" names the hand / knee (the whole
+ * phrase), not the lumbar spine.
  * @param toks Words.
  * @param i Index.
  * @returns Region (`null` = a body part no region covers) and number of words, or undefined.
  */
 function bodyAt(toks: readonly Tok[], i: number): { region: ImagingRegion | null; len: number } | undefined {
-  for (const [seq, region] of BODY_PATTERNS) if (seqAt(toks, i, seq, toks[i]?.sentence)) return { region, len: seq.length };
+  for (const [seq, region] of BODY_PATTERNS) {
+    if (!seqAt(toks, i, seq, toks[i]?.sentence)) continue;
+    if (seq.length === 1 && seq[0] === "back") {
+      const sentence = toks[i]!.sentence;
+      let k = i + 1;
+      if (toks[k]?.w === "of" && toks[k]!.sentence === sentence) {
+        k += 1;
+        while (toks[k] && toks[k]!.sentence === sentence && BODY_FILLERS.has(toks[k]!.w)) k += 1;
+        const inner = toks[k]?.w === "back" ? undefined : bodyAt(toks, k);
+        if (inner) return { region: inner.region, len: k + inner.len - i };
+      }
+    }
+    return { region, len: seq.length };
+  }
   return undefined;
 }
+
+/**
+ * Words that correct the body part just named ("of your chest, uh, I mean knee"); longest first. The body part after
+ * them replaces the one before.
+ */
+const CORRECTIONS: readonly (readonly string[])[] = [
+  ["actually", "no"], ["no", "wait"], ["or", "rather"], ["i", "mean"], ["i", "meant"], ["make", "that"], ["make", "it"],
+  ["sorry"], ["actually"], ["no"], ["rather"], ["wait"], ["correction"],
+];
 
 /** One test word in the utterance with the body parts next to it. */
 interface Mention {
@@ -381,7 +498,8 @@ interface Mention {
 /**
  * Every test word with its body parts: before it ("a chest X-ray") over body fillers, after it ("an X-ray, um, of
  * your left knee and the hand") over spoken fillers, a preposition, body fillers and "and" between body parts. Body
- * parts joined by "or" are a choice: no region (the patient asks back).
+ * parts joined by "or" are a choice: no region (the patient asks back). A spoken self-correction right after the body
+ * part ("of your chest, uh, I mean knee", "a chest X-ray, sorry, a knee X-ray") keeps only the corrected one.
  * @param toks Words.
  * @returns Mentions in order.
  */
@@ -430,6 +548,24 @@ function mentions(toks: readonly Tok[]): Mention[] {
       if (!inSentence(n) || !bodyAt(toks, n) || testAt(toks, n)) break;
       if (link.w === "or") choice = true;
       j = n;
+    }
+    // A spoken self-correction of the body part: "of your chest, uh, I mean knee" -> the knee only.
+    if (m.regions.length || m.other) {
+      for (;;) {
+        let c = Math.max(m.tail, m.last) + 1;
+        while (inSentence(c) && SPEECH_FILLERS.has(toks[c]!.w)) c += 1;
+        const fix = CORRECTIONS.find((seq) => seqAt(toks, c, seq, sentence));
+        if (!fix) break;
+        c += fix.length;
+        while (inSentence(c) && (SPEECH_FILLERS.has(toks[c]!.w) || BODY_FILLERS.has(toks[c]!.w) || BODY_PREPOSITIONS.has(toks[c]!.w))) c += 1;
+        const body = inSentence(c) ? bodyAt(toks, c) : undefined;
+        if (!body) break;
+        m.regions = [];
+        m.other = false;
+        choice = false;
+        add(body.region);
+        m.tail = c + body.len - 1;
+      }
     }
     if (choice) {
       m.regions = [];
@@ -519,9 +655,35 @@ function triggerFor(toks: readonly Tok[], m: Mention, mode: MatchMode): Trigger 
   const sentence = toks[m.at]!.sentence;
   for (let p = m.head - 1; p >= 0 && toks[p]!.sentence === sentence; p -= 1) {
     const found = triggerAt(toks, p, m, mode, sentence);
-    if (found && (mode === "full" || startsAt(toks, p, "clause"))) return found;
+    if (found && (mode === "full" || startsAt(toks, p, "clause") || afterInstead(toks, p))) return found;
   }
   return undefined;
+}
+
+/**
+ * Does only "instead of / rather than" + a test phrase stand before index p in its clause ("Instead of an X-ray,
+ * let's do an MRI" without the comma)?
+ * @param toks Words.
+ * @param p Index of the trigger.
+ * @returns True when the clause opens with the replaced test.
+ */
+function afterInstead(toks: readonly Tok[], p: number): boolean {
+  const clause = toks[p]!.clause;
+  let k = p;
+  while (k > 0 && toks[k - 1]!.clause === clause) k -= 1;
+  while (k < p && OPENERS.has(toks[k]!.w)) k += 1;
+  if (!(seqAt(toks, k, ["instead", "of"]) || seqAt(toks, k, ["rather", "than"]))) return false;
+  k += 2;
+  let test = false;
+  while (k < p) {
+    const t = testAt(toks, k);
+    const body = t ? undefined : bodyAt(toks, k);
+    if (t) test = true;
+    if (t || body) k += (t ?? body)!.len;
+    else if (BODY_FILLERS.has(toks[k]!.w) || BODY_PREPOSITIONS.has(toks[k]!.w)) k += 1;
+    else return false;
+  }
+  return test;
 }
 
 /**
@@ -539,6 +701,7 @@ function triggerAt(toks: readonly Tok[], p: number, m: Mention, mode: MatchMode,
     if (!seqAt(toks, p, def.seq, sentence)) continue;
     const letMe = def.seq[0] === "let" && def.seq[1] === "me";
     const ok = (w: string): boolean => {
+      if (def.done) return DONE_VERBS.has(w);
       if (def.verbs === "ing") return ING_VERBS.has(w);
       if (def.verbs === "proposal") return PROPOSAL_VERBS.has(w);
       if (letMe && mode === "explicit") return LET_ME_VERBS.has(w);
@@ -546,7 +709,13 @@ function triggerAt(toks: readonly Tok[], p: number, m: Mention, mode: MatchMode,
     };
     const verb = verbAt(toks, p + def.seq.length, ok, sentence);
     if (verb < 0 || verb >= m.head) continue;
-    if (def.verbs === "ing" ? gapOk(toks, verb + 1, m.head, STRONG_GAP, MAX_VERB_GAP) : verbGapOk(toks, verb, m.head)) {
+    const gapFits =
+      def.verbs === "ing" || def.done
+        ? gapOk(toks, verb + 1, m.head, STRONG_GAP, MAX_VERB_GAP)
+        : letMe && LET_ME_NARROW.has(toks[verb]!.w)
+          ? gapOk(toks, verb + 1, m.head, LET_ME_GAP, MAX_VERB_GAP)
+          : verbGapOk(toks, verb, m.head);
+    if (gapFits) {
       return { start: p, evidence: verb, proposal: def.proposal === true };
     }
   }
@@ -640,7 +809,7 @@ function aboutPast(toks: readonly Tok[], from: number, m: Mention): boolean {
  * @param to Test word index.
  * @returns True when the order is negated.
  */
-function negated(toks: readonly Tok[], from: number, to: number): boolean {
+function negated(toks: readonly Tok[], from: number, to: number, m: Mention): boolean {
   const clause = toks[to]!.clause;
   let start = Math.min(from, to);
   while (start > 0 && toks[start - 1]!.clause === clause) start -= 1;
@@ -648,9 +817,126 @@ function negated(toks: readonly Tok[], from: number, to: number): boolean {
     const w = toks[k]!.w;
     if (!NEGATIONS.has(w)) continue;
     if ((w === "don't" || w === "dont") && toks[k - 1]?.w === "why") continue;
+    // "Instead of an X-ray, let's do an MRI": names the replaced test, no negation of the order.
+    if ((w === "instead" && toks[k + 1]?.w === "of") || (w === "rather" && toks[k + 1]?.w === "than")) continue;
     return true;
   }
+  return butNot(toks, m);
+}
+
+/**
+ * Does a "but not ..." clause without a test word follow the test word's clause directly ("You'll need an MRI, but
+ * not today.", "Let's do an X-ray, but maybe not yet")? "Let's do an X-ray but not an MRI" keeps the X-ray.
+ * @param toks Words.
+ * @param m The test word.
+ * @returns True when the next clause negates the order.
+ */
+function butNot(toks: readonly Tok[], m: Mention): boolean {
+  const tail = Math.max(m.tail, m.last);
+  let k = tail + 1;
+  while (toks[k] && toks[k]!.clause === toks[tail]!.clause) k += 1;
+  const next = toks[k];
+  if (!next || next.sentence !== toks[tail]!.sentence) return false;
+  const clause = next.clause;
+  let n = k;
+  if (["but", "however", "though"].includes(toks[n]!.w)) n += 1;
+  while (toks[n]?.clause === clause && ["maybe", "probably", "just", "perhaps", "definitely", "certainly"].includes(toks[n]!.w)) n += 1;
+  if (toks[n]?.clause !== clause || toks[n]!.w !== "not") return false;
+  for (let j = k; toks[j]?.clause === clause; j += 1) if (testAt(toks, j)) return false;
+  return true;
+}
+
+/**
+ * Is the order put off to later: a deferral word after the test word in its clause ("Let's do an X-ray when you're
+ * feeling better", "next time", "eventually"), or a clause right after it that opens with one ("..., once the swelling
+ * goes down")?
+ * @param toks Words.
+ * @param m The test word.
+ * @returns True for a deferred order.
+ */
+function deferred(toks: readonly Tok[], m: Mention): boolean {
+  const tail = Math.max(m.tail, m.last);
+  const clause = toks[tail]!.clause;
+  const sentence = toks[tail]!.sentence;
+  const deferAt = (k: number): boolean => {
+    const w = toks[k]!.w;
+    if (DEFERRALS.has(w)) return true;
+    const pair = DEFER_PAIRS.get(w);
+    const next = toks[k + 1]?.sentence === sentence ? toks[k + 1]!.w : undefined;
+    if (!pair || next === undefined || !pair.has(next)) return false;
+    if (w !== "in" || next === "future") return true;
+    // "in a few weeks", "in two months", "in the future".
+    for (let j = k + 1; j <= k + 4 && toks[j]?.sentence === sentence; j += 1) if (DEFER_UNITS.has(toks[j]!.w)) return true;
+    return false;
+  };
+  let k = tail + 1;
+  for (; toks[k] && toks[k]!.clause === clause; k += 1) if (deferAt(k)) return true;
+  if (!toks[k] || toks[k]!.sentence !== sentence) return false;
+  const next = toks[k]!.clause;
+  while (toks[k]?.clause === next && (OPENERS.has(toks[k]!.w) || SPEECH_FILLERS.has(toks[k]!.w))) k += 1;
+  return toks[k]?.clause === next && deferAt(k);
+}
+
+/**
+ * Is the test word an existing record or an attribute: "the X-ray from your GP", "an MRI study", "the X-ray
+ * department"?
+ * @param toks Words.
+ * @param m The test word.
+ * @returns True when the words after the test name no test to order.
+ */
+function notATest(toks: readonly Tok[], m: Mention): boolean {
+  const sentence = toks[m.at]!.sentence;
+  const at = (k: number): string | undefined => (toks[k]?.sentence === sentence ? toks[k]!.w : undefined);
+  if (m.tail === m.last && ATTRIBUTIVE.has(at(m.last + 1) ?? "")) return true;
+  let k = Math.max(m.tail, m.last) + 1;
+  while (SPEECH_FILLERS.has(at(k) ?? "")) k += 1;
+  if (at(k) !== "from") return false;
+  k += 1;
+  for (let n = 0; n < 3 && SOURCE_FILLERS.has(at(k) ?? ""); n += 1) k += 1;
+  return SOURCES.has(at(k) ?? "");
+}
+
+/**
+ * Does the rest of a proposal question ask whether the test is possible ("Can we do an MRI with your pacemaker?")?
+ * @param toks Words.
+ * @param m The test word.
+ * @returns True when a feasibility word follows the test word in its sentence.
+ */
+function asksFeasibility(toks: readonly Tok[], m: Mention): boolean {
+  const sentence = toks[m.at]!.sentence;
+  for (let k = Math.max(m.tail, m.last) + 1; toks[k]?.sentence === sentence; k += 1) {
+    if (FEASIBILITY.has(toks[k]!.w) || (toks[k]!.w === "at" && toks[k + 1]?.w === "all")) return true;
+  }
   return false;
+}
+
+/**
+ * Is the test word one of a choice: "or" and another test word follow it in its sentence ("an X-ray or an MRI", "an
+ * X-ray, or maybe an MRI")?
+ * @param toks Words.
+ * @param m The test word.
+ * @returns True for a choice (no order).
+ */
+function choiceFollows(toks: readonly Tok[], m: Mention): boolean {
+  const sentence = toks[m.at]!.sentence;
+  let k = Math.max(m.tail, m.last) + 1;
+  while (toks[k]?.sentence === sentence && SPEECH_FILLERS.has(toks[k]!.w)) k += 1;
+  if (toks[k]?.sentence !== sentence || toks[k]!.w !== "or") return false;
+  for (let n = k + 1; n <= k + 1 + MAX_CHAIN_GAP && toks[n]?.sentence === sentence; n += 1) {
+    if (testAt(toks, n)) return true;
+    if (!OR_GAP.has(toks[n]!.w)) return false;
+  }
+  return false;
+}
+
+/**
+ * Word index of the last retraction phrase in the utterance ("never mind", "forget it", "just kidding"), or -1.
+ * @param toks Words.
+ * @returns The index of its first word.
+ */
+function lastRetraction(toks: readonly Tok[]): number {
+  for (let k = toks.length - 1; k >= 0; k -= 1) if (RETRACTIONS.some((seq) => seqAt(toks, k, seq))) return k;
+  return -1;
 }
 
 /**
@@ -666,8 +952,10 @@ function reported(toks: readonly Tok[], from: number): boolean {
 }
 
 /**
- * Is the trigger an order in its sentence: not a question (unless the sentence starts with a proposal), not
- * conditional, not reported speech, not about a past test, not negated?
+ * Is the trigger an order in its sentence: not a question (unless the sentence starts with a proposal that does not
+ * ask whether the test is possible), not conditional or deferred ("next time", "once ..."), not reported speech, not
+ * an existing record or an attribute ("the X-ray from your GP", "an MRI study"), not about a past test, not negated
+ * (also by a "but not today" clause right after)?
  * @param toks Words.
  * @param text The utterance.
  * @param trigger The trigger.
@@ -675,9 +963,11 @@ function reported(toks: readonly Tok[], from: number): boolean {
  * @returns True when the order stands.
  */
 function orderStands(toks: readonly Tok[], text: string, trigger: Trigger, m: Mention): boolean {
-  if (isQuestion(toks, text, m.at) && !(trigger.proposal && startsAt(toks, trigger.start, "sentence"))) return false;
-  if (conditional(toks, m.at) || reported(toks, trigger.start)) return false;
-  return !aboutPast(toks, trigger.start, m) && !negated(toks, trigger.start, m.at);
+  if (isQuestion(toks, text, m.at)) {
+    if (!(trigger.proposal && startsAt(toks, trigger.start, "sentence")) || asksFeasibility(toks, m)) return false;
+  }
+  if (conditional(toks, m.at) || reported(toks, trigger.start) || deferred(toks, m) || notATest(toks, m)) return false;
+  return !aboutPast(toks, trigger.start, m) && !negated(toks, trigger.start, m.at, m);
 }
 
 /**
@@ -708,8 +998,14 @@ export function matchOrders(utterance: string, mode: MatchMode = "full"): Matche
   const out: MatchedOrder[] = [];
   const seen = new Set<string>();
   let chain: { trigger: Trigger; sentence: number; lastEnd: number } | undefined;
+  const retracted = lastRetraction(toks);
   for (const m of mentions(toks)) {
     const sentence = toks[m.at]!.sentence;
+    // "Let's do an X-ray or an MRI": a choice, no order; "Let's do an X-ray. Actually, never mind.": taken back.
+    if (choiceFollows(toks, m) || Math.max(m.tail, m.last) < retracted) {
+      chain = undefined;
+      continue;
+    }
     let trigger = triggerFor(toks, m, mode);
     let from = trigger?.evidence ?? m.head;
     // "Let's get an ECG and an X-ray": the second test shares the first one's trigger.
