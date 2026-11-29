@@ -1,0 +1,112 @@
+{
+  "key": "b00bf4d10c53f1b1b630d918167f3db17f8b02be6458a201d8a368b1eb61bed1",
+  "stage": "binding",
+  "promptVersion": "binding-draft@2",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 2193,
+    "cachedTokens": 1280,
+    "outputTokens": 532
+  },
+  "output": {
+    "opener": "Sorry, I’m taking up your time. I’ve had this cough and I’ve been feeling really rough, and now I’m getting proper out of breath just going to the bathroom.",
+    "mood": "anxious, chatty, apologetic",
+    "innerMonologue": "I hope this isn’t something serious. I don’t like feeling this weak, and I keep thinking about whether I should have come sooner. I just want someone to tell me what’s going on and make this settle.",
+    "exitLine": "Thank you. I’m sorry again — I just want to get better and get home to Mimi.",
+    "ice": [
+      {
+        "type": "idea",
+        "text": "I thought it was just a bad cold at first.",
+        "reveal": "spontaneous",
+        "unlockTopics": [
+          "ideas"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      },
+      {
+        "type": "concern",
+        "text": "I’m worried because the breathing is worse and I feel so hot and shivery.",
+        "reveal": "open_question",
+        "unlockTopics": [
+          "concerns",
+          "breathing",
+          "fever"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      },
+      {
+        "type": "expectation",
+        "text": "I was hoping you could tell me what this is and help me feel less awful.",
+        "reveal": "rapport",
+        "unlockTopics": [
+          "expectations"
+        ],
+        "unlockByEmpathy": true,
+        "rapportGate": "high"
+      }
+    ],
+    "factOverrides": [
+      {
+        "factId": "F-cough",
+        "lay": "This cough. I’m bringing up horrible stuff, sort of rusty brown.",
+        "vague": null
+      },
+      {
+        "factId": "F-breath",
+        "lay": "I’m out of breath just going to the bathroom.",
+        "vague": null
+      },
+      {
+        "factId": "F-confusion",
+        "lay": "My head’s clear, just tired.",
+        "vague": null
+      },
+      {
+        "factId": "F-fever",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-onset",
+        "lay": "It started after a bit of a cold the week before.",
+        "vague": null
+      },
+      {
+        "factId": "F-copd",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-inhaler",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-smoking",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-vaccine",
+        "lay": "No, not this year, and I’ve never had the other jab.",
+        "vague": null
+      },
+      {
+        "factId": "F-allergy",
+        "lay": "Penicillin. I came out in a rash as a child.",
+        "vague": null
+      },
+      {
+        "factId": "F-travel",
+        "lay": "No, we haven’t been anywhere.",
+        "vague": null
+      }
+    ]
+  }
+}

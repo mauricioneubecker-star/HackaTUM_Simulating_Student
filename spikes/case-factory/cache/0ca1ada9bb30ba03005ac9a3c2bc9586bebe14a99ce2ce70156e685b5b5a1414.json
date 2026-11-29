@@ -1,0 +1,42 @@
+{
+  "key": "0ca1ada9bb30ba03005ac9a3c2bc9586bebe14a99ce2ce70156e685b5b5a1414",
+  "stage": "audit",
+  "promptVersion": "case-audit@4",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "medium",
+    "seed": 1
+  },
+  "usage": {
+    "inputTokens": 3001,
+    "cachedTokens": 2688,
+    "outputTokens": 590
+  },
+  "output": {
+    "findings": [
+      {
+        "area": "world",
+        "severity": "error",
+        "path": "age",
+        "problem": "The persona age is outside the authored case range.",
+        "fix": "Adjust the patient age to fit the case’s allowed age range.",
+        "evidence": {
+          "ref": "age",
+          "quote": "61-year-old female"
+        }
+      },
+      {
+        "area": "world",
+        "severity": "error",
+        "path": "age",
+        "problem": "The persona age is outside the authored case range.",
+        "fix": "Adjust the patient age to fit the case’s allowed age range.",
+        "evidence": {
+          "ref": "E03",
+          "quote": "{\"sex\": [\"male\", \"female\"], \"ageRange\": [62, 78]}"
+        }
+      }
+    ],
+    "previous": []
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "schema": "vip-case-lock/0.1",
+  "disease": "t2dm-newonset",
+  "row": 1611183,
+  "seed": 7,
+  "model": "gpt-5.4-mini",
+  "promptVersions": {
+    "assembly": "assembly@2",
+    "behaviour-map": "authored",
+    "lie-rule": "lie-rule@2",
+    "ice-gates": "ice-gates@2",
+    "binding": "binding-draft@2",
+    "audit": "case-audit@4"
+  },
+  "lieDecision": {
+    "rule": "lie-rule@2",
+    "p": 0.81,
+    "factId": "F-diet"
+  },
+  "models": {
+    "binding": "gpt-5.4-mini",
+    "audit": "gpt-5.4-mini",
+    "default": "gpt-5.4-mini"
+  },
+  "findings": [],
+  "auditRounds": [
+    {
+      "round": 0,
+      "model": "gpt-5.4-mini",
+      "reasoning": "medium",
+      "findings": [],
+      "previous": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "registry/diseases/t2dm-newonset.module.json",
+      "sha256": "213440b637792a47398c10657b9f9949aa5d8269f6e04e2c4d942eeb89aa0b2d"
+    },
+    {
+      "id": "registry/diseases/t2dm-newonset.assembly-v2.json",
+      "sha256": "ff19a1c7566abf20ebea641171935dcc02d4d83bd736342c912ce3bc482cd919"
+    },
+    {
+      "id": "registry/diseases/t2dm-newonset.assembly.json",
+      "sha256": "de828b22f7f5be28af30cf1d4d69ea6ffecd2485b1e64f7ec50c9646a8b0e09c"
+    },
+    {
+      "id": "guidelines/t2dm-newonset.authored-case.excerpts.md",
+      "sha256": "64e4204a922ae6abeede5a046f4ace643effce0107685dcaedbe99e30ad8a1e6"
+    },
+    {
+      "id": "authored-persona:angina-stable-001/P-downplayer",
+      "sha256": "381d136e38657f35fa43402cbf7d2e0db32871abe1e678974b9599b868e16f61"
+    }
+  ],
+  "cacheKeys": [
+    "776163e6612a463e1c4519c23bd9c44007c0a92afa842eea33e642304f4bdc3d",
+    "39cb9df2fcbf3edcbd9a9e1ce9a837d346c9013c2f06e3708406686afd428cd3",
+    "67b37855206cf8fb7e85b376bf9df7e90b0f3e1e4068927c768f17f9068af524"
+  ],
+  "caseId": "gen-keep-t2dm-newonset-angina-stable-001-p-downplayer-s7",
+  "output": "584a5e06ae49acdfdfc3311e6c6354c1106b4f027c9aecc3042beb9dc0b118bf"
+}

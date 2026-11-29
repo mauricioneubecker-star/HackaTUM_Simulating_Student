@@ -1,0 +1,146 @@
+{
+  "key": "230fc98be591e52fb92fccb6a36be2458bbcc5ffb0899c9c6cfaaaa8c040baf7",
+  "stage": "binding",
+  "promptVersion": "binding-draft@2",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 1868,
+    "cachedTokens": 0,
+    "outputTokens": 771
+  },
+  "output": {
+    "opener": "Why do you need to know all that? I came because these headaches are getting on my nerves.",
+    "mood": "guarded, skeptical, a bit tense",
+    "innerMonologue": "She better have a good reason for poking into my life. I hate feeling talked down to. If she explains herself properly and does not brush me off, I can answer more honestly.",
+    "exitLine": "Fine. Thanks for listening, if you actually did.",
+    "ice": [
+      {
+        "type": "idea",
+        "text": "Maybe this is connected to my family, or to the way I live and work.",
+        "reveal": "specific_question",
+        "unlockTopics": [
+          "family_history",
+          "sleep",
+          "diet",
+          "stress",
+          "medication",
+          "occupation"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "low"
+      },
+      {
+        "type": "concern",
+        "text": "I’m worried this keeps getting worse and I’ll look unreliable at work.",
+        "reveal": "rapport",
+        "unlockTopics": [
+          "feelings",
+          "expectations",
+          "occupation",
+          "ideas",
+          "concerns"
+        ],
+        "unlockByEmpathy": true,
+        "rapportGate": "medium"
+      },
+      {
+        "type": "expectation",
+        "text": "I want someone to take it seriously and tell me what I should do about it.",
+        "reveal": "open_question",
+        "unlockTopics": [
+          "expectations",
+          "medication",
+          "past_history"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "low"
+      }
+    ],
+    "factOverrides": [
+      {
+        "factId": "F-nausea",
+        "lay": "It makes me feel sick, and a few times I’ve actually thrown up.",
+        "vague": null
+      },
+      {
+        "factId": "F-light",
+        "lay": "Light and noise are unbearable then. I lie in a dark, quiet room, that helps a bit.",
+        "vague": null
+      },
+      {
+        "factId": "F-duration",
+        "lay": "Once it starts it lasts most of the day, sometimes into the next morning.",
+        "vague": null
+      },
+      {
+        "factId": "F-severity",
+        "lay": "It stops me working. Even climbing stairs makes it worse.",
+        "vague": "Bad enough that I have to stop and lie down."
+      },
+      {
+        "factId": "F-onset",
+        "lay": "I’ve had them since my early twenties, a few a year. But the last six months it’s been much more often. The attacks feel the same, just more frequent.",
+        "vague": null
+      },
+      {
+        "factId": "F-triggers",
+        "lay": "Usually when I’ve slept badly or skipped lunch when I’m stressed. And often around my period.",
+        "vague": null
+      },
+      {
+        "factId": "F-analgesics",
+        "lay": "Okay, honestly: ibuprofen or those combination tablets with caffeine, on nearly every headache day. Often two or three at a time.",
+        "vague": null
+      },
+      {
+        "factId": "F-pill",
+        "lay": "I’m on the pill, the normal combined one, for years now.",
+        "vague": null
+      },
+      {
+        "factId": "F-impact",
+        "lay": "I’ve called in sick three times this month. I’m scared they’ll think I can’t cope.",
+        "vague": null
+      },
+      {
+        "factId": "F-sleep",
+        "lay": "Five or six hours when it’s busy. Not great, I know.",
+        "vague": null
+      },
+      {
+        "factId": "F-family",
+        "lay": "My mum gets migraines, she always has.",
+        "vague": null
+      },
+      {
+        "factId": "F-caffeine",
+        "lay": "Four or five coffees a day. And I skip lunch a lot.",
+        "vague": null
+      },
+      {
+        "factId": "F-alcohol",
+        "lay": "A glass or two of wine at the weekend.",
+        "vague": null
+      },
+      {
+        "factId": "F-smoking",
+        "lay": "No, never smoked.",
+        "vague": null
+      },
+      {
+        "factId": "F-past",
+        "lay": "Otherwise I’m healthy. Nothing else, no operations.",
+        "vague": null
+      },
+      {
+        "factId": "F-allergy",
+        "lay": "No allergies that I know of.",
+        "vague": null
+      }
+    ]
+  }
+}

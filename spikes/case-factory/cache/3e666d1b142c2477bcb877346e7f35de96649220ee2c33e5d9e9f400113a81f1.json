@@ -1,0 +1,37 @@
+{
+  "key": "3e666d1b142c2477bcb877346e7f35de96649220ee2c33e5d9e9f400113a81f1",
+  "stage": "audit",
+  "promptVersion": "case-audit@4",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "medium",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 3055,
+    "cachedTokens": 2816,
+    "outputTokens": 435
+  },
+  "output": {
+    "findings": [
+      {
+        "area": "world",
+        "severity": "error",
+        "path": "age",
+        "problem": "The persona age is outside the case’s required age range.",
+        "fix": "Change the persona to an age that fits the case’s required range.",
+        "evidence": {
+          "ref": "age",
+          "quote": "61-year-old female"
+        }
+      }
+    ],
+    "previous": [
+      {
+        "id": "P1",
+        "status": "not_fixed",
+        "note": "The age is still outside the case’s required range."
+      }
+    ]
+  }
+}

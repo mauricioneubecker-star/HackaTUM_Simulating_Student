@@ -1,0 +1,31 @@
+{
+  "key": "bd63decf425bd310e0297a33e3026cb9cdc9c9e65aebecbd4e42c24d966b1264",
+  "stage": "audit",
+  "promptVersion": "case-audit@4",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "medium",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 4003,
+    "cachedTokens": 0,
+    "outputTokens": 1631
+  },
+  "output": {
+    "findings": [
+      {
+        "area": "world",
+        "severity": "error",
+        "path": "age",
+        "problem": "Patient age is outside the authored age range for this case.",
+        "fix": "Use a patient age within the case's age range.",
+        "evidence": {
+          "ref": "E03",
+          "quote": "\"ageRange\": [25, 34]"
+        }
+      }
+    ],
+    "previous": []
+  }
+}

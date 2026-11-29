@@ -1,0 +1,37 @@
+{
+  "key": "dcb33c2037e2fb6fc7f251f747809c06886c5873505160cc505549d52120661d",
+  "stage": "audit",
+  "promptVersion": "case-audit@4",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "medium",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 4040,
+    "cachedTokens": 3840,
+    "outputTokens": 1054
+  },
+  "output": {
+    "findings": [
+      {
+        "area": "world",
+        "severity": "error",
+        "path": "age",
+        "problem": "The patient’s age does not fit the authored age range for this case.",
+        "fix": "Use a patient age within the written age range for the module, or update the module’s age constraint if this age is intended.",
+        "evidence": {
+          "ref": "E03",
+          "quote": "{\"sex\": [\"female\"], \"ageRange\": [25, 34]}"
+        }
+      }
+    ],
+    "previous": [
+      {
+        "id": "P1",
+        "status": "not_fixed",
+        "note": "Still present: the case still uses age fifty-four, which conflicts with the authored age range."
+      }
+    ]
+  }
+}

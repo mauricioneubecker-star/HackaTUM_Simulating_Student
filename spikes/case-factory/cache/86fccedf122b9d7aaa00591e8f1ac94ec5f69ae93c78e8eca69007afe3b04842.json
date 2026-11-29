@@ -1,0 +1,150 @@
+{
+  "key": "86fccedf122b9d7aaa00591e8f1ac94ec5f69ae93c78e8eca69007afe3b04842",
+  "stage": "binding",
+  "promptVersion": "binding-draft@2",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 1
+  },
+  "usage": {
+    "inputTokens": 3005,
+    "cachedTokens": 1664,
+    "outputTokens": 634
+  },
+  "output": {
+    "opener": "Why are you asking all these questions? I came because of these headaches.",
+    "mood": "guarded, wary, a bit annoyed at first",
+    "innerMonologue": "I do not like doctors much. Last time I felt brushed off, so I want to know why this one is different before I say too much. If they explain themselves and seem decent, I will answer properly.",
+    "exitLine": "Fine. If you think it helps, I can answer the rest.",
+    "ice": [
+      {
+        "type": "idea",
+        "text": "I want to know what is causing these headaches and why they have become more frequent.",
+        "reveal": "spontaneous",
+        "unlockTopics": [
+          "chief_complaint",
+          "pain_site",
+          "pain_character",
+          "onset",
+          "timing",
+          "duration",
+          "triggers",
+          "associated_symptoms"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      },
+      {
+        "type": "concern",
+        "text": "I am worried it means something serious, and I do not want to be sent away without being taken seriously.",
+        "reveal": "rapport",
+        "unlockTopics": [
+          "ideas",
+          "concerns"
+        ],
+        "unlockByEmpathy": true,
+        "rapportGate": "medium"
+      },
+      {
+        "type": "expectation",
+        "text": "I expect a proper explanation and something that actually helps, not being dismissed.",
+        "reveal": "rapport",
+        "unlockTopics": [
+          "expectations",
+          "medication",
+          "past_history",
+          "family_history",
+          "sleep",
+          "stress",
+          "occupation",
+          "living_situation"
+        ],
+        "unlockByEmpathy": true,
+        "rapportGate": "medium"
+      }
+    ],
+    "factOverrides": [
+      {
+        "factId": "F-nausea",
+        "lay": "I feel sick with it, and a few times I’ve actually thrown up.",
+        "vague": null
+      },
+      {
+        "factId": "F-light",
+        "lay": "Light and noise are unbearable then. I lie down in a dark, quiet room, that helps a bit.",
+        "vague": null
+      },
+      {
+        "factId": "F-duration",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-severity",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-onset",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-triggers",
+        "lay": "It often comes after bad sleep, skipped meals, or stress. And often around my period.",
+        "vague": null
+      },
+      {
+        "factId": "F-analgesics",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-pill",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-impact",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-sleep",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-family",
+        "lay": "My mum gets migraines, she always has.",
+        "vague": null
+      },
+      {
+        "factId": "F-caffeine",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-alcohol",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-smoking",
+        "lay": "No, never smoked.",
+        "vague": null
+      },
+      {
+        "factId": "F-past",
+        "lay": "Otherwise I’m healthy. Nothing else, no operations.",
+        "vague": null
+      },
+      {
+        "factId": "F-allergy",
+        "lay": "No allergies that I know of.",
+        "vague": null
+      }
+    ]
+  }
+}

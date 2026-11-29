@@ -1,0 +1,42 @@
+{
+  "key": "d957e22f64f2ad3c1219a968e4ae2025f6016fe27c327e8cb5668054e114170b",
+  "stage": "audit",
+  "promptVersion": "case-audit@4",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "medium",
+    "seed": 1
+  },
+  "usage": {
+    "inputTokens": 3054,
+    "cachedTokens": 2816,
+    "outputTokens": 647
+  },
+  "output": {
+    "findings": [
+      {
+        "area": "world",
+        "severity": "error",
+        "path": "age",
+        "problem": "The patient's age does not fit the authored case range.",
+        "fix": "Change the patient's age so it matches the case's intended age range.",
+        "evidence": {
+          "ref": "age",
+          "quote": "61-year-old female"
+        }
+      }
+    ],
+    "previous": [
+      {
+        "id": "P1",
+        "status": "not_fixed",
+        "note": "The age is still listed as 61, so the range mismatch remains."
+      },
+      {
+        "id": "P2",
+        "status": "not_fixed",
+        "note": "The age is still listed as 61, so the range mismatch remains."
+      }
+    ]
+  }
+}

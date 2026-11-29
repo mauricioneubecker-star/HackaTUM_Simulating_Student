@@ -1,0 +1,106 @@
+{
+  "key": "c2808c5eef4f7a12c75e78b81180a2c1272e20e0e98deaa240be8567d8cb376a",
+  "stage": "binding",
+  "promptVersion": "binding-draft@2",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 1
+  },
+  "usage": {
+    "inputTokens": 2158,
+    "cachedTokens": 1408,
+    "outputTokens": 490
+  },
+  "output": {
+    "opener": "I’m in a hurry, so please be clear. It’s this tight feeling in my chest when I climb the stairs.",
+    "mood": "impatient, guarded, a bit irritated but can soften if questions are direct",
+    "innerMonologue": "I need to get back to the restaurant. Just ask what you need and don’t drag it out.",
+    "exitLine": "Right, that’s enough for now. I need to get back.",
+    "ice": [
+      {
+        "type": "idea",
+        "text": "I wondered if it could be my heart, to be honest.",
+        "reveal": "open_question",
+        "unlockTopics": [
+          "ideas"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      },
+      {
+        "type": "concern",
+        "text": "I’m worried it’ll start happening more or stop me keeping up at work.",
+        "reveal": "rapport",
+        "unlockTopics": [
+          "concerns",
+          "occupation"
+        ],
+        "unlockByEmpathy": true,
+        "rapportGate": "medium"
+      },
+      {
+        "type": "expectation",
+        "text": "I want to know what’s causing it and what I should do about it.",
+        "reveal": "open_question",
+        "unlockTopics": [
+          "expectations"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      }
+    ],
+    "factOverrides": [
+      {
+        "factId": "F-relief-on-rest",
+        "lay": "It settles after I stop and stand still for a bit.",
+        "vague": null
+      },
+      {
+        "factId": "F-not-at-rest",
+        "lay": "No, only when I’m moving. Not sitting down or in bed.",
+        "vague": null
+      },
+      {
+        "factId": "F-duration",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-severity",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-onset",
+        "lay": "It’s been going on for months. Same thing each time, only when I’m hurrying or on the stairs.",
+        "vague": null
+      },
+      {
+        "factId": "F-smoking",
+        "lay": null,
+        "vague": "Now and then."
+      },
+      {
+        "factId": "F-alcohol",
+        "lay": "Most evenings I drink quite a bit of wine.",
+        "vague": null
+      },
+      {
+        "factId": "F-bp-history",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-allergy",
+        "lay": "No allergies that I know of.",
+        "vague": null
+      },
+      {
+        "factId": "F-med-bp",
+        "lay": "I’ve got a tablet for my blood pressure in the morning, but I miss it quite often.",
+        "vague": null
+      }
+    ]
+  }
+}

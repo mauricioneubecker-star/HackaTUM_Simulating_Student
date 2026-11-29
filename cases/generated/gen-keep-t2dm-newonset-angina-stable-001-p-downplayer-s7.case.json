@@ -1,0 +1,616 @@
+{
+  "caseId": "gen-keep-t2dm-newonset-angina-stable-001-p-downplayer-s7",
+  "schemaVersion": "0.2",
+  "review": "unreviewed",
+  "provenance": {
+    "source": "case-factory",
+    "llmDrafted": true,
+    "generator": "case-factory",
+    "assembly": "assembly@2"
+  },
+  "medical": {
+    "scenario": {
+      "setting": "GP",
+      "task": "history_taking",
+      "doorNote": "Adult with tiredness for weeks. Take a focused history. 8 minutes.",
+      "chiefComplaint": "always tired and thirsty",
+      "learningObjectives": [
+        {
+          "id": "obj-hyperglycaemia",
+          "text": "recognise classic hyperglycaemia symptoms",
+          "kind": "history",
+          "evidence": {
+            "facts": [
+              "F-thirst",
+              "F-urine",
+              "F-weight",
+              "F-fatigue"
+            ]
+          }
+        },
+        {
+          "id": "obj-diet-family",
+          "text": "explore diet and family history",
+          "kind": "history",
+          "evidence": {
+            "facts": [
+              "F-diet",
+              "F-family",
+              "F-exercise"
+            ]
+          }
+        },
+        {
+          "id": "obj-complications",
+          "text": "screen for complications",
+          "kind": "history",
+          "evidence": {
+            "facts": [
+              "F-vision",
+              "F-wound"
+            ],
+            "negatives": [
+              "no tingling in feet"
+            ]
+          }
+        },
+        {
+          "id": "obj-ice",
+          "text": "explore the patient's ideas, concerns and expectations, and respond to their worry",
+          "kind": "communication",
+          "evidence": {
+            "ice": [
+              "I-idea",
+              "I-concern",
+              "I-expectation"
+            ],
+            "comm": [
+              "emotional_cues"
+            ]
+          }
+        }
+      ]
+    },
+    "conditions": [
+      {
+        "id": "D-1",
+        "label": "type II diabetes mellitus, new onset",
+        "role": "presenting"
+      },
+      {
+        "id": "D-2",
+        "label": "knee osteoarthritis",
+        "role": "red_herring"
+      }
+    ],
+    "facts": [
+      {
+        "id": "F-fatigue",
+        "category": "symptom.associated",
+        "relevance": "key",
+        "truth": "fatigue for about three months, worse in the afternoon",
+        "lay": "I'm just exhausted all the time, since the summer really.",
+        "reveal": "spontaneous",
+        "triggers": [],
+        "keywords": [
+          "tired",
+          "energy",
+          "exhausted"
+        ]
+      },
+      {
+        "id": "F-thirst",
+        "category": "symptom.associated",
+        "relevance": "key",
+        "truth": "polydipsia, drinks four to five litres a day",
+        "lay": "I'm always thirsty, I drink four or five litres a day.",
+        "reveal": "open_question",
+        "triggers": [
+          "specific_question:associated_symptoms",
+          "specific_question:appetite",
+          "specific_question:diet"
+        ],
+        "keywords": [
+          "thirsty",
+          "drink",
+          "water"
+        ]
+      },
+      {
+        "id": "F-vision",
+        "category": "symptom.associated",
+        "relevance": "key",
+        "truth": "intermittent blurred vision for a few weeks",
+        "lay": "My eyes go a bit blurry sometimes, I thought I needed new glasses.",
+        "reveal": "specific_question",
+        "triggers": [
+          "specific_question:associated_symptoms"
+        ],
+        "keywords": [
+          "eyes",
+          "vision",
+          "blurry",
+          "see"
+        ],
+        "body": {
+          "region": "head",
+          "felt": "My eyes go a bit blurry sometimes"
+        }
+      },
+      {
+        "id": "F-urine",
+        "category": "symptom",
+        "relevance": "key",
+        "truth": "polyuria and nocturia 2-3 times a night",
+        "lay": "I'm on the toilet constantly, two or three times every night.",
+        "reveal": "specific_question",
+        "triggers": [
+          "specific_question:urination",
+          "specific_question:sleep"
+        ],
+        "keywords": [
+          "toilet",
+          "wee",
+          "urine",
+          "pee",
+          "night"
+        ]
+      },
+      {
+        "id": "F-weight",
+        "category": "symptom",
+        "relevance": "key",
+        "truth": "overweight (BMI about 30, weight crept up over the years); unintentional loss of about 4 kg in the last 2 months",
+        "lay": "I've always carried a bit too much, but I've lost about four kilos lately without trying.",
+        "reveal": "specific_question",
+        "triggers": [
+          "specific_question:weight"
+        ],
+        "keywords": [
+          "weight",
+          "kilos",
+          "lost"
+        ]
+      },
+      {
+        "id": "F-wound",
+        "category": "symptom",
+        "relevance": "key",
+        "truth": "small cut on the right foot not healing for 3 weeks",
+        "lay": "There's a little cut on my foot that just won't heal. Three weeks now.",
+        "reveal": "rapport",
+        "triggers": [
+          "specific_question:associated_symptoms",
+          "rapport>=0.6"
+        ],
+        "keywords": [
+          "cut",
+          "wound",
+          "foot",
+          "heal",
+          "skin"
+        ]
+      },
+      {
+        "id": "F-diet",
+        "category": "social.diet",
+        "relevance": "risk_factor",
+        "truth": "about 1.5 l sugary soft drinks a day, irregular meals, grabs whatever is quick",
+        "lay": "Honestly? A lot of cola. A big bottle a day, maybe more. And whatever's quick.",
+        "reveal": "specific_question",
+        "triggers": [
+          "specific_question:diet",
+          "follow_up:diet"
+        ],
+        "keywords": [
+          "eat",
+          "food",
+          "diet",
+          "sugar",
+          "cola"
+        ]
+      },
+      {
+        "id": "F-exercise",
+        "category": "social.exercise",
+        "relevance": "risk_factor",
+        "truth": "no regular exercise",
+        "lay": "Exercise? No, I don't really get round to it.",
+        "reveal": "specific_question",
+        "triggers": [
+          "specific_question:exercise"
+        ],
+        "keywords": [
+          "exercise",
+          "sport",
+          "gym",
+          "walk"
+        ]
+      },
+      {
+        "id": "F-family",
+        "category": "family_history",
+        "relevance": "risk_factor",
+        "truth": "mother had type 2 diabetes, diagnosed in her 50s",
+        "lay": "My mum had sugar, the diabetes. She had to inject in the end.",
+        "reveal": "specific_question",
+        "triggers": [
+          "specific_question:family_history"
+        ],
+        "keywords": [
+          "family",
+          "mother",
+          "parents"
+        ]
+      },
+      {
+        "id": "F-meds",
+        "category": "medication",
+        "relevance": "background",
+        "truth": "no regular medication; ibuprofen occasionally for the knee",
+        "lay": "Nothing regular. Ibuprofen now and then for my knee.",
+        "reveal": "specific_question",
+        "triggers": [
+          "specific_question:medication",
+          "asks_medication_list"
+        ],
+        "keywords": [
+          "medication",
+          "tablets",
+          "pills"
+        ]
+      },
+      {
+        "id": "F-knee",
+        "category": "symptom",
+        "relevance": "red_herring",
+        "truth": "right knee pain on stairs for years, unchanged",
+        "lay": "My knee's been bad for years, but that's old news.",
+        "reveal": "open_question",
+        "triggers": [
+          "specific_question:exercise",
+          "specific_question:past_history"
+        ],
+        "keywords": [
+          "knee",
+          "joint"
+        ]
+      },
+      {
+        "id": "F-smoking",
+        "category": "social.smoking",
+        "relevance": "background",
+        "truth": "never smoked",
+        "lay": "Never smoked.",
+        "reveal": "specific_question",
+        "triggers": [
+          "specific_question:smoking"
+        ],
+        "keywords": [
+          "smoke",
+          "cigarette"
+        ]
+      },
+      {
+        "id": "F-alcohol",
+        "category": "social.alcohol",
+        "relevance": "background",
+        "truth": "2-3 beers at the weekend",
+        "lay": "A couple of beers at the weekend.",
+        "reveal": "specific_question",
+        "triggers": [
+          "specific_question:alcohol"
+        ],
+        "keywords": [
+          "alcohol",
+          "beer",
+          "wine"
+        ]
+      }
+    ],
+    "pertinentNegatives": [
+      "no abdominal pain",
+      "no vomiting",
+      "no fever",
+      "no chest pain",
+      "no tingling in feet",
+      "no breathlessness",
+      "no drowsiness or confusion",
+      "no burning when passing urine",
+      "no palpitations, tremor or heat intolerance",
+      "no night sweats"
+    ],
+    "exam": [
+      {
+        "id": "X-foot",
+        "region": "right foot",
+        "manoeuvre": "inspect",
+        "finding": "1 cm superficial cut on the sole, slightly red edges, no pus",
+        "reaction": "flinches slightly"
+      },
+      {
+        "id": "X-bp",
+        "region": "arm",
+        "manoeuvre": "blood_pressure",
+        "finding": "142/88 mmHg",
+        "reaction": "none"
+      },
+      {
+        "id": "X-pulse",
+        "region": "wrist",
+        "manoeuvre": "pulse",
+        "finding": "84/min, regular",
+        "reaction": "none"
+      }
+    ],
+    "diagnostics": {
+      "labsPanel": "Laboratory tests",
+      "imaging": [
+        {
+          "modality": "xray",
+          "region": "chest",
+          "imageBankId": "ib-7c2e",
+          "report": "PA view. Lungs clear, no consolidation, pleural effusion or pneumothorax. Heart size and mediastinal contours normal. Costophrenic angles sharp. Bony thorax unremarkable.",
+          "impression": "No acute cardiopulmonary abnormality."
+        },
+        {
+          "modality": "mri",
+          "report": "No abnormality detected in the imaged region.",
+          "impression": "No significant abnormality."
+        },
+        {
+          "modality": "xray",
+          "region": "knee",
+          "imageBankId": "ib-c4d2",
+          "report": "Right knee, AP view. Joint space narrowed medially, lateral joint space relatively preserved. Marginal osteophytes, most prominent at the medial femoral condyle and medial tibial plateau; peaked tibial spines. Subchondral sclerosis medially. No fracture.",
+          "impression": "Degenerative changes of the knee, mainly in the medial compartment."
+        },
+        {
+          "modality": "mri",
+          "region": "knee",
+          "imageBankId": "ib-58c7",
+          "report": "Right knee, single coronal image, image quality limited by post-processing. Joint cartilage thinned and irregular, most marked in the medial compartment; the joint line is uneven. No fracture line, no focal bone lesion. Menisci and ligaments cannot be assessed on this single image.",
+          "impression": "Cartilage thinning, mainly in the medial compartment (degenerative pattern)."
+        }
+      ],
+      "indications": [
+        {
+          "method": "labs",
+          "level": "must"
+        },
+        {
+          "method": "ecg",
+          "level": "plausible"
+        }
+      ],
+      "ecg": {
+        "record": "PTB-XL:TBD",
+        "report": "sinus rhythm 84/min, no abnormalities"
+      },
+      "labs": [
+        {
+          "name": "haemoglobin",
+          "value": 14.6,
+          "unit": "g/dL",
+          "ref": "13.5-17.5 (m) / 12.0-15.5 (f)"
+        },
+        {
+          "name": "leukocytes",
+          "value": 7.9,
+          "unit": "10^9/L",
+          "ref": "4.0-10.0"
+        },
+        {
+          "name": "platelets",
+          "value": 281,
+          "unit": "10^9/L",
+          "ref": "150-400"
+        },
+        {
+          "name": "HbA1c",
+          "value": 8.9,
+          "unit": "%",
+          "ref": "<5.7"
+        },
+        {
+          "name": "fasting plasma glucose",
+          "value": 11.2,
+          "unit": "mmol/L",
+          "ref": "3.9-5.5"
+        },
+        {
+          "name": "urine glucose",
+          "value": "+++",
+          "unit": "",
+          "ref": "negative"
+        },
+        {
+          "name": "urine ketones",
+          "value": "negative",
+          "unit": "",
+          "ref": "negative"
+        },
+        {
+          "name": "creatinine",
+          "value": 78,
+          "unit": "µmol/L",
+          "ref": "45-110"
+        },
+        {
+          "name": "urine albumin/creatinine ratio",
+          "value": 2.1,
+          "unit": "mg/mmol",
+          "ref": "<3.0"
+        },
+        {
+          "name": "LDL cholesterol",
+          "value": 3.6,
+          "unit": "mmol/L",
+          "ref": "<3.0"
+        },
+        {
+          "name": "triglycerides",
+          "value": 2.4,
+          "unit": "mmol/L",
+          "ref": "<1.7"
+        },
+        {
+          "name": "ALT",
+          "value": 38,
+          "unit": "U/L",
+          "ref": "<50"
+        },
+        {
+          "name": "eGFR",
+          "value": ">90",
+          "unit": "mL/min/1.73 m²",
+          "ref": ">90"
+        }
+      ]
+    },
+    "referencePathRef": "refpath-t2dm-newonset-001"
+  },
+  "personas": [
+    {
+      "id": "P-downplayer",
+      "person": {
+        "name": "Frank Miller",
+        "age": 58,
+        "sex": "male",
+        "biography": "Truck dispatcher at a depot, married to Petra. Football fan, keeps an allotment garden.",
+        "maritalStatus": "Verheiratet",
+        "migrationBackground": "Ohne Einwanderungsgeschichte",
+        "householdType": "Paare mit Kind(ern)",
+        "housingTenure": "Von Eigentümer/-in bewohnt",
+        "education": "Fachschulabschluss",
+        "employmentStatus": "Erwerbstätig",
+        "jobPosition": "Angestellte/Arbeiter/-innen",
+        "industry": "Verkehr und Lagerei",
+        "occupation": "Warendisponent",
+        "kreis": "Warendorf",
+        "region": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "personaSource": {
+          "dataset": "nvidia/Nemotron-Personas-Germany",
+          "rowId": "55ef73fa-4cb0-4982-9827-46b4d317761e",
+          "licence": "CC BY 4.0"
+        }
+      },
+      "personality": {
+        "ocean": {
+          "O": 45,
+          "C": 55,
+          "E": 35,
+          "A": 42,
+          "N": 35
+        },
+        "behaviour": {
+          "style": "stoic_minimiser",
+          "verbosity": "terse",
+          "disclosurePolicy": "minimising",
+          "rapportStart": 0.35
+        },
+        "rules": {
+          "do": [
+            "make a small dry joke to deflect when a question gets close to a worry"
+          ],
+          "never": [
+            "admit being scared before trust is built",
+            "pad brief answers with unrelated stories"
+          ],
+          "examplePhrases": [
+            "Well, there we are."
+          ]
+        },
+        "voice": {
+          "ttsVoiceId": "cedar",
+          "allowedTags": [
+            "sighs",
+            "hesitates",
+            "laughs",
+            "clears_throat"
+          ]
+        }
+      },
+      "opener": "Been feeling washed out and parched, that’s about the size of it.",
+      "mood": "dry, stoic, slightly guarded",
+      "innerMonologue": "Probably just worn out from work and getting older. Still, the thirst and the getting up at night are starting to bug me. Don’t fancy making a fuss, but I’d like it sorted.",
+      "ice": [
+        {
+          "id": "I-idea",
+          "type": "idea",
+          "text": "I thought it was just stress and getting older.",
+          "reveal": "spontaneous",
+          "unlock": [
+            "specific_question:ideas"
+          ]
+        },
+        {
+          "id": "I-concern",
+          "type": "concern",
+          "text": "I’m a bit worried it’s something that’ll keep dragging me down.",
+          "reveal": "rapport",
+          "unlock": [
+            "specific_question:concerns",
+            "specific_question:feelings",
+            "empathy_statement",
+            "rapport>=0.65"
+          ]
+        },
+        {
+          "id": "I-expectation",
+          "type": "expectation",
+          "text": "I’m hoping you can tell me what’s behind it and what to do next.",
+          "reveal": "open_question",
+          "unlock": [
+            "specific_question:expectations"
+          ]
+        }
+      ],
+      "factOverrides": {
+        "F-fatigue": {
+          "lay": "I'm just exhausted all the time, since the summer really."
+        },
+        "F-exercise": {
+          "lay": "Exercise? No, I don't really get round to it."
+        },
+        "F-family": {
+          "lay": "My mum had sugar, the diabetes. She had to inject in the end."
+        },
+        "F-meds": {
+          "lay": "Nothing regular. Ibuprofen now and then for my knee."
+        },
+        "F-knee": {
+          "lay": "My knee's been bad for years, but that's old news."
+        },
+        "F-smoking": {
+          "lay": "Never smoked."
+        },
+        "F-diet": {
+          "untruth": {
+            "kind": "lie",
+            "stated": "Just the odd treat, really. Not much of a habit.",
+            "caughtWhen": [
+              "follow_up:diet",
+              "empathy_statement",
+              "rapport>=0.5"
+            ],
+            "onCaught": "grudging admission",
+            "maintainStance": "Plays it down lightly and carries on",
+            "doNotAdd": [
+              "exact foods",
+              "sweets or soft drinks",
+              "portion sizes"
+            ]
+          }
+        }
+      },
+      "endTriggers": [
+        {
+          "if": "closing",
+          "exitLine": "Right then. If there’s something to do about it, let’s hear it."
+        }
+      ]
+    }
+  ]
+}

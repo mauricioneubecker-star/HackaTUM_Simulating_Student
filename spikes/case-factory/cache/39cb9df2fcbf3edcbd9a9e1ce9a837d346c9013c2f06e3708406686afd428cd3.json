@@ -1,0 +1,120 @@
+{
+  "key": "39cb9df2fcbf3edcbd9a9e1ce9a837d346c9013c2f06e3708406686afd428cd3",
+  "stage": "binding",
+  "promptVersion": "binding-draft@2",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 2412,
+    "cachedTokens": 1536,
+    "outputTokens": 523
+  },
+  "output": {
+    "opener": "Been feeling washed out and parched, that’s about the size of it.",
+    "mood": "dry, stoic, slightly guarded",
+    "innerMonologue": "Probably just worn out from work and getting older. Still, the thirst and the getting up at night are starting to bug me. Don’t fancy making a fuss, but I’d like it sorted.",
+    "exitLine": "Right then. If there’s something to do about it, let’s hear it.",
+    "ice": [
+      {
+        "type": "idea",
+        "text": "I thought it was just stress and getting older.",
+        "reveal": "spontaneous",
+        "unlockTopics": [
+          "ideas"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      },
+      {
+        "type": "concern",
+        "text": "I’m a bit worried it’s something that’ll keep dragging me down.",
+        "reveal": "rapport",
+        "unlockTopics": [
+          "concerns",
+          "feelings"
+        ],
+        "unlockByEmpathy": true,
+        "rapportGate": "high"
+      },
+      {
+        "type": "expectation",
+        "text": "I’m hoping you can tell me what’s behind it and what to do next.",
+        "reveal": "open_question",
+        "unlockTopics": [
+          "expectations"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      }
+    ],
+    "factOverrides": [
+      {
+        "factId": "F-fatigue",
+        "lay": "I'm just exhausted all the time, since the summer really.",
+        "vague": null
+      },
+      {
+        "factId": "F-thirst",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-urine",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-weight",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-wound",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-diet",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-exercise",
+        "lay": "Exercise? No, I don't really get round to it.",
+        "vague": null
+      },
+      {
+        "factId": "F-family",
+        "lay": "My mum had sugar, the diabetes. She had to inject in the end.",
+        "vague": null
+      },
+      {
+        "factId": "F-meds",
+        "lay": "Nothing regular. Ibuprofen now and then for my knee.",
+        "vague": null
+      },
+      {
+        "factId": "F-knee",
+        "lay": "My knee's been bad for years, but that's old news.",
+        "vague": null
+      },
+      {
+        "factId": "F-smoking",
+        "lay": "Never smoked.",
+        "vague": null
+      },
+      {
+        "factId": "F-alcohol",
+        "lay": null,
+        "vague": null
+      }
+    ],
+    "lie": {
+      "stated": "Just the odd treat, really. Not much of a habit.",
+      "onCaught": "grudging admission"
+    }
+  }
+}

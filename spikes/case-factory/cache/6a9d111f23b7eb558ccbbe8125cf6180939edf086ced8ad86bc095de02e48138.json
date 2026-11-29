@@ -1,0 +1,105 @@
+{
+  "key": "6a9d111f23b7eb558ccbbe8125cf6180939edf086ced8ad86bc095de02e48138",
+  "stage": "binding",
+  "promptVersion": "binding-draft@2",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 1
+  },
+  "usage": {
+    "inputTokens": 1567,
+    "cachedTokens": 1408,
+    "outputTokens": 565
+  },
+  "output": {
+    "opener": "Hello, doctor. Thank you for seeing me. I’ve been getting this tight feeling in my chest when I go up the stairs, and it’s been worrying me.",
+    "mood": "warm, chatty, a little concerned",
+    "innerMonologue": "I hope they take this seriously. It sounds like it might be my heart, though I keep trying not to jump to conclusions. I do tend to ramble, sorry about that.",
+    "exitLine": "Thank you. I feel better having spoken about it, and I’d like to know what it means.",
+    "ice": [
+      {
+        "type": "idea",
+        "text": "I wondered if it could be my heart, to be honest.",
+        "reveal": "spontaneous",
+        "unlockTopics": [
+          "ideas"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      },
+      {
+        "type": "concern",
+        "text": "I’m worried it might be something serious if it keeps happening when I’m active.",
+        "reveal": "spontaneous",
+        "unlockTopics": [
+          "concerns"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      },
+      {
+        "type": "expectation",
+        "text": "I’d like to understand what’s causing it and what I should do about it.",
+        "reveal": "spontaneous",
+        "unlockTopics": [
+          "expectations"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      }
+    ],
+    "factOverrides": [
+      {
+        "factId": "F-relief-on-rest",
+        "lay": "It eases off if I stop and stand still for a bit.",
+        "vague": null
+      },
+      {
+        "factId": "F-not-at-rest",
+        "lay": "No, only when I’m moving about. Never when I’m sitting down or in bed.",
+        "vague": null
+      },
+      {
+        "factId": "F-duration",
+        "lay": "For a few minutes, then it settles.",
+        "vague": null
+      },
+      {
+        "factId": "F-severity",
+        "lay": "About midway on the scale when it’s at its worst.",
+        "vague": null
+      },
+      {
+        "factId": "F-onset",
+        "lay": "For several months now. It’s always been the same, only when I’m climbing stairs or hurrying.",
+        "vague": null
+      },
+      {
+        "factId": "F-smoking",
+        "lay": "I used to smoke a lot, but I gave it up a few years ago.",
+        "vague": "I used to."
+      },
+      {
+        "factId": "F-alcohol",
+        "lay": "It’s more like a bottle most evenings.",
+        "vague": null
+      },
+      {
+        "factId": "F-bp-history",
+        "lay": "They told me my blood pressure was high a few years ago.",
+        "vague": null
+      },
+      {
+        "factId": "F-allergy",
+        "lay": "No allergies that I know of.",
+        "vague": null
+      },
+      {
+        "factId": "F-med-bp",
+        "lay": "I take a tablet for my blood pressure in the morning, though I do forget it quite often.",
+        "vague": null
+      }
+    ]
+  }
+}

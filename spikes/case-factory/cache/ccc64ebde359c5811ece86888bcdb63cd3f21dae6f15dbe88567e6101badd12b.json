@@ -1,0 +1,105 @@
+{
+  "key": "ccc64ebde359c5811ece86888bcdb63cd3f21dae6f15dbe88567e6101badd12b",
+  "stage": "binding",
+  "promptVersion": "binding-draft@2",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 2372,
+    "cachedTokens": 1664,
+    "outputTokens": 491
+  },
+  "output": {
+    "opener": "Why do you need to know all that? I came because these headaches are getting on my nerves.",
+    "mood": "guarded, skeptical, a bit tense",
+    "innerMonologue": "She better have a good reason for poking into my life. I hate feeling talked down to. If she explains herself properly and does not brush me off, I can answer more honestly.",
+    "exitLine": "Fine. Thanks for listening, if you actually did.",
+    "ice": [
+      {
+        "type": "idea",
+        "text": "Maybe this is connected to my family, or to the way I live and work.",
+        "reveal": "specific_question",
+        "unlockTopics": [
+          "family_history",
+          "sleep",
+          "diet",
+          "stress",
+          "medication",
+          "occupation"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "low"
+      },
+      {
+        "type": "concern",
+        "text": "I’m worried this keeps getting worse and I’ll look unreliable at work.",
+        "reveal": "rapport",
+        "unlockTopics": [
+          "feelings",
+          "concerns",
+          "expectations",
+          "occupation"
+        ],
+        "unlockByEmpathy": true,
+        "rapportGate": "medium"
+      },
+      {
+        "type": "expectation",
+        "text": "I want someone to take it seriously and tell me what I should do about it.",
+        "reveal": "open_question",
+        "unlockTopics": [
+          "expectations",
+          "medication",
+          "past_history"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "low"
+      }
+    ],
+    "factOverrides": [
+      {
+        "factId": "F-nausea",
+        "lay": "It makes me feel sick, and a few times I’ve actually thrown up.",
+        "vague": null
+      },
+      {
+        "factId": "F-light",
+        "lay": "Light and noise are unbearable then. I lie in a dark, quiet room, that helps a bit.",
+        "vague": null
+      },
+      {
+        "factId": "F-duration",
+        "lay": "Once it starts it lasts most of the day, sometimes into the next morning.",
+        "vague": null
+      },
+      {
+        "factId": "F-triggers",
+        "lay": "Usually when I’ve slept badly or skipped lunch when I’m stressed. And often around my period.",
+        "vague": null
+      },
+      {
+        "factId": "F-family",
+        "lay": "My mum gets migraines, she always has.",
+        "vague": null
+      },
+      {
+        "factId": "F-smoking",
+        "lay": "No, never smoked.",
+        "vague": null
+      },
+      {
+        "factId": "F-past",
+        "lay": "Otherwise I’m healthy. Nothing else, no operations.",
+        "vague": null
+      },
+      {
+        "factId": "F-allergy",
+        "lay": "No allergies that I know of.",
+        "vague": null
+      }
+    ]
+  }
+}

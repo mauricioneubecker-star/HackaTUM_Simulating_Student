@@ -1,0 +1,119 @@
+{
+  "key": "82ce5a9f7ba0beffa767e2218f064a7e9a1f53952bbf787b971f1784a6bdcf04",
+  "stage": "binding",
+  "promptVersion": "binding-draft@2",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 1782,
+    "cachedTokens": 0,
+    "outputTokens": 568
+  },
+  "output": {
+    "opener": "...It’s this tight feeling in my chest, mostly when I have to climb stairs.",
+    "mood": "guarded, a little worried",
+    "innerMonologue": "Could be my heart. Don’t want to make a fuss, but it’s been on my mind.",
+    "exitLine": "All right... that is all I can think of right now.",
+    "ice": [
+      {
+        "type": "idea",
+        "text": "I thought it might be my heart.",
+        "reveal": "spontaneous",
+        "unlockTopics": [
+          "ideas"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      },
+      {
+        "type": "concern",
+        "text": "I’m worried it could be something serious.",
+        "reveal": "open_question",
+        "unlockTopics": [
+          "concerns"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      },
+      {
+        "type": "expectation",
+        "text": "I just want to know what is causing it.",
+        "reveal": "rapport",
+        "unlockTopics": [
+          "expectations"
+        ],
+        "unlockByEmpathy": true,
+        "rapportGate": "low"
+      }
+    ],
+    "factOverrides": [
+      {
+        "factId": "F-relief-on-rest",
+        "lay": "It eases when I stop and stand still.",
+        "vague": null
+      },
+      {
+        "factId": "F-not-at-rest",
+        "lay": "No, only when I am moving. Never sitting down or at night.",
+        "vague": null
+      },
+      {
+        "factId": "F-mild-breathlessness",
+        "lay": "I get a bit out of puff with it, yes.",
+        "vague": null
+      },
+      {
+        "factId": "F-heart-worry",
+        "lay": "I wondered if it could be my heart, to be honest.",
+        "vague": null
+      },
+      {
+        "factId": "F-duration",
+        "lay": "Five, ten minutes, then it eases.",
+        "vague": null
+      },
+      {
+        "factId": "F-severity",
+        "lay": "Maybe a five out of ten when it's at its worst.",
+        "vague": null
+      },
+      {
+        "factId": "F-onset",
+        "lay": "For several months now. Always the same, only when I am on the stairs or hurrying.",
+        "vague": null
+      },
+      {
+        "factId": "F-smoking",
+        "lay": "I used to smoke, but not anymore.",
+        "vague": "I used to."
+      },
+      {
+        "factId": "F-alcohol",
+        "lay": "Okay... it's more like a bottle most evenings.",
+        "vague": null
+      },
+      {
+        "factId": "F-bp-history",
+        "lay": "They said my blood pressure was high, about five years ago.",
+        "vague": null
+      },
+      {
+        "factId": "F-allergy",
+        "lay": "No allergies that I know of.",
+        "vague": null
+      },
+      {
+        "factId": "F-med-bp",
+        "lay": "A tablet for the blood pressure, in the morning. I forget it quite often, to be honest.",
+        "vague": null
+      }
+    ],
+    "lie": {
+      "stated": "I used to smoke a bit, but I stopped long ago.",
+      "onCaught": "embarrassed admission"
+    }
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "schema": "vip-case-lock/0.1",
+  "disease": "angina-stable",
+  "row": 1842041,
+  "seed": 7,
+  "model": "gpt-5.4-mini",
+  "promptVersions": {
+    "assembly": "assembly@2",
+    "behaviour-map": "authored",
+    "lie-rule": "lie-rule@2",
+    "ice-gates": "ice-gates@2",
+    "binding": "binding-draft@2",
+    "audit": "case-audit@4"
+  },
+  "lieDecision": {
+    "rule": "lie-rule@2",
+    "p": 0.49,
+    "factId": "F-smoking"
+  },
+  "models": {
+    "binding": "gpt-5.4-mini",
+    "audit": "gpt-5.4-mini",
+    "default": "gpt-5.4-mini"
+  },
+  "findings": [],
+  "auditRounds": [
+    {
+      "round": 0,
+      "model": "gpt-5.4-mini",
+      "reasoning": "medium",
+      "findings": [],
+      "previous": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "registry/diseases/angina-stable.module.json",
+      "sha256": "ed27fd286a3241716a2d5b10d9795186829c94c2ee7f16cde7aeb3af9f089e50"
+    },
+    {
+      "id": "registry/diseases/angina-stable.assembly-v2.json",
+      "sha256": "9f992221b7170cdff31344d412b0b69e626ce437a95790bf6d0f9f1801c093cc"
+    },
+    {
+      "id": "registry/diseases/angina-stable.assembly.json",
+      "sha256": "ea7b0db514ec9b6cf5c0747593b901897b4e3284d26280f8c95ad01a88d7bd86"
+    },
+    {
+      "id": "guidelines/degam-brustschmerz.excerpts.md",
+      "sha256": "95d5356807281efe276c059d0786e21933a94fb94ae22ac06b18e732e417dbfe"
+    },
+    {
+      "id": "authored-persona:pneumonia-cap-001/P-withdrawn",
+      "sha256": "73338f6ea01fe787b427060a933f0eba3571828cc461df0505ea2950ef7d5213"
+    }
+  ],
+  "cacheKeys": [
+    "82ce5a9f7ba0beffa767e2218f064a7e9a1f53952bbf787b971f1784a6bdcf04",
+    "d27cc7e02cfcf869a4a52696436a502b6255ee69c0fa20636ce0f1038553298f",
+    "bf2c895aade28c259327256fbb92762b9775413a0231bef2063c20527f23fb8d"
+  ],
+  "caseId": "gen-keep-angina-stable-pneumonia-cap-001-p-withdrawn-s7",
+  "output": "76dfd4130f07b0a2ba30b6766774e25e80144c4516109fe7ef7153724d27fde4"
+}

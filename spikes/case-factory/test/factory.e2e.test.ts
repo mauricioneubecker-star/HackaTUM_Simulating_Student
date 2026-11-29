@@ -86,7 +86,9 @@ describe("ICE gates and versions (#163)", () => {
     expect(locks).toEqual(expect.arrayContaining(["gen-angina-stable-r0-s7.lock.json", "gen-angina-stable-r2-s1.lock.json", "gen-angina-stable-r2-s7.lock.json"]));
     for (const f of locks) {
       const lock = JSON.parse(readFileSync(join(dir, f), "utf8"));
-      expect(lock.promptVersions["behaviour-map"], f).toBe(DEFAULT_BEHAVIOUR_MAP);
+      // keep-person cases (#208) reuse the authored persona, so their locks name "authored" for the behaviour map
+      const keep = f.startsWith("gen-keep-");
+      expect(lock.promptVersions["behaviour-map"], f).toBe(keep ? "authored" : DEFAULT_BEHAVIOUR_MAP);
       expect(lock.promptVersions["lie-rule"], f).toBe(DEFAULT_LIE_RULE);
     }
   });
