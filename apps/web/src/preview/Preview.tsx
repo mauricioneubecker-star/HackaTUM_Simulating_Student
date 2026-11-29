@@ -4,13 +4,14 @@
  * `?preview=encounter&call=joining|listening|thinking|speaking[&mic=on|off|pending|blocked][&long=1]`
  * (`long`: a current subtitle line of several lines), the picker's mode choice
  * `?preview=picker&voice=available|unavailable[&tutor=1]` (tutor: pipeline select), the voice
- * error screens `?preview=error&voice=join|unavailable` and `?preview=end`.
+ * error screens `?preview=error&voice=join|unavailable` and `?preview=end` (`&score=1`: with a sample score card whose
+ * quotes carry feedback labels, T-LM16 #211).
  * Face: `?preview=faces` (all emotions at intensity 0, 0.5 and 1) and
  * `?preview=encounter&emotion=<label>&intensity=<0..1>&speaking=1` (combinable with `pain`,
  * `call` and `mic`). Sample content only.
  */
 import { Fragment, type CSSProperties, type ReactNode } from "react";
-import type { CaseSummary, SessionMode } from "@vip/shared";
+import type { CaseSummary, ScoreCard, SessionMode } from "@vip/shared";
 import { BodyView, type BodyMarker } from "../components/BodyView.js";
 import { CallBar, type MicState } from "../components/CallBar.js";
 import { Composer } from "../components/Composer.js";
@@ -28,6 +29,36 @@ import type { VoiceOffer } from "../state/mode.js";
 import type { Activity, TranscriptLine } from "../state/session.js";
 
 const NAME = "Sample Patient";
+
+/** `?preview=end&score=1` (T-LM16, #211): a sample score card with feedback labels, good and bad ones. */
+const SAMPLE_CARD: ScoreCard = {
+  caseId: "sample", personaId: "P-sample", scoredTurns: 9, enough: true, rapportEnd: 0.58,
+  note: "Judged from the words in the transcript, not your tone of voice.",
+  medical: {
+    score: 60,
+    missed: [{ id: "F-a", label: "Smoking history", kind: "key_fact", weight: 3, status: "missed", hint: "Ask about smoking." }],
+    covered: [{ id: "F-b", label: "Chest pain", kind: "fact", weight: 1, status: "covered", turn: 2, studentQuote: "Any pain?", patientQuote: "A bit." }],
+  },
+  communication: {
+    score: 55, rating: "mixed", summary: "Done: the opening. Partly: open questions, emotional cues.",
+    items: [
+      { id: "opening", label: "Opening", points: 2, max: 2, evidence: [{ turn: 1, student: "Hi, I'm Alex, one of the students.", note: "greeting" }, { turn: 1, student: "What brings you in today?", note: "open question" }] },
+      { id: "question_style", label: "Question style", points: 1, max: 2, tip: "Ask one question at a time.", evidence: [{ turn: 2, student: "Tell me about the pain.", note: "open question" }, { turn: 4, student: "Fever? Cough? Any weight loss?", note: "several questions at once" }] },
+      { id: "emotional_cues", label: "Responding to emotional cues", points: 1, max: 2, evidence: [{ turn: 5, patient: "I'm scared it's my heart.", student: "That sounds worrying.", note: "responded" }, { turn: 7, patient: "My father died of this.", student: "Do you take any tablets?", note: "missed cue" }] },
+      { id: "lay_language", label: "Lay language", points: 1, max: 2, tip: "Say shortness of breath.", evidence: [{ turn: 6, student: "Any dyspnoea on exertion?", note: "dyspnoea, exertion" }] },
+    ],
+  },
+  objectives: [
+    {
+      id: "obj-pain", text: "explore the chest pain (SOCRATES)", kind: "history", status: "partly", itemIds: ["F-b", "F-a"], turns: [2],
+      evidence: [{ turn: 2, student: "Any pain?", patient: "A bit.", note: "Chest pain" }, { turn: 4, student: "Fever? Cough? Any weight loss?", note: "Question style: several questions at once" }],
+      reasons: [{ itemId: "F-a", label: "Smoking history", reason: "asked_not_released", turn: 3, detail: "Only a vague answer at turn 3; follow up" }],
+    },
+  ],
+};
+
+/** A score client that answers the sample card at once. */
+const SAMPLE_SCORE_API = { getScore: async () => ({ card: SAMPLE_CARD }) };
 const DOOR_NOTE = "Adult with chest discomfort. Take a focused history. 8 minutes.";
 const T0 = new Date(2026, 10, 28, 10, 21).getTime();
 const MIN = 60_000;
@@ -280,7 +311,11 @@ export function renderPreview(params: URLSearchParams): ReactNode | null {
     case "end":
       return (
         <AppShell active="cases" interviewEnabled={false}>
-          <EndScreen lines={LINES} patientName={NAME} onNew={noop} />
+          {params.get("score") === "1" ? (
+            <EndScreen lines={LINES} patientName={NAME} onNew={noop} api={SAMPLE_SCORE_API} sessionId="preview" />
+          ) : (
+            <EndScreen lines={LINES} patientName={NAME} onNew={noop} />
+          )}
         </AppShell>
       );
     default:

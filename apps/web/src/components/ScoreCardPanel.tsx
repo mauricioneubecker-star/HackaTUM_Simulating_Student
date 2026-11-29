@@ -39,16 +39,63 @@ function levelOf(value: number | null | undefined, max: number): Level {
   return r >= 0.7 ? "good" : r >= 0.4 ? "mid" : "bad";
 }
 
+/** Tone of a feedback label pill: something done well (or neutral) vs. something to fix. */
+type TagTone = "good" | "bad";
+
 /**
- * @param e One evidence quote.
- * @returns "turn N: you: "…" → patient: "…", note".
+ * Evidence labels that point at a mistake (engine debrief/score.ts, question_style and emotional_cues); every other label
+ * is shown in the neutral tone. Keep in sync with the engine's notes (a renamed note turns neutral, not wrong).
  */
-function evidenceText(e: ScoreEvidence): string {
+const NEGATIVE_NOTES: ReadonlySet<string> = new Set(["missed cue", "several questions at once"]);
+
+/** Communication items whose evidence labels are all mistakes (lay_language: the label is the jargon word). */
+const NEGATIVE_ITEMS: ReadonlySet<string> = new Set(["lay_language"]);
+
+/** The same items by their label, as objective evidence names them ("Lay language: dyspnoea", engine objectives.ts). */
+const NEGATIVE_ITEM_LABELS: ReadonlySet<string> = new Set(["Lay language"]);
+
+/**
+ * @param note An evidence label, plain ("missed cue") or prefixed with its communication item ("Question style: several
+ *   questions at once").
+ * @returns Whether it points at a mistake.
+ */
+function isNegativeNote(note: string): boolean {
+  const cut = note.indexOf(": ");
+  if (cut < 0) return NEGATIVE_NOTES.has(note);
+  return NEGATIVE_ITEM_LABELS.has(note.slice(0, cut)) || NEGATIVE_NOTES.has(note.slice(cut + 2));
+}
+
+/**
+ * A feedback label as a bold, coloured pill, so the student sees at a glance what the quote shows.
+ * @param props.text The label.
+ * @param props.tone Its tone.
+ * @returns The pill.
+ */
+function Tag({ text, tone }: { text: string; tone: TagTone }) {
+  return <span className={`score__tag score__tag--${tone}`}>{text}</span>;
+}
+
+/**
+ * One evidence quote: its label as a pill first, then "turn N: you: "…" → patient: "…"".
+ * @param props.e The quote.
+ * @param props.negative The whole item counts as a mistake (every label red).
+ * @returns The quote's content.
+ */
+function Evidence({ e, negative = false }: { e: ScoreEvidence; negative?: boolean }) {
   const parts = [`turn ${e.turn}:`];
   if (e.student) parts.push(`you: "${e.student}"`);
   if (e.student && e.patient) parts.push("→");
   if (e.patient) parts.push(`patient: "${e.patient}"`);
-  return parts.join(" ") + (e.note ? `, ${e.note}` : "");
+  return (
+    <>
+      {e.note ? (
+        <>
+          <Tag text={e.note} tone={negative || isNegativeNote(e.note) ? "bad" : "good"} />{" "}
+        </>
+      ) : null}
+      {parts.join(" ")}
+    </>
+  );
 }
 
 /** Checklist order: key facts first, then the other facts, the caught lie, ICE, pertinent negatives. */
@@ -138,7 +185,9 @@ function CommItem({ item }: { item: CommunicationItem }) {
             <summary>Quotes ({item.evidence.length})</summary>
             <ul className="score__quotes">
               {item.evidence.map((e, i) => (
-                <li key={i}>{evidenceText(e)}</li>
+                <li key={i}>
+                  <Evidence e={e} negative={NEGATIVE_ITEMS.has(item.id)} />
+                </li>
               ))}
             </ul>
           </details>
@@ -182,7 +231,7 @@ function ObjectiveItem({ objective }: { objective: ObjectiveResult }) {
           <ul className="score__quotes">
             {objective.reasons.map((r) => (
               <li key={r.itemId}>
-                {r.label}: <em>{MISS_REASON[r.reason]}</em>
+                <Tag text={MISS_REASON[r.reason]} tone="bad" /> {r.label}
                 {r.detail ? `. ${r.detail}` : ""}
               </li>
             ))}
@@ -193,7 +242,9 @@ function ObjectiveItem({ objective }: { objective: ObjectiveResult }) {
             <summary>Quotes ({objective.evidence.length})</summary>
             <ul className="score__quotes">
               {objective.evidence.map((e, i) => (
-                <li key={i}>{evidenceText(e)}</li>
+                <li key={i}>
+                  <Evidence e={e} />
+                </li>
               ))}
             </ul>
           </details>

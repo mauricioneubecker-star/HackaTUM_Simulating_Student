@@ -47,7 +47,10 @@ describe("ScoreCardPanel", () => {
     expect(screen.getByLabelText("missed")).toBeTruthy();
     expect(screen.getByLabelText("covered")).toBeTruthy();
     expect(screen.getByText("(did not come up)")).toBeTruthy();
-    expect(screen.getByText(/turn 4: you: "Any dyspnoea\?" → patient: "Pardon\?", jargon/)).toBeTruthy();
+    // T-LM16 (#211): the feedback label is a pill in front of the quote; lay-language labels are mistakes (red)
+    const jargon = screen.getByText("jargon");
+    expect(jargon.className).toContain("score__tag--bad");
+    expect(jargon.parentElement?.textContent).toBe('jargon turn 4: you: "Any dyspnoea?" → patient: "Pardon?"');
     expect(screen.getByText("Say shortness of breath.")).toBeTruthy();
     expect(screen.getByText(/Judged from the words/)).toBeTruthy();
   });
@@ -135,11 +138,65 @@ describe("ScoreCardPanel", () => {
     const socrates = screen.getByTestId("objective-obj-socrates");
     expect(socrates.textContent).toContain("explore chest pain (SOCRATES)");
     expect(socrates.textContent).toContain("partly met");
-    expect(socrates.textContent).toContain("Smoking history: asked, not released. Only a vague answer at turn 3; follow up.");
-    expect(socrates.textContent).toContain('turn 2: you: "Any pain?" → patient: "A bit.", Chest pain');
-    expect(screen.getByTestId("objective-obj-cv").textContent).toContain("Alcohol: lie not caught");
+    // T-LM16 (#211): miss reasons are red pills in front of the item, evidence labels neutral pills in front of the quote
+    const reason = screen.getByText("asked, not released");
+    expect(reason.className).toContain("score__tag--bad");
+    expect(reason.parentElement?.textContent).toBe("asked, not released Smoking history. Only a vague answer at turn 3; follow up.");
+    const label = screen.getByText("Chest pain", { selector: ".score__tag" });
+    expect(label.className).toContain("score__tag--good");
+    expect(label.parentElement?.textContent).toBe('Chest pain turn 2: you: "Any pain?" → patient: "A bit."');
+    expect(screen.getByTestId("objective-obj-cv").textContent).toContain("lie not caught Alcohol");
     expect(screen.getByTestId("objective-obj-dd").textContent).toContain("not checked automatically");
     expect(screen.getByText("1 of 2 items")).toBeTruthy(); // the history numbers are unchanged
+  });
+
+  it("T-LM16 (#211): known mistake labels are red pills, others neutral, also with the item prefix of objectives", async () => {
+    const card: ScoreCard = {
+      ...CARD,
+      communication: {
+        ...CARD.communication!,
+        items: [
+          {
+            id: "question_style", label: "Question style", points: 1, max: 2,
+            evidence: [
+              { turn: 1, student: "What brings you in?", note: "open question" },
+              { turn: 3, student: "Pain? Fever? Cough?", note: "several questions at once" },
+            ],
+          },
+          {
+            id: "emotional_cues", label: "Responding to emotional cues", points: 1, max: 2,
+            evidence: [
+              { turn: 5, patient: "I'm scared.", note: "missed cue" },
+              { turn: 6, patient: "It's my heart, isn't it?", note: "responded" },
+            ],
+          },
+          { id: "lay_language", label: "Lay language", points: 1, max: 2, evidence: [{ turn: 7, student: "Any syncope?", note: "medical term" }] },
+        ],
+      },
+      objectives: [
+        {
+          id: "obj-comm", text: "communicate well", kind: "communication", status: "partly", itemIds: [], turns: [3],
+          evidence: [
+            { turn: 3, student: "Pain? Fever? Cough?", note: "Question style: several questions at once" },
+            { turn: 4, student: "Any dyspnoea?", note: "Lay language: dyspnoea" },
+            { turn: 1, student: "What brings you in?", note: "Question style: open question" },
+            { turn: 2, student: "Any pain?", note: "Chest pain" },
+          ],
+        },
+      ],
+    };
+    render(<ScoreCardPanel api={client({ card })} sessionId="s" />);
+    expect(await screen.findByText("Learning objectives")).toBeTruthy();
+    const tone = (text: string) => screen.getByText(text, { selector: ".score__tag" }).className;
+    expect(tone("open question")).toContain("score__tag--good");
+    expect(tone("several questions at once")).toContain("score__tag--bad");
+    expect(tone("missed cue")).toContain("score__tag--bad");
+    expect(tone("responded")).toContain("score__tag--good");
+    expect(tone("medical term")).toContain("score__tag--bad");
+    expect(tone("Chest pain")).toContain("score__tag--good");
+    expect(tone("Question style: several questions at once")).toContain("score__tag--bad");
+    expect(tone("Lay language: dyspnoea")).toContain("score__tag--bad");
+    expect(tone("Question style: open question")).toContain("score__tag--good");
   });
 
   it("#140: without objectives the card shows no objectives block (old view)", async () => {

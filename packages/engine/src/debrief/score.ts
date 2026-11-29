@@ -232,6 +232,8 @@ export function buildScoreCard(
     label: "Question style",
     points: style,
     max: 2,
+    // The web score card colours "several questions at once", "missed cue" and all lay_language notes red by these exact
+    // strings (apps/web ScoreCardPanel NEGATIVE_NOTES, T-LM16 #211): rename there too.
     evidence: [...open.slice(0, 2).map((l) => ev(l, "open question")), ...multi.slice(0, 2).map((l) => ev(l, "several questions at once"))],
     ...(styleTip ? { tip: styleTip } : {}),
   };

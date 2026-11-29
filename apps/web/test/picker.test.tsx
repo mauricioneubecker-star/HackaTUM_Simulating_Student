@@ -8,6 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { HealthResponse } from "@vip/shared";
 import { FIXTURE_CASES } from "@vip/shared/testing";
+import type { CaseLabApi } from "../src/api/client.js";
 import { Picker } from "../src/components/Picker.js";
 import { defaultMode, voiceOffer } from "../src/state/mode.js";
 import { createInitialState, sessionReducer } from "../src/state/session.js";
@@ -212,5 +213,24 @@ describe("mode default (state/mode.ts)", () => {
     it("always picks voice for the dev voice replay", () => {
     expect(defaultMode(null, true, false)).toBe("voice");
     expect(defaultMode(HEALTH_STUDENT, true, true)).toBe("voice");
+  });
+});
+
+describe("Picker with the tutor builder strip (T-LM16, #211)", () => {
+  /** A lab client whose lists are empty (the builder still renders). */
+  const lab = {
+    getDiseases: vi.fn(async () => ({ diseases: [] })),
+    getPersonas: vi.fn(async () => ({ rows: [] })),
+    getCached: vi.fn(async () => ({ combos: [] })),
+    getPersonOptions: vi.fn(async (caseId: string, personaId: string) => ({ caseId, personaId, options: [] })),
+  } as unknown as CaseLabApi;
+
+  it("marks the picker as scrolling (picker--builder) only while the builder strip shows", async () => {
+    renderPicker({ health: HEALTH_TUTOR, debug: true, lab, onLabPlay: vi.fn() });
+    expect(await screen.findByLabelText("Tutor: build from the chosen patient")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Choose a patient" }).className).toContain("picker--builder");
+    cleanup();
+    renderPicker({ health: HEALTH_TUTOR, debug: true });
+    expect(screen.getByRole("region", { name: "Choose a patient" }).className).not.toContain("picker--builder");
   });
 });

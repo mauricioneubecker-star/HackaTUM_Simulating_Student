@@ -424,27 +424,44 @@
   }
 }
 
-/* Tall windows: the two personas of a case stack, so each photo tile is about square and the column fills down. */
+/* Tutor view with the builder strip (#208) under the cases (T-LM16, #211): the picker no longer fits the window but
+   scrolls (.picker has overflow: auto), and each photo keeps one fixed height, so the strip (and "Adjust character"
+   opening in it) never squeezes or shifts the portraits. Student view is unchanged. */
+@media (min-width: 701px) {
+  .picker--builder .picker__cases,
+  .picker--builder .case-card__personas {
+    flex: none; /* no spare height pushed into the tiles under the name; the footer's margin-top: auto keeps it down */
+  }
+  .picker--builder .persona__avatar {
+    flex: none;
+    height: 240px;
+    min-height: 0;
+    max-height: none;
+  }
+}
+
+/* Tall windows: the two personas of a case stack, so each photo tile is about square and the column fills down.
+   Not with the person widget (above): there the picker scrolls instead. */
 @media (min-width: 1100px) and (min-height: 950px) {
-  .case-card__personas {
+  .picker:not(.picker--builder) .case-card__personas {
     grid-template-columns: minmax(0, 1fr);
   }
-  .picker__cases {
+  .picker:not(.picker--builder) .picker__cases {
     flex: 1 1 0;
     min-height: 0;
     grid-auto-rows: minmax(0, 1fr);
   }
-  .case-card {
+  .picker:not(.picker--builder) .case-card {
     min-height: 0;
   }
-  .case-card__personas {
+  .picker:not(.picker--builder) .case-card__personas {
     min-height: 0;
     grid-auto-rows: minmax(0, 1fr);
   }
-  .persona {
+  .picker:not(.picker--builder) .persona {
     min-height: 0;
   }
-  .persona__avatar {
+  .picker:not(.picker--builder) .persona__avatar {
     min-height: 0;
     max-height: none;
     object-position: center 22%;
@@ -1773,6 +1790,10 @@
 .score__row { display: flex; gap: 8px; align-items: baseline; margin: 0; }
 .score__dot { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; background: var(--lvl); transform: translateY(1px); }
 .score__hint { font-size: var(--text-sm); color: var(--c-ink-3); }
+/* T-LM16 (#211): the feedback label of a quote ("open question", "missed cue", jargon) as a bold pill in front. */
+.score__tag { display: inline-block; margin-right: 6px; padding: 0 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; line-height: 1.6; letter-spacing: 0.01em; vertical-align: 1px; }
+.score__tag--good { color: var(--c-accent-ink); background: var(--c-accent-soft); }
+.score__tag--bad { color: var(--c-end-ink); background: var(--c-end-bg); }
 .score__key { font-size: 0.75rem; font-weight: 600; color: var(--c-end-ink); background: var(--c-end-bg); border-radius: 4px; padding: 0 6px; margin-left: 4px; }
 
 /* Case lab (#142, D-MN5): tutor-only page; constraint lines reuse the score card's traffic-light tokens */
@@ -1967,6 +1988,10 @@
   background: var(--c-card);
   color: var(--c-ink);
   font: inherit;
+}
+/* T-LM16 (#211): the picker itself scrolls in tutor view, so the strip grows with its content instead of a box in a box. */
+.picker--builder .picker__builder {
+  max-height: none;
 }
 @media (max-width: 900px) {
   .picker__builder,

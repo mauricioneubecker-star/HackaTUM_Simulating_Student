@@ -176,9 +176,11 @@ export function Picker({
   );
   const chosenIndex = cases.findIndex((c) => c.caseId === choice?.caseId);
   const chosenPersona = cases[chosenIndex]?.personas.find((p) => p.personaId === choice?.personaId);
+  /** The person widget shows under each persona (tutor view, case factory on); the picker then scrolls (#211). */
+  const builder = Boolean(lab && labData && onLabPlay && chosenPersona && choice);
 
   return (
-    <section className="panel picker" aria-labelledby="picker-title">
+    <section className={`panel picker${builder ? " picker--builder" : ""}`} aria-labelledby="picker-title">
       <header className="picker__head">
         <div>
           <h1 id="picker-title" className="panel__title">
