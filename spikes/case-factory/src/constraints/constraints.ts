@@ -3,7 +3,7 @@
  * reason. Demographics are only used for feasibility (household consistency, timelines), never as risk predicates (B1).
  * The module's own age/sex constraints live in `module.ts`.
  */
-import type { ConstraintResult, ConstraintRow, PersonaFacts } from "./types.js";
+import type { ConstraintResult, ConstraintRow, HouseholdClaim, PersonaFacts } from "./types.js";
 
 /** Earliest plausible age to start smoking. */
 const MIN_SMOKING_START_AGE = 10;
@@ -62,6 +62,22 @@ export function timelineConstraints(row: ConstraintRow, f: PersonaFacts): Constr
     const warnOk = at >= MIN_PARENT_AGE_WARN && !(row.sex === "male" && at > MAX_FATHER_AGE_WARN);
     out.push({ id: `timeline.child.${i}.unusual`, level: "warn", ok: warnOk, reason: `parent aged ${at} at the birth of child ${i + 1}${warnOk ? "" : " is unusual"}` });
   });
+  return out;
+}
+
+/**
+ * Household claims that follow from the dataset row's household type alone (#206): the dataset decides whether a partner
+ * and children live in the household, never an LLM boolean. Household types the rules do not know give no claim.
+ * @param row Dataset row (only `householdType` is read).
+ * @returns The partner claim (couple: lives with partner; alone or single parent: no partner at home) and the child claim
+ *   (couple with children or single parent).
+ */
+export function householdClaims(row: Pick<ConstraintRow, "householdType">): HouseholdClaim[] {
+  const h = row.householdType;
+  const out: HouseholdClaim[] = [];
+  if (h === COUPLE_WITHOUT_KIDS || h === COUPLE_WITH_KIDS) out.push("lives-with-partner");
+  else if (h === LIVES_ALONE || h === SINGLE_PARENT) out.push("no-partner-at-home");
+  if (h === COUPLE_WITH_KIDS || h === SINGLE_PARENT) out.push("child-at-home");
   return out;
 }
 
