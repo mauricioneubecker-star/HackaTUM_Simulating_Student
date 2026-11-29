@@ -37,6 +37,7 @@ table{border-collapse:collapse;width:100%;font-size:.92em}td,th{border-bottom:1p
 .title{justify-content:center;text-align:center}.title h1{font-size:5.5em;letter-spacing:.08em;color:var(--accent);margin:0}.slogan{font-size:2em;font-weight:600;margin:0 0 .3em}.hook{font-size:1.4em;font-style:italic;color:var(--accent);margin:0 0 .9em}.title .notes{text-align:left}
 .pill{flex:1 1 0;min-width:0;background:var(--soft);border-radius:14px;padding:5px 8px;font-size:.7em;line-height:1.25;text-align:center;align-self:center}.data .convo{gap:3px}
 .data .main .box{font-size:.84em;padding:8px 9px}.data .main .big{flex:1.7 1 0}.data .layers>div{padding:14px 0}
+.data .box ul{margin:.25em 0 0;padding-left:1.05em}.data .box li{font-size:.8em;margin:.1em 0;line-height:1.25}.data .main .big{flex:1.4 1 0}
 .lc{display:flex;flex-wrap:wrap;gap:5px}.full .box{font-size:.72em;padding:4px 7px}
 aside.notes{margin-top:auto;border-top:1px dashed var(--line);padding-top:8px;color:var(--muted);font-size:.85em}
 aside.notes::before{content:"Speaker notes: ";font-weight:600}
@@ -62,11 +63,11 @@ aside.notes::before{content:"Speaker notes: ";font-weight:600}
     </div>
     <div class="ll">2 · Each turn<br><small>patient engine</small></div>
     <div class="convo main">
-      <span class="box">Student speaks<br><small>speech to text</small></span><span class="arrow">→</span>
-      <span class="box key big">Brain (LLM)<br><small>reads the case file<br>tracks mood, rapport, revealed facts<br>rates the student's empathy<br>proposes what to release</small></span><span class="arrow">→</span>
-      <span class="box">Rules (code)<br><small>check each release against the case file</small></span><span class="arrow">→</span>
-      <span class="box key big">Actor (LLM)<br><small>gets released facts and mood only<br>never the case file</small></span><span class="arrow">→</span>
-      <span class="box">Voice<br><small>text + emotion → audio</small></span>
+      <span class="box">Student speaks<ul><li>speech to text</li></ul></span><span class="arrow">→</span>
+      <span class="box key big">Brain (LLM)<ul><li>reads case file</li><li>tracks mood, rapport</li><li>tracks revealed facts</li><li>rates empathy</li><li>proposes releases</li></ul></span><span class="arrow">→</span>
+      <span class="box">Rules (code)<ul><li>check each release</li></ul></span><span class="arrow">→</span>
+      <span class="box key big">Actor (LLM)<ul><li>gets released facts</li><li>gets mood</li><li>never the case file</li></ul></span><span class="arrow">→</span>
+      <span class="box">Voice<ul><li>text + emotion in</li><li>audio out</li></ul></span>
     </div>
     <div class="ll">3 · After<br><small>evaluation</small></div>
     <div class="convo side">
