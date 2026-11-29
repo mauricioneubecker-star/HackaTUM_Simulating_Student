@@ -29,6 +29,9 @@ table{border-collapse:collapse;width:100%;font-size:.92em}td,th{border-bottom:1p
 .glabel{position:absolute;top:-1px;left:8px;font-size:.68em;color:var(--accent);font-weight:600}
 .box.miss{border-style:dashed;border-color:var(--tbd);color:var(--muted)}
 .back,.legend{font-size:.8em;color:var(--muted);margin:.1em 0}
+.layers{display:grid;grid-template-columns:118px 1fr;gap:0 10px;align-items:center}.layers>div{padding:4px 0;border-bottom:1px solid var(--line)}
+.ll{font-size:.74em;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);line-height:1.2}.ll small{text-transform:none;font-weight:400}
+.lc{display:flex;flex-wrap:wrap;gap:5px}.full .box{font-size:.72em;padding:4px 7px}
 aside.notes{margin-top:auto;border-top:1px dashed var(--line);padding-top:8px;color:var(--muted);font-size:.85em}
 aside.notes::before{content:"Speaker notes: ";font-weight:600}
 </style>
@@ -198,6 +201,24 @@ aside.notes::before{content:"Speaker notes: ";font-weight:600}
   </div>
   <p>Thanks to the Avelios mentors. <span class="tbd">TBD: contact / repo link</span></p>
   <aside class="notes">Each member fills in their own name and role.</aside>
+</section>
+
+<section class="slide arch full">
+  <h2>Backup: full architecture, built and target</h2>
+  <div class="layers">
+    <div class="ll">Clients</div>
+    <div class="lc"><span class="box">Web app: case picker with per-person disease choice, chat + voice, 2D face, score card, tutor view</span><span class="box">Command-line chat</span></div>
+    <div class="ll">Transports</div>
+    <div class="lc"><span class="box">Server: text chat (HTTP + streaming), orders, score card, Case lab routes</span><span class="box">Voice agent (LiveKit): voice detection, turn detection, speech-to-text, fillers, expressive speech</span><span class="box miss">Realtime voice pipeline (built, A/B not run)</span><span class="box miss">Streaming STT, faster TTS: ≤ 2 s</span></div>
+    <div class="ll">Patient engine<br><small>one Encounter interface</small></div>
+    <div class="lc"><span class="box key">Brain (LLM)</span><span class="box key">Guard + hard case rules</span><span class="box key">Rule fallback</span><span class="box key">Mood + persona</span><span class="box key">Actor (LLM)</span><span class="box key">Diagnostic orders</span><span class="box key">Score card with evidence</span><span class="box key">Eval: scripted + AI students</span><span class="box miss">Grader validated with tutors</span></div>
+    <div class="ll">Content</div>
+    <div class="lc"><span class="box">4 authored cases (schema, lay phrase bank)</span><span class="box">Licensed image bank</span><span class="box">Case factory: disease module + person → case, LLM binding + LLM audit + code lints</span><span class="box miss">Clinician review</span><span class="box miss">More diseases, real ECGs + images</span><span class="box miss">Calibration target per case</span></div>
+    <div class="ll">Providers + ops</div>
+    <div class="lc"><span class="box">OpenAI: brain + actor (gpt-5.4-mini), speech-to-text, speech</span><span class="box">LiveKit (local)</span><span class="box">Anam avatar (optional, off)</span><span class="box">Settings file + secrets file, start.sh, cost logs</span><span class="box miss">EU-hosted speech</span></div>
+  </div>
+  <p class="legend">Solid = built · dashed = target (docs/FUTURE.md)</p>
+  <aside class="notes">Backup only. Every layer talks through narrow shared interfaces (CONTRACTS.md, Encounter), so each box can be swapped. Details: docs/ARCHITECTURE.md, docs/FUTURE.md.</aside>
 </section>
 
 </body>
