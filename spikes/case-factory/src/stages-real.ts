@@ -93,6 +93,7 @@ export function authoredDraft(a: AuthoredPersonaInput, exposures: PersonaFacts, 
     authored: { baseCaseId: a.baseCaseId, personaId: persona.id },
     constraintRow: {
       index: row,
+      authored: true,
       age: person.age,
       sex: person.sex === "female" ? "female" : "male",
       ...(person.householdType ? { householdType: person.householdType } : {}),

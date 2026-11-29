@@ -44,7 +44,27 @@ export function moduleConstraintResults(m: DiseaseModuleT, row: ConstraintRow): 
     else if (c.strength === "warn") out.push({ id: c.id, level: "warn", ok: !inBand, reason: `${base} (${c.reason})` });
     else if (inBand) out.push({ id: c.id, level: "weight", ok: true, weight: c.weight ?? 1, reason: `${base}: sampling weight x${c.weight ?? 1} (${c.weightBasis})` });
   }
+  if (row.authored) out.push(...authoredBandResults(m, row));
   return out;
+}
+
+/**
+ * Keep-person age rule (#208): the case audit checks the person against the guideline excerpt's authored age range (the
+ * module's "authored band" weight constraints), so a person outside it fails the paid audit every time. For an authored
+ * person the band is therefore a hard limit (stricter than the sampling band, which only weights dataset rows).
+ * A module with no authored band for the person's sex has no such limit.
+ * @param m Disease module.
+ * @param row Constraint row of an authored person.
+ * @returns One hard result, or none.
+ */
+export function authoredBandResults(m: DiseaseModuleT, row: ConstraintRow): ConstraintResult[] {
+  const bands = m.constraints.filter((c) => c.strength === "weight" && /authored/.test(c.id) && (!c.sex || c.sex === row.sex));
+  if (!bands.length) return [];
+  const ok = bands.some((c) => (c.ageMin === undefined || row.age >= c.ageMin) && (c.ageMax === undefined || row.age <= c.ageMax));
+  return [{
+    id: "authored-age-band", level: "hard", ok,
+    reason: `${m.label} module: the authored case is written for ${bands.map(describeBand).join(" / ")}, person is ${row.age}${ok ? "" : " (an authored person outside that range fails the case audit)"}`,
+  }];
 }
 
 /**

@@ -22,7 +22,7 @@ import { ENRICH_PROMPT_VERSION, ENRICH_PROMPT_VERSION_V3, type EnrichVersion } f
 import { ASSEMBLY_VERSIONS, DEFAULT_ASSEMBLY_VERSION, type AssemblyVersion } from "./assembly.js";
 import { authoredRow, type AuthoredPersonaInput } from "./persona/authored.js";
 import { createRealStages } from "./stages-real.js";
-import { defaultLints } from "./lints.js";
+import { lintsFor } from "./lints.js";
 import { DEFAULT_BEHAVIOUR_MAP, loadRows, parseBehaviourMap, type BehaviourMapVersion } from "./persona/sample.js";
 import { LIE_RULE_FOR_MAP, parseLieRule, type LieRuleVersion } from "./binding/lie.js";
 import { batchReport, caseRows, loadGeneratedCases, renderBatchReport, renderSampleReport, sampleReport } from "./review/report.js";
@@ -251,7 +251,7 @@ export async function main(argv: string[], injected?: Stages): Promise<number> {
       const { text } = await explain({ disease: a.disease, row: a.row, seed: a.seed, llm, stages, ...(a.auditModel ? { auditModel: a.auditModel } : {}), auditReasoning: a.auditReasoning });
       console.log(text);
     } else {
-      const r = await generate({ disease: a.disease, row: a.row, seed: a.seed, llm, stages, outDir: defaultOutDir(root), lints: defaultLints, ...(a.auditModel ? { auditModel: a.auditModel } : {}), auditReasoning: a.auditReasoning });
+      const r = await generate({ disease: a.disease, row: a.row, seed: a.seed, llm, stages, outDir: defaultOutDir(root), lints: lintsFor(authored), ...(a.auditModel ? { auditModel: a.auditModel } : {}), auditReasoning: a.auditReasoning });
       console.log(`wrote ${r.casePath}\nwrote ${r.lockPath}`);
       for (const w of r.warnings) console.log(`warning: ${w}`);
     }

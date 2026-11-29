@@ -52,7 +52,7 @@ import { createCachedLlm, openAiTransport, CacheMissError, BudgetExceededError, 
 import { AuditFailedError } from "../../../spikes/case-factory/src/audit/audit.js";
 import { BindingRejectedError } from "../../../spikes/case-factory/src/binding/draft.js";
 import { DEFAULT_LEDGER } from "../../../spikes/case-factory/src/cli.js";
-import { defaultLints } from "../../../spikes/case-factory/src/lints.js";
+import { lintsFor } from "../../../spikes/case-factory/src/lints.js";
 import { defaultOutDir, explain, generate } from "../../../spikes/case-factory/src/pipeline.js";
 import { authoredCaseId, authoredRow, type AuthoredPersonaInput } from "../../../spikes/case-factory/src/persona/authored.js";
 import { DEFAULT_ROWS_PATH, loadRows, samplePersona } from "../../../spikes/case-factory/src/persona/sample.js";
@@ -427,15 +427,16 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
    * @param row Dataset row, or the authored person's stand-in row.
    * @param seed Seed.
    * @param st Stages (dataset-row ones, or built from an authored person).
+   * @param authored The authored persona for a keep-person run.
    * @returns The response.
    */
-  const produce = (mode: "replay" | "live", disease: string, row: number, seed: number, st: Stages): Promise<CaseFactoryGenerateResponse> => {
+  const produce = (mode: "replay" | "live", disease: string, row: number, seed: number, st: Stages, authored?: AuthoredPersonaInput): Promise<CaseFactoryGenerateResponse> => {
     const run = async (): Promise<CaseFactoryGenerateResponse> => {
       let client: ReturnType<typeof clientFor> | undefined;
       try {
         client = clientFor(mode === "live");
         const { llm } = client;
-        const r = await generateWith(llm, disease, row, seed, st);
+        const r = await generateWith(llm, disease, row, seed, st, authored);
         const caseId = caseIdOf(r.casePath);
         const caseFile = await readGeneratedCase(opts.generatedDir, caseId);
         if (!caseFile) throw new ApiHttpError(500, "internal");
@@ -476,10 +477,11 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
    * @param row Row.
    * @param seed Seed.
    * @param st Stages.
+   * @param authored Authored persona (keep-person runs only): its verbatim text is exempt from the B7 lint.
    * @returns Written paths and warnings.
    */
-  async function generateWith(llm: CachedLlm, disease: string, row: number, seed: number, st: Stages): Promise<Awaited<ReturnType<typeof generate>>> {
-    return generate({ disease, row, seed, llm, stages: st, outDir: opts.generatedDir, lints: defaultLints });
+  async function generateWith(llm: CachedLlm, disease: string, row: number, seed: number, st: Stages, authored?: AuthoredPersonaInput): Promise<Awaited<ReturnType<typeof generate>>> {
+    return generate({ disease, row, seed, llm, stages: st, outDir: opts.generatedDir, lints: lintsFor(authored) });
   }
 
   app.post("/api/case-factory/play", async (req): Promise<CaseFactoryPlayResponse> => {
@@ -540,8 +542,8 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
     const body = parse(GenerateForPersonSchema, req.body);
     if (body.mode === "live" && !opts.live) throw new ApiHttpError(403, "live_disabled");
     await checkDisease(body.disease);
-    const { stages: st, row } = await authoredOf(body.baseCaseId, body.personaId);
-    return produce(body.mode, body.disease, row, body.seed, st);
+    const { input, stages: st, row } = await authoredOf(body.baseCaseId, body.personaId);
+    return produce(body.mode, body.disease, row, body.seed, st, input);
   });
 
   app.get("/api/case-factory/variant-bases", async (): Promise<CaseFactoryVariantBasesResponse> => {

@@ -25,6 +25,8 @@ export interface ConstraintRow {
   sex: "male" | "female";
   householdType?: string;
   maritalStatus?: string;
+  /** Set only for a person authored in a case (#208, keep-person): the module's authored age band is then a hard limit. */
+  authored?: true;
 }
 
 /** Household claim kinds written by the enrichment or the disease-first exposure drawing. */
