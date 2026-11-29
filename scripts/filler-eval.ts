@@ -12,7 +12,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { createEngineFactory, defaultDeps } from "@vip/engine";
+import { createEngineFactory, defaultDeps, personaFactory, readZone, type Zone } from "@vip/engine";
 import { collectText } from "@vip/shared/testing/contract";
 import { NOOP_LLM_CLIENT } from "../packages/engine/src/engine/llmClient.js";
 import type { MvpCaseFile, PersonaId, QuestionTopic } from "@vip/shared";
@@ -135,15 +135,15 @@ type Variant = "neutral" | "stirred" | "slow";
 /**
  * One decision of a variant.
  * @param l The line.
- * @param v Variant: neutral mood, stirred previous mood (distressed 0.7), or slow turn (1200 ms, neutral mood).
+ * @param v Variant: neutral mood, stirred previous mood (zone "stirred"), or slow turn (1600 ms, above the 1500 ms default, neutral mood).
  * @returns The choice.
  */
 function decide(l: CorpusLine, v: Variant): FillerChoice {
   return chooseFiller(
     {
       transcript: l.text,
-      ...(v === "stirred" ? { moodLabel: "distressed", moodIntensity: 0.7 } : {}),
-      ...(v === "slow" ? { endpointingMs: 1200 } : { endpointingMs: 300 }),
+      ...(v === "stirred" ? { zone: "stirred" as Zone } : {}),
+      ...(v === "slow" ? { endpointingMs: 1600 } : { endpointingMs: 300 }),
     },
     infoOf(l),
   );
@@ -183,7 +183,7 @@ function rng(seed: number): () => number {
  * alongside and each turn gets the affect the persona had after the previous turn, as the agent would pass it.
  * @param personaId `P-overthinker` (Nina, lie tell on) or `P-pragmatic` (Lea).
  * @param seed PRNG seed.
- * @param slow Whether every turn counts as slow (1200 ms).
+ * @param slow Whether every turn counts as slow (1600 ms).
  * @param engineMood Feed the engine's real mood (otherwise neutral).
  */
 async function demo(personaId: PersonaId, seed: number, slow: boolean, engineMood: boolean, quiet = false): Promise<string[]> {
@@ -200,21 +200,24 @@ async function demo(personaId: PersonaId, seed: number, slow: boolean, engineMoo
   const engine = createEngineFactory(defaultDeps()).create({ caseFile: c, personaId, llm: NOOP_LLM_CLIENT, config: { speaker: "template", speakerModel: "none", director: "rules" }, sessionId: `filler-eval-${personaId}` });
   const op = await engine.open();
   engine.commit(op.replyId, { heardText: await collectText(op), interrupted: false });
-  let mood: { label: string; intensity: number } | undefined = op.plan.affect;
+  const baseline = personaFactory.build(c, personaId).baselineAffect;
+  let aff: typeof op.plan.affect | undefined = op.plan.affect;
+  let streak = 0;
   let prev: QuestionTopic[] = [];
   const seq: string[] = [];
   const played: string[] = [];
   for (const [i, id] of ids.entries()) {
     const t = by.get(id)!.text;
-    const ch = chooseFiller({ transcript: t, previousTopics: prev, endpointingMs: slow ? 1200 : 300, ...(engineMood && mood ? { moodLabel: mood.label, moodIntensity: mood.intensity } : {}) }, info);
+    const ch = chooseFiller({ transcript: t, previousTopics: prev, endpointingMs: slow ? 1600 : 300, streak, ...(engineMood && aff ? { zone: readZone(aff, baseline).zone } : {}) }, info);
     prev = ch.topics;
     const clip = ch.category ? bank.next(ch.category) : undefined;
     if (clip) played.push(clip.text);
-    seq.push(`#${i + 1} ${id} [${ch.topics.join(",") || "-"}] mood=${engineMood && mood ? `${mood.label}@${mood.intensity.toFixed(2)}` : "-"} ${ch.reason} -> ${clip ? `${ch.category}: "${clip.text}"` : "none"}`);
+    streak = clip ? streak + 1 : 0;
+    seq.push(`#${i + 1} ${id} [${ch.topics.join(",") || "-"}] zone=${engineMood && aff ? readZone(aff, baseline).zone : "-"} mood=${engineMood && aff ? `${aff.label}@${aff.intensity.toFixed(2)}` : "-"} ${ch.reason} -> ${clip ? `${ch.category}: "${clip.text}"` : "none"}`);
     const r = await engine.respond(t);
     engine.commit(r.replyId, { heardText: await collectText(r), interrupted: false });
     await r.done;
-    mood = r.plan.affect;
+    aff = r.plan.affect;
   }
   if (!quiet) console.log(`${personaId} seed=${seed} slow=${slow} engineMood=${engineMood}\n  ` + seq.join("\n  "));
   return played;

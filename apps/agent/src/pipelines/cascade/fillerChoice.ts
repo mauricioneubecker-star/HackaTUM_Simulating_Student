@@ -6,25 +6,29 @@
  *
  * Rules, first match wins:
  *  1. Greeting, small talk, closing, unclear (no topic, no question): none.
- *  2. Patient strongly stirred (distressed / angry / sad / surprised / concerned at intensity >= 0.6): emotional.
+ *  2. Patient stirred relative to their own baseline (engine `readZone`: stirred / strongly stirred): emotional.
+ *     (D-CM105: the old absolute "concerned >= 0.6" fired on Nina's resting 0.66 from turn 1.)
  *  3. Lie topic and the case opts in (`Lie.fillerTell`): hesitant (the "tell").
  *  4. Sensitive topic (alcohol, smoking, drugs, sexual history, medication, feelings, stress, concerns): hesitant,
  *     except on a lie topic without the opt-in, which skips this rule (a lie must not be given away by default).
  *  5. Open question (open_question act, or ideas / expectations / chief_complaint topic): thinking.
  *  6. Closed (yes/no) question: quick. Anything else (plain fact lookups such as "where does it hurt"): none.
- * Slow turn override: when the end-of-turn wait was at least `slowMs`, a filler always plays; where the rules say none
- * it is `thinking`. Classification failure (no transcript): `thinking` under a random gate (the old FILLER_RATE).
+ * Slow turn override: when the end-of-turn wait was at least `slowMs`, a filler plays; where the rules say none it is
+ * `thinking`, except on social turns (never a sound before a greeting / closing, D-CM105).
+ * At most `MAX_FILLER_STREAK` (2) fillers in a row: the third gets none, unless the patient is emotional (D-CM105).
+ * Classification failure (no transcript): `thinking` under a random gate (the old FILLER_RATE).
  */
-import { analyzeSync } from "@vip/engine";
+import { analyzeSync, type Zone } from "@vip/engine";
+
 import type { MvpCaseFile, QuestionTopic, StudentAct } from "@vip/shared";
 import type { FillerCategory } from "./fillers.js";
 
-/** Default end-of-turn wait (ms) from which a filler always plays; env `FILLER_SLOW_MS`. */
-export const FILLER_SLOW_MS_DEFAULT = 800;
-/** Affect intensity from which the previous turn's mood counts as "strongly stirred". */
-export const STIRRED_INTENSITY = 0.6;
-/** Affect labels that count as stirred (neutral and the warm / playful ones never do). */
-export const STIRRED_LABELS: ReadonlySet<string> = new Set(["distressed", "angry", "sad", "surprised", "concerned"]);
+/** Default end-of-turn wait (ms) from which a filler plays on a non-social turn; env `FILLER_SLOW_MS` (D-CM105: 1500). */
+export const FILLER_SLOW_MS_DEFAULT = 1500;
+/** Most fillers played on consecutive turns; the next one gets none (unless emotional). */
+export const MAX_FILLER_STREAK = 2;
+/** Zones (engine `readZone`, against the persona baseline) that make the patient "stirred". */
+export const STIRRED_ZONES: ReadonlySet<Zone> = new Set<Zone>(["stirred", "strongly_stirred"]);
 /** Topics a patient hesitates over (substances, intimate history, medication, mental health). */
 export const SENSITIVE_TOPICS: ReadonlySet<QuestionTopic> = new Set<QuestionTopic>([
   "alcohol",
@@ -36,6 +40,15 @@ export const SENSITIVE_TOPICS: ReadonlySet<QuestionTopic> = new Set<QuestionTopi
   "stress",
   "concerns",
 ]);
+/**
+ * Local fallback for sensitive questions the shared lexicon does not know (filler-eval, D-CM105): drug use, low mood,
+ * self-harm, pregnancy. Counts as a sensitive topic (hesitant). Kept here so the engine lexicon stays untouched.
+ */
+export const SENSITIVE_EXTRA =
+  /\b(?:(?:use|using|do|doing|take|taking)\s+(?:any\s+)?(?:recreational\s+)?drugs?|feel(?:ing)?\s+(?:so\s+|really\s+)?(?:low|down|hopeless)|low\s+mood|depress\w*|self[- ]?harm\w*|harm(?:ing)?\s+yourself|hurt(?:ing)?\s+yourself|suicid\w*|end(?:ing)?\s+(?:your|it all)|pregnan\w*)/i;
+/** Local fallback for open "why / what's been going on" questions the analyzer sees no act or topic in. Counts as open (thinking). */
+export const OPEN_EXTRA =
+  /(?:^|[.?!]\s*)(?:and\s+)?(?:why\b|what(?:'s| is| has| have)\s+(?:been\s+)?going\s+on|how\s+(?:is|has|are)\s+(?:this|it|that)\s+(?:been\s+)?affecting|what\s+(?:painkillers|tablets|medicines?|medications?)\s+(?:have|do|did)\b)/i;
 /** Topics that are open questions even without an open-question phrase. */
 const OPEN_TOPICS: ReadonlySet<QuestionTopic> = new Set<QuestionTopic>(["ideas", "expectations", "chief_complaint"]);
 /** Acts that make a turn social (nothing to think about) when no topic or question is in it. */
@@ -45,10 +58,10 @@ const SOCIAL_ACTS: ReadonlySet<StudentAct> = new Set<StudentAct>(["greeting", "c
 export interface FillerSignals {
   /** Final student transcript; empty or blank = classification not possible. */
   transcript: string;
-  /** The patient's affect label after the previous turn (undefined before the first reply). */
-  moodLabel?: string;
-  /** The patient's affect intensity after the previous turn, 0..1. */
-  moodIntensity?: number;
+  /** The patient's zone after the previous turn, against the persona's baseline (engine `readZone`); undefined before the first reply. */
+  zone?: Zone;
+  /** How many fillers played on the turns right before this one in a row (default 0). */
+  streak?: number;
   /** End-of-turn wait of this turn in ms (LiveKit's `endOfTurnDelay`), if measured. */
   endpointingMs?: number;
   /** Topics of the previous student turn (so an elliptic "and how often?" keeps its topic). */
@@ -78,7 +91,7 @@ export interface FillerChoice {
 /**
  * Parse the slow-turn threshold.
  * @param env Process env (`FILLER_SLOW_MS`).
- * @returns The threshold in ms (default 800); an invalid value (not a non-negative number) falls back to the default.
+ * @returns The threshold in ms (default 1500); an invalid value (not a non-negative number) falls back to the default.
  */
 export function fillerSlowMs(env: Record<string, string | undefined>): number {
   const raw = env.FILLER_SLOW_MS?.trim();
@@ -135,21 +148,27 @@ export function chooseFiller(sig: FillerSignals, info: FillerCaseInfo, slowMs: n
     }
   }
   if (!classified) {
+    if ((sig.streak ?? 0) >= MAX_FILLER_STREAK) return { category: undefined, reason: "streak", topics };
     return slow
       ? { category: "thinking", reason: "slow_turn", topics }
       : { category: "thinking", reason: "fallback", gated: true, topics };
   }
-  const base = ruleChoice(topics, acts, sig, info);
-  if (base.category === undefined && slow) return { category: "thinking", reason: "slow_turn", topics };
-  return { ...base, topics };
+  const base = ruleChoice(topics, acts, sig, info, text);
+  let out: Omit<FillerChoice, "topics"> = base;
+  if (base.category === undefined && slow && base.reason !== "social") out = { category: "thinking", reason: "slow_turn" };
+  if (out.category !== undefined && out.category !== "emotional" && (sig.streak ?? 0) >= MAX_FILLER_STREAK) {
+    out = { category: undefined, reason: "streak" };
+  }
+  return { ...out, topics };
 }
 
 /**
  * The rules 1 to 6 of the file header.
  * @param topics Topics of the utterance.
  * @param acts Acts of the utterance.
- * @param sig Turn signals (mood).
+ * @param sig Turn signals (zone).
  * @param info Lie topics and opt-in.
+ * @param text The utterance (for the local lexicon fallbacks).
  * @returns Category (or none) and the reason, without `topics`.
  */
 function ruleChoice(
@@ -157,17 +176,17 @@ function ruleChoice(
   acts: StudentAct[],
   sig: FillerSignals,
   info: FillerCaseInfo,
+  text: string,
 ): Omit<FillerChoice, "topics"> {
-  const open = acts.includes("open_question") || topics.some((t) => OPEN_TOPICS.has(t));
+  const open = acts.includes("open_question") || topics.some((t) => OPEN_TOPICS.has(t)) || OPEN_EXTRA.test(text);
   const closed = acts.includes("closed_question");
-  const social = topics.length === 0 && !open && !closed && acts.some((a) => SOCIAL_ACTS.has(a));
+  const extraSensitive = SENSITIVE_EXTRA.test(text);
+  const social = topics.length === 0 && !open && !closed && !extraSensitive && acts.some((a) => SOCIAL_ACTS.has(a));
   if (social) return { category: undefined, reason: "social" };
-  const stirred =
-    sig.moodLabel !== undefined && STIRRED_LABELS.has(sig.moodLabel) && (sig.moodIntensity ?? 0) >= STIRRED_INTENSITY;
-  if (stirred) return { category: "emotional", reason: "stirred" };
+  if (sig.zone !== undefined && STIRRED_ZONES.has(sig.zone)) return { category: "emotional", reason: "stirred" };
   const onLie = topics.some((t) => info.lieTopics.has(t));
   if (onLie && info.lieTell) return { category: "hesitant", reason: "lie_tell" };
-  if (!onLie && topics.some((t) => SENSITIVE_TOPICS.has(t))) return { category: "hesitant", reason: "sensitive" };
+  if (!onLie && (extraSensitive || topics.some((t) => SENSITIVE_TOPICS.has(t)))) return { category: "hesitant", reason: "sensitive" };
   if (open) return { category: "thinking", reason: "open" };
   if (closed) return { category: "quick", reason: "closed" };
   return { category: undefined, reason: "fact" };

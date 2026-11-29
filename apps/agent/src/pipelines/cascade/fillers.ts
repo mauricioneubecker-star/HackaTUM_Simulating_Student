@@ -26,7 +26,7 @@ import { VOICE_ANCHOR } from "@vip/engine";
 export const FILLER_CATEGORIES = ["hesitant", "thinking", "quick", "emotional"] as const;
 /** One of {@link FILLER_CATEGORIES}. */
 export type FillerCategory = (typeof FILLER_CATEGORIES)[number];
-/** Sounds of one persona style by category (at least 2 each). Content-free: no medical words, no facts. */
+/** Sounds of one persona style by category (at least 4 each, D-CM105). Content-free: no medical words, no facts. */
 export type FillerSet = Readonly<Record<FillerCategory, readonly string[]>>;
 
 /**
@@ -36,48 +36,48 @@ export type FillerSet = Readonly<Record<FillerCategory, readonly string[]>>;
  */
 export const FILLER_PHRASES: Readonly<Record<string, FillerSet>> = {
   anxious: {
-    hesitant: ["Well, I— um…", "Oh, um…", "Um, well…"],
-    thinking: ["Hmm, let me think…", "Um…", "Hmm, let me see…"],
-    quick: ["Oh—", "Um—"],
-    emotional: ["Oh dear…", "Oh gosh, um…"],
+    hesitant: ["Well, um…", "Oh, um…", "Um, well…", "Oh… um, well…"],
+    thinking: ["Hmm, let me think…", "Um…", "Hmm, let me see…", "Oh, um, let me think…"],
+    quick: ["Oh, um…", "Um, so…", "Oh…", "Um, well…"],
+    emotional: ["Oh dear…", "Oh gosh, um…", "Oh no, um…", "Oh, goodness…"],
   },
   stoic_minimiser: {
-    hesitant: ["Uh…", "Well… hm."],
-    thinking: ["Hmm, let's see.", "Hm."],
-    quick: ["Mm.", "Hm—"],
-    emotional: ["…Hm.", "Mm… well."],
+    hesitant: ["Uh…", "Well… hm.", "Hm… well.", "Uh… well."],
+    thinking: ["Hmm, let's see.", "Hm.", "Hm… let me see.", "Mm, let's see."],
+    quick: ["Mm.", "Hm.", "Uh…", "Mm… hm."],
+    emotional: ["…Hm.", "Mm… well.", "Hm… well.", "…Mm."],
   },
   verbose: {
-    hesitant: ["Oh, well…", "Well, you know…"],
-    thinking: ["Hmm, let me think…", "Ooh, let me see…"],
-    quick: ["Ah, now…", "Oh, right—"],
-    emotional: ["Oh, now that you ask…", "Oh, goodness…"],
+    hesitant: ["Oh, well…", "Well, you know…", "Oh, well, um…", "Ah, well…"],
+    thinking: ["Hmm, let me think…", "Ooh, let me see…", "Hmm, now let me see…", "Ah, let me think…"],
+    quick: ["Ah, now…", "Oh, now…", "Ah, well…", "Hmm, now…"],
+    emotional: ["Oh, goodness…", "Oh my…", "Oh, my goodness…", "Oh, dear me…"],
   },
   impatient: {
-    hesitant: ["Uh, look…", "Well…"],
-    thinking: ["Hm.", "Mm, okay…"],
-    quick: ["Right…", "Okay—"],
-    emotional: ["Ugh, look…", "Honestly…"],
+    hesitant: ["Uh, look…", "Well…", "Ugh, well…", "Uh, well…"],
+    thinking: ["Hm.", "Mm, let me think…", "Hm, let me see.", "Mm."],
+    quick: ["Hm.", "Mm.", "Uh…", "Mm, well…"],
+    emotional: ["Ugh, look…", "Honestly…", "Ugh…", "Oh, come on…"],
   },
   withdrawn: {
-    hesitant: ["I… um…", "Um…"],
-    thinking: ["Hmm…", "Mm…"],
-    quick: ["Mm.", "Well…"],
-    emotional: ["Mm… um…", "I… I…"],
+    hesitant: ["Um…", "Uh… um…", "Mm… um…", "Um, well…"],
+    thinking: ["Hmm…", "Mm…", "Mm… let me think.", "Um… hmm."],
+    quick: ["Mm.", "Well…", "Um…", "Mm… um."],
+    emotional: ["Mm… um…", "Oh… um…", "…Mm.", "Um… oh…"],
   },
   distrustful: {
-    hesitant: ["Hm. Why…", "Well…"],
-    thinking: ["Mm, let me think.", "Hm."],
-    quick: ["Uh…", "Hm—"],
-    emotional: ["Hm. Look…", "Mm. Right…"],
+    hesitant: ["Well…", "Hm… well.", "Uh…", "Mm… well…"],
+    thinking: ["Mm, let me think.", "Hm.", "Hm… let me see.", "Mm… let's see."],
+    quick: ["Uh…", "Hm.", "Mm.", "Mm… hm."],
+    emotional: ["Hm. Look…", "Mm… look…", "Hm… well.", "Mm. Well…"],
   },
 };
 /** Fallback for a style without its own set. */
 export const DEFAULT_FILLERS: FillerSet = {
-  hesitant: ["Um…", "Well, um…"],
-  thinking: ["Hmm…", "Let me think…"],
-  quick: ["Oh—", "Mm."],
-  emotional: ["Oh…", "Oh, um…"],
+  hesitant: ["Um…", "Well, um…", "Uh, well…", "Oh, um…"],
+  thinking: ["Hmm…", "Let me think…", "Hmm, let me see…", "Um…"],
+  quick: ["Mm.", "Um…", "Oh…", "Hm."],
+  emotional: ["Oh…", "Oh, um…", "Oh dear…", "Oh, goodness…"],
 };
 /** Share of turns that get a sound when the transcript could not be classified (the old random gate, kept as fallback only). */
 export const FILLER_RATE = 0.45;

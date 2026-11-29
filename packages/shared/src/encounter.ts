@@ -28,7 +28,7 @@
  * event "late_commit").
  */
 
-import type { CommitResult, EmotionLabel, PatientEngine, PatientReply, ReplyResult, SpokenReport } from "./runtime.js";
+import type { AffectDimension, AffectState, CommitResult, EmotionLabel, PatientEngine, PatientReply, ReplyResult, SpokenReport } from "./runtime.js";
 import type { DiagnosticMethod, ImagingRegion, MvpCaseFile, Unit } from "./case.js";
 import type { DiagnosticResult, TurnLatency, VipControlMessage, VipStateEvent, VoicePipeline } from "./protocol.js";
 import type { TurnLogger, TurnLogLine } from "./turnlog.js";
@@ -103,6 +103,8 @@ export interface EncounterReply {
   turn: number;
   /** Emotion of this reply (also sent as `patient_emotion` before the reply is returned). */
   emotion: { label: EmotionLabel; intensity: Unit };
+  /** Optional: this reply's affect dimensions (`plan.affect`), so a transport can read the zone against the persona baseline (#213, D-CM105). */
+  affect?: Pick<AffectState, AffectDimension>;
   /** TTS settings for the agent's ttsNode (OpenAI adapter view, see PatientReply.tts). */
   tts: PatientReply["tts"];
   /** Clean text deltas; the Encounter records the first delta's time (text-mode firstAudioMs). */

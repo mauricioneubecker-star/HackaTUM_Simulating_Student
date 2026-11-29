@@ -255,3 +255,47 @@ no longer decide whether one plays.
 
 Not run: live audio (no TTS call), the real LLM speaker's mood. Re-measure the wait share after the cap change (the planned
 paid endpointing check); 119 turns is a small base.
+
+## 8. After D-CM105 (fixes applied)
+
+Changes (branch `t-cm112b-fillerfix`): (1) "stirred" is now the engine zone against the persona baseline
+(`readZone(reply.affect, profile.baselineAffect)`: stirred / strongly stirred = emotional); `EncounterReply.affect` carries the
+dimensions. (2) `FILLER_SLOW_MS` default 1500 (code and `.env.shared`); no filler on social turns even when slow; at most 2
+fillers in a row (the third gets none unless the patient is emotional; the cap also covers the slow override and the
+fallback). (3) Phrase bank: no "I... I...", "Hm. Why...", "Oh, now that you ask..."; no trailing dashes; no agreement-like
+openers in hesitant / quick; at least 4 phrases per category and style. (4) Local fallback regexes in `fillerChoice.ts`
+(`SENSITIVE_EXTRA`, `OPEN_EXTRA`): drug use, feeling low, self-harm, pregnancy count as sensitive (hesitant); "why ...",
+"what's been going on", "how is this affecting ...", "what painkillers ..." as open (thinking). The engine lexicon is untouched.
+
+Re-run (`npx tsx scripts/filler-eval.ts`, same 715-line corpus, 300 ms wait, no streak state because lines are unordered):
+
+| Variant | none | hesitant | thinking | quick | emotional | fires |
+|---|---|---|---|---|---|---|
+| neutral mood, fast turn | 267 | 136 | 73 | 239 | 0 | **62.7%** (was 62%) |
+| slow turn (1600 ms), neutral mood | 155 | 136 | 185 | 239 | 0 | **78.3%** (was 100%: social never) |
+
+Voice: with `MAX_ENDPOINTING_MS_CAP=1000` and the 1500 ms threshold the override practically never fires (nothing waits
+longer than the cap), so the voice rate is the rules rate, about 60 to 65% before the 2-in-a-row cap, instead of about 95%.
+The 2-in-a-row cap lowers it a little further in runs of closed questions (not measurable on the unordered corpus).
+
+Nina, 12-turn demo with the engine's real zone (seed 1; `--demo`):
+
+| # | Line | Zone before | Decision | Phrase |
+|---|---|---|---|---|
+| 1 | what brings you in | usual | open -> thinking | "Hmm, let me see..." |
+| 2 | anything else | usual | open -> thinking | "Hmm, let me think..." |
+| 3 | when / how often | usual | fact | none |
+| 4 | stress | usual | sensitive -> hesitant | "Um, well..." |
+| 5 | medication (the lie) | usual | lie_tell -> hesitant | "Oh... um, well..." |
+| 6 | empathy | usual | fact | none |
+| 7 | list the tablets | usual | lie_tell -> hesitant | "Oh, um..." |
+| 8 | worried? | strongly stirred | emotional | "Oh gosh, um..." |
+| 9 | work | strongly stirred | emotional | "Oh no, um..." |
+| 10 | MRI order | stirred | social | none |
+| 11 | reassurance | relieved | open -> thinking | "Hmm, let me see..." |
+| 12 | closing | relieved | social | none |
+
+8 fillers in 12 turns (67%, was 9 / 75%), no emotional sound on turns 1 to 6, the lie tell plays on #5 and #7, the sound
+after the caught lie is emotional (#8, #9; the zone is read after the previous reply, so it lags the spike by one turn).
+Slow-every-turn gives the same 8 (two turns lose the sound to the 2-in-a-row cap instead). Over 200 seeds: 7.0 to 8.0
+fillers per run, 6.5 to 7.5 distinct, 6 to 8% repeated phrases (was 25 to 44%), no adjacent repeats.

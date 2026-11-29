@@ -39,6 +39,7 @@ import { LatencyTracker, ReplyLatencies } from "../../latency.js";
 import type { TtsAdapter } from "../../providers/index.js";
 import { pickEngineCall, takeAwaitingReply, type AwaitingReply, type ChatItemLike, type EngineCall } from "./pickEngineCall.js";
 import { FILLER_LEAD_IN_GRACE_MS, framesStream, type FillerBank, type FillerCategory, type FillerMode } from "./fillers.js";
+import { readZone } from "@vip/engine";
 import { chooseFiller, FILLER_SLOW_MS_DEFAULT, type FillerCaseInfo } from "./fillerChoice.js";
 
 /** Constructor options of {@link PatientAgent}. */
@@ -160,6 +161,8 @@ export class PatientAgent extends voice.Agent {
   private playedFiller: FillerLog | undefined;
   /** #213: topics of the previous student turn (an elliptic follow-up keeps its topic). */
   private prevTopics: QuestionTopic[] = [];
+  /** D-CM105: fillers chosen on the turns right before the current one, in a row (cap MAX_FILLER_STREAK). */
+  private fillerStreak = 0;
 
   /**
    * @param opts Encounter, persona profile, TTS adapter, optional logger / TTS error sink / clock.
@@ -238,11 +241,15 @@ export class PatientAgent extends voice.Agent {
     const text = newMessage.textContent ?? "";
     const t0 = m?.stoppedSpeakingAt !== undefined ? Math.round(m.stoppedSpeakingAt * 1000) : this.now();
     const endpointingMs = m?.endOfTurnDelay !== undefined ? m.endOfTurnDelay * 1000 : undefined;
-    const mood = this.current?.emotion;
+    // D-CM105: stirred = against the persona's own baseline (engine readZone), not an absolute intensity.
+    const dims = this.current?.affect;
+    const baseline = this.opts.profile.baselineAffect;
+    const zone = dims && baseline ? readZone(dims, baseline).zone : undefined;
     const choice = chooseFiller(
       {
         transcript: text,
-        ...(mood ? { moodLabel: mood.label, moodIntensity: mood.intensity } : {}),
+        ...(zone ? { zone } : {}),
+        streak: this.fillerStreak,
         ...(endpointingMs !== undefined ? { endpointingMs } : {}),
         previousTopics: this.prevTopics,
       },
@@ -251,7 +258,11 @@ export class PatientAgent extends voice.Agent {
     );
     if (choice.topics.length > 0) this.prevTopics = choice.topics;
     const category = choice.category;
-    if (!category || (choice.gated && !bank.passesGate())) return;
+    if (!category || (choice.gated && !bank.passesGate())) {
+      this.fillerStreak = 0;
+      return;
+    }
+    this.fillerStreak += 1;
     if (this.fillerMode === "lead-in") {
       this.plannedFiller = { category, reason: choice.reason, text, t0 };
       return;

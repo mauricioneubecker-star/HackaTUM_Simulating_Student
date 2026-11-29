@@ -470,6 +470,13 @@ class EncounterImpl implements Encounter {
       replyId: reply.replyId,
       turn: reply.turn,
       emotion: { label, intensity },
+      affect: {
+        anxiety: reply.plan.affect.anxiety,
+        irritation: reply.plan.affect.irritation,
+        sadness: reply.plan.affect.sadness,
+        pain: reply.plan.affect.pain,
+        embarrassment: reply.plan.affect.embarrassment,
+      },
       tts: reply.tts,
       text: tracked(reply.text, stream, this.now, signal),
       ...(reply.segments ? { segments: reply.segments } : {}),

@@ -100,7 +100,7 @@ export const cascadePipeline: VoicePipelineImpl = {
       encounter: ctx.encounter,
       ...(fillers ? { fillers } : {}),
       ...(ctx.caseFile ? { fillerCase: lieTopicsOf(ctx.caseFile, ctx.meta.personaId) } : {}), // #213: lie-tell opt-in
-      fillerSlowMs: fillerSlowMs(env), // #213: FILLER_SLOW_MS, default 800
+      fillerSlowMs: fillerSlowMs(env), // #213: FILLER_SLOW_MS, default 1500
       profile,
       tts: providers.tts,
       perSentenceTts: env.TTS_PER_SENTENCE?.trim() === "1", // #75 step 4, off until the listen check

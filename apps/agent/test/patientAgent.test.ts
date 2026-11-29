@@ -1442,15 +1442,44 @@ describe("#213 filler choice and log", () => {
     expect(line.events).toContain("reaction_filler");
   });
 
-  it("a greeting gets no sound; a slow turn always does (thinking)", async () => {
+  it("a greeting gets no sound, even slow; a slow non-social turn gets thinking (D-CM105)", async () => {
     const h = setup();
     (h.agent as unknown as { opts: Record<string, unknown> }).opts.fillers = bank;
     const said: string[] = [];
     Object.assign(h.agent.session, { say: (t: string) => said.push(t) });
     await h.agent.onUserTurnCompleted(undefined as never, user("Hello, good morning", { endOfTurnDelay: 0.2 }));
+    await h.agent.onUserTurnCompleted(undefined as never, user("Hello, good morning", { endOfTurnDelay: 3 }));
     expect(said).toEqual([]);
-    await h.agent.onUserTurnCompleted(undefined as never, user("Hello, good morning", { endOfTurnDelay: 1.2 }));
+    await h.agent.onUserTurnCompleted(undefined as never, user("Where exactly is the pain", { endOfTurnDelay: 1.6 }));
     expect(said).toEqual(["thinking-clip"]);
+  });
+
+  it("at most 2 fillers in a row; a turn without one resets the count (D-CM105)", async () => {
+    const h = setup();
+    (h.agent as unknown as { opts: Record<string, unknown> }).opts.fillers = bank;
+    const said: string[] = [];
+    Object.assign(h.agent.session, { say: (t: string) => said.push(t) });
+    for (const t of ["Do you have allergies?", "Do you have a fever?", "Do you have a cough?"])
+      await h.agent.onUserTurnCompleted(undefined as never, user(t));
+    expect(said).toEqual(["quick-clip", "quick-clip"]);
+    await h.agent.onUserTurnCompleted(undefined as never, user("Hello")); // none: resets
+    await h.agent.onUserTurnCompleted(undefined as never, user("Do you have a rash?"));
+    expect(said).toHaveLength(3);
+  });
+
+  it("mood is the zone against the persona baseline, not the absolute intensity (D-CM105)", async () => {
+    const h = setup();
+    const o = h.agent as unknown as { opts: { fillers: unknown; profile: { baselineAffect: Record<string, number> } }; current: unknown };
+    o.opts.fillers = bank;
+    const base = { anxiety: 0.6, irritation: 0.1, sadness: 0.1, pain: 0.1, embarrassment: 0.1 };
+    o.opts.profile = { ...o.opts.profile, baselineAffect: { ...base, label: "concerned", intensity: 0.66 } } as never;
+    const said: string[] = [];
+    Object.assign(h.agent.session, { say: (t: string) => said.push(t) });
+    o.current = { emotion: { label: "concerned", intensity: 0.66 }, affect: base };
+    await h.agent.onUserTurnCompleted(undefined as never, user("Do you smoke?"));
+    o.current = { emotion: { label: "concerned", intensity: 0.56 }, affect: { ...base, embarrassment: 0.45 } };
+    await h.agent.onUserTurnCompleted(undefined as never, user("Do you smoke?"));
+    expect(said).toEqual(["hesitant-clip", "emotional-clip"]);
   });
 
   it("typed input gets no filler (the hook never runs) and a stale lead-in plan is not reused for it", async () => {

@@ -1,6 +1,8 @@
 /** #213 (D-CM101): the rules that pick the filler category, with no TTS and no model. */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { MvpCaseFile } from "@vip/shared";
+import { personaFactory, readZone } from "@vip/engine";
+import type { MvpCaseFile, PersonaId } from "@vip/shared";
 import {
   chooseFiller,
   fillerSlowMs,
@@ -27,6 +29,20 @@ describe("chooseFiller: topic and act to category", () => {
     expect(pick(text).reason).toBe("sensitive");
   });
 
+  it.each(["Do you ever use drugs?", "Are you feeling low?", "Have you had thoughts of harming yourself?", "Are you pregnant?"])(
+    "lexicon fallback (D-CM105): %s -> hesitant",
+    (text) => {
+      expect(pick(text)).toMatchObject({ category: "hesitant", reason: "sensitive" });
+    },
+  );
+
+  it.each(["Why did you come in today?", "What's been going on?", "How is this affecting your daily life?", "What painkillers have you taken?"])(
+    "lexicon fallback (D-CM105): %s -> thinking",
+    (text) => {
+      expect(pick(text)).toMatchObject({ category: "thinking", reason: "open" });
+    },
+  );
+
   it("open question -> thinking", () => {
     expect(pick("Tell me more about the headaches").category).toBe("thinking");
     expect(pick("What do you think is causing this?").category).toBe("thinking");
@@ -51,23 +67,77 @@ describe("chooseFiller: topic and act to category", () => {
   });
 });
 
-describe("chooseFiller: mood", () => {
-  it("a strongly stirred patient -> emotional, also over a sensitive topic; a mild one does not", () => {
-    expect(pick("Do you smoke?", { moodLabel: "distressed", moodIntensity: 0.8 }).category).toBe("emotional");
-    expect(pick("Do you smoke?", { moodLabel: "distressed", moodIntensity: 0.4 }).category).toBe("hesitant");
-    expect(pick("Do you smoke?", { moodLabel: "warm", moodIntensity: 0.9 }).category).toBe("hesitant");
+describe("chooseFiller: mood (zone against the persona baseline, D-CM105)", () => {
+  it("stirred / strongly stirred -> emotional, also over a sensitive topic; usual or relieved does not", () => {
+    expect(pick("Do you smoke?", { zone: "strongly_stirred" }).category).toBe("emotional");
+    expect(pick("Do you smoke?", { zone: "stirred" }).category).toBe("emotional");
+    expect(pick("Do you smoke?", { zone: "usual" }).category).toBe("hesitant");
+    expect(pick("Do you smoke?", { zone: "relieved" }).category).toBe("hesitant");
   });
 
   it("greeting stays silent even when stirred", () => {
-    expect(pick("Hello", { moodLabel: "angry", moodIntensity: 0.9 }).category).toBeUndefined();
+    expect(pick("Hello", { zone: "strongly_stirred" }).category).toBeUndefined();
+  });
+
+  /** Regression (filler-eval): Nina rests at concerned 0.66, which the old absolute 0.6 rule read as stirred on turn 1. */
+  describe("Nina (migraine-noaura-001 / P-overthinker) with her real baseline", () => {
+    const caseFile = JSON.parse(
+      readFileSync(new URL("../../../cases/migraine-noaura-001.case.json", import.meta.url), "utf8"),
+    ) as MvpCaseFile;
+    const profile = personaFactory.build(caseFile, "P-overthinker" as PersonaId);
+    const info = lieTopicsOf(caseFile, "P-overthinker");
+
+    it("her resting affect is usual (not emotional), a caught-lie style spike is stirred (emotional)", () => {
+      expect(profile.baselineAffect.intensity).toBeGreaterThanOrEqual(0.6); // the old rule's trigger
+      expect(readZone(profile.baselineAffect, profile.baselineAffect).zone).toBe("usual");
+      const first = chooseFiller(
+        { transcript: "Hi, what brings you in today?", zone: readZone(profile.baselineAffect, profile.baselineAffect).zone },
+        info,
+      );
+      expect(first.category).not.toBe("emotional");
+      const spike = { ...profile.baselineAffect, embarrassment: profile.baselineAffect.embarrassment + 0.15 };
+      const zone = readZone(spike, profile.baselineAffect).zone;
+      expect(zone).toBe("stirred");
+      expect(chooseFiller({ transcript: "Which tablets do you take for it?", zone }, info).category).toBe("emotional");
+    });
+
+    it("the lie tell plays on the medication question while she rests at her baseline", () => {
+      const zone = readZone(profile.baselineAffect, profile.baselineAffect).zone;
+      expect(chooseFiller({ transcript: "Are you taking any medication?", zone }, info)).toMatchObject({
+        category: "hesitant",
+        reason: "lie_tell",
+      });
+    });
+  });
+});
+
+describe("chooseFiller: at most 2 fillers in a row (D-CM105)", () => {
+  it("the third consecutive turn that would get a filler gets none", () => {
+    expect(pick("Do you have any allergies?", { streak: 1 }).category).toBe("quick");
+    expect(pick("Do you have any allergies?", { streak: 2 })).toMatchObject({ category: undefined, reason: "streak" });
+    expect(pick("Do you smoke?", { streak: 3 }).category).toBeUndefined();
+  });
+
+  it("an emotional patient is exempt", () => {
+    expect(pick("Do you smoke?", { streak: 2, zone: "stirred" }).category).toBe("emotional");
+  });
+
+  it("also caps the slow override and the classification fallback", () => {
+    expect(pick("Where exactly is the pain", { streak: 2, endpointingMs: 3000 }).category).toBeUndefined();
+    expect(pick("", { streak: 2, endpointingMs: 3000 }).category).toBeUndefined();
   });
 });
 
 describe("chooseFiller: slow turns", () => {
-  it("at or above the threshold a filler always plays: thinking where the rules say none", () => {
-    expect(pick("Hello", { endpointingMs: 799 }).category).toBeUndefined();
-    expect(pick("Hello", { endpointingMs: 800 })).toMatchObject({ category: "thinking", reason: "slow_turn" });
+  it("at or above the threshold a filler plays: thinking where the rules say none", () => {
+    expect(pick("Where exactly is the pain", { endpointingMs: 1499 }).category).toBeUndefined();
+    expect(pick("Where exactly is the pain", { endpointingMs: 1500 })).toMatchObject({ category: "thinking", reason: "slow_turn" });
     expect(pick("Where exactly is the pain", { endpointingMs: 2000 }).category).toBe("thinking");
+  });
+
+  it("never on social turns, not even slow ones (greeting, small talk, closing)", () => {
+    for (const t of ["Hello, good morning", "Nice weather today, isn't it", "Thank you, that's all, goodbye"])
+      expect(pick(t, { endpointingMs: 5000 })).toMatchObject({ category: undefined, reason: "social" });
   });
 
   it("a slow turn keeps the rule's own category", () => {
@@ -80,15 +150,15 @@ describe("chooseFiller: slow turns", () => {
   });
 
   it("the threshold is a parameter", () => {
-    expect(pick("Hello", { endpointingMs: 500 }, NO_LIE, 400).category).toBe("thinking");
+    expect(pick("Where exactly is the pain", { endpointingMs: 500 }, NO_LIE, 400).category).toBe("thinking");
   });
 
-  it("FILLER_SLOW_MS: default 800, env overrides, invalid values fall back", () => {
+  it("FILLER_SLOW_MS: default 1500, env overrides, invalid values fall back", () => {
     expect(fillerSlowMs({})).toBe(FILLER_SLOW_MS_DEFAULT);
-    expect(FILLER_SLOW_MS_DEFAULT).toBe(800);
+    expect(FILLER_SLOW_MS_DEFAULT).toBe(1500);
     expect(fillerSlowMs({ FILLER_SLOW_MS: "1200" })).toBe(1200);
-    expect(fillerSlowMs({ FILLER_SLOW_MS: "abc" })).toBe(800);
-    expect(fillerSlowMs({ FILLER_SLOW_MS: "-5" })).toBe(800);
+    expect(fillerSlowMs({ FILLER_SLOW_MS: "abc" })).toBe(1500);
+    expect(fillerSlowMs({ FILLER_SLOW_MS: "-5" })).toBe(1500);
   });
 });
 

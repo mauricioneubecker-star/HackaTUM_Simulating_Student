@@ -40,12 +40,12 @@ const seq = (...xs: number[]) => {
 const SET: FillerSet = { hesitant: ["H1", "H2"], thinking: ["T1", "T2", "T3", "T4", "T5"], quick: ["Q1", "Q2"], emotional: ["E1", "E2"] };
 
 describe("fillers (#85, #213)", () => {
-  it("phrases per style, a default for unknown styles; every style has at least 2 phrases per category", () => {
+  it("phrases per style, a default for unknown styles; every style has at least 4 phrases per category", () => {
     expect(fillerPhrases("anxious")).toBe(FILLER_PHRASES.anxious);
     expect(fillerPhrases("nope")).toBe(DEFAULT_FILLERS);
     expect(fillerPhrases(undefined)).toBe(DEFAULT_FILLERS);
     for (const set of [...Object.values(FILLER_PHRASES), DEFAULT_FILLERS])
-      for (const c of FILLER_CATEGORIES) expect(set[c].length).toBeGreaterThanOrEqual(2);
+      for (const c of FILLER_CATEGORIES) expect(set[c].length).toBeGreaterThanOrEqual(4);
   });
 
   it("phrases are short and content-free (no medical words)", () => {
@@ -55,6 +55,17 @@ describe("fillers (#85, #213)", () => {
         for (const p of set[c]) {
           expect(p.length).toBeLessThanOrEqual(30);
           expect(p).not.toMatch(medical);
+        }
+  });
+
+  it("phrase bank rules (D-CM105): no stutter / question-back openers, no trailing dashes, no agreement before a possible no", () => {
+    const banned = new Set(["I… I…", "Hm. Why…", "Oh, now that you ask…"]);
+    for (const set of [...Object.values(FILLER_PHRASES), DEFAULT_FILLERS])
+      for (const c of FILLER_CATEGORIES)
+        for (const p of set[c]) {
+          expect(banned.has(p)).toBe(false);
+          expect(p).not.toMatch(/[—–-]\s*$/);
+          if (c === "hesitant" || c === "quick") expect(p).not.toMatch(/^(okay|right|yeah|sure)\b/i);
         }
   });
 
