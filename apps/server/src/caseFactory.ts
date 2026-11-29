@@ -67,6 +67,7 @@ import { defaultOutDir, explain, generate } from "../../../spikes/case-factory/s
 import { authoredCaseId, authoredRow, type AuthoredPersonaInput } from "../../../spikes/case-factory/src/persona/authored.js";
 import { overrideFromOcean, pinnedCaseId, type PersonalityOverride } from "../../../spikes/case-factory/src/persona/pin.js";
 import { substream } from "../../../spikes/case-factory/src/persona/prng.js";
+import { isRetired, occupationEnglish } from "../../../spikes/case-factory/src/persona/occupation.js";
 import { DEFAULT_ROWS_PATH, loadRows, samplePersona, type NemotronRow } from "../../../spikes/case-factory/src/persona/sample.js";
 import { caseIdOf as plainCaseId } from "../../../spikes/case-factory/src/assemble.js";
 import { createRealStages, slugOf, PersonaRejectedError } from "../../../spikes/case-factory/src/stages-real.js";
@@ -867,7 +868,7 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
           const pp = authored.input.persona.person as { name: string; age: number; sex: Sex; occupation?: string };
           return { kind: "keep" as const, name: pp.name, age: pp.age, sex: pp.sex, ...(pp.occupation ? { occupation: pp.occupation } : {}) };
         })()
-      : { kind: "row" as const, age: r!.age, sex: sexOf(r!), occupation: r!.occupation, place: `${r!.kreis}, ${r!.bundesland}` };
+      : { kind: "row" as const, age: r!.age, sex: sexOf(r!), occupation: occupationLabel(r!) };
 
     let availability: CaseFactoryAvailability;
     let estimateUsd: number | undefined;
@@ -889,6 +890,27 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
       ...(estimateUsd !== undefined ? { estimateUsd } : {}),
     };
   });
+}
+
+/** English wording of the dataset's German employment statuses (the fallback when an occupation has no English label). */
+const EMPLOYMENT_EN: Readonly<Record<string, string>> = {
+  Erwerbstätig: "employed",
+  Ruhestand: "retired",
+  "Sonstige Nichterwerbstätigkeit": "not in employment",
+  Erwerbslos: "unemployed",
+  "In Ausbildung": "in training",
+};
+
+/**
+ * English occupation line of a dataset row for the UI: the same wording the generated case uses ("retired" for the
+ * placeholder occupation, the label map otherwise), else the English employment status. A German dataset value never
+ * reaches the UI.
+ * @param row Dataset row (occupation and employment status).
+ * @returns English text.
+ */
+export function occupationLabel(row: Pick<NemotronRow, "occupation" | "employment_status">): string {
+  if (isRetired(row)) return "retired";
+  return occupationEnglish(row.occupation) ?? EMPLOYMENT_EN[row.employment_status] ?? "occupation not recorded";
 }
 
 /**
