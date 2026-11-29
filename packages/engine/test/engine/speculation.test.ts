@@ -46,6 +46,22 @@ import {
   startSpeculation,
 } from "../../src/engine/speculate.js";
 
+/** #218 cold review: lets one test make `startReply` throw after the verdict (pass-through otherwise). */
+const replyHooks = vi.hoisted(() => ({ failStartReply: false }));
+vi.mock("../../src/engine/replyStream.js", async (importOriginal) => {
+  const orig = await importOriginal<typeof import("../../src/engine/replyStream.js")>();
+  return {
+    ...orig,
+    startReply: (...args: Parameters<typeof orig.startReply>) => {
+      if (replyHooks.failStartReply) {
+        replyHooks.failStartReply = false;
+        throw new Error("startReply bug");
+      }
+      return orig.startReply(...args);
+    },
+  };
+});
+
 /** A minimal context (only what the prompt renderer reads). */
 const CTX = {
   personaId: "P-worrier",
@@ -183,6 +199,47 @@ describe("speculate.ts units (#218)", () => {
     await it.next();
     reply.abort();
     expect(speaker.signals[0]!.aborted).toBe(true);
+  });
+
+  /** #218 cold review: the adopted stream is one-shot; a second read from item 0 would replay the text twice. */
+  it("adopt() returns a one-shot stream: a second read throws", async () => {
+    const spec = startSpeculation({ speaker: slowSpeaker(["Ten ", "a day."]), ctx: CTX, strictness: "strict", now: () => 0, t0: 0 })!;
+    const adopted = spec.adopt(new AbortController().signal);
+    expect(await drain(adopted)).toBe("Ten a day.");
+    expect(() => adopted.stream(CTX, new AbortController().signal)).toThrow(/once/);
+  });
+
+  /** #218 cold review: a sentence end followed by markup (`.{F-x} `) is a sentence end for `specFirstSentence`. */
+  it("specFirstSentence: a sentence end followed by a fact marker or a tag counts", async () => {
+    for (const marker of ["{F-smoking}", "{F-smoking}[sigh]", "[sigh]"]) {
+      let clock = 0;
+      const deltas = ["Ten a day.", `${marker} `, "Since school ", "and more"];
+      const speaker: Speaker = {
+        fingerprint: () => "x",
+        async *stream(): AsyncIterable<LlmStreamItem> {
+          for (const [i, text] of deltas.entries()) {
+            clock = (i + 1) * 10;
+            yield { type: "delta", text };
+          }
+          clock = 100;
+          yield { type: "usage", inputTokens: 1, outputTokens: 1 };
+        },
+      };
+      const spec = startSpeculation({ speaker, ctx: CTX, strictness: "strict", now: () => clock, t0: 0 })!;
+      await spec.wasted(200);
+      expect(spec.timings()).toMatchObject({ specFirstToken: 10, specFirstSentence: 20 });
+    }
+  });
+
+  it("SpecBreaker.wouldTrip predicts record() without recording", () => {
+    const b = new SpecBreaker(2, 1);
+    expect(b.wouldTrip(false)).toBe(false);
+    b.record(false);
+    expect(b.wouldTrip(true)).toBe(false);
+    expect(b.wouldTrip(false)).toBe(true);
+    expect(b.open).toBe(true);
+    expect(b.record(false)).toBe(true);
+    expect(b.wouldTrip(false)).toBe(false); // already off
   });
 
   it("no fingerprint, no speculation", () => {
@@ -405,6 +462,15 @@ async function ask(r: Rig, q: string, script: BrainScript = {}, signal?: AbortSi
 }
 
 /**
+ * The session breaker's recorded window (test access to the engine's private field).
+ * @param r Rig.
+ * @returns Recorded hits (true) and misses (false).
+ */
+function breakerOf(r: Rig): boolean[] {
+  return [...(r.engine as unknown as { specBreaker: { recent: boolean[] } }).specBreaker.recent];
+}
+
+/**
  * The wording of a fact as the speculated (first) actor call of a turn had it.
  * @param req The request.
  * @param id Fact id.
@@ -514,7 +580,8 @@ describe("speculative speaker in the engine (#218)", () => {
   it("a neutral direction is ignored by default and a miss under strict", async () => {
     const neutral: BrainScript = { direction: { intent: "neutral", note: "plain" } };
     const lax = await rig({ spec: true, brainMs: 30 });
-    expect((await ask(lax, "Do you smoke?", neutral)).result.speculation?.outcome).toBe("kept");
+    // #218 cold review: the kept line says the actor did not see the (neutral) direction.
+    expect((await ask(lax, "Do you smoke?", neutral)).result.speculation).toEqual({ outcome: "kept", strictness: "neutral-direction-ignored", directionIgnored: true });
     const strict = await rig({ spec: true, strictness: "strict", brainMs: 30 });
     const s = await ask(strict, "Do you smoke?", neutral);
     expect(s.result.speculation).toMatchObject({ outcome: "mismatch", strictness: "strict", diff: ["direction"] });
@@ -591,6 +658,38 @@ describe("speculative speaker in the engine (#218)", () => {
     expect(r.llm.calls.length - before).toBe(2);
     expect(a.text).toBe((await ask(off, "Do you smoke?")).text);
     expect(a.result.events).not.toContain("speaker_error");
+  });
+
+  /** #218 cold review: a failed speculation whose request also differed is a miss (diff logged, breaker counts it). */
+  it("a failing speculative call with a different final request: outcome error with diff, a miss for the breaker", async () => {
+    const r = await rig({ spec: true, brainMs: 30 });
+    r.llm.failNext = true;
+    const a = await ask(r, "Do you smoke?", { drop: ["F-smoking"] });
+    expect(a.result.speculation).toMatchObject({ outcome: "error", diff: ["releases"] });
+    expect(breakerOf(r)).toEqual([false]);
+    const same = await rig({ spec: true, brainMs: 30 });
+    same.llm.failNext = true;
+    const b = await ask(same, "Do you smoke?");
+    expect(b.result.speculation).toEqual({ outcome: "error", strictness: "neutral-direction-ignored" });
+    expect(breakerOf(same)).toEqual([]);
+  });
+
+  /** #218 cold review: when the reply fails to start after a kept verdict, the turn is rolled back, the adopted call is
+   * aborted, and the breaker has not recorded the turn. */
+  it("startReply throwing after a kept verdict: rolled back, adopted call aborted, breaker untouched", async () => {
+    const r = await rig({ spec: true, brainMs: 30, llmDelayMs: 5 });
+    const before = r.llm.calls.length;
+    const snapBefore = r.engine.snapshot();
+    replyHooks.failStartReply = true;
+    await expect(r.engine.respond("Do you smoke and drink alcohol?")).rejects.toThrow("startReply bug");
+    expect(r.llm.calls.length - before).toBe(1);
+    expect(r.llm.calls[before]!.signal?.aborted).toBe(true);
+    expect(breakerOf(r)).toEqual([]);
+    expect(r.engine.snapshot()).toEqual(snapBefore);
+    const again = await ask(r, "Do you smoke?");
+    expect(again.reply.turn).toBe(1);
+    expect(again.result.speculation?.outcome).toBe("kept");
+    expect(breakerOf(r)).toEqual([true]);
   });
 
   it("breaker: after 8 speculated turns with fewer than 3 hits, spec_off:low_hit_rate once, then no speculation", async () => {

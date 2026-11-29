@@ -209,10 +209,17 @@ export interface SpeculationLog {
   /** The predicate in force (`EngineConfig.speculativeSpeaker.strictness`). */
   strictness: "neutral-direction-ignored" | "strict";
   /**
-   * `mismatch` only: the request parts that differed, by name (`releases`, `deflections`, `ice`, `end`, `orders`,
-   * `affect`, `direction`, another `SpeakerContext` key, or `other`). Names only, never values.
+   * `mismatch`: the request parts that differed, by name (`releases`, `deflections`, `ice`, `end`, `orders`,
+   * `affect`, `direction`, another `SpeakerContext` key, or `other`). Names only, never values. Since §3 0.3.8 also on
+   * `aborted` / `error` when the final request differed too: such a turn would have missed anyway and counts as a
+   * miss (breaker, hit rate); without `diff` an aborted / failed turn counts neither way.
    */
   diff?: string[];
+  /**
+   * Since §3 0.3.8, `kept` only: the final plan had a `neutral` stage direction that the predicate
+   * (`neutral-direction-ignored`) left out, so the actor spoke without it.
+   */
+  directionIgnored?: true;
   /** Not `kept`: tokens of the dropped speculative call (drained to its end), when it had ended by the reply's end. */
   wasted?: { inputTokens: number; outputTokens: number; cachedTokens?: number };
 }

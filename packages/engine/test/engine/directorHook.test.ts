@@ -120,4 +120,23 @@ describe("runDirector onRulePlan hook (#218)", () => {
     expect(noMs(hooked)).toEqual(noMs(plain));
     expect(hooked.events).toEqual(plain.events);
   });
+
+  /** #218 cold review: the order matcher's second reading (utterance without the order words) is shared, not repeated. */
+  it("the analyzer reads an order utterance once per reading, shared by the hook and the fallback", async () => {
+    const base = defaultDeps().analyzer(CASE, { speakerModel: "none" }, { stream: async function* () {} });
+    const calls: string[] = [];
+    const counting: TurnAnalyzer = { analyze: (u, c, s) => (calls.push(u), base.analyze(u, c, s)) };
+    const seen: DirectorResult[] = [];
+    const utterance = "Does your chest hurt? Let's do an ECG.";
+    const result = await runDirector(parts(failingAfter(30), counting), turn(utterance), { onRulePlan: (r) => seen.push(r) });
+    expect(seen).toHaveLength(1);
+    expect(result.plan.orders).toEqual([{ method: "ecg" }]);
+    expect(seen[0]!.plan).toEqual(result.plan);
+    expect(calls).toHaveLength(2); // the whole utterance, then once without the order words
+    expect(calls[0]).toBe(utterance);
+    const plainCalls: string[] = [];
+    const plain: TurnAnalyzer = { analyze: (u, c, s) => (plainCalls.push(u), base.analyze(u, c, s)) };
+    await runDirector(parts(failingAfter(30), plain), turn(utterance));
+    expect(plainCalls).toEqual(calls); // the same readings as without the hook
+  });
 });

@@ -883,18 +883,20 @@ export class RealPatientEngine implements PatientEngine {
 
   /**
    * #218: the verdict on a speculation. Equal fingerprints (both contexts normalised) and a usable call → keep it: the
-   * reply streams the speculated items. Otherwise drop it (its text is never read) and use the Speaker as usual.
-   * Records the outcome in the session's breaker. Never throws.
+   * reply streams the speculated items. Otherwise drop it (its text is never read) and use the Speaker as usual. The
+   * breaker outcome is returned, not recorded: the caller records it once the reply is registered (a turn that throws
+   * after the verdict is rolled back and must not count). Never throws.
    * @param spec The turn's speculation.
    * @param ctx The final context.
    * @param replySignal The reply's abort signal.
-   * @returns The Speaker for the reply, the turn events and the log block.
+   * @returns The Speaker for the reply, the turn events, the log block and the breaker outcome (`hit`; undefined = does
+   *   not count).
    */
   private judgeSpeculation(
     spec: TurnSpeculation,
     ctx: SpeakerContext,
     replySignal: AbortSignal,
-  ): { speaker: Speaker; events: string[]; log: SpeculationLog } {
+  ): { speaker: Speaker; events: string[]; log: SpeculationLog; hit?: boolean } {
     const { speech, strictness } = spec;
     const finalCtx = normaliseForSpec(ctx, strictness);
     let equal = false;
@@ -903,22 +905,32 @@ export class RealPatientEngine implements PatientEngine {
     } catch {
       equal = false;
     }
+    /** The breaker events of recording this outcome (`spec_off:low_hit_rate` when it would trip). */
+    const offEvents = (hit: boolean): string[] => (this.specBreaker.wouldTrip(hit) ? ["spec_off:low_hit_rate"] : []);
     if (equal && speech.adoptable()) {
-      const off = this.specBreaker.record(true);
+      // The actor does not see a neutral direction the predicate ignored (it speaks the speculated request).
+      const ignored = finalCtx !== ctx && ctx.direction !== undefined;
       return {
         speaker: speech.adopt(replySignal),
-        events: ["spec_kept", ...(off ? ["spec_off:low_hit_rate"] : [])],
-        log: { outcome: "kept", strictness },
+        events: ["spec_kept", ...offEvents(true)],
+        log: { outcome: "kept", strictness, ...(ignored ? { directionIgnored: true as const } : {}) },
+        hit: true,
       };
     }
     const state = speech.state;
     speech.drop();
-    if (state === "aborted" || state === "error") return { speaker: this.parts.speaker, events: [], log: { outcome: state, strictness } };
-    const off = this.specBreaker.record(false);
+    const diff = equal ? undefined : specDiff(speech.ctx, finalCtx);
+    if (state === "aborted" || state === "error") {
+      // A failed call whose request also differed would have missed anyway: a miss for the breaker, diff logged.
+      return diff
+        ? { speaker: this.parts.speaker, events: offEvents(false), log: { outcome: state, strictness, diff }, hit: false }
+        : { speaker: this.parts.speaker, events: [], log: { outcome: state, strictness } };
+    }
     return {
       speaker: this.parts.speaker,
-      events: ["spec_mismatch", ...(off ? ["spec_off:low_hit_rate"] : [])],
-      log: { outcome: "mismatch", strictness, diff: specDiff(speech.ctx, finalCtx) },
+      events: ["spec_mismatch", ...offEvents(false)],
+      log: { outcome: "mismatch", strictness, diff: diff ?? ["other"] },
+      hit: false,
     };
   }
 
@@ -983,24 +995,34 @@ export class RealPatientEngine implements PatientEngine {
     if (signal?.aborted) abort.abort(signal.reason);
     else signal?.addEventListener("abort", onAbort, { once: true });
     const unlink = (): void => signal?.removeEventListener("abort", onAbort);
-    // #218: the verdict comes last before the Speaker starts (nothing after it throws), so a kept speculation is
-    // always registered as this reply.
+    const asked = askedNegatives(ctx);
+    // #218: the verdict comes right before the Speaker starts. If anything from here to the registration throws, the
+    // reply's abort stops an adopted speculation (it never speaks; the transaction rolls the turn back), and the breaker
+    // records the outcome only once the reply is registered.
     const verdict = parser && spec ? this.judgeSpeculation(spec, ctx, abort.signal) : undefined;
-    const run = parser
-      ? startReply({
-          speaker: verdict?.speaker ?? this.parts.speaker,
-          ctx,
-          parser,
-          signal: abort.signal,
-          now: deps.now,
-          t0,
-          base: verdict ? { ...base, events: [...base.events, ...verdict.events] } : base,
-          canaryLeaks: parser.leaks,
-          sentencesSettled: true, // the canary cut lists decided sentences only
-          segmentInstructions: (tags) => deps.voiceStyler.instructions(profile.voice, plan.affect, tags),
-        })
-      : emptyReply({ now: deps.now, t0, base });
-    this.pending.set(replyId, { plan, run, external, abort, unlink, askedNegatives: askedNegatives(ctx) });
+    let run: ReplyRun;
+    try {
+      run = parser
+        ? startReply({
+            speaker: verdict?.speaker ?? this.parts.speaker,
+            ctx,
+            parser,
+            signal: abort.signal,
+            now: deps.now,
+            t0,
+            base: verdict ? { ...base, events: [...base.events, ...verdict.events] } : base,
+            canaryLeaks: parser.leaks,
+            sentencesSettled: true, // the canary cut lists decided sentences only
+            segmentInstructions: (tags) => deps.voiceStyler.instructions(profile.voice, plan.affect, tags),
+          })
+        : emptyReply({ now: deps.now, t0, base });
+      this.pending.set(replyId, { plan, run, external, abort, unlink, askedNegatives: asked });
+    } catch (err) {
+      abort.abort();
+      unlink();
+      throw err;
+    }
+    if (verdict?.hit !== undefined) this.specBreaker.record(verdict.hit);
     return {
       replyId,
       turn: plan.turn,

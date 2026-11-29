@@ -105,8 +105,11 @@ export interface SpecMarks {
   specFirstSentence?: number;
 }
 
-/** Sentence end in raw markup: terminal punctuation (optionally a closing quote / bracket / id) then whitespace. */
-const SENTENCE_END = /[.!?…]["')\]}]?\s/;
+/**
+ * Sentence end in raw markup: terminal punctuation, optionally a closing quote / bracket, then any fact / ICE markers
+ * (`{F-x}`) or emotion tags (`[sigh]`) the actor writes right after it, then whitespace (`"Ten a day.{F-x} Since…"`).
+ */
+const SENTENCE_END = /[.!?…]["')\]]?(?:\{[^{}\s]*\}|\[[^[\]\s]*\])*\s/;
 
 /**
  * A Speaker call started on a speculated context. Its items stay inside until `adopt()`.
@@ -211,7 +214,8 @@ export class SpeculativeSpeech {
    * Keep the speculation: a one-shot Speaker that yields every buffered item, then the rest of the call. Only after a
    * positive verdict (equal fingerprints). The reply's signal now aborts the call.
    * @param replySignal The reply's abort signal (commit, barge-in).
-   * @returns A Speaker whose `stream` ignores its arguments.
+   * @returns A Speaker whose `stream` ignores its arguments and may be called once (a second call throws: it would
+   *   replay the text from the start).
    * @throws If the speculation is not adoptable.
    */
   adopt(replySignal: AbortSignal): Speaker {
@@ -238,7 +242,14 @@ export class SpeculativeSpeech {
         this.wake = undefined;
       }
     }.bind(this);
-    return { stream: () => replay() };
+    let read = false;
+    return {
+      stream: () => {
+        if (read) throw new Error("adopted speculation can be read once");
+        read = true;
+        return replay();
+      },
+    };
   }
 
   /**
@@ -307,7 +318,8 @@ export function startSpeculation(args: {
 
 /**
  * Per-session breaker (#218): after a full window of speculated turns with fewer than `minHits` kept, speculation
- * stays off for the rest of the session. Only `kept` and `mismatch` count; aborted or failed calls do not.
+ * stays off for the rest of the session. `kept` counts as a hit; `mismatch`, and an aborted or failed call whose
+ * request also differed, as a miss; an aborted or failed call with an equal request does not count.
  */
 export class SpecBreaker {
   private readonly recent: boolean[] = [];
@@ -325,6 +337,18 @@ export class SpecBreaker {
   /** @returns True while speculation is allowed. */
   get open(): boolean {
     return !this.off;
+  }
+
+  /**
+   * Whether recording this outcome would turn speculation off (the same rule as `record`, without recording), so the
+   * event can go onto the reply before the turn is registered.
+   * @param hit True when the speculation was kept.
+   * @returns True if `record(hit)` would return true now.
+   */
+  wouldTrip(hit: boolean): boolean {
+    if (this.off) return false;
+    const next = [...this.recent, hit].slice(-this.window);
+    return next.length >= this.window && next.filter(Boolean).length < this.minHits;
   }
 
   /**

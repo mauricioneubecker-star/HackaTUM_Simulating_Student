@@ -336,6 +336,9 @@ async function ruleTurnOrders(
   return { analysis: { ...heard, topics }, orders, events: orders.map(orderFallbackEvent) };
 }
 
+/** What `ruleTurnOrders` found: the analysis to plan from, the matched orders and their events. */
+type RuleOrders = Awaited<ReturnType<typeof ruleTurnOrders>>;
+
 /**
  * The plan with the matched orders on it (T-LM13).
  * @param plan Rule plan.
@@ -395,6 +398,8 @@ export interface RuleDirectorPlan {
  * @param heard The RuleAnalyzer's reading of the utterance.
  * @param flags The turn's flags.
  * @param opts `unplacedAskBack`: apply #135 (a bare body part after "of what?" plans from no topics); brain path only.
+ *   `orders`: #218, the turn's shared `ruleTurnOrders` result, so the speculation's rule plan and the fallback read the
+ *   utterance without the order words once (with an LLM analyzer that is a paid call); absent = read here.
  * @returns The plan, its events, the new gate rapport and the two instants.
  */
 export async function ruleDirectorResult(
@@ -402,11 +407,11 @@ export async function ruleDirectorResult(
   turn: DirectorTurn,
   heard: TurnAnalysis,
   flags: TurnFlag[],
-  opts: { unplacedAskBack: boolean },
+  opts: { unplacedAskBack: boolean; orders?: () => Promise<RuleOrders> },
 ): Promise<RuleDirectorPlan> {
   const { now } = parts;
   // T-LM13: the matcher's orders (an order phrase, or the answer to a pending ask-back) go onto the rule plan.
-  const matched = await ruleTurnOrders(parts, turn, heard);
+  const matched = await (opts.orders ? opts.orders() : ruleTurnOrders(parts, turn, heard));
   const events = [...matched.events];
   // #135: a bare body part right after the patient's "of what?" is the answer to it, not a question about that part
   // (only reached when the methods asked back for are unknown, so the matcher could not complete the order).
@@ -449,6 +454,7 @@ function ruleTimings(rule: RuleDirectorPlan, analyzeMs: number, tA0: number, t0:
  * @param flags The turn's flags.
  * @param brainSettled True once the brain's decision (or failure) is in.
  * @param onRulePlan The hook.
+ * @param orders The turn's shared `ruleTurnOrders` reading (also used by the fallback).
  * @returns Nothing.
  */
 function announceRulePlan(
@@ -458,12 +464,13 @@ function announceRulePlan(
   flags: TurnFlag[],
   brainSettled: () => boolean,
   onRulePlan: NonNullable<DirectorHooks["onRulePlan"]>,
+  orders: (heard: TurnAnalysis) => Promise<RuleOrders>,
 ): void {
   const tA0 = parts.now();
   void ruleAnalysis
     .then(async (heard) => {
       if (brainSettled()) return;
-      const rule = await ruleDirectorResult(parts, turn, heard, flags, { unplacedAskBack: true });
+      const rule = await ruleDirectorResult(parts, turn, heard, flags, { unplacedAskBack: true, orders: () => orders(heard) });
       if (brainSettled()) return;
       onRulePlan({
         plan: rule.plan,
@@ -528,7 +535,15 @@ export async function runDirector(parts: DirectorParts, turn: DirectorTurn, hook
     brainSettled = true;
   };
   decided.then(settle, settle);
-  if (hooks.onRulePlan) announceRulePlan(parts, turn, ruleAnalysis, flags, () => brainSettled, hooks.onRulePlan);
+  // #218: the order matcher's reading is made once per turn and shared by the hook's rule plan and the fallback.
+  let ordersOnce: Promise<RuleOrders> | undefined;
+  /**
+   * The turn's `ruleTurnOrders` result, read once.
+   * @param heard The RuleAnalyzer's reading.
+   * @returns The shared reading.
+   */
+  const sharedOrders = (heard: TurnAnalysis): Promise<RuleOrders> => (ordersOnce ??= ruleTurnOrders(parts, turn, heard));
+  if (hooks.onRulePlan) announceRulePlan(parts, turn, ruleAnalysis, flags, () => brainSettled, hooks.onRulePlan, sharedOrders);
   try {
     decision = await decided;
   } catch (err) {
@@ -589,7 +604,7 @@ export async function runDirector(parts: DirectorParts, turn: DirectorTurn, hook
   const heard = await ruleAnalysis.catch((err: unknown) => {
     throw new RuleAnalyzerError(err);
   });
-  const rule = await ruleDirectorResult(parts, turn, heard, flags, { unplacedAskBack: true });
+  const rule = await ruleDirectorResult(parts, turn, heard, flags, { unplacedAskBack: true, orders: () => sharedOrders(heard) });
   events.push(...rule.events);
   return {
     plan: rule.plan,
