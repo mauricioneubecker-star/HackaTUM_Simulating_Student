@@ -126,7 +126,7 @@ export const DiseaseModule = z.strictObject({
   schema: z.literal("case-factory-disease/0.1"),
   id: z.string().regex(/^disease:[a-z0-9-]+$/),
   label: z.string().min(1),
-  setting: z.literal("GP"),
+  setting: z.enum(["GP", "ED", "hospital"]),
   llmDrafted: z.boolean(),
   review: z.enum(["unreviewed", "audited", "reviewed"]),
   drafter: z.strictObject({ model: z.string().min(1), promptVersion: z.string().min(1) }).nullable(),

@@ -1,0 +1,495 @@
+{
+  "schema": "case-factory-assembly/0.1",
+  "disease": "disease:migraine-noaura",
+  "note": "Derived from cases/migraine-noaura-001.case.json (#204), no LLM, review unreviewed. Dropped: F-work (the persona's job comes from the dataset row); persona-specific bracket texts (Nina/Lea) removed from F-triggers and F-impact; door note says 'woman' instead of 'young adult woman' because the persona age comes from the dataset row.",
+  "scenario": {
+    "setting": "GP",
+    "task": "history_taking",
+    "doorNote": "Woman with recurring headaches. Take a focused history. 8 minutes.",
+    "chiefComplaint": "recurring bad headaches, more often lately",
+    "learningObjectives": [
+      {
+        "id": "obj-headache",
+        "text": "characterise the headache (site, character, duration, severity, associated features) against the migraine criteria",
+        "kind": "history",
+        "evidence": {
+          "facts": [
+            "F-headache",
+            "F-duration",
+            "F-severity",
+            "F-nausea",
+            "F-light",
+            "F-onset",
+            "F-triggers"
+          ],
+          "negatives": [
+            "no flickering lights or zigzag lines before or during the headache"
+          ]
+        }
+      },
+      {
+        "id": "obj-redflags",
+        "text": "screen for headache red flags, including the change in attack frequency (same attack type, more often)",
+        "kind": "history",
+        "evidence": {
+          "facts": [
+            "F-onset"
+          ],
+          "negatives": [
+            "no sudden worst-ever headache",
+            "no fever",
+            "no neck stiffness",
+            "no weakness, numbness or trouble speaking",
+            "no new kind of headache waking her from sleep",
+            "not worse on coughing, sneezing or straining",
+            "not worse on lying down or standing up",
+            "no red or watery eye, runny nose or drooping eyelid with the pain",
+            "no head injury",
+            "no loss of vision or double vision",
+            "no weight loss"
+          ]
+        }
+      },
+      {
+        "id": "obj-meds",
+        "text": "take an exact history of acute medication (which tablets, on how many days a month) and of hormonal contraception",
+        "kind": "history",
+        "evidence": {
+          "facts": [
+            "F-analgesics",
+            "F-pill"
+          ]
+        }
+      },
+      {
+        "id": "obj-impact",
+        "text": "explore the impact on work and daily life",
+        "kind": "history",
+        "evidence": {
+          "facts": [
+            "F-impact",
+            "F-sleep"
+          ]
+        }
+      },
+      {
+        "id": "obj-family",
+        "text": "family history of headache",
+        "kind": "history",
+        "evidence": {
+          "facts": [
+            "F-family"
+          ]
+        }
+      },
+      {
+        "id": "obj-ice",
+        "text": "explore the patient's ideas, concerns and expectations, and respond to her worry",
+        "kind": "communication",
+        "evidence": {
+          "ice": [
+            "I-idea",
+            "I-concern",
+            "I-expectation"
+          ],
+          "comm": [
+            "emotional_cues"
+          ]
+        }
+      },
+      {
+        "id": "obj-imaging",
+        "text": "recognise that typical migraine with a normal neurological examination needs no brain imaging, and that imaging only for reassurance is not recommended",
+        "kind": "reasoning",
+        "evidence": {}
+      }
+    ]
+  },
+  "referencePathRef": "refpath-migraine-noaura-001",
+  "symptomFacts": {
+    "S-headache": {
+      "triggers": [
+        "specific_question:chief_complaint",
+        "specific_question:pain_site",
+        "specific_question:pain_character"
+      ],
+      "keywords": [
+        "pound",
+        "throb",
+        "one side",
+        "eye",
+        "temple"
+      ],
+      "body": {
+        "region": "head",
+        "felt": "It pounds on one side, mostly behind my left eye"
+      }
+    },
+    "S-nausea": {
+      "triggers": [
+        "specific_question:associated_symptoms"
+      ],
+      "keywords": [
+        "sick",
+        "nausea",
+        "vomit",
+        "throw up"
+      ]
+    },
+    "S-light": {
+      "triggers": [
+        "specific_question:associated_symptoms",
+        "specific_question:relief"
+      ],
+      "keywords": [
+        "light",
+        "noise",
+        "dark",
+        "quiet"
+      ]
+    }
+  },
+  "extraFacts": [
+    {
+      "id": "F-duration",
+      "category": "symptom.timing",
+      "relevance": "key",
+      "truth": "an attack lasts most of a day, about 12 to 24 hours, sometimes into the next morning (within 4 to 72 hours)",
+      "lay": "Once it starts it lasts most of the day, sometimes into the next morning.",
+      "reveal": "specific_question",
+      "triggers": [
+        "specific_question:duration"
+      ]
+    },
+    {
+      "id": "F-severity",
+      "category": "symptom",
+      "relevance": "key",
+      "truth": "moderate to severe, 7 to 8 out of 10, has to stop work and lie down; worse with routine physical activity such as climbing stairs",
+      "lay": "Seven or eight out of ten. I have to stop and lie down, even walking up the stairs makes it worse.",
+      "reveal": "specific_question",
+      "triggers": [
+        "specific_question:pain_severity"
+      ]
+    },
+    {
+      "id": "F-onset",
+      "category": "symptom.onset",
+      "relevance": "key",
+      "truth": "same kind of headache since her early twenties, a few attacks a year; over the past 6 months 4 to 5 attacks a month (headache on about 8 to 10 days a month); the attacks themselves feel the same as always",
+      "lay": "I've had them since my early twenties, a few a year. But the last six months it's four or five a month. They feel the same, just much more often.",
+      "reveal": "specific_question",
+      "triggers": [
+        "specific_question:onset",
+        "specific_question:timing"
+      ],
+      "keywords": [
+        "when",
+        "start",
+        "how often",
+        "months"
+      ]
+    },
+    {
+      "id": "F-triggers",
+      "category": "symptom",
+      "relevance": "background",
+      "truth": "attacks often follow short or irregular sleep, skipped meals and stress; often in the days around her period",
+      "lay": "Usually when I've slept badly or skipped lunch when I'm stressed. And often around my period.",
+      "reveal": "specific_question",
+      "triggers": [
+        "specific_question:triggers"
+      ],
+      "keywords": [
+        "trigger",
+        "brings it on",
+        "period"
+      ]
+    },
+    {
+      "id": "F-analgesics",
+      "category": "medication",
+      "relevance": "key",
+      "truth": "for about 4 months takes ibuprofen 400 mg or an over-the-counter combination tablet (aspirin, paracetamol, caffeine) on nearly every headache day, 8 to 10 days a month, often 2 to 3 tablets a day; has never tried a triptan",
+      "lay": "Okay, honestly: ibuprofen or those combination tablets with caffeine, on eight to ten days a month. Often two or three a day.",
+      "reveal": "specific_question",
+      "triggers": [
+        "specific_question:medication",
+        "asks_medication_list"
+      ],
+      "keywords": [
+        "painkiller",
+        "tablets",
+        "pills",
+        "ibuprofen",
+        "medication"
+      ]
+    },
+    {
+      "id": "F-pill",
+      "category": "medication",
+      "relevance": "risk_factor",
+      "truth": "combined oral contraceptive pill for about 8 years",
+      "lay": "I'm on the pill, the normal combined one, for about eight years now.",
+      "reveal": "specific_question",
+      "triggers": [
+        "specific_question:medication",
+        "asks_medication_list",
+        "specific_question:sexual_history"
+      ],
+      "keywords": [
+        "pill",
+        "contraception",
+        "contraceptive"
+      ]
+    },
+    {
+      "id": "F-impact",
+      "category": "social",
+      "relevance": "key",
+      "truth": "has missed work 3 times this month because of attacks, afraid of being seen as unreliable",
+      "lay": "I've called in sick three times this month. I'm scared they'll think I can't cope.",
+      "reveal": "rapport",
+      "triggers": [
+        "specific_question:occupation",
+        "specific_question:stress",
+        "rapport>=0.55"
+      ],
+      "keywords": [
+        "sick days",
+        "missed work",
+        "time off"
+      ]
+    },
+    {
+      "id": "F-sleep",
+      "category": "social",
+      "relevance": "background",
+      "truth": "sleeps 5 to 6 hours a night in busy weeks or after night shifts, irregular",
+      "lay": "Five or six hours when it's busy. Not great, I know.",
+      "reveal": "specific_question",
+      "triggers": [
+        "specific_question:sleep"
+      ],
+      "keywords": [
+        "sleep",
+        "bed"
+      ]
+    },
+    {
+      "id": "F-family",
+      "category": "family_history",
+      "relevance": "risk_factor",
+      "truth": "mother has migraine",
+      "lay": "My mum gets migraines, she always has.",
+      "reveal": "specific_question",
+      "triggers": [
+        "specific_question:family_history"
+      ],
+      "keywords": [
+        "family",
+        "mother",
+        "mum",
+        "parents"
+      ]
+    },
+    {
+      "id": "F-caffeine",
+      "category": "social",
+      "relevance": "background",
+      "truth": "4 to 5 cups of coffee a day, often skips lunch",
+      "lay": "Four or five coffees a day. And I skip lunch a lot.",
+      "reveal": "specific_question",
+      "triggers": [
+        "specific_question:diet"
+      ],
+      "keywords": [
+        "coffee",
+        "caffeine",
+        "eat",
+        "lunch"
+      ]
+    },
+    {
+      "id": "F-alcohol",
+      "category": "social.alcohol",
+      "relevance": "background",
+      "truth": "a glass or two of wine at the weekend",
+      "lay": "A glass or two of wine at the weekend.",
+      "reveal": "specific_question",
+      "triggers": [
+        "specific_question:alcohol"
+      ],
+      "keywords": [
+        "alcohol",
+        "wine",
+        "drink"
+      ]
+    },
+    {
+      "id": "F-smoking",
+      "category": "social.smoking",
+      "relevance": "background",
+      "truth": "never smoked",
+      "lay": "No, never smoked.",
+      "reveal": "specific_question",
+      "triggers": [
+        "specific_question:smoking"
+      ],
+      "keywords": [
+        "smoke",
+        "cigarette"
+      ]
+    },
+    {
+      "id": "F-past",
+      "category": "history",
+      "relevance": "background",
+      "truth": "otherwise healthy, no other conditions, no operations",
+      "lay": "Otherwise I'm healthy. Nothing else, no operations.",
+      "reveal": "specific_question",
+      "triggers": [
+        "specific_question:past_history",
+        "specific_question:surgery"
+      ],
+      "keywords": [
+        "illness",
+        "conditions",
+        "operation"
+      ]
+    },
+    {
+      "id": "F-allergy",
+      "category": "allergy",
+      "relevance": "background",
+      "truth": "no known drug allergies",
+      "lay": "No allergies that I know of.",
+      "reveal": "specific_question",
+      "triggers": [
+        "specific_question:allergies"
+      ],
+      "keywords": [
+        "allergy",
+        "allergic"
+      ]
+    }
+  ],
+  "conditions": [
+    {
+      "id": "D-2",
+      "label": "frequent acute analgesic use (ibuprofen or an over-the-counter combination tablet on 8 to 10 days a month for 4 months): at the medication-overuse threshold, but headache on fewer than 15 days a month, so no medication-overuse headache yet",
+      "role": "comorbidity"
+    }
+  ],
+  "exam": [
+    {
+      "id": "X-neuro",
+      "region": "nervous system",
+      "manoeuvre": "other",
+      "finding": "cranial nerves, power, tone, reflexes, sensation, coordination and gait normal",
+      "reaction": "none"
+    },
+    {
+      "id": "X-fundi",
+      "region": "eyes",
+      "manoeuvre": "inspect",
+      "finding": "fundoscopy: optic discs sharp, no papilloedema",
+      "reaction": "none"
+    },
+    {
+      "id": "X-neck",
+      "region": "neck",
+      "manoeuvre": "palpate",
+      "finding": "full range of movement, no meningism, no tenderness",
+      "reaction": "none"
+    },
+    {
+      "id": "X-bp",
+      "region": "arm",
+      "manoeuvre": "blood_pressure",
+      "finding": "118/76 mmHg",
+      "reaction": "none"
+    },
+    {
+      "id": "X-pulse",
+      "region": "wrist",
+      "manoeuvre": "pulse",
+      "finding": "72/min, regular",
+      "reaction": "none"
+    },
+    {
+      "id": "X-temp",
+      "region": "ear",
+      "manoeuvre": "temperature",
+      "finding": "36.7 °C",
+      "reaction": "none"
+    }
+  ],
+  "diagnostics": {
+    "labsPanel": "Laboratory tests",
+    "imaging": [
+      {
+        "modality": "xray",
+        "region": "chest",
+        "imageBankId": "ib-7c2e",
+        "report": "PA view. Lungs clear, no consolidation, pleural effusion or pneumothorax. Heart size and mediastinal contours normal. Costophrenic angles sharp. Bony thorax unremarkable.",
+        "impression": "No acute cardiopulmonary abnormality."
+      },
+      {
+        "modality": "mri",
+        "region": "head",
+        "imageBankId": "ib-e58b",
+        "report": "Axial T2-weighted image through the lateral ventricles and basal ganglia. Ventricles and sulci of normal width, midline not shifted. Grey and white matter with normal signal, no focal lesion, no mass effect.",
+        "impression": "No abnormality on this image."
+      }
+    ],
+    "labs": [
+      {
+        "name": "haemoglobin",
+        "value": 13.1,
+        "unit": "g/dL",
+        "ref": "12.0-15.5 (f)"
+      },
+      {
+        "name": "leukocytes",
+        "value": 6.2,
+        "unit": "10^9/L",
+        "ref": "4.0-10.0"
+      },
+      {
+        "name": "platelets",
+        "value": 262,
+        "unit": "10^9/L",
+        "ref": "150-400"
+      },
+      {
+        "name": "CRP",
+        "value": "<5",
+        "unit": "mg/L",
+        "ref": "<5"
+      },
+      {
+        "name": "sodium",
+        "value": 139,
+        "unit": "mmol/L",
+        "ref": "135-145"
+      },
+      {
+        "name": "creatinine",
+        "value": 68,
+        "unit": "µmol/L",
+        "ref": "45-90 (f)"
+      },
+      {
+        "name": "TSH",
+        "value": 1.8,
+        "unit": "mU/L",
+        "ref": "0.4-4.0"
+      }
+    ],
+    "ecg": {
+      "record": "PTB-XL:TBD",
+      "report": "sinus rhythm 72/min, normal ECG"
+    }
+  }
+}

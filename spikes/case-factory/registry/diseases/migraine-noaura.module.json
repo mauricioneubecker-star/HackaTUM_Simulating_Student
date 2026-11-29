@@ -1,0 +1,365 @@
+{
+  "schema": "case-factory-disease/0.1",
+  "id": "disease:migraine-noaura",
+  "label": "migraine without aura, episodic, increasing attack frequency",
+  "setting": "GP",
+  "llmDrafted": false,
+  "review": "unreviewed",
+  "drafter": null,
+  "source": {
+    "title": "Authored case cases/migraine-noaura-001.case.json (no guideline excerpts curated yet)",
+    "awmfRegisterNo": "none",
+    "version": "authored case, reviewed 2026-11-28",
+    "url": "https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student",
+    "excerptFile": "guidelines/migraine-noaura.authored-case.excerpts.md"
+  },
+  "symptoms": [
+    {
+      "id": "S-headache",
+      "category": "symptom.character",
+      "relevance": "key",
+      "truth": "recurrent attacks of unilateral (mostly left, behind the eye and temple) pulsating headache",
+      "lay": "It pounds on one side, mostly behind my left eye, like a heartbeat in my head.",
+      "disclosure": "open_question",
+      "askToReveal": "Open question about the chief complaint, then ask where it hurts and what it feels like.",
+      "cites": [
+        "E01"
+      ]
+    },
+    {
+      "id": "S-nausea",
+      "category": "symptom.associated",
+      "relevance": "key",
+      "truth": "nausea with every attack, vomited a few times",
+      "lay": "I feel sick with it, and a few times I've actually thrown up.",
+      "disclosure": "specific_question",
+      "askToReveal": "Ask about other symptoms with the headache.",
+      "cites": [
+        "E01"
+      ]
+    },
+    {
+      "id": "S-light",
+      "category": "symptom.associated",
+      "relevance": "key",
+      "truth": "photophobia and phonophobia during attacks; lies down in a dark, quiet room, which helps a little",
+      "lay": "Light and noise are unbearable then. I lie in a dark, quiet room, that helps a bit.",
+      "disclosure": "specific_question",
+      "askToReveal": "Ask about light, noise and what helps.",
+      "cites": [
+        "E01"
+      ]
+    }
+  ],
+  "pertinentNegatives": [
+    {
+      "id": "N-no-aura",
+      "text": "no flickering lights or zigzag lines before or during the headache",
+      "rulesOut": [
+        "DD-aura-migraine"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-thunderclap",
+      "text": "no sudden worst-ever headache",
+      "rulesOut": [
+        "DD-secondary-headache"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-fever",
+      "text": "no fever",
+      "rulesOut": [
+        "DD-secondary-headache"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-neck-stiffness",
+      "text": "no neck stiffness",
+      "rulesOut": [
+        "DD-secondary-headache"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-focal-deficit",
+      "text": "no weakness, numbness or trouble speaking",
+      "rulesOut": [
+        "DD-secondary-headache"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-waking-headache",
+      "text": "no new kind of headache waking her from sleep",
+      "rulesOut": [
+        "DD-secondary-headache"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-cough-strain",
+      "text": "not worse on coughing, sneezing or straining",
+      "rulesOut": [
+        "DD-secondary-headache"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-head-injury",
+      "text": "no head injury",
+      "rulesOut": [
+        "DD-secondary-headache"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-visual-loss",
+      "text": "no loss of vision or double vision",
+      "rulesOut": [
+        "DD-secondary-headache"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-faint-seizure",
+      "text": "no fainting or seizures",
+      "rulesOut": [
+        "DD-secondary-headache"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-posture-change",
+      "text": "not worse on lying down or standing up",
+      "rulesOut": [
+        "DD-secondary-headache"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-autonomic-signs",
+      "text": "no red or watery eye, runny nose or drooping eyelid with the pain",
+      "rulesOut": [
+        "DD-cluster-headache"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-not-pregnant",
+      "text": "not pregnant",
+      "rulesOut": [
+        "DD-secondary-headache"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-weight-loss",
+      "text": "no weight loss",
+      "rulesOut": [
+        "DD-secondary-headache"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-confusion",
+      "text": "no confusion or change in personality",
+      "rulesOut": [
+        "DD-secondary-headache"
+      ],
+      "cites": [
+        "E02"
+      ]
+    }
+  ],
+  "riskFactors": [
+    {
+      "id": "R-family-migraine",
+      "label": "a mother with migraine",
+      "kind": "family_history",
+      "direction": "raises",
+      "strength": "moderate",
+      "note": "Authored case: F-family marked risk_factor. Strength is a module-author placeholder.",
+      "cites": [
+        "E04"
+      ]
+    },
+    {
+      "id": "R-hormonal-contraception",
+      "label": "combined oral contraceptive pill",
+      "kind": "history",
+      "direction": "raises",
+      "strength": "moderate",
+      "note": "Authored case: F-pill marked risk_factor. Strength is a module-author placeholder.",
+      "cites": [
+        "E04"
+      ]
+    }
+  ],
+  "constraints": [
+    {
+      "id": "C-male-out-of-scope",
+      "label": "men (the authored case is written for a female patient: pill, periods, pregnancy question)",
+      "sex": "male",
+      "ageMax": 0,
+      "strength": "hard",
+      "weightBasis": "author_judgement",
+      "reason": "The authored case is for a woman; its contraceptive and period facts make no sense for a man. A band of age zero and under rejects every adult man (the schema has no sex-only exclusion).",
+      "cites": [
+        "E03"
+      ]
+    },
+    {
+      "id": "C-female-age-range",
+      "label": "women of an age that fits the authored history (migraine since the early twenties, pill, periods)",
+      "sex": "female",
+      "ageMin": 25,
+      "ageMax": 55,
+      "strength": "hard",
+      "weightBasis": "author_judgement",
+      "reason": "Authored: women aged twenty-five to thirty-four. The hard floor of twenty-five and ceiling of fifty-five are the module author's conservative outer limits (history since the early twenties; periods and pill still plausible). Unreviewed.",
+      "cites": [
+        "E03"
+      ]
+    },
+    {
+      "id": "C-female-authored-band",
+      "label": "women in the authored case age range",
+      "sex": "female",
+      "ageMin": 25,
+      "ageMax": 34,
+      "strength": "weight",
+      "weight": 2,
+      "weightBasis": "author_judgement",
+      "reason": "The authored case lists women aged twenty-five to thirty-four; sampling multiplier is our choice.",
+      "cites": [
+        "E03"
+      ]
+    },
+    {
+      "id": "C-female-older-than-authored",
+      "label": "women older than the authored case age range",
+      "sex": "female",
+      "ageMin": 35,
+      "ageMax": 55,
+      "strength": "warn",
+      "weightBasis": "author_judgement",
+      "reason": "Older than the authored twenty-five to thirty-four range; the case facts still apply but the author did not review it.",
+      "cites": [
+        "E03"
+      ]
+    }
+  ],
+  "redFlags": [
+    {
+      "id": "RF-thunderclap",
+      "text": "sudden worst-ever headache",
+      "implication": "urgent_admission",
+      "expectedInThisDisease": false,
+      "cites": [
+        "E02",
+        "E05"
+      ]
+    },
+    {
+      "id": "RF-fever-neck-stiffness",
+      "text": "fever or neck stiffness with the headache",
+      "implication": "urgent_admission",
+      "expectedInThisDisease": false,
+      "cites": [
+        "E02",
+        "E05"
+      ]
+    },
+    {
+      "id": "RF-focal-deficit",
+      "text": "weakness, numbness or trouble speaking",
+      "implication": "urgent_admission",
+      "expectedInThisDisease": false,
+      "cites": [
+        "E02",
+        "E05"
+      ]
+    },
+    {
+      "id": "RF-new-pattern",
+      "text": "a new kind of headache that wakes her from sleep, or one that is worse on coughing, straining or lying down",
+      "implication": "urgent_referral",
+      "expectedInThisDisease": false,
+      "cites": [
+        "E02",
+        "E05"
+      ]
+    },
+    {
+      "id": "RF-visual-loss",
+      "text": "loss of vision or double vision",
+      "implication": "urgent_referral",
+      "expectedInThisDisease": false,
+      "cites": [
+        "E02",
+        "E05"
+      ]
+    }
+  ],
+  "differential": [
+    {
+      "id": "DD-aura-migraine",
+      "label": "migraine with aura",
+      "distinguishing": "flickering lights or zigzag lines before or during the headache; the case has none",
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "DD-secondary-headache",
+      "label": "secondary headache (bleeding, infection, mass or other cause)",
+      "distinguishing": "the red-flag features of the authored case (sudden onset, fever, neck stiffness, deficits, new pattern, pressure-related); the case has none",
+      "cites": [
+        "E02",
+        "E05"
+      ]
+    },
+    {
+      "id": "DD-cluster-headache",
+      "label": "cluster headache and similar autonomic headaches",
+      "distinguishing": "red or watery eye, runny nose or drooping eyelid with the pain; the case has none",
+      "cites": [
+        "E02"
+      ]
+    }
+  ],
+  "scoreItems": [],
+  "scoreBands": []
+}

@@ -1,0 +1,8 @@
+{
+  "schema": "case-factory-assembly-v2/0.1",
+  "disease": "disease:migraine-noaura",
+  "note": "assembly@2 overlay (#204). Intentionally empty: no seeded exposure and no extra negatives. Review unreviewed.",
+  "extraFacts": [],
+  "pertinentNegatives": [],
+  "constraintOverrides": []
+}
