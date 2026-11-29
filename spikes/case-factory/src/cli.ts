@@ -10,7 +10,8 @@
  * `--max-usd` caps the spend of THIS PROCESS only. Spend across processes accumulates in the ledger file
  * (`--budget-ledger`, default `spikes/case-factory/cache/spend.json`, local and gitignored) and is capped by `--max-usd-total` if given.
  */
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import type { MvpPersona } from "@vip/shared";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { createUsageRecorder } from "../../../packages/engine/src/usage/recorder.js";
@@ -19,6 +20,7 @@ import { createCachedLlm, DEFAULT_MODEL, readLedger } from "./llm.js";
 import { defaultOutDir, explain, generate } from "./pipeline.js";
 import { ENRICH_PROMPT_VERSION, ENRICH_PROMPT_VERSION_V3, type EnrichVersion } from "./persona/enrich.js";
 import { ASSEMBLY_VERSIONS, DEFAULT_ASSEMBLY_VERSION, type AssemblyVersion } from "./assembly.js";
+import { authoredRow, type AuthoredPersonaInput } from "./persona/authored.js";
 import { createRealStages } from "./stages-real.js";
 import { defaultLints } from "./lints.js";
 import { DEFAULT_BEHAVIOUR_MAP, loadRows, parseBehaviourMap, type BehaviourMapVersion } from "./persona/sample.js";
@@ -31,6 +33,8 @@ export interface CliArgs {
   command: "generate" | "explain";
   disease: string;
   row: number;
+  /** `<caseId>/<personaId>` of an authored persona kept as written (#208, D-CM93); then `row` is its stand-in row (`--row` not needed). */
+  person?: string;
   seed: number;
   live: boolean;
   /** Spend cap for this process only. */
@@ -71,7 +75,7 @@ export interface ReportArgs {
 export const DEFAULT_LEDGER = join(import.meta.dirname, "..", "cache", "spend.json");
 
 /** Usage text (also printed on `--help`). */
-export const USAGE = `usage: case generate|explain --disease <id> --row <n> [--seed <s>] [--live] [--max-usd 1.5] [--max-usd-total <usd>] [--budget-ledger <file>] [--model <m>] [--audit-model <m>] [--audit-reasoning medium] [--assembly assembly@1|assembly@2]
+export const USAGE = `usage: case generate|explain --disease <id> (--row <n> | --person <caseId>/<personaId>) [--seed <s>] [--live] [--max-usd 1.5] [--max-usd-total <usd>] [--budget-ledger <file>] [--model <m>] [--audit-model <m>] [--audit-reasoning medium] [--assembly assembly@1|assembly@2]
   --live              paid calls (needs an explicit yes); default is free replay from the cache
   --max-usd <usd>     spend cap for THIS PROCESS only (default 1.5); a second process starts again at 0
   --max-usd-total     cap on the ledger total across all processes (off if omitted)
@@ -147,6 +151,7 @@ export function parseCliArgs(argv: string[]): CliArgs {
     options: {
       disease: { type: "string" },
       row: { type: "string" },
+      person: { type: "string" },
       seed: { type: "string", default: "7" },
       live: { type: "boolean", default: false },
       "max-usd": { type: "string", default: "1.5" },
@@ -166,6 +171,7 @@ export function parseCliArgs(argv: string[]): CliArgs {
   if (values.help) throw new Error(USAGE);
   if (command !== "generate" && command !== "explain") throw new Error(USAGE);
   if (!values.disease) throw new Error("--disease is required");
+  if (values.person !== undefined && !/^[\w.-]+\/[\w.-]+$/.test(values.person)) throw new Error("--person must be <caseId>/<personaId>, e.g. angina-stable-001/P-worrier");
   const num = (name: string, v: string | undefined): number => {
     const n = Number(v);
     if (v === undefined || v === "" || !Number.isFinite(n)) throw new Error(`--${name} must be a number`);
@@ -183,7 +189,8 @@ export function parseCliArgs(argv: string[]): CliArgs {
     enrichVersion: values["enrich-version"] === "3" ? ENRICH_PROMPT_VERSION_V3 : ENRICH_PROMPT_VERSION,
     auditReasoning: reasoning as CliArgs["auditReasoning"],
     disease: values.disease,
-    row: num("row", values.row),
+    row: values.person !== undefined && values.row === undefined ? 0 : num("row", values.row),
+    ...(values.person !== undefined ? { person: values.person } : {}),
     seed: num("seed", values.seed),
     live: values.live ?? false,
     maxUsd: num("max-usd", values["max-usd"]),
@@ -194,6 +201,22 @@ export function parseCliArgs(argv: string[]): CliArgs {
     behaviourMap,
     lieRule: values["lie-rule"] ? parseLieRule(values["lie-rule"]) : LIE_RULE_FOR_MAP[behaviourMap],
   };
+}
+
+/**
+ * Authored persona for `--person` (#208, D-CM93): read from `cases/<caseId>.case.json`.
+ * @param root Repo root.
+ * @param person `<caseId>/<personaId>`.
+ * @returns The persona input for the pipeline.
+ * @throws If the case or the persona does not exist.
+ */
+export function loadAuthoredPerson(root: string, person: string): AuthoredPersonaInput {
+  const [caseId, personaId] = person.split("/") as [string, string];
+  const file = join(root, "cases", `${caseId}.case.json`);
+  if (!existsSync(file)) throw new Error(`--person: no authored case ${file}`);
+  const found = (JSON.parse(readFileSync(file, "utf8")) as { personas: MvpPersona[] }).personas.find((p) => p.id === personaId);
+  if (!found) throw new Error(`--person: case ${caseId} has no persona ${personaId}`);
+  return { baseCaseId: caseId, persona: found };
 }
 
 /**
@@ -213,8 +236,10 @@ export async function main(argv: string[], injected?: Stages): Promise<number> {
     }
   }
   const a = parseCliArgs(argv);
-  const stages = injected ?? createRealStages({ enrichVersion: a.enrichVersion, assemblyVersion: a.assembly, behaviourMap: a.behaviourMap, lieRule: a.lieRule });
   const root = findRepoRoot();
+  const authored = a.person ? loadAuthoredPerson(root, a.person) : undefined;
+  if (authored) a.row = authoredRow(authored);
+  const stages = injected ?? createRealStages({ ...(authored ? { authored } : {}), enrichVersion: a.enrichVersion, assemblyVersion: a.assembly, behaviourMap: a.behaviourMap, lieRule: a.lieRule });
   if (a.live) {
     const envFile = join(root, ".env");
     if (!process.env.OPENAI_API_KEY && existsSync(envFile)) process.loadEnvFile(envFile);

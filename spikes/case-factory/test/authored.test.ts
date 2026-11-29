@@ -11,6 +11,7 @@ import { validateCase } from "../../../packages/engine/src/cases/validate.js";
 import { createCachedLlm, type Transport } from "../src/llm.js";
 import { defaultLints } from "../src/lints.js";
 import { authoredCaseId, authoredRow, type AuthoredPersonaInput } from "../src/persona/authored.js";
+import { loadAuthoredPerson, parseCliArgs } from "../src/cli.js";
 import { explain, generate } from "../src/pipeline.js";
 import { createRealStages } from "../src/stages-real.js";
 
@@ -92,5 +93,14 @@ describe("authored persona as pipeline input (#208, D-CM93)", () => {
     const f = fake();
     await expect(run(FRANK, "pneumonia-cap", tmp(), tmp(), "live", f.transport)).rejects.toThrow(/hard constraint failed/);
     expect(f.calls).toEqual({});
+  });
+
+  it("--person parses without --row and loads the authored persona (replay explain is free)", () => {
+    const a = parseCliArgs(["generate", "--disease", "t2dm-newonset", "--person", "angina-stable-001/P-worrier"]);
+    expect(a.person).toBe("angina-stable-001/P-worrier");
+    expect(loadAuthoredPerson(root, a.person!).persona.person.name).toBe("Linda Hoffmann");
+    expect(() => parseCliArgs(["generate", "--disease", "x", "--person", "../etc/passwd"])).toThrow(/--person/);
+    expect(() => loadAuthoredPerson(root, "angina-stable-001/P-nope")).toThrow(/no persona/);
+    expect(() => parseCliArgs(["generate", "--disease", "x"])).toThrow(/--row/);
   });
 });
