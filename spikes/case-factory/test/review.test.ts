@@ -154,7 +154,9 @@ describe("batch diversity report (#161)", () => {
     expect(ageBand(58)).toBe("50-59");
   });
   it("summarises the committed generated cases (#161)", () => {
-    const r = batchReport(caseRows(loadGeneratedCases(GENERATED)), loadRows());
+    // The angina batch only: other diseases' cases (#186) and local gitignored gen-var-* variants (#203) live in the same folder.
+    const angina = loadGeneratedCases(GENERATED).filter((g) => /^gen-angina-stable-r\d+-s\d+$/.test(g.caseFile.caseId));
+    const r = batchReport(caseRows(angina), loadRows());
     expect(r.n).toBe(3);
     expect(r.lieRate).toBe(0.333);
     expect(r.rows.map((x) => x.name)).toEqual(["Detlef Huber", "Heike Fuchs", "Angelika Schmitt"]);
@@ -180,7 +182,7 @@ describe("batch diversity report (#161)", () => {
     expect(parseReportArgs(["report", "--sample", "50", "--behaviour-map", "1"])).toMatchObject({ behaviourMap: "behaviour-map@1", lieRule: "lie-rule@1" }); // paired rule (#163)
     expect(parseReportArgs(["report", "--sample", "50", "--lie-rule", "1"])).toMatchObject({ behaviourMap: "behaviour-map@2", lieRule: "lie-rule@1" });
     expect(() => parseReportArgs(["report", "--sample", "0"])).toThrow(/positive integer/);
-    expect(runReport(parseReportArgs(["report"]), ROOT)).toMatch(/Batch diversity report: 3 persona/);
+    expect(runReport(parseReportArgs(["report"]), ROOT)).toMatch(/Batch diversity report: \d+ persona/);
     expect(JSON.parse(runReport(parseReportArgs(["report", "--sample", "30", "--json"]), ROOT)).n).toBe(30);
   });
 });

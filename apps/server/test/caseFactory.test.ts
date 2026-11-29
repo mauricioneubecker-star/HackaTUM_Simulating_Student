@@ -132,15 +132,16 @@ describe("Case lab routes (CASE_FACTORY=1)", () => {
     expect(Object.keys(p.rows[0]!).sort()).toEqual(["age", "household", "index", "occupation", "place", "sex"]);
   });
 
-  it.skipIf(REPLAY_CACHE_STALE)("explains angina row 0 seed 7 from the cache (enriched) and row 1 without enrichment", async () => {
+  it.skipIf(REPLAY_CACHE_STALE)("explains angina row 0 seed 7 from the cache (enriched) and row 4 without enrichment", async () => {
     const a = await start(true);
     const e = (await post(a, "/api/case-factory/explain", { disease: "angina-stable", row: 0, seed: 7 })).json() as CaseFactoryExplainResponse;
     expect(e).toMatchObject({ row: 0, accepted: true, enriched: true });
     expect(e.constraints.length).toBeGreaterThan(3);
     expect(e.constraints.every((c) => ["pass", "warn", "reject"].includes(c.status))).toBe(true);
     expect(e.text).toContain("Checks after persona enrichment");
-    const e1 = (await post(a, "/api/case-factory/explain", { disease: "angina-stable", row: 1, seed: 7 })).json() as CaseFactoryExplainResponse;
-    expect(e1).toMatchObject({ row: 1, accepted: true, enriched: false });
+    const e1 = (await post(a, "/api/case-factory/explain", { disease: "angina-stable", row: 4, seed: 7 })).json() as CaseFactoryExplainResponse;
+    // Row 1 is enriched since the #186 t2dm run (the enrichment cache is per row and seed, not per disease).
+    expect(e1).toMatchObject({ row: 4, accepted: true, enriched: false });
   });
 
   it("validates bodies: unknown disease, row out of range, bad seed", async () => {
