@@ -18,6 +18,7 @@ import {
   createBrainGuard,
   evidenceInUtterance,
   guardBrainAnalysis,
+  hasClosingPhrase,
   isBrainDecisionShape,
   safeId,
 } from "../../src/director/brainGuard.js";
@@ -730,6 +731,24 @@ describe("deflections, end, direction (step 3)", () => {
     expect(ruleOnly.end).toBeUndefined();
     const brainClosing = g.guard({ flags: [], ...base(), decision: dec({ analysis: brainAnalysis([], ["closing"]) }), utterance: "Thank you, that's all." });
     expect(brainClosing.end).toEqual({ exitLine: "Right. Thanks, doctor. I'll tell Petra." });
+  });
+
+  it("a brain `closing` act without `end: true` or a closing phrase does not end the talk (Mauricio's test 2026-11-29)", () => {
+    const g = guardFor(ANGINA, "P-worrier");
+    const order = g.guard({ flags: [], ...base(), decision: dec({ analysis: brainAnalysis([], ["closing"]) }), utterance: "Okay, then let's do an X-ray then." });
+    expect(order.end).toBeUndefined();
+    expect(order.events).toContain("end_unconfirmed_closing");
+    const said = g.guard({ flags: [], ...base(), decision: dec({ analysis: brainAnalysis([], ["closing"]), end: true }), utterance: "Okay, then let's do an X-ray then." });
+    expect(said.end).toEqual({ exitLine: "Thank you, really. That helps a bit." });
+    const bye = g.guard({ flags: [], ...base(), decision: dec({ analysis: brainAnalysis([], ["closing"]) }), utterance: "Thanks for your time, goodbye." });
+    expect(bye.end).toBeDefined();
+  });
+
+  it("hasClosingPhrase: whole closing phrases only, apostrophes dropped", () => {
+    expect(hasClosingPhrase("Thank you, that's all from me.")).toBe(true);
+    expect(hasClosingPhrase("No more questions.")).toBe(true);
+    expect(hasClosingPhrase("Okay, let's do an X-ray then.")).toBe(false);
+    expect(hasClosingPhrase("Maybe it's nothing at all.")).toBe(false);
   });
 
   it.each([

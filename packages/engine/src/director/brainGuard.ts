@@ -89,6 +89,7 @@ import {
 import type { BlockRule } from "./releaseAllowed.js";
 import { factStateOf, gateRapportOf, isRuleWarm } from "./releaseAllowed.js";
 import { findAbbreviations } from "../eval/lexicon.js";
+import { ACT_LEXICON } from "./lexicon.js";
 import { guardOrders, insideOrderEvidence, ORDER_GUARD_EVENT, planOrders } from "../diagnostics/orderGuard.js"; // #135
 
 /** Max ICE items the brain may release per turn (CONTRACTS §1: ≤ 1 ICE item per open question). */
@@ -128,6 +129,8 @@ export const GUARD_EVENT = {
   DIRECTION_LEAK: "direction_dropped_leak",
   DIRECTION_REF_DROPPED: "direction_ref_dropped:",
   END_IGNORED: "end_ignored_no_trigger",
+  /** The brain tagged `closing` but neither said `end: true` nor did the student use a closing phrase: no end. */
+  END_UNCONFIRMED: "end_unconfirmed_closing",
   /** `topic_dropped_jargon:<topic>` (#184): the topic's evidence is only clinical abbreviations the student did not explain. */
   TOPIC_JARGON: "topic_dropped_jargon:",
   /** `release_dropped_jargon:<id>` (#184): a release whose evidence is only unexplained abbreviations. */
@@ -143,6 +146,19 @@ const STAGE_INTENTS: ReadonlySet<StageIntent> = new Set<StageIntent>([
   "open_up", "deflect", "minimise", "worry", "irritated", "joke", "hesitate", "neutral",
 ]);
 const RELEASE_STAGES: ReadonlySet<FactStage> = new Set<FactStage>(["vague", "full", "untruth", "corrected"]);
+
+/** Closing phrases beyond the rule lexicon's (apostrophes dropped, like the lexicon). */
+const EXTRA_CLOSING = ["thank you for your time", "thanks for your time", "thank you for coming", "were done", "we are done", "have a nice day", "get well soon"];
+
+/**
+ * Does the utterance contain a real closing phrase ("that's all", "goodbye", "thank you for your time", ...)?
+ * @param utterance The student's utterance.
+ * @returns True when a closing phrase of ACT_LEXICON.closing or EXTRA_CLOSING occurs as whole words.
+ */
+export function hasClosingPhrase(utterance: string): boolean {
+  const text = ` ${normaliseText(utterance.replace(/['‘’ʼ]/g, ""))} `;
+  return [...(ACT_LEXICON.closing ?? []), ...EXTRA_CLOSING].some((p) => text.includes(` ${p} `));
+}
 
 /**
  * Lower-case, unify apostrophes, turn every non-alphanumeric run into one space.
@@ -678,7 +694,13 @@ export class BrainGuard {
       }
       if (!deflections.some((x) => x.topic === topic)) deflections.push({ topic, reason: d.reason });
     }
-    const end = this.policy.endTrigger(analysis);
+    // Mauricio's test 2026-11-29: "Okay, let's do an X-ray then." came back with the act `closing` (but `end: false`),
+    // and Linda's closing end trigger ended the call mid-interview. A brain `closing` act only ends the talk when the
+    // brain also says `end: true` or the student used a real closing phrase (the rule lexicon: "that's all", "bye", ...).
+    const closingOk = decision.end === true || utterance === undefined || hasClosingPhrase(utterance); // no utterance: as before
+    const endAnalysis = closingOk ? analysis : { ...analysis, acts: analysis.acts.filter((a) => a !== "closing") };
+    const end = this.policy.endTrigger(endAnalysis);
+    if (!end && !closingOk && this.policy.endTrigger(analysis)) events.push(GUARD_EVENT.END_UNCONFIRMED);
     if (decision.end === true && !end) events.push(GUARD_EVENT.END_IGNORED);
     const direction = this.guardDirection(state, decision.direction, releases, iceReleases, events);
 
