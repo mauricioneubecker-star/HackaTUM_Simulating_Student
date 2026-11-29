@@ -254,6 +254,14 @@ describe("GET /api/case-factory/cached", () => {
     ]);
   });
 
+  it("reports live: true only when CASE_FACTORY_LIVE allows paid generation (#208)", async () => {
+    let a = await start(true, { live: false });
+    expect(((await a.inject({ method: "GET", url: "/api/case-factory/cached" })).json() as CaseFactoryCachedResponse).live).toBeUndefined();
+    await a.close();
+    a = await start(true, { live: true });
+    expect(((await a.inject({ method: "GET", url: "/api/case-factory/cached" })).json() as CaseFactoryCachedResponse).live).toBe(true);
+  });
+
   it("is empty for an empty folder and the repo's committed cases include angina row 0 seed 7", async () => {
     const a = await start(true);
     expect(((await a.inject({ method: "GET", url: "/api/case-factory/cached" })).json() as CaseFactoryCachedResponse).combos).toEqual([]);

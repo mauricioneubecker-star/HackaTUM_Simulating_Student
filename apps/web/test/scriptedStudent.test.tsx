@@ -147,6 +147,7 @@ function appLab(): CaseLabApi {
 describe("Scripted student in a Case lab session", () => {
   it("tutor view: Play with script shows the control and one click sends the next line", async () => {
     localStorage.setItem("vip.debug", "1");
+    window.history.pushState({}, "", "/?lab=1");
     const api = fakeApi(appLab());
     render(<App api={api} />);
     await screen.findByRole("radio", { name: /Frank Miller/ });
@@ -162,6 +163,7 @@ describe("Scripted student in a Case lab session", () => {
 
   it("Play as student (tutor view off) carries no script", async () => {
     localStorage.setItem("vip.debug", "1");
+    window.history.pushState({}, "", "/?lab=1");
     const api = fakeApi(appLab());
     render(<App api={api} />);
     await screen.findByRole("radio", { name: /Frank Miller/ });

@@ -46,6 +46,8 @@ export function App({ api, voice }: AppProps) {
   // Case lab (#142, D-MN5): tutor-only, and only when the server runs with CASE_FACTORY=1.
   const [view, setView] = useState<"cases" | "lab">("cases");
   const labVisible = api.caseLab !== undefined && state.health?.caseFactory === true && effectiveDebug(state);
+  // D-CM91 (#208): the picker's person widgets replace the Case lab page; its nav entry stays only as a fallback (?lab=1).
+  const labPageFallback = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search).get("lab") === "1";
   const inInterview = session !== null && (phase === "connecting" || phase === "active" || phase === "ending");
 
   /**
@@ -91,6 +93,10 @@ export function App({ api, voice }: AppProps) {
         pipeline={state.pipelinePref}
         onPipelineChange={setPipeline}
         onStart={start}
+        lab={labVisible ? api.caseLab : undefined}
+        onLabPlay={(caseId, personaId, summary, asStudent, options) =>
+          start(caseId, personaId, options?.mode ?? state.mode, summary, asStudent ? false : undefined, options?.script)
+        }
       />
     );
   } else if (inInterview) {
@@ -131,7 +137,7 @@ export function App({ api, voice }: AppProps) {
       <AppShell
         active={inInterview ? "interview" : phase === "picking" && view === "lab" && labVisible ? "lab" : "cases"}
         interviewEnabled={inInterview}
-        labEnabled={labVisible}
+        labEnabled={labVisible && labPageFallback}
         onNavigate={navigate}
       >
         {content}

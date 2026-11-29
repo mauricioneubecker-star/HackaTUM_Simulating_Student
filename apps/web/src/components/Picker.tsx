@@ -11,6 +11,9 @@ import { isDebugAllowed } from "../state/session.js";
 import { Icon, type IconName } from "./Icon.js";
 import { personaPortrait } from "../personaPortrait.js";
 import { ageSexLabel, pipelineLabel, settingLabel } from "./labels.js";
+import type { CaseLabApi } from "../api/client.js";
+import type { LabPlayOptions } from "./CaseLab.js";
+import { PersonBuilder, useLabData } from "./PersonBuilder.js";
 
 export interface PickerProps {
   cases: CaseSummary[];
@@ -28,6 +31,13 @@ export interface PickerProps {
   onPipelineChange?: (pipeline: VoicePipeline | null) => void;
   /** Start an interview; without it Start stays disabled and a coming-soon note is shown. */
   onStart?: ((caseId: string, personaId: PersonaId) => void) | undefined;
+  /**
+   * Case lab client (#208, D-CM91), given only in tutor view with the server's `caseFactory` flag: each person gets a
+   * disease dropdown, character adjustment and Generate. Without it the picker is unchanged.
+   */
+  lab?: CaseLabApi | undefined;
+  /** Start a session with a case the person widget made (generated or personality variant). */
+  onLabPlay?: ((caseId: string, personaId: PersonaId, summary: CaseSummary | undefined, asStudent: boolean, options?: LabPlayOptions) => void) | undefined;
 }
 
 const MODES: { mode: SessionMode; label: string; icon: IconName }[] = [
@@ -156,7 +166,10 @@ export function Picker({
   pipeline = null,
   onPipelineChange,
   onStart,
+  lab,
+  onLabPlay,
 }: PickerProps) {
+  const labData = useLabData(lab);
   const first = cases[0]?.personas[0];
   const [choice, setChoice] = useState<Choice | null>(
     first ? { caseId: cases[0]!.caseId, personaId: first.personaId } : null,
@@ -207,7 +220,8 @@ export function Picker({
               {c.personas.map((p) => {
                 const checked = choice?.caseId === c.caseId && choice.personaId === p.personaId;
                 return (
-                  <label key={p.personaId} className="persona" data-checked={checked || undefined}>
+                  <div key={p.personaId} className="persona-wrap">
+                  <label className="persona" data-checked={checked || undefined}>
                     <input
                       type="radio"
                       name="persona"
@@ -224,6 +238,8 @@ export function Picker({
                     {debug && <span className="chip chip--tutor persona__style">{p.style}</span>}
                     <Icon name="check" className="persona__check" />
                   </label>
+                  {lab && labData && onLabPlay && <PersonBuilder lab={lab} data={labData} caseId={c.caseId} person={p} onPlay={onLabPlay} />}
+                  </div>
                 );
               })}
             </div>

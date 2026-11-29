@@ -123,6 +123,8 @@ export interface CaseFactoryCachedCombo {
 /** GET /api/case-factory/cached → 200. */
 export interface CaseFactoryCachedResponse {
   combos: CaseFactoryCachedCombo[];
+  /** Since §4 0.2.30 (#208): true when the server allows paid `mode: "live"` generation (CASE_FACTORY_LIVE=1); absent = off. */
+  live?: boolean;
 }
 
 /** Body of POST /api/case-factory/explain. */

@@ -22,6 +22,11 @@ export interface PersonalityDesignerProps {
   lab: CaseLabApi;
   /** Same start path as the generate flow; `asStudent` plays with the tutor view off. */
   onPlay(caseId: string, personaId: PersonaId, summary: CaseSummary | undefined, asStudent: boolean, options?: LabPlayOptions): void;
+  /**
+   * Picker widget mode (#208): adjust this one persona of this case (authored or generated); the base and persona
+   * pickers are hidden. A generated case is not in the variant bases, so its sliders start neutral.
+   */
+  target?: { caseId: string; personaId: PersonaId };
 }
 
 type Dim = keyof CaseFactoryOcean;
@@ -82,7 +87,7 @@ function messageOf(e: unknown): string {
  * @param props See PersonalityDesignerProps.
  * @returns The panel.
  */
-export function PersonalityDesigner({ lab, onPlay }: PersonalityDesignerProps) {
+export function PersonalityDesigner({ lab, onPlay, target }: PersonalityDesignerProps) {
   const [bases, setBases] = useState<CaseFactoryVariantBase[]>([]);
   const [presets, setPresets] = useState<Record<CaseFactoryPresetName, CaseFactoryPresetInfo> | null>(null);
   const [options, setOptions] = useState<CaseFactoryVariantBasesResponse["options"]>({ style: [], verbosity: [], disclosurePolicy: [] });
@@ -120,7 +125,12 @@ export function PersonalityDesigner({ lab, onPlay }: PersonalityDesignerProps) {
         setPresets(r.presets);
         setOptions(r.options);
         const first = r.bases[0];
-        if (first) {
+        if (target) {
+          setCaseId(target.caseId);
+          const known = r.bases.find((b) => b.caseId === target.caseId)?.personas.find((p) => p.personaId === target.personaId);
+          if (known) load(known);
+          else setPersonaId(target.personaId);
+        } else if (first) {
           setCaseId(first.caseId);
           load(first.personas[0]);
         }
@@ -129,7 +139,7 @@ export function PersonalityDesigner({ lab, onPlay }: PersonalityDesignerProps) {
         if (!controller.signal.aborted) setError(messageOf(e));
       });
     return () => controller.abort();
-  }, [lab]);
+  }, [lab, target?.caseId, target?.personaId]);
 
   /**
    * Apply a preset chip: its behaviour and scores fill the controls.
@@ -183,6 +193,7 @@ export function PersonalityDesigner({ lab, onPlay }: PersonalityDesignerProps) {
           {error}
         </p>
       )}
+      {!target && (
       <div className="lab__design-pick">
         <label className="lab__field">
           <span>Base case</span>
@@ -211,6 +222,7 @@ export function PersonalityDesigner({ lab, onPlay }: PersonalityDesignerProps) {
           </select>
         </label>
       </div>
+      )}
       <div className="lab__ready" aria-label="Presets">
         <span className="lab__ready-h">Presets:</span>
         {persona && (
@@ -330,10 +342,10 @@ export function PersonalityDesigner({ lab, onPlay }: PersonalityDesignerProps) {
         )}
       </div>
       <div className="lab__actions">
-        <button type="button" className="btn btn--primary" disabled={busy || !persona} onClick={() => createAndPlay(false)}>
+        <button type="button" className="btn btn--primary" disabled={busy || (!persona && !target)} onClick={() => createAndPlay(false)}>
           {busy ? "Creating …" : "Create & play"}
         </button>
-        <button type="button" className="btn btn--secondary" disabled={busy || !persona} onClick={() => createAndPlay(true)}>
+        <button type="button" className="btn btn--secondary" disabled={busy || (!persona && !target)} onClick={() => createAndPlay(true)}>
           Play as student
         </button>
       </div>

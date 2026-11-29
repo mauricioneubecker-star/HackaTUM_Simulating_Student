@@ -1913,3 +1913,12 @@
 .scripted__item + .scripted__item { border-top: 1px solid var(--c-line); }
 .scripted__n { color: var(--c-ink-3); font-variant-numeric: tabular-nums; }
 .scripted__text { min-width: 0; overflow-wrap: anywhere; }
+
+/* Person widget of the picker (#208, D-CM91): disease dropdown, generate, adjust character. */
+.persona-wrap { display: flex; flex-direction: column; gap: 0.4rem; }
+.builder { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.5rem 0.75rem; margin: 0 0 0.5rem; border: 1px dashed var(--border, #c8c8d0); border-radius: 8px; font-size: 0.875rem; }
+.builder__field { display: flex; align-items: center; gap: 0.5rem; }
+.builder__field select { flex: 1; min-width: 0; }
+.builder__note { margin: 0; opacity: 0.8; }
+.builder__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.builder__made { font-weight: 600; }

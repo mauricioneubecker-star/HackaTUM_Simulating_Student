@@ -382,7 +382,7 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
     })),
   }));
 
-  app.get("/api/case-factory/cached", async (): Promise<CaseFactoryCachedResponse> => ({ combos: await cachedCombos(opts.generatedDir) }));
+  app.get("/api/case-factory/cached", async (): Promise<CaseFactoryCachedResponse> => ({ combos: await cachedCombos(opts.generatedDir), ...(opts.live ? { live: true } : {}) }));
 
   app.post("/api/case-factory/explain", async (req): Promise<CaseFactoryExplainResponse> => {
     const body = parse(ExplainSchema, req.body);

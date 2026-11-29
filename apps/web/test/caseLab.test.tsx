@@ -142,6 +142,7 @@ function fakeApi(lab: CaseLabApi | undefined, health: HealthResponse = HEALTH_LA
  */
 async function renderApp(api: ApiClient, tutor = true): Promise<void> {
   if (tutor) localStorage.setItem("vip.debug", "1");
+  window.history.pushState({}, "", "/?lab=1"); // the page's nav entry is a fallback since #208
   render(<App api={api} />);
   await screen.findByRole("radio", { name: /Frank Miller/ });
 }
