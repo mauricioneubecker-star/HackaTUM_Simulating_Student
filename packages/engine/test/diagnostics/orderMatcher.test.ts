@@ -552,10 +552,12 @@ describe("matchOrders: review round 3", () => {
     expect(r.events).toEqual([]);
   });
 
-  it("the region guard keeps the brain's region when the utterance has no test word of that method and no body word", () => {
+  it("the region guard drops a brain region nothing in the utterance names (unknown wording, no body word): ask-back", () => {
     const r = reconcileOrderRegions([{ method: "xray", region: "chest", evidence: "imaging" }], "Let's do some imaging.", []);
-    expect(r.orders).toEqual([{ method: "xray", region: "chest", evidence: "imaging" }]);
-    expect(r.events).toEqual([]);
+    expect(r.orders).toEqual([{ method: "xray", evidence: "imaging" }]);
+    expect(r.events).toEqual(["order_region_dropped:xray:chest"]);
+    // CXR names the chest itself, so the brain's chest stays.
+    expect(reconcileOrderRegions([{ method: "xray", region: "chest", evidence: "CXR" }], "I'll order a CXR.", []).events).toEqual([]);
     // A test word of that method without a body part still drops it (the live failure "lets do an x-ray").
     expect(reconcileOrderRegions([{ method: "xray", region: "chest", evidence: "x" }], "lets do an x-ray", []).events).toEqual([
       "order_region_dropped:xray:chest",

@@ -394,6 +394,10 @@ const RETRACTIONS: readonly (readonly string[])[] = [
   ["kidding"], ["cancel", "that"], ["cancel", "it"], ["on", "second", "thought"], ["on", "second", "thoughts"],
   ["actually", "no"], ["no", "wait"], ["wait", "no"], ["not", "today"], ["not", "now"], ["not", "yet"],
   ["not", "right", "now"], ["not", "this", "time"],
+  // Owner review after round 3: common spoken self-retractions (a bare "wait" stays out: "Wait here, the nurse ...").
+  ["let's", "not"], ["let", "us", "not"], ["maybe", "not"], ["or", "maybe", "not"], ["hold", "on"],
+  ["hold", "off"], ["changed", "my", "mind"], ["take", "that", "back"], ["ignore", "that"], ["disregard", "that"],
+  ["skip", "it"], ["leave", "it"], ["no", "sorry"], ["sorry", "no"],
 ];
 /** "from" + one of these after the test word: an existing record, not an order ("the X-ray from your GP"). */
 const SOURCES: ReadonlySet<string> = new Set([
@@ -1425,8 +1429,6 @@ export function reconcileOrderRegions(
     }
     if (own.length === 0) {
       if (all.regions.length === 1) return set(all.regions[0]!);
-      // A wording the matcher does not know and no body word at all: nothing to check the brain's region against.
-      if (all.regions.length === 0 && !all.other && region !== undefined) return { ...rest, region };
       if (all.regions.length === 0 && all.other) {
         if (region !== undefined) events.push(`${ORDER_REGION_DROPPED_EVENT}${method}:${safeRegion(region)}`);
         return { ...rest, regionUnknown: true };

@@ -72,6 +72,16 @@ export const NO_ORDER_PROBES: readonly string[] = [
   "We'll get the bloods back in an hour.",
   "Let's do the ECG interpretation now.",
   "Let's do the x-ray reading together.",
+  // Owner review after round 3: common self-retractions in the same or the next sentence.
+  "Let's do an x-ray. Actually, let's not.",
+  "Let's do an x-ray. No, let's not.",
+  "Let's do an x-ray. Actually, maybe not.",
+  "Let's do an x-ray, or maybe not.",
+  "I'll order an x-ray. Hmm, actually, let's hold off.",
+  "Let's get an MRI. I changed my mind.",
+  "I'll order an ECG. I take that back.",
+  "Let's do bloods. Ignore that.",
+  "Let's do an x-ray. Hold on.",
 ];
 
 /**
