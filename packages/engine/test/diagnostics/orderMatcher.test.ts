@@ -12,7 +12,7 @@ import {
   withoutOrderWords,
 } from "../../src/diagnostics/orderMatcher.js";
 import { evidenceInUtterance } from "../../src/director/brainGuard.js";
-import { NO_ORDER_PROBES } from "../fixtures/orderProbes.js";
+import { EXPLICIT_NO_ORDER_PROBES, NO_ORDER_PROBES, ORDER_PROBES } from "../fixtures/orderProbes.js";
 
 /**
  * @param text Utterance.
@@ -482,6 +482,84 @@ describe("reconcileOrderRegions: review round 2", () => {
     const r = reconcileOrderRegions([{ method: "xray", region: "knee", evidence: "x-ray" }], "Let's do an X-ray of your knee, your chest sounds fine.", []);
     expect(r.orders).toEqual([{ method: "xray", region: "knee", evidence: "x-ray" }]);
     expect(r.events).toEqual([]);
+  });
+});
+
+describe("matchOrders: review round 3", () => {
+  it.each(ORDER_PROBES)("%s → full %j, explicit %j", (text, full, explicit) => {
+    expect(read2(text, "full")).toEqual(full);
+    expect(read2(text, "explicit")).toEqual(explicit);
+  });
+
+  it.each(EXPLICIT_NO_ORDER_PROBES)("%j: a definite determiner → nothing in explicit mode, full %j", (text, full) => {
+    expect(matchOrders(text, "explicit")).toEqual([]);
+    expect(read2(text, "full")).toEqual(full);
+  });
+
+  it("explicit mode: a definite determiner drops only its own test of a chain", () => {
+    expect(read2("Let's get an ECG and the x-ray.", "explicit")).toEqual(["ecg"]);
+  });
+
+  it.each<string>([
+    // "send" orders only as "send you (off) for".
+    "Send the bloods to the lab.",
+    "I'll get the bloods sent off.",
+    // A question that asks whether the test is possible, or a later clause that is no question, still orders nothing.
+    "Let's do an MRI, can you have one with your pacemaker?",
+    "We'll do an MRI, or what do you think?",
+    // A retraction after a consent tag or a proposal question still takes the order back.
+    "Let's do an x-ray, is that okay? Never mind.",
+    "Can we get an ECG? Never mind.",
+    // A bare "back" after the test word is no body part.
+    "I'll get back to you about the x-ray.",
+  ])("%j → nothing in either mode", (text) => {
+    expect(matchOrders(text, "full")).toEqual([]);
+    expect(matchOrders(text, "explicit")).toEqual([]);
+  });
+
+  it.each<string>([
+    // Known misses of round 3 (documented, the safe side).
+    "Let's get some x-ray images of your knee.",
+    "Let's do an x-ray, any pain there?",
+    "I'll order your bloods now.",
+    "Let's do an ECG. Not now?",
+    "Let's get the bloods to the lab.",
+  ])("known miss (documented, round 3): %j → nothing", (text) => {
+    expect(matchOrders(text, "full")).toEqual([]);
+  });
+
+  it("'a CXR of the knee': a body part next to it wins over the implied chest", () => {
+    expect(read2("Let's get a CXR of the knee.", "full")).toEqual(["xray:knee"]);
+    expect(read2("Let's get a CXR and an ECG.", "explicit")).toEqual(["xray:chest", "ecg"]);
+  });
+
+  it("a bare 'back' is the lumbar spine only after a determiner, a preposition or a body-part link", () => {
+    expect(read2("Let's do an X-ray of the chest and back.", "full")).toEqual(["xray:chest", "xray:lumbar_spine"]);
+    expect(read2("Let's get a back x-ray.", "full")).toEqual(["xray:lumbar_spine"]);
+    expect(bodyPartAnswer("Back, please.")).toEqual({ region: "lumbar_spine", methods: [] });
+    expect(bodyPartAnswer("A CXR.")).toEqual({ region: "chest", methods: ["xray"] });
+  });
+
+  it("the region guard: 'get the MRI back' gives no lumbar spine", () => {
+    const r = reconcileOrderRegions([{ method: "mri", region: "lumbar_spine", evidence: "MRI" }], "Let's get the MRI back before we decide.", []);
+    expect(r.orders).toEqual([{ method: "mri", evidence: "MRI" }]);
+    expect(r.events).toEqual(["order_region_dropped:mri:lumbar_spine"]);
+  });
+
+  it("the region guard keeps the brain's chest for 'a CXR'", () => {
+    const r = reconcileOrderRegions([{ method: "xray", region: "chest", evidence: "CXR" }], "I'll order a CXR.", []);
+    expect(r.orders).toEqual([{ method: "xray", region: "chest", evidence: "CXR" }]);
+    expect(r.events).toEqual([]);
+  });
+
+  it("the region guard keeps the brain's region when the utterance has no test word of that method and no body word", () => {
+    const r = reconcileOrderRegions([{ method: "xray", region: "chest", evidence: "imaging" }], "Let's do some imaging.", []);
+    expect(r.orders).toEqual([{ method: "xray", region: "chest", evidence: "imaging" }]);
+    expect(r.events).toEqual([]);
+    // A test word of that method without a body part still drops it (the live failure "lets do an x-ray").
+    expect(reconcileOrderRegions([{ method: "xray", region: "chest", evidence: "x" }], "lets do an x-ray", []).events).toEqual([
+      "order_region_dropped:xray:chest",
+    ]);
   });
 });
 

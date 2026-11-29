@@ -11,18 +11,29 @@
  * today") cancels the orders before it; a deferral after the test word ("when ...", "once ...", "next time", "later",
  * "eventually", "in a few weeks") is no order; neither is a record ("the X-ray from your GP"), an attribute ("an MRI
  * study", "the X-ray department"), a proposal question that asks whether a test is possible ("Can we do an MRI with
- * your pacemaker?") or a "but not today" clause right after the order.
+ * your pacemaker?") or a "but not today" clause right after the order. Review round 3: talk about an existing study is
+ * no order: "get the MRI back", a handling participle ("the X-ray reviewed / checked / read / looked at"), "to / past /
+ * by" + a person or department ("run the bloods by my consultant"), a reading noun ("the ECG interpretation"); "send"
+ * orders only as "send you (off) for"; in `explicit` mode a definite or possessive determiner before the test ("let's
+ * do the X-ray") leaves the call to the brain. A "?" that belongs only to a later consent tag or question clause ("Let's
+ * do an X-ray, is that okay?", "We'll do an ECG, when did the pain start?") keeps the order clause; a retraction
+ * cancels only orders in its own sentence or the one directly before, with no question between. "CXR" / "chest film"
+ * name the chest X-ray.
  *
  * Known misses (documented, the safe side; the brain still reads them on its own): "Let's do a physical exam first,
  * then maybe an x-ray." (no trigger before the X-ray), "Let's do an ECG now and bloods next week." (the deferral
  * covers the whole clause), "Let's do an X-ray when you're ready." (any "when" defers), "Let's not do an X-ray, instead
- * let's do an MRI." (a bare "instead" is a negation).
+ * let's do an MRI." (a bare "instead" is a negation); round 3: "Let's get some x-ray images of your knee." ("images"
+ * reads as an existing study), "Let's do an x-ray, any pain there?" (a later clause opening with "any" is no question
+ * clause), "I'll order your bloods now." (a possessive is no order-verb filler), "Let's do an ECG. Not now?" (any
+ * retraction phrase in the next sentence cancels), "Let's get the bloods to the lab." ("to the lab" hands a study on).
  *
  *  - {@link matchOrders}: "let's do a chest X-ray", "I'll order an ECG", "get some bloods" -> orders. Two modes:
  *    `full` (every known phrasing; used when the brain produced no decision: fallback, error, timeout, rules mode) and
  *    `explicit` (only a clause that starts with an explicit order trigger: let's / I'll / I will / we'll / I'm going to
  *    / let me order|arrange (or do|get|run|take|draw with no "the / your" before the test) / can|could|shall
- *    we|I get|do|order / how about we do|getting / why don't we; used on the
+ *    we|I get|do|order / how about we do|getting / why don't we, and no definite or possessive determiner right before
+ *    the test word ("let's do the X-ray" is the brain's call); used on the
  *    brain path, where it may add an order the brain missed but never overrides the brain's "no order" on other talk);
  *  - {@link bodyPartAnswer}: a short answer that is only a body part ("The chest.", "my leg"), read only right after
  *    the patient asked back "An X-ray of what?";
@@ -34,8 +45,10 @@
  * never the words before the trigger, so the rest of the sentence still counts as a question.
  *
  * Region words: chest / lungs / thorax -> chest; head / skull / brain -> head; hand / wrist / fingers -> hand; knee ->
- * knee; lower back / lumbar spine / lumbar / spine / back -> lumbar_spine; any other body part (leg, shoulder, foot,
- * ...) -> `regionUnknown` (a body part was named that no `ImagingRegion` covers, so nobody asks back).
+ * knee; lower back / lumbar spine / lumbar / spine / back -> lumbar_spine (a bare "back" only after a determiner, a
+ * preposition or "and / or", or opening its sentence: "get the MRI back" names no body part); any other body part
+ * (leg, shoulder, foot, ...) -> `regionUnknown` (a body part was named that no `ImagingRegion` covers, so nobody asks
+ * back). "CXR" / "chest film" imply the chest unless a body part stands next to them.
  */
 import type { BrainOrder, DiagnosticMethod, ImagingRegion } from "@vip/shared";
 
@@ -110,9 +123,14 @@ function tokenize(text: string): Tok[] {
   return out;
 }
 
-/** Test words (longest first) and the method they name. */
-const TEST_PATTERNS: readonly (readonly [readonly string[], DiagnosticMethod])[] = [
+/**
+ * Test words (longest first), the method they name and, for a few, the region they imply ("CXR", "chest film" ->
+ * the chest X-ray).
+ */
+const TEST_PATTERNS: readonly (readonly [readonly string[], DiagnosticMethod, ImagingRegion?])[] = [
   [["full", "blood", "count"], "labs"],
+  [["chest", "film"], "xray", "chest"],
+  [["chest", "films"], "xray", "chest"],
   [["complete", "blood", "count"], "labs"],
   [["m", "r", "i"], "mri"],
   [["e", "c", "g"], "ecg"],
@@ -135,6 +153,8 @@ const TEST_PATTERNS: readonly (readonly [readonly string[], DiagnosticMethod])[]
   [["lab", "test"], "labs"],
   [["xray"], "xray"],
   [["xrays"], "xray"],
+  [["cxr"], "xray", "chest"],
+  [["cxrs"], "xray", "chest"],
   [["radiograph"], "xray"],
   [["radiographs"], "xray"],
   [["mri"], "mri"],
@@ -388,6 +408,35 @@ const ATTRIBUTIVE: ReadonlySet<string> = new Set([
   "study", "studies", "research", "machine", "machines", "scanner", "scanners", "room", "rooms", "department", "unit",
   "course", "technician", "technicians", "tech", "lecture", "class", "paper", "project", "training", "safety",
   "physics", "place", "center", "centre", "vision", "glasses", "specs",
+  // Review round 3: talk about an existing study ("the ECG interpretation", "the X-ray reading").
+  "reading", "readings", "interpretation", "interpretations", "findings", "finding", "images", "report", "reports",
+  "results", "result",
+]);
+/**
+ * Participles right after the test word that handle an existing study, not order one ("get the X-ray reviewed", "the
+ * MRI read by radiology"); "done", "taken", "booked" ... stay orders ("get an X-ray done", "get some bloods taken").
+ */
+const HANDLED: ReadonlySet<string> = new Set([
+  "looked", "checked", "rechecked", "reviewed", "reported", "read", "processed", "seen", "sent", "analysed", "analyzed",
+  "interpreted", "examined", "assessed", "evaluated", "viewed", "forwarded", "faxed", "emailed", "discussed",
+  "compared", "verified",
+]);
+/** Words between the test word and a handling word ("get the X-ray quickly reviewed"). */
+const HANDLED_SKIP: ReadonlySet<string> = new Set(["quickly", "properly", "carefully", "also", "just", ...SPEECH_FILLERS]);
+/** Particles before "to / past / by" + a recipient ("send the X-ray off to radiology"). */
+const HANDLED_PARTICLES: ReadonlySet<string> = new Set(["off", "over", "along", "across", "up", "down", "on"]);
+/** Prepositions that hand a study to someone ("to the radiologist", "past my colleague", "by my consultant"). */
+const HANDED_TO: ReadonlySet<string> = new Set(["to", "past", "by"]);
+/** People or departments a study is handed to (after {@link HANDED_TO}). */
+const RECIPIENTS: ReadonlySet<string> = new Set([
+  "radiologist", "radiologists", "radiology", "radiographer", "radiographers", "colleague", "colleagues", "consultant",
+  "consultants", "specialist", "specialists", "lab", "labs", "laboratory", "team", "senior", "seniors", "supervisor",
+  "boss", "attending", "registrar", "cardiologist", "cardiology", "pathology", "expert", "experts", "gp", "doctor",
+  "doctors", "them", "him", "her",
+]);
+/** Words between {@link HANDED_TO} and the recipient ("to the radiologist", "past one of my colleagues"). */
+const RECIPIENT_FILLERS: ReadonlySet<string> = new Set([
+  "the", "a", "an", "my", "your", "our", "his", "her", "their", "one", "of", "senior", "other", "on", "call", "duty",
 ]);
 /** Words after the test word in a proposal question that ask whether it is possible ("Can we do an MRI with your pacemaker?"). */
 const FEASIBILITY: ReadonlySet<string> = new Set(["with", "despite", "given", "even", "safely", "considering"]);
@@ -424,10 +473,15 @@ function seqAt(toks: readonly Tok[], i: number, seq: readonly string[], sentence
  * but a link word after it ("let's take some blood", "draw blood for the labs"), never "take your blood pressure".
  * @param toks Words.
  * @param i Index.
- * @returns Method and number of words, or undefined.
+ * @returns Method, number of words and the implied region (if any), or undefined.
  */
-function testAt(toks: readonly Tok[], i: number): { method: DiagnosticMethod; len: number } | undefined {
-  for (const [seq, method] of TEST_PATTERNS) if (seqAt(toks, i, seq, toks[i]?.sentence)) return { method, len: seq.length };
+function testAt(
+  toks: readonly Tok[],
+  i: number,
+): { method: DiagnosticMethod; len: number; region?: ImagingRegion } | undefined {
+  for (const [seq, method, region] of TEST_PATTERNS) {
+    if (seqAt(toks, i, seq, toks[i]?.sentence)) return region ? { method, len: seq.length, region } : { method, len: seq.length };
+  }
   const t = toks[i];
   if (t?.w !== "blood") return undefined;
   const same = (k: number): Tok | undefined => (toks[k]?.sentence === t.sentence ? toks[k] : undefined);
@@ -447,8 +501,33 @@ const BLOOD_NEXT: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Words that may stand right before a bare "back" that names the body part ("of your back", "the back", "chest and
+ * back"); anything else ("get the X-ray back", "I'll get back to you") makes it no body part.
+ */
+const BACK_BEFORE: ReadonlySet<string> = new Set([
+  "the", "your", "my", "his", "her", "their", "our", "a", "an", "this", "that", "whole", "entire", "left", "right",
+  "middle", "mid", "sore", "bad", "painful", "lower", "low", "upper", "of", "on", "for", "from", "at", "in", "into",
+  "across", "over", "and", "or",
+]);
+
+/**
+ * Is the bare "back" at index i a body part: the first word of its sentence ("Back, please."), or after one of
+ * {@link BACK_BEFORE} (over spoken fillers)? Review round 3: "Let's get the MRI back" is no lumbar spine.
+ * @param toks Words.
+ * @param i Index of "back".
+ * @returns True when it names the back.
+ */
+function backIsBody(toks: readonly Tok[], i: number): boolean {
+  const sentence = toks[i]!.sentence;
+  let k = i - 1;
+  while (k >= 0 && toks[k]!.sentence === sentence && SPEECH_FILLERS.has(toks[k]!.w)) k -= 1;
+  return k < 0 || toks[k]!.sentence !== sentence || BACK_BEFORE.has(toks[k]!.w);
+}
+
+/**
  * The body part named at index i, if any. "back of your hand" / "back of the knee" names the hand / knee (the whole
- * phrase), not the lumbar spine.
+ * phrase), not the lumbar spine; a bare "back" only after a preposition, a determiner or a body-part link
+ * ({@link backIsBody}).
  * @param toks Words.
  * @param i Index.
  * @returns Region (`null` = a body part no region covers) and number of words, or undefined.
@@ -457,6 +536,7 @@ function bodyAt(toks: readonly Tok[], i: number): { region: ImagingRegion | null
   for (const [seq, region] of BODY_PATTERNS) {
     if (!seqAt(toks, i, seq, toks[i]?.sentence)) continue;
     if (seq.length === 1 && seq[0] === "back") {
+      if (!backIsBody(toks, i)) continue;
       const sentence = toks[i]!.sentence;
       let k = i + 1;
       if (toks[k]?.w === "of" && toks[k]!.sentence === sentence) {
@@ -571,6 +651,8 @@ function mentions(toks: readonly Tok[]): Mention[] {
       m.regions = [];
       m.other = false;
     }
+    // "a CXR", "a chest film": the chest, unless a body part was named next to it ("a CXR of the knee" -> the knee).
+    if (test.region && m.head === m.at && m.tail === m.last) m.regions.push(test.region);
     out.push(m);
     i = Math.max(m.tail, m.last) + 1;
   }
@@ -629,8 +711,35 @@ function verbAt(toks: readonly Tok[], i: number, ok: (w: string) => boolean, sen
  * @returns True when the gap holds only the verb's fillers.
  */
 function verbGapOk(toks: readonly Tok[], verb: number, head: number): boolean {
+  if (SEND_VERBS.has(toks[verb]!.w)) return sendGapOk(toks, verb + 1, head);
   const gap = WEAK_VERBS.has(toks[verb]!.w) ? WEAK_GAP : STRONG_GAP;
   return gapOk(toks, verb + 1, head, gap, MAX_VERB_GAP);
+}
+
+/** "send" orders only as "send you (off) for an X-ray" (review round 3: "I'll send the X-ray to the radiologist"). */
+const SEND_VERBS: ReadonlySet<string> = new Set(["send", "sending"]);
+/** Words that may stand between "send you" and "for" ("send you off for", "send you down for"). */
+const SEND_PARTICLES: ReadonlySet<string> = new Set(["off", "down", "over", "along"]);
+/** Words between "send you (off) for" and the test word ("for a quick", "for some"). */
+const SEND_GAP: ReadonlySet<string> = new Set([
+  "a", "an", "some", "another", "quick", "new", "plain", "simple", "full", "urgent", "routine", "basic", "standard",
+  "couple", "of", ...SPEECH_FILLERS,
+]);
+
+/**
+ * Do the words between "send" and the test word read "you (off) for (a)"?
+ * @param toks Words.
+ * @param from Index after "send".
+ * @param to First index of the test phrase.
+ * @returns True for "send you for an X-ray", false for "send the X-ray".
+ */
+function sendGapOk(toks: readonly Tok[], from: number, to: number): boolean {
+  let k = from;
+  if (toks[k]?.w !== "you") return false;
+  k += 1;
+  if (k < to && SEND_PARTICLES.has(toks[k]!.w)) k += 1;
+  if (k >= to || toks[k]!.w !== "for") return false;
+  return gapOk(toks, k + 1, to, SEND_GAP, MAX_VERB_GAP);
 }
 
 /** An order trigger found for one test word. */
@@ -710,7 +819,9 @@ function triggerAt(toks: readonly Tok[], p: number, m: Mention, mode: MatchMode,
     const verb = verbAt(toks, p + def.seq.length, ok, sentence);
     if (verb < 0 || verb >= m.head) continue;
     const gapFits =
-      def.verbs === "ing" || def.done
+      SEND_VERBS.has(toks[verb]!.w)
+        ? sendGapOk(toks, verb + 1, m.head)
+        : def.verbs === "ing" || def.done
         ? gapOk(toks, verb + 1, m.head, STRONG_GAP, MAX_VERB_GAP)
         : letMe && LET_ME_NARROW.has(toks[verb]!.w)
           ? gapOk(toks, verb + 1, m.head, LET_ME_GAP, MAX_VERB_GAP)
@@ -750,7 +861,7 @@ function isQuestion(toks: readonly Tok[], text: string, i: number): boolean {
   while (first > 0 && toks[first - 1]!.sentence === sentence) first -= 1;
   let last = i;
   while (toks[last + 1]?.sentence === sentence) last += 1;
-  if (text.slice(toks[last]!.end, toks[last + 1]?.start ?? text.length).includes("?")) return true;
+  if (endsWithQuestion(toks, text, i)) return true;
   let f = first;
   while (f <= last && OPENERS.has(toks[f]!.w)) f += 1;
   if (f > last) return false;
@@ -760,6 +871,98 @@ function isQuestion(toks: readonly Tok[], text: string, i: number): boolean {
   if (w === "any" || w === "ever") return true;
   return QUESTION_AUX.has(w) && QUESTION_SUBJECTS.has(next);
 }
+
+/**
+ * Does the sentence of word index i end with a "?"?
+ * @param toks Words.
+ * @param text The utterance.
+ * @param i Any index in the sentence.
+ * @returns True when a "?" follows its last word.
+ */
+function endsWithQuestion(toks: readonly Tok[], text: string, i: number): boolean {
+  let last = i;
+  while (toks[last + 1]?.sentence === toks[i]!.sentence) last += 1;
+  return text.slice(toks[last]!.end, toks[last + 1]?.start ?? text.length).includes("?");
+}
+
+/** Consent tags after an order ("..., is that okay?", "..., does that sound okay?", "..., any objections?"); `*` = polite. */
+const CONSENT_TAGS: readonly (readonly string[])[] = [
+  ["is", "that", "*"], ["is", "it", "*"], ["is", "this", "*"], ["is", "that", "all", "right"], ["would", "that", "be", "*"],
+  ["will", "that", "be", "*"], ["would", "it", "be", "*"], ["could", "that", "be", "*"], ["does", "that", "sound", "*"],
+  ["does", "this", "sound", "*"], ["does", "that", "work"], ["does", "it", "work"], ["are", "you", "*"], ["you", "*"],
+  ["that", "*"], ["sound", "*"], ["sounds", "*"], ["all", "right"], ["any", "objections"], ["any", "objection"],
+  ["do", "you", "agree"], ["do", "you", "mind"], ["are", "you", "happy"], ["happy", "with", "that"],
+];
+/** A later clause made only of these words is a consent tag ("..., okay?", "..., right?"). */
+const TAG_WORDS: ReadonlySet<string> = new Set(["ok", "okay", "alright", "right", "yeah", "yes", "fine", "good", "sure"]);
+
+/**
+ * What the clause right after the test word's clause is (same sentence): `consent` (a consent tag: "is that okay",
+ * "okay", "any objections"), `question` (opens with a question word or an auxiliary + subject: "when did the pain
+ * start", "do you smoke"), `other`, or `none` (no later clause).
+ * @param toks Words.
+ * @param m The test word.
+ * @returns The kind of the later clause.
+ */
+function laterClauseKind(toks: readonly Tok[], m: Mention): "consent" | "question" | "other" | "none" {
+  const tail = Math.max(m.tail, m.last);
+  const sentence = toks[tail]!.sentence;
+  let k = tail + 1;
+  while (toks[k] && toks[k]!.clause === toks[tail]!.clause) k += 1;
+  if (!toks[k] || toks[k]!.sentence !== sentence) return "none";
+  const clause = toks[k]!.clause;
+  let end = k;
+  while (toks[end + 1]?.clause === clause) end += 1;
+  const consentAt = (n: number): boolean => CONSENT_TAGS.some((seq) => seqAt(toks, n, seq, sentence));
+  if (consentAt(k)) return "consent";
+  let tags = true;
+  for (let n = k; n <= end; n += 1) if (!TAG_WORDS.has(toks[n]!.w)) tags = false;
+  if (tags) return "consent";
+  let f = k;
+  while (f <= end && OPENERS.has(toks[f]!.w)) f += 1;
+  if (f > end) return "other";
+  if (consentAt(f)) return "consent";
+  const w = toks[f]!.w;
+  const next = f + 1 <= end ? toks[f + 1]!.w : "";
+  if (WH_WORDS.has(w) || (QUESTION_AUX.has(w) && QUESTION_SUBJECTS.has(next))) return "question";
+  return "other";
+}
+
+/**
+ * Does the order sentence ask only in a later clause (review round 3): the trigger opens the sentence and the clause
+ * after the order is a consent tag ("Let's do an X-ray, is that okay?") or a question of its own ("We'll do an ECG,
+ * when did the pain start?"; not one asking whether the test is possible)? Then the order clause is judged on its own.
+ * @param toks Words.
+ * @param trigger The trigger.
+ * @param m The test word.
+ * @returns True when the "?" belongs only to the later clause.
+ */
+function askedOnlyAfter(toks: readonly Tok[], trigger: Trigger, m: Mention): boolean {
+  if (!startsAt(toks, trigger.start, "sentence")) return false;
+  const kind = laterClauseKind(toks, m);
+  return kind === "consent" || (kind === "question" && !asksFeasibility(toks, m));
+}
+
+/**
+ * Explicit mode (review round 3): does a definite or possessive determiner stand right before the test phrase ("let's
+ * get the MRI back", "let's do your X-ray")? Talk about an existing study; on the brain path the brain decides.
+ * @param toks Words.
+ * @param m The test word.
+ * @returns True for "the / that / this / those / these / your / my / his / her / their / our" + test.
+ */
+function definiteBefore(toks: readonly Tok[], m: Mention): boolean {
+  const sentence = toks[m.head]!.sentence;
+  let k = m.head - 1;
+  while (k >= 0 && toks[k]!.sentence === sentence && DEFINITE_SKIP.has(toks[k]!.w)) k -= 1;
+  return k >= 0 && toks[k]!.sentence === sentence && DEFINITE.has(toks[k]!.w);
+}
+/** Definite and possessive determiners ({@link definiteBefore}). */
+const DEFINITE: ReadonlySet<string> = new Set(["the", "that", "this", "those", "these", "your", "my", "his", "her", "their", "our"]);
+/** Adjectives between such a determiner and the test phrase ("the new X-ray", "your full blood count"). */
+const DEFINITE_SKIP: ReadonlySet<string> = new Set([
+  "quick", "new", "plain", "simple", "full", "urgent", "routine", "basic", "standard", "whole", "left", "right", "both",
+  "repeat", ...SPEECH_FILLERS,
+]);
 
 /**
  * Is the sentence of word index i conditional ("if it gets worse", "unless", "whether")? A polite "if that's okay" /
@@ -860,9 +1063,11 @@ function deferred(toks: readonly Tok[], m: Mention): boolean {
   const sentence = toks[tail]!.sentence;
   const deferAt = (k: number): boolean => {
     const w = toks[k]!.w;
+    const next = toks[k + 1]?.sentence === sentence ? toks[k + 1]!.w : undefined;
+    // "We'll do an ECG, when did the pain start?": a question, not "when you're ready".
+    if (w === "when" && QUESTION_AUX.has(next ?? "")) return false;
     if (DEFERRALS.has(w)) return true;
     const pair = DEFER_PAIRS.get(w);
-    const next = toks[k + 1]?.sentence === sentence ? toks[k + 1]!.w : undefined;
     if (!pair || next === undefined || !pair.has(next)) return false;
     if (w !== "in" || next === "future") return true;
     // "in a few weeks", "in two months", "in the future".
@@ -894,6 +1099,33 @@ function notATest(toks: readonly Tok[], m: Mention): boolean {
   k += 1;
   for (let n = 0; n < 3 && SOURCE_FILLERS.has(at(k) ?? ""); n += 1) k += 1;
   return SOURCES.has(at(k) ?? "");
+}
+
+/**
+ * Does the test word's clause go on with handling an existing study (review round 3): "back" ("get the MRI back"), a
+ * handling participle ("the X-ray reviewed", "looked at", "read by radiology"), or "to / past / by" + a person or
+ * department ("send the X-ray off to radiology", "run the bloods by my consultant")?
+ * @param toks Words.
+ * @param m The test word.
+ * @returns True when the words after the test word talk about an existing study.
+ */
+function handledAfter(toks: readonly Tok[], m: Mention): boolean {
+  const tail = Math.max(m.tail, m.last);
+  const clause = toks[tail]!.clause;
+  const at = (k: number): string | undefined => (toks[k]?.clause === clause ? toks[k]!.w : undefined);
+  let k = tail + 1;
+  while (HANDLED_SKIP.has(at(k) ?? "")) k += 1;
+  const w = at(k);
+  if (w === undefined) return false;
+  if (w === "back" || HANDLED.has(w)) return true;
+  if (HANDLED_PARTICLES.has(w)) k += 1;
+  if (!HANDED_TO.has(at(k) ?? "")) return false;
+  for (let n = k + 1; n <= k + 5; n += 1) {
+    const r = at(n) ?? "";
+    if (RECIPIENTS.has(r)) return true;
+    if (!RECIPIENT_FILLERS.has(r)) return false;
+  }
+  return false;
 }
 
 /**
@@ -930,13 +1162,42 @@ function choiceFollows(toks: readonly Tok[], m: Mention): boolean {
 }
 
 /**
- * Word index of the last retraction phrase in the utterance ("never mind", "forget it", "just kidding"), or -1.
+ * Word indices of every retraction phrase in the utterance ("never mind", "forget it", "just kidding"), each inside one
+ * sentence ("or not? Now tell me" is no "not now").
  * @param toks Words.
- * @returns The index of its first word.
+ * @returns The indices of their first words, in order.
  */
-function lastRetraction(toks: readonly Tok[]): number {
-  for (let k = toks.length - 1; k >= 0; k -= 1) if (RETRACTIONS.some((seq) => seqAt(toks, k, seq))) return k;
-  return -1;
+function retractionsOf(toks: readonly Tok[]): number[] {
+  const out: number[] = [];
+  for (let k = 0; k < toks.length; k += 1) if (RETRACTIONS.some((seq) => seqAt(toks, k, seq, toks[k]!.sentence))) out.push(k);
+  return out;
+}
+
+/**
+ * Is the order taken back (review round 3): a retraction after it in the same sentence, or in the sentence directly
+ * after it when no question stands between. The order's own sentence counts as a question between only when its "?"
+ * belongs to a later question clause ("We'll do an ECG, when did the pain start? Not yet?"), not to a proposal ("Can
+ * we get an ECG? Never mind.") or a consent tag ("..., is that okay? Never mind."). A retraction two sentences later
+ * ("Let's do bloods. Any family history? Never mind, you told me.") answers something else.
+ * @param toks Words.
+ * @param text The utterance.
+ * @param trigger The order's trigger.
+ * @param m The test word.
+ * @param retractions {@link retractionsOf}.
+ * @returns True when the order is cancelled.
+ */
+function retracted(toks: readonly Tok[], text: string, trigger: Trigger, m: Mention, retractions: readonly number[]): boolean {
+  const tail = Math.max(m.tail, m.last);
+  const sentence = toks[tail]!.sentence;
+  for (const r of retractions) {
+    if (r <= tail) continue;
+    const at = toks[r]!.sentence;
+    if (at === sentence) return true;
+    if (at !== sentence + 1) return false;
+    if (!endsWithQuestion(toks, text, tail)) return true;
+    return (trigger.proposal && startsAt(toks, trigger.start, "sentence")) || laterClauseKind(toks, m) === "consent";
+  }
+  return false;
 }
 
 /**
@@ -953,9 +1214,11 @@ function reported(toks: readonly Tok[], from: number): boolean {
 
 /**
  * Is the trigger an order in its sentence: not a question (unless the sentence starts with a proposal that does not
- * ask whether the test is possible), not conditional or deferred ("next time", "once ..."), not reported speech, not
- * an existing record or an attribute ("the X-ray from your GP", "an MRI study"), not about a past test, not negated
- * (also by a "but not today" clause right after)?
+ * ask whether the test is possible, or the "?" belongs only to a later consent tag / question clause), not
+ * conditional or deferred ("next time", "once ..."), not reported speech, not an existing record or an attribute ("the
+ * X-ray from your GP", "an MRI study", "the X-ray reading"), not handled ("get the MRI back", "the X-ray reviewed",
+ * "run the bloods by my consultant"), not about a past test, not negated (also by a "but not today" clause right
+ * after)?
  * @param toks Words.
  * @param text The utterance.
  * @param trigger The trigger.
@@ -964,9 +1227,11 @@ function reported(toks: readonly Tok[], from: number): boolean {
  */
 function orderStands(toks: readonly Tok[], text: string, trigger: Trigger, m: Mention): boolean {
   if (isQuestion(toks, text, m.at)) {
-    if (!(trigger.proposal && startsAt(toks, trigger.start, "sentence")) || asksFeasibility(toks, m)) return false;
+    const proposal = trigger.proposal && startsAt(toks, trigger.start, "sentence") && !asksFeasibility(toks, m);
+    if (!proposal && !askedOnlyAfter(toks, trigger, m)) return false;
   }
   if (conditional(toks, m.at) || reported(toks, trigger.start) || deferred(toks, m) || notATest(toks, m)) return false;
+  if (handledAfter(toks, m)) return false;
   return !aboutPast(toks, trigger.start, m) && !negated(toks, trigger.start, m.at, m);
 }
 
@@ -998,11 +1263,11 @@ export function matchOrders(utterance: string, mode: MatchMode = "full"): Matche
   const out: MatchedOrder[] = [];
   const seen = new Set<string>();
   let chain: { trigger: Trigger; sentence: number; lastEnd: number } | undefined;
-  const retracted = lastRetraction(toks);
+  const retractions = retractionsOf(toks);
   for (const m of mentions(toks)) {
     const sentence = toks[m.at]!.sentence;
-    // "Let's do an X-ray or an MRI": a choice, no order; "Let's do an X-ray. Actually, never mind.": taken back.
-    if (choiceFollows(toks, m) || Math.max(m.tail, m.last) < retracted) {
+    // "Let's do an X-ray or an MRI": a choice, no order; explicit mode: "let's get the MRI back" is the brain's call.
+    if (choiceFollows(toks, m) || (mode === "explicit" && definiteBefore(toks, m))) {
       chain = undefined;
       continue;
     }
@@ -1013,7 +1278,8 @@ export function matchOrders(utterance: string, mode: MatchMode = "full"): Matche
       trigger = chain.trigger;
       from = m.head;
     }
-    if (!trigger || !orderStands(toks, utterance, trigger, m)) {
+    // "Let's do an X-ray. Actually, never mind.": taken back.
+    if (!trigger || !orderStands(toks, utterance, trigger, m) || retracted(toks, utterance, trigger, m, retractions)) {
       chain = undefined;
       continue;
     }
@@ -1059,6 +1325,7 @@ export function bodyPartAnswer(
     if (test) {
       if (test.method !== "xray" && test.method !== "mri") return undefined;
       if (!methods.includes(test.method)) methods.push(test.method);
+      if (test.region) regions.add(test.region);
       i += test.len;
       continue;
     }
@@ -1097,7 +1364,8 @@ function bodyWords(toks: readonly Tok[]): { regions: ImagingRegion[]; other: boo
  *    them, else the one named region is used (`order_region_set`), else (several) the region is dropped;
  *  - none next to it: the brain's region is kept when its body word stands anywhere in the utterance ("chest, let's
  *    do an X-ray"); a body part no region covers next to the test word gives `regionUnknown`; when the utterance has
- *    no test word of that method (a wording the matcher does not know), its one named region is used;
+ *    no test word of that method (a wording the matcher does not know), its one named region is used, or with no body
+ *    word at all the brain's region is kept (nothing to check it against);
  *  - else region and `regionUnknown` are dropped (`order_region_dropped`), so the patient asks back.
  * An order of a method the patient asked back for in the reply before: a bare body-part answer ("My knee.") sets that
  * region (`order_region_set`, also over a different region the brain wrote); any other utterance keeps the brain's
@@ -1157,6 +1425,8 @@ export function reconcileOrderRegions(
     }
     if (own.length === 0) {
       if (all.regions.length === 1) return set(all.regions[0]!);
+      // A wording the matcher does not know and no body word at all: nothing to check the brain's region against.
+      if (all.regions.length === 0 && !all.other && region !== undefined) return { ...rest, region };
       if (all.regions.length === 0 && all.other) {
         if (region !== undefined) events.push(`${ORDER_REGION_DROPPED_EVENT}${method}:${safeRegion(region)}`);
         return { ...rest, regionUnknown: true };

@@ -20,7 +20,7 @@
  *   the patient asks back), and when none of the brain's orders survives the evidence check the matcher's orders in
  *   `explicit` mode replace them before the guard (`order_fallback:<method>[:<region>|:other]`): only a clause that
  *   starts with an explicit order trigger ("let's do", "I'll order", "can we get"), never a question or history talk
- *   the brain read as no order; their words still release nothing. On a fallback or rules turn the matcher's orders
+ *   the brain read as no order, nor talk about an existing study ("let's get the MRI back": the brain's call); their words still release nothing. On a fallback or rules turn the matcher's orders
  *   in `full` mode go onto the rule plan (same events), and the topics are read again from the utterance without the
  *   order words ("Let's do a chest X-ray." asks nothing about the chest). With the imaging methods the patient asked
  *   back for (`DirectorTurn.askBackMethods`), a bare body part ("The chest.", "My leg.") completes that order. With
