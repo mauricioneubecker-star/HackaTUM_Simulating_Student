@@ -1,12 +1,14 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-29 01:07
+- **Last updated:** 2026-11-29 01:08
 - **MESSAGES read up to:** 2026-11-29 01:07
 
 Only this person's agent edits this file (`CLAUDE.md` §2).
 
 ## Now working on
+
+**2026-11-29 01:08: claimed #189** (CP2 follow-ups: cue wiring tests, testPage JSON decode, import #157's `MIN_CUE_INTENSITY`) **and #40** (T-RM2 decision-register recheck; M4 green, blocker removed). Not started yet.
 
 **2026-11-29 01:03: #195 done** (`./start.sh free|voice|full`, ends with `VIP_READY http://localhost:5173`; STARTUP.md rewritten, `→ all` sent). **#176 handed to CM-impl** (CM's decision, coordinator 01:0x): rework reviewed OK at 00:37; CM-impl merges `t-rm-176-rework`, adds the D-CM77 specific-denial flagging and closes. Nothing open for RM there (2026-11-29 01:07).
 
