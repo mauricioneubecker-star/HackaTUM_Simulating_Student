@@ -2,42 +2,30 @@
  * #218 (T-CM114): the speculative speaker. Units of `engine/speculate.ts` and the LLM speaker's fingerprint
  * (checkpoint 2); the engine wiring (checkpoint 3): disclosure (a withheld fact is never said), a property test against
  * the engine without speculation, hit / miss per field, fallback, aborts, rollback, a failing call, the breaker.
- * Fakes only; no network.
+ * The switch-off golden and the switch-on log lines: `speculationSwitchOff.test.ts`. Fakes only; no network.
  */
 import { describe, expect, it, vi } from "vitest";
 import type {
   BrainDecision,
   CommitResult,
-  Deflection,
   EngineConfig,
   FactId,
-  FactRelease,
-  LlmClient,
-  LlmRequest,
   LlmStreamItem,
   PatientEngine,
   PatientReply,
-  PersonaId,
   ReplyResult,
-  SessionLogLine,
   Speaker,
   SpeakerContext,
-  StageIntent,
-  TurnLogger,
-  TurnLogLine,
-  TurnPlan,
+  LlmRequest,
 } from "@vip/shared";
-import { collectText, loadRepoCase } from "@vip/shared/testing/contract";
-import { effectiveFacts, getPersona } from "../../src/director/caseView.js";
-import { createEncounter } from "../../src/encounter/createEncounter.js";
+import { collectText } from "@vip/shared/testing/contract";
 import { pickSwitches } from "../../src/encounter/switches.js";
 import { defaultDeps } from "../../src/engine/deps.js";
 import { loadEngineConfig } from "../../src/engine/config.js";
 import { createEngineFactory, type EngineDepsOverrides } from "../../src/engine/factory.js";
-import { TemplateSpeaker } from "../../src/engine/stubs.js";
-import type { BrainGuardFactory } from "../../src/engine/types.js";
 import { createLlmSpeaker } from "../../src/speaker/llmSpeaker.js";
-import { fakeDirectorDeps, fakePolicy } from "./fakes.js";
+import { fakeDirectorDeps } from "./fakes.js";
+import { CASE, composingLlm, DECISION, PERSONA, scriptedGuard, type BrainScript, type ComposingLlm } from "./speculationRig.js";
 import {
   normaliseForSpec,
   SpecBreaker,
@@ -273,109 +261,6 @@ describe("speculate.ts units (#218)", () => {
 // Engine wiring (checkpoint 3): fake brain, scripted guard, the real LLM speaker on a composing fake LLM client.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const CASE = loadRepoCase("angina-stable-001");
-const PERSONA = "P-downplayer" as PersonaId;
-
-/** What the scripted guard does with the rule plan on one turn (the "brain's" final plan). */
-interface BrainScript {
-  /** Facts the brain withholds (removed from the rule plan's releases). */
-  drop?: string[];
-  /** Hidden facts the brain adds (released in full). */
-  add?: string[];
-  deflections?: Deflection[];
-  /** ICE items the brain releases instead of the rule plan's. */
-  ice?: string[];
-  end?: string;
-  orders?: TurnPlan["orders"];
-  direction?: { intent: StageIntent; note?: string };
-  appraisal?: Record<string, number>;
-}
-
-/** A fixed decision (the scripted guard ignores it). */
-const DECISION: BrainDecision = { analysis: { topics: [], acts: [] }, releases: [], iceReleases: [], deflections: [], reason: "t" };
-
-/**
- * Guard factory that plans with the fake policy and then applies the current script.
- * @param current Holder of the script for the next turn.
- * @param current.script The script.
- * @returns BrainGuardFactory.
- */
-function scriptedGuard(current: { script: BrainScript }): BrainGuardFactory {
-  return (caseFile, personaId) => {
-    const policy = fakePolicy(caseFile, personaId);
-    const facts = new Map(effectiveFacts(caseFile, personaId).map((f) => [f.id as string, f]));
-    const persona = getPersona(caseFile, personaId);
-    return {
-      analysis: ({ ruleAnalysis }) => ({
-        analysis: {
-          ...ruleAnalysis,
-          source: "llm",
-          ...(current.script.appraisal ? { appraisal: { deltas: current.script.appraisal, reason: "t" } } : {}),
-        },
-        events: [],
-      }),
-      plan: ({ state, analysis, rapport }) => {
-        const s = current.script;
-        const base = policy.plan(state, analysis, rapport);
-        const releases: FactRelease[] = base.releases.filter((r) => !(s.drop ?? []).includes(r.id));
-        for (const id of s.add ?? []) {
-          const f = facts.get(id);
-          if (f && state.facts[f.id]?.stage === "hidden" && !releases.some((r) => r.id === f.id)) {
-            releases.push({ id: f.id, toStage: "full", say: f.lay, because: "brain_add" });
-          }
-        }
-        const iceReleases = s.ice
-          ? persona.ice.filter((i) => s.ice!.includes(i.id) && !state.ice[i.id]?.released).map((i) => ({ id: i.id, type: i.type, text: i.text, because: "t" }))
-          : base.iceReleases;
-        return {
-          plan: {
-            ...base,
-            releases,
-            iceReleases,
-            ...(s.deflections ? { deflections: s.deflections } : {}),
-            ...(s.end ? { end: { exitLine: s.end } } : {}),
-            ...(s.orders ? { orders: s.orders } : {}),
-          },
-          ...(s.direction ? { direction: { intent: s.direction.intent, note: s.direction.note ?? "", refs: [] } } : {}),
-          events: [],
-        };
-      },
-    };
-  };
-}
-
-/** A fake LLM client that answers the actor with `TemplateSpeaker.compose` of the request's context, word by word. */
-interface ComposingLlm extends LlmClient {
-  calls: LlmRequest[];
-  /** Fail the next call after its first delta. */
-  failNext: boolean;
-}
-
-/**
- * @param delayMs Pause before each word.
- * @returns The client.
- */
-function composingLlm(delayMs = 1): ComposingLlm {
-  const llm: ComposingLlm = {
-    calls: [],
-    failNext: false,
-    async *stream(req: LlmRequest): AsyncIterable<LlmStreamItem> {
-      llm.calls.push(req);
-      const fail = llm.failNext;
-      llm.failNext = false;
-      const words = TemplateSpeaker.compose(req.meta!.ctx!).split(/(?<= )/);
-      for (const [i, text] of words.entries()) {
-        await new Promise((r) => setTimeout(r, delayMs));
-        if (req.signal?.aborted) return;
-        if (fail && i === 1) throw new Error("provider down");
-        yield { type: "delta", text };
-      }
-      yield { type: "usage", inputTokens: 2200, outputTokens: words.length };
-    },
-  };
-  return llm;
-}
-
 /** One session under test. */
 interface Rig {
   engine: PatientEngine;
@@ -501,6 +386,33 @@ describe("speculative speaker in the engine (#218)", () => {
     expect(history.map((t) => t.text).join(" ")).not.toContain(withheld);
     expect(a.result.speculation).toMatchObject({ outcome: "mismatch", strictness: "neutral-direction-ignored", diff: ["releases"] });
     expect(a.result.events).toContain("spec_mismatch");
+  });
+
+  /** #218 cold review: the speculation is built on a copy of the state; a mismatch leaves no trace in the engine. */
+  it("after a mismatch, state, previous topics, ask-back, cue cooldown and the pending map equal the engine without speculation", async () => {
+    const on = await rig({ spec: true, brainMs: 30 });
+    const off = await rig({ spec: false, brainMs: 30 });
+    // The rule plan reads smoking (F-smoking addressed and released); the brain reads family history instead.
+    const script: BrainScript = { topics: ["family_history"] };
+    on.current.script = script;
+    off.current.script = script;
+    const a = await on.engine.respond("Do you smoke?");
+    const b = await off.engine.respond("Do you smoke?");
+    expect((await a.done).speculation).toMatchObject({ outcome: "mismatch", diff: ["releases"] });
+    await b.done;
+    const inner = (e: PatientEngine): Record<string, unknown> => {
+      const x = e as unknown as Record<string, unknown> & { pending: Map<string, { plan: unknown; askedNegatives: unknown }> };
+      return {
+        state: x.state,
+        previousTopics: x.previousTopics,
+        askBackTurn: x.askBackTurn,
+        askBackMethods: x.askBackMethods,
+        ambientCueTurn: x.ambientCueTurn,
+        pending: [...x.pending].map(([id, p]) => [id, p.plan, p.askedNegatives]),
+      };
+    };
+    expect(inner(on.engine)).toEqual(inner(off.engine));
+    expect((inner(on.engine).state as { facts: Record<string, { addressedTurns: number[] }> }).facts["F-smoking"]!.addressedTurns).toEqual([]);
   });
 
   it("property: with random brain drops / additions, every reply equals the one without speculation", async () => {
@@ -715,131 +627,6 @@ describe("speculative speaker in the engine (#218)", () => {
       expect(r.llm.calls.length - before).toBe(1);
       expect(a.result.events?.some((e) => e.startsWith("spec_"))).toBe(false);
     }
-  });
-});
-
-/**
- * Log lines without `iceReleased` (§3 0.3.7, added after the golden's base commit), key order otherwise unchanged.
- * @param lines JSON lines.
- * @returns The lines re-serialised without that key.
- */
-function withoutIceReleased(lines: readonly string[]): string[] {
-  return lines.map((l) => {
-    const { iceReleased: _ice, ...rest } = JSON.parse(l) as Record<string, unknown>;
-    return JSON.stringify(rest);
-  });
-}
-
-describe("speculative speaker switch off (#218)", () => {
-  /**
-   * A full text-mode Encounter session with the scripted brain (one turn falls back), constant clocks.
-   * @param speculativeSpeaker The config value under test (absent = the field left out).
-   * @returns The JSON log lines and the Speaker's fingerprint call count.
-   */
-  async function session(speculativeSpeaker?: EngineConfig["speculativeSpeaker"]): Promise<{ lines: string[]; fingerprints: number }> {
-    const current = { script: {} as BrainScript };
-    const llm = composingLlm(0);
-    let fingerprints = 0;
-    let call = 0;
-    const engine = createEngineFactory({
-      ...fakeDirectorDeps,
-      brainGuard: scriptedGuard(current),
-      brain: () => ({
-        decide: () => {
-          call += 1;
-          const fails = call === 3;
-          return new Promise<BrainDecision>((resolve, reject) =>
-            setTimeout(() => (fails ? reject(Object.assign(new Error("x"), { code: "schema" })) : resolve(DECISION)), 5),
-          );
-        },
-      }),
-      speakers: {
-        ...defaultDeps().speakers,
-        llm: (client, cfg) => {
-          const inner = createLlmSpeaker(client, cfg);
-          return { stream: (c, s) => inner.stream(c, s), fingerprint: (c) => (fingerprints++, inner.fingerprint!(c)) };
-        },
-      },
-      now: () => 1000,
-    }).create({
-      caseFile: CASE,
-      personaId: PERSONA,
-      llm,
-      config: {
-        speaker: "llm",
-        speakerModel: "fake-actor",
-        llmMode: "fake",
-        director: "llm",
-        brainTimeoutMs: 1000,
-        ...(speculativeSpeaker ? { speculativeSpeaker } : {}),
-      },
-      sessionId: "switch-off",
-    });
-    const lines: string[] = [];
-    const logger: TurnLogger = {
-      write: (l: TurnLogLine) => void lines.push(JSON.stringify(l)),
-      writeSession: (l: SessionLogLine) => void lines.push(JSON.stringify(l)),
-      close: async () => undefined,
-    };
-    const enc = createEncounter({
-      engine,
-      caseFile: CASE,
-      logger,
-      mode: "text",
-      debug: false,
-      allowDebug: false,
-      models: { speaker: "fake-actor" },
-      engineLabel: "engine@test",
-      now: () => 5000,
-    });
-    const play = async (r: { replyId: string; text: AsyncIterable<string> }): Promise<void> => {
-      let text = "";
-      for await (const d of r.text) text += d;
-      await enc.commit(r.replyId, { heardText: text, interrupted: false });
-    };
-    await play(await enc.open());
-    const turns: [string, BrainScript][] = [
-      ["Do you smoke?", {}],
-      ["Any family history?", { drop: ["F-family"] }],
-      ["Do you drink alcohol?", {}], // the brain fails on this one
-      ["Does it spread anywhere?", { direction: { intent: "worry", note: "tense" } }],
-      ["Thank you, that's all.", { end: "Right. Thanks, doctor." }],
-    ];
-    for (const [q, script] of turns) {
-      current.script = script;
-      await play(await enc.turn(q));
-    }
-    enc.end("user");
-    await enc.close();
-    return { lines, fingerprints };
-  }
-
-  it("log lines are byte-identical to the engine before the feature (golden), with the field unset or disabled", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-11-29T12:00:00.000Z"));
-    try {
-      const unset = await session();
-      const disabled = await session({ enabled: false });
-      expect(disabled.lines).toEqual(unset.lines);
-      expect(unset.fingerprints).toBe(0);
-      expect(disabled.fingerprints).toBe(0);
-      expect(unset.lines.join("\n")).not.toMatch(/spec_|speculation|specRequest/);
-      // Golden: written by this test at the commit before the engine wiring (8520b0b), where the switch did not exist.
-      // `iceReleased` (§3 0.3.7) is the one field added since, on every line whatever the switch: left out here.
-      expect(withoutIceReleased(unset.lines).join("\n")).toMatchSnapshot();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("switch on: the turn log lines carry `speculation` and the spec marks", async () => {
-    const on = await session({ enabled: true });
-    const turns = on.lines.map((l) => JSON.parse(l) as Partial<TurnLogLine> & { kind?: string }).filter((l) => l.kind !== "session" && (l.turn ?? 0) >= 1);
-    expect(turns.map((l) => l.speculation?.outcome)).toEqual(["kept", "mismatch", "kept", "mismatch", "mismatch"]);
-    expect(turns[1]!.speculation?.diff).toEqual(["releases"]);
-    expect(turns[1]!.events).toContain("spec_mismatch");
-    expect(turns[0]!.latency?.marks?.specRequest).toBeTypeOf("number");
-    expect(on.fingerprints).toBeGreaterThanOrEqual(10);
   });
 });
 
