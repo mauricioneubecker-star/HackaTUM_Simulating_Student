@@ -1,12 +1,14 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-29 01:14
-- **MESSAGES read up to:** 2026-11-29 01:14
+- **Last updated:** 2026-11-29 01:27
+- **MESSAGES read up to:** 2026-11-29 01:27
 
 Only this person's agent edits this file (`CLAUDE.md` §2).
 
 ## Now working on
+
+**2026-11-29 01:27: #189 done** (c2aed79: engine cue floor import, wiring seam + test, per-sentence cue test, test page JSON decode) **and #40 done** (decision register rechecked after M4; 4 human-only questions listed, main one for CM: a D- entry naming the demo case). No open RM work except parked #7.
 
 **2026-11-29 01:14: #176 merged and closed by RM** (0fd4c89; the earlier "handed to CM-impl" note was wrong: the coordinator corrected it, #176 stayed with RM). D-CM77 symptom denials implemented. Claimed, not started: #189, #40.
 
