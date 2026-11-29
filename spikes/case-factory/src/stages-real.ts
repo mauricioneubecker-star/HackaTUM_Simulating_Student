@@ -17,6 +17,7 @@ import { ageScopeNote, evaluateModule } from "./constraints/module.js";
 import { DiseaseModule as DiseaseModuleSchema } from "./disease/schema.js";
 import { ENRICH_PROMPT_VERSION, ENRICH_PROMPT_VERSION_V3, type EnrichVersion, EnrichmentSchema, enrichPersona, type JsonLlm } from "./persona/enrich.js";
 import { type AuthoredPersonaInput } from "./persona/authored.js";
+import { pinnedCaseId, type PersonalityOverride } from "./persona/pin.js";
 import { NAMES_VERSION, drawFirstName, drawSurname } from "./persona/names.js";
 import { rowSubstream } from "./persona/prng.js";
 import { formerOccupation, isRetired, occupationEnglish, stripInvisible } from "./persona/occupation.js";
@@ -65,6 +66,11 @@ export interface RealStagesOptions {
    * passes `authoredRow(...)` as the run's `row`.
    */
   authored?: AuthoredPersonaInput;
+  /**
+   * Pinned personality (#219): replaces the drawn OCEAN and behaviour BEFORE enrichment and binding, and adds a hash suffix to the
+   * case id. Absent = drawn: no cache key and no case id changes. Ignored for an authored persona (it keeps its whole personality).
+   */
+  personalityOverride?: PersonalityOverride;
 }
 
 /**
@@ -252,7 +258,9 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
         return authoredDraft(opts.authored, exposureFacts(assemblyOf(ctx), opts.authored.persona.person.age, { seed: ctx.seed, row: ctx.row }), ctx.row);
       }
       const rows = loadRows(opts.rowsPath ?? DEFAULT_ROWS_PATH);
-      const seeded = samplePersona(rows, ctx.seed, ctx.row, behaviourMap);
+      const drawn = samplePersona(rows, ctx.seed, ctx.row, behaviourMap);
+      const seeded = opts.personalityOverride ? { ...drawn, ocean: opts.personalityOverride.ocean, behaviour: opts.personalityOverride.behaviour } : drawn;
+      if (opts.personalityOverride) ctx.recordPrompt("personality-pin", "pin@1");
       ctx.recordInput(`dataset-row:${seeded.rowIndex}`, JSON.stringify(seeded.row));
       const sex = seeded.row.sex === "Weiblich" ? "female" : "male";
       // Name drawn in code from streams keyed on (seed, row) (#146, research 07 2.2): the LLM never picks it.
@@ -338,7 +346,8 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
     },
 
     async assemble(ctx, disease, persona, binding) {
-      return assembleCase({ disease, persona, binding, assembly: assemblyFor(ctx, persona), row: ctx.row, seed: ctx.seed, assemblyVersion: version });
+      const made = assembleCase({ disease, persona, binding, assembly: assemblyFor(ctx, persona), row: ctx.row, seed: ctx.seed, assemblyVersion: version });
+      return opts.personalityOverride && !opts.authored ? { ...made, caseId: pinnedCaseId(made.caseId, opts.personalityOverride) } : made;
     },
   };
 }
