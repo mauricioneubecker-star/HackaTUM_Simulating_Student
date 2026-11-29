@@ -77,7 +77,7 @@ The mode's values override `.env` **for this run only** (the apps' dotenv never 
 | `CASE_FACTORY_LIVE` (Case lab live generate, paid) | blank (off) | blank (off) | from `.env` |
 
 For `voice` and `full` the session first runs `npm run agent:models` (the turn-detector model that `npm ci` wipes, #155).
-Other settings (`ALLOW_DEBUG` for the tutor view, `TTS_PER_SENTENCE`, `VIP_WHO`, models) still come from `.env`.
+Tutor view and Case lab: since 2026-11-29 `npm run session` / `./start.sh` set `ALLOW_DEBUG=true` and `CASE_FACTORY=1` in every mode (MN); `./start.sh <mode> --student` (or `VIP_STUDENT=1`) turns both off for a student-only run. (Was: `ALLOW_DEBUG` came from `.env`, kept as history.) Other settings ( `TTS_PER_SENTENCE`, `VIP_WHO`, models) still come from `.env`.
 
 ## Agent checklist
 

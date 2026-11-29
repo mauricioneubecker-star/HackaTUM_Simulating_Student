@@ -79,6 +79,19 @@ export const MODES: Readonly<Record<SessionMode, ModeSpec>> = {
 };
 
 /**
+ * Tutor features for a local session (MN, 2026-11-29): the tutor view (ALLOW_DEBUG) and the Case lab (CASE_FACTORY) are
+ * on in every mode, whatever `.env` says, so `./start.sh` always offers the tutor toggle. `VIP_STUDENT=1`
+ * (`./start.sh … --student`) turns both off for a student-only run. The Case lab's paid live generate stays as the mode
+ * sets it (CASE_FACTORY_LIVE). The server and the agent get the same values (generated cases need both, #168).
+ * @param env Process environment.
+ * @returns Variables to set for this run.
+ */
+export function tutorEnv(env: Record<string, string | undefined>): Record<string, string> {
+  const student = /^(1|true|yes)$/i.test(env.VIP_STUDENT?.trim() ?? "");
+  return student ? { ALLOW_DEBUG: "false", CASE_FACTORY: "" } : { ALLOW_DEBUG: "true", CASE_FACTORY: "1" };
+}
+
+/**
  * Parse a dotenv file with `dotenv.parse` (as the apps do).
  * @param text File content.
  * @returns Map of name to value.
@@ -190,14 +203,16 @@ function main(): number {
   const dry = process.argv.includes("--dry-run");
   console.log(`[session] VIP_MODE=${plan.mode} · ${plan.spec.label}`);
   console.log(`[session] paid: ${plan.spec.paid || "nothing ($0)"}`);
-  console.log(`[session] starts: ${plan.processes.join(", ")} · sets: ${Object.keys(plan.spec.env).join(", ")}`);
+  const tutor = tutorEnv(process.env);
+  console.log(`[session] starts: ${plan.processes.join(", ")} · sets: ${[...Object.keys(plan.spec.env), ...Object.keys(tutor)].join(", ")}`);
+  console.log(`[session] tutor view + Case lab: ${tutor.ALLOW_DEBUG === "true" ? "on (./start.sh --student turns them off)" : "off (student-only run)"}`);
   for (const n of plan.notes) console.log(`[session] ${n}`);
   if (plan.errors.length) {
     for (const e of plan.errors) console.error(`[session] cannot start: ${e}`);
     return 2;
   }
   if (dry) return 0;
-  const env = { ...process.env, ...plan.spec.env, VIP_MODE: plan.mode };
+  const env = { ...process.env, ...plan.spec.env, ...tutor, VIP_MODE: plan.mode };
   if (plan.processes.includes("agent")) {
     // #155: npm ci wipes the turn-detector model; fetch it (quick when present) before the agent starts.
     console.log("[session] npm run agent:models (turn-detector model, #155) …");

@@ -6,6 +6,7 @@
 #   ./start.sh voice --yes     paid: voice + LLM brain (the human said yes for this run)
 #   ./start.sh full --open     paid: voice + brain + Anam avatar; open the browser when ready
 #   ./start.sh free --dry-run  print what would start; start nothing
+#   ./start.sh free --student  student-only run: no tutor view, no Case lab (both are on by default)
 #
 # The mode is passed as VIP_MODE to scripts/session.ts, which sets everything else (see STARTUP.md). The script waits
 # until the website answers through its API proxy (web + server up; voice / full: the agent registered too), prints
@@ -23,10 +24,11 @@ MODE="${VIP_MODE:-}"
 YES=0
 OPEN=0
 DRY=0
+STUDENT="${VIP_STUDENT:-}"
 
 usage() {
-  sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
-  echo "Options: --yes (confirm a paid mode), --open (open the browser), --dry-run, --timeout <s> (default $TIMEOUT), -h"
+  sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+  echo "Options: --yes (confirm a paid mode), --open (open the browser), --student (no tutor view / Case lab), --dry-run, --timeout <s> (default $TIMEOUT), -h"
 }
 
 while [ $# -gt 0 ]; do
@@ -35,6 +37,7 @@ while [ $# -gt 0 ]; do
     --yes | -y) YES=1 ;;
     --open) OPEN=1 ;;
     --dry-run) DRY=1 ;;
+    --student) STUDENT=1 ;;
     --timeout) TIMEOUT="${2:?--timeout needs seconds}"; shift ;;
     -h | --help) usage; exit 0 ;;
     *) echo "start.sh: unknown argument '$1'" >&2; usage >&2; exit 2 ;;
@@ -96,7 +99,7 @@ if [ "$DRY" = 0 ]; then
 fi
 
 if [ "$DRY" = 1 ]; then
-  VIP_MODE="$MODE" node_modules/.bin/tsx scripts/session.ts --dry-run
+  VIP_MODE="$MODE" VIP_STUDENT="$STUDENT" node_modules/.bin/tsx scripts/session.ts --dry-run
   exit $?
 fi
 
@@ -111,7 +114,7 @@ LOG="$LOG_DIR/session-$(date +%Y%m%d-%H%M%S)-$MODE.log"
 # The live log view (tail) runs in that group too, writing to this script's stdout (fd 3), so it never outlives it.
 exec 3>&1
 set -m
-VIP_MODE="$MODE" START_PID=$$ LOG="$LOG" bash -c '
+VIP_MODE="$MODE" VIP_STUDENT="$STUDENT" START_PID=$$ LOG="$LOG" bash -c '
   node_modules/.bin/tsx scripts/session.ts & s=$!
   tail -n +1 -f "$LOG" >&3 &
   trap "" INT # Ctrl+C reaches the session and tail directly; the watchdog stays to the end
@@ -169,7 +172,7 @@ done
 
 echo
 say "────────────────────────────────────────────────"
-say "VIP_READY $WEB_URL  (mode: $MODE)"
+say "VIP_READY $WEB_URL  (mode: $MODE$([ -n "$STUDENT" ] && [ "$STUDENT" != 0 ] && echo ", student only" || echo ", tutor view + Case lab on"))"
 say "log: $LOG · stop: Ctrl+C"
 say "────────────────────────────────────────────────"
 if [ "$OPEN" = 1 ]; then

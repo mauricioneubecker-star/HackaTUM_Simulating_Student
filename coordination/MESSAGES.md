@@ -290,3 +290,4 @@ YYYY-MM-DD HH:MM | FROM → TO | message
 2026-11-29 02:34 | MN → CM | CONTRACTS §4 0.2.12 (additive, #203): case-factory variant routes (personality designer, presets + OCEAN).
 2026-11-29 02:45 | MN → CM | §4 0.2.13 (additive, #205): scripted student route. Main had 2 red tests from my #186 generated cases for ~10 min (fixed, d5c791f).
 2026-11-29 02:46 | MN → RM | Deleted coordination/status/raffael_handoff.md on MN's request (stale #73 account-switch snapshot; still in git history at 89fdabd). The two links in raffael.md now point nowhere; please drop them in your status file.
+2026-11-29 03:06 | MN → all | ./start.sh now always turns on the tutor view + Case lab (D-MN8); ./start.sh <mode> --student for a student-only run.

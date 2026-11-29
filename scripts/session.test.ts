@@ -1,6 +1,6 @@
 /** `npm run session` (scripts/session.ts, STARTUP.md, D-RM4): one variable, three cost modes. */
 import { describe, expect, it } from "vitest";
-import { COMMANDS, MODES, isLocalLiveKit, parseDotenv, planSession, readMode } from "./session.js";
+import { COMMANDS, MODES, isLocalLiveKit, parseDotenv, planSession, readMode, tutorEnv } from "./session.js";
 
 const keys = { OPENAI_API_KEY: "k", LIVEKIT_API_KEY: "k", LIVEKIT_API_SECRET: "s", ANAM_API_KEY: "a" };
 const cloud = "wss://example.livekit.cloud";
@@ -68,5 +68,16 @@ describe("helpers", () => {
     expect(isLocalLiveKit("ws://localhost:7880")).toBe(true);
     expect(isLocalLiveKit("ws://127.0.0.1:7880")).toBe(true);
     expect(isLocalLiveKit(cloud)).toBe(false);
+  });
+});
+
+describe("tutorEnv", () => {
+  it("tutor view and Case lab are on by default, whatever .env says", () => {
+    expect(tutorEnv({})).toEqual({ ALLOW_DEBUG: "true", CASE_FACTORY: "1" });
+    expect(tutorEnv({ VIP_STUDENT: "0" })).toEqual({ ALLOW_DEBUG: "true", CASE_FACTORY: "1" });
+  });
+  it("VIP_STUDENT=1 (./start.sh --student) turns both off", () => {
+    expect(tutorEnv({ VIP_STUDENT: "1" })).toEqual({ ALLOW_DEBUG: "false", CASE_FACTORY: "" });
+    expect(tutorEnv({ VIP_STUDENT: "true" })).toEqual({ ALLOW_DEBUG: "false", CASE_FACTORY: "" });
   });
 });
