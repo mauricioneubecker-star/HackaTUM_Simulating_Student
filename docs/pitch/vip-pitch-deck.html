@@ -51,96 +51,6 @@ aside.notes::before{content:"Speaker notes: ";font-weight:600}
   <aside class="notes">Open with the slogan and the one-liner, then go straight to the problem. Whole pitch at most 3 minutes (D-S11). Product name per D-LM2.</aside>
 </section>
 
-<section class="slide">
-  <h2>The problem</h2>
-  <ul>
-    <li>Medical students must learn history taking (Anamnese): the structured doctor–patient interview.</li>
-    <li>Simulated-patient actors are the bottleneck: one trained actor paid by the hour, a few 20-minute slots, so every slot counts.</li>
-    <li>What's missing: practice on demand, at 11 pm, as often as you want.</li>
-    <li>Existing AI patients often <b>volunteer too much</b>, <b>contradict themselves</b>, slip into the <b>doctor role</b> or use <b>jargon</b>.</li>
-  </ul>
-  <aside class="notes">Source: docs/PROJECT_BRIEF.md §1–§2. Keep any study figures to "reported" wording (research 13 R8).</aside>
-</section>
-
-<section class="slide">
-  <h2>VIP in one sentence</h2>
-  <p style="font-size:1.35em">A patient you <b>talk to</b>. It has a fixed medical story and a real personality. It reveals facts <b>only when you ask the right way</b>, sometimes vaguely and sometimes as a lie, and its voice carries its emotion.</p>
-  <div class="cols">
-    <ul><li>Lay language, 1–3 sentences</li><li>Vague first, full on follow-up</li><li>Scripted lies that hold, or get caught</li></ul>
-    <ul><li>Nothing invented ("Not that I've noticed")</li><li>Never diagnoses, never says it is an AI</li><li>Copes with interruptions and topic changes</li></ul>
-  </div>
-  <aside class="notes">These are the domain rules from CLAUDE.md §3. They are what the demo shows next.</aside>
-</section>
-
-<section class="slide">
-  <h2>Live demo: same disease, two people</h2>
-  <p>Case <code>angina-stable-001</code> (stable angina, GP setting). The same questions go to two patients:</p>
-  <table>
-    <tr><th>Moment</th><th>Frank (stoic, terse)</th><th>Linda (anxious, chatty)</th></tr>
-    <tr><td>"Do you smoke?"</td><td>"Now and then." (vague); then on "How many a day?": "Twenty a day, for thirty years."</td><td>Full answer at once: "I know, I know…"</td></tr>
-    <tr><td>"How much alcohol?"</td><td>"Just a glass at the weekend." (lie)</td><td>"Hardly anything." (lie)</td></tr>
-    <tr><td>Empathy, then "be honest with me"</td><td>The lie <b>holds</b> (rapport too low)</td><td>The lie is <b>caught</b>: "most of a bottle… since my husband died"</td></tr>
-    <tr><td>"Any fever or cough?"</td><td colspan="2">"No." Pertinent negatives, nothing invented</td></tr>
-  </table>
-  <aside class="notes">Script: docs/build/RUNBOOK.md §4. Frank gets the full run (~1:45), Linda the short run (~1:15). Live or video is <span class="tbd">TBD (#11)</span> <i>(note #61: D-S11 says live demo preferred)</i>. A backup video exists (#12) <i>(note #61: stale, no backup video for now, D-CM36; #12 closed)</i>. The medical content is unreviewed until #9.</aside>
-</section>
-
-<section class="slide">
-  <h2>How it works</h2>
-  <div class="flow">
-    <span class="box">Student voice</span><span class="arrow">→</span>
-    <span class="box">Speech-to-text</span><span class="arrow">→</span>
-    <span class="box key">Director: LLM brain + hard case rules decide what is released</span><span class="arrow">→</span>
-    <span class="box">Actor LLM speaks only released facts, in persona</span><span class="arrow">→</span>
-    <span class="box">Expressive TTS</span>
-  </div>
-  <ul>
-    <li><b>Two roles, kept apart:</b> the Director decides <i>what</i> the patient may say, and the actor decides <i>how</i> to say it.</li>
-    <li><b>Hard rules only for teaching points</b> (key facts, lies, rapport gates). The brain judges the rest from the persona's style.</li>
-    <li><b>What was heard goes back:</b> if the student interrupts, an unsaid fact stays unrevealed.</li>
-    <li>Emotion model: rapport, anxiety and pain change the wording and the voice tone.</li>
-  </ul>
-  <aside class="notes">Decisions D-CM16 (brain + hard rules), D-CM18 (teaching points). LiveKit Agents voice worker, OpenAI STT/TTS (D-CM2/D-CM3).</aside>
-</section>
-
-<section class="slide">
-  <h2>Why you can trust it</h2>
-  <ul>
-    <li><b>Closed world:</b> the patient knows only the case file. Questions outside it get a lay non-answer.</li>
-    <li><b>Teaching points are enforced in code</b>, not left to the prompt: a lie is only admitted when the case's conditions are met.</li>
-    <li><b>Leak checks:</b> releases the guard blocks are logged (<code>release_blocked</code>), and the actor never sees unreleased facts.</li>
-    <li><b>One structured log line per turn:</b> question, topics, facts released and heard, rapport, affect, latency per hop.</li>
-  </ul>
-  <aside class="notes">Turn log format: CONTRACTS §3. Every claim here must match the code on demo day. Drop any that doesn't.</aside>
-</section>
-
-<section class="slide">
-  <h2>Latency, measured per hop</h2>
-  <p>Target: first patient audio <b>p50 ≤ 2.0 s</b> after the student stops (rules Director), ≤ 2.5 s with the LLM brain. The stretch goal is ~1.3 s.</p>
-  <table>
-    <tr><th>Hop (spoken voice, no avatar, LLM brain)</th><th>p50</th><th>p90</th></tr>
-    <tr><td>STT final</td><td>1.00 s</td><td>1.23 s</td></tr>
-    <tr><td>End of turn decided (endpointing)</td><td>1.33 s</td><td>3.00 s</td></tr>
-    <tr><td>Director (brain + guard)</td><td>0.93 s</td><td>1.23 s</td></tr>
-    <tr><td>Actor first sentence</td><td>0.65 s</td><td>0.89 s</td></tr>
-    <tr><td>TTS first audio</td><td>1.05 s</td><td>1.43 s</td></tr>
-    <tr><td><b>Student stops → first audio</b></td><td><b>4.57 s</b></td><td><b>5.78 s</b></td></tr>
-  </table>
-  <aside class="notes"><i>Note #61: 11 slides vs. D-S11 "at most 3 minutes, optionally one or two slides or an architecture sketch": cut down (team decision).</i> Measured from the turn logs of 28–29 Nov (removed from the repo by D-CM111, still in git history) (n=118 spoken turns, docs/build/latency-analysis.md, scripts/latency-agg.py), before the end-of-turn cuts of D-CM94/95/98 (floor 300 ms, cap 1.0 s, VAD silence 300 ms); not re-measured since. Text chat: first text after 1.55 s p50. Hops overlap, so they do not add up to the total. R1 is only an offline fake-engine text plumbing check, so don't show it as real latency. Don't round in our favour.</aside>
-</section>
-
-<section class="slide">
-  <h2>Evaluation: more than one lucky demo run</h2>
-  <ul>
-    <li><b>Every turn is logged</b> as eval data: which facts were released, which were heard, leaks, fallbacks.</li>
-    <li><b>Scripted scenario tests:</b> the demo questions plus their speech-to-text variants run offline, deterministic and free (replay mode).</li>
-    <li><b>Consistency check</b> on the logs: leaks, jargon, out-of-role turns. <span class="tbd">TBD: planned (Stage 2, #6). Show only if it's built.</span></li>
-    <li><b>Benchmark against human SP transcripts</b> (PriMock57, Fareez): <i>planned</i> (#7).</li>
-  </ul>
-  <p>Results: <span class="tbd">TBD numbers (tests passing, leak count over N sessions)</span></p>
-  <aside class="notes">Research 13 R8: any rating scale is "adapted, not validated".</aside>
-</section>
-
 <section class="slide arch full data">
   <h2>Architecture: what data goes where</h2>
   <div class="layers">
@@ -174,7 +84,7 @@ aside.notes::before{content:"Speaker notes: ";font-weight:600}
 </section>
 
 <section class="slide special">
-  <h2>What makes VIP special, and what comes next</h2>
+  <h2>What makes LSD special, and what comes next</h2>
   <div class="cols">
     <div>
       <h3>What makes us special</h3>
@@ -199,79 +109,6 @@ aside.notes::before{content:"Speaker notes: ";font-weight:600}
     </div>
   </div>
   <aside class="notes">Left: all built and on main. Right: docs/FUTURE.md. Latency was 4.6 s p50 before the latest cuts.</aside>
-</section>
-<section class="slide">
-  <h2>Honest about limits</h2>
-  <ul>
-    <li><b>Synthetic cases only:</b> no real patient data, ever.</li>
-    <li>Medical content: <span class="tbd">TBD: "reviewed by &lt;teammate/mentor&gt;" or "not yet medically reviewed" (#9)</span></li>
-    <li>Speech is processed by OpenAI (outside the EU). Fine for a demo with team voices, not yet for real student data.</li>
-    <li>A training tool, not medical advice.</li>
-    <li>Latency and eval numbers are our own measurements, shown as measured.</li>
-  </ul>
-  <aside class="notes">Pitch hygiene: research 13 R8. No "validated" claims.</aside>
-</section>
-
-
-<section class="slide">
-  <h2>Team</h2>
-  <div class="cols">
-    <ul><li><span class="tbd">TBD name</span>: role</li><li><span class="tbd">TBD name</span>: role</li></ul>
-    <ul><li><span class="tbd">TBD name</span>: role</li><li><span class="tbd">TBD name</span>: role</li></ul>
-  </div>
-  <p>Thanks to the Avelios mentors. <span class="tbd">TBD: contact / repo link</span></p>
-  <aside class="notes">Each member fills in their own name and role.</aside>
-</section>
-
-<section class="slide arch">
-  <h2>Backup: what we built, what is missing</h2>
-  <div class="lane">Conversation: student speaks → patient answers</div>
-  <div class="convo">
-    <span class="box">Listen<br><small>turn detection, speech-to-text</small></span><span class="arrow">→</span>
-    <span class="group">
-      <span class="glabel">Patient engine</span>
-      <span class="box key">Brain (LLM)<br><small>what was asked?</small></span><span class="arrow">→</span>
-      <span class="box key">Case rules<br><small>what may be revealed</small></span><span class="arrow">→</span>
-      <span class="box key">Mood<br><small>rapport, anxiety, pain</small></span><span class="arrow">→</span>
-      <span class="box key">Actor (LLM)<br><small>says only released facts</small></span>
-    </span><span class="arrow">→</span>
-    <span class="box">Voice<br><small>expressive, fillers</small></span>
-  </div>
-  <p class="back">↩ Only what the student actually heard counts as told. Text chat uses the same engine.</p>
-  <div class="lane">Around it</div>
-  <div class="flow">
-    <span class="box">Cases: 4 diseases</span>
-    <span class="box">Case lab: same person, new disease</span>
-    <span class="box">Diagnostic orders + image bank</span>
-    <span class="box">Score card with quotes as evidence</span>
-  </div>
-  <div class="lane">Still missing</div>
-  <div class="flow">
-    <span class="box miss">Live avatar (code in, not live)</span>
-    <span class="box miss">Answers in ≤ 2 s (was 4.6 s)</span>
-    <span class="box miss">Clinician-reviewed cases</span>
-    <span class="box miss">Real imaging + lab data</span>
-    <span class="box miss">Tutor-calibrated grading</span>
-  </div>
-  <p class="legend">Solid = built and running · dashed = missing</p>
-  <aside class="notes">Brain says what was asked; rules decide what is revealed; the actor never sees the case file, so it cannot leak. One shared interface (Encounter), so providers swap. 4.6 s p50 was before the D-CM94/95/98 cuts. Anam code exists, AVATAR=none. Cases AI-reviewed (D-CM67). docs/ARCHITECTURE.md, docs/FUTURE.md.</aside>
-</section>
-<section class="slide arch full">
-  <h2>Backup: full architecture, built and target</h2>
-  <div class="layers">
-    <div class="ll">Clients</div>
-    <div class="lc"><span class="box">Web app: case picker with per-person disease choice, chat + voice, 2D face, score card, tutor view</span><span class="box">Command-line chat</span></div>
-    <div class="ll">Transports</div>
-    <div class="lc"><span class="box">Server: text chat (HTTP + streaming), orders, score card, Case lab routes</span><span class="box">Voice agent (LiveKit): voice detection, turn detection, speech-to-text, fillers, expressive speech</span><span class="box miss">Realtime voice pipeline (built, A/B not run)</span><span class="box miss">Streaming STT, faster TTS: ≤ 2 s</span></div>
-    <div class="ll">Patient engine<br><small>one Encounter interface</small></div>
-    <div class="lc"><span class="box key">Brain (LLM)</span><span class="box key">Guard + hard case rules</span><span class="box key">Rule fallback</span><span class="box key">Mood + persona</span><span class="box key">Actor (LLM)</span><span class="box key">Diagnostic orders</span><span class="box key">Score card with evidence</span><span class="box key">Eval: scripted + AI students</span><span class="box miss">Grader validated with tutors</span></div>
-    <div class="ll">Content</div>
-    <div class="lc"><span class="box">4 authored cases (schema, lay phrase bank)</span><span class="box">Licensed image bank</span><span class="box">Case factory: disease module + person → case, LLM binding + LLM audit + code lints</span><span class="box miss">Clinician review</span><span class="box miss">More diseases, real ECGs + images</span><span class="box miss">Calibration target per case</span></div>
-    <div class="ll">Providers + ops</div>
-    <div class="lc"><span class="box">OpenAI: brain + actor (gpt-5.4-mini), speech-to-text, speech</span><span class="box">LiveKit (local)</span><span class="box">Anam avatar (optional, off)</span><span class="box">Settings file + secrets file, start.sh, cost logs</span><span class="box miss">EU-hosted speech</span></div>
-  </div>
-  <p class="legend">Solid = built · dashed = target (docs/FUTURE.md)</p>
-  <aside class="notes">Backup only. Every layer talks through narrow shared interfaces (CONTRACTS.md, Encounter), so each box can be swapped. Details: docs/ARCHITECTURE.md, docs/FUTURE.md.</aside>
 </section>
 
 </body>
