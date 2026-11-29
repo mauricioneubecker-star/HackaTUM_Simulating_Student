@@ -1,12 +1,13 @@
 # Status — lucas
 
 - **Initials:** LM
-- **Last updated:** 2026-11-29 02:41
-- **MESSAGES read up to:** 2026-11-29 00:01
+- **Last updated:** 2026-11-29 03:39
+- **MESSAGES read up to:** 2026-11-29 03:36
 
 Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress live in the GitHub issue, not here.
 
 ## Now working on
+- **2026-11-29 03:39:** #211 T-LM16 done (def61b0): score card shows each quote's feedback label as a bold pill (red for mistakes: several questions at once, missed cue, lay-language jargon; objective miss reasons red too); with the tutor builder strip the picker scrolls instead of fitting the window (photos fixed 240 px). Dev preview `?preview=end&score=1`. Open: #187, #188.
 - **2026-11-29 02:41:** Lucas's voice test stack stopped at ~02:38 (SIGTERM from outside this session); BUDGET ACTUALS for the 23:41 line recorded ($0.159), session logs committed. Open: #187 (credits page), #188.
 - **2026-11-29 01:33:** #190 merged (3f42014) and #192 merged (157f272), both closed; worktrees removed. Open: #187 credits page (port from local WIP `t-lm6-web`), #188 keepAlive on Node 26. Voice test session for Lucas running (BUDGET actuals when it stops).
 - **2026-11-29 01:13:** #190 T-LM13 spoken X-ray / MRI orders (matcher fallback, region guard, lenient acts): branch t-lm13-order-speech-fallback in worktree `.claude/worktrees/wf_fd5e58d7-41a-1`, review round 3 running, then merge. #192 (X-ray head + lumbar spine images) merged; MRI lumbar spine has no image. D-LM5, D-LM6 (+ addendum) recorded.
