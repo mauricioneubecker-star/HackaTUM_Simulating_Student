@@ -17,7 +17,7 @@ import { normalizeUtterance } from "../../src/llm/replay.js";
 
 const REPO = findRepoRoot(import.meta.dirname);
 const LINES_DIR = join(REPO, "cases/student-lines");
-const CASE_IDS = ["angina-stable-001", "pneumonia-cap-001", "t2dm-newonset-001"] as const;
+const CASE_IDS = ["angina-stable-001", "migraine-noaura-001", "pneumonia-cap-001", "t2dm-newonset-001"] as const;
 
 /** One labelled order line. */
 interface OrderLine {

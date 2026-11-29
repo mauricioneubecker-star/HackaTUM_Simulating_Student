@@ -126,6 +126,15 @@ answers "Go on then."); the stages are what counts; (c) the CLI shows the flags 
 are in the turn log only. Not run here: voice, web UI, `DIRECTOR=llm`.
 *(Update #124: Frank's opener no longer carries `F-headache` (it needs `stress` / `associated_symptoms`), #13 releases `F-neg-infection` instead of a `not_in_case` deflection, and rows 3b, 3c, 4b are new. Linda's opener still carries the headache. Stages are pinned by `policy.runbook.test.ts` and `runbook.engine.test.ts`.)*
 
+### 4b. Showcase case (#200): migraine, Nina and Lea
+
+A second 12-turn script on `migraine-noaura-001` shows every feature in one session: the anxious persona Nina
+(`P-overthinker`), the free release of facts vs the rapport-gated ones (deflected first, then released), the
+painkiller lie told and caught, emotion zones (usual → strongly stirred → relieved), voice tags, an MRI order with a
+bank image, and the post-session score card. Lea (`P-pragmatic`) is the same disease, played open and honest.
+Script, feature-coverage table and expected events: [`demo-showcase.md`](demo-showcase.md). Pinned free by
+`packages/engine/test/engine/showcase200.engine.test.ts` and `packages/engine/test/eval/showcase200.eval.test.ts`.
+
 ## 5. Known failure modes and fixes
 
 | Symptom | Fix |

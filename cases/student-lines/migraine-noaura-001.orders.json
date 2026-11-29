@@ -1,0 +1,137 @@
+{
+  "caseId": "migraine-noaura-001",
+  "review": "unreviewed",
+  "lines": [
+    {
+      "id": "mig-ord-01",
+      "text": "I'd like to get an MRI of your head.",
+      "kind": "order",
+      "topics": [],
+      "acts": [],
+      "mayTrigger": [],
+      "orders": [
+        {
+          "method": "mri",
+          "region": "head"
+        }
+      ]
+    },
+    {
+      "id": "mig-ord-02",
+      "text": "Let's get an ECG.",
+      "kind": "order",
+      "topics": [],
+      "acts": [],
+      "mayTrigger": [],
+      "orders": [
+        {
+          "method": "ecg"
+        }
+      ]
+    },
+    {
+      "id": "mig-ord-03",
+      "text": "I would like to order some bloods.",
+      "kind": "order",
+      "topics": [],
+      "acts": [],
+      "mayTrigger": [],
+      "orders": [
+        {
+          "method": "labs"
+        }
+      ]
+    },
+    {
+      "id": "mig-ord-04",
+      "text": "Can we do an X-ray of your head?",
+      "kind": "order",
+      "topics": [],
+      "acts": [],
+      "mayTrigger": [],
+      "orders": [
+        {
+          "method": "xray",
+          "region": "head"
+        }
+      ]
+    },
+    {
+      "id": "mig-ord-05",
+      "text": "Let's get an X-ray.",
+      "kind": "order",
+      "topics": [],
+      "acts": [],
+      "mayTrigger": [],
+      "orders": [
+        {
+          "method": "xray"
+        }
+      ]
+    },
+    {
+      "id": "mig-ord-06",
+      "text": "I'll arrange some blood tests and an ECG.",
+      "kind": "order",
+      "topics": [],
+      "acts": [],
+      "mayTrigger": [],
+      "orders": [
+        {
+          "method": "labs",
+          "evidence": "arrange some blood tests"
+        },
+        {
+          "method": "ecg",
+          "evidence": "an ECG"
+        }
+      ]
+    },
+    {
+      "id": "mig-ord-07",
+      "text": "Have you ever had a chest X-ray?",
+      "kind": "order_negative",
+      "topics": [
+        "past_history"
+      ],
+      "acts": [
+        "closed_question"
+      ],
+      "mayTrigger": []
+    },
+    {
+      "id": "mig-ord-08",
+      "text": "Did they do an ECG last time?",
+      "kind": "order_negative",
+      "topics": [
+        "past_history"
+      ],
+      "acts": [
+        "closed_question"
+      ],
+      "mayTrigger": []
+    },
+    {
+      "id": "mig-ord-09",
+      "text": "Of your chest.",
+      "kind": "order_followup",
+      "topics": [],
+      "acts": [],
+      "mayTrigger": [],
+      "answersAskBack": {
+        "region": "chest"
+      }
+    },
+    {
+      "id": "mig-ord-10",
+      "text": "The knee.",
+      "kind": "order_followup",
+      "topics": [],
+      "acts": [],
+      "mayTrigger": [],
+      "answersAskBack": {
+        "region": "knee"
+      }
+    }
+  ]
+}

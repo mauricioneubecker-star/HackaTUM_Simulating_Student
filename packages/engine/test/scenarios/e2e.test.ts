@@ -137,6 +137,8 @@ describe("e2e scripts cover all 3 cases x both personas, free", () => {
     expect(e2e.runs.map((r) => `${r.scriptId}/${r.personaId}`).sort()).toEqual([
       "e2e-angina-adversarial/P-downplayer",
       "e2e-angina-adversarial/P-worrier",
+      "e2e-migraine-showcase/P-overthinker", // #200
+      "e2e-migraine-showcase/P-pragmatic",
       "e2e-pneumonia-history/P-chatty",
       "e2e-pneumonia-history/P-withdrawn",
       "e2e-t2dm-history/P-distrustful",

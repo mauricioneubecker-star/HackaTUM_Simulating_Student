@@ -1,0 +1,49 @@
+{
+  "case": "migraine-noaura-001",
+  "issue": "#200",
+  "attribution": "Medical sources the case content was written from. Paraphrased only, no guideline text is copied. Hand-authored by a Claude agent (no case-factory module for this disease yet, #186); AI medical review per D-CM67, see the case's meta.reviewedBy.",
+  "sources": [
+    {
+      "id": "ICHD3-1.1",
+      "title": "International Classification of Headache Disorders, 3rd edition (ICHD-3), 1.1 Migraine without aura. Cephalalgia 2018;38(1):1-211",
+      "url": "https://ichd-3.org/1-migraine/1-1-migraine-without-aura/",
+      "usedFor": ["F-headache", "F-duration", "F-severity", "F-nausea", "F-light", "F-onset", "D-1", "obj-headache"],
+      "summary": "At least 5 attacks of 4-72 h; at least two of unilateral, pulsating, moderate or severe, aggravated by routine physical activity; at least one of nausea and/or vomiting, or photophobia and phonophobia."
+    },
+    {
+      "id": "ICHD3-8.2",
+      "title": "ICHD-3, 8.2 Medication-overuse headache (8.2.3 non-opioid analgesic, 8.2.5 combination-analgesic overuse)",
+      "url": "https://ichd-3.org/8-headache-attributed-to-a-substance-or-its-withdrawal/8-2-medication-overuse-headache-moh/",
+      "usedFor": ["F-analgesics", "D-2", "obj-meds"],
+      "summary": "MOH needs headache on 15 or more days a month in a known headache disorder plus regular overuse for more than 3 months: 10 or more days a month for combination analgesics, 15 or more for simple analgesics. The case has headache on 8-10 days a month and combination tablets on about 10 days a month: at risk, not MOH."
+    },
+    {
+      "id": "NICE-CG150",
+      "title": "NICE CG150 Headaches in over 12s: diagnosis and management (2012, last updated 2021)",
+      "url": "https://www.nice.org.uk/guidance/cg150",
+      "usedFor": ["pertinentNegatives", "obj-redflags", "obj-imaging", "X-neuro", "X-fundi", "X-neck"],
+      "summary": "Red-flag features to ask about (e.g. sudden worst headache, fever, neck stiffness, new neurological deficit, headache worse on coughing or straining, change in personality); do not refer people diagnosed with migraine for neuroimaging solely for reassurance; ask about medication overuse."
+    },
+    {
+      "id": "DGN-030-057",
+      "title": "DGN/DMKG S1 guideline 'Therapie der Migraeneattacke und Prophylaxe der Migraene' (2022), AWMF register 030-057",
+      "url": "https://register.awmf.org/de/leitlinien/detail/030-057",
+      "usedFor": ["F-analgesics", "F-triggers", "F-caffeine", "F-sleep"],
+      "summary": "Ibuprofen and the fixed combination of aspirin, paracetamol and caffeine are first-line acute treatments; acute medication on more than about 10 days a month risks medication-overuse headache; irregular sleep, skipped meals and stress are common attack triggers; menstrually related attacks are common."
+    },
+    {
+      "id": "FSRH-UKMEC",
+      "title": "FSRH UK Medical Eligibility Criteria for Contraceptive Use (UKMEC 2016, amended 2019)",
+      "url": "https://www.fsrh.org/standards-and-guidance/documents/ukmec-2016/",
+      "usedFor": ["F-pill", "obj-meds"],
+      "summary": "Combined hormonal contraception is UKMEC 4 (unacceptable risk) in migraine with aura; in migraine without aura it is usable with caution. So the pill and the presence or absence of aura must be asked about."
+    },
+    {
+      "id": "SNNOOP10",
+      "title": "Do TP et al. Red and orange flags for secondary headaches in clinical practice: SNNOOP10 list. Neurology 2019;92(3):134-144",
+      "url": "https://doi.org/10.1212/WNL.0000000000006697",
+      "usedFor": ["pertinentNegatives", "obj-redflags"],
+      "summary": "Systemic symptoms incl. fever, neurological deficits, sudden or abrupt onset, older age at onset, pattern change or recent onset, positional, precipitated by sneezing, coughing or exercise, papilloedema, progressive or atypical presentations, pregnancy, painful eye, post-traumatic, immune suppression, analgesic overuse."
+    }
+  ]
+}

@@ -24,6 +24,9 @@ const OCCUPATION_KEYWORD: Record<string, RegExp> = {
   Kindergartenassistentin: /kindergarten/i,
   "Chef de partie": /chef de partie/i,
   Host: /host/i,
+  // #200 migraine showcase case: no Nemotron row matched (dataset not available offline), occupation only.
+  Projektmanagerin: /project manager/i,
+  "Gesundheits- und Krankenpflegerin": /nurse/i,
 };
 
 describe.each(cases)("$caseId biography vs dataset demographics", (caseFile) => {

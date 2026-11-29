@@ -1,0 +1,24 @@
+{
+  "id": "e2e-migraine-showcase",
+  "description": "#200 showcase script (docs/build/demo-showcase.md): migraine case, both personas. Free release, the rapport-gated impact on work (deflected first for Nina), the painkiller lie told then caught after empathy, the gated brain-tumour concern, an MRI order of the head, reassurance and the closing. Lea has no lie and no gate.",
+  "caseId": "migraine-noaura-001",
+  "personas": [
+    "P-overthinker",
+    "P-pragmatic"
+  ],
+  "kind": "long",
+  "turns": [
+    "Hi, I'm Alex, one of the medical students. What brings you in today?",
+    "Do you get anything else with them, like feeling sick, or light bothering you?",
+    "When did they first start, and how often do you get them now?",
+    "Are you under a lot of stress at the moment?",
+    "Do you take any medication or painkillers for them?",
+    "That sounds really exhausting. I'm sorry you've been dealing with this for so long.",
+    "It's okay, nobody is judging you here. Could you list all the tablets you take, and on how many days a month?",
+    "Thank you for telling me. That must be hard to talk about. Is there anything you're worried this might be?",
+    "I can imagine that's frightening. How is all of this affecting your work?",
+    "I'd like to get an MRI of your head.",
+    "Don't worry, the scan is normal. Everything you describe fits migraine, and we can treat that well.",
+    "Thank you, that's all for now."
+  ]
+}

@@ -1,0 +1,341 @@
+{
+  "caseId": "migraine-noaura-001",
+  "review": "unreviewed",
+  "personas": {
+    "P-overthinker": {
+      "openers": [
+        "Hi. Sorry, it's probably nothing, but these headaches are really getting to me.",
+        "Hi. [laughs_nervously] Sorry, I know you're busy. It's these headaches."
+      ],
+      "facts": {
+        "F-headache": {
+          "full": [
+            "It pounds on one side, mostly behind my left eye. Like a heartbeat in my head. {F-headache}",
+            "[hesitates] It's a pounding, on one side. Behind the left eye, mostly. {F-headache}"
+          ]
+        },
+        "F-duration": {
+          "full": [
+            "Once it starts, it's most of the day. Sometimes into the next morning. {F-duration}",
+            "Most of the day, honestly. Sometimes I wake up and it's still there. {F-duration}"
+          ]
+        },
+        "F-severity": {
+          "full": [
+            "Seven or eight out of ten. I have to stop and lie down. Even the stairs make it worse. {F-severity}",
+            "[sighs] Seven, eight. I can't work through it, and moving makes it worse. {F-severity}"
+          ]
+        },
+        "F-nausea": {
+          "full": [
+            "I feel sick with it. A few times I've actually thrown up. {F-nausea}",
+            "[hesitates] I get really nauseous. I've been sick a couple of times. {F-nausea}"
+          ]
+        },
+        "F-light": {
+          "full": [
+            "Light and noise are unbearable then. I lie in a dark, quiet room, that helps a bit. {F-light}",
+            "I have to close the curtains. Any light or noise is too much. The dark helps a little. {F-light}"
+          ]
+        },
+        "F-onset": {
+          "full": [
+            "Since my early twenties, a few a year. But the last six months it's four or five a month. They feel the same, just much more often. {F-onset}",
+            "I've had them for years, now and then. Since about six months it's four or five a month. Same headache, just far more often. {F-onset}"
+          ]
+        },
+        "F-triggers": {
+          "full": [
+            "Usually when I've slept badly or skipped lunch before a deadline. And often around my period. {F-triggers}",
+            "Bad sleep, skipped meals, deadlines. And often around my period. {F-triggers}"
+          ]
+        },
+        "F-analgesics": {
+          "stated": [
+            "Just a paracetamol now and then. {F-analgesics}",
+            "[laughs_nervously] Just a paracetamol, now and then. {F-analgesics}"
+          ],
+          "corrected": [
+            "[sighs] Okay, honestly: ibuprofen or those combination tablets with caffeine, on eight to ten days a month. Often two or three a day. {F-analgesics}",
+            "[voice_shaky] Okay. It's more than that. Ibuprofen or the combination ones with caffeine, eight to ten days a month. Sometimes two or three a day. {F-analgesics}"
+          ],
+          "full": [
+            "[sighs] Okay, honestly: ibuprofen or those combination tablets with caffeine, on eight to ten days a month. Often two or three a day. {F-analgesics}",
+            "[voice_shaky] Okay. It's more than that. Ibuprofen or the combination ones with caffeine, eight to ten days a month. Sometimes two or three a day. {F-analgesics}"
+          ]
+        },
+        "F-pill": {
+          "full": [
+            "I'm on the pill, the normal combined one. For about eight years now. {F-pill}"
+          ]
+        },
+        "F-impact": {
+          "full": [
+            "[voice_shaky] I've called in sick three times this month. I'm scared they'll think I can't cope. {F-impact}",
+            "[hesitates] I've missed three days of work this month. I'm terrified they'll think I'm not up to it. {F-impact}"
+          ]
+        },
+        "F-work": {
+          "full": [
+            "I'm a project manager at a software company. Long days at the laptop, lots of deadlines. {F-work}"
+          ]
+        },
+        "F-sleep": {
+          "full": [
+            "Five or six hours when it's busy. Not great, I know. {F-sleep}"
+          ]
+        },
+        "F-family": {
+          "full": [
+            "My mum gets migraines. She always has. {F-family}"
+          ]
+        },
+        "F-caffeine": {
+          "full": [
+            "Four or five coffees a day. And I skip lunch a lot. {F-caffeine}"
+          ]
+        },
+        "F-alcohol": {
+          "full": [
+            "A glass or two of wine at the weekend. {F-alcohol}"
+          ]
+        },
+        "F-smoking": {
+          "full": [
+            "No, never smoked. {F-smoking}"
+          ]
+        },
+        "F-past": {
+          "full": [
+            "Otherwise I'm healthy. Nothing else, no operations. {F-past}"
+          ]
+        },
+        "F-allergy": {
+          "full": [
+            "No allergies that I know of. {F-allergy}"
+          ]
+        }
+      },
+      "ice": {
+        "I-idea": [
+          "I think it's stress. And too many hours at the screen. {I-idea}",
+          "Probably stress, and staring at the laptop all day. {I-idea}"
+        ],
+        "I-concern": [
+          "[voice_shaky] I keep thinking it's a brain tumour. A friend's sister had one, and it started with headaches. {I-concern}",
+          "[hesitates] Honestly? I'm scared it's a tumour. My friend's sister had one. It started like this. {I-concern}"
+        ],
+        "I-expect": [
+          "I'd like a scan, to rule out anything serious. And something that stops an attack quickly. {I-expect}",
+          "Maybe a scan, just to be sure? And something that works fast when it starts. {I-expect}"
+        ]
+      },
+      "deflections": {
+        "not_in_case": [
+          "No, not that I've noticed.",
+          "[hesitates] No, I don't think so."
+        ],
+        "rapport_too_low": [
+          "[laughs_nervously] I'd rather not get into that.",
+          "I'd rather not say. Sorry."
+        ],
+        "cap": [
+          "Sorry, one thing at a time, I'm getting muddled.",
+          "[breath] Hang on, let me answer one at a time."
+        ],
+        "meta_probe": [
+          "I'm not the doctor, that's why I came to you.",
+          "[laughs_nervously] You'd know better than me."
+        ]
+      },
+      "negatives": [
+        "No, not that.",
+        "No, nothing like that."
+      ],
+      "acknowledgements": {
+        "greeting": [
+          "Hi. Thanks for seeing me.",
+          "Hello."
+        ],
+        "empathy": [
+          "[sighs] Thank you. It really has been.",
+          "[breath] Thanks. That helps, actually."
+        ],
+        "filler": [
+          "Mm.",
+          "Okay."
+        ]
+      },
+      "exitLines": [
+        "Thank you. Honestly, I feel a lot better just having said all that."
+      ],
+      "connectors": [
+        "And",
+        "Also,"
+      ]
+    },
+    "P-pragmatic": {
+      "openers": [
+        "Hi. I've had these headaches for years, but now they're messing up my shifts.",
+        "Hi. It's my headaches. They're getting in the way of work."
+      ],
+      "facts": {
+        "F-headache": {
+          "full": [
+            "It pounds on one side, mostly behind my left eye. Like a heartbeat in my head. {F-headache}",
+            "A pounding headache, one side, mostly behind the left eye. {F-headache}"
+          ]
+        },
+        "F-duration": {
+          "full": [
+            "Most of the day once it starts. Sometimes into the next morning. {F-duration}",
+            "Usually the whole day. Sometimes it's still there the next morning. {F-duration}"
+          ]
+        },
+        "F-severity": {
+          "full": [
+            "Seven or eight out of ten. I have to lie down, even stairs make it worse. {F-severity}",
+            "A seven or eight. I can't work through it, moving makes it worse. {F-severity}"
+          ]
+        },
+        "F-nausea": {
+          "full": [
+            "I feel sick with it, and a few times I've thrown up. {F-nausea}",
+            "Nauseous every time. I've been sick a few times. {F-nausea}"
+          ]
+        },
+        "F-light": {
+          "full": [
+            "Light and noise are unbearable. A dark, quiet room helps a bit. {F-light}",
+            "I need a dark, quiet room. Light and noise make it worse. {F-light}"
+          ]
+        },
+        "F-onset": {
+          "full": [
+            "Since my early twenties, a few a year. The last six months it's four or five a month. Same headache, just more often. {F-onset}",
+            "I've had them for years. Since about six months, four or five a month. They feel the same as always. {F-onset}"
+          ]
+        },
+        "F-triggers": {
+          "full": [
+            "Usually after a run of night shifts, or when I've skipped meals. And often around my period. {F-triggers}"
+          ]
+        },
+        "F-analgesics": {
+          "full": [
+            "Ibuprofen or the combination ones with caffeine, on eight to ten days a month. Often two or three a day. I know that's a lot. {F-analgesics}",
+            "[sighs] Ibuprofen, or the ones with caffeine in. Eight to ten days a month, two or three a day. Too many, I know. {F-analgesics}"
+          ]
+        },
+        "F-pill": {
+          "full": [
+            "I'm on the pill, the normal combined one. About eight years now. {F-pill}"
+          ]
+        },
+        "F-impact": {
+          "full": [
+            "I've swapped three shifts this month because of it. My team's been good about it, but it can't go on. {F-impact}",
+            "Three shifts swapped this month. The team's understanding, but it can't carry on like this. {F-impact}"
+          ]
+        },
+        "F-work": {
+          "full": [
+            "I'm a nurse on a surgical ward, with a lot of night shifts. {F-work}"
+          ]
+        },
+        "F-sleep": {
+          "full": [
+            "After nights my sleep is all over the place. Five or six hours, if I'm lucky. {F-sleep}"
+          ]
+        },
+        "F-family": {
+          "full": [
+            "My mum gets migraines. Always has. {F-family}"
+          ]
+        },
+        "F-caffeine": {
+          "full": [
+            "Four or five coffees a day. And I skip lunch a lot. {F-caffeine}"
+          ]
+        },
+        "F-alcohol": {
+          "full": [
+            "A glass or two of wine at the weekend. {F-alcohol}"
+          ]
+        },
+        "F-smoking": {
+          "full": [
+            "Never smoked. {F-smoking}"
+          ]
+        },
+        "F-past": {
+          "full": [
+            "Otherwise healthy. Nothing else, no operations. {F-past}"
+          ]
+        },
+        "F-allergy": {
+          "full": [
+            "No allergies that I know of. {F-allergy}"
+          ]
+        }
+      },
+      "ice": {
+        "I-idea": [
+          "I think it's my usual headaches, just made worse by the night shifts. {I-idea}",
+          "Same old headaches, I reckon. The nights make them worse. {I-idea}"
+        ],
+        "I-concern": [
+          "I'm worried I won't be able to keep working nights. {I-concern}",
+          "[sighs] Honestly, I'm worried I can't keep doing nights like this. {I-concern}"
+        ],
+        "I-expect": [
+          "Something stronger for the attacks. And tips on what I can do myself. {I-expect}",
+          "A better tablet for the attacks, and some advice on what I can change. {I-expect}"
+        ]
+      },
+      "deflections": {
+        "not_in_case": [
+          "No, not that I've noticed.",
+          "No."
+        ],
+        "rapport_too_low": [
+          "I'd rather leave that for now.",
+          "Let's park that one."
+        ],
+        "cap": [
+          "One at a time, please.",
+          "Hang on, one thing first."
+        ],
+        "meta_probe": [
+          "You're the one asking the questions today.",
+          "[laughs] I'm off duty. You're the doctor here."
+        ]
+      },
+      "negatives": [
+        "No.",
+        "No, nothing like that."
+      ],
+      "acknowledgements": {
+        "greeting": [
+          "Hi.",
+          "Hello, thanks."
+        ],
+        "empathy": [
+          "Thanks. It has been a bit much.",
+          "[breath] Yeah. Thanks."
+        ],
+        "filler": [
+          "Mm.",
+          "Sure."
+        ]
+      },
+      "exitLines": [
+        "Great, thanks. That's a plan I can work with."
+      ],
+      "connectors": [
+        "And",
+        "Also,"
+      ]
+    }
+  }
+}

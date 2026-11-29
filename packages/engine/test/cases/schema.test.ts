@@ -552,11 +552,11 @@ describe("validateCase: lint warnings (never fatal)", () => {
 });
 
 describe("FileCaseRepository with validation", () => {
-  it("lists all three real cases with no errors, and exposes warnings separately", async () => {
+  it("lists all four real cases with no errors, and exposes warnings separately", async () => {
     const repo = new FileCaseRepository(CASES_DIR);
     const { cases, errors } = await repo.list();
     expect(errors).toEqual([]);
-    expect(cases).toHaveLength(3);
+    expect(cases).toHaveLength(4); // #200 added migraine-noaura-001
     expect(Object.keys(await repo.list())).toEqual(["cases", "errors"]);
     expect((await repo.warnings()).every((w) => w.warnings.every((x) => x.rule.startsWith("W")))).toBe(true);
   });
