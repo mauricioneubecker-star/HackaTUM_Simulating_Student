@@ -29,6 +29,13 @@ describe("LatencyBars", () => {
     expect(screen.getByText(/first audio 2100 ms/)).toBeTruthy();
     expect(document.querySelector('.latency__stats [data-hop="brainMs"]')).not.toBeNull();
   });
+  it("draws a column per turn with the 1500 ms target line and flags turns over it", () => {
+    render(<LatencyBars events={[withLatency(ALL), withLatency({ ...ALL, firstAudioMs: 900 })]} />);
+    expect(document.querySelectorAll('[data-testid="latency-col"]')).toHaveLength(2);
+    expect(document.querySelector(".latency__target")).not.toBeNull();
+    expect(document.querySelectorAll(".latency__col-bar--over")).toHaveLength(1);
+    expect(document.querySelector("svg.latency__svg")?.getAttribute("aria-label")).toContain("target 1500 ms");
+  });
   it("renders only the hops a text-mode turn has", () => {
     render(<LatencyBars events={[withLatency({ analyzeMs: 2, planMs: 1, brainMs: 10, actorFirstTokenMs: 40, firstAudioMs: 60 })]} />);
     expect([...document.querySelectorAll(".latency__row")].map((r) => r.getAttribute("data-hop"))).toEqual(["brainMs", "actorFirstTokenMs"]);

@@ -6,6 +6,7 @@ import type { CaseDebug } from "@vip/shared";
 import { AffectStrip } from "../src/components/AffectStrip.js";
 import { GuardsPanel } from "../src/components/GuardsPanel.js";
 import { RapportStrip } from "../src/components/RapportStrip.js";
+import { TrendChart, findJumps } from "../src/components/TrendChart.js";
 import { toStateEvent } from "../src/protocol/parse.js";
 import type { TurnDebugEvent } from "../src/state/session.js";
 
@@ -112,6 +113,29 @@ describe("AffectStrip (#49 view 4)", () => {
     expect(turns[0]!.textContent).toContain("neutral 0.10");
     expect(turns[1]!.textContent).toContain("concerned 0.60");
     expect(container.querySelectorAll(".affect__bar")).toHaveLength(10);
+  });
+});
+
+describe("TrendChart (emotion + rapport over time)", () => {
+  it("draws six series over the turns, a 0.3 threshold, turn tooltips and a jump marker", () => {
+    const events = [
+      ev(1, { acts: ["closed_question"], topics: ["smoking"] }),
+      ev(2, { acts: ["open_question"], topics: ["pain"] }, { rapport: 0.7, affect: { ...AFFECT, irritation: 0.6, label: "irritated", intensity: 0.5 } }),
+    ];
+    const { container } = render(<TrendChart events={events} />);
+    expect(container.querySelectorAll(".trend__series")).toHaveLength(6);
+    expect(container.querySelector(".trend__threshold")).not.toBeNull();
+    expect(container.querySelector("svg[role=img]")?.getAttribute("aria-label")).toContain("Irritation 0.60");
+    expect(screen.getAllByTestId("trend-turn")).toHaveLength(2);
+    expect(container.textContent).toContain("irritated");
+    expect(screen.getAllByTestId("trend-jump")).toHaveLength(1);
+    expect(findJumps(events).map((j) => j.label)).toContain("Irritation");
+    expect([...container.querySelectorAll("title")].some((t) => t.textContent?.includes("Student act: open_question"))).toBe(true);
+    expect(container.querySelectorAll(".visually-hidden tbody tr")).toHaveLength(2);
+  });
+  it("renders nothing without events", () => {
+    const { container } = render(<TrendChart events={[]} />);
+    expect(container.firstChild).toBeNull();
   });
 });
 

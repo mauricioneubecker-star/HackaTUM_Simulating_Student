@@ -9,9 +9,9 @@ import type { CaseDebug } from "@vip/shared";
 import type { TurnDebugEvent } from "../state/session.js";
 import { gateThresholds, iceMeter, rapportSeries } from "../debug/trail.js";
 
-const W = 300;
-const H = 110;
-const PAD = { left: 30, right: 10, top: 8, bottom: 18 };
+const W = 560;
+const H = 190;
+const PAD = { left: 34, right: 14, top: 14, bottom: 22 };
 const PLOT_W = W - PAD.left - PAD.right;
 const PLOT_H = H - PAD.top - PAD.bottom;
 
@@ -64,6 +64,11 @@ export function RapportStrip({ events, caseDebug }: { events: readonly TurnDebug
       <svg className="rapport__svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Rapport per turn">
         <line className="rapport__axis" x1={PAD.left} x2={W - PAD.right} y1={yOf(0)} y2={yOf(0)} />
         <line className="rapport__axis" x1={PAD.left} x2={W - PAD.right} y1={yOf(1)} y2={yOf(1)} />
+        {[0, 1].map((v) => (
+          <text key={`y${v}`} className="rapport__gate-label" x={PAD.left - 4} y={yOf(v) + 4} textAnchor="end">
+            {v}
+          </text>
+        ))}
         {gates.map((g) => (
           <g key={g.value} data-testid="rapport-gate">
             <line
@@ -73,16 +78,21 @@ export function RapportStrip({ events, caseDebug }: { events: readonly TurnDebug
               y1={yOf(g.value)}
               y2={yOf(g.value)}
             />
-            <text className="rapport__gate-label" x={PAD.left - 4} y={yOf(g.value) + 3} textAnchor="end">
+            <text className="rapport__gate-label" x={PAD.left - 4} y={yOf(g.value) + 4} textAnchor="end">
               {g.value}
             </text>
           </g>
         ))}
         {n > 1 && <path className="rapport__line" d={path} />}
         {points.map((p, i) => (
-          <circle key={i} className="rapport__dot" cx={xOf(i, n)} cy={yOf(p.rapport)} r={2.5}>
+          <circle key={i} className="rapport__dot" cx={xOf(i, n)} cy={yOf(p.rapport)} r={4}>
             <title>{`Turn ${p.turn}: ${p.rapport.toFixed(2)}`}</title>
           </circle>
+        ))}
+        {n <= 14 && points.map((p, i) => (
+          <text key={`v${i}`} className="rapport__val" x={xOf(i, n)} y={yOf(p.rapport) - 7} textAnchor="middle">
+            {p.rapport.toFixed(2)}
+          </text>
         ))}
         {points.map((p, i) => (
           <text key={`t${i}`} className="rapport__tick" x={xOf(i, n)} y={H - 4} textAnchor="middle">

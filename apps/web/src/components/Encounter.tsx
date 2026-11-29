@@ -17,6 +17,7 @@ import { AffectStrip } from "./AffectStrip.js";
 import { DebugPanel } from "./DebugPanel.js";
 import { GuardsPanel } from "./GuardsPanel.js";
 import { RapportStrip } from "./RapportStrip.js";
+import { TutorCharts } from "./TutorCharts.js";
 import { UntruthBadges } from "./UntruthBadges.js";
 import { DoorNote } from "./DoorNote.js";
 import { InterviewHeader } from "./InterviewHeader.js";
@@ -101,6 +102,7 @@ export function Encounter({ state, onSend, onOrder, onEnd, onDebugChange, onTogg
               <RevealedList items={revealed} />
               <UntruthBadges events={state.debugEvents} />
               {/* #49: rapport vs gates + ICE meter, emotion strip, turn trail (guards); all from turn_debug / case_debug. */}
+              <TutorCharts events={state.debugEvents} caseDebug={state.caseDebug} />
               <RapportStrip events={state.debugEvents} caseDebug={state.caseDebug} />
               <AffectStrip events={state.debugEvents} />
               <GuardsPanel events={state.debugEvents} />
