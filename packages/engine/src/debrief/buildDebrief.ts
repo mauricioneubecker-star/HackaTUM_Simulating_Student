@@ -5,8 +5,9 @@
  * Facts and ICE are checked against ALL lines including turn 0 (spontaneous facts are released in the patient's
  * opener, CONTRACTS §1); opening, closing, pertinent negatives and `studentTurns` use student turns (turn >= 1) only.
  */
-import type { MvpCaseFile, PersonaId, TurnLogLine } from "@vip/shared";
-import { hasStructuredObjectives, linkedItems, normalizeObjectives } from "./objectives.js";
+import type { MvpCaseFile, MvpIce, PersonaId, TurnLogLine } from "@vip/shared";
+import { negativeAsked } from "./negativeMatch.js";
+import { hasStructuredObjectives, iceTopics, linkedItems, normalizeObjectives } from "./objectives.js";
 import { deriveReferencePath } from "./referencePath.js";
 import { CHECKLIST_KINDS } from "./types.js";
 import type { ChecklistItem, ChecklistKind, DebriefItem, DebriefReport, KindSummary } from "./types.js";
@@ -57,9 +58,11 @@ function askedNote(item: ChecklistItem, all: TurnLogLine[]): string | undefined 
  * @param item Checklist item.
  * @param all All lines in turn order, turn 0 included (facts, ICE).
  * @param student Student turns only (turn >= 1; opening, closing, pertinent negatives).
+ * @param negatives The case's `medical.pertinentNegatives` (item `pn:<n>` = entry n).
+ * @param ice The persona's ICE items (their topics decide whether a turn explores one).
  * @returns The evaluated item.
  */
-function evaluate(item: ChecklistItem, all: TurnLogLine[], student: TurnLogLine[]): DebriefItem {
+function evaluate(item: ChecklistItem, all: TurnLogLine[], student: TurnLogLine[], negatives: readonly string[] = [], ice: readonly MvpIce[] = []): DebriefItem {
   const missed: DebriefItem = { ...item, status: "missed" };
   switch (item.kind) {
     case "opening": {
@@ -71,11 +74,19 @@ function evaluate(item: ChecklistItem, all: TurnLogLine[], student: TurnLogLine[
       return line ? { ...item, ...cover(line) } : missed;
     }
     case "ice": {
-      const line = all.find((l) => item.iceId !== undefined && l.iceRevealed.includes(item.iceId));
-      return line ? { ...item, ...cover(line) } : missed;
+      // D-CM79: credited only at a student turn that explores it (a topic of the item); a volunteered item is credited
+      // at the first exploring turn from its reveal on, else it stays missed ("voiced at turn N, not explored").
+      const voiced = all.find((l) => item.iceId !== undefined && l.iceRevealed.includes(item.iceId));
+      if (!voiced) return missed;
+      const own = ice.find((i) => i.id === item.iceId);
+      const wanted = own ? iceTopics(own) : [];
+      const line = student.find((l) => l.turn >= voiced.turn && l.topics.some((t) => wanted.includes(t)));
+      return line ? { ...item, ...cover(line) } : { ...missed, note: `voiced at turn ${voiced.turn}, not explored` };
     }
     case "pertinent_negative": {
-      const line = student.find((l) => item.topic !== undefined && (l.topics as string[]).includes(item.topic));
+      // #179: the student's own words (any part of the negative, any lay wording), not the coarse shared topic.
+      const text = negatives[Number(item.id.slice("pn:".length))];
+      const line = text === undefined ? undefined : student.find((l) => negativeAsked(text, l.student));
       return line ? { ...item, ...cover(line) } : missed;
     }
     default: {
@@ -137,7 +148,7 @@ export function buildDebrief(lines: TurnLogLine[], caseFile: MvpCaseFile, person
   if (!persona) throw new Error(`buildDebrief: persona ${personaId} not in case ${caseFile.caseId}`);
   const all = [...lines].sort((a, b) => a.turn - b.turn);
   const student = all.filter((l) => l.turn >= 1);
-  const items = deriveReferencePath(caseFile, personaId).map((i) => evaluate(i, all, student));
+  const items = deriveReferencePath(caseFile, personaId).map((i) => evaluate(i, all, student, caseFile.medical.pertinentNegatives, persona.ice));
   const byKind: Partial<Record<ChecklistKind, KindSummary>> = {};
   for (const kind of CHECKLIST_KINDS) {
     const ofKind = items.filter((i) => i.kind === kind);

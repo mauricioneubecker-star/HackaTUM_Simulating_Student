@@ -146,7 +146,8 @@ describe("GET /api/diagnostic-images/:id (#133, D-LM4)", () => {
     const id = (await server.inject({ method: "POST", url: "/api/sessions", payload: { caseId: "angina-stable-001", personaId: "P-downplayer", mode: "text" } })).json<CreateSessionResponse>().sessionId;
     const ordered = await server.inject({ method: "POST", url: `/api/sessions/${id}/order`, payload: { method: "xray", region: "chest" } });
     const image = ordered.json<OrderResponse>().result.image;
-    expect(image).toEqual({ url: `/api/diagnostic-images/${normalStudy("xray", "chest")?.id}`, attribution: normalStudy("xray", "chest")?.attribution });
+    // P-downplayer is male: the male normal film (#194).
+    expect(image).toEqual({ url: `/api/diagnostic-images/${normalStudy("xray", "chest", "male")?.id}`, attribution: normalStudy("xray", "chest", "male")?.attribution });
     expect((await server.inject({ method: "GET", url: image?.url ?? "" })).statusCode).toBe(200);
   });
 
@@ -205,7 +206,7 @@ describe("POST /api/sessions/:id/order (#77)", () => {
     for (const method of ["labs", "ecg", "mri", "labs"] as const) {
       const res = await order(app, id, { method });
       expect(res.statusCode).toBe(200);
-      expect(res.json<OrderResponse>()).toEqual({ result: lookupDiagnostic(caseFile!, method) });
+      expect(res.json<OrderResponse>()).toEqual({ result: lookupDiagnostic(caseFile!, method, undefined, { patientSex: "male" }) });
     }
     expect(log.orders.get(id)?.map((o) => [o.kind, o.mode, o.turn, o.method])).toEqual([
       ["order", "text", 0, "labs"],
@@ -224,7 +225,7 @@ describe("POST /api/sessions/:id/order (#77)", () => {
     for (const [method, region] of [["xray", "chest"], ["mri", "knee"], ["labs", "chest"]] as const) {
       const res = await order(app, id, { method, region });
       expect(res.statusCode).toBe(200);
-      expect(res.json<OrderResponse>()).toEqual({ result: lookupDiagnostic(caseFile!, method, region) });
+      expect(res.json<OrderResponse>()).toEqual({ result: lookupDiagnostic(caseFile!, method, region, { patientSex: "male" }) });
     }
     expect(log.orders.get(id)?.map((o) => [o.method, o.region, o.source])).toEqual([
       ["xray", "chest", "button"],

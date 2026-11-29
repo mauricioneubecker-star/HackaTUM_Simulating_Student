@@ -104,7 +104,7 @@ describe("Encounter.turn: orders from speech (#135)", () => {
     next.orders = [{ method: "xray", region: "chest" }];
     const reply = await enc.turn("I'm going to order a chest X-ray.");
     // Placed before the reply is handed to the transport, so the result is on this turn's stream.
-    expect(results()).toEqual([lookupDiagnostic(CASE, "xray", "chest")]);
+    expect(results()).toEqual([lookupDiagnostic(CASE, "xray", "chest", { patientSex: "male" })]); // P-downplayer is male (#194)
     expect(states().at(-1)?.type).toBe("patient_emotion");
     expect(logger.orders).toEqual([
       expect.objectContaining({ kind: "order", method: "xray", region: "chest", indication: "plausible", source: "speech", turn: 1, available: true }),

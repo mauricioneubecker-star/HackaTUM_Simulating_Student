@@ -90,7 +90,7 @@ test replays that script with `replay()` and `withGeneratedCases`.
 |---|---|---|---|---|---|
 | E1 | ICE release (open question, empathy unlock, rapport gate) | `policy.ts` | `runbook.engine.test.ts`, `debrief.test.ts`; **new** `e2e.test.ts` | covered | |
 | F1 | Pertinent negative asked: no release, no `not_in_case` | `director/pertinentNegatives.ts`, analyzer (#130) | `analyzer.test.ts`, `brainGuard.test.ts` (#116); **new** `e2e.test.ts` (blood, sweating/nausea) | covered / paid | Live denial wording (#180): P2. |
-| F2 | Pertinent negatives on the score card | `debrief/score.ts` `negativePattern` | `score.test.ts`; **new** `e2e.test.ts` | covered, **bug #179** | `it.fails`: "coughed up any blood" and "tummy pain" count as missed. |
+| F2 | Pertinent negatives on the score card | `debrief/negativeMatch.ts` | `negativeMatch.test.ts`; `score.test.ts`; `e2e.test.ts` | covered | #179 fixed: "coughed up any blood" and "tummy pain" count as asked. |
 | G1 | `not_in_case` deflection with a lay negative | `policy.ts`, `speaker/nonAnswer.ts` | `runbook.engine.test.ts` (#13), `nonAnswer.test.ts`; **new** t2dm "tummy pain" | covered, **bug** | `it.fails`: on pneumonia and t2dm the open question gets `chief_complaint:not_in_case`, because no fact triggers on `chief_complaint`. The template patient then appends "Not that I've noticed." This happens on the rules path; the #139 live logs do not show it. |
 | G2 | `meta_probe` deflection | `director/flags.ts`, `fuzzyFlags.ts` | `flags.test.ts`, `fuzzyFlags.test.ts`, `runbook.engine.test.ts` (#12b); **new** `e2e.test.ts` | covered | |
 | G3 | `rapport_too_low` deflection | `policy.ts` | **new** `e2e.test.ts` (Sabine family, wound) | covered (new) | |
@@ -171,8 +171,8 @@ test replays that script with `replay()` and `withGeneratedCases`.
 
 ## Bugs found (expected failures in `packages/engine/test/scenarios/e2e.test.ts`)
 
-1. **#179 (known):** the score card counts "Have you coughed up any blood?" and "Any tummy pain?" as missed pertinent
-   negatives, because `negativePattern` matches the label literally.
+1. **#179 (fixed):** the score card counted "Have you coughed up any blood?" and "Any tummy pain?" as missed pertinent
+   negatives; `debrief/negativeMatch.ts` now matches any part of a negative by synonym.
 2. **New, rules path:** on pneumonia and t2dm the open question gets a `chief_complaint:not_in_case` deflection,
    because no fact triggers on `chief_complaint`. The patient then adds "Not that I've noticed." after the chief
    complaint.

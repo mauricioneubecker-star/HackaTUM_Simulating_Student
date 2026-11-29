@@ -151,8 +151,8 @@
       "imaging": [
         { "modality": "xray", "region": "chest", "imageBankId": "ib-7c2e", "report": "PA view. Lungs clear, no consolidation, pleural effusion or pneumothorax. Heart size and mediastinal contours normal. Costophrenic angles sharp. Bony thorax unremarkable.", "impression": "No acute cardiopulmonary abnormality." },
         { "modality": "mri", "report": "No abnormality detected in the imaged region.", "impression": "No significant abnormality." },
-        { "modality": "xray", "region": "knee", "report": "Right knee in two views. Mild narrowing of the medial joint space with small marginal osteophytes. No fracture or joint effusion. Bone density normal.", "impression": "Mild degenerative changes of the right knee." },
-        { "modality": "mri", "region": "knee", "report": "Right knee. Mild thinning of the cartilage in the medial compartment with small marginal osteophytes. Menisci and ligaments intact. No joint effusion, no bone marrow oedema.", "impression": "Mild degenerative changes of the right knee, medial compartment." }
+        { "modality": "xray", "region": "knee", "imageBankId": "ib-c4d2", "report": "Right knee, AP view. Joint space narrowed medially, lateral joint space relatively preserved. Marginal osteophytes, most prominent at the medial femoral condyle and medial tibial plateau; peaked tibial spines. Subchondral sclerosis medially. No fracture.", "impression": "Degenerative changes of the knee, mainly in the medial compartment." },
+        { "modality": "mri", "region": "knee", "imageBankId": "ib-58c7", "report": "Right knee, single coronal image, image quality limited by post-processing. Joint cartilage thinned and irregular, most marked in the medial compartment; the joint line is uneven. No fracture line, no focal bone lesion. Menisci and ligaments cannot be assessed on this single image.", "impression": "Cartilage thinning, mainly in the medial compartment (degenerative pattern)." }
       ],
       "indications": [
         { "method": "labs", "level": "must" },

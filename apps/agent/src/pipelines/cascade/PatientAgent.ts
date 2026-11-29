@@ -38,6 +38,7 @@ import { filterJunkTranscripts, type JunkReason } from "../../sttJunkFilter.js";
 import { LatencyTracker, ReplyLatencies } from "../../latency.js";
 import type { TtsAdapter } from "../../providers/index.js";
 import { pickEngineCall, takeAwaitingReply, type AwaitingReply, type ChatItemLike, type EngineCall } from "./pickEngineCall.js";
+import { framesStream, type FillerBank } from "./fillers.js";
 
 /** Constructor options of {@link PatientAgent}. */
 export interface PatientAgentOptions {
@@ -76,6 +77,8 @@ export interface PatientAgentOptions {
    * (`sttJunkFilter.ts`; env `STT_JUNK_FILTER`, default on). Typed `lk.chat` never passes `sttNode`.
    */
   sttJunkFilter?: boolean;
+  /** #85: thinking sounds played right after the student's turn (fillers.ts); absent = none. */
+  fillers?: FillerBank;
   /** Active STT prompt (`STT_PROMPT`, opt-in); transcripts echoing it are dropped as `stt_dropped:prompt_echo` (#98). */
   sttPrompt?: string;
 }
@@ -177,6 +180,25 @@ export class PatientAgent extends voice.Agent {
    */
   noteTtsMetrics(ttfbMs: number): void {
     if (ttfbMs >= 0) this.latency.get(this.speakingReplyId)?.onTtsMetrics(ttfbMs);
+  }
+
+  /**
+   * #85 reaction first: LiveKit calls this before it generates the reply, so a thinking sound said here plays first
+   * and the reply queues right behind it. `addToChatCtx: false`: no assistant item, so the commit / heard-text logic
+   * never sees it. With the avatar the sound's audio goes to Anam like a reply's (lip sync) and `transcriptionNode`
+   * tags it with the last reply's emotion: the face keeps its mood. Typed input never reaches this hook.
+   * @returns Resolves at once (the sound plays in the background).
+   */
+  override async onUserTurnCompleted(): Promise<void> {
+    if (!this.opts.fillers) return;
+    const clip = this.opts.fillers.next();
+    if (!clip) return;
+    try {
+      this.session.say(clip.text, { audio: framesStream(clip.frames), allowInterruptions: true, addToChatCtx: false });
+      if (this.sttEvents.length < MAX_STT_EVENTS) this.sttEvents.push("reaction_filler");
+    } catch (err) {
+      this.log(`filler not played: ${String(err)}`);
+    }
   }
 
   /**

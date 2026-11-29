@@ -595,6 +595,13 @@ export interface SpeakerContext {
    */
   lieStance?: { stated: string; stance: string; doNotAdd?: string[]; level?: 0 | 1 | 2 };
   /**
+   * Since §5 0.3.2 (#184, D-CM81), optional, set only when non-empty: clinical abbreviations the student used this turn
+   * without spelling them out ("PMH", "NKDA", "LAMA"). A lay patient does not know them: the patient asks what they
+   * mean and answers only the parts they understood. Set deterministically by the engine from the student's words
+   * (the list of abbreviations is the eval lexicon's `CLINICAL_ABBREVIATIONS`); never carries case content.
+   */
+  unclearTerms?: string[];
+  /**
    * Since §5 0.2.3 (#135), optional, set only when non-empty: the diagnostic orders the student placed by speaking
    * this turn (the guarded `TurnPlan.orders`, so only on a brain turn). `needsRegion: true` marks an X-ray / MRI
    * order without a body part: nothing is placed and the patient asks back in one short lay question ("An X-ray of

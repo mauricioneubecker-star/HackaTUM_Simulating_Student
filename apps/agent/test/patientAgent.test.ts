@@ -1301,3 +1301,37 @@ describe("opener locks the microphone (2026-11-29)", () => {
     expect(h.logs.some((l) => l.includes("clearUserTurn failed"))).toBe(true);
   });
 });
+
+describe("#85 reaction first: a thinking sound before the reply", () => {
+  /** A bank stub that always hands out one clip. */
+  const bank = { next: () => ({ text: "Hm.", frames: [] }) };
+
+  it("onUserTurnCompleted says the clip with its audio, interruptible, outside the chat context", async () => {
+    const h = setup();
+    const said: { text: string; opts: Record<string, unknown> }[] = [];
+    (h.agent as unknown as { opts: Record<string, unknown> }).opts.fillers = bank;
+    Object.assign(h.agent.session, { say: (text: string, opts: Record<string, unknown>) => said.push({ text, opts }) });
+    await h.agent.onUserTurnCompleted();
+    expect(said).toHaveLength(1);
+    expect(said[0]!.text).toBe("Hm.");
+    expect(said[0]!.opts).toMatchObject({ allowInterruptions: true, addToChatCtx: false });
+    expect(said[0]!.opts.audio).toBeDefined();
+  });
+
+  it("no sound without a bank", async () => {
+    const plain = setup();
+    const said: string[] = [];
+    Object.assign(plain.agent.session, { say: (t: string) => said.push(t) });
+    await plain.agent.onUserTurnCompleted();
+    expect(said).toEqual([]);
+  });
+
+  it("with the avatar on the sound plays too (Anam lip-syncs it)", async () => {
+    const avatar = setup({ avatarCues: true });
+    const said: string[] = [];
+    (avatar.agent as unknown as { opts: Record<string, unknown> }).opts.fillers = bank;
+    Object.assign(avatar.agent.session, { say: (t: string) => said.push(t) });
+    await avatar.agent.onUserTurnCompleted();
+    expect(said).toEqual(["Hm."]);
+  });
+});

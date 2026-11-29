@@ -1606,3 +1606,40 @@ describe("#104: pneumonia contradiction and doubts", () => {
     expect(ids(proposed.releases)).toEqual(["F-onset"]);
   });
 });
+
+describe("unexplained clinical abbreviations (#184, D-CM81)", () => {
+  const S5_T4 = "PMH? Any lung problems? DH and NKDA?";
+  let PNEU: MvpCaseFile;
+  beforeAll(async () => {
+    PNEU = await loadCase("pneumonia-cap-001");
+  });
+  /** Walter (P-withdrawn), turn 4, with the given decision. */
+  const walter = (decision: BrainDecision, utterance: string) =>
+    new BrainGuard(PNEU, "P-withdrawn" as PersonaId, { maxSentences: 3 }, { ruleFloor: true }).guard({
+      flags: [],
+      state: st(PNEU, "P-withdrawn", 4),
+      decision,
+      ruleAnalysis: a(),
+      utterance,
+      rapport: 0.6,
+    });
+
+  it("s5 T4: a topic and a release resting only on 'NKDA' are dropped and logged; the rule floor stays out", () => {
+    const r = walter(dec({ analysis: brainAnalysis([["allergies", "NKDA"]]), releases: [rel("F-allergy", "full", "direct", "DH and NKDA")] }), S5_T4);
+    expect(r.analysis.topics).toEqual([]);
+    expect(ids(r.releases)).toEqual([]);
+    expect(r.events).toContain("topic_dropped_jargon:allergies");
+    expect(r.events).toContain("release_dropped_jargon:F-allergy");
+    expect(r.events).not.toContain("rule_floor:F-allergy");
+  });
+
+  it("an abbreviation spelled out in the same utterance is ordinary evidence", () => {
+    const r = walter(dec({ analysis: brainAnalysis([["allergies", "any allergies"]]) }), "NKDA (no known drug allergies)? Any allergies?");
+    expect(r.analysis.topics).toEqual(["allergies"]);
+  });
+
+  it("evidence with words besides the abbreviation is kept", () => {
+    const r = walter(dec({ analysis: brainAnalysis([["allergies", "allergic to anything"]]) }), "Allergic to anything? NKDA?");
+    expect(r.analysis.topics).toEqual(["allergies"]);
+  });
+});

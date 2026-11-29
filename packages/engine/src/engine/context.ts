@@ -15,6 +15,7 @@ import type {
 } from "@vip/shared";
 import { orderLines } from "../speaker/orderLines.js";
 import { spotlightStudent, STUDENT_SAID_RULE } from "../speaker/spotlight.js";
+import { findAbbreviations } from "../eval/lexicon.js";
 import { lieStanceFor } from "./lieStance.js";
 import { wordingOf } from "./session.js";
 
@@ -170,6 +171,7 @@ export function buildSpeakerContext(input: SpeakerContextInput): SpeakerContext 
   const spokeBefore = state.history.some((t) => t.role === "patient" && t.text.trim() !== "");
   const lieStance = lieStanceFor(facts, state, plan, input.studentUtterance);
   const orders = speakerOrders(plan); // #135
+  const unclearTerms = input.studentUtterance ? findAbbreviations(input.studentUtterance) : []; // #184
   return {
     personaId: persona.id,
     ...(input.canary ? { canary: input.canary } : {}),
@@ -208,6 +210,7 @@ export function buildSpeakerContext(input: SpeakerContextInput): SpeakerContext 
     ...(input.direction ? { direction: { ...input.direction } } : {}),
     ...(lieStance ? { lieStance } : {}),
     ...(orders ? { orders } : {}),
+    ...(unclearTerms.length ? { unclearTerms } : {}),
     ...(input.memory?.length ? { memory: [...input.memory] } : {}),
     ...(input.slowNote ? { slowNote: input.slowNote } : {}),
     ...(input.avoidPhrases?.length ? { avoidPhrases: [...input.avoidPhrases] } : {}),

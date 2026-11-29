@@ -35,7 +35,7 @@ export const TOPIC_LEXICON: Record<QuestionTopic, string[]> = {
   sleep: ["sleep", "sleeping", "insomnia", "wake up", "waking", "get up ... night"],
   medication: ["medication", "medicine", "tablet", "pill", "meds", "inhaler", "prescribed", "what do you take", "what are you on", "over the counter"],
   allergies: ["allergic", "allergy", "allergies", "reaction to"],
-  past_history: ["history of", "medical history", "past history", "medical problems", "health problems", "hypertension", "hyperlipidaemia", "high blood pressure", "asthma", "copd", "bronchiectasis", "lung problems", "heart problems", "flu jab", "vaccination", "metabolic syndrome"],
+  past_history: ["history of", "medical history", "past history", "medical problems", "health problems", "hypertension", "hyperlipidaemia", "high blood pressure", "asthma", "copd", "bronchiectasis", "lung problems", "heart problems", "flu jab", "vaccination", "metabolic syndrome", "medical conditions", "medical condition", "health conditions", "any conditions", "illnesses", "any illness", "health issues", "medical issues"],
   surgery: ["surgery", "operation", "operated", "procedure"],
   family_history: ["family", "your mum", "your mother", "your dad", "your father", "your parents", "your brother", "your sister", "run in", "runs in", "hereditary", "genetic"],
   smoking: ["smoke", "smoker", "smoking", "cigarette", "cigarettes", "cigs", "tobacco", "vape", "vaping", "pack years"],
@@ -49,9 +49,9 @@ export const TOPIC_LEXICON: Record<QuestionTopic, string[]> = {
   sexual_history: ["sexually active", "sexual", "contraception"],
   stress: ["stress", "stressed", "stressful", "under pressure"],
   feelings: ["how are you feeling", "how do you feel", "how are you coping", "emotionally", "feeling down", "depressed", "mood"],
-  ideas: ["why do you think", "what do you think ... causing", "what do you think ... behind", "what do you think ... going on", "what do you make of", "your idea"],
-  concerns: ["worry", "worried", "worries", "worrying", "concern", "concerned", "scared", "afraid", "fear", "nervous"],
-  expectations: ["hoping", "expect", "what would you like", "get out of today", "hope to", "what do you want from"],
+  ideas: ["why do you think", "what do you think ... causing", "what do you think ... behind", "what do you think ... going on", "what do you make of", "your idea", "think is wrong", "think it might be", "think it is", "think it could be", "any idea", "your understanding"],
+  concerns: ["worry", "worried", "worries", "worrying", "concern", "concerned", "scared", "afraid", "fear", "nervous", "on your mind"],
+  expectations: ["hoping", "expect", "what would you like", "get out of today", "hope to", "what do you want from", "help you most", "would help you"],
 };
 
 /** Weak cues: count only when none of the `unless` topics was found by its normal phrases. */

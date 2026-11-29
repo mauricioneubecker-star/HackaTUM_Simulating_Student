@@ -136,7 +136,10 @@ describe("text sessions end to end on the real engine", () => {
     if (!("card" in body)) throw new Error(`expected a card, got ${score.body}`);
     expect(body.card).toMatchObject({ caseId: "pneumonia-cap-001", personaId: "P-chatty", enough: true });
     const covered = body.card.medical!.covered.map((i) => i.factId ?? i.iceId);
-    for (const id of ["F-cough", "F-fever", "F-onset", "F-inhaler", "I-idea"]) expect(covered).toContain(id);
+    for (const id of ["F-cough", "F-fever", "F-onset", "F-inhaler"]) expect(covered).toContain(id);
+    // D-CM79 (#182): the idea came out at the open question of turn 1, which does not explore it: not credited.
+    expect(covered).not.toContain("I-idea");
+    expect(body.card.medical!.missed.find((i) => i.iceId === "I-idea")?.note).toMatch(/not explored/);
     expect(body.card.medical!.missed.map((i) => i.factId)).toContain("F-allergy");
     expect(body.card.objectives?.length).toBe(caseFile.medical.scenario.learningObjectives!.length);
     expect(body.card.communication?.items.map((i) => i.id)).toEqual(["opening", "question_style", "emotional_cues", "lay_language", "structure"]);

@@ -1,5 +1,6 @@
 /**
- * End-screen score card (#119, D-MN4): two separate numbers (medical history, communication), what was missed and
+ * End-screen score card (#119, D-MN4): two separate numbers (medical history, communication), since #196 also the
+ * tests ordered (points, deduction for tests that are not indicated) and the efficiency line, what was missed and
  * the evidence. Fetched at runtime from GET /api/sessions/:id/score; polls while the turn log is still being written
  * (voice agent). Plain wording, no praise. Since #140 the card's learning objectives (status, why a linked item was
  * missed, quotes) show when the card has them; without `objectives` the card looks as before. End screen only, so the
@@ -7,7 +8,7 @@
  */
 import { useEffect, useState } from "react";
 import type { ApiClient } from "../api/client.js";
-import type { CommunicationItem, ObjectiveResult, ScoreCard, ScoreEvidence, ScoreItem } from "@vip/shared";
+import type { CommunicationItem, ObjectiveResult, OrderScoreItem, ScoreCard, ScoreEvidence, ScoreItem } from "@vip/shared";
 
 /** Poll interval and tries while the server answers `pending`. */
 const POLL_MS = 1000;
@@ -59,6 +60,39 @@ const RATING: Readonly<Record<string, { text: string; level: Level }>> = {
   mixed: { text: "Mixed", level: "mid" },
   needs_work: { text: "Needs work", level: "bad" },
 };
+
+/** #196: words and level per efficiency rating. */
+const EFFICIENCY: Readonly<Record<string, { text: string; level: Level }>> = {
+  efficient: { text: "Efficient", level: "good" },
+  ok: { text: "OK", level: "mid" },
+  scattered: { text: "Scattered", level: "bad" },
+};
+
+/** #196: how the case rates an ordered test, in plain words. */
+const ORDER_LEVEL: Readonly<Record<OrderScoreItem["level"], { text: string; level: Level }>> = {
+  must: { text: "essential", level: "good" },
+  plausible: { text: "reasonable", level: "mid" },
+  not_relevant: { text: "not indicated", level: "bad" },
+};
+
+/**
+ * #196: one ordered test.
+ * @param props.item The test with its rating and points.
+ * @returns Its row: mark, name, rating, points, turn.
+ */
+function OrderRow({ item }: { item: OrderScoreItem }) {
+  const l = ORDER_LEVEL[item.level];
+  return (
+    <li className={`score__check score--${l.level}`}>
+      <span className="score__mark" aria-label={l.text}>
+        {item.level === "not_relevant" ? "✗" : "✓"}
+      </span>
+      <span>
+        {item.label} <span className="score__hint">— {l.text}, {item.points > 0 ? `+${item.points}` : item.points} (turn {item.turn})</span>
+      </span>
+    </li>
+  );
+}
 
 /** Symbol per communication item level. */
 const MARK: Readonly<Record<Level, string>> = { good: "✓", mid: "~", bad: "✗", na: "–" };
@@ -236,6 +270,26 @@ export function ScoreCardPanel({ api, sessionId, pollMs = POLL_MS, maxTries = MA
           <span className="score__sub">{comm?.summary ?? card.message ?? ""}</span>
         </div>
       </div>
+      {card.orders || card.efficiency ? (
+        <div className="score__numbers score__numbers--second">
+          {card.orders ? (
+            <div className={`score__big score--${levelOf(card.orders.points, card.orders.max || 1)}`}>
+              <span className="score__label">Tests ordered</span>
+              <span className="score__value">
+                {card.orders.points} of {card.orders.max} points
+              </span>
+              <span className="score__sub">{card.orders.summary}</span>
+            </div>
+          ) : null}
+          {card.efficiency ? (
+            <div className={`score__big score--${EFFICIENCY[card.efficiency.rating]?.level ?? "na"}`}>
+              <span className="score__label">Efficiency (not scored)</span>
+              <span className="score__value">{EFFICIENCY[card.efficiency.rating]?.text ?? "–"}</span>
+              <span className="score__sub">{card.efficiency.summary}</span>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       <p className="score__note">
         {card.rapportEnd !== undefined ? `How the patient felt about you (not scored): ${Math.round(card.rapportEnd * 100)}%. ` : ""}
         {card.note}
@@ -256,6 +310,26 @@ export function ScoreCardPanel({ api, sessionId, pollMs = POLL_MS, maxTries = MA
           <ul className="score__list">
             {comm.items.map((i) => (
               <CommItem key={i.id} item={i} />
+            ))}
+          </ul>
+        </details>
+      ) : null}
+      {card.orders && (card.orders.ordered.length > 0 || card.orders.missingEssential.length > 0) ? (
+        <details className="score__more">
+          <summary>Tests ({card.orders.ordered.length} ordered)</summary>
+          <ul className="score__checklist">
+            {card.orders.ordered.map((o) => (
+              <OrderRow key={`${o.method}:${o.region ?? ""}`} item={o} />
+            ))}
+            {card.orders.missingEssential.map((label) => (
+              <li key={`missing:${label}`} className="score__check score--bad">
+                <span className="score__mark" aria-label="not ordered">
+                  ✗
+                </span>
+                <span>
+                  {label} <span className="score__hint">— essential, not ordered</span>
+                </span>
+              </li>
             ))}
           </ul>
         </details>

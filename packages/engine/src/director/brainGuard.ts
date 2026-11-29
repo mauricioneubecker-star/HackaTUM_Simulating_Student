@@ -73,6 +73,7 @@ import { namesOnlyNegatives, pertinentNegativeTerms } from "./pertinentNegatives
 import { iceReleaseOf, MAX_OPEN_QUESTION_PICKS, releaseOf, RuleDisclosurePolicy } from "./policy.js";
 import type { BlockRule } from "./releaseAllowed.js";
 import { factStateOf, gateRapportOf, isRuleWarm } from "./releaseAllowed.js";
+import { findAbbreviations } from "../eval/lexicon.js";
 import { guardOrders, insideOrderEvidence, ORDER_GUARD_EVENT, planOrders } from "../diagnostics/orderGuard.js"; // #135
 
 /** Max ICE items the brain may release per turn (CONTRACTS §1: ≤ 1 ICE item per open question). */
@@ -112,6 +113,10 @@ export const GUARD_EVENT = {
   DIRECTION_LEAK: "direction_dropped_leak",
   DIRECTION_REF_DROPPED: "direction_ref_dropped:",
   END_IGNORED: "end_ignored_no_trigger",
+  /** `topic_dropped_jargon:<topic>` (#184): the topic's evidence is only clinical abbreviations the student did not explain. */
+  TOPIC_JARGON: "topic_dropped_jargon:",
+  /** `release_dropped_jargon:<id>` (#184): a release whose evidence is only unexplained abbreviations. */
+  RELEASE_JARGON: "release_dropped_jargon:",
 } as const;
 
 const STUDENT_ACTS: ReadonlySet<StudentAct> = new Set<StudentAct>([
@@ -253,6 +258,24 @@ export function isBrainDecisionShape(x: unknown): x is BrainDecision {
   );
 }
 
+/** Words that may sit between abbreviations in an evidence quote without adding meaning ("DH and NKDA"). */
+const JOINERS: ReadonlySet<string> = new Set(["and", "or", "the", "any", "your", "a", "of", "what", "about", "is", "are", "do", "you", "have"]);
+
+/**
+ * #184 (D-CM81): does the evidence consist only of clinical abbreviations the student did not explain (plus joiner
+ * words)? A lay patient would not understand it, so it is no evidence that anything was asked.
+ * @param evidence Brain evidence quote (any type: the brain's JSON is untrusted).
+ * @param utterance The student's utterance.
+ * @returns True when at least one abbreviation is in the evidence and nothing else of substance.
+ */
+export function onlyUnexplainedAbbreviations(evidence: unknown, utterance: string): boolean {
+  if (typeof evidence !== "string") return false;
+  const unexplained = new Set(findAbbreviations(utterance));
+  if (unexplained.size === 0) return false;
+  const words = evidence.match(/[A-Za-z0-9]+/g) ?? [];
+  return words.some((w) => unexplained.has(w)) && words.every((w) => unexplained.has(w) || JOINERS.has(w.toLowerCase()));
+}
+
 /**
  * Guard step 1 on its own: the guarded analysis (the engine feeds it to AffectModel.onStudentTurn before the
  * release checks, which need the rapport). D-CM30: the brain's topics and acts count as stated.
@@ -284,6 +307,11 @@ export function guardBrainAnalysis(
     if (topics.includes(topic)) continue;
     if (!evidenceInUtterance(bt.evidence, utterance)) {
       events.push(`${GUARD_EVENT.TOPIC_DROPPED}${topic}`);
+      continue;
+    }
+    if (onlyUnexplainedAbbreviations(bt.evidence, utterance)) {
+      // #184: a lay patient does not know "NKDA"; the abbreviation alone asks nothing.
+      events.push(`${GUARD_EVENT.TOPIC_JARGON}${topic}`);
       continue;
     }
     if (insideOrderEvidence(bt.evidence, orders, utterance, ORDER_TEXT)) {
@@ -513,6 +541,11 @@ export class BrainGuard {
       if (insideOrderEvidence(proposal?.evidence, orders.orders, utterance, ORDER_TEXT)) {
         // #135: order words release nothing; the id stays in `decision.releases`, so the rule floor skips it too.
         events.push(`${ORDER_GUARD_EVENT.RELEASE}${id}`);
+        continue;
+      }
+      if (onlyUnexplainedAbbreviations(proposal?.evidence, utterance ?? "")) {
+        // #184: like the order drops, the id stays in `decision.releases`, so the rule floor skips it too.
+        events.push(`${GUARD_EVENT.RELEASE_JARGON}${id}`);
         continue;
       }
       const fact = id === "?" ? undefined : rules.fact(id);

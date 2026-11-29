@@ -77,6 +77,17 @@ describe("GET /api/sessions/:id/score", () => {
     expect(body.card.medical).not.toBeNull();
   });
 
+  it("#196: the session's order lines give the diagnostics points and the efficiency line", async () => {
+    const ord = (n: number, method: string, indication: string) =>
+      JSON.stringify({ v: "0.2", kind: "order", ts: "2026-11-28T10:01:00.000Z", sessionId: ID, caseId: "angina-stable-001", personaId: "P-downplayer", mode: "text", turn: n, method, available: true, indication, source: "button" });
+    writeLog("2026-11-28", [...[1, 2, 3, 4, 5, 6].map((n) => JSON.stringify(turn(n))), ord(3, "labs", "must"), ord(4, "mri", "not_relevant"), END]);
+    const body = (await (await start()).inject({ method: "GET", url: `/api/sessions/${ID}/score` })).json<ScoreCardResponse>();
+    if (!("card" in body)) throw new Error("expected a card");
+    expect(body.card.orders).toMatchObject({ points: 1, max: 5, missingEssential: ["ECG"] });
+    expect(body.card.orders?.ordered.map((o) => o.level)).toEqual(["must", "not_relevant"]);
+    expect(body.card.efficiency).toMatchObject({ turns: 6, unnecessaryTests: 1 });
+  });
+
   it("404 unknown_case when the logged case does not exist", async () => {
     writeLog("2026-11-28", [JSON.stringify(turn(1, "nope-001")), END]);
     const res = await (await start()).inject({ method: "GET", url: `/api/sessions/${ID}/score` });

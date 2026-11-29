@@ -4,7 +4,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import type { TurnLogLine } from "@vip/shared";
+import type { OrderLogLine, TurnLogLine } from "@vip/shared";
 import { FileCaseRepository } from "../cases/repository.js";
 import { findRepoRoot } from "../engine/config.js";
 import { renderScoreMarkdown } from "./renderScore.js";
@@ -13,20 +13,26 @@ import { buildScoreCard } from "./score.js";
 /**
  * Read turn lines of all sessions (lenient: skips lines with a `kind` and non-turn lines).
  * @param text JSONL content.
- * @returns Turn lines grouped by session id, in file order.
+ * @returns Turn lines and order lines (#196) grouped by session id, in file order.
  */
-function groupSessions(text: string): Map<string, TurnLogLine[]> {
-  const out = new Map<string, TurnLogLine[]>();
+function groupSessions(text: string): { turns: Map<string, TurnLogLine[]>; orders: Map<string, OrderLogLine[]> } {
+  const turns = new Map<string, TurnLogLine[]>();
+  const orders = new Map<string, OrderLogLine[]>();
   for (const raw of text.split("\n")) {
     const l = raw.trim();
     if (l === "") continue;
     const o = JSON.parse(l) as Partial<TurnLogLine> & { kind?: string };
-    if (o.kind !== undefined || typeof o.sessionId !== "string" || !Number.isInteger(o.turn)) continue;
-    const list = out.get(o.sessionId) ?? [];
+    if (typeof o.sessionId !== "string" || !Number.isInteger(o.turn)) continue;
+    if (o.kind === "order") {
+      orders.set(o.sessionId, [...(orders.get(o.sessionId) ?? []), o as unknown as OrderLogLine]); // #196
+      continue;
+    }
+    if (o.kind !== undefined) continue;
+    const list = turns.get(o.sessionId) ?? [];
     list.push(o as TurnLogLine);
-    out.set(o.sessionId, list);
+    turns.set(o.sessionId, list);
   }
-  return out;
+  return { turns, orders };
 }
 
 /**
@@ -43,7 +49,7 @@ export async function main(argv: string[]): Promise<number> {
     return 2;
   }
   const repo = new FileCaseRepository(caseDir !== undefined ? resolve(caseDir) : join(findRepoRoot(), "cases"));
-  const sessions = groupSessions(readFileSync(resolve(file), "utf8"));
+  const { turns: sessions, orders } = groupSessions(readFileSync(resolve(file), "utf8"));
   if (sessions.size === 0) {
     console.error("no turn lines found");
     return 1;
@@ -57,7 +63,7 @@ export async function main(argv: string[]): Promise<number> {
       console.error(`case ${first.caseId} not found`);
       return 1;
     }
-    cards.push(buildScoreCard(lines, caseFile, first.personaId));
+    cards.push(buildScoreCard(lines, caseFile, first.personaId, orders.get(first.sessionId) ?? []));
   }
   if (argv.includes("--json")) console.log(JSON.stringify(cards, null, 2));
   else console.log(cards.map(renderScoreMarkdown).join("\n\n---\n\n"));

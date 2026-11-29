@@ -26,7 +26,7 @@
 
 ## 2. Start
 
-> **Since D-RM4:** `npm run session` with the one variable `VIP_MODE=free|voice|full` ([STARTUP.md](../../STARTUP.md)); ask your human which mode first. The commands below still work and use `.env` as it is.
+> **Since #195:** `./start.sh [free|voice|full]` asks the mode, starts everything and waits until the website answers (`VIP_READY http://localhost:5173`); it wraps `npm run session` with the one variable `VIP_MODE` (D-RM4, [STARTUP.md](../../STARTUP.md)). Ask your human which mode first. The commands below still work and use `.env` as it is.
 
 - **Full demo** (needs T-CM5, [#4](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/4)):
   `npm run demo` starts LiveKit (dev mode), server, agent and web in one terminal (prefixes `lk`, `server`, `agent`,

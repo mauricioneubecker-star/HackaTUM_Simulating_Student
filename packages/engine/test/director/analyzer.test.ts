@@ -171,3 +171,30 @@ describe("agreement with cases/student-lines (measured, reported)", () => {
     console.log(report.join("\n"));
   });
 });
+
+describe("broad past-history questions (#183)", () => {
+  it.each(["Any medical conditions?", "Do you have any illnesses, like diabetes or heart trouble?", "Any health issues I should know about?"])(
+    "%j asks past_history",
+    (text) => {
+      expect(analyzeSync(text, ctx()).topics).toContain("past_history");
+    },
+  );
+  it("a family question stays family_history", () => {
+    const t = analyzeSync("Any medical conditions in your family?", ctx()).topics;
+    expect(t).toContain("family_history");
+    expect(t).not.toContain("past_history");
+  });
+});
+
+describe("ICE question cues (#182 review)", () => {
+  it.each([
+    ["What do you think is wrong?", "ideas"],
+    ["What do you think it might be?", "ideas"],
+    ["Do you have any idea what's going on?", "ideas"],
+    ["What's your understanding of this?", "ideas"],
+    ["Anything on your mind?", "concerns"],
+    ["What would help you most?", "expectations"],
+  ] as const)("%j asks %s", (text, topic) => {
+    expect(analyzeSync(text, ctx()).topics).toContain(topic);
+  });
+});

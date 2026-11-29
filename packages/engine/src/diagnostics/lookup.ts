@@ -10,9 +10,12 @@
  * Since #133 (D-LM4): a result can carry an image of the image bank (`imageBank.ts`, a static table, so the lookup
  * stays pure and synchronous): the case entry's own image (`imageBankId`), or the bank's normal study for a region
  * the case has no entry for. Only the report text, the image URL and the attribution line come from the bank.
+ *
+ * Since #194 (D-LM7): a film that visibly shows one sex is only shown to a patient of that sex; the persona's sex picks
+ * the bank's counterpart film (with its own report), else the case's report is shown without an image.
  */
-import type { DiagnosticMethod, DiagnosticResult, Imaging, ImagingRegion, LabValue, MvpCaseFile } from "@vip/shared";
-import { diagnosticImage, imageBankEntry, normalStudy } from "./imageBank.js";
+import type { DiagnosticMethod, DiagnosticResult, Imaging, ImagingRegion, LabValue, MvpCaseFile, Sex } from "@vip/shared";
+import { diagnosticImage, forPatientSex, imageBankEntry, normalStudy } from "./imageBank.js";
 
 /**
  * Whether a method is imaging (the only orders a region applies to).
@@ -49,15 +52,19 @@ function imagingResult(
 
 /**
  * Result of one case entry: its report, plus the bank image it names (`imageBankId`; R12 checks that the id exists
- * and fits the entry, an unknown id simply gives no image).
+ * and fits the entry, an unknown id simply gives no image). Since #194 a film of the other sex is swapped for its
+ * counterpart, whose own report and impression go with it, or dropped (the case's report stays).
  * @param method X-ray or MRI.
  * @param img The case entry.
  * @param region Region to label the result with, if any.
+ * @param patientSex The persona's sex, if known.
  * @returns The result.
  */
-function caseEntryResult(method: "xray" | "mri", img: Imaging, region: ImagingRegion | undefined): DiagnosticResult {
+function caseEntryResult(method: "xray" | "mri", img: Imaging, region: ImagingRegion | undefined, patientSex: Sex | undefined): DiagnosticResult {
   const bank = img.imageBankId === undefined ? undefined : imageBankEntry(img.imageBankId);
-  return imagingResult(method, img, region, bank ? diagnosticImage(bank) : undefined);
+  const shown = bank === undefined ? undefined : forPatientSex(bank, patientSex);
+  if (shown === undefined) return imagingResult(method, img, region);
+  return imagingResult(method, shown === bank ? img : shown, region, diagnosticImage(shown));
 }
 
 /**
@@ -72,7 +79,8 @@ function caseEntryResult(method: "xray" | "mri", img: Imaging, region: ImagingRe
  * @param region X-ray / MRI only: the region to image. Ignored for labs / ecg, whose results never carry a region.
  * @param opts `otherRegion` (#135, X-ray / MRI without `region` only): the order names a body part that is no
  *   `ImagingRegion` ("shoulder"). It resolves to the case's region-less entry (which answers every region nobody
- *   defined), else not available; never to the entry of another region.
+ *   defined), else not available; never to the entry of another region. `patientSex` (#194): the persona's sex,
+ *   so a film that shows the other sex is not shown (see `forPatientSex`).
  * @returns The result; `available: false` (plus the ordered region for imaging, nothing else) when the case defines
  *   none for this order.
  */
@@ -80,7 +88,7 @@ export function lookupDiagnostic(
   caseFile: MvpCaseFile,
   method: DiagnosticMethod,
   region?: ImagingRegion,
-  opts: { otherRegion?: boolean } = {},
+  opts: { otherRegion?: boolean; patientSex?: Sex } = {},
 ): DiagnosticResult {
   const d = caseFile.medical.diagnostics;
   if (method === "labs") {
@@ -98,15 +106,15 @@ export function lookupDiagnostic(
   const catchAll = entries.find((i) => i.region === undefined);
   if (region === undefined) {
     const img = catchAll ?? (opts.otherRegion ? undefined : entries[0]);
-    return img ? caseEntryResult(method, img, img.region) : { method, available: false };
+    return img ? caseEntryResult(method, img, img.region, opts.patientSex) : { method, available: false };
   }
   // (1) The case's own entry for this region.
   const own = entries.find((i) => i.region === region);
-  if (own) return caseEntryResult(method, own, region);
+  if (own) return caseEntryResult(method, own, region, opts.patientSex);
   // (2) The bank's normal study for (method, region), before the case's catch-all, so a region nobody wrote an entry
   //     for gets a fitting normal report and image (#133). A case in which a normal study of a region would
   //     contradict the story needs its own entry for that region (step 1).
-  const normal = normalStudy(method, region);
+  const normal = normalStudy(method, region, opts.patientSex);
   if (normal) return imagingResult(method, normal, region, diagnosticImage(normal));
   // (3) The case's region-less entry answers every other region.
   if (catchAll) return imagingResult(method, catchAll, region);

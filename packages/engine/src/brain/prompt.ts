@@ -178,6 +178,7 @@ const REPEAT_RULE_PLACEHOLDER = "@repeat";
 const RULE_LINES = [
   "## Rules",
   "- Topics: for each topic the utterance asks about, quote at most 6 words of the current utterance as evidence. No quote, no topic.",
+  "- past_history also covers broad questions about the patient's own illnesses, conditions or health problems (\"Any medical conditions?\").",
   "- Releases: facts this utterance addresses; for each, quote the student's words that ask for it as evidence. Additionally a fact without [TP] may be volunteered (addressedBy volunteered, empty evidence) when it fits the persona's style.",
   "- Evidence: a contiguous run of the student's words, copied exactly; it never contains \u2039 or \u203a (quote the words before or after them).",
   "- Any fact or ICE item with a printed gate needs rapport at or above it.",

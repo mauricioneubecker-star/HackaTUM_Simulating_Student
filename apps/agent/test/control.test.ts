@@ -90,7 +90,7 @@ describe("vip.control order (#77)", () => {
     expect(orders.map((o) => [o.mode, o.method])).toEqual([["voice", "ecg"]]);
     // #132: the region reaches the lookup and the order line.
     handleControlText('{"type":"order","method":"xray","region":"chest"}', encounter);
-    expect(published[1]).toEqual({ type: "diagnostic_result", result: lookupDiagnostic(caseFile, "xray", "chest") });
+    expect(published[1]).toEqual({ type: "diagnostic_result", result: lookupDiagnostic(caseFile, "xray", "chest", { patientSex: "male" }) }); // P-downplayer is male (#194)
     expect(orders[1]).toMatchObject({ method: "xray", region: "chest", source: "button" });
     encounter.end("user");
     const log = vi.fn();

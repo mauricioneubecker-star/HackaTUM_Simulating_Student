@@ -180,9 +180,15 @@ describe("buildBrainMessages: stable prefix", () => {
   });
 
   it(`stays within ${BRAIN_PREFIX_MAX_CHARS} characters for every case and persona`, () => {
-    expect(BRAIN_PREFIX_MAX_CHARS).toBe(12_500); // D-CM72 (#170): +950 for the angina review fixes and room for #104. #135: +524 characters for the diagnostic orders, largest prefix 11 495; review of A2: +34 for the region label "other"
+    expect(BRAIN_PREFIX_MAX_CHARS).toBe(12_500); // D-CM72 (#170): +950 for the angina review fixes and room for #104. #135: +524 characters for the diagnostic orders, largest prefix 11 495; review of A2: +34 for the region label "other"; #183: +141 for the past_history rule line, largest prefix 12 025
     for (const c of CASES) {
       for (const p of c.personas) expect(prefixOf(c, p.id).length).toBeLessThanOrEqual(BRAIN_PREFIX_MAX_CHARS);
+    }
+  });
+
+  it("#183: the prefix says past_history covers broad illness / condition questions", () => {
+    for (const c of CASES) {
+      for (const p of c.personas) expect(prefixOf(c, p.id)).toContain('- past_history also covers broad questions about the patient\'s own illnesses, conditions or health problems ("Any medical conditions?").');
     }
   });
 

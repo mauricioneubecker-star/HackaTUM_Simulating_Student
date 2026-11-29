@@ -2,7 +2,7 @@
  * Score card types (CONTRACTS §2 0.3.11, T-MN9 #119, D-MN4): the end-of-session card the server sends and the web
  * shows. Built by `buildScoreCard` in @vip/engine; types only here so the web does not import the engine.
  */
-import type { FactId, IceId, ObjectiveKind, PersonaId } from "./case.js";
+import type { DiagnosticMethod, FactId, IceId, ImagingRegion, ObjectiveKind, PersonaId } from "./case.js";
 
 /**
  * One checklist item with its result (structural subset of the engine's `DebriefItem`, which is assignable).
@@ -102,6 +102,61 @@ export interface ObjectiveResult {
   reasons?: ObjectiveReason[];
 }
 
+/** Since §2 0.4.6 (#196): one diagnostic order of the session, rated by the case. */
+export interface OrderScoreItem {
+  method: DiagnosticMethod;
+  region?: ImagingRegion;
+  /** Student-facing name, e.g. "Blood tests", "Chest X-ray". */
+  label: string;
+  /** The case's rating (`medical.diagnostics.indications`; not listed = not_relevant). */
+  level: "must" | "plausible" | "not_relevant";
+  /** Points this order gave: +2 must, +1 plausible, -1 not_relevant. */
+  points: number;
+  /** Turn of the first order of this test. */
+  turn: number;
+  /** Menu or spoken. */
+  source?: "button" | "speech";
+}
+
+/**
+ * Since §2 0.4.6 (#196): the tests the student ordered. Present only when the case rates orders (`indications`).
+ * Points: +2 per essential (`must`) test, +1 per `plausible` one, -1 per test that is not indicated; a test ordered
+ * twice counts once; never below 0.
+ */
+export interface OrdersScore {
+  points: number;
+  /** All `must` tests x 2 + all `plausible` tests x 1. */
+  max: number;
+  /** Ordered tests, first order first. */
+  ordered: OrderScoreItem[];
+  /** Essential tests never ordered (student-facing names). */
+  missingEssential: string[];
+  /** One plain sentence. */
+  summary: string;
+}
+
+/** Since §2 0.4.6 (#196): how efficiently the student worked. Adds no points; context like `rapportEnd`. */
+export interface EfficiencyScore {
+  /** "efficient" | "ok" | "scattered". */
+  rating: "efficient" | "ok" | "scattered";
+  /** Scored student turns. */
+  turns: number;
+  /** Minutes from the first to the last student turn (one decimal), when timestamps exist. */
+  minutes?: number;
+  /** History checklist items found. */
+  itemsFound: number;
+  /** itemsFound / turns, two decimals. */
+  itemsPerTurn: number;
+  /** Questions the analyser marked as repeated. */
+  repeatedQuestions: number;
+  /** Questions that brought no new information and were no communication move (greeting, empathy, summary, ...). */
+  emptyTurns: number;
+  /** Tests ordered that the case does not indicate. */
+  unnecessaryTests: number;
+  /** One plain sentence. */
+  summary: string;
+}
+
 /** The score card of one session. */
 export interface ScoreCard {
   caseId: string;
@@ -130,6 +185,10 @@ export interface ScoreCard {
    * only once the session end line is logged (never mid-session).
    */
   objectives?: ObjectiveResult[];
+  /** Since §2 0.4.6 (#196): ordered tests with points and a deduction for unnecessary ones; absent when the case rates no orders. */
+  orders?: OrdersScore;
+  /** Since §2 0.4.6 (#196): how efficiently the student worked (context, no points). */
+  efficiency?: EfficiencyScore;
   /** Context only, never scored: the patient's trust at the end (0..1). */
   rapportEnd?: number;
   note: string;

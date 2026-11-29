@@ -52,6 +52,38 @@ describe("ScoreCardPanel", () => {
     expect(screen.getByText(/Judged from the words/)).toBeTruthy();
   });
 
+  it("#196: tests ordered with points and the deduction, efficiency line, details list", async () => {
+    const card: ScoreCard = {
+      ...CARD,
+      orders: {
+        points: 1,
+        max: 5,
+        ordered: [
+          { method: "labs", label: "Blood tests", level: "must", points: 2, turn: 3, source: "button" },
+          { method: "mri", region: "knee", label: "MRI (knee)", level: "not_relevant", points: -1, turn: 5, source: "speech" },
+        ],
+        missingEssential: ["ECG"],
+        summary: "Essential: Blood tests. Missing: ECG. Not indicated (1 point off): MRI (knee).",
+      },
+      efficiency: { rating: "ok", turns: 8, minutes: 4.5, itemsFound: 4, itemsPerTurn: 0.5, repeatedQuestions: 1, emptyTurns: 2, unnecessaryTests: 1, summary: "8 questions in 4.5 min, 4 history items found (0.50 per question)." },
+    };
+    render(<ScoreCardPanel api={client({ card })} sessionId="s" />);
+    expect(await screen.findByText("1 of 5 points")).toBeTruthy();
+    expect(screen.getByText(/Not indicated \(1 point off\): MRI \(knee\)/)).toBeTruthy();
+    expect(screen.getByText("Efficiency (not scored)")).toBeTruthy();
+    expect(screen.getByText("OK")).toBeTruthy();
+    expect(screen.getByText("Tests (2 ordered)")).toBeTruthy();
+    expect(screen.getByText(/not indicated, -1 \(turn 5\)/)).toBeTruthy();
+    expect(screen.getByText(/essential, not ordered/)).toBeTruthy();
+  });
+
+  it("without orders / efficiency the card looks as before", async () => {
+    render(<ScoreCardPanel api={client({ card: CARD })} sessionId="s" />);
+    await screen.findByText("1 of 2 items");
+    expect(screen.queryByText("Tests ordered")).toBeNull();
+    expect(screen.queryByText(/Efficiency/)).toBeNull();
+  });
+
   it("polls while pending, then shows the card", async () => {
     const api = client({ pending: true }, { pending: true }, { card: CARD });
     render(<ScoreCardPanel api={api} sessionId="s" pollMs={5} />);

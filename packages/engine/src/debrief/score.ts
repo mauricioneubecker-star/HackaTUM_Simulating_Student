@@ -5,11 +5,13 @@
  * `reassurance` or `jargon`, which would turn those items into free points or into a zero the student did not earn),
  * not from the tone of voice. Reuses `buildDebrief` for the medical history score.
  */
-import type { CommunicationItem, MedicalScore, MvpCaseFile, PersonaId, ScoreCard, ScoreEvidence, StudentAct, TurnLogLine } from "@vip/shared";
+import type { CommunicationItem, MedicalScore, MvpCaseFile, OrderLogLine, PersonaId, ScoreCard, ScoreEvidence, StudentAct, TurnLogLine } from "@vip/shared";
+import { scoreEfficiency, scoreOrders } from "./ordersScore.js";
 import { buildDebrief, shortQuote } from "./buildDebrief.js";
 import { evaluateObjectives, hasStructuredObjectives } from "./objectives.js";
 import type { DebriefItem } from "./types.js";
-import { findJargon } from "../eval/lexicon.js";
+import { negativeAsked } from "./negativeMatch.js";
+import { findAbbreviations, findJargon } from "../eval/lexicon.js";
 
 /** Fewest scored student turns for a score card with numbers. */
 export const MIN_TURNS = 5;
@@ -29,34 +31,14 @@ const EMPATHY_RE =
   /\b(that (sounds|must be)|sounds (really |very |quite )?(worrying|scary|frightening|difficult|hard|stressful|tough)|i (can )?(understand|see) (that|why|how)|i'?m sorry (to hear|that|you)|understandabl[ey]|must (be|have been) (hard|difficult|scary|frightening|worrying)|we'?ll (find out|look into|take (good )?care|figure)|you'?re in the right place|you did the right thing)\b/i;
 /** Summarising back to the patient. */
 const SUMMARY_RE = /\b(to summari[sz]e|let me summari[sz]e|in summary|to recap|just to recap|let me (check|make sure) (that )?i('?ve)? (got|understood)|if i understand (you )?correctly)\b/i;
-/** Closing the conversation. */
-const CLOSING_RE = /\b(thank you (for|very much)|thanks (for (coming|talking|your time)|a lot)|that'?s all( for now)?|is there anything else)\b/i;
-
 /**
- * Words that show the student asked about a pertinent negative. The debrief's topic mapping is coarse (all negatives
- * share `associated_symptoms`, see referencePath.ts), so "Any fever?" would count as asking about palpitations and
- * fainting too: a positive bias. The score re-checks every negative against the student's own words instead.
+ * Closing the conversation (#182): anchored to closing phrases, so "Thank you for being straight with me" in the middle
+ * of the interview is not one. A text match counts only in the last {@link CLOSING_WINDOW} scored turns.
  */
-const NEGATIVE_WORDS: Readonly<Record<string, RegExp>> = {
-  fever: /\b(fever|temperature|feverish|chills|hot and cold)\b/i,
-  cough: /\bcough/i,
-  "leg swelling": /\b(swell|swollen|swelling|ankles?|puffy)\b/i,
-  palpitations: /\b(palpitat\w*|racing|pounding|flutter\w*|irregular|skip(s|ping)? a beat|heart ?beat)\b/i,
-  fainting: /\b(faint\w*|pass(ed)? out|black(ed)? out|lose consciousness|collaps\w*|dizz\w*|light-?headed)\b/i,
-  heartburn: /\b(heartburn|indigestion|acid|reflux)\b/i,
-};
-
-/**
- * @param label Debrief label "Asked about <x> (the patient has none)".
- * @returns The pattern for <x>: a known synonym set, else the words themselves.
- */
-function negativePattern(label: string): RegExp {
-  const term = label.replace(/^Asked about /, "").replace(/ \(the patient has none\)$/, "").trim().toLowerCase();
-  const known = NEGATIVE_WORDS[term];
-  if (known) return known;
-  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`\\b${escaped}`, "i");
-}
+const CLOSING_RE =
+  /\b(thank(s| you) (very much|for (coming|your time|your help|talking|seeing me|today))|that'?s (all|everything)( for (now|today))?|anything else (you'?d like|to ask|i should)|any (other )?questions for me|take care|goodbye)\b/i;
+/** Scored turns at the end of the session in which a closing phrase counts. */
+const CLOSING_WINDOW = 3;
 
 export type { CommunicationItem, MedicalScore, ScoreCard, ScoreEvidence } from "@vip/shared";
 
@@ -118,7 +100,7 @@ function isScored(l: TurnLogLine): boolean {
 
 /**
  * The medical-history items of the card: the debrief checklist without opening / closing, with every pertinent
- * negative re-checked against the student's own words (the debrief's topic mapping is coarse, see NEGATIVE_WORDS).
+ * negative re-checked against the student's own words (the debrief's topic mapping is coarse, see negativeMatch.ts).
  * Shared by the card's medical score and the objectives (#140), so both read the same items.
  * @param lines Turn log lines of one session.
  * @param caseFile The case the session ran on.
@@ -131,8 +113,8 @@ export function historyItems(lines: TurnLogLine[], caseFile: MvpCaseFile, person
     .items.filter((i) => i.kind !== "opening" && i.kind !== "closing")
     .map((i): DebriefItem => {
       if (i.kind !== "pertinent_negative") return i;
-      const re = negativePattern(i.label);
-      const hit = turns.find((l) => re.test(l.student));
+      const negative = caseFile.medical.pertinentNegatives[Number(i.id.slice("pn:".length))];
+      const hit = negative === undefined ? undefined : turns.find((l) => negativeAsked(negative, l.student));
       const { turn: _t, studentQuote: _s, patientQuote: _p, note: _n, ...rest } = i;
       return hit
         ? { ...rest, status: "covered", turn: hit.turn, studentQuote: shortQuote(hit.student), patientQuote: shortQuote(hit.patientHeard) }
@@ -144,16 +126,21 @@ export function historyItems(lines: TurnLogLine[], caseFile: MvpCaseFile, person
  * @param lines Turn log lines of one session.
  * @param caseFile The case the session ran on.
  * @param personaId Persona the student talked to.
+ * @param orderLines The session's order log lines (#196: diagnostics points and efficiency); default none.
  * @returns The score card; both scores are null when there is not enough conversation.
  */
-export function buildScoreCard(lines: TurnLogLine[], caseFile: MvpCaseFile, personaId: PersonaId): ScoreCard {
+export function buildScoreCard(
+  lines: TurnLogLine[],
+  caseFile: MvpCaseFile,
+  personaId: PersonaId,
+  orderLines: readonly OrderLogLine[] = [],
+): ScoreCard {
   const all = [...lines].sort((a, b) => a.turn - b.turn);
   const has = (l: TurnLogLine, a: StudentAct): boolean => l.acts.includes(a);
   const greets = (l: TurnLogLine): boolean => has(l, "greeting") || GREETING_RE.test(l.student) || INTRO_RE.test(l.student);
   const empathic = (l: TurnLogLine): boolean => has(l, "empathy_statement") || has(l, "reassurance") || EMPATHY_RE.test(l.student);
   const summarises = (l: TurnLogLine): boolean => has(l, "summary") || SUMMARY_RE.test(l.student);
-  const closes = (l: TurnLogLine): boolean => has(l, "closing") || CLOSING_RE.test(l.student);
-  const jargonIn = (l: TurnLogLine): string[] => (has(l, "jargon") ? ["medical term"] : []).concat(findJargon(l.student));
+  const jargonIn = (l: TurnLogLine): string[] => (has(l, "jargon") ? ["medical term"] : []).concat(findJargon(l.student), findAbbreviations(l.student));
   const turns = all.filter(isScored);
   const base = {
     caseId: caseFile.caseId,
@@ -166,6 +153,10 @@ export function buildScoreCard(lines: TurnLogLine[], caseFile: MvpCaseFile, pers
   const rapportEnd = last ? { rapportEnd: last.rapport } : {};
   // Medical history: weighted coverage without opening / closing.
   const medItems = historyItems(lines, caseFile, personaId);
+  // #196: the tests ordered (rated by the case, deduction for unnecessary ones) and how efficiently the student worked.
+  const orders = scoreOrders(orderLines, caseFile);
+  const efficiency = scoreEfficiency(turns, medItems, orders, new Set(orderLines.map((o) => o.turn)));
+  const extras = { ...(orders ? { orders } : {}), efficiency };
   /**
    * #140: the learning objectives (only with a structured one, else the card is unchanged). They read the same items
    * and criteria as the two scores and change neither.
@@ -195,6 +186,7 @@ export function buildScoreCard(lines: TurnLogLine[], caseFile: MvpCaseFile, pers
       medical,
       communication: null,
       ...objectivesFor(null),
+      ...extras,
       ...rapportEnd,
     };
   }
@@ -287,7 +279,8 @@ export function buildScoreCard(lines: TurnLogLine[], caseFile: MvpCaseFile, pers
 
   // e. structure
   const summary = turns.find(summarises);
-  const closing = turns.find(closes);
+  const lastScored = turns.slice(-CLOSING_WINDOW);
+  const closing = turns.find((l) => has(l, "closing") || (lastScored.includes(l) && CLOSING_RE.test(l.student)));
   const structure: CommunicationItem = {
     id: "structure",
     label: "Structure",
@@ -307,6 +300,7 @@ export function buildScoreCard(lines: TurnLogLine[], caseFile: MvpCaseFile, pers
     medical,
     communication: { score: commScore, items, ...communicationVerdict(commScore, items) },
     ...objectivesFor(items),
+    ...extras,
     ...rapportEnd,
   };
 }

@@ -70,7 +70,7 @@ const rev = (id: FactId, stage: Revealed["stage"]): Revealed => ({ id, stage });
 const frankLog = (): TurnLogLine[] => [
   line(FRANK, 0, "", "Hello doctor.", {}),
   line(FRANK, 1, "Hi, I'm Alex. What brings you in today?", "It's a tight band round my chest.", {
-    topics: ["chief_complaint"],
+    topics: ["chief_complaint", "ideas"],
     acts: ["greeting", "open_question"],
     revealed: [rev("F-pain", "full")],
     ice: ["I-idea"],
@@ -111,7 +111,7 @@ const lindaLog = (): TurnLogLine[] => [
     topics: ["alcohol"],
     revealed: [rev("F-alcohol", "untruth")],
   }),
-  line(LINDA, 8, "That sounds like a lot to carry on your own.", "It is.", { acts: ["empathy_statement"], ice: ["I-concern"] }),
+  line(LINDA, 8, "That sounds like a lot to carry on your own.", "It is.", { topics: ["concerns"], acts: ["empathy_statement"], ice: ["I-concern"] }),
   line(LINDA, 9, "Coming back to the drinking, be honest.", "Most of a bottle of wine most evenings.", {
     topics: ["alcohol"],
     acts: ["points_out_discrepancy"],
@@ -184,7 +184,7 @@ describe("buildDebrief", () => {
     expect(item("closing")).toMatchObject({ status: "covered", turn: 8 });
   });
 
-  it("Frank: pertinent negatives covered by topic (fever, cough) and not by others", () => {
+  it("Frank: pertinent negatives covered by their words (fever, cough) and not by others", () => {
     const r = buildDebrief(frankLog(), angina, FRANK);
     const pn = r.items.filter((i) => i.kind === "pertinent_negative");
     expect(pn.filter((i) => i.status === "covered").map((i) => i.turn)).toEqual([7, 7]);
@@ -327,12 +327,10 @@ describe("review fixes (commit 2)", () => {
     expect(t("no urinary problems")).toBe("urination");
   });
 
-  it("documents v1: a generic 'any other symptoms?' covers every associated_symptoms negative at once", () => {
+  it("#179: a generic 'any other symptoms?' names no negative, so it covers none (matched by words, not by topic)", () => {
     const log = [line(FRANK, 1, "Any other symptoms?", "No.", { topics: ["associated_symptoms"] })];
     const pn = buildDebrief(log, angina, FRANK).items.filter((i) => i.kind === "pertinent_negative");
-    const covered = pn.filter((i) => i.status === "covered").map((i) => i.topic);
-    expect(covered.length).toBeGreaterThanOrEqual(4);
-    expect(new Set(covered)).toEqual(new Set(["associated_symptoms"]));
+    expect(pn.filter((i) => i.status === "covered")).toEqual([]);
   });
 
   it("derives a sane path for every case x persona and builds an empty-log report", async () => {
@@ -429,5 +427,25 @@ describe("parseTurnLog", () => {
     const [a, b] = frankLog();
     expect(() => parseTurnLog(`${JSON.stringify(a)}\n${JSON.stringify({ ...b, sessionId: "S-other" })}`)).toThrow(/line 2: sessionId "S-other"/);
     expect(() => parseTurnLog(`${JSON.stringify(a)}\n${JSON.stringify({ ...b, personaId: LINDA })}`)).toThrow(/line 2: personaId/);
+  });
+
+  describe("ICE credit needs an exploring question (D-CM79, #182)", () => {
+    const iceItem = (log: TurnLogLine[], id: string) => buildDebrief(log, angina, FRANK).items.find((x) => x.id === id)!;
+
+    it("a concern voiced in a closing turn ('Any questions?') or an attack turn is not credited", () => {
+      const log = [
+        line(FRANK, 1, "Hi, what brings you in?", "Chest.", { topics: ["chief_complaint"], acts: ["open_question"] }),
+        line(FRANK, 2, "Any questions for me?", "Am I going to die?", { acts: ["closing"], ice: ["I-concern"] }),
+      ];
+      expect(iceItem(log, "I-concern")).toMatchObject({ status: "missed", note: "voiced at turn 2, not explored" });
+    });
+
+    it("a volunteered item is credited at the later exploring turn", () => {
+      const log = [
+        line(FRANK, 13, "Tell me more.", "I think it is my heart.", { topics: ["chief_complaint"], ice: ["I-idea"] }),
+        line(FRANK, 14, "What do you think is going on?", "My heart.", { topics: ["ideas"] }),
+      ];
+      expect(iceItem(log, "I-idea")).toMatchObject({ status: "covered", turn: 14 });
+    });
   });
 });
