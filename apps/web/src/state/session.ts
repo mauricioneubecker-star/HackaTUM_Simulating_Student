@@ -19,6 +19,7 @@ import type {
   EmotionLabel,
   HealthResponse,
   PersonaId,
+  ScriptedStudent,
   SessionMode,
   Setting,
   TextTurnEvent,
@@ -82,6 +83,8 @@ export interface SessionInfo {
   mode: SessionMode;
   /** Voice pipeline asked for (tutor view only); unset = the server's default. */
   pipeline?: VoicePipeline;
+  /** Scripted student of a Case lab start (#205); used by the tutor view only, absent otherwise. */
+  script?: ScriptedStudent;
 }
 
 export interface State {
@@ -146,6 +149,8 @@ export type Action =
       summary?: CaseSummary;
       /** Tutor flag of this session; default: the tutor toggle. `false` plays in student mode (Case lab, #168). */
       debug?: boolean;
+      /** Scripted student of a Case lab start (#205); kept only in a tutor-view session. */
+      script?: ScriptedStudent;
     }
   | { type: "session_created"; sessionId: string }
   | { type: "student_sent"; text: string; at?: number }
@@ -590,6 +595,7 @@ export function sessionReducer(state: State, action: Action): State {
         mode,
       };
       if (mode === "voice" && debug && state.pipelinePref) session.pipeline = state.pipelinePref;
+      if (debug && action.script) session.script = action.script;
       return {
         ...state,
         ...NO_ENCOUNTER,

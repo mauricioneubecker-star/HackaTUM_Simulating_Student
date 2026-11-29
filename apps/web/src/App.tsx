@@ -71,9 +71,10 @@ export function App({ api, voice }: AppProps) {
     content = (
       <CaseLab
         lab={api.caseLab}
-        onPlay={(caseId, personaId, summary, asStudent) => {
+        voiceAvailable={offer === "available"}
+        onPlay={(caseId, personaId, summary, asStudent, options) => {
           setView("cases");
-          start(caseId, personaId, "text", summary, asStudent ? false : undefined);
+          start(caseId, personaId, options?.mode ?? "text", summary, asStudent ? false : undefined, options?.script);
         }}
       />
     );

@@ -15,6 +15,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
   PERSONALITY_PRESETS,
+  buildScriptedStudent,
   clampOcean,
   createUsageRecorder,
   findRepoRoot,
@@ -42,6 +43,8 @@ import type {
   CaseRepository,
   MvpCaseFile,
   MvpPersona,
+  PersonaId,
+  ScriptedStudent,
 } from "@vip/shared";
 import { createCachedLlm, openAiTransport, CacheMissError, BudgetExceededError, ResponseParseError, type CachedLlm, type Transport } from "../../../spikes/case-factory/src/llm.js";
 import { AuditFailedError } from "../../../spikes/case-factory/src/audit/audit.js";
@@ -122,6 +125,7 @@ const ExplainSchema = z.object({
   seed: z.number().int().min(0).max(2_147_483_647),
 });
 const GenerateSchema = ExplainSchema.extend({ mode: z.enum(["replay", "live"]) });
+const ScriptQuerySchema = z.object({ caseId: z.string().min(1).max(200), personaId: z.string().min(1).max(200) });
 const PlaySchema = z.object({ caseId: z.string().min(1).max(200) });
 const OceanSchema = z.object({ O: z.number().finite(), C: z.number().finite(), E: z.number().finite(), A: z.number().finite(), N: z.number().finite() }).strict();
 const STYLE_OPTIONS = ["neutral", "anxious", "distrustful", "impatient", "stoic_minimiser", "verbose", "withdrawn"] as const;
@@ -443,6 +447,15 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
         personas: c.personas.map((p) => ({ personaId: p.id, name: p.person.name, age: p.person.age, sex: p.person.sex, personality: personalityViewOf(p) })),
       })),
     };
+  });
+
+  /** #205: the scripted student for an authored, generated or variant case; tutor only like every lab route. */
+  app.get("/api/case-factory/script", async (req): Promise<ScriptedStudent> => {
+    const { caseId, personaId } = parse(ScriptQuerySchema, req.query);
+    const caseFile = (await cases.get(caseId)) ?? (await readGeneratedCase(opts.generatedDir, caseId));
+    if (!caseFile) throw new ApiHttpError(404, "unknown_case");
+    if (!caseFile.personas.some((p) => p.id === personaId)) throw new ApiHttpError(404, "unknown_persona");
+    return buildScriptedStudent(caseFile, personaId as PersonaId);
   });
 
   app.post("/api/case-factory/variant", async (req): Promise<CaseFactoryVariantResponse> => {

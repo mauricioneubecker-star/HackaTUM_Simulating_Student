@@ -12,6 +12,7 @@ import { canSend, isDebugAllowed, isPatientSpeaking, revealedSoFar, type State }
 import { BodyView, markersFromPoints } from "./BodyView.js";
 import { CallBar } from "./CallBar.js";
 import { Composer } from "./Composer.js";
+import { ScriptedStudentControl } from "./ScriptedStudentControl.js";
 import { CaseFilePanelLazy } from "./CaseFilePanelLazy.js";
 import { AffectStrip } from "./AffectStrip.js";
 import { DebugPanel } from "./DebugPanel.js";
@@ -121,6 +122,16 @@ export function Encounter({ state, onSend, onOrder, onEnd, onDebugChange, onTogg
             <p className="notice" role="status">
               {state.notice}
             </p>
+          )}
+          {/* #205: scripted student of a Case lab start, tutor view only (text: send the next line; voice: teleprompter). */}
+          {tutor && session.script && (
+            <ScriptedStudentControl
+              key={session.script.caseId}
+              script={session.script}
+              mode={voice ? "voice" : "text"}
+              disabled={!canSend(state)}
+              onSend={onSend}
+            />
           )}
           {/* Voice: typed input goes on lk.chat (S1.8) and is allowed while the patient talks (it interrupts). */}
           <Composer

@@ -302,6 +302,25 @@ export interface CaseFactoryVariantResponse extends CaseFactoryPlayResponse {
   personality: CaseFactoryPersonalityView;
 }
 
+/** One line of a scripted student (#205): plain student speech plus tutor labels. */
+export interface ScriptedStudentLine {
+  /** 1-based position. */
+  n: number;
+  /** What the student says (typed or read aloud). */
+  text: string;
+  /** Short tutor label, e.g. "free release", "lie probe", "catch the lie", "ICE: concern", "order". */
+  purpose: string;
+  /** Fact / ICE ids (or `method[:region]` for an order) the line aims at. Tutor only. */
+  targets?: string[];
+}
+
+/** GET /api/case-factory/script?caseId=&personaId= → 200: a deterministic student script for the case and persona (#205). Tutor only. */
+export interface ScriptedStudent {
+  caseId: string;
+  personaId: PersonaId;
+  lines: ScriptedStudentLine[];
+}
+
 /** POST /api/sessions */
 export interface CreateSessionRequest {
   caseId: string;

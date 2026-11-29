@@ -25,7 +25,9 @@ import type {
   DiagnosticResult,
   HealthResponse,
   OrderRequest,
+  PersonaId,
   ScoreCardResponse,
+  ScriptedStudent,
   SetDebugResponse,
   TextTurnEvent,
   TextTurnRequest,
@@ -69,6 +71,8 @@ export interface CaseLabApi {
   getVariantBases(signal?: AbortSignal): Promise<CaseFactoryVariantBasesResponse>;
   /** POST /api/case-factory/variant: writes a personality variant of a persona and returns it ready to play. */
   createVariant(req: CaseFactoryVariantRequest): Promise<CaseFactoryVariantResponse>;
+  /** GET /api/case-factory/script: the scripted student for a case and persona (since §4 0.2.13, #205). */
+  getScript(caseId: string, personaId: PersonaId, signal?: AbortSignal): Promise<ScriptedStudent>;
 }
 
 /** The API calls the web app makes. */
@@ -210,6 +214,8 @@ export function createApiClient(fetchImpl?: typeof fetch, base = "/api"): ApiCli
       play: (caseId) => postForJson<CaseFactoryPlayResponse>("/case-factory/play", { caseId }),
       getVariantBases: (signal) => getObject<CaseFactoryVariantBasesResponse>("/case-factory/variant-bases", signal),
       createVariant: (req) => postForJson<CaseFactoryVariantResponse>("/case-factory/variant", req),
+      getScript: (caseId, personaId, signal) =>
+        getObject<ScriptedStudent>(`/case-factory/script?caseId=${encodeURIComponent(caseId)}&personaId=${encodeURIComponent(personaId)}`, signal),
     },
     async getHealth(signal) {
       const body = await getJson("/health", signal);

@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import type { Room } from "livekit-client";
-import type { CaseSummary, DiagnosticMethod, ImagingRegion, PersonaId, SessionMode, TextTurnRequest, VipStateEvent, VoicePipeline } from "@vip/shared";
+import type { CaseSummary, DiagnosticMethod, ImagingRegion, PersonaId, ScriptedStudent, SessionMode, TextTurnRequest, VipStateEvent, VoicePipeline } from "@vip/shared";
 import { ApiRequestError, type ApiClient } from "../api/client.js";
 import { createLazyTransport } from "../voice/lazyTransport.js";
 import type { AvatarVideo, VoiceTransport, VoiceTransportEvent, VoiceTransportFactory } from "../voice/transport.js";
@@ -32,7 +32,7 @@ export interface SessionController {
    * `mode` defaults to the picker's mode. `summary` is for a case outside the picker list (Case lab, text only).
    * `debug` overrides the tutor toggle for this session (`false` = student mode; #168).
    */
-  start(caseId: string, personaId: PersonaId, mode?: SessionMode, summary?: CaseSummary, debug?: boolean): void;
+  start(caseId: string, personaId: PersonaId, mode?: SessionMode, summary?: CaseSummary, debug?: boolean, script?: ScriptedStudent): void;
   /** Send the student's message; returns false (nothing sent) while a turn is open or no session runs. */
   send(text: string): boolean;
   /**
@@ -394,11 +394,11 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
    * @returns Nothing.
    */
   const startVoice = useCallback(
-    (caseId: string, personaId: PersonaId, epoch: number, debugOverride?: boolean): void => {
+    (caseId: string, personaId: PersonaId, epoch: number, debugOverride?: boolean, summary?: CaseSummary, script?: ScriptedStudent): void => {
       const before = stateRef.current;
       const debug = sessionDebug(before, debugOverride);
       const pipeline = debug ? before.pipelinePref : null;
-      dispatch({ type: "start_requested", caseId, personaId, mode: "voice", debug });
+      dispatch({ type: "start_requested", caseId, personaId, mode: "voice", debug, ...(summary ? { summary } : {}), ...(script ? { script } : {}) });
       let transport: VoiceTransport;
       try {
         transport = createVoiceTransport();
@@ -445,7 +445,7 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
   );
 
   const start = useCallback(
-    (caseId: string, personaId: PersonaId, mode: SessionMode = stateRef.current.mode, summary?: CaseSummary, debugOverride?: boolean) => {
+    (caseId: string, personaId: PersonaId, mode: SessionMode = stateRef.current.mode, summary?: CaseSummary, debugOverride?: boolean, script?: ScriptedStudent) => {
       const epoch = ++epochRef.current;
       // Retry / switch-to-text restart the same case: keep the summary of a case that is not in the picker list.
       const extra = summary ?? (extraCaseRef.current?.caseId === caseId ? extraCaseRef.current : undefined);
@@ -454,11 +454,11 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
       releaseSession();
       void releaseVoice();
       if (mode === "voice") {
-        startVoice(caseId, personaId, epoch, debugOverride);
+        startVoice(caseId, personaId, epoch, debugOverride, extra, script);
         return;
       }
       const debug = sessionDebug(stateRef.current, debugOverride);
-      dispatch({ type: "start_requested", caseId, personaId, mode: "text", debug, ...(extra ? { summary: extra } : {}) });
+      dispatch({ type: "start_requested", caseId, personaId, mode: "text", debug, ...(extra ? { summary: extra } : {}), ...(script ? { script } : {}) });
       api
         .createSession({ caseId, personaId, mode: "text", debug })
         .then(({ sessionId }) => {
@@ -677,13 +677,13 @@ export function useSessionController(api: ApiClient, opts: SessionControllerOpti
     const { phase, session } = stateRef.current;
     // Only from a running call or its error: while ending, the end flow owns the session.
     if (!session || !(phase === "connecting" || phase === "active" || phase === "error")) return;
-    start(session.caseId, session.personaId, "text", undefined, session.debug);
+    start(session.caseId, session.personaId, "text", undefined, session.debug, session.script);
   }, [start]);
 
   const retry = useCallback(() => {
     const { phase, session } = stateRef.current;
     // Same tutor flag as the failed session (a Case lab student-mode play stays student mode; #168).
-    if (phase === "error" && session) start(session.caseId, session.personaId, session.mode, undefined, session.debug);
+    if (phase === "error" && session) start(session.caseId, session.personaId, session.mode, undefined, session.debug, session.script);
     else setLoadRequest((n) => n + 1);
   }, [start]);
 

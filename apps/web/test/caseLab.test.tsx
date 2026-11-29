@@ -3,7 +3,7 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CaseFactoryGenerateResponse, CaseFactoryPlayResponse, CaseFactoryVariantBasesResponse, HealthResponse } from "@vip/shared";
+import type { CaseFactoryGenerateResponse, CaseFactoryPlayResponse, CaseFactoryVariantBasesResponse, HealthResponse, ScriptedStudent } from "@vip/shared";
 import { FIXTURE_CASES, FIXTURE_TEXT_OPEN_TURN } from "@vip/shared/testing";
 import { App } from "../src/App.js";
 import { checkSummary, checkTitle } from "../src/components/CaseLab.js";
@@ -43,7 +43,17 @@ const PLAY: CaseFactoryPlayResponse = {
   summary: { caseId: GENERATED.caseId, setting: "GP", doorNote: "58-year-old with chest tightness", review: "unreviewed", personas: [{ personaId: "P-generated", name: "Thomas Hartmann", age: 58, sex: "male", style: "withdrawn" }] },
 };
 
-const VARIANT_BASES: CaseFactoryVariantBasesResponse = {
+export const SCRIPT: ScriptedStudent = {
+  caseId: "angina-stable-001",
+  personaId: "P-frank",
+  lines: [
+    { n: 1, text: "Hi, I'm Alex. What brings you in today?", purpose: "free release", targets: ["F-pain"] },
+    { n: 2, text: "Does anything help it?", purpose: "key fact" },
+    { n: 3, text: "Thank you, that's all for now.", purpose: "closing" },
+  ],
+};
+
+export const VARIANT_BASES: CaseFactoryVariantBasesResponse = {
   options: { style: ["neutral"], verbosity: ["average"], disclosurePolicy: ["open"] },
   bases: [
     {
@@ -97,6 +107,7 @@ function fakeLab(over: Partial<CaseLabApi> = {}): CaseLabApi {
     })),
     generate: vi.fn(async () => GENERATED),
     play: vi.fn(async () => PLAY),
+    getScript: vi.fn(async (caseId, personaId) => ({ ...SCRIPT, caseId, personaId })),
     ...over,
   };
 }

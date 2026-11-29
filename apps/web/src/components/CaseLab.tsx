@@ -16,15 +16,25 @@ import type {
   CaseFactoryPersonaRow,
   CaseSummary,
   PersonaId,
+  ScriptedStudent,
 } from "@vip/shared";
 import { ApiRequestError, type CaseLabApi } from "../api/client.js";
 import { PersonalityDesigner } from "./PersonalityDesigner.js";
+import { ScriptedStudentPanel } from "./ScriptedStudentPanel.js";
+
+/** Extras of a Case lab start (#205): the scripted student carried into the session and the session mode (default text). */
+export interface LabPlayOptions {
+  script?: ScriptedStudent;
+  mode?: "text" | "voice";
+}
 
 export interface CaseLabProps {
   lab: CaseLabApi;
   /** Start a normal text session with the generated case (same path as the picker's Start). */
-  /** `asStudent`: play with the tutor view off (#168). */
-  onPlay(caseId: string, personaId: PersonaId, summary: CaseSummary, asStudent: boolean): void;
+  /** `asStudent`: play with the tutor view off (#168). `summary` is undefined for an authored case (the picker's list has it). */
+  onPlay(caseId: string, personaId: PersonaId, summary: CaseSummary | undefined, asStudent: boolean, options?: LabPlayOptions): void;
+  /** The server offers voice sessions: the scripted student panel can start one (teleprompter). */
+  voiceAvailable?: boolean;
 }
 
 /** Row choice value of "seeded random". */
@@ -279,7 +289,7 @@ const STEPS = ["Choose", "Check", "Generate", "Play"] as const;
  * @param props See CaseLabProps.
  * @returns The page.
  */
-export function CaseLab({ lab, onPlay }: CaseLabProps) {
+export function CaseLab({ lab, onPlay, voiceAvailable = false }: CaseLabProps) {
   const [diseases, setDiseases] = useState<CaseFactoryDisease[]>([]);
   const [rows, setRows] = useState<CaseFactoryPersonaRow[]>([]);
   const [combos, setCombos] = useState<CaseFactoryCachedCombo[]>([]);
@@ -381,10 +391,16 @@ export function CaseLab({ lab, onPlay }: CaseLabProps) {
     setBusy("play");
     lab
       .play(result.caseId)
-      .then((p) => {
+      .then(async (p) => {
         const personaId = p.personaIds[0];
-        if (personaId) onPlay(p.caseId, personaId, p.summary, asStudent);
-        else setError("The generated case has no patient.");
+        if (!personaId) {
+          setError("The generated case has no patient.");
+          return;
+        }
+        // The scripted student rides along in the tutor view only (#205); a missing script never blocks the start.
+        const script = asStudent ? undefined : await lab.getScript(p.caseId, personaId).catch(() => undefined);
+        if (script) onPlay(p.caseId, personaId, p.summary, asStudent, { script });
+        else onPlay(p.caseId, personaId, p.summary, asStudent);
       })
       .catch((e: unknown) => setError(messageOf(e)))
       .finally(() => setBusy(null));
@@ -469,6 +485,7 @@ export function CaseLab({ lab, onPlay }: CaseLabProps) {
           {result ? <Result result={result} onPlay={play} playing={busy === "play"} /> : <p className="lab__empty">Generate to see the case.</p>}
         </div>
       </div>
+      <ScriptedStudentPanel lab={lab} generatedCaseId={result?.caseId ?? null} voiceAvailable={voiceAvailable} onPlay={onPlay} />
       <PersonalityDesigner lab={lab} onPlay={onPlay} />
     </section>
   );

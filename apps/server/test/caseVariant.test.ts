@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
-import type { CaseFactoryPlayResponse, CaseFactoryVariantBasesResponse, CaseFactoryVariantResponse } from "@vip/shared";
+import type { CaseFactoryPlayResponse, CaseFactoryVariantBasesResponse, CaseFactoryVariantResponse, ScriptedStudent } from "@vip/shared";
 import { loadCaseFactoryOptions } from "../src/caseFactory.js";
 import { buildServer } from "../src/server.js";
 import { REPO_ROOT, testDeps } from "./helpers.js";
@@ -99,5 +99,38 @@ describe("POST /api/case-factory/variant", () => {
     expect((await post(a, { caseId: b.caseId, personaId: b.personas[0]!.personaId, preset: "grumpy" })).statusCode).toBe(400);
     expect((await post(a, { caseId: b.caseId, personaId: b.personas[0]!.personaId, ocean: { O: 50 } })).statusCode).toBe(400);
     expect((await post(a, { caseId: "../x", personaId: "P" })).statusCode).toBe(404);
+  });
+});
+
+describe("GET /api/case-factory/script (#205)", () => {
+  const get = (a: FastifyInstance, q: string) => a.inject({ method: "GET", url: `/api/case-factory/script?${q}` });
+
+  it("returns a script for an authored case and persona, ending on the closing line", async () => {
+    const a = await start();
+    const res = await get(a, "caseId=migraine-noaura-001&personaId=P-overthinker");
+    expect(res.statusCode).toBe(200);
+    const s = res.json() as ScriptedStudent;
+    expect(s.caseId).toBe("migraine-noaura-001");
+    expect(s.personaId).toBe("P-overthinker");
+    expect(s.lines.length).toBeGreaterThanOrEqual(10);
+    expect(s.lines[0]!.purpose).toBe("free release");
+    expect(s.lines.at(-1)!.text).toMatch(/that's all/);
+  });
+
+  it("returns a script for a freshly written variant (generated folder)", async () => {
+    const a = await start();
+    const v = (await post(a, { caseId: "migraine-noaura-001", personaId: "P-pragmatic", preset: "distrustful" }).then((r) => r.json())) as CaseFactoryVariantResponse;
+    const res = await get(a, `caseId=${v.caseId}&personaId=P-pragmatic`);
+    expect(res.statusCode).toBe(200);
+    expect((res.json() as ScriptedStudent).caseId).toBe(v.caseId);
+  });
+
+  it("404 for an unknown case or persona, 400 without query", async () => {
+    const a = await start();
+    expect((await get(a, "caseId=nope&personaId=P-x")).statusCode).toBe(404);
+    const r = await get(a, "caseId=migraine-noaura-001&personaId=P-nope");
+    expect(r.statusCode).toBe(404);
+    expect((r.json() as { error: string }).error).toBe("unknown_persona");
+    expect((await get(a, "")).statusCode).toBe(400);
   });
 });

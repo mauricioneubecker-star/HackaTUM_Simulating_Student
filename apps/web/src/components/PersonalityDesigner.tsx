@@ -16,11 +16,12 @@ import type {
   PersonaId,
 } from "@vip/shared";
 import { ApiRequestError, type CaseLabApi } from "../api/client.js";
+import type { LabPlayOptions } from "./CaseLab.js";
 
 export interface PersonalityDesignerProps {
   lab: CaseLabApi;
   /** Same start path as the generate flow; `asStudent` plays with the tutor view off. */
-  onPlay(caseId: string, personaId: PersonaId, summary: CaseSummary, asStudent: boolean): void;
+  onPlay(caseId: string, personaId: PersonaId, summary: CaseSummary | undefined, asStudent: boolean, options?: LabPlayOptions): void;
 }
 
 type Dim = keyof CaseFactoryOcean;
@@ -156,10 +157,16 @@ export function PersonalityDesigner({ lab, onPlay }: PersonalityDesignerProps) {
     setError(null);
     lab
       .createVariant(req)
-      .then((v) => {
+      .then(async (v) => {
         const first = v.personaIds[0];
-        if (first) onPlay(v.caseId, first, v.summary, asStudent);
-        else setError("The variant has no patient.");
+        if (!first) {
+          setError("The variant has no patient.");
+          return;
+        }
+        // The scripted student rides along in the tutor view only (#205); a missing script never blocks the start.
+        const script = asStudent ? undefined : await lab.getScript?.(v.caseId, first).catch(() => undefined);
+        if (script) onPlay(v.caseId, first, v.summary, asStudent, { script });
+        else onPlay(v.caseId, first, v.summary, asStudent);
       })
       .catch((e: unknown) => setError(messageOf(e)))
       .finally(() => setBusy(false));

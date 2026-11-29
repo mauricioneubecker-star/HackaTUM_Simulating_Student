@@ -1763,3 +1763,16 @@
 .lab__slider-ends { display: flex; justify-content: space-between; gap: 8px; color: var(--c-ink-3); font-size: 12px; }
 .lab__preview { border-top: 1px solid var(--c-line); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; font-size: var(--text-sm); }
 @media (max-width: 640px) { .lab__design-pick, .lab__design-pick--3 { grid-template-columns: 1fr; } }
+
+/* Scripted student (#205): case lab panel and the tutor control in a running interview */
+.scripted { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--c-line); border-radius: 8px; background: var(--c-panel); font-size: var(--text-sm); }
+.scripted__line { margin: 0; color: var(--c-ink-2); }
+.scripted__line q { color: var(--c-ink); }
+.scripted__done { margin: 0; color: var(--c-ink-3); }
+.scripted__next { align-self: flex-start; }
+.scripted__chip { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--c-tutor-bg); color: var(--c-tutor-ink); font-size: 12px; font-weight: var(--weight-semibold); white-space: nowrap; }
+.scripted__list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0; border: 1px solid var(--c-line); border-radius: 8px; overflow: hidden; }
+.scripted__item { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 6px 10px; font-size: var(--text-sm); }
+.scripted__item + .scripted__item { border-top: 1px solid var(--c-line); }
+.scripted__n { color: var(--c-ink-3); font-variant-numeric: tabular-nums; }
+.scripted__text { min-width: 0; overflow-wrap: anywhere; }

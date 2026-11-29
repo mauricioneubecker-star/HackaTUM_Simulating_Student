@@ -75,3 +75,6 @@ export {
 // ── T-MN9 (#119): score card ──
 export { buildScoreCard, renderScoreMarkdown } from "./debrief/index.js";
 export type { ScoreCard } from "./debrief/index.js";
+
+// ── #205 (MN): scripted student built from any case ──
+export { buildScriptedStudent, TOPIC_PHRASES, SCRIPT_PHRASES, SCRIPT_MAX_LINES } from "./scripted/scriptedStudent.js";
