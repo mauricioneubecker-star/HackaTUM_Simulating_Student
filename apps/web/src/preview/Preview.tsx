@@ -37,7 +37,10 @@ const SAMPLE_CARD: ScoreCard = {
   medical: {
     score: 60,
     missed: [{ id: "F-a", label: "Smoking history", kind: "key_fact", weight: 3, status: "missed", hint: "Ask about smoking." }],
-    covered: [{ id: "F-b", label: "Chest pain", kind: "fact", weight: 1, status: "covered", turn: 2, studentQuote: "Any pain?", patientQuote: "A bit." }],
+    covered: [
+      { id: "F-b", label: "Chest pain", kind: "fact", weight: 1, status: "covered", turn: 2, studentQuote: "Any pain?", patientQuote: "A bit." },
+      { id: "F-c", label: "Alcohol use", kind: "key_fact", weight: 3, status: "covered", turn: 7, note: "lie caught at turn 7" },
+    ],
   },
   communication: {
     score: 55, rating: "mixed", summary: "Done: the opening. Partly: open questions, emotional cues.",

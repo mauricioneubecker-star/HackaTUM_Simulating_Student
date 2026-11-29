@@ -36,8 +36,8 @@ function client(...res: ScoreCardResponse[]) {
 describe("ScoreCardPanel", () => {
   it("renders the card", async () => {
     render(<ScoreCardPanel api={client({ card: CARD })} sessionId="s" />);
-    expect(await screen.findByText("1 of 2 items")).toBeTruthy();
-    expect(screen.getByText("Key facts: 0 of 1")).toBeTruthy();
+    expect(await screen.findByText("0 of 1 key facts")).toBeTruthy();
+    expect(screen.getByText("1 of 2 checklist items")).toBeTruthy();
     expect(screen.getByText("Solid")).toBeTruthy();
     expect(screen.getByText("Done: the opening. Partly: lay language.")).toBeTruthy();
     expect(screen.queryByText(/\/100/)).toBeNull();
@@ -74,7 +74,11 @@ describe("ScoreCardPanel", () => {
     expect(await screen.findByText("1 of 5 points")).toBeTruthy();
     expect(screen.getByText(/Not indicated \(1 point off\): MRI \(knee\)/)).toBeTruthy();
     expect(screen.getByText("Efficiency (not scored)")).toBeTruthy();
-    expect(screen.getByText("OK")).toBeTruthy();
+    // #214 F5: facts, neutral colour, no rating word
+    const eff = screen.getByText("4 items in 8 turns (about 5 min)");
+    expect(eff.parentElement?.className).toContain("score--na");
+    expect(screen.queryByText("OK")).toBeNull();
+    expect(screen.getByText("1 repeated question")).toBeTruthy();
     expect(screen.getByText("Tests (2 ordered)")).toBeTruthy();
     expect(screen.getByText(/not indicated, -1 \(turn 5\)/)).toBeTruthy();
     expect(screen.getByText(/essential, not ordered/)).toBeTruthy();
@@ -82,7 +86,7 @@ describe("ScoreCardPanel", () => {
 
   it("without orders / efficiency the card looks as before", async () => {
     render(<ScoreCardPanel api={client({ card: CARD })} sessionId="s" />);
-    await screen.findByText("1 of 2 items");
+    await screen.findByText("0 of 1 key facts");
     expect(screen.queryByText("Tests ordered")).toBeNull();
     expect(screen.queryByText(/Efficiency/)).toBeNull();
   });
@@ -90,7 +94,7 @@ describe("ScoreCardPanel", () => {
   it("polls while pending, then shows the card", async () => {
     const api = client({ pending: true }, { pending: true }, { card: CARD });
     render(<ScoreCardPanel api={api} sessionId="s" pollMs={5} />);
-    expect(await screen.findByText("1 of 2 items")).toBeTruthy();
+    expect(await screen.findByText("0 of 1 key facts")).toBeTruthy();
     expect(api.getScore).toHaveBeenCalledTimes(3);
   });
 
@@ -113,7 +117,7 @@ describe("ScoreCardPanel", () => {
     render(<ScoreCardPanel api={client({ card })} sessionId="s" />);
     expect(await screen.findByText("Too short to rate")).toBeTruthy();
     expect(screen.getByText(/2 of 5 questions/)).toBeTruthy();
-    expect(screen.getByText("1 of 2 items")).toBeTruthy(); // the checklist is still there
+    expect(screen.getByText("0 of 1 key facts")).toBeTruthy(); // the checklist is still there
     expect(screen.queryByText("n/a")).toBeNull();
   });
 
@@ -136,7 +140,7 @@ describe("ScoreCardPanel", () => {
     render(<ScoreCardPanel api={client({ card })} sessionId="s" />);
     expect(await screen.findByText("Learning objectives")).toBeTruthy();
     const socrates = screen.getByTestId("objective-obj-socrates");
-    expect(socrates.textContent).toContain("explore chest pain (SOCRATES)");
+    expect(socrates.textContent).toContain("Explore chest pain (SOCRATES)");
     expect(socrates.textContent).toContain("partly met");
     // T-LM16 (#211): miss reasons are red pills in front of the item, evidence labels neutral pills in front of the quote
     const reason = screen.getByText("asked, not released");
@@ -147,7 +151,7 @@ describe("ScoreCardPanel", () => {
     expect(label.parentElement?.textContent).toBe('Chest pain turn 2: you: "Any pain?" → patient: "A bit."');
     expect(screen.getByTestId("objective-obj-cv").textContent).toContain("lie not caught Alcohol");
     expect(screen.getByTestId("objective-obj-dd").textContent).toContain("not checked automatically");
-    expect(screen.getByText("1 of 2 items")).toBeTruthy(); // the history numbers are unchanged
+    expect(screen.getByText("0 of 1 key facts")).toBeTruthy(); // the history numbers are unchanged
   });
 
   it("T-LM16 (#211): known mistake labels are red pills, others neutral, also with the item prefix of objectives", async () => {
@@ -201,8 +205,46 @@ describe("ScoreCardPanel", () => {
 
   it("#140: without objectives the card shows no objectives block (old view)", async () => {
     render(<ScoreCardPanel api={client({ card: CARD })} sessionId="s" />);
-    expect(await screen.findByText("1 of 2 items")).toBeTruthy();
+    expect(await screen.findByText("0 of 1 key facts")).toBeTruthy();
     expect(screen.queryByText("Learning objectives")).toBeNull();
     expect(screen.queryByTestId(/^objective-/)).toBeNull();
+  });
+
+  it("#214 F1: headline is the key-fact ratio and coloured by it, not by the checklist count", async () => {
+    const mk = (id: string, status: "covered" | "missed") => ({ id, label: id, kind: "key_fact" as const, weight: 3, status });
+    const fact = (id: string) => ({ id, label: id, kind: "fact" as const, weight: 1, status: "missed" as const });
+    const card: ScoreCard = {
+      ...CARD,
+      medical: { score: 70, covered: [mk("k1", "covered"), mk("k2", "covered"), mk("k3", "covered")], missed: [mk("k4", "missed"), fact("f1"), fact("f2"), fact("f3"), fact("f4"), fact("f5")] },
+    };
+    render(<ScoreCardPanel api={client({ card })} sessionId="s" />);
+    const v = await screen.findByText("3 of 4 key facts");
+    expect(v.parentElement?.className).toContain("score--good");
+    expect(screen.getByText("3 of 9 checklist items")).toBeTruthy();
+  });
+
+  it("#214 F2: lie caught / not caught pill, none without a lie", async () => {
+    const caught: ScoreCard = { ...CARD, medical: { score: 50, missed: [], covered: [{ id: "F-l", label: "Alcohol", kind: "key_fact", weight: 3, status: "covered", turn: 7, note: "lie caught at turn 7" }] } };
+    const { unmount } = render(<ScoreCardPanel api={client({ card: caught })} sessionId="s" />);
+    expect((await screen.findByTestId("lie-pill")).textContent).toBe("Untruth caught at turn 7");
+    unmount();
+    const missed: ScoreCard = { ...CARD, medical: { score: 50, covered: [], missed: [{ id: "lie:F-l", label: "Alcohol", kind: "lie_caught", weight: 2, status: "missed", note: "never asked about it" }] } };
+    const r2 = render(<ScoreCardPanel api={client({ card: missed })} sessionId="s" />);
+    expect((await screen.findByTestId("lie-pill")).textContent).toBe("Untruth not caught");
+    r2.unmount();
+    render(<ScoreCardPanel api={client({ card: CARD })} sessionId="s" />);
+    await screen.findByText("0 of 1 key facts");
+    expect(screen.queryByTestId("lie-pill")).toBeNull();
+  });
+
+  it("#214 F3: objective text capitalised, miss reasons capped at 2 plus a +n more fold", async () => {
+    const reasons = ["a", "b", "c", "d"].map((x) => ({ itemId: x, label: `item ${x}`, reason: "not_asked" as const }));
+    const card: ScoreCard = { ...CARD, objectives: [{ id: "o1", text: "recognise the red flags", kind: "history", status: "missed", itemIds: [], turns: [], evidence: [], reasons }] as ScoreCard["objectives"] };
+    render(<ScoreCardPanel api={client({ card })} sessionId="s" />);
+    await screen.findByText("Recognise the red flags");
+    const o = screen.getByTestId("objective-o1");
+    expect(o.querySelectorAll(":scope > .score__comm-body > ul > li").length).toBe(2);
+    expect(screen.getByText("+2 more")).toBeTruthy();
+    expect(o.querySelectorAll("li").length).toBe(4);
   });
 });

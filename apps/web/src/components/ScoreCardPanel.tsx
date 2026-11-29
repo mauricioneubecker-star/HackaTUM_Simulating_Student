@@ -40,7 +40,7 @@ function levelOf(value: number | null | undefined, max: number): Level {
 }
 
 /** Tone of a feedback label pill: something done well (or neutral) vs. something to fix. */
-type TagTone = "good" | "bad";
+type TagTone = "good" | "mid" | "bad";
 
 /**
  * Evidence labels that point at a mistake (engine debrief/score.ts, question_style and emotional_cues); every other label
@@ -108,12 +108,40 @@ const RATING: Readonly<Record<string, { text: string; level: Level }>> = {
   needs_work: { text: "Needs work", level: "bad" },
 };
 
-/** #196: words and level per efficiency rating. */
-const EFFICIENCY: Readonly<Record<string, { text: string; level: Level }>> = {
-  efficient: { text: "Efficient", level: "good" },
-  ok: { text: "OK", level: "mid" },
-  scattered: { text: "Scattered", level: "bad" },
-};
+/**
+ * #214 F5: the efficiency tile is context, not a verdict: neutral colour, the facts instead of a rating word
+ * ("Efficient" next to a red history tile contradicted it).
+ * @param e The card's efficiency block.
+ * @returns "9 items in 12 turns", with the time when it is a minute or more.
+ */
+function efficiencyFacts(e: NonNullable<ScoreCard["efficiency"]>): string {
+  const time = e.minutes !== undefined && e.minutes >= 1 ? ` (about ${Math.round(e.minutes)} min)` : "";
+  return `${e.itemsFound} item${e.itemsFound === 1 ? "" : "s"} in ${e.turns} turn${e.turns === 1 ? "" : "s"}${time}`;
+}
+
+/** #214 F3: miss reasons shown per objective before "+n more". */
+const MAX_REASONS = 2;
+
+/**
+ * @param text An objective text.
+ * @returns It with a capital first letter.
+ */
+function capitalise(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/**
+ * #214 F2: whether the case has an untruth for this persona and whether the student caught it, read from the checklist
+ * (a covered item noted "lie caught at turn N", a `lie_caught` item, or a missed item whose note says the untruth held).
+ * @param items The checklist.
+ * @returns `{caught, turn}`, `{caught: false}` when there is a lie that was not caught, null without a detectable lie.
+ */
+function lieOutcome(items: readonly ScoreItem[]): { caught: true; turn: number | undefined } | { caught: false } | null {
+  const caught = items.find((i) => i.status === "covered" && i.note?.startsWith("lie caught"));
+  if (caught) return { caught: true, turn: caught.turn ?? Number(/turn (\d+)/.exec(caught.note ?? "")?.[1]) };
+  const open = items.some((i) => i.status === "missed" && (i.kind === "lie_caught" || i.note?.includes("untruth held")));
+  return open ? { caught: false } : null;
+}
 
 /** #196: how the case rates an ordered test, in plain words. */
 const ORDER_LEVEL: Readonly<Record<OrderScoreItem["level"], { text: string; level: Level }>> = {
@@ -159,6 +187,7 @@ function CheckItem({ item }: { item: ScoreItem }) {
         {item.label}
         {item.kind === "key_fact" ? <span className="score__key"> key fact</span> : null}
         {ok && item.turn !== undefined ? <span className="score__hint"> (turn {item.turn})</span> : null}
+        {item.note ? <span className="score__hint"> — {item.note}</span> : null}
         {!ok && item.hint ? <span className="score__hint"> {item.hint}</span> : null}
       </span>
     </li>
@@ -213,6 +242,19 @@ const MISS_REASON: Readonly<Record<NonNullable<ObjectiveResult["reasons"]>[numbe
 };
 
 /**
+ * @param r One miss reason.
+ * @returns Its list row.
+ */
+function reasonRow(r: NonNullable<ObjectiveResult["reasons"]>[number]) {
+  return (
+    <li key={r.itemId}>
+      <Tag text={MISS_REASON[r.reason]} tone="bad" /> {r.label}
+      {r.detail ? `. ${r.detail}` : ""}
+    </li>
+  );
+}
+
+/**
  * #140: one learning objective with its status, the reason per missed item and the quotes.
  * @param props.objective The objective result.
  * @returns Its row.
@@ -225,17 +267,18 @@ function ObjectiveItem({ objective }: { objective: ObjectiveResult }) {
         {MARK[st.level]}
       </span>
       <div className="score__comm-body">
-        <strong>{objective.text}</strong>
+        <strong>{capitalise(objective.text)}</strong>
         <span className="score__hint"> {st.text}</span>
         {objective.reasons && objective.reasons.length > 0 ? (
-          <ul className="score__quotes">
-            {objective.reasons.map((r) => (
-              <li key={r.itemId}>
-                <Tag text={MISS_REASON[r.reason]} tone="bad" /> {r.label}
-                {r.detail ? `. ${r.detail}` : ""}
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul className="score__quotes">{objective.reasons.slice(0, MAX_REASONS).map(reasonRow)}</ul>
+            {objective.reasons.length > MAX_REASONS ? (
+              <details className="score__more">
+                <summary>+{objective.reasons.length - MAX_REASONS} more</summary>
+                <ul className="score__quotes">{objective.reasons.slice(MAX_REASONS).map(reasonRow)}</ul>
+              </details>
+            ) : null}
+          </>
         ) : null}
         {objective.evidence.length > 0 ? (
           <details className="score__more">
@@ -306,14 +349,25 @@ export function ScoreCardPanel({ api, sessionId, pollMs = POLL_MS, maxTries = MA
   const keys = checklist.filter((i) => i.kind === "key_fact");
   const done = checklist.filter((i) => i.status === "covered").length;
   const keysDone = keys.filter((i) => i.status === "covered").length;
+  const lie = med ? lieOutcome(checklist) : null;
+  const headRatio = keys.length > 0 ? keysDone / keys.length : done / (checklist.length || 1);
   const rating = comm?.rating ? RATING[comm.rating] : undefined;
   return (
     <section className="score" aria-label="Score card">
       <div className="score__numbers">
-        <div className={`score__big score--${med ? levelOf(done, checklist.length || 1) : "na"}`}>
+        <div className={`score__big score--${med ? levelOf(headRatio, 1) : "na"}`}>
           <span className="score__label">History taking</span>
-          <span className="score__value">{med ? `${done} of ${checklist.length} items` : "–"}</span>
-          {med ? <span className="score__sub">Key facts: {keysDone} of {keys.length}</span> : null}
+          <span className="score__value">
+            {!med ? "–" : keys.length > 0 ? `${keysDone} of ${keys.length} key facts` : `${done} of ${checklist.length} items`}
+          </span>
+          {med ? (
+            <>
+              <span className="score__bar" aria-hidden="true">
+                <span className="score__bar-fill" style={{ width: `${Math.round(headRatio * 100)}%` }} />
+              </span>
+              {keys.length > 0 ? <span className="score__sub">{done} of {checklist.length} checklist items</span> : null}
+            </>
+          ) : null}
         </div>
         <div className={`score__big score--${rating?.level ?? "na"}`}>
           <span className="score__label">Communication</span>
@@ -321,6 +375,14 @@ export function ScoreCardPanel({ api, sessionId, pollMs = POLL_MS, maxTries = MA
           <span className="score__sub">{comm?.summary ?? card.message ?? ""}</span>
         </div>
       </div>
+      {lie ? (
+        <p className="score__lie" data-testid="lie-pill">
+          <Tag
+            text={lie.caught ? (Number.isFinite(lie.turn) ? `Untruth caught at turn ${lie.turn}` : "Untruth caught") : "Untruth not caught"}
+            tone={lie.caught ? "good" : "mid"}
+          />
+        </p>
+      ) : null}
       {card.orders || card.efficiency ? (
         <div className="score__numbers score__numbers--second">
           {card.orders ? (
@@ -333,10 +395,12 @@ export function ScoreCardPanel({ api, sessionId, pollMs = POLL_MS, maxTries = MA
             </div>
           ) : null}
           {card.efficiency ? (
-            <div className={`score__big score--${EFFICIENCY[card.efficiency.rating]?.level ?? "na"}`}>
+            <div className="score__big score--na">
               <span className="score__label">Efficiency (not scored)</span>
-              <span className="score__value">{EFFICIENCY[card.efficiency.rating]?.text ?? "–"}</span>
-              <span className="score__sub">{card.efficiency.summary}</span>
+              <span className="score__value">{efficiencyFacts(card.efficiency)}</span>
+              {card.efficiency.repeatedQuestions > 0 ? (
+                <span className="score__sub">{card.efficiency.repeatedQuestions} repeated question{card.efficiency.repeatedQuestions === 1 ? "" : "s"}</span>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -390,7 +454,6 @@ export function ScoreCardPanel({ api, sessionId, pollMs = POLL_MS, maxTries = MA
           <summary>
             History checklist ({done} of {checklist.length})
           </summary>
-          {med.lieCaught ? <p className="score__hint">{med.lieCaught}</p> : null}
           <ul className="score__checklist">
             {checklist.map((i) => (
               <CheckItem key={i.id} item={i} />

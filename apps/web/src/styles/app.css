@@ -1774,6 +1774,7 @@
 .score__check { display: flex; gap: 8px; align-items: flex-start; padding: 4px 6px; border-radius: 6px; background: var(--lvl-soft); font-size: var(--text-sm); }
 .score__bar { display: block; height: 8px; border-radius: 4px; background: rgba(0, 0, 0, 0.08); overflow: hidden; }
 .score__bar-fill { display: block; height: 100%; background: var(--lvl, var(--c-ink-3)); }
+.score__lie { margin: 10px 0 0; }
 .score__rapport, .score__note, .score__msg { margin: 8px 0 0; font-size: var(--text-sm); color: var(--c-ink-2); }
 .score__block { margin-top: 14px; }
 .score__h { font-size: 1.05rem; margin: 8px 0 6px; }
@@ -1793,6 +1794,7 @@
 /* T-LM16 (#211): the feedback label of a quote ("open question", "missed cue", jargon) as a bold pill in front. */
 .score__tag { display: inline-block; margin-right: 6px; padding: 0 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; line-height: 1.6; letter-spacing: 0.01em; vertical-align: 1px; }
 .score__tag--good { color: var(--c-accent-ink); background: var(--c-accent-soft); }
+.score__tag--mid { color: #7a4b00; background: #fff0d1; }
 .score__tag--bad { color: var(--c-end-ink); background: var(--c-end-bg); }
 .score__key { font-size: 0.75rem; font-weight: 600; color: var(--c-end-ink); background: var(--c-end-bg); border-radius: 4px; padding: 0 6px; margin-left: 4px; }
 
