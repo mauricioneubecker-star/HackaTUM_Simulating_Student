@@ -17,6 +17,7 @@ import type {
 import { labErrorMessage, type CaseLabApi } from "../api/client.js";
 import { useRecipe } from "../state/useRecipe.js";
 import type { LabPlayOptions } from "./CaseLab.js";
+import { LookPortrait } from "./LookPortrait.js";
 import { OceanRadar } from "./OceanRadar.js";
 import { RecipeForm } from "./RecipeForm.js";
 
@@ -182,7 +183,10 @@ export function GeneratePatient({ lab, onPlay, onGenerated, debounceMs }: Genera
           {!drawn && recipe.status !== "error" && <p className="gen__note">Drawing …</p>}
           {drawn && (
             <div className="gen__drawn" data-stale={recipe.status === "drawing" || undefined}>
-              <p className="gen__person">{personLine(drawn)}</p>
+              <div className="gen__who">
+                <LookPortrait look={drawn.appearance} name={drawn.person.name} size={72} />
+                <p className="gen__person">{personLine(drawn)}</p>
+              </div>
               {drawn.attempts.length > 0 && (
                 <p className="gen__note">
                   {drawn.attempts.length === 1 ? "1 person did not fit this disease and was skipped" : `${drawn.attempts.length} people did not fit this disease and were skipped`}.
@@ -248,11 +252,16 @@ function ResultCard({ made, onStart }: { made: Made; onStart: (asStudent: boolea
   const personality = from.recipe.personality.kind === "drawn" ? "Personality drawn" : "Personality pinned";
   return (
     <article className="gen__result" aria-label="Generated patient">
-      <h2 className="gen__h">{card.personaName}</h2>
-      <p>
-        {card.age}, {card.sex}
-        {card.occupation ? `, ${card.occupation}` : ""}
-      </p>
+      <div className="gen__who">
+        <LookPortrait look={from.appearance} name={card.personaName} size={72} />
+        <div>
+          <h2 className="gen__h">{card.personaName}</h2>
+          <p>
+            {card.age}, {card.sex}
+            {card.occupation ? `, ${card.occupation}` : ""}
+          </p>
+        </div>
+      </div>
       <div className="gen__chips">
         <span className="chip">{source}</span>
         <span className="chip">{personality}</span>

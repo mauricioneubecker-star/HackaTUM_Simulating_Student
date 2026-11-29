@@ -16,6 +16,8 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
   PERSONALITY_PRESETS,
+  resolveAppearance,
+  selectAppearance,
   buildScriptedStudent,
   clampOcean,
   createUsageRecorder,
@@ -32,6 +34,9 @@ import type {
   CaseFactoryCaseCard,
   CaseFactoryConstraint,
   CaseFactoryAvailability,
+  EmploymentStatus,
+  Industry,
+  PersonaLook,
   CaseFactoryCachedCombo,
   CaseFactoryCatalogPersona,
   CaseFactoryCatalogResponse,
@@ -870,6 +875,15 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
         })()
       : { kind: "row" as const, age: r!.age, sex: sexOf(r!), occupation: occupationLabel(r!) };
 
+    // The look the generated case will get: same selector and seed as `resolveAppearance` uses for the written case.
+    let appearance: PersonaLook | undefined;
+    if (authored) {
+      const base = await findCase(authored.input.baseCaseId);
+      if (base) appearance = resolveAppearance(base, authored.input.persona.id).look;
+    } else if (r) {
+      appearance = selectAppearance({ age: r.age, sex: sexOf(r), employmentStatus: r.employment_status as EmploymentStatus, industry: r.industry as Industry, occupation: occupationLabel(r) }, `row:${r.uuid}`).look;
+    }
+
     let availability: CaseFactoryAvailability;
     let estimateUsd: number | undefined;
     if (!fits) availability = "rejected";
@@ -888,6 +902,7 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
       caseId,
       availability,
       ...(estimateUsd !== undefined ? { estimateUsd } : {}),
+      ...(appearance ? { appearance } : {}),
     };
   });
 }
@@ -969,7 +984,7 @@ async function recentCases(dir: string): Promise<CaseFactoryRecentCase[]> {
       const p = c.personas[0];
       if (!p) continue;
       const disease = c.medical.conditions.find((x) => x.role === "presenting")?.label;
-      out.push({ caseId: c.caseId, personaName: p.person.name, age: p.person.age, sex: p.person.sex, ...(disease ? { disease } : {}), createdAt: new Date(t).toISOString() });
+      out.push({ caseId: c.caseId, personaName: p.person.name, age: p.person.age, sex: p.person.sex, ...(disease ? { disease } : {}), createdAt: new Date(t).toISOString(), appearance: resolveAppearance(c, p.id).look });
     } catch {
       /* an unreadable file is not listed */
     }

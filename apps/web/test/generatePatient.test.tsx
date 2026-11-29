@@ -146,4 +146,21 @@ describe("GeneratePatient", () => {
     render(<GeneratePatient lab={fakeLab({ getCatalog: vi.fn(async () => { throw new ApiRequestError(0, "offline"); }) })} onPlay={vi.fn()} debounceMs={0} />);
     expect((await screen.findByRole("alert")).textContent).toBe("offline");
   });
+
+  it("shows the drawn look's portrait in the preview and the result card, from the neutral looks/ path", async () => {
+    await show(fakeLab());
+    const preview = document.querySelector(".gen__drawn img.look-portrait") as HTMLImageElement;
+    expect(preview.getAttribute("src")).toMatch(/looks\/look-m-70s-01\.webp$/);
+    fireEvent.click(screen.getByRole("button", { name: "Generate" }));
+    await screen.findByRole("article", { name: "Generated patient" });
+    expect(document.querySelector(".gen__result img.look-portrait")?.getAttribute("src")).toMatch(/looks\/look-m-70s-01\.webp$/);
+    expect(document.body.innerHTML).not.toMatch(/personas\//);
+  });
+
+  it("a fallback look (no portrait) shows initials instead of an image", async () => {
+    render(<GeneratePatient lab={fakeLab({ draw: vi.fn(async () => drawn({ person: { kind: "keep", name: "Frank Miller", age: 58, sex: "male" }, appearance: { lookId: null, face: drawn().appearance!.face, quality: "fallback" } })) })} onPlay={vi.fn()} debounceMs={0} />);
+    await screen.findByText(/Frank Miller, 58/);
+    expect(document.querySelector(".gen__drawn img")).toBeNull();
+    expect(document.querySelector(".gen__drawn .look-portrait--initials")?.textContent).toBe("F");
+  });
 });

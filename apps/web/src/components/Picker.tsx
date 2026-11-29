@@ -13,6 +13,7 @@ import { personaPortrait } from "../personaPortrait.js";
 import { ageSexLabel, pipelineLabel, settingLabel } from "./labels.js";
 import { labErrorMessage, type CaseLabApi } from "../api/client.js";
 import type { LabPlayOptions } from "./CaseLab.js";
+import { LookPortrait } from "./LookPortrait.js";
 import { GeneratePatient, type GeneratedTarget } from "./GeneratePatient.js";
 import { PersonBuilder, useLabData } from "./PersonBuilder.js";
 
@@ -312,8 +313,11 @@ export function Picker({
             {recent.map((r) => (
               <li key={r.caseId}>
                 <button type="button" className="btn btn--secondary" aria-pressed={picked?.caseId === r.caseId} onClick={() => pickRecent(r)}>
-                  {r.personaName}, {r.age} {r.sex === "male" ? "m" : "f"}
-                  {r.disease ? ` · ${r.disease}` : ""}
+                  <LookPortrait look={r.appearance} name={r.personaName} size={28} />
+                  <span>
+                    {r.personaName}, {r.age} {r.sex === "male" ? "m" : "f"}
+                    {r.disease ? ` · ${r.disease}` : ""}
+                  </span>
                 </button>
               </li>
             ))}
