@@ -10,10 +10,10 @@ This is a reproducible probe plan, not a live-validation report. No microphone, 
 performed for this checkpoint. All live results below are **pending**. Case text and student lines remain
 `review: unreviewed` until the medical review in #9.
 
-The free endpointing checkpoint is implemented in the timing mapper: `minDelay` has a default 500 ms floor;
-`ENDPOINT_FLOOR_MS` accepts a decimal integer from 500 through 5000 ms; `maxDelay` is raised when necessary so it
+The free endpointing checkpoint is implemented in the timing mapper: `minDelay` has a default 300 ms floor (D-CM94, was 500);
+`ENDPOINT_FLOOR_MS` accepts a decimal integer from 200 through 5000 ms; `maxDelay` is raised when necessary so it
 stays at least `minDelay`. Empty overrides use the default silently; invalid values warn once per mapping call and
-fall back to 500 ms instead of preventing session startup. These bounds are a configuration constraint, not a
+fall back to 300 ms instead of preventing session startup. These bounds are a configuration constraint, not a
 measured optimum. Longer persona delays remain longer. The 34 timing tests pass, including all seven style presets
 and six case personas, valid/invalid overrides, preserved interruption settings and a coherent maximum.
 

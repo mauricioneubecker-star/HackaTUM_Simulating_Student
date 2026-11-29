@@ -24,6 +24,10 @@ describe("MAX_ENDPOINTING_MS_CAP (T-CM109)", () => {
     expect(timingToTurnHandling(timings.neutral!, env).endpointing?.maxDelay).toBe(1500);
     expect(timingToTurnHandling({ ...timings.impatient!, maxEndpointingMs: 1200 }, env).endpointing?.maxDelay).toBe(1200);
   });
+  it("accepts a cap of 1000", () => {
+    expect(maxEndpointingCapMs({ MAX_ENDPOINTING_MS_CAP: "1000" })).toBe(1000);
+    expect(timingToTurnHandling(timings.neutral!, { MAX_ENDPOINTING_MS_CAP: "1000" }).endpointing?.maxDelay).toBe(1000);
+  });
   it("never goes below the persona minimum delay", () => {
     const h = timingToTurnHandling(timings.withdrawn!, { MAX_ENDPOINTING_MS_CAP: "500" });
     expect(h.endpointing?.minDelay).toBe(1100);
@@ -47,13 +51,13 @@ describe("timingToTurnHandling", () => {
       resumeFalseInterruption: true,
     });
     expect(h.preemptiveGeneration?.enabled).toBe(false);
-    expect(h.endpointing?.minDelay).toBeGreaterThanOrEqual(500);
+    expect(h.endpointing?.minDelay).toBeGreaterThanOrEqual(300);
     expect(h.endpointing?.maxDelay).toBe(t.maxEndpointingMs);
   });
 
   it.each(Object.entries(STYLE_PRESETS))("%s: all style presets respect the default floor", (_name, preset) => {
     const h = timingToTurnHandling(preset.timing);
-    expect(h.endpointing?.minDelay).toBeGreaterThanOrEqual(500);
+    expect(h.endpointing?.minDelay).toBeGreaterThanOrEqual(300);
     expect(h.endpointing?.maxDelay).toBeGreaterThanOrEqual(h.endpointing?.minDelay ?? 0);
   });
 
@@ -64,21 +68,22 @@ describe("timingToTurnHandling", () => {
       for (const persona of caseFile.personas) {
         const timing = personaFactory.build(caseFile, persona.id).timing;
         const h = timingToTurnHandling(timing);
-        expect(h.endpointing?.minDelay, `${caseId}/${persona.id}`).toBeGreaterThanOrEqual(500);
+        expect(h.endpointing?.minDelay, `${caseId}/${persona.id}`).toBeGreaterThanOrEqual(300);
         count++;
       }
     }
     expect(count).toBe(6);
   });
 
-  it("raises short delays to 500 ms and preserves a longer persona delay", () => {
-    expect(timingToTurnHandling(timings.impatient!).endpointing?.minDelay).toBe(500);
+  it("raises short delays to the 300 ms default floor and preserves a longer persona delay", () => {
+    expect(timingToTurnHandling(timings.impatient!).endpointing?.minDelay).toBe(300);
+    expect(timingToTurnHandling({ ...timings.impatient!, minEndpointingMs: 100 }).endpointing?.minDelay).toBe(300);
     expect(timingToTurnHandling(timings.withdrawn!).endpointing?.minDelay).toBe(1100);
   });
 
-  it.each(["500", "800", "5000", " 900 "])("honours a valid floor override %s", (value) => {
+  it.each(["200", "250", "500", "800", "5000", " 900 "])("honours a valid floor override %s", (value) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const h = timingToTurnHandling(timings.impatient!, { ENDPOINT_FLOOR_MS: value });
+    const h = timingToTurnHandling({ ...timings.impatient!, minEndpointingMs: 100 }, { ENDPOINT_FLOOR_MS: value });
     expect(h.endpointing?.minDelay).toBe(Number(value));
     expect(warn).not.toHaveBeenCalled();
   });
@@ -90,16 +95,16 @@ describe("timingToTurnHandling", () => {
 
   it.each([undefined, "", "  "])("uses the default without warning for an empty override %j", (value) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    expect(timingToTurnHandling(timings.impatient!, { ENDPOINT_FLOOR_MS: value }).endpointing?.minDelay).toBe(500);
+    expect(timingToTurnHandling(timings.impatient!, { ENDPOINT_FLOOR_MS: value }).endpointing?.minDelay).toBe(300);
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it.each(["499", "5001", "0", "-1", "NaN", "Infinity", "500.5", "1000ms", "1e3", "0x3e8"])(
+  it.each(["199", "5001", "0", "-1", "NaN", "Infinity", "500.5", "1000ms", "1e3", "0x3e8"])(
     "warns once and falls back instead of throwing for invalid override %s", (value) => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       const h = timingToTurnHandling(timings.impatient!, { ENDPOINT_FLOOR_MS: value, OPENAI_API_KEY: "not-for-logs" });
-      expect(h.endpointing).toEqual({ mode: "fixed", minDelay: 500, maxDelay: 1500 });
-      expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/ENDPOINT_FLOOR_MS.*500.*5000.*500/));
+      expect(h.endpointing).toEqual({ mode: "fixed", minDelay: 300, maxDelay: 1500 });
+      expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/ENDPOINT_FLOOR_MS.*200.*5000.*300/));
       expect(warn.mock.calls.flat().join(" ")).not.toContain("not-for-logs");
     },
   );

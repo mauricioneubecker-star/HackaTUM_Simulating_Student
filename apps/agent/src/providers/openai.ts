@@ -114,7 +114,8 @@ export function sttPrompt(env: Record<string, string | undefined>): string | und
  * Invalid values warn and use the default, so a typo never stops a session.
  * @param env Environment: `STT_NOISE_REDUCTION` = `near_field` (default, headset / close mic) | `far_field` (laptop or
  *   room mic) | `off`; `STT_PROMPT` = unset/`off` = none (default), `1`/`on` = {@link DEFAULT_STT_PROMPT}, other text = custom prompt;
- *   `STT_VAD_THRESHOLD` = 0.0–1.0 (unset = the plugin's server VAD, threshold 0.5).
+ *   `STT_VAD_THRESHOLD` = 0.0–1.0 (unset = the plugin's server VAD, threshold 0.5);
+ *   `STT_VAD_SILENCE_MS` = 100–1000 (server-VAD silence before the transcript is committed; unset = 350).
  * @param model STT model name (no prompt for `gpt-realtime-whisper`, which rejects one).
  * @returns Options to spread into `new openai.STT(...)`.
  */
@@ -131,9 +132,10 @@ export function openaiSttOptions(
   }
   const prompt = sttPrompt(env);
   if (prompt && !model.startsWith("gpt-realtime-whisper")) opts.prompt = prompt;
-  if (env.STT_VAD_THRESHOLD?.trim()) {
+  if (env.STT_VAD_THRESHOLD?.trim() || env.STT_VAD_SILENCE_MS?.trim()) {
     const threshold = readNumberEnv(env, "STT_VAD_THRESHOLD", { def: PLUGIN_SERVER_VAD.threshold, min: 0, max: 1 });
-    opts.turnDetection = { type: "server_vad", ...PLUGIN_SERVER_VAD, threshold };
+    const silence = readNumberEnv(env, "STT_VAD_SILENCE_MS", { def: PLUGIN_SERVER_VAD.silence_duration_ms, min: 100, max: 1000, integer: true });
+    opts.turnDetection = { type: "server_vad", ...PLUGIN_SERVER_VAD, threshold, silence_duration_ms: silence };
   }
   return opts;
 }

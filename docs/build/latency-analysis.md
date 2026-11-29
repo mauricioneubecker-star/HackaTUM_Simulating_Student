@@ -59,3 +59,5 @@ delay. Every number above is therefore the no-avatar path. T-CM109 adds `AVATAR`
 `MAX_ENDPOINTING_MS_CAP` (ms, 500 to 10000, unset = presets unchanged) lowers every persona's `maxEndpointingMs` to at most the
 value, never below the persona's own minimum delay. Invalid values warn and apply no cap. Suggested demo value: `1500`. It is
 recorded in the turn logs' session switches.
+
+D-CM94: the endpointing floor `ENDPOINT_FLOOR_MS` now defaults to 300 ms and accepts 200 to 5000 (was 500); other fixed waits are Silero `VAD_MIN_SILENCE_MS` 550 and OpenAI STT server VAD 350 ms (`STT_VAD_SILENCE_MS`).

@@ -103,6 +103,16 @@ describe("openaiSttOptions (#98)", () => {
     expect(openaiSttOptions({}, "gpt-realtime-whisper")).not.toHaveProperty("prompt");
   });
 
+  it("STT_VAD_SILENCE_MS overrides only the silence of the plugin's server VAD; invalid warns and keeps 350", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(openaiSttOptions({ STT_VAD_SILENCE_MS: "200" }).turnDetection).toEqual({
+      type: "server_vad", threshold: 0.5, prefix_padding_ms: 600, silence_duration_ms: 200,
+    });
+    expect(openaiSttOptions({ STT_VAD_SILENCE_MS: "5" }).turnDetection).toMatchObject({ silence_duration_ms: 350 });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("Invalid STT_VAD_SILENCE_MS"));
+    expect(openaiSttOptions({}).turnDetection).toBeUndefined();
+  });
+
   it("STT_VAD_THRESHOLD overrides only the threshold of the plugin's server VAD; invalid warns and keeps 0.5", () => {
     expect(openaiSttOptions({ STT_VAD_THRESHOLD: "0.7" }).turnDetection).toEqual({
       type: "server_vad",

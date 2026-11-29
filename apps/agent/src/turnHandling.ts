@@ -11,7 +11,8 @@ export type VipTurnHandling = Pick<
   "endpointing" | "interruption" | "preemptiveGeneration"
 >;
 
-const DEFAULT_ENDPOINT_FLOOR_MS = 500;
+const DEFAULT_ENDPOINT_FLOOR_MS = 300;
+const MIN_ENDPOINT_FLOOR_MS = 200;
 const MAX_ENDPOINT_FLOOR_MS = 5000;
 
 /** Read the optional decimal-ms floor; a bad override must not prevent a session from starting. */
@@ -19,8 +20,8 @@ function endpointFloorMs(env: Record<string, string | undefined>): number {
   const raw = env.ENDPOINT_FLOOR_MS?.trim();
   if (!raw) return DEFAULT_ENDPOINT_FLOOR_MS;
   const floor = Number(raw);
-  if (!/^\d+$/.test(raw) || !Number.isInteger(floor) || floor < DEFAULT_ENDPOINT_FLOOR_MS || floor > MAX_ENDPOINT_FLOOR_MS) {
-    console.warn("Invalid ENDPOINT_FLOOR_MS; expected a decimal integer from 500 to 5000 ms. Using default 500 ms.");
+  if (!/^\d+$/.test(raw) || !Number.isInteger(floor) || floor < MIN_ENDPOINT_FLOOR_MS || floor > MAX_ENDPOINT_FLOOR_MS) {
+    console.warn("Invalid ENDPOINT_FLOOR_MS; expected a decimal integer from 200 to 5000 ms. Using default 300 ms.");
     return DEFAULT_ENDPOINT_FLOOR_MS;
   }
   return floor;
@@ -64,10 +65,10 @@ function interruptionMinWords(env: Record<string, string | undefined>): number {
  * Map a persona timing profile to LiveKit turn handling (units: ms): VAD interruption with the
  * persona's minimum speech duration and at least `minWords` transcribed words (#58: a lone noise word or "mhm"
  * neither cuts the patient off nor becomes a student turn while the patient speaks; LiveKit applies it only with
- * STT on), false-interruption resume after 2 s of silence, fixed endpointing delays with a 500 ms default floor,
+ * STT on), false-interruption resume after 2 s of silence, fixed endpointing delays with a 300 ms default floor,
  * preemptive generation off (the engine call in `llmNode` must not be speculative).
  * @param t Persona timing profile.
- * @param env Environment (`ENDPOINT_FLOOR_MS`, decimal integer 500–5000; `INTERRUPTION_MIN_WORDS`, integer 0–5,
+ * @param env Environment (`ENDPOINT_FLOOR_MS`, decimal integer 200–5000, default 300; `INTERRUPTION_MIN_WORDS`, integer 0–5,
  *   default 2; `MAX_ENDPOINTING_MS_CAP`, 500–10000, caps the persona's max endpointing wait, never below the
  *   floor, unset = no cap; invalid values warn and use the default).
  * @returns Partial turn-handling options (no `turnDetection`; see `makeTurnDetector`).
