@@ -1,0 +1,409 @@
+{
+  "schema": "case-factory-assembly/0.1",
+  "disease": "disease:pneumonia-cap",
+  "note": "Derived from cases/pneumonia-cap-001.case.json (#204), no LLM, review unreviewed. Dropped: F-living (persona's household comes from the dataset row), the authored untruths of F-onset and F-inhaler (the generated lie is code-chosen, #148), the persona-specific ICE.",
+  "scenario": {
+    "setting": "ED",
+    "task": "history_taking",
+    "doorNote": "Older adult with fever and cough, brought in by family. Take a focused history. 8 minutes.",
+    "chiefComplaint": "fever and cough for a few days",
+    "learningObjectives": [
+      {
+        "id": "obj-resp-history",
+        "text": "respiratory history",
+        "kind": "history",
+        "evidence": {
+          "facts": [
+            "F-cough",
+            "F-fever",
+            "F-onset",
+            "F-chestpain"
+          ],
+          "negatives": [
+            "no coughing up blood"
+          ]
+        }
+      },
+      {
+        "id": "obj-severity",
+        "text": "severity signs (confusion, breathlessness)",
+        "kind": "history",
+        "evidence": {
+          "facts": [
+            "F-confusion",
+            "F-breath"
+          ]
+        }
+      },
+      {
+        "id": "obj-resp-disease",
+        "text": "past respiratory disease and inhaler use",
+        "kind": "history",
+        "evidence": {
+          "facts": [
+            "F-copd",
+            "F-inhaler",
+            "F-smoking",
+            "F-vaccine"
+          ]
+        }
+      },
+      {
+        "id": "obj-allergy",
+        "text": "ask about allergies before antibiotics",
+        "kind": "history",
+        "evidence": {
+          "facts": [
+            "F-allergy"
+          ]
+        }
+      },
+      {
+        "id": "obj-ice",
+        "text": "explore the patient's ideas, concerns and expectations, and respond to their worry",
+        "kind": "communication",
+        "evidence": {
+          "ice": [
+            "I-idea",
+            "I-concern",
+            "I-expectation"
+          ],
+          "comm": [
+            "emotional_cues"
+          ]
+        }
+      }
+    ]
+  },
+  "referencePathRef": "refpath-pneumonia-cap-001",
+  "symptomFacts": {
+    "S-cough": {
+      "triggers": [
+        "specific_question:cough"
+      ],
+      "keywords": [
+        "cough",
+        "phlegm",
+        "sputum",
+        "mucus"
+      ]
+    },
+    "S-chestpain": {
+      "triggers": [
+        "specific_question:pain_site",
+        "specific_question:pain_character",
+        "specific_question:breathing"
+      ],
+      "keywords": [
+        "pain",
+        "chest",
+        "side",
+        "stab"
+      ],
+      "body": {
+        "region": "chest",
+        "felt": "It stabs on the right side when I breathe in deep or cough"
+      }
+    },
+    "S-breath": {
+      "triggers": [
+        "specific_question:breathing",
+        "specific_question:associated_symptoms"
+      ],
+      "keywords": [
+        "breath",
+        "breathless",
+        "air"
+      ]
+    },
+    "S-confusion": {
+      "triggers": [
+        "specific_question:associated_symptoms"
+      ],
+      "keywords": [
+        "confused",
+        "muddled",
+        "memory"
+      ]
+    }
+  },
+  "extraFacts": [
+    {
+      "id": "F-fever",
+      "category": "symptom",
+      "relevance": "key",
+      "truth": "fever up to 39.2 °C with shaking chills",
+      "lay": "Burning hot and then shaking with cold. Thirty-nine point two last night.",
+      "reveal": "open_question",
+      "triggers": [
+        "specific_question:fever"
+      ],
+      "keywords": [
+        "fever",
+        "temperature",
+        "hot",
+        "chills",
+        "shivering"
+      ]
+    },
+    {
+      "id": "F-onset",
+      "category": "symptom.onset",
+      "relevance": "key",
+      "truth": "started 3 days ago (Wednesday), after a cold the week before",
+      "lay": "It started Wednesday, after a bit of a cold the week before.",
+      "reveal": "specific_question",
+      "triggers": [
+        "specific_question:onset",
+        "specific_question:timing"
+      ],
+      "keywords": [
+        "when",
+        "start",
+        "how long",
+        "days"
+      ]
+    },
+    {
+      "id": "F-copd",
+      "category": "history",
+      "relevance": "key",
+      "truth": "mild COPD diagnosed 4 years ago, no hospital admissions",
+      "lay": "I've got a bit of a weak chest. The lung thing, from the smoking. Four years now.",
+      "reveal": "specific_question",
+      "triggers": [
+        "specific_question:past_history"
+      ],
+      "keywords": [
+        "lung",
+        "illness",
+        "history",
+        "chest"
+      ]
+    },
+    {
+      "id": "F-inhaler",
+      "category": "medication",
+      "relevance": "key",
+      "truth": "salbutamol inhaler as needed, used 6-8 times a day since Wednesday",
+      "lay": "The blue inhaler. I've been using it all day since this started, six, eight times.",
+      "reveal": "specific_question",
+      "triggers": [
+        "specific_question:medication",
+        "asks_medication_list"
+      ],
+      "keywords": [
+        "medication",
+        "inhaler",
+        "puffer",
+        "pills"
+      ]
+    },
+    {
+      "id": "F-smoking",
+      "category": "social.smoking",
+      "relevance": "risk_factor",
+      "truth": "ex-smoker, stopped 4 years ago, about a pack a day for 40 years (40 pack-years)",
+      "lay": "I stopped four years ago when they found the lung thing. About a pack a day, for forty years before that.",
+      "reveal": "specific_question",
+      "triggers": [
+        "specific_question:smoking"
+      ],
+      "keywords": [
+        "smoke",
+        "cigarette"
+      ]
+    },
+    {
+      "id": "F-vaccine",
+      "category": "history",
+      "relevance": "risk_factor",
+      "truth": "no pneumococcal vaccine, no flu vaccine this year",
+      "lay": "Jabs? No, not this year, and I've never had the pneumococcal jab. I never got round to it.",
+      "reveal": "specific_question",
+      "triggers": [
+        "specific_question:past_history"
+      ],
+      "keywords": [
+        "vaccine",
+        "jab",
+        "flu shot",
+        "vaccination"
+      ]
+    },
+    {
+      "id": "F-allergy",
+      "category": "allergy",
+      "relevance": "key",
+      "truth": "penicillin allergy (rash as a child)",
+      "lay": "Penicillin. I came out in a rash as a child.",
+      "reveal": "specific_question",
+      "triggers": [
+        "specific_question:allergies"
+      ],
+      "keywords": [
+        "allergy",
+        "allergic"
+      ]
+    },
+    {
+      "id": "F-travel",
+      "category": "social.travel",
+      "relevance": "background",
+      "truth": "no recent travel",
+      "lay": "No, we haven't been anywhere.",
+      "reveal": "specific_question",
+      "triggers": [
+        "specific_question:travel"
+      ],
+      "keywords": [
+        "travel",
+        "abroad",
+        "holiday"
+      ]
+    }
+  ],
+  "conditions": [
+    {
+      "id": "D-2",
+      "label": "mild COPD",
+      "role": "comorbidity"
+    }
+  ],
+  "exam": [
+    {
+      "id": "X-temp",
+      "region": "ear",
+      "manoeuvre": "temperature",
+      "finding": "38.9 °C",
+      "reaction": "none"
+    },
+    {
+      "id": "X-spo2",
+      "region": "finger",
+      "manoeuvre": "oxygen_saturation",
+      "finding": "92 % on room air; respiratory rate 24/min",
+      "reaction": "none"
+    },
+    {
+      "id": "X-lung-ausc",
+      "region": "right lower back",
+      "manoeuvre": "auscultate",
+      "finding": "coarse crackles and bronchial breathing over the right lower back, just below the scapula",
+      "reaction": "coughs"
+    },
+    {
+      "id": "X-lung-perc",
+      "region": "right lower back",
+      "manoeuvre": "percuss",
+      "finding": "dull over the right lower back, just below the scapula",
+      "reaction": "winces on deep breath"
+    },
+    {
+      "id": "X-bp",
+      "region": "arm",
+      "manoeuvre": "blood_pressure",
+      "finding": "118/72 mmHg",
+      "reaction": "none"
+    },
+    {
+      "id": "X-pulse",
+      "region": "wrist",
+      "manoeuvre": "pulse",
+      "finding": "104/min, regular",
+      "reaction": "none"
+    }
+  ],
+  "diagnostics": {
+    "labsPanel": "Laboratory tests",
+    "imaging": [
+      {
+        "modality": "xray",
+        "region": "chest",
+        "imageBankId": "ib-b90c",
+        "report": "PA view. Ill-defined area of increased density in the right mid zone, lateral to the hilum. The right heart border and the right hemidiaphragm stay visible. Left lung clear. No pleural effusion, no cavity. Heart size normal.",
+        "impression": "Airspace consolidation in the right mid zone; the right heart border is preserved (not middle lobe), in keeping with the superior segment of the right lower lobe. Clinical correlation advised."
+      },
+      {
+        "modality": "mri",
+        "report": "No abnormality detected in the imaged region.",
+        "impression": "No significant abnormality."
+      },
+      {
+        "modality": "mri",
+        "region": "chest",
+        "report": "Area of increased T2 signal in the right lower lobe with air-filled bronchi running through it. No pleural effusion. No enlarged mediastinal lymph nodes. Heart and great vessels normal.",
+        "impression": "Airspace consolidation in the right lower lobe, clinical correlation advised."
+      }
+    ],
+    "indications": [
+      {
+        "method": "xray",
+        "region": "chest",
+        "level": "must"
+      },
+      {
+        "method": "labs",
+        "level": "must"
+      },
+      {
+        "method": "ecg",
+        "level": "plausible"
+      }
+    ],
+    "labs": [
+      {
+        "name": "haemoglobin",
+        "value": 13.9,
+        "unit": "g/dL",
+        "ref": "13.5-17.5 (m) / 12.0-15.5 (f)"
+      },
+      {
+        "name": "leukocytes",
+        "value": 15.2,
+        "unit": "10^9/L",
+        "ref": "4.0-10.0"
+      },
+      {
+        "name": "platelets",
+        "value": 368,
+        "unit": "10^9/L",
+        "ref": "150-400"
+      },
+      {
+        "name": "CRP",
+        "value": 180,
+        "unit": "mg/L",
+        "ref": "<5"
+      },
+      {
+        "name": "urea",
+        "value": 6.5,
+        "unit": "mmol/L",
+        "ref": "2.5-7.8"
+      },
+      {
+        "name": "procalcitonin",
+        "value": 1.8,
+        "unit": "ng/mL",
+        "ref": "<0.1"
+      },
+      {
+        "name": "creatinine",
+        "value": 88,
+        "unit": "µmol/L",
+        "ref": "45-110"
+      },
+      {
+        "name": "sodium",
+        "value": 137,
+        "unit": "mmol/L",
+        "ref": "135-145"
+      }
+    ],
+    "ecg": {
+      "record": "PTB-XL:TBD",
+      "report": "sinus tachycardia 104/min, otherwise normal"
+    }
+  }
+}

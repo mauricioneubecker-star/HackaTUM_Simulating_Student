@@ -1,0 +1,293 @@
+{
+  "schema": "case-factory-disease/0.1",
+  "id": "disease:pneumonia-cap",
+  "label": "community-acquired pneumonia, right lower lobe",
+  "setting": "ED",
+  "llmDrafted": false,
+  "review": "unreviewed",
+  "drafter": null,
+  "source": {
+    "title": "Authored case cases/pneumonia-cap-001.case.json (no guideline excerpts curated yet)",
+    "awmfRegisterNo": "none",
+    "version": "authored case, reviewed 2026-11-28",
+    "url": "https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student",
+    "excerptFile": "guidelines/pneumonia-cap.authored-case.excerpts.md"
+  },
+  "symptoms": [
+    {
+      "id": "S-cough",
+      "category": "symptom.character",
+      "relevance": "key",
+      "truth": "productive cough with rust-coloured sputum",
+      "lay": "This cough. I'm bringing up horrible stuff, a sort of rusty brown.",
+      "disclosure": "open_question",
+      "askToReveal": "Open question about the chief complaint, then ask about the cough and the phlegm.",
+      "cites": [
+        "E01"
+      ]
+    },
+    {
+      "id": "S-chestpain",
+      "category": "symptom.character",
+      "relevance": "key",
+      "truth": "right-sided stabbing chest pain on deep inspiration and coughing",
+      "lay": "It stabs on the right side when I breathe in deep or cough.",
+      "disclosure": "specific_question",
+      "askToReveal": "Ask where it hurts and what the pain is like.",
+      "cites": [
+        "E01"
+      ]
+    },
+    {
+      "id": "S-breath",
+      "category": "symptom.associated",
+      "relevance": "key",
+      "truth": "breathless walking to the bathroom since yesterday",
+      "lay": "I'm out of breath just going to the bathroom.",
+      "disclosure": "specific_question",
+      "askToReveal": "Ask about breathing and other symptoms with it.",
+      "cites": [
+        "E01"
+      ]
+    },
+    {
+      "id": "S-confusion",
+      "category": "symptom.associated",
+      "relevance": "key",
+      "truth": "no confusion; oriented",
+      "lay": "My head's clear, just tired.",
+      "disclosure": "specific_question",
+      "askToReveal": "Ask about other symptoms such as confusion.",
+      "cites": [
+        "E01",
+        "E05"
+      ]
+    }
+  ],
+  "pertinentNegatives": [
+    {
+      "id": "N-no-haemoptysis",
+      "text": "no coughing up blood",
+      "rulesOut": [
+        "DD-pulmonary-embolism",
+        "DD-chronic-chest-disease"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-leg-swelling",
+      "text": "no leg swelling",
+      "rulesOut": [
+        "DD-pulmonary-embolism"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-recent-hospital",
+      "text": "no recent hospital stay",
+      "rulesOut": [
+        "DD-hospital-acquired"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-vomiting",
+      "text": "no vomiting",
+      "rulesOut": [
+        "DD-gastro-illness"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-red-blood",
+      "text": "no fresh red blood in the phlegm",
+      "rulesOut": [
+        "DD-pulmonary-embolism",
+        "DD-chronic-chest-disease"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-recent-antibiotics",
+      "text": "no antibiotics in the last three months",
+      "rulesOut": [
+        "DD-hospital-acquired"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-night-sweats",
+      "text": "no night sweats or weight loss",
+      "rulesOut": [
+        "DD-chronic-chest-disease"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-calf-pain",
+      "text": "no calf pain",
+      "rulesOut": [
+        "DD-pulmonary-embolism"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-diarrhoea",
+      "text": "no diarrhoea",
+      "rulesOut": [
+        "DD-gastro-illness"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-trouble-drinking",
+      "text": "no trouble drinking fluids",
+      "rulesOut": [
+        "DD-gastro-illness"
+      ],
+      "cites": [
+        "E02"
+      ]
+    }
+  ],
+  "riskFactors": [
+    {
+      "id": "R-copd-ex-smoker",
+      "label": "known chronic lung disease after a long smoking history (stopped smoking some years ago)",
+      "kind": "history",
+      "direction": "raises",
+      "strength": "moderate",
+      "note": "Authored case: mild COPD and ex-smoker (relevance key / risk_factor). Strength is a module-author placeholder, not from a guideline.",
+      "cites": [
+        "E06"
+      ]
+    },
+    {
+      "id": "R-no-vaccination",
+      "label": "no pneumococcal vaccine and no flu vaccine this year",
+      "kind": "history",
+      "direction": "raises",
+      "strength": "moderate",
+      "note": "Authored case: fact marked risk_factor. Strength is a module-author placeholder.",
+      "cites": [
+        "E06"
+      ]
+    },
+    {
+      "id": "R-older-age",
+      "label": "older adult",
+      "kind": "demographic",
+      "direction": "raises",
+      "strength": "moderate",
+      "note": "Authored case age range is the older-adult band; strength is a module-author placeholder.",
+      "cites": [
+        "E03"
+      ]
+    }
+  ],
+  "constraints": [
+    {
+      "id": "C-age-floor",
+      "label": "adults with a long smoking history and an ex-smoker timeline",
+      "ageMin": 60,
+      "ageMax": 120,
+      "strength": "hard",
+      "weightBasis": "author_judgement",
+      "reason": "The authored case says about a pack a day for forty years, stopped four years ago; with a smoking start no earlier than the mid teens this needs an age of at least sixty. Module-author timeline floor, unreviewed.",
+      "cites": [
+        "E03",
+        "E06"
+      ]
+    },
+    {
+      "id": "C-authored-age-band",
+      "label": "persons in the authored case age range",
+      "ageMin": 62,
+      "ageMax": 78,
+      "strength": "weight",
+      "weight": 2,
+      "weightBasis": "author_judgement",
+      "reason": "The authored case lists the age range sixty-two to seventy-eight for either sex; sampling multiplier is our choice.",
+      "cites": [
+        "E03"
+      ]
+    },
+    {
+      "id": "C-above-authored-band",
+      "label": "persons above the authored case age range",
+      "ageMin": 79,
+      "ageMax": 120,
+      "strength": "warn",
+      "weightBasis": "author_judgement",
+      "reason": "Above the authored sixty-two to seventy-eight range; possible but unusual for this case's history; the author did not review it.",
+      "cites": [
+        "E03"
+      ]
+    }
+  ],
+  "redFlags": [
+    {
+      "id": "RF-new-confusion",
+      "text": "new confusion or being muddled",
+      "implication": "urgent_admission",
+      "expectedInThisDisease": false,
+      "cites": [
+        "E05"
+      ]
+    }
+  ],
+  "differential": [
+    {
+      "id": "DD-pulmonary-embolism",
+      "label": "pulmonary embolism",
+      "distinguishing": "leg swelling or calf pain, coughing up blood; the case has none of these",
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "DD-chronic-chest-disease",
+      "label": "other chronic chest disease (for example tuberculosis or lung cancer)",
+      "distinguishing": "coughing up blood, night sweats or weight loss; the case has none of these",
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "DD-hospital-acquired",
+      "label": "hospital-acquired or antibiotic-pretreated infection",
+      "distinguishing": "recent hospital stay or recent antibiotics; the case has neither",
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "DD-gastro-illness",
+      "label": "gastrointestinal illness with dehydration",
+      "distinguishing": "vomiting, diarrhoea, trouble drinking fluids; the case has none of these",
+      "cites": [
+        "E02"
+      ]
+    }
+  ],
+  "scoreItems": [],
+  "scoreBands": []
+}
