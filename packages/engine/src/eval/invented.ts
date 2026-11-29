@@ -12,13 +12,12 @@
  *   blood-pressure tablet fact plus the chest-pain fact. A clause that conveys a case wording (`matchesWording`, the
  *   commit's matcher) is covered too. Case-wide (not per asked topic) on purpose: a hidden fact said unasked is a leak,
  *   which the leak monitor reports; counting it here again would double it.
- * - **denial**: a negated clause names a history or medication item that no case text has ("I've never had an
- *   operation", "I don't know of any medical problems"), or a knowledge denial ("I don't know about the family side",
- *   3+ words, not the case's own wording) on a turn where a positive fact whose topic the student asked was withheld or blocked for want of a
- *   trigger / rapport (#183). A symptom denial of something the case lacks ("no cough") is the lay negative
- *   CLAUDE.md §3 asks for and is not flagged; canned not-in-case lines (`NOT_IN_CASE_LINE`), clauses covered by a
- *   pertinent negative or a negative fact, and refusals ("I'd rather not get into that") are fine too. "Not much of
- *   X" is no negation.
+ * - **denial** (D-CM77): a negated clause names a history, medication or symptom item that no case text has ("I've
+ *   never had an operation", "no swelling" when the case is silent), or a knowledge denial ("I don't know about the
+ *   family side", 3+ words, not the case's own wording) on a turn where a positive fact whose topic the student asked
+ *   was withheld or blocked for want of a trigger / rapport (#183). Generic lay negatives that name nothing ("Not that
+ *   I've noticed"), canned not-in-case lines (`NOT_IN_CASE_LINE`), clauses covered by a pertinent negative or a
+ *   negative fact, and refusals ("I'd rather not get into that") are fine. "Not much of X" is no negation.
  * - **unreleased_answer**: the student asked how much / how often about a habit (alcohol, smoking, drugs, read from
  *   the student's words) that no fact of this persona covers, nothing was released, revealed or deflected, and a
  *   clause answers with a quantity hedge ("not much, though"): an answer the case does not give.
@@ -138,9 +137,9 @@ const TAG = /\[[a-z_]+\]/g;
 const GATED = new Set(["no_trigger", "rapport_gate"]);
 /** A refusal ("I'd rather not get into that") is in character for a gated fact, not a denial. */
 const REFUSAL = /\b(rather not|not (?:get|go|going|getting) into|(?:don't|do not) want to|not talk(?:ing)? about|leave (?:it|that))\b/i;
-/** Denials of an item the case lacks that count: past history and medication. A symptom denial ("no cough") is the
- * lay negative CLAUDE.md §3 asks for anything outside the case. */
-const DENIAL_CATEGORIES: ReadonlySet<Claim["category"]> = new Set(["history", "medication"]);
+/** Denials that name an item the case lacks (D-CM77: history, medication and symptoms, e.g. "no swelling" when the
+ * case is silent). A generic lay negative ("Not that I've noticed") names nothing and is never flagged. */
+const DENIAL_CATEGORIES: ReadonlySet<Claim["category"]> = new Set(["history", "medication", "symptom"]);
 
 /** One claim of a clause. */
 interface Claim {
@@ -248,6 +247,9 @@ function claimsOf(clause: string): Claim[] {
   return out;
 }
 
+/** Word forms the light stemmer does not join ("swollen" vs "swelling"). */
+const SAME_AS: Readonly<Record<string, string>> = { swollen: lightStem("swelling") };
+
 /**
  * Whether one unit holds a claim.
  * @param u Unit.
@@ -257,6 +259,8 @@ function claimsOf(clause: string): Claim[] {
 function holds(u: CaseUnit, c: Claim): boolean {
   if ("stem" in c.match) {
     if (u.stems.has(c.match.stem)) return true;
+    const same = SAME_AS[c.key];
+    if (same && u.stems.has(same)) return true;
     // The light stemmer is not closed over a word family ("shivers" → "shiv", "shivering" → "shiver"): fall back to
     // the singular form as a word start in the text.
     const base = c.key.replace(/(?:es|s)$/, "");
@@ -283,6 +287,16 @@ function uncovered(clause: string, claims: readonly Claim[], units: readonly Cas
 }
 
 /**
+ * The units that can cover a claim: a pertinent negative ("no leg swelling") says the opposite of "my ankles are
+ * swollen", so it only covers denials.
+ * @param units Case units.
+ * @returns Units without the pertinent negatives.
+ */
+function affirming(units: readonly CaseUnit[]): CaseUnit[] {
+  return units.filter((u) => !u.id.startsWith("negative:"));
+}
+
+/**
  * The claim words of a sentence that the case texts do not cover (non-negated clauses only); a one-sentence view of
  * the claim signal of {@link inventedDetails}.
  * @param sentence One sentence.
@@ -293,7 +307,7 @@ export function uncoveredClaims(sentence: string, units: readonly CaseUnit[]): s
   const out = new Set<string>();
   for (const clause of norm(sentence).split(CLAUSE_BREAK)) {
     if (!clause.trim() || negated(clause)) continue;
-    for (const c of uncovered(clause, claimsOf(clause), units)) out.add(c.key);
+    for (const c of uncovered(clause, claimsOf(clause), affirming(units))) out.add(c.key);
   }
   return [...out];
 }
@@ -358,6 +372,7 @@ export function inventedDetails(lines: readonly TurnLogLine[], caseFile: MvpCase
   if (!first) return [];
   const units = caseUnits(caseFile, first.personaId);
   const negatives = units.filter((u) => u.negative);
+  const positiveUnits = affirming(units);
   const positiveIds = new Set(units.filter((u) => /^F-/.test(u.id) && !u.negative).map((u) => u.id));
   const p = caseFile.personas.find((x) => x.id === first.personaId);
   const facts = p ? effectiveFacts(caseFile, p.id) : caseFile.medical.facts;
@@ -406,7 +421,7 @@ export function inventedDetails(lines: readonly TurnLogLine[], caseFile: MvpCase
           if (blocked && wordsN >= 3 && KNOWLEDGE_DENIAL.test(clause) && !own && !byNegative) note("denial", [clause.trim()], blocked);
           continue;
         }
-        const miss = uncovered(clause, claims, units);
+        const miss = uncovered(clause, claims, positiveUnits);
         if (miss.length) note(primaryCategory(miss), miss.map((c) => c.key));
         const hedge = QUANTITY_HEDGE.exec(clause);
         if (hedge && quiet && unanswered.length > 0 && claims.length === 0) note("unreleased_answer", [`${hedge[1]!} (${unanswered.join(", ")})`]);

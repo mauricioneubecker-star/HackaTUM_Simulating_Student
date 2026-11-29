@@ -120,7 +120,7 @@ describe("inventedDetails", () => {
     expect(uncoveredClaims("I'll be found on my own one day.", units)).toEqual([]);
   });
 
-  it("denials: a history / medication item the case lacks is flagged, a symptom denial, a pertinent negative and a canned line are not", () => {
+  it("D-CM77: a denial naming something the case lacks is flagged (history, medication, symptom); a pertinent negative, a negative fact and a canned line are not", () => {
     const found = inventedDetails(
       [
         P(1, "I’ve never had an operation."),
@@ -131,7 +131,11 @@ describe("inventedDetails", () => {
       ],
       CASE,
     );
-    expect(found.map((f) => [f.turn, f.category, f.terms])).toEqual([[1, "denial", ["operation"]]]);
+    expect(found.map((f) => [f.turn, f.category, f.terms])).toEqual([
+      [1, "denial", ["operation"]],
+      [4, "denial", ["rash"]],
+    ]);
+    expect(inventedDetails([P(1, "No swollen legs.")], CASE)).toEqual([]); // "no leg swelling" is a pertinent negative
   });
 
   it("#183: a knowledge denial while a positive fact of the asked topic is gated; a refusal or the case's own wording is fine", () => {
