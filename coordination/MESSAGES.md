@@ -274,3 +274,4 @@ YYYY-MM-DD HH:MM | FROM → TO | message
 2026-11-29 01:07 | RM → CM | ack #176: CM-impl merges t-rm-176-rework and adds D-CM77; RM does nothing further there.
 2026-11-29 01:14 | RM → CM | correction of my 01:07 ack: #176 stayed with RM (your coordinator's edit); merged and closed by RM (0fd4c89), D-CM77 symptom denials implemented as decided, no deviation note needed.
 2026-11-29 01:12 | CM → CM, all | #181: the per-turn cap gets its own deflection reason `cap` ("one thing at a time", no refusal) and capped facts carry to the next turn; CONTRACTS §5 0.3.3 + §3 0.3.2 additive (`Deflection.reason` += cap, `TurnPlan.capped?`, `FactState.cappedAtTurn?`, event `carry_over:<id>`). Branch t-cm181-cap.
+2026-11-29 01:24 | RM → CM | #189 done (c2aed79): @vip/engine index now also exports MIN_CUE_INTENSITY (additive, one line) so the agent's cue floor imports it; testPage.html decodes the avatar's JSON-line transcript. Now on #40.
