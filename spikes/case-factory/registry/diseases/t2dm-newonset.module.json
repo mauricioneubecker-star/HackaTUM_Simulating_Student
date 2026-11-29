@@ -1,0 +1,310 @@
+{
+  "schema": "case-factory-disease/0.1",
+  "id": "disease:t2dm-newonset",
+  "label": "type II diabetes mellitus, new onset",
+  "setting": "GP",
+  "llmDrafted": false,
+  "review": "unreviewed",
+  "drafter": null,
+  "source": {
+    "title": "Authored case cases/t2dm-newonset-001.case.json (no guideline excerpts curated yet)",
+    "awmfRegisterNo": "none",
+    "version": "authored case, reviewed 2026-11-28",
+    "url": "https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student",
+    "excerptFile": "guidelines/t2dm-newonset.authored-case.excerpts.md"
+  },
+  "symptoms": [
+    {
+      "id": "S-fatigue",
+      "category": "symptom.associated",
+      "relevance": "key",
+      "truth": "fatigue for about three months, worse in the afternoon",
+      "lay": "I'm just exhausted all the time, since the summer really.",
+      "disclosure": "spontaneous",
+      "askToReveal": "Volunteered early; ask how long and when it is worst.",
+      "cites": [
+        "E01"
+      ]
+    },
+    {
+      "id": "S-thirst",
+      "category": "symptom.associated",
+      "relevance": "key",
+      "truth": "polydipsia, drinks four to five litres a day",
+      "lay": "I'm always thirsty, I drink four or five litres a day.",
+      "disclosure": "open_question",
+      "askToReveal": "Ask about thirst, appetite and diet.",
+      "cites": [
+        "E01"
+      ]
+    },
+    {
+      "id": "S-vision",
+      "category": "symptom.associated",
+      "relevance": "key",
+      "truth": "intermittent blurred vision for a few weeks",
+      "lay": "My eyes go a bit blurry sometimes, I thought I needed new glasses.",
+      "disclosure": "specific_question",
+      "askToReveal": "Ask about other symptoms such as the eyes.",
+      "cites": [
+        "E01"
+      ]
+    }
+  ],
+  "pertinentNegatives": [
+    {
+      "id": "N-no-abdominal-pain",
+      "text": "no abdominal pain",
+      "rulesOut": [
+        "DD-ketoacidosis"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-vomiting",
+      "text": "no vomiting",
+      "rulesOut": [
+        "DD-ketoacidosis"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-fever",
+      "text": "no fever",
+      "rulesOut": [
+        "DD-acute-infection"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-chest-pain",
+      "text": "no chest pain",
+      "rulesOut": [
+        "DD-cardiac-cause"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-tingling-feet",
+      "text": "no tingling in feet",
+      "rulesOut": [
+        "DD-nerve-damage"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-breathlessness",
+      "text": "no breathlessness",
+      "rulesOut": [
+        "DD-cardiac-cause",
+        "DD-ketoacidosis"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-drowsiness",
+      "text": "no drowsiness or confusion",
+      "rulesOut": [
+        "DD-ketoacidosis"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-burning-urine",
+      "text": "no burning when passing urine",
+      "rulesOut": [
+        "DD-acute-infection"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-thyroid-picture",
+      "text": "no palpitations, tremor or heat intolerance",
+      "rulesOut": [
+        "DD-overactive-thyroid"
+      ],
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "N-no-night-sweats",
+      "text": "no night sweats",
+      "rulesOut": [
+        "DD-acute-infection"
+      ],
+      "cites": [
+        "E02"
+      ]
+    }
+  ],
+  "riskFactors": [
+    {
+      "id": "R-sugary-diet",
+      "label": "high sugar intake and irregular meals",
+      "kind": "exposure",
+      "direction": "raises",
+      "strength": "moderate",
+      "note": "Authored case: F-diet marked risk_factor. Strength is a module-author placeholder.",
+      "cites": [
+        "E04"
+      ]
+    },
+    {
+      "id": "R-no-exercise",
+      "label": "no regular exercise",
+      "kind": "exposure",
+      "direction": "raises",
+      "strength": "moderate",
+      "note": "Authored case: F-exercise marked risk_factor. Strength is a module-author placeholder.",
+      "cites": [
+        "E04"
+      ]
+    },
+    {
+      "id": "R-family-diabetes",
+      "label": "a mother with type II diabetes",
+      "kind": "family_history",
+      "direction": "raises",
+      "strength": "moderate",
+      "note": "Authored case: F-family marked risk_factor. Strength is a module-author placeholder.",
+      "cites": [
+        "E04"
+      ]
+    },
+    {
+      "id": "R-overweight",
+      "label": "being overweight",
+      "kind": "history",
+      "direction": "raises",
+      "strength": "moderate",
+      "note": "Authored case: F-weight says overweight. Strength is a module-author placeholder.",
+      "cites": [
+        "E01"
+      ]
+    }
+  ],
+  "constraints": [
+    {
+      "id": "C-adult-minimum",
+      "label": "adults only",
+      "ageMin": 18,
+      "ageMax": 120,
+      "strength": "hard",
+      "weightBasis": "author_judgement",
+      "reason": "The authored case is an adult primary-care history; a minor is out of scope.",
+      "cites": [
+        "E03"
+      ]
+    },
+    {
+      "id": "C-authored-age-band",
+      "label": "persons in the authored case age range",
+      "ageMin": 45,
+      "ageMax": 60,
+      "strength": "weight",
+      "weight": 2,
+      "weightBasis": "author_judgement",
+      "reason": "The authored case lists the age range forty-five to sixty for either sex; sampling multiplier is our choice.",
+      "cites": [
+        "E03"
+      ]
+    },
+    {
+      "id": "C-below-authored-band",
+      "label": "persons below the authored case age range",
+      "ageMin": 18,
+      "ageMax": 44,
+      "strength": "warn",
+      "weightBasis": "author_judgement",
+      "reason": "Younger than the authored forty-five to sixty range; possible but the author did not review it for this case.",
+      "cites": [
+        "E03"
+      ]
+    },
+    {
+      "id": "C-above-authored-band",
+      "label": "persons above the authored case age range",
+      "ageMin": 61,
+      "ageMax": 120,
+      "strength": "warn",
+      "weightBasis": "author_judgement",
+      "reason": "Older than the authored forty-five to sixty range; possible but the author did not review it for this case.",
+      "cites": [
+        "E03"
+      ]
+    }
+  ],
+  "redFlags": [
+    {
+      "id": "RF-ketoacidosis-picture",
+      "text": "abdominal pain, vomiting, drowsiness or confusion, or breathlessness together with the thirst and weight loss",
+      "implication": "urgent_admission",
+      "expectedInThisDisease": false,
+      "cites": [
+        "E02"
+      ]
+    }
+  ],
+  "differential": [
+    {
+      "id": "DD-ketoacidosis",
+      "label": "diabetic ketoacidosis",
+      "distinguishing": "abdominal pain, vomiting, drowsiness or confusion, breathlessness; the case has none of these (urine ketones negative)",
+      "cites": [
+        "E02",
+        "E05"
+      ]
+    },
+    {
+      "id": "DD-acute-infection",
+      "label": "acute infection (urinary tract infection or another feverish illness)",
+      "distinguishing": "fever, burning when passing urine, night sweats; the case has none of these",
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "DD-overactive-thyroid",
+      "label": "overactive thyroid",
+      "distinguishing": "palpitations, tremor, heat intolerance; the case has none of these (TSH is not part of this case's labs)",
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "DD-cardiac-cause",
+      "label": "cardiac cause of tiredness",
+      "distinguishing": "chest pain or breathlessness; the case has neither",
+      "cites": [
+        "E02"
+      ]
+    },
+    {
+      "id": "DD-nerve-damage",
+      "label": "diabetic nerve damage",
+      "distinguishing": "tingling in the feet; the case has none",
+      "cites": [
+        "E02"
+      ]
+    }
+  ],
+  "scoreItems": [],
+  "scoreBands": []
+}
