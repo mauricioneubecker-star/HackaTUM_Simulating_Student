@@ -1974,3 +1974,4 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.builder__why { margin: 0; padding-left: 1.1rem; opacity: 0.8; font-size: 0.9em; }

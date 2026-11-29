@@ -4,6 +4,7 @@
  */
 import type { FactBody, MvpCaseFile, MvpFact, MvpPersona, Reveal, Trigger } from "@vip/shared";
 import { DEFAULT_ASSEMBLY_VERSION, type Assembly, type AssemblyVersion, type FactView } from "./assembly.js";
+import { authoredCaseId } from "./persona/authored.js";
 import type { Binding, DiseaseModule, PersonaDraft } from "./types.js";
 
 /**
@@ -100,10 +101,12 @@ export function assembleCase(a: { disease: DiseaseModule; persona: PersonaDraft;
     ...(i.unlock && i.unlock.length ? { unlock: i.unlock } : {}),
   }));
   const p = persona.personality;
+  const keep = persona.authored;
   const personaOut: MvpPersona = {
-    id: "P-generated",
+    id: (keep?.personaId ?? "P-generated") as MvpPersona["id"],
     person: persona.person,
-    personality: {
+    // An authored persona keeps its whole personality (rules, example phrases, voice) as written (#208, D-CM93).
+    personality: keep ? p : {
       ...(p.ocean ? { ocean: p.ocean } : {}),
       behaviour: p.behaviour,
       rules: { do: [persona.speechStyle], never: ["use medical terms", "volunteer details nobody asked about"] },
@@ -117,7 +120,7 @@ export function assembleCase(a: { disease: DiseaseModule; persona: PersonaDraft;
     endTriggers: [{ if: "closing", exitLine: binding.exitLine }],
   };
   return {
-    caseId: caseIdOf(disease, a.row, a.seed),
+    caseId: keep ? authoredCaseId({ baseCaseId: keep.baseCaseId, persona: { id: keep.personaId } as MvpPersona }, disease.id.replace(/^disease:/, ""), a.seed) : caseIdOf(disease, a.row, a.seed),
     schemaVersion: "0.2",
     review: "unreviewed",
     // Provenance marker (#150, CONTRACTS §1 0.3.6): lets the Case lab tell generated cases from hand-written ones.

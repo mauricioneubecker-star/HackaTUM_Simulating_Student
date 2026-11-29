@@ -50,6 +50,8 @@ export interface PersonaDraft {
   occupationDe?: string;
   /** persona-enrich@3 only (#149): code-drawn former occupation of a retired row. */
   formerOccupation?: string;
+  /** Set when the person is an authored case persona kept as written (#208, D-CM93): personality, voice, id and case id come from it. */
+  authored?: { baseCaseId: string; personaId: string };
   /** Row fields the constraint layer looks at. */
   constraintRow: ConstraintRow;
   /** Timeline and household facts from the enrichment (children, job tenure, ...). */

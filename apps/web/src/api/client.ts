@@ -10,7 +10,10 @@ import type {
   CaseFactoryExplainRequest,
   CaseFactoryExplainResponse,
   CaseFactoryGenerateRequest,
+  CaseFactoryGenerateForPersonRequest,
+  CaseFactoryGenerateForPersonResponse,
   CaseFactoryGenerateResponse,
+  CaseFactoryPersonOptionsResponse,
   CaseFactoryCachedResponse,
   CaseFactoryPersonasResponse,
   CaseFactoryPlayResponse,
@@ -65,6 +68,10 @@ export interface CaseLabApi {
   explain(req: CaseFactoryExplainRequest): Promise<CaseFactoryExplainResponse>;
   /** POST /api/case-factory/generate; `mode: "replay"` is free. */
   generate(req: CaseFactoryGenerateRequest): Promise<CaseFactoryGenerateResponse>;
+  /** GET /api/case-factory/person-options: which diseases an authored person can get, and why not (since §4 0.2.31, #208). */
+  getPersonOptions(caseId: string, personaId: PersonaId, signal?: AbortSignal): Promise<CaseFactoryPersonOptionsResponse>;
+  /** POST /api/case-factory/generate-for-person: the same person with another disease (since §4 0.2.31, #208). */
+  generateForPerson(req: CaseFactoryGenerateForPersonRequest): Promise<CaseFactoryGenerateForPersonResponse>;
   /** POST /api/case-factory/play: makes the generated case startable. */
   play(caseId: string): Promise<CaseFactoryPlayResponse>;
   /** GET /api/case-factory/variant-bases: authored cases, their personas' personality and the presets (since §4 0.2.12). */
@@ -211,6 +218,9 @@ export function createApiClient(fetchImpl?: typeof fetch, base = "/api"): ApiCli
       getCached: (signal) => getObject<CaseFactoryCachedResponse>("/case-factory/cached", signal),
       explain: (req) => postForJson<CaseFactoryExplainResponse>("/case-factory/explain", req),
       generate: (req) => postForJson<CaseFactoryGenerateResponse>("/case-factory/generate", req),
+      getPersonOptions: (caseId, personaId, signal) =>
+        getObject<CaseFactoryPersonOptionsResponse>(`/case-factory/person-options?caseId=${encodeURIComponent(caseId)}&personaId=${encodeURIComponent(personaId)}`, signal),
+      generateForPerson: (req) => postForJson<CaseFactoryGenerateForPersonResponse>("/case-factory/generate-for-person", req),
       play: (caseId) => postForJson<CaseFactoryPlayResponse>("/case-factory/play", { caseId }),
       getVariantBases: (signal) => getObject<CaseFactoryVariantBasesResponse>("/case-factory/variant-bases", signal),
       createVariant: (req) => postForJson<CaseFactoryVariantResponse>("/case-factory/variant", req),

@@ -1,22 +1,20 @@
 /**
- * Person widget of the picker (#208, D-CM91): in tutor view with the Case lab enabled, each person of the picker gets a
- * disease dropdown whose default is the person's current disease (the authored case is the preset). Choosing another
- * disease generates a case from the committed replay cache (free); a combination that is not cached needs paid live
- * generation, offered only when the server reports live mode, else shown disabled ("not prepared yet"). "Adjust
- * character" opens the personality designer on the chosen case; Start plays it. The factory builds cases from dataset
- * persona rows, not from the authored people, so a changed disease maps the person to the nearest dataset row (age,
- * sex): see `nearestRow`. That mapping lives only in `nearestRow`, so it can be swapped.
+ * Person widget of the picker (#208, D-CM91, D-CM93): in tutor view with the Case lab enabled, each person of the picker gets a
+ * disease dropdown whose default is the person's current disease (the authored case is the preset). Choosing another disease
+ * keeps the person: the server builds the case from the authored persona (name, age, biography, personality, voice stay as
+ * written), only the disease part is new. Diseases the module's constraints reject for this person are disabled with the reason
+ * ("Frank Miller is 58; this case needs 60+"). A combination that is already generated replays for free; one that is not needs
+ * paid live generation, offered only when the server reports live mode, else shown disabled ("not prepared yet"). "Adjust
+ * character" opens the personality designer on the chosen case; Start plays it.
  */
 import { useEffect, useState } from "react";
 import type {
-  CaseFactoryCachedCombo,
   CaseFactoryDisease,
   CaseFactoryGenerateResponse,
-  CaseFactoryPersonaRow,
+  CaseFactoryPersonOption,
   CaseFactoryPlayResponse,
   CaseSummary,
   PersonaId,
-  Sex,
 } from "@vip/shared";
 import { ApiRequestError, type CaseLabApi } from "../api/client.js";
 import type { LabPlayOptions } from "./CaseLab.js";
@@ -24,19 +22,18 @@ import { PersonalityDesigner } from "./PersonalityDesigner.js";
 
 /** What the person widgets need from the lab routes. */
 export interface LabData {
+  /** Registry diseases (labels for the dropdown before the person's own options arrive). */
   diseases: CaseFactoryDisease[];
-  rows: CaseFactoryPersonaRow[];
-  combos: CaseFactoryCachedCombo[];
   /** The server allows paid live generation. */
   live: boolean;
 }
 
-/** Seed of the live-generated combinations (same as the committed cache). */
+/** Seed of the generated combinations (same as the committed cache). */
 const DEFAULT_SEED = 7;
 
 /**
- * Load the lab's disease list, dataset rows and cached combinations once; a failed call leaves that part empty, so the
- * picker still works without the widgets.
+ * Load the lab's disease list and live flag once; a failed call leaves that part empty, so the picker still works without
+ * the widgets.
  * @param lab Lab client, or undefined when the lab is off.
  * @returns The data, or null until loaded (and when there is no lab).
  */
@@ -48,13 +45,12 @@ export function useLabData(lab: CaseLabApi | undefined): LabData | null {
       return;
     }
     const controller = new AbortController();
-    const safe = <T,>(call: (() => Promise<T>) | undefined, fallback: T): Promise<T> => (call ? call().catch(() => fallback) : Promise.resolve(fallback));
+    const safe = <T,>(call: () => Promise<T>, fallback: T): Promise<T> => call().catch(() => fallback);
     Promise.all([
       safe(() => lab.getDiseases(controller.signal), { diseases: [] }),
-      safe(() => lab.getPersonas(controller.signal), { rows: [] }),
-      safe(() => lab.getCached(controller.signal), { combos: [] } as { combos: CaseFactoryCachedCombo[]; live?: boolean }),
-    ]).then(([d, p, c]) => {
-      if (!controller.signal.aborted) setData({ diseases: d.diseases, rows: p.rows, combos: c.combos, live: c.live === true });
+      safe(() => lab.getCached(controller.signal), { combos: [] } as { combos: unknown[]; live?: boolean }),
+    ]).then(([d, c]) => {
+      if (!controller.signal.aborted) setData({ diseases: d.diseases, live: c.live === true });
     });
     return () => controller.abort();
   }, [lab]);
@@ -79,49 +75,29 @@ function prettySlug(slug: string): string {
   return slug.replace(/-/g, " ");
 }
 
-/**
- * The dataset row nearest to a person: same sex first, then the smallest age gap, then the lowest index.
- * @param person Age and sex of the authored person.
- * @param rows Dataset rows.
- * @param allowed Row indexes to choose from (undefined = all).
- * @returns The row, or undefined when none is allowed.
- */
-export function nearestRow(person: { age: number; sex: Sex }, rows: CaseFactoryPersonaRow[], allowed?: ReadonlySet<number>): CaseFactoryPersonaRow | undefined {
-  const pool = allowed ? rows.filter((r) => allowed.has(r.index)) : rows;
-  return [...pool].sort(
-    (a, b) =>
-      Number(a.sex !== person.sex) - Number(b.sex !== person.sex) ||
-      Math.abs(a.age - person.age) - Math.abs(b.age - person.age) ||
-      a.index - b.index,
-  )[0];
-}
-
 /** How a chosen disease would be produced for a person. */
 export type Plan =
   | { kind: "authored" }
-  | { kind: "replay"; row: CaseFactoryPersonaRow; seed: number }
-  | { kind: "live"; row: CaseFactoryPersonaRow; seed: number }
+  | { kind: "replay" }
+  | { kind: "live" }
+  | { kind: "ineligible"; reasons: string[] }
   | { kind: "unavailable" };
 
 /**
- * Decide how to produce a disease for a person: the authored case, a cached replay combination with the nearest row, a
- * live generation (only when the server allows it) or nothing.
+ * Decide how to produce a disease for a person: the authored case, a replay of a generated case (free), a live generation
+ * (only when the server allows it), a refusal by the disease's constraints, or nothing yet.
  * @param disease Chosen disease slug.
  * @param ownDisease The person's authored disease.
- * @param person Age and sex of the person.
- * @param data Lab data.
+ * @param option The server's verdict for this person and disease (undefined while it is not loaded).
+ * @param live Whether the server allows paid live generation.
  * @returns The plan.
  */
-export function planFor(disease: string, ownDisease: string, person: { age: number; sex: Sex }, data: LabData): Plan {
+export function planFor(disease: string, ownDisease: string, option: CaseFactoryPersonOption | undefined, live: boolean): Plan {
   if (disease === ownDisease) return { kind: "authored" };
-  const mine = data.combos.filter((c) => c.disease === disease);
-  const cachedRow = nearestRow(person, data.rows, new Set(mine.map((c) => c.row)));
-  if (cachedRow) {
-    const seed = mine.find((c) => c.row === cachedRow.index)?.seed ?? DEFAULT_SEED;
-    return { kind: "replay", row: cachedRow, seed };
-  }
-  const row = data.live ? nearestRow(person, data.rows) : undefined;
-  return row ? { kind: "live", row, seed: DEFAULT_SEED } : { kind: "unavailable" };
+  if (!option) return { kind: "unavailable" };
+  if (!option.eligible) return { kind: "ineligible", reasons: option.reasons };
+  if (option.cached) return { kind: "replay" };
+  return live ? { kind: "live" } : { kind: "unavailable" };
 }
 
 /**
@@ -162,11 +138,25 @@ export function PersonBuilder({ lab, data, caseId, person, onPlay }: PersonBuild
   const [made, setMade] = useState<{ gen: CaseFactoryGenerateResponse; play: CaseFactoryPlayResponse } | null>(null);
   const [busy, setBusy] = useState<"generate" | "start" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [verdicts, setVerdicts] = useState<CaseFactoryPersonOption[] | null>(null);
 
-  const plan = planFor(disease, own, person, data);
-  const options = data.diseases.some((d) => d.id === own) ? data.diseases : [{ id: own, label: prettySlug(own) }, ...data.diseases];
-  const label = (id: string): string => options.find((d) => d.id === id)?.label ?? prettySlug(id);
-  const planOf = (id: string): Plan => planFor(id, own, person, data);
+  // The server runs each disease module's constraints on this authored person (free, no LLM).
+  useEffect(() => {
+    if (!person.personaId) return;
+    const controller = new AbortController();
+    lab
+      .getPersonOptions(caseId, person.personaId, controller.signal)
+      .then((r) => setVerdicts(r.options))
+      .catch(() => setVerdicts([]));
+    return () => controller.abort();
+  }, [lab, caseId, person.personaId]);
+
+  const optionOf = (id: string): CaseFactoryPersonOption | undefined => verdicts?.find((o) => o.disease === id);
+  const planOf = (id: string): Plan => planFor(id, own, optionOf(id), data.live);
+  const plan = planOf(disease);
+  const ids = [own, ...(verdicts ?? []).map((o) => o.disease).filter((id) => id !== own)];
+  const label = (id: string): string => optionOf(id)?.label ?? data.diseases.find((d) => d.id === id)?.label ?? prettySlug(id);
+  const blocked = ids.map((id) => ({ id, plan: planOf(id) })).filter((x): x is { id: string; plan: Extract<Plan, { kind: "ineligible" }> } => x.plan.kind === "ineligible");
   const target = made ? { caseId: made.play.caseId, personaId: made.play.personaIds[0] } : plan.kind === "authored" ? { caseId, personaId: person.personaId } : null;
 
   /**
@@ -182,15 +172,15 @@ export function PersonBuilder({ lab, data, caseId, person, onPlay }: PersonBuild
   }
 
   /**
-   * Generate the case for the chosen disease (replay, or live when planned) and make it startable.
+   * Generate the case for the chosen disease with the same person (replay, or live when planned) and make it startable.
    * @returns Nothing.
    */
   function generate(): void {
-    if (plan.kind !== "replay" && plan.kind !== "live") return;
+    if ((plan.kind !== "replay" && plan.kind !== "live") || !person.personaId) return;
     setBusy("generate");
     setError(null);
     lab
-      .generate({ disease, row: plan.row.index, seed: plan.seed, mode: plan.kind === "live" ? "live" : "replay" })
+      .generateForPerson({ baseCaseId: caseId, personaId: person.personaId, disease, seed: DEFAULT_SEED, mode: plan.kind === "live" ? "live" : "replay" })
       .then(async (gen) => ({ gen, play: await lab.play(gen.caseId) }))
       .then(setMade)
       .catch((e: unknown) => setError(messageOf(e)))
@@ -221,12 +211,12 @@ export function PersonBuilder({ lab, data, caseId, person, onPlay }: PersonBuild
       <label className="builder__field">
         <span>Disease</span>
         <select value={disease} aria-label={`Disease for ${person.name}`} onChange={(e) => choose(e.target.value)}>
-          {options.map((d) => {
-            const p = planOf(d.id);
+          {ids.map((id) => {
+            const p = planOf(id);
             return (
-              <option key={d.id} value={d.id} disabled={p.kind === "unavailable"}>
-                {d.label}
-                {d.id === own ? " (current)" : p.kind === "unavailable" ? " (not prepared yet)" : p.kind === "live" ? " (live, paid)" : ""}
+              <option key={id} value={id} disabled={p.kind === "unavailable" || p.kind === "ineligible"}>
+                {label(id)}
+                {id === own ? " (current)" : p.kind === "ineligible" ? " (not eligible)" : p.kind === "unavailable" ? " (not prepared yet)" : p.kind === "live" ? " (live, paid)" : ""}
               </option>
             );
           })}
@@ -235,9 +225,18 @@ export function PersonBuilder({ lab, data, caseId, person, onPlay }: PersonBuild
       {plan.kind === "authored" && <p className="builder__note">Current case, the preset. Change the disease, or adjust the character.</p>}
       {(plan.kind === "replay" || plan.kind === "live") && (
         <p className="builder__note">
-          {label(disease)}: new patient from the dataset, {plan.row.age} {plan.row.sex === "male" ? "m" : "f"}, {plan.row.occupation} (nearest to {person.name}).
-          {plan.kind === "live" ? " Not cached: live generation is paid." : " Cached, free."}
+          {label(disease)}: {person.name} stays the same person (name, background, personality, voice); only the disease changes.
+          {plan.kind === "live" ? " Not generated yet: live generation is paid." : " Already generated, free."}
         </p>
+      )}
+      {blocked.length > 0 && (
+        <ul className="builder__why" aria-label={`Diseases not eligible for ${person.name}`}>
+          {blocked.map((b) => (
+            <li key={b.id}>
+              <strong>{label(b.id)}:</strong> {b.plan.reasons[0] ?? `${person.name} does not fit this case.`}
+            </li>
+          ))}
+        </ul>
       )}
       {error && (
         <p className="lab__error" role="alert">

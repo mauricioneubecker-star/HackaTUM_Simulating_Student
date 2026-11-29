@@ -35,6 +35,8 @@ import type {
   CaseFactoryDiseasesResponse,
   CaseFactoryExplainResponse,
   CaseFactoryGenerateResponse,
+  CaseFactoryPersonOption,
+  CaseFactoryPersonOptionsResponse,
   CaseFactoryPersonasResponse,
   CaseFactoryPersonalityView,
   CaseFactoryPlayResponse,
@@ -52,6 +54,7 @@ import { BindingRejectedError } from "../../../spikes/case-factory/src/binding/d
 import { DEFAULT_LEDGER } from "../../../spikes/case-factory/src/cli.js";
 import { defaultLints } from "../../../spikes/case-factory/src/lints.js";
 import { defaultOutDir, explain, generate } from "../../../spikes/case-factory/src/pipeline.js";
+import { authoredCaseId, authoredRow, type AuthoredPersonaInput } from "../../../spikes/case-factory/src/persona/authored.js";
 import { DEFAULT_ROWS_PATH, loadRows, samplePersona } from "../../../spikes/case-factory/src/persona/sample.js";
 import { createRealStages, slugOf, PersonaRejectedError } from "../../../spikes/case-factory/src/stages-real.js";
 import { WriteRefusedError } from "../../../spikes/case-factory/src/writer.js";
@@ -125,6 +128,14 @@ const ExplainSchema = z.object({
   seed: z.number().int().min(0).max(2_147_483_647),
 });
 const GenerateSchema = ExplainSchema.extend({ mode: z.enum(["replay", "live"]) });
+const PersonKeySchema = z.object({ caseId: z.string().min(1).max(200), personaId: z.string().min(1).max(200) });
+const GenerateForPersonSchema = z.object({
+  baseCaseId: z.string().min(1).max(200),
+  personaId: z.string().min(1).max(200),
+  disease: z.string().regex(/^[a-z0-9][a-z0-9-]*$/, "unsafe disease id"),
+  mode: z.enum(["replay", "live"]),
+  seed: z.number().int().min(0).max(2_147_483_647).default(7),
+});
 const ScriptQuerySchema = z.object({ caseId: z.string().min(1).max(200), personaId: z.string().min(1).max(200) });
 const PlaySchema = z.object({ caseId: z.string().min(1).max(200) });
 const OceanSchema = z.object({ O: z.number().finite(), C: z.number().finite(), E: z.number().finite(), A: z.number().finite(), N: z.number().finite() }).strict();
@@ -189,6 +200,17 @@ function constraintsOf(v: Verdict): CaseFactoryConstraint[] {
     message: f.message,
     ...(f.suggestion ? { suggestion: f.suggestion } : {}),
   }));
+}
+
+/**
+ * Reader-friendly reason of a rejected constraint line of `explain` ("row 5: 58-year-old man, <label> module: people aged
+ * 60 to 120, person is 58 (hard) → rejected"): the stand-in row and the verdict wording are dropped, the person's name leads.
+ * @param name Person's name.
+ * @param message Constraint message.
+ * @returns e.g. "Frank Miller: community-acquired pneumonia module: people aged 60 to 120, person is 58".
+ */
+export function reasonOf(name: string, message: string): string {
+  return `${name}: ${message.replace(/^row \d+: [^,]+, /, "").replace(/ \((hard|warn)\) → \w+$/, "")}`;
 }
 
 /**
@@ -335,10 +357,11 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
    * @param disease Disease slug.
    * @param row Row index.
    * @param seed Seed.
+   * @param st Stages (default: the dataset-row ones; the authored-person routes pass stages built from the person).
    * @returns The wire response.
    */
-  const explainOf = async (llm: CachedLlm, disease: string, row: number, seed: number): Promise<CaseFactoryExplainResponse> => {
-    const r = await explain({ disease, row, seed, llm, stages });
+  const explainOf = async (llm: CachedLlm, disease: string, row: number, seed: number, st: Stages = stages): Promise<CaseFactoryExplainResponse> => {
+    const r = await explain({ disease, row, seed, llm, stages: st });
     return { row, accepted: r.verdict.ok, enriched: r.enriched, constraints: constraintsOf(r.verdict), text: r.text };
   };
 
@@ -396,28 +419,34 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
     }
   });
 
-  app.post("/api/case-factory/generate", async (req): Promise<CaseFactoryGenerateResponse> => {
-    const body = parse(GenerateSchema, req.body);
-    if (body.mode === "live" && !opts.live) throw new ApiHttpError(403, "live_disabled");
-    await checkDisease(body.disease);
-    const row = resolveRow(body.row, body.seed);
+  /**
+   * Generate one case (replay or live) with the given stages and shape the wire response. Live runs are serialised and
+   * counted against the process cap; paid calls count even when the generate fails later.
+   * @param mode Replay (free) or live (paid).
+   * @param disease Disease slug.
+   * @param row Dataset row, or the authored person's stand-in row.
+   * @param seed Seed.
+   * @param st Stages (dataset-row ones, or built from an authored person).
+   * @returns The response.
+   */
+  const produce = (mode: "replay" | "live", disease: string, row: number, seed: number, st: Stages): Promise<CaseFactoryGenerateResponse> => {
     const run = async (): Promise<CaseFactoryGenerateResponse> => {
       let client: ReturnType<typeof clientFor> | undefined;
       try {
-        client = clientFor(body.mode === "live");
+        client = clientFor(mode === "live");
         const { llm } = client;
-        const r = await generateWith(llm, body.disease, row, body.seed);
+        const r = await generateWith(llm, disease, row, seed, st);
         const caseId = caseIdOf(r.casePath);
         const caseFile = await readGeneratedCase(opts.generatedDir, caseId);
         if (!caseFile) throw new ApiHttpError(500, "internal");
         const lock = JSON.parse(await readFile(r.lockPath, "utf8")) as { auditRounds?: CaseFactoryAuditRound[]; findings?: { message: string; severity?: string }[] };
         // Free: after a generate run the enrichment is cached, so the post-enrichment checks are included.
-        const after = await explainOf(llm, body.disease, row, body.seed);
+        const after = await explainOf(llm, disease, row, seed, st);
         const lockWarnings = (lock.findings ?? []).filter((f) => f.severity !== "error").map((f) => f.message);
         return {
           caseId,
           row,
-          mode: body.mode,
+          mode,
           explain: after,
           auditRounds: (lock.auditRounds ?? []).map((a) => ({ round: a.round, model: a.model, findings: a.findings, previous: a.previous })),
           warnings: [...new Set([...r.warnings, ...lockWarnings])],
@@ -426,12 +455,18 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
       } catch (e) {
         return await fail(e);
       } finally {
-        // Paid calls count even when the generate failed later.
         client?.settle();
         await client?.flush();
       }
     };
-    return body.mode === "live" ? serialised(run) : run();
+    return mode === "live" ? serialised(run) : run();
+  };
+
+  app.post("/api/case-factory/generate", async (req): Promise<CaseFactoryGenerateResponse> => {
+    const body = parse(GenerateSchema, req.body);
+    if (body.mode === "live" && !opts.live) throw new ApiHttpError(403, "live_disabled");
+    await checkDisease(body.disease);
+    return produce(body.mode, body.disease, resolveRow(body.row, body.seed), body.seed, stages);
   });
 
   /**
@@ -440,10 +475,11 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
    * @param disease Disease slug.
    * @param row Row.
    * @param seed Seed.
+   * @param st Stages.
    * @returns Written paths and warnings.
    */
-  async function generateWith(llm: CachedLlm, disease: string, row: number, seed: number): Promise<Awaited<ReturnType<typeof generate>>> {
-    return generate({ disease, row, seed, llm, stages, outDir: opts.generatedDir, lints: defaultLints });
+  async function generateWith(llm: CachedLlm, disease: string, row: number, seed: number, st: Stages): Promise<Awaited<ReturnType<typeof generate>>> {
+    return generate({ disease, row, seed, llm, stages: st, outDir: opts.generatedDir, lints: defaultLints });
   }
 
   app.post("/api/case-factory/play", async (req): Promise<CaseFactoryPlayResponse> => {
@@ -454,6 +490,59 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
   });
 
   if (!cases) return;
+
+  /**
+   * An authored person (#208, D-CM93): found in the case repository (or the generated folder), as pipeline input.
+   * @param baseCaseId Case the person was authored in.
+   * @param personaId Persona id.
+   * @returns The person and the stages built from it.
+   * @throws ApiHttpError 404 `unknown_case` / `unknown_persona`.
+   */
+  const authoredOf = async (baseCaseId: string, personaId: string): Promise<{ input: AuthoredPersonaInput; stages: Stages; row: number }> => {
+    const caseFile = (await cases.get(baseCaseId)) ?? (await readGeneratedCase(opts.generatedDir, baseCaseId));
+    if (!caseFile) throw new ApiHttpError(404, "unknown_case");
+    const persona = caseFile.personas.find((p) => p.id === personaId);
+    if (!persona) throw new ApiHttpError(404, "unknown_persona");
+    const input: AuthoredPersonaInput = { baseCaseId: caseFile.caseId, persona };
+    return {
+      input,
+      row: authoredRow(input),
+      stages: createRealStages({ ...(opts.registryDir ? { registryDir: opts.registryDir } : {}), authored: input }),
+    };
+  };
+
+  /** #208: per disease, whether this authored person is eligible (module constraints, free, no LLM) and whether a case is already generated. */
+  app.get("/api/case-factory/person-options", async (req): Promise<CaseFactoryPersonOptionsResponse> => {
+    const { caseId, personaId } = parse(PersonKeySchema, req.query);
+    const { input, stages: st, row } = await authoredOf(caseId, personaId);
+    const llm = clientFor(false).llm;
+    const options: CaseFactoryPersonOption[] = await Promise.all(
+      (await diseaseSlugs(registryDir)).map(async (id): Promise<CaseFactoryPersonOption> => {
+        const m = JSON.parse(await readFile(join(registryDir, `${id}.module.json`), "utf8")) as { label?: string };
+        const label = m.label ?? id;
+        const done = authoredCaseId(input, id, 7);
+        const cached = (await readGeneratedCase(opts.generatedDir, done)) !== undefined;
+        try {
+          const v = await explainOf(llm, id, row, 7, st);
+          const reasons = v.constraints.filter((c) => c.status === "reject").map((c) => reasonOf(input.persona.person.name, c.message));
+          return { disease: id, label, eligible: v.accepted, reasons, cached, ...(cached ? { caseId: done } : {}) };
+        } catch {
+          // An explain that cannot run is not a verdict: keep the disease selectable and let generate report the error.
+          return { disease: id, label, eligible: true, reasons: [], cached, ...(cached ? { caseId: done } : {}) };
+        }
+      }),
+    );
+    return { caseId: input.baseCaseId, personaId: input.persona.id, options };
+  });
+
+  /** #208: the same authored person with another disease: person, personality and voice stay, only the disease part is new. */
+  app.post("/api/case-factory/generate-for-person", async (req): Promise<CaseFactoryGenerateResponse> => {
+    const body = parse(GenerateForPersonSchema, req.body);
+    if (body.mode === "live" && !opts.live) throw new ApiHttpError(403, "live_disabled");
+    await checkDisease(body.disease);
+    const { stages: st, row } = await authoredOf(body.baseCaseId, body.personaId);
+    return produce(body.mode, body.disease, row, body.seed, st);
+  });
 
   app.get("/api/case-factory/variant-bases", async (): Promise<CaseFactoryVariantBasesResponse> => {
     const { cases: list } = await cases.list();

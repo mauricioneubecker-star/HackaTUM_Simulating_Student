@@ -16,6 +16,7 @@ import { citedIds, readExcerptFile, renderExcerpts } from "./guidelines.js";
 import { evaluateModule } from "./constraints/module.js";
 import { DiseaseModule as DiseaseModuleSchema } from "./disease/schema.js";
 import { ENRICH_PROMPT_VERSION, ENRICH_PROMPT_VERSION_V3, type EnrichVersion, EnrichmentSchema, enrichPersona, type JsonLlm } from "./persona/enrich.js";
+import { type AuthoredPersonaInput } from "./persona/authored.js";
 import { NAMES_VERSION, drawFirstName, drawSurname } from "./persona/names.js";
 import { rowSubstream } from "./persona/prng.js";
 import { formerOccupation, isRetired, occupationEnglish, stripInvisible } from "./persona/occupation.js";
@@ -58,6 +59,47 @@ export interface RealStagesOptions {
    * `lie-rule@2` and `behaviourMap: "behaviour-map@1"` alone reproduces the pre-#163 cases.
    */
   lieRule?: LieRuleVersion;
+  /**
+   * Build from an authored case persona instead of a dataset row (#208, D-CM93): the persona stage and the pre-screen use it
+   * (no LLM, no dataset); the person, personality and voice stay as written, and only the disease part is drafted. The caller
+   * passes `authoredRow(...)` as the run's `row`.
+   */
+  authored?: AuthoredPersonaInput;
+}
+
+/**
+ * Persona draft of an authored persona (pure, no LLM): identity and personality verbatim, constraint row from its demographics,
+ * timeline facts from the assembly's exposure parameters. Job tenure, children and household claims are not known, so those
+ * constraints have nothing to check.
+ * @param a Authored persona.
+ * @param exposures Timeline facts for the persona's age.
+ * @param row Stand-in row ({@link authoredRow}).
+ * @returns The draft.
+ */
+export function authoredDraft(a: AuthoredPersonaInput, exposures: PersonaFacts, row: number): PersonaDraft {
+  const { persona } = a;
+  const person = persona.person as PersonaDraft["person"] & { maritalStatus?: string; householdType?: string };
+  return {
+    id: `persona:authored-${a.baseCaseId}-${persona.id}`,
+    schema: "vip-registry/0.1",
+    review: { status: "reviewed", scope: "persona" },
+    provenance: [{ kind: "author", ref: `${a.baseCaseId}/${persona.id}` }],
+    rowIndex: row,
+    person: persona.person,
+    personality: persona.personality,
+    family: "",
+    hobbies: [],
+    speechStyle: persona.personality.rules.do.join("; "),
+    authored: { baseCaseId: a.baseCaseId, personaId: persona.id },
+    constraintRow: {
+      index: row,
+      age: person.age,
+      sex: person.sex === "female" ? "female" : "male",
+      ...(person.householdType ? { householdType: person.householdType } : {}),
+      ...(person.maritalStatus ? { maritalStatus: person.maritalStatus } : {}),
+    },
+    facts: exposures,
+  };
 }
 
 /**
@@ -189,12 +231,21 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
     },
 
     async prescreen(ctx, disease): Promise<Verdict> {
+      if (opts.authored) {
+        const d = authoredDraft(opts.authored, exposureFacts(assemblyOf(ctx), opts.authored.persona.person.age, { seed: ctx.seed, row: ctx.row }), ctx.row);
+        return verdictOf(disease.label, d.constraintRow, evaluateModule(disease, d.constraintRow, d.facts));
+      }
       const seeded = samplePersona(loadRows(opts.rowsPath ?? DEFAULT_ROWS_PATH), ctx.seed, ctx.row);
       const row = constraintRowOf(seeded.rowIndex, seeded.row);
       return verdictOf(disease.label, row, evaluateModule(disease, row, exposureFacts(assemblyOf(ctx), row.age, { seed: ctx.seed, row: seeded.rowIndex })));
     },
 
     async persona(ctx): Promise<PersonaDraft> {
+      if (opts.authored) {
+        ctx.recordInput(`authored-persona:${opts.authored.baseCaseId}/${opts.authored.persona.id}`, JSON.stringify(opts.authored.persona));
+        ctx.recordPrompt("behaviour-map", "authored");
+        return authoredDraft(opts.authored, exposureFacts(assemblyOf(ctx), opts.authored.persona.person.age, { seed: ctx.seed, row: ctx.row }), ctx.row);
+      }
       const rows = loadRows(opts.rowsPath ?? DEFAULT_ROWS_PATH);
       const seeded = samplePersona(rows, ctx.seed, ctx.row, behaviourMap);
       ctx.recordInput(`dataset-row:${seeded.rowIndex}`, JSON.stringify(seeded.row));

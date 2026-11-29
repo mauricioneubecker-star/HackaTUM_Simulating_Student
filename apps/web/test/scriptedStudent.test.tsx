@@ -132,6 +132,7 @@ function appLab(): CaseLabApi {
   return panelLab({
     getVariantBases: vi.fn(async () => bases),
     getDiseases: vi.fn(async () => ({ diseases: [{ id: "angina-stable", label: "angina" }] })),
+    getPersonOptions: vi.fn(async () => ({ caseId: "", personaId: "P-x" as const, options: [] })),
     getPersonas: vi.fn(async () => ({ rows: [{ index: 0, age: 58, sex: "male" as const, occupation: "x", place: "y", household: "z" }] })),
     getCached: vi.fn(async () => ({ combos: [{ disease: "angina-stable", row: 0, seed: 7, caseId: "gen-x-1" }] })),
     explain: vi.fn(async () => ({ row: 0, accepted: true, enriched: true, constraints: [], text: "" })),

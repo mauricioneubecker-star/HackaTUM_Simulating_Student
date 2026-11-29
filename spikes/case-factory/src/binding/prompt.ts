@@ -29,8 +29,9 @@ export function personaProfile(p: PersonaDraft, opts: { migrationBackground?: bo
       : `Name: ${p.person.name}; ${p.person.age}-year-old ${p.person.sex}; occupation (German dataset value): "${p.person.occupation ?? "n/a"}".`,
     demographicsLine(opts.migrationBackground === false ? { ...p.person, migrationBackground: undefined } : p.person) ?? "",
     `Biography: ${p.person.biography}`,
-    `Family: ${p.family}`,
-    `Hobbies: ${p.hobbies.join(", ")}`,
+    // An authored persona has no separate family/hobbies text (they are part of the biography); the lines are left out.
+    p.family ? `Family: ${p.family}` : "",
+    p.hobbies.length ? `Hobbies: ${p.hobbies.join(", ")}` : "",
     `Speech style: ${p.speechStyle}`,
     `Behaviour: style ${b.style}, verbosity ${b.verbosity}, disclosure policy ${b.disclosurePolicy}.`,
     o ? `Big Five T-scores (50 = average): O${o.O} C${o.C} E${o.E} A${o.A} N${o.N}.` : "",

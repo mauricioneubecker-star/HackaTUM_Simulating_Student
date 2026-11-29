@@ -3,51 +3,52 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CaseFactoryPersonaRow } from "@vip/shared";
+import type { CaseFactoryPersonOption } from "@vip/shared";
 import { FIXTURE_CASES } from "@vip/shared/testing";
 import type { CaseLabApi } from "../src/api/client.js";
 import { Picker } from "../src/components/Picker.js";
-import { diseaseOfCase, nearestRow, planFor, type LabData } from "../src/components/PersonBuilder.js";
+import { diseaseOfCase, planFor, type LabData } from "../src/components/PersonBuilder.js";
 
 afterEach(cleanup);
 
-const ROWS: CaseFactoryPersonaRow[] = [
-  { index: 0, age: 58, sex: "male", occupation: "Warendisponent", place: "Warendorf", household: "x" },
-  { index: 1, age: 17, sex: "female", occupation: "Schueler", place: "Hamm", household: "x" },
-  { index: 2, age: 61, sex: "female", occupation: "Lehrerin", place: "Soest", household: "x" },
-  { index: 3, age: 30, sex: "male", occupation: "Koch", place: "Hamm", household: "x" },
-];
 const DISEASES = [
   { id: "angina-stable", label: "stable angina" },
   { id: "pneumonia-cap", label: "pneumonia" },
-  { id: "t2dm", label: "type 2 diabetes" },
+  { id: "t2dm-newonset", label: "type 2 diabetes" },
 ];
-const COMBOS = [
-  { disease: "pneumonia-cap", row: 2, seed: 7, caseId: "gen-pneumonia-cap-r2-s7" },
-  { disease: "pneumonia-cap", row: 3, seed: 7, caseId: "gen-pneumonia-cap-r3-s7" },
+const DATA: LabData = { diseases: DISEASES, live: false };
+
+/** Server verdicts for Frank (58): pneumonia needs 60+, t2dm is not generated yet, angina is his own. */
+const FRANK_OPTIONS: CaseFactoryPersonOption[] = [
+  { disease: "angina-stable", label: "stable angina", eligible: true, reasons: [], cached: false },
+  { disease: "pneumonia-cap", label: "pneumonia", eligible: false, reasons: ["Frank Miller: pneumonia module: people aged 60 to 120, person is 58"], cached: false },
+  { disease: "t2dm-newonset", label: "type 2 diabetes", eligible: true, reasons: [], cached: false },
 ];
-const DATA: LabData = { diseases: DISEASES, rows: ROWS, combos: COMBOS, live: false };
+/** Same, but t2dm already generated for Frank. */
+const FRANK_CACHED = FRANK_OPTIONS.map((o) => (o.disease === "t2dm-newonset" ? { ...o, cached: true, caseId: "gen-keep-t2dm-newonset-angina-stable-001-p-downplayer-s7" } : o));
 
 /**
  * Fake lab client (no network, no paid call).
  * @param live Whether the server reports live mode.
+ * @param options Verdicts the server returns for any person.
  * @returns The client.
  */
-function fakeLab(live = false): CaseLabApi {
+function fakeLab(live = false, options: CaseFactoryPersonOption[] = FRANK_OPTIONS): CaseLabApi {
   return {
     getDiseases: vi.fn(async () => ({ diseases: DISEASES })),
-    getPersonas: vi.fn(async () => ({ rows: ROWS })),
-    getCached: vi.fn(async () => ({ combos: COMBOS, ...(live ? { live: true } : {}) })),
-    generate: vi.fn(async (req) => ({
-      caseId: `gen-${req.disease}-r${req.row}-s7`,
-      row: req.row ?? 0,
+    getCached: vi.fn(async () => ({ combos: [], ...(live ? { live: true } : {}) })),
+    getPersonOptions: vi.fn(async (caseId: string, personaId: string) => ({ caseId, personaId, options })),
+    generateForPerson: vi.fn(async (req) => ({
+      caseId: `gen-keep-${req.disease}-angina-stable-001-p-downplayer-s7`,
+      row: 1_234_567,
       mode: req.mode,
       explain: { row: 0, accepted: true, enriched: true, constraints: [], text: "" },
       auditRounds: [],
       warnings: [],
-      card: { personaName: "Karla Roth", age: 61, sex: "female" as const, occupation: "Lehrerin", opener: "Hi", ice: [], review: "unreviewed" as const },
+      card: { personaName: "Frank Miller", age: 58, sex: "male" as const, occupation: "Warendisponent", opener: "Hi", ice: [], review: "unreviewed" as const },
     })),
-    play: vi.fn(async (caseId: string) => ({ caseId, personaIds: ["P-gen"], summary: { caseId, setting: "GP" as const, doorNote: "", review: "unreviewed" as const, personas: [] } })),
+    generate: vi.fn(),
+    play: vi.fn(async (caseId: string) => ({ caseId, personaIds: ["P-downplayer"], summary: { caseId, setting: "GP" as const, doorNote: "", review: "unreviewed" as const, personas: [] } })),
     getScript: vi.fn(async () => {
       throw new Error("no script");
     }),
@@ -73,19 +74,14 @@ describe("planning helpers", () => {
     expect(diseaseOfCase("migraine-noaura-001")).toBe("migraine-noaura");
   });
 
-  it("picks the nearest row: same sex first, then the smallest age gap", () => {
-    expect(nearestRow({ age: 58, sex: "male" }, ROWS)?.index).toBe(0);
-    expect(nearestRow({ age: 58, sex: "female" }, ROWS)?.index).toBe(2);
-    expect(nearestRow({ age: 58, sex: "female" }, ROWS, new Set([1, 3]))?.index).toBe(1);
-    expect(nearestRow({ age: 58, sex: "male" }, ROWS, new Set())).toBeUndefined();
-  });
-
-  it("plans authored, replay, live and unavailable", () => {
-    const p = { age: 58, sex: "male" as const };
-    expect(planFor("angina-stable", "angina-stable", p, DATA).kind).toBe("authored");
-    expect(planFor("pneumonia-cap", "angina-stable", p, DATA)).toMatchObject({ kind: "replay", row: { index: 3 } });
-    expect(planFor("t2dm", "angina-stable", p, DATA).kind).toBe("unavailable");
-    expect(planFor("t2dm", "angina-stable", p, { ...DATA, live: true })).toMatchObject({ kind: "live", row: { index: 0 }, seed: 7 });
+  it("plans authored, replay, live, ineligible and unavailable from the server's verdict", () => {
+    const [own, pneumonia, t2dm] = FRANK_OPTIONS as [CaseFactoryPersonOption, CaseFactoryPersonOption, CaseFactoryPersonOption];
+    expect(planFor("angina-stable", "angina-stable", own, false).kind).toBe("authored");
+    expect(planFor("pneumonia-cap", "angina-stable", pneumonia, true)).toMatchObject({ kind: "ineligible", reasons: [expect.stringContaining("58")] });
+    expect(planFor("t2dm-newonset", "angina-stable", { ...t2dm, cached: true }, false).kind).toBe("replay");
+    expect(planFor("t2dm-newonset", "angina-stable", t2dm, false).kind).toBe("unavailable");
+    expect(planFor("t2dm-newonset", "angina-stable", t2dm, true).kind).toBe("live");
+    expect(planFor("t2dm-newonset", "angina-stable", undefined, true).kind).toBe("unavailable");
   });
 });
 
@@ -102,35 +98,46 @@ describe("Picker person widgets", () => {
     expect(screen.getAllByText(/Current case, the preset/).length).toBeGreaterThan(0);
   });
 
-  it("disables a disease that is not cached with a reason when live is off", async () => {
+  it("disables an ineligible disease and shows the reason (the module's constraint on the authored person)", async () => {
+    renderPicker(fakeLab());
+    const select = await screen.findByLabelText("Disease for Frank Miller");
+    const pneumonia = (await within(select).findByRole("option", { name: /pneumonia/ })) as HTMLOptionElement;
+    expect(pneumonia.disabled).toBe(true);
+    expect(pneumonia.textContent).toContain("not eligible");
+    expect(await screen.findAllByText(/Frank Miller: pneumonia module: people aged 60 to 120, person is 58/)).not.toHaveLength(0);
+  });
+
+  it("disables an eligible disease that is not generated yet when live is off", async () => {
     renderPicker(fakeLab(false));
     const select = await screen.findByLabelText("Disease for Frank Miller");
-    const t2dm = within(select).getByRole("option", { name: /type 2 diabetes/ }) as HTMLOptionElement;
+    const t2dm = (await within(select).findByRole("option", { name: /type 2 diabetes/ })) as HTMLOptionElement;
     expect(t2dm.disabled).toBe(true);
     expect(t2dm.textContent).toContain("not prepared yet");
   });
 
-  it("offers a not cached disease as live (paid) only when the server reports live", async () => {
+  it("offers a not generated disease as live (paid) only when the server reports live", async () => {
     renderPicker(fakeLab(true));
     const select = await screen.findByLabelText("Disease for Frank Miller");
-    const t2dm = within(select).getByRole("option", { name: /type 2 diabetes/ }) as HTMLOptionElement;
+    const t2dm = (await within(select).findByRole("option", { name: /type 2 diabetes/ })) as HTMLOptionElement;
     expect(t2dm.disabled).toBe(false);
     expect(t2dm.textContent).toContain("live, paid");
   });
 
-  it("generates a cached disease through replay (never live), then Start plays it", async () => {
-    const lab = fakeLab(false);
+  it("keeps the person: generates with the authored case and persona (replay, never live, no dataset row), then Start plays it", async () => {
+    const lab = fakeLab(false, FRANK_CACHED);
     const { onLabPlay } = renderPicker(lab);
     const select = await screen.findByLabelText("Disease for Frank Miller");
-    await userEvent.selectOptions(select, "pneumonia-cap");
+    await waitFor(() => expect((within(select).getByRole("option", { name: /type 2 diabetes/ }) as HTMLOptionElement).disabled).toBe(false));
+    await userEvent.selectOptions(select, "t2dm-newonset");
     const widget = screen.getByLabelText("Build a case for Frank Miller");
+    expect(within(widget).getByText(/Frank Miller stays the same person/)).toBeTruthy();
     await userEvent.click(within(widget).getByRole("button", { name: "Generate" }));
-    expect(lab.generate).toHaveBeenCalledWith({ disease: "pneumonia-cap", row: 3, seed: 7, mode: "replay" });
-    expect(lab.play).toHaveBeenCalledWith("gen-pneumonia-cap-r3-s7");
+    expect(lab.generateForPerson).toHaveBeenCalledWith({ baseCaseId: expect.any(String), personaId: expect.stringMatching(/^P-/), disease: "t2dm-newonset", seed: 7, mode: "replay" });
+    expect(lab.generate).not.toHaveBeenCalled();
+    expect(lab.play).toHaveBeenCalledWith("gen-keep-t2dm-newonset-angina-stable-001-p-downplayer-s7");
     await userEvent.click(await within(widget).findByRole("button", { name: "Start" }));
     await waitFor(() => expect(onLabPlay).toHaveBeenCalledTimes(1));
-    expect(onLabPlay.mock.calls[0]![0]).toBe("gen-pneumonia-cap-r3-s7");
-    expect(onLabPlay.mock.calls[0]![1]).toBe("P-gen");
+    expect(onLabPlay.mock.calls[0]![0]).toBe("gen-keep-t2dm-newonset-angina-stable-001-p-downplayer-s7");
     expect(onLabPlay.mock.calls[0]![3]).toBe(false);
   });
 

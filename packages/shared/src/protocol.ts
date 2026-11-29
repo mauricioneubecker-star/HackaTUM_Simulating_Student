@@ -212,6 +212,42 @@ export interface CaseFactoryGenerateResponse {
   card: CaseFactoryCaseCard;
 }
 
+/**
+ * One disease option for an authored person (since §4 0.2.31, #208, D-CM93): the same person with another disease.
+ * `eligible` comes from the module's own constraint check run on the authored persona (free, no LLM).
+ */
+export interface CaseFactoryPersonOption {
+  /** Registry slug. */
+  disease: string;
+  label: string;
+  /** The module's hard constraints accept the person. */
+  eligible: boolean;
+  /** Reason lines of the failed hard constraints, e.g. "Frank Miller is 58; this case needs 60+" (empty when eligible). */
+  reasons: string[];
+  /** A case for this person and disease is already generated, so replay is free. */
+  cached: boolean;
+  /** Its case id when cached. */
+  caseId?: string;
+}
+/** GET /api/case-factory/person-options?caseId=&personaId= → 200. */
+export interface CaseFactoryPersonOptionsResponse {
+  caseId: string;
+  personaId: PersonaId;
+  options: CaseFactoryPersonOption[];
+}
+/** Body of POST /api/case-factory/generate-for-person: keeps the authored person, changes only the disease. */
+export interface CaseFactoryGenerateForPersonRequest {
+  /** Case the person was authored in. */
+  baseCaseId: string;
+  personaId: PersonaId;
+  disease: string;
+  mode: "replay" | "live";
+  /** Default 7. */
+  seed?: number;
+}
+/** POST /api/case-factory/generate-for-person → 200 (same shape as generate; `row` is a stand-in key, not a dataset row). */
+export type CaseFactoryGenerateForPersonResponse = CaseFactoryGenerateResponse;
+
 /** Body of POST /api/case-factory/play. */
 export interface CaseFactoryPlayRequest {
   caseId: string;

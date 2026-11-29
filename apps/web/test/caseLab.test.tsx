@@ -86,6 +86,8 @@ afterEach(() => {
 function fakeLab(over: Partial<CaseLabApi> = {}): CaseLabApi {
   return {
     getDiseases: vi.fn(async () => ({ diseases: [{ id: "angina-stable", label: "stable angina pectoris" }] })),
+    getPersonOptions: vi.fn(async () => ({ caseId: "", personaId: "P-x" as const, options: [] })),
+    generateForPerson: vi.fn(),
     getPersonas: vi.fn(async () => ({ rows: [{ index: 0, age: 58, sex: "male" as const, occupation: "Warendisponent", place: "Warendorf, NRW", household: "Paare mit Kind(ern)" }, { index: 2, age: 61, sex: "female" as const, occupation: "Lehrerin", place: "Soest, NRW", household: "Alleinlebend" }, { index: 1, age: 17, sex: "female" as const, occupation: "Schueler", place: "Hamm, NRW", household: "Paare mit Kind(ern)" }] })),
     explain: vi.fn(async (req) => ({
       row: req.row ?? 3,
