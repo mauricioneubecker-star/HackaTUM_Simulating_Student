@@ -102,14 +102,15 @@ aside.notes::before{content:"Speaker notes: ";font-weight:600}
   <h2>Latency, measured per hop</h2>
   <p>Target: first patient audio <b>p50 ≤ 2.0 s</b> after the student stops (rules Director), ≤ 2.5 s with the LLM brain. The stretch goal is ~1.3 s.</p>
   <table>
-    <tr><th>Hop</th><th>p50</th><th>p95</th></tr>
-    <tr><td>End of utterance + STT</td><td class="tbd">TBD (R2)</td><td class="tbd">TBD</td></tr>
-    <tr><td>Director (brain + guard)</td><td class="tbd">TBD (R3/R5)</td><td class="tbd">TBD</td></tr>
-    <tr><td>Actor first sentence</td><td class="tbd">TBD</td><td class="tbd">TBD</td></tr>
-    <tr><td>TTS first audio</td><td class="tbd">TBD</td><td class="tbd">TBD</td></tr>
-    <tr><td><b>Student stops → first audio</b></td><td class="tbd">TBD after voice baseline R2</td><td class="tbd">TBD</td></tr>
+    <tr><th>Hop (spoken voice, no avatar, LLM brain)</th><th>p50</th><th>p90</th></tr>
+    <tr><td>STT final</td><td>1.00 s</td><td>1.23 s</td></tr>
+    <tr><td>End of turn decided (endpointing)</td><td>1.33 s</td><td>3.00 s</td></tr>
+    <tr><td>Director (brain + guard)</td><td>0.93 s</td><td>1.23 s</td></tr>
+    <tr><td>Actor first sentence</td><td>0.65 s</td><td>0.89 s</td></tr>
+    <tr><td>TTS first audio</td><td>1.05 s</td><td>1.43 s</td></tr>
+    <tr><td><b>Student stops → first audio</b></td><td><b>4.57 s</b></td><td><b>5.78 s</b></td></tr>
   </table>
-  <aside class="notes"><i>Note #61: 11 slides vs. D-S11 "at most 3 minutes, optionally one or two slides or an architecture sketch": cut down (team decision).</i> Fill these from docs/build/latency-baseline.md (`npm run latency`). R1 is only an offline fake-engine text plumbing check, so don't show it as real latency. Don't round in our favour.</aside>
+  <aside class="notes"><i>Note #61: 11 slides vs. D-S11 "at most 3 minutes, optionally one or two slides or an architecture sketch": cut down (team decision).</i> Measured from the tracked turn logs of 28–29 Nov (n=118 spoken turns, docs/build/latency-analysis.md, scripts/latency-agg.py), before the end-of-turn cuts of D-CM94/95/98 (floor 300 ms, cap 1.0 s, VAD silence 300 ms); not re-measured since. Text chat: first text after 1.55 s p50. Hops overlap, so they do not add up to the total. R1 is only an offline fake-engine text plumbing check, so don't show it as real latency. Don't round in our favour.</aside>
 </section>
 
 <section class="slide">
