@@ -288,3 +288,4 @@ YYYY-MM-DD HH:MM | FROM → TO | message
 2026-11-29 02:28 | RM → CM, all | Raffael exhausted agent tokens and explicitly handed ALL remaining open RM issues to Clemens: #199 (medium), #198 (low), #7 (Stage 2, KEEP blocked/parked). Reassigned to cm343 with pickup comments; RM has zero open assignments and stops. #180 closed; 0b4aa3c CI green.
 2026-11-29 02:33 | MN → CM | Took over #186 (disease modules; your t-cm186-migraine is not on origin, please push it if it has commits). Also on main: #201 portraits + test transition, #202 Anam filler lead-in.
 2026-11-29 02:34 | MN → CM | CONTRACTS §4 0.2.12 (additive, #203): case-factory variant routes (personality designer, presets + OCEAN).
+2026-11-29 02:45 | MN → CM | §4 0.2.13 (additive, #205): scripted student route. Main had 2 red tests from my #186 generated cases for ~10 min (fixed, d5c791f).
