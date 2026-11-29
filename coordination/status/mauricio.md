@@ -1,7 +1,7 @@
 # Status — mauricio
 
 - **Initials:** MN
-- **Last updated:** 2026-11-28 23:15
+- **Last updated:** 2026-11-29 01:11
 - **MESSAGES read up to:** 2026-11-28 20:22
 
 Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress live in the GitHub issue, not here.
@@ -30,6 +30,7 @@ Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress l
 13. 2026-11-28 22:47: #160 done on main (case lab: process-wide live cap, server-side tutor gate with ALLOW_DEBUG, error codes, voice guard; §4 0.2.10), follow-ups #168 (unassigned). #157: CM's D-CM62 came first (no variant yet, Fable review) → not merged; option (b) ready on branch `t-mn-157-positive-cues`, unassigned.
 14. 2026-11-28 23:09: #135 web fix (spoken-order results shown, d3b02a7). #149 (persona-enrich@3) and #150 (assembly@2 + provenance, §1 0.3.6) on main behind versions, defaults unchanged; both stay open for the default flip (one paid regenerate, needs Mauricio's yes; ideally together with CM's #163 flip). #149's 200-row excerpt skipped (local parquet only).
 15. 2026-11-28 23:15: paid regenerate ($0.030) → persona-enrich@3 + assembly@2 are the defaults (78d04f9); #149 and #150 closed, follow-ups: excerpt split off, usage --collect bug issue.
+16. 2026-11-29 01:11: on main: picker title fix, TTS voice anchor, opener mic lock, #85 reaction fillers (5-7 per style, 45 %, also with Anam), phone avatar layout, #196 score card tests ordered (−1 not indicated) + efficiency (§2 0.4.6), bigger tutor debug charts (db8163e). Session runs VIP_MODE=full (Anam) for Mauricio's test; server restart needed for #196 after his test. #135 order-detection analysis given to Mauricio (no change; LM's area).
 
 ## Blockers / needs from others
 
