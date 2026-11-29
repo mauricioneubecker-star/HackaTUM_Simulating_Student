@@ -107,3 +107,35 @@ describe("PersonalityDesigner", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("R6 failed");
   });
 });
+
+describe("Adjust character on a generated case (#219, finding 5)", () => {
+  const GEN_VIEW = { ocean: { O: 33, C: 66, E: 28, A: 71, N: 77 }, behaviour: { style: "anxious", verbosity: "chatty", disclosurePolicy: "guarded", rapportStart: 0.35 }, salient: [] } as const;
+  const playFor = (personalities: unknown) => vi.fn(async () => ({ caseId: "gen-angina-stable-r3-s7", personaIds: ["P-generated"], summary: {}, personalities }));
+
+  it("loads the generated persona's real OCEAN and behaviour instead of neutral sliders, and sends them on Create", async () => {
+    const lab = fakeLab({ play: playFor({ "P-generated": GEN_VIEW }) as unknown as CaseLabApi["play"] });
+    render(<PersonalityDesigner lab={lab} onPlay={vi.fn()} target={{ caseId: "gen-angina-stable-r3-s7", personaId: "P-generated" }} />);
+    await vi.waitFor(() => expect((screen.getByLabelText("Neuroticism") as HTMLInputElement).value).toBe("77"));
+    expect((screen.getByLabelText("Openness") as HTMLInputElement).value).toBe("33");
+    expect((screen.getByLabelText("Style") as HTMLSelectElement).value).toBe("anxious");
+    expect(lab.play).toHaveBeenCalledWith("gen-angina-stable-r3-s7");
+    await userEvent.click(screen.getByRole("button", { name: "Create & play" }));
+    expect(lab.createVariant).toHaveBeenCalledWith({ caseId: "gen-angina-stable-r3-s7", personaId: "P-generated", ocean: GEN_VIEW.ocean, behaviour: GEN_VIEW.behaviour });
+  });
+
+  it("keeps Create disabled until the personality is loaded, and never falls back to neutral when it cannot be", async () => {
+    let release!: (v: unknown) => void;
+    const slow = vi.fn(() => new Promise((r) => { release = r; })) as unknown as CaseLabApi["play"];
+    const { unmount } = render(<PersonalityDesigner lab={fakeLab({ play: slow })} onPlay={vi.fn()} target={{ caseId: "gen-x", personaId: "P-generated" }} />);
+    await vi.waitFor(() => expect(slow).toHaveBeenCalled());
+    expect((screen.getByRole("button", { name: "Create & play" }) as HTMLButtonElement).disabled).toBe(true);
+    release({ caseId: "gen-x", personaIds: ["P-generated"], summary: {}, personalities: { "P-generated": GEN_VIEW } });
+    await vi.waitFor(() => expect((screen.getByRole("button", { name: "Create & play" }) as HTMLButtonElement).disabled).toBe(false));
+    unmount();
+
+    const lab = fakeLab({ play: playFor(undefined) as unknown as CaseLabApi["play"] });
+    render(<PersonalityDesigner lab={lab} onPlay={vi.fn()} target={{ caseId: "gen-x", personaId: "P-generated" }} />);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/could not be loaded/);
+    expect((screen.getByRole("button", { name: "Create & play" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});

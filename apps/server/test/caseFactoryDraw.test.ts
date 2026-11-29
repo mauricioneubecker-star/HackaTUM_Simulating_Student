@@ -1,10 +1,10 @@
 /** Generate patient routes (#219, T-CM115): catalog and the free, deterministic draw. No LLM transport is ever called. */
-import { mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
-import type { CaseFactoryCatalogResponse, CaseFactoryDrawResponse, CaseFactoryRecipeRequest } from "@vip/shared";
+import type { CaseFactoryCatalogResponse, CaseFactoryDrawResponse, CaseFactoryPlayResponse, CaseFactoryRecipeRequest } from "@vip/shared";
 import { loadCaseFactoryOptions, type CaseFactoryOptions } from "../src/caseFactory.js";
 import { loadRows, samplePersona } from "../../../spikes/case-factory/src/persona/sample.js";
 import type { Transport } from "../../../spikes/case-factory/src/llm.js";
@@ -187,5 +187,20 @@ describe("POST /api/case-factory/generate with a personality pin (#219)", () => 
     expect(res.statusCode).toBe(409);
     expect((res.json() as { error: string }).error).toBe("not_in_replay_cache");
     expect(transport).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/case-factory/play returns the real personality (#219, finding 5)", () => {
+  it("a generated case's play answer carries its persona's OCEAN and behaviour", async () => {
+    const a = await start();
+    copyFileSync(join(REPO_ROOT, "cases", "generated", "gen-angina-stable-r0-s7.case.json"), join(tmp!, "gen-angina-stable-r0-s7.case.json"));
+    const res = await a.inject({ method: "POST", url: "/api/case-factory/play", payload: { caseId: "gen-angina-stable-r0-s7" } });
+    expect(res.statusCode).toBe(200);
+    const play = res.json() as CaseFactoryPlayResponse;
+    const view = play.personalities?.[play.personaIds[0]!];
+    const committed = JSON.parse(readFileSync(join(REPO_ROOT, "cases", "generated", "gen-angina-stable-r0-s7.case.json"), "utf8")).personas[0].personality;
+    expect(view?.ocean).toEqual(committed.ocean);
+    expect(view?.behaviour).toEqual({ style: committed.behaviour.style, verbosity: committed.behaviour.verbosity, disclosurePolicy: committed.behaviour.disclosurePolicy, rapportStart: committed.behaviour.rapportStart });
+    expect(view?.salient.length).toBeGreaterThanOrEqual(0);
   });
 });

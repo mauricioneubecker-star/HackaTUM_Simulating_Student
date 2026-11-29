@@ -583,7 +583,12 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
     const { caseId } = parse(PlaySchema, req.body);
     const caseFile = await readGeneratedCase(opts.generatedDir, caseId);
     if (!caseFile) throw new ApiHttpError(404, "unknown_case");
-    return { caseId: caseFile.caseId, personaIds: caseFile.personas.map((p) => p.id), summary: toCaseSummary(caseFile) };
+    return {
+      caseId: caseFile.caseId,
+      personaIds: caseFile.personas.map((p) => p.id),
+      summary: toCaseSummary(caseFile),
+      personalities: Object.fromEntries(caseFile.personas.map((p) => [p.id, personalityViewOf(p)])),
+    };
   });
 
   if (!cases) return;

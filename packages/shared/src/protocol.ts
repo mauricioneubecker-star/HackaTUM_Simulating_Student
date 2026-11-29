@@ -261,6 +261,8 @@ export interface CaseFactoryPlayResponse {
   personaIds: PersonaId[];
   /** Same shape as one GET /api/cases entry, so the web can start the session without listing the case in the picker. */
   summary: CaseSummary;
+  /** Since §4 0.2.33 (#219): each persona's real OCEAN and behaviour, so "Adjust character" on a generated case starts from them. */
+  personalities?: Partial<Record<PersonaId, CaseFactoryPersonalityView>>;
 }
 
 // ── Personality designer (since §4 0.2.12, #203): GET /api/case-factory/variant-bases, POST /api/case-factory/variant ──
