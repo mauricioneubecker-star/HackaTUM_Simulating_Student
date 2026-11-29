@@ -9,7 +9,8 @@
  * The routes exist only with `CASE_FACTORY=1` AND `ALLOW_DEBUG` (tutor-only is enforced here, not just in the UI; see server.ts).
  */
 import { createHash } from "node:crypto";
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -30,7 +31,16 @@ import type {
   CaseFactoryAuditRound,
   CaseFactoryCaseCard,
   CaseFactoryConstraint,
+  CaseFactoryAvailability,
   CaseFactoryCachedCombo,
+  CaseFactoryCatalogPersona,
+  CaseFactoryCatalogResponse,
+  CaseFactoryDrawAttempt,
+  CaseFactoryDrawResponse,
+  CaseFactoryPersonalityPin,
+  CaseFactoryRecentCase,
+  CaseFactoryRecipe,
+  Sex,
   CaseFactoryCachedResponse,
   CaseFactoryDiseasesResponse,
   CaseFactoryExplainResponse,
@@ -55,10 +65,13 @@ import { DEFAULT_LEDGER } from "../../../spikes/case-factory/src/cli.js";
 import { lintsFor } from "../../../spikes/case-factory/src/lints.js";
 import { defaultOutDir, explain, generate } from "../../../spikes/case-factory/src/pipeline.js";
 import { authoredCaseId, authoredRow, type AuthoredPersonaInput } from "../../../spikes/case-factory/src/persona/authored.js";
-import { DEFAULT_ROWS_PATH, loadRows, samplePersona } from "../../../spikes/case-factory/src/persona/sample.js";
+import { overrideFromOcean, pinnedCaseId, type PersonalityOverride } from "../../../spikes/case-factory/src/persona/pin.js";
+import { substream } from "../../../spikes/case-factory/src/persona/prng.js";
+import { DEFAULT_ROWS_PATH, loadRows, samplePersona, type NemotronRow } from "../../../spikes/case-factory/src/persona/sample.js";
+import { caseIdOf as plainCaseId } from "../../../spikes/case-factory/src/assemble.js";
 import { createRealStages, slugOf, PersonaRejectedError } from "../../../spikes/case-factory/src/stages-real.js";
 import { WriteRefusedError } from "../../../spikes/case-factory/src/writer.js";
-import type { Stages, Verdict } from "../../../spikes/case-factory/src/types.js";
+import type { DiseaseModule, Stages, Verdict } from "../../../spikes/case-factory/src/types.js";
 import { ApiHttpError } from "./errors.js";
 
 /** Settings of the Case lab routes. */
@@ -127,7 +140,37 @@ const ExplainSchema = z.object({
   row: z.number().int().min(0).nullish(),
   seed: z.number().int().min(0).max(2_147_483_647),
 });
-const GenerateSchema = ExplainSchema.extend({ mode: z.enum(["replay", "live"]) });
+const PRESET_NAMES = ["neutral", "overanxious", "distrustful", "stoic_minimiser", "chatty", "impatient", "withdrawn"] as const;
+const IdSchema = z.string().min(1).max(200);
+const PersonaIdSchema = z.custom<PersonaId>((v) => typeof v === "string" && /^P-.+/.test(v) && v.length <= 100, "invalid personaId");
+const OceanPinSchema = z.object({ O: z.number().finite(), C: z.number().finite(), E: z.number().finite(), A: z.number().finite(), N: z.number().finite() }).strict();
+const PinSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("drawn") }).strict(),
+  z.object({ kind: z.literal("persona"), caseId: IdSchema, personaId: PersonaIdSchema }).strict(),
+  z.object({ kind: z.literal("preset"), preset: z.enum(PRESET_NAMES) }).strict(),
+  z.object({ kind: z.literal("ocean"), ocean: OceanPinSchema }).strict(),
+]);
+const GenerateSchema = ExplainSchema.extend({ mode: z.enum(["replay", "live"]), personality: PinSchema.optional() });
+const SeedSchema = z.number().int().min(0).max(2_147_483_647);
+const DrawSchema = z
+  .object({
+    seed: SeedSchema,
+    disease: z.string().regex(/^[a-z0-9][a-z0-9-]*$/, "unsafe disease id").optional(),
+    person: z
+      .discriminatedUnion("kind", [
+        z.object({ kind: z.literal("row"), row: z.number().int().min(0) }).strict(),
+        z.object({ kind: z.literal("filter"), ageMin: z.number().int().min(0).max(130).optional(), ageMax: z.number().int().min(0).max(130).optional(), sex: z.enum(["female", "male"]).optional() }).strict(),
+        z.object({ kind: z.literal("keep"), caseId: IdSchema, personaId: PersonaIdSchema }).strict(),
+      ])
+      .optional(),
+    personality: PinSchema.optional(),
+  })
+  .strict();
+
+/** Rough cost of one live generation in USD (D-CM97: about 0.012 to 0.02 per case); the exact figure is only known after the run. */
+const LIVE_ESTIMATE_USD = 0.02;
+/** A draw tries at most this many rows before it gives up and reports the rejection. */
+const MAX_DRAW_ATTEMPTS = 50;
 const PersonKeySchema = z.object({ caseId: z.string().min(1).max(200), personaId: z.string().min(1).max(200) });
 const GenerateForPersonSchema = z.object({
   baseCaseId: z.string().min(1).max(200),
@@ -463,11 +506,63 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
     return mode === "live" ? serialised(run) : run();
   };
 
+  /**
+   * A case by id: authored (repository) or generated.
+   * @param caseId Case id.
+   * @returns The case, or undefined.
+   */
+  const findCase = async (caseId: string): Promise<MvpCaseFile | undefined> => (await cases?.get(caseId)) ?? (await readGeneratedCase(opts.generatedDir, caseId));
+
+  /**
+   * Resolve a personality pin to concrete OCEAN and behaviour for a dataset row (#219). `drawn` has no override.
+   * @param pin The pin (absent = drawn).
+   * @param seed Run seed.
+   * @param row Dataset row index.
+   * @returns The override (undefined for drawn) and the personality view the generated case will carry.
+   * @throws ApiHttpError 404 `unknown_case` / `unknown_persona`, 400 when a persona has no OCEAN scores.
+   */
+  const resolvePin = async (pin: CaseFactoryPersonalityPin | undefined, seed: number, row: number): Promise<{ override?: PersonalityOverride; view: CaseFactoryPersonalityView }> => {
+    const viewOf = (o: PersonalityOverride): CaseFactoryPersonalityView => ({ ocean: { ...o.ocean }, behaviour: { ...o.behaviour }, salient: oceanTraitLines(o.ocean) });
+    if (!pin || pin.kind === "drawn") {
+      const d = samplePersona(loadRows(rowsPath), seed, row);
+      return { view: viewOf(d) };
+    }
+    if (pin.kind === "preset") {
+      const preset = PERSONALITY_PRESETS[pin.preset];
+      const o = { ocean: { ...preset.ocean }, behaviour: { ...preset.behaviour } } as PersonalityOverride;
+      return { override: o, view: viewOf(o) };
+    }
+    if (pin.kind === "ocean") {
+      const o = overrideFromOcean(pin.ocean, seed, row);
+      return { override: o, view: viewOf(o) };
+    }
+    const base = await findCase(pin.caseId);
+    if (!base) throw new ApiHttpError(404, "unknown_case");
+    const persona = base.personas.find((p) => p.id === pin.personaId);
+    if (!persona) throw new ApiHttpError(404, "unknown_persona");
+    const ocean = persona.personality.ocean;
+    if (!ocean) throw new ApiHttpError(400, "invalid_body", [{ path: "personality", message: `${persona.person.name} has no OCEAN scores to copy` }]);
+    const { style, verbosity, disclosurePolicy, rapportStart } = persona.personality.behaviour;
+    const o: PersonalityOverride = { ocean: { ...clampOcean(ocean) }, behaviour: { style, verbosity, disclosurePolicy, rapportStart } };
+    return { override: o, view: viewOf(o) };
+  };
+
+  /**
+   * Stages for a run: the shared ones, or (a pinned personality, #219) real stages that use the override. Injected test stages are
+   * used as they are, so a pin has no effect on them.
+   * @param override Pinned personality, if any.
+   * @returns Stages.
+   */
+  const stagesFor = (override?: PersonalityOverride): Stages =>
+    override && !opts.stages ? createRealStages({ ...(opts.registryDir ? { registryDir: opts.registryDir } : {}), ...(opts.rowsPath ? { rowsPath: opts.rowsPath } : {}), personalityOverride: override }) : stages;
+
   app.post("/api/case-factory/generate", async (req): Promise<CaseFactoryGenerateResponse> => {
     const body = parse(GenerateSchema, req.body);
     if (body.mode === "live" && !opts.live) throw new ApiHttpError(403, "live_disabled");
     await checkDisease(body.disease);
-    return produce(body.mode, body.disease, resolveRow(body.row, body.seed), body.seed, stages);
+    const row = resolveRow(body.row, body.seed);
+    const { override } = await resolvePin(body.personality, body.seed, row);
+    return produce(body.mode, body.disease, row, body.seed, stagesFor(override));
   });
 
   /**
@@ -488,7 +583,12 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
     const { caseId } = parse(PlaySchema, req.body);
     const caseFile = await readGeneratedCase(opts.generatedDir, caseId);
     if (!caseFile) throw new ApiHttpError(404, "unknown_case");
-    return { caseId: caseFile.caseId, personaIds: caseFile.personas.map((p) => p.id), summary: toCaseSummary(caseFile) };
+    return {
+      caseId: caseFile.caseId,
+      personaIds: caseFile.personas.map((p) => p.id),
+      summary: toCaseSummary(caseFile),
+      personalities: Object.fromEntries(caseFile.personas.map((p) => [p.id, personalityViewOf(p)])),
+    };
   });
 
   if (!cases) return;
@@ -617,6 +717,242 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
       personality: personalityViewOf(checked.caseFile.personas[0]),
     };
   });
+
+  /**
+   * Whether the replay cache can generate this exact run for free: a dry run of the whole pipeline with the replay client into a
+   * throw-away folder. A cache miss (or any other failure) means "not replayable"; nothing is paid and nothing is kept.
+   * @param disease Disease slug.
+   * @param row Row (or the authored stand-in row).
+   * @param seed Seed.
+   * @param st Stages of the run (with the pin, if any).
+   * @param authored Authored persona for a keep-person run.
+   * @returns True when a replay generate would succeed.
+   */
+  const replayable = async (disease: string, row: number, seed: number, st: Stages, authored?: AuthoredPersonaInput): Promise<boolean> => {
+    const dir = await mkdtemp(join(tmpdir(), "case-draw-"));
+    try {
+      await generate({ disease, row, seed, llm: clientFor(false).llm, stages: st, outDir: dir, lints: lintsFor(authored) });
+      return true;
+    } catch {
+      return false;
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  };
+
+  /**
+   * Whether a dataset row fits a person filter.
+   * @param r Row.
+   * @param f Filter (absent fields do not restrict).
+   * @returns True when it matches.
+   */
+  const matches = (r: NemotronRow, f: { ageMin?: number; ageMax?: number; sex?: Sex }): boolean =>
+    (f.ageMin === undefined || r.age >= f.ageMin) && (f.ageMax === undefined || r.age <= f.ageMax) && (f.sex === undefined || sexOf(r) === f.sex);
+
+  app.get("/api/case-factory/catalog", async (): Promise<CaseFactoryCatalogResponse> => {
+    const cached = await cachedCombos(opts.generatedDir);
+    const rows = loadRows(rowsPath);
+    const diseases = (
+      await Promise.all(
+        (await diseaseSlugs(registryDir)).map(async (id) => {
+          const m = JSON.parse(await readFile(join(registryDir, `${id}.module.json`), "utf8")) as { label?: string };
+          return { id, label: m.label ?? id, offered: await isOffered(id, cached) };
+        }),
+      )
+    ).filter((d) => d.offered).map(({ id, label }) => ({ id, label }));
+    const namedPersonas: CaseFactoryCatalogPersona[] = (await cases.list()).cases.flatMap((c) =>
+      c.personas.map((p) => ({ caseId: c.caseId, personaId: p.id, name: p.person.name, age: p.person.age, sex: p.person.sex, personality: personalityViewOf(p) })),
+    );
+    const ages = rows.map((r) => r.age);
+    return {
+      diseases,
+      rowCount: rows.length,
+      rowFacets: { ageMin: Math.min(...ages), ageMax: Math.max(...ages), sexes: [...new Set(rows.map(sexOf))].sort() },
+      namedPersonas,
+      presets: PERSONALITY_PRESETS,
+      options: { style: [...STYLE_OPTIONS], verbosity: [...VERBOSITY_OPTIONS], disclosurePolicy: [...DISCLOSURE_OPTIONS] },
+      live: opts.live,
+      budget: budgetOf(),
+      recent: await recentCases(opts.generatedDir),
+    };
+  });
+
+  /**
+   * Spend state of this process.
+   * @returns Cap, spent and remaining USD.
+   */
+  function budgetOf(): CaseFactoryCatalogResponse["budget"] {
+    const r4 = (n: number): number => Math.round(n * 10_000) / 10_000;
+    return { capUsd: opts.maxUsd, spentUsd: r4(processSpent), remainingUsd: r4(Math.max(0, opts.maxUsd - processSpent)) };
+  }
+
+  app.post("/api/case-factory/draw", async (req): Promise<CaseFactoryDrawResponse> => {
+    const body = parse(DrawSchema, req.body);
+    const { seed } = body;
+    const slugs = await diseaseSlugs(registryDir);
+    if (body.disease !== undefined && !slugs.includes(slugOf(body.disease))) throw new ApiHttpError(400, "unknown_disease");
+    const llm = clientFor(false).llm;
+    const rows = loadRows(rowsPath);
+    const pin = body.personality;
+    const keep = body.person?.kind === "keep" ? body.person : undefined;
+    if (keep && pin && pin.kind !== "drawn") throw new ApiHttpError(400, "invalid_body", [{ path: "personality", message: "a kept person keeps the personality as authored" }]);
+
+    // Disease: pinned, or drawn from the seed (first one in the seeded order that has a fitting person).
+    const diseaseOrder = body.disease !== undefined ? [slugOf(body.disease)] : seededOrder(slugs, seed, "disease");
+
+    // Person candidates, in draw order.
+    let authored: Awaited<ReturnType<typeof authoredOf>> | undefined;
+    let order: number[];
+    if (keep) {
+      authored = await authoredOf(keep.caseId, keep.personaId);
+      order = [authored.row];
+    } else if (body.person?.kind === "row") {
+      if (body.person.row >= rows.length) throw new ApiHttpError(400, "invalid_body", [{ path: "person.row", message: `row ${body.person.row} out of range (0..${rows.length - 1})` }]);
+      order = [body.person.row];
+    } else {
+      const filter = body.person?.kind === "filter" ? body.person : undefined;
+      const pool = rows.map((_, i) => i).filter((i) => !filter || matches(rows[i]!, filter));
+      if (pool.length === 0) throw new ApiHttpError(400, "invalid_body", [{ path: "person", message: "no dataset row matches the filter" }]);
+      const shuffled = seededOrder(pool, seed, "draw-order");
+      // No filter: the first try is the row the seed picks for the plain generate route, so cached combinations are found.
+      const first = filter ? undefined : samplePersona(rows, seed).rowIndex;
+      order = (first === undefined ? shuffled : [first, ...shuffled.filter((i) => i !== first)]).slice(0, MAX_DRAW_ATTEMPTS);
+    }
+
+    /**
+     * Explain every row of `order` for one disease until one fits.
+     * @param disease Disease slug.
+     * @returns The chosen row (the first when none fits), its explain and the rows skipped.
+     */
+    const tryDisease = async (disease: string): Promise<{ row: number; explain: CaseFactoryExplainResponse; skipped: CaseFactoryDrawAttempt[]; fits: boolean }> => {
+      const skipped: CaseFactoryDrawAttempt[] = [];
+      let firstExplain: CaseFactoryExplainResponse | undefined;
+      for (const row of order) {
+        const explain = await explainOf(llm, disease, row, seed, authored?.stages ?? stages).catch((e) => fail(e));
+        firstExplain ??= explain;
+        if (explain.accepted) return { row, explain, skipped, fits: true };
+        const r = rows[row];
+        skipped.push({ row, age: authored?.input.persona.person.age ?? r?.age ?? 0, sex: authored?.input.persona.person.sex ?? (r ? sexOf(r) : "male"), reasons: explain.constraints.filter((c) => c.status === "reject").map((c) => c.message) });
+      }
+      // Nothing fits: report the first row's rejection and list the others as the skipped ones.
+      return { row: order[0]!, explain: firstExplain!, skipped: skipped.slice(1), fits: false };
+    };
+
+    let chosen: Awaited<ReturnType<typeof tryDisease>> | undefined;
+    let disease = diseaseOrder[0]!;
+    for (const d of diseaseOrder) {
+      const t = await tryDisease(d);
+      if (!chosen || t.fits) {
+        chosen = t;
+        disease = d;
+      }
+      if (t.fits) break;
+    }
+    const { row, explain, skipped, fits } = chosen!;
+
+    const resolved = keep ? { view: personalityViewOf(authored!.input.persona) } : await resolvePin(pin, seed, row);
+    const st = authored?.stages ?? stagesFor(resolved.override);
+    const normalised: CaseFactoryPersonalityPin = pin ?? { kind: "drawn" };
+    const recipe: CaseFactoryRecipe = {
+      seed,
+      disease,
+      person: keep ? { kind: "keep", caseId: keep.caseId, personaId: keep.personaId } : { kind: "row", row },
+      personality: normalised,
+      code: recipeCode(seed, disease, keep ?? { row }, normalised),
+    };
+    const caseId = authored ? authoredCaseId(authored.input, disease, seed) : pinnedCaseId(plainCaseId({ id: disease } as DiseaseModule, row, seed), resolved.override);
+    const r = rows[row];
+    const person = authored
+      ? (() => {
+          const pp = authored.input.persona.person as { name: string; age: number; sex: Sex; occupation?: string };
+          return { kind: "keep" as const, name: pp.name, age: pp.age, sex: pp.sex, ...(pp.occupation ? { occupation: pp.occupation } : {}) };
+        })()
+      : { kind: "row" as const, age: r!.age, sex: sexOf(r!), occupation: r!.occupation, place: `${r!.kreis}, ${r!.bundesland}` };
+
+    let availability: CaseFactoryAvailability;
+    let estimateUsd: number | undefined;
+    if (!fits) availability = "rejected";
+    else if (await replayable(disease, row, seed, st, authored?.input)) availability = "cached";
+    else if (!opts.live) availability = "live_disabled";
+    else {
+      estimateUsd = LIVE_ESTIMATE_USD;
+      availability = budgetOf().remainingUsd < LIVE_ESTIMATE_USD ? "budget_exceeded" : "live";
+    }
+    return {
+      recipe,
+      person,
+      personality: resolved.view,
+      explain,
+      attempts: skipped,
+      caseId,
+      availability,
+      ...(estimateUsd !== undefined ? { estimateUsd } : {}),
+    };
+  });
+}
+
+/**
+ * Sex of a dataset row in the wire vocabulary.
+ * @param r Row.
+ * @returns `female` or `male`.
+ */
+function sexOf(r: NemotronRow): Sex {
+  return r.sex === "Weiblich" ? "female" : "male";
+}
+
+/**
+ * Deterministic shuffle keyed on (seed, label): the same seed always gives the same order.
+ * @param items Items.
+ * @param seed Seed.
+ * @param label Stream label.
+ * @returns A shuffled copy (Fisher-Yates).
+ */
+function seededOrder<T>(items: readonly T[], seed: number, label: string): T[] {
+  const r = substream(seed, label);
+  const a = [...items];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = r.int(i + 1);
+    [a[i], a[j]] = [a[j]!, a[i]!];
+  }
+  return a;
+}
+
+/**
+ * Short copyable string that reproduces a recipe: `v1:<disease>:<seed>:<person>:<personality>`.
+ * @param seed Seed.
+ * @param disease Disease slug.
+ * @param person Row or kept person.
+ * @param pin Personality pin.
+ * @returns The code.
+ */
+function recipeCode(seed: number, disease: string, person: { row: number } | { caseId: string; personaId: string }, pin: CaseFactoryPersonalityPin): string {
+  const who = "row" in person ? `r${person.row}` : `k=${person.caseId}/${person.personaId}`;
+  const how = pin.kind === "drawn" ? "drawn" : pin.kind === "preset" ? `preset=${pin.preset}` : pin.kind === "persona" ? `like=${pin.caseId}/${pin.personaId}` : `ocean=${pin.ocean.O}.${pin.ocean.C}.${pin.ocean.E}.${pin.ocean.A}.${pin.ocean.N}`;
+  return `v1:${disease}:${seed}:${who}:${how}`;
+}
+
+/**
+ * Generated cases, newest first (file mtime), as the picker's "Recently generated" list.
+ * @param dir Generated-cases folder.
+ * @returns At most 12 entries; unreadable files are skipped.
+ */
+async function recentCases(dir: string): Promise<CaseFactoryRecentCase[]> {
+  const files = (await readdir(dir).catch(() => [] as string[])).filter((f) => f.endsWith(".case.json"));
+  const dated = await Promise.all(files.map(async (f) => ({ f, t: (await stat(join(dir, f))).mtimeMs })));
+  dated.sort((a, b) => b.t - a.t || a.f.localeCompare(b.f));
+  const out: CaseFactoryRecentCase[] = [];
+  for (const { f, t } of dated.slice(0, 12)) {
+    try {
+      const c = JSON.parse(await readFile(join(dir, f), "utf8")) as MvpCaseFile;
+      const p = c.personas[0];
+      if (!p) continue;
+      const disease = c.medical.conditions.find((x) => x.role === "presenting")?.label;
+      out.push({ caseId: c.caseId, personaName: p.person.name, age: p.person.age, sex: p.person.sex, ...(disease ? { disease } : {}), createdAt: new Date(t).toISOString() });
+    } catch {
+      /* an unreadable file is not listed */
+    }
+  }
+  return out;
 }
 
 /** The live transport threw (network, auth, rate limit, server error): mapped to 502. */

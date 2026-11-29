@@ -4,15 +4,16 @@
  * enabled it also offers the interview mode (Voice / Text, see state/mode.ts); the tutor view adds
  * the voice pipeline choice (brief §5).
  */
-import { useState } from "react";
-import type { CaseSummary, HealthResponse, PersonaId, SessionMode, VoicePipeline } from "@vip/shared";
+import { useCallback, useEffect, useState } from "react";
+import type { CaseFactoryRecentCase, CaseSummary, HealthResponse, PersonaId, SessionMode, VoicePipeline } from "@vip/shared";
 import type { VoiceOffer } from "../state/mode.js";
 import { isDebugAllowed } from "../state/session.js";
 import { Icon, type IconName } from "./Icon.js";
 import { personaPortrait } from "../personaPortrait.js";
 import { ageSexLabel, pipelineLabel, settingLabel } from "./labels.js";
-import type { CaseLabApi } from "../api/client.js";
+import { labErrorMessage, type CaseLabApi } from "../api/client.js";
 import type { LabPlayOptions } from "./CaseLab.js";
+import { GeneratePatient, type GeneratedTarget } from "./GeneratePatient.js";
 import { PersonBuilder, useLabData } from "./PersonBuilder.js";
 
 export interface PickerProps {
@@ -176,11 +177,58 @@ export function Picker({
   );
   const chosenIndex = cases.findIndex((c) => c.caseId === choice?.caseId);
   const chosenPersona = cases[chosenIndex]?.personas.find((p) => p.personaId === choice?.personaId);
+  const labOn = Boolean(lab && onLabPlay);
+  // #219: the "Generate patient" tile opens the panel; `picked` is a generated patient (just made, or chosen from "Recently
+  // generated") and then the footer Start follows it instead of the authored radio choice.
+  const [generating, setGenerating] = useState(false);
+  const [picked, setPicked] = useState<GeneratedTarget | null>(null);
+  /** Where `picked` came from: the person widget's own result keeps its strip and radio, the others replace the authored choice. */
+  const [pickedBy, setPickedBy] = useState<"builder" | "other">("other");
+  const [recent, setRecent] = useState<CaseFactoryRecentCase[]>([]);
+  const [recentError, setRecentError] = useState<string | null>(null);
+
+  const loadRecent = useCallback(() => {
+    if (!lab?.getCatalog) return;
+    lab
+      .getCatalog()
+      .then((c) => setRecent(c.recent))
+      .catch(() => setRecent([]));
+  }, [lab]);
+  useEffect(loadRecent, [loadRecent]);
+
+  /**
+   * Choose a patient from "Recently generated": ask the server for its persona and summary, then make it the selection.
+   * @param r The recent case.
+   * @returns Nothing.
+   */
+  function pickRecent(r: CaseFactoryRecentCase): void {
+    if (!lab) return;
+    setRecentError(null);
+    lab
+      .play(r.caseId)
+      .then((play) => {
+        const personaId = play.personaIds[0];
+        if (!personaId) throw new Error("The generated case has no patient.");
+        setPicked({ caseId: r.caseId, personaId, summary: play.summary, name: r.personaName });
+        setPickedBy("other");
+        setGenerating(false);
+      })
+      .catch((e: unknown) => setRecentError(labErrorMessage(e)));
+  }
+
   /** The person widget shows under each persona (tutor view, case factory on); the picker then scrolls (#211). */
-  const builder = Boolean(lab && labData && onLabPlay && chosenPersona && choice);
+  const authoredSelected = !generating && (!picked || pickedBy === "builder");
+  const builder = Boolean(lab && labData && onLabPlay && chosenPersona && choice && authoredSelected);
+  const scrolls = builder || (labOn && generating);
+  const startLabel = picked ? `${picked.name} · generated` : null;
+  const canStart = picked ? Boolean(onLabPlay) : Boolean(choice && onStart) && !generating;
+  const startSelection = (): void => {
+    if (picked) onLabPlay?.(picked.caseId, picked.personaId, picked.summary, false);
+    else if (choice) onStart?.(choice.caseId, choice.personaId);
+  };
 
   return (
-    <section className={`panel picker${builder ? " picker--builder" : ""}`} aria-labelledby="picker-title">
+    <section className={`panel picker${scrolls ? " picker--builder" : ""}`} aria-labelledby="picker-title">
       <header className="picker__head">
         <div>
           <h1 id="picker-title" className="panel__title">
@@ -203,6 +251,13 @@ export function Picker({
       </header>
 
       <div className="picker__cases">
+        {labOn && (
+          <button type="button" className="case-card case-card--generate" data-selected={generating || undefined} aria-pressed={generating} onClick={() => setGenerating(!generating)}>
+            <span className="case-card__title">Generate patient</span>
+            <span className="chip chip--tutor">Tutor</span>
+            <span className="case-card__door">Draw a person and a personality, check the preview, then generate a new case.</span>
+          </button>
+        )}
         {cases.map((c, index) => (
           <fieldset key={c.caseId} className="case-card" data-selected={index === chosenIndex || undefined}>
             {/* The legend names the group for screen readers; a legend sits on the fieldset border in a flex
@@ -220,7 +275,7 @@ export function Picker({
             <p className="case-card__door">{c.doorNote}</p>
             <div className="case-card__personas">
               {c.personas.map((p) => {
-                const checked = choice?.caseId === c.caseId && choice.personaId === p.personaId;
+                const checked = authoredSelected && choice?.caseId === c.caseId && choice.personaId === p.personaId;
                 return (
                   <label key={p.personaId} className="persona" data-checked={checked || undefined}>
                     <input
@@ -228,7 +283,11 @@ export function Picker({
                       name="persona"
                       className="persona__input"
                       checked={checked}
-                      onChange={() => setChoice({ caseId: c.caseId, personaId: p.personaId })}
+                      onChange={() => {
+                        setChoice({ caseId: c.caseId, personaId: p.personaId });
+                        setPicked(null);
+                        setGenerating(false);
+                      }}
                       aria-label={`${p.name}, ${p.age}, ${p.sex}`}
                     />
                     <PersonaAvatar personaId={p.personaId} name={p.name} />
@@ -246,20 +305,58 @@ export function Picker({
         ))}
       </div>
 
+      {labOn && recent.length > 0 && (
+        <section className="picker__recent" aria-label="Recently generated">
+          <p className="picker__builder-title">Recently generated</p>
+          <ul className="picker__recent-list">
+            {recent.map((r) => (
+              <li key={r.caseId}>
+                <button type="button" className="btn btn--secondary" aria-pressed={picked?.caseId === r.caseId} onClick={() => pickRecent(r)}>
+                  {r.personaName}, {r.age} {r.sex === "male" ? "m" : "f"}
+                  {r.disease ? ` · ${r.disease}` : ""}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {recentError && <p className="lab__error" role="alert">{recentError}</p>}
+        </section>
+      )}
+
+      {lab && onLabPlay && generating && (
+        <section className="picker__generate" aria-label="Tutor: generate a patient">
+          <GeneratePatient
+            lab={lab}
+            onPlay={onLabPlay}
+            onGenerated={(t) => {
+              setPicked(t);
+              setPickedBy("other");
+              loadRecent();
+            }}
+          />
+        </section>
+      )}
+
       {/* #208 builder, one at a time (MN, 2026-11-29): only for the chosen person, in one strip under the cases, so the
           photo tiles keep their space in tutor view. Keyed by the choice: switching person resets it. */}
-      {lab && labData && onLabPlay && chosenPersona && choice && (
+      {lab && labData && onLabPlay && chosenPersona && choice && authoredSelected && (
         <section className="picker__builder" aria-label="Tutor: build from the chosen patient">
           <p className="picker__builder-title">
             <span className="chip chip--tutor">Tutor</span> Build from <strong>{chosenPersona.name}</strong>
           </p>
-          <PersonBuilder key={`${choice.caseId}/${choice.personaId}`} lab={lab} data={labData} caseId={choice.caseId} person={chosenPersona} onPlay={onLabPlay} />
+          <PersonBuilder key={`${choice.caseId}/${choice.personaId}`} lab={lab} data={labData} caseId={choice.caseId} person={chosenPersona} onPlay={onLabPlay} onMade={(t) => {
+              setPicked(t);
+              setPickedBy("builder");
+            }} />
         </section>
       )}
 
       <footer className="picker__foot">
         <p className="picker__choice" aria-live="polite">
-          {chosenPersona ? (
+          {startLabel ? (
+            <strong>{startLabel}</strong>
+          ) : generating ? (
+            "Generate a patient first"
+          ) : chosenPersona ? (
             <>
               <strong>{chosenPersona.name}</strong> · Case {chosenIndex + 1}
             </>
@@ -275,8 +372,8 @@ export function Picker({
         <button
           type="button"
           className="btn btn--primary btn--large"
-          disabled={!choice || !onStart}
-          onClick={() => choice && onStart?.(choice.caseId, choice.personaId)}
+          disabled={!canStart}
+          onClick={startSelection}
         >
           Start interview
           <Icon name="arrow" />

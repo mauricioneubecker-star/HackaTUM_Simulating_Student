@@ -5,7 +5,7 @@
  */
 import { useEffect, useState } from "react";
 import type { CaseFactoryVariantBase, CaseSummary, PersonaId, ScriptedStudent } from "@vip/shared";
-import { ApiRequestError, type CaseLabApi } from "../api/client.js";
+import { labErrorMessage, type CaseLabApi } from "../api/client.js";
 import type { LabPlayOptions } from "./CaseLab.js";
 
 export interface ScriptedStudentPanelProps {
@@ -18,16 +18,6 @@ export interface ScriptedStudentPanelProps {
 }
 
 const GENERATED = "__generated__";
-
-/**
- * Readable text of a failed request.
- * @param e What it rejected with.
- * @returns One sentence.
- */
-function messageOf(e: unknown): string {
-  if (e instanceof ApiRequestError) return e.code === "unknown_case" ? "That case no longer exists." : e.message;
-  return e instanceof Error ? e.message : String(e);
-}
 
 /**
  * Render the panel.
@@ -51,7 +41,7 @@ export function ScriptedStudentPanel({ lab, generatedCaseId, voiceAvailable, onP
         setSource((s) => s || r.bases[0]?.caseId || "");
       })
       .catch((e: unknown) => {
-        if (!controller.signal.aborted) setError(messageOf(e));
+        if (!controller.signal.aborted) setError(labErrorMessage(e));
       });
     return () => controller.abort();
   }, [lab]);
@@ -89,7 +79,7 @@ export function ScriptedStudentPanel({ lab, generatedCaseId, voiceAvailable, onP
       if (!caseId || persona === "") return;
       const s = await lab.getScript(caseId, persona);
       if (live) setScript(s);
-    })().catch((e: unknown) => live && setError(messageOf(e)));
+    })().catch((e: unknown) => live && setError(labErrorMessage(e)));
     return () => {
       live = false;
     };

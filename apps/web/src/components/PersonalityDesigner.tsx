@@ -15,7 +15,7 @@ import type {
   CaseSummary,
   PersonaId,
 } from "@vip/shared";
-import { ApiRequestError, type CaseLabApi } from "../api/client.js";
+import { labErrorMessage, type CaseLabApi } from "../api/client.js";
 import type { LabPlayOptions } from "./CaseLab.js";
 
 export interface PersonalityDesignerProps {
@@ -70,19 +70,6 @@ export function salientLines(ocean: CaseFactoryOcean): string[] {
 const NEUTRAL_OCEAN: CaseFactoryOcean = { O: 50, C: 50, E: 50, A: 50, N: 50 };
 
 /**
- * Readable text of a failed request.
- * @param e What the call rejected with.
- * @returns One sentence.
- */
-function messageOf(e: unknown): string {
-  if (e instanceof ApiRequestError) {
-    const detail = (e.details as { message?: unknown } | undefined)?.message;
-    return typeof detail === "string" ? detail : e.message;
-  }
-  return e instanceof Error ? e.message : String(e);
-}
-
-/**
  * The designer panel.
  * @param props See PersonalityDesignerProps.
  * @returns The panel.
@@ -97,6 +84,8 @@ export function PersonalityDesigner({ lab, onPlay, target }: PersonalityDesigner
   const [ocean, setOcean] = useState<CaseFactoryOcean>(NEUTRAL_OCEAN);
   const [behaviour, setBehaviour] = useState<CaseFactoryBehaviour>({ style: "neutral", verbosity: "average", disclosurePolicy: "open", rapportStart: 0.5 });
   const [busy, setBusy] = useState(false);
+  /** A generated target's personality is still being fetched; the controls must not be used (or sent) before it is in. */
+  const [loadingTarget, setLoadingTarget] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const base = bases.find((b) => b.caseId === caseId);
@@ -129,14 +118,31 @@ export function PersonalityDesigner({ lab, onPlay, target }: PersonalityDesigner
           setCaseId(target.caseId);
           const known = r.bases.find((b) => b.caseId === target.caseId)?.personas.find((p) => p.personaId === target.personaId);
           if (known) load(known);
-          else setPersonaId(target.personaId);
+          else {
+            // A generated case is not among the variant bases: load its real personality (finding 5, #219). Until it is here the
+            // buttons stay disabled, so the neutral defaults can never overwrite the real personality.
+            setPersonaId(target.personaId);
+            setLoadingTarget(true);
+            lab
+              .play(target.caseId)
+              .then((play) => {
+                const view = play.personalities?.[target.personaId];
+                if (!view) throw new Error("This patient's personality could not be loaded.");
+                setOcean(view.ocean ?? NEUTRAL_OCEAN);
+                setBehaviour(view.behaviour);
+                setLoadingTarget(false);
+              })
+              .catch((e: unknown) => {
+                if (!controller.signal.aborted) setError(labErrorMessage(e));
+              });
+          }
         } else if (first) {
           setCaseId(first.caseId);
           load(first.personas[0]);
         }
       })
       .catch((e: unknown) => {
-        if (!controller.signal.aborted) setError(messageOf(e));
+        if (!controller.signal.aborted) setError(labErrorMessage(e));
       });
     return () => controller.abort();
   }, [lab, target?.caseId, target?.personaId]);
@@ -178,7 +184,7 @@ export function PersonalityDesigner({ lab, onPlay, target }: PersonalityDesigner
         if (script) onPlay(v.caseId, first, v.summary, asStudent, { script });
         else onPlay(v.caseId, first, v.summary, asStudent);
       })
-      .catch((e: unknown) => setError(messageOf(e)))
+      .catch((e: unknown) => setError(labErrorMessage(e)))
       .finally(() => setBusy(false));
   }
 
@@ -342,10 +348,10 @@ export function PersonalityDesigner({ lab, onPlay, target }: PersonalityDesigner
         )}
       </div>
       <div className="lab__actions">
-        <button type="button" className="btn btn--primary" disabled={busy || (!persona && !target)} onClick={() => createAndPlay(false)}>
+        <button type="button" className="btn btn--primary" disabled={busy || loadingTarget || (!persona && !target)} onClick={() => createAndPlay(false)}>
           {busy ? "Creating …" : "Create & play"}
         </button>
-        <button type="button" className="btn btn--secondary" disabled={busy || (!persona && !target)} onClick={() => createAndPlay(true)}>
+        <button type="button" className="btn btn--secondary" disabled={busy || loadingTarget || (!persona && !target)} onClick={() => createAndPlay(true)}>
           Play as student
         </button>
       </div>
