@@ -6,16 +6,18 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { assembleCase } from "./assemble.js";
+import { assembleCase, baseFacts } from "./assemble.js";
+import { bindingConstraints } from "./constraints/binding.js";
 import { applyAssemblyV2, DEFAULT_ASSEMBLY_VERSION, deriveExposures, loadAssembly, loadAssemblyV2, resolveAssembly, type Assembly, type AssemblyV2, type AssemblyVersion, type ExposureDraw } from "./assembly.js";
 import { auditWithRepair } from "./audit/audit.js";
 import { draftBinding } from "./binding/draft.js";
 import { LIE_RULE_FOR_MAP, type LieRuleVersion } from "./binding/lie.js";
+import { householdClaims } from "./constraints/constraints.js";
 import { explainResults } from "./constraints/explain.js";
 import { ageScopeIds, citedIds, readExcerptFile, renderExcerpts } from "./guidelines.js";
 import { ageScopeNote, evaluateModule } from "./constraints/module.js";
 import { DiseaseModule as DiseaseModuleSchema } from "./disease/schema.js";
-import { ENRICH_PROMPT_VERSION, ENRICH_PROMPT_VERSION_V3, type EnrichVersion, EnrichmentSchema, enrichPersona, type JsonLlm } from "./persona/enrich.js";
+import { ENRICH_PROMPT_VERSION, ENRICH_PROMPT_VERSION_V3, ENRICH_PROMPT_VERSION_V4, type EnrichVersion, enrichmentSchemaOf, enrichPersona, type JsonLlm } from "./persona/enrich.js";
 import { type AuthoredPersonaInput } from "./persona/authored.js";
 import { NAMES_VERSION, drawFirstName, drawSurname } from "./persona/names.js";
 import { rowSubstream } from "./persona/prng.js";
@@ -260,14 +262,14 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
       const surname = drawSurname(rowSubstream(ctx.seed, seeded.rowIndex, "surname"));
       const fullName = `${firstName} ${surname}`;
       const version: EnrichVersion = opts.enrichVersion ?? ENRICH_PROMPT_VERSION_V3; // #149: default since the paid regenerate of 2026-11-28 23:10
-      const v3 = version === ENRICH_PROMPT_VERSION_V3;
+      const v3 = version === ENRICH_PROMPT_VERSION_V3 || version === ENRICH_PROMPT_VERSION_V4;
       const rowDe = stripInvisible(seeded.row.occupation).trim();
       const former = v3 && isRetired(seeded.row) ? formerOccupation(ctx.seed, seeded.rowIndex) : undefined;
       if (v3) ctx.recordInput(`dataset-occupation-de:${rowDe}`, rowDe);
       const jsonLlm: JsonLlm = {
         async json(req) {
           const res = await ctx.llm.call({
-            stage: "persona-enrich", promptVersion: version, schema: EnrichmentSchema, schemaName: req.schemaName, seed: ctx.seed,
+            stage: "persona-enrich", promptVersion: version, schema: enrichmentSchemaOf(version), schemaName: req.schemaName, seed: ctx.seed,
             messages: [{ role: "system", content: req.system }, { role: "user", content: req.user }],
           });
           return res.output;
@@ -288,7 +290,8 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
         ...exposureFacts(assemblyOf(ctx), row.age, { seed: ctx.seed, row: seeded.rowIndex }),
         yearsInCurrentJob: e.yearsInCurrentJob,
         children: e.children.map((c) => ({ age: c.age })),
-        claims: [...(e.partnerLivesWithPerson ? (["lives-with-partner"] as const) : (["no-partner-at-home"] as const)), ...(e.children.some((c) => c.livesWithPerson) ? (["child-at-home"] as const) : [])],
+        // #206: the household follows from the dataset row in code; the LLM's booleans (@2/@3) are not trusted.
+        claims: householdClaims(crow),
       };
       return {
         id: `persona:r${seeded.rowIndex}-s${ctx.seed}`,
@@ -321,8 +324,16 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
       };
     },
 
-    async constraints(_ctx, disease, persona): Promise<Verdict> {
-      return verdictOf(disease.label, persona.constraintRow, evaluateModule(disease, persona.constraintRow, persona.facts));
+    async constraints(ctx, disease, persona, binding): Promise<Verdict> {
+      const base = verdictOf(disease.label, persona.constraintRow, evaluateModule(disease, persona.constraintRow, persona.facts));
+      if (!binding) return base;
+      // Post-binding run: also check the final binding (identity and fact ids), not only the row's facts again.
+      const factIds = baseFacts(disease, assemblyFor(ctx, persona)).map((f) => f.fact.id);
+      const extra = bindingConstraints({ personaId: persona.id, diseaseId: disease.id, factIds }, binding);
+      return {
+        ok: base.ok && !extra.some((r) => r.level === "hard" && !r.ok),
+        findings: [...base.findings, ...extra.map((r) => ({ id: r.id, source: "constraint" as const, severity: r.ok ? ("info" as const) : ("error" as const), message: r.reason, passed: r.ok }))],
+      };
     },
 
     async fusion(ctx, disease, persona) {

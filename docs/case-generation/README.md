@@ -17,7 +17,7 @@ Design of the factory: #125 (registry, explain, guardrails B1-B8); spike #128, m
 | Part | State | Reference |
 |---|---|---|
 | Disease modules with cited guideline excerpts, hard/warn/weight constraints | Built: 4 modules (`angina-stable`, `pneumonia-cap`, `t2dm-newonset`, `migraine-noaura`). Angina is hand-written from a guideline; the other three are derived from the authored cases (no new medical claims, `unreviewed`) | `spikes/case-factory/registry/diseases/`, #186, #204 |
-| Persona from a dataset row (demographics never LLM-chosen, B8) | Built, but on a **6-row hand-picked excerpt** (the six authored personas), not a census sample | `cases/sources/nemotron-personas-germany.rows.json`, `spikes/case-factory/scripts/nemotron-match.py`, CONTRACTS §1 0.3.1 (#101), #146 |
+| Persona from a dataset row (demographics never LLM-chosen, B8) | Built, but on a **6-row hand-picked excerpt** (the six authored personas), not a census sample | `cases/sources/nemotron-personas-germany.rows.json`, `scripts/nemotron-match.py`, CONTRACTS §1 0.3.1 (#101), #146 |
 | Seeded OCEAN, behaviour derived from OCEAN (`behaviour-map@2`), names drawn in code | Built | #147, #163, D-CM74, research 10 |
 | Lie decided by code from OCEAN and behaviour, LLM writes only the wording | Built (`lie-rule@2`) | #148, D-CM55, D-CM74 |
 | LLM enrichment (non-medical biography), binding draft, separate audit, B-lints, replay cache | Built | `spikes/case-factory/src/{persona,binding,audit,writer.ts,llm.ts}` |
@@ -39,7 +39,7 @@ Both paths end in the same pipeline stages `constraints -> binding -> audit -> B
     disease module + Nemotron row (0-5) + seed
       -> constraints / explain on the raw row (age, sex, timeline, household; no LLM; hard failure stops here, free)
       -> persona: seeded OCEAN -> behaviour, name from code, LLM enrichment (biography; B7 purity lint + 2 repairs)
-      -> constraints again on the enriched persona (job tenure, children, household claims)
+      -> constraints again on the enriched persona (job tenure, children, household claims from the row)
       -> binding (LLM: opener, mood, ICE, wording, gates; lie yes/no by code; numbers never from the LLM)
       -> audit (separate call, max 2 repair rounds) -> constraints again
       -> assemble (module facts + author-written assembly: labs, exam, ECG, imaging) -> validateCase + B-lints
@@ -77,7 +77,7 @@ Code: `spikes/case-factory/src/persona/authored.ts` (`authoredRow`, `authoredCas
 
 - **Cost:** about $0.012-0.03 per generated case (binding + audit on gpt-5.4-mini; D-CM97 says ~$0.012-0.02 live; regenerates in the spike README: $0.028 for 2 cases, $0.041 for 3). Persona enrichment on the dataset path adds about $0.002 per call and is cached. A rejected row stops before the paid enrichment. Tests never call the API.
 - **Age bands:** the module and authored-case age bands are narrow (they were copied from the authored example cases) and are being widened per D-CM102 (work in progress on branch `t-cm-ages`); until it lands, plausible swaps can be refused as "not eligible". *(Landed, kept: 43b3757 uses the module's hard band: angina 18+, pneumonia 60+ (from the authored smoking / COPD timeline), migraine women 25-55 (50-55 warn), t2dm from 30; D-CM104: missing keep-person swaps are no longer pre-generated and generate live on first click.)*
-- **Dataset path:** only 6 rows; migraine accepts one row, and that row has been blocked by the household bug #206 (enrichment claims "no partner at home" for a couple household). More rows: #178 (open). The dropdown hides or disables diseases with no eligible row and no cached combo (D-CM88).
+- **Dataset path:** only 6 rows; migraine accepts one row, and that row was blocked by the household bug #206 (enrichment claimed "no partner at home" for a couple household; fixed: household claims now come from the row in code, `householdClaims`; `persona-enrich@4` also gives the household to the LLM as a fact, selectable, paid regenerate needed). More rows: #178 (open). The dropdown hides or disables diseases with no eligible row and no cached combo (D-CM88).
 - **B7 authored exemption:** the purity lint (no medical words in the biography/rules) does not apply to the verbatim authored persona text, only to LLM-written text.
 - **Generated cases are not in `list()`** by design (`apps/server/src/caseFactory.ts` plays them through the `play` route; test `caseFactory.test.ts`); the engine does not load `cases/generated/` as normal cases.
 - **Provenance UI deferred** (D-CM90): the card keeps the plain "unreviewed" chip; the `provenance` marker is in the case file.
@@ -113,3 +113,5 @@ Gaps: the ECG is a placeholder `"record": "PTB-XL:TBD"` with a hand-written repo
 - Who reviews image / finding / disease pairings, now that the team has no clinician (D-CM67)? A medical review of each pairing is needed before `reviewed` is set.
 - How to handle a normal baseline image for a case whose disease has an abnormal finding, so the image does not give the diagnosis away?
 - Should labs get abnormal markers, or stay unmarked so the student reads the reference range (current rule)?
+
+`npm run case -- verify [<lock>...]` (free, replay only, #221): replays each committed case from its lock and compares output hash, input hashes and cache keys; exit 1 on a difference. Vitest runs it over all `cases/generated/*.lock.json`.

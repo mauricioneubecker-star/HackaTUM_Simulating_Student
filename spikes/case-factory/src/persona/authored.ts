@@ -3,6 +3,8 @@
  * person comes from an authored case persona and stays exactly as written (name, age, sex, biography, demographics,
  * personality, voice). Only the disease-specific part (binding, facts) is produced. No LLM is needed for the persona stage.
  */
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { MvpPersona } from "@vip/shared";
 import { fnv1a } from "./prng.js";
 
@@ -42,4 +44,20 @@ export function authoredRow(a: Pick<AuthoredPersonaInput, "baseCaseId"> & { pers
  */
 export function authoredCaseId(a: AuthoredPersonaInput, disease: string, seed: number): string {
   return `gen-keep-${slug(disease)}-${slug(a.baseCaseId)}-${slug(a.persona.id)}-s${seed}`;
+}
+
+/**
+ * Authored persona for `--person` (#208, D-CM93): read from `cases/<caseId>.case.json`.
+ * @param root Repo root.
+ * @param person `<caseId>/<personaId>`.
+ * @returns The persona input for the pipeline.
+ * @throws If the case or the persona does not exist.
+ */
+export function loadAuthoredPerson(root: string, person: string): AuthoredPersonaInput {
+  const [caseId, personaId] = person.split("/") as [string, string];
+  const file = join(root, "cases", `${caseId}.case.json`);
+  if (!existsSync(file)) throw new Error(`--person: no authored case ${file}`);
+  const found = (JSON.parse(readFileSync(file, "utf8")) as { personas: MvpPersona[] }).personas.find((p) => p.id === personaId);
+  if (!found) throw new Error(`--person: case ${caseId} has no persona ${personaId}`);
+  return { baseCaseId: caseId, persona: found };
 }

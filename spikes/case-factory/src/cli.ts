@@ -4,23 +4,24 @@
  *   generate --disease <id> --row <n> --seed <s> [--live] [--max-usd 1.5] [--max-usd-total <usd>] [--budget-ledger <file>]
  *            [--model gpt-5.4-mini] [--audit-model <m>] [--behaviour-map 1|2] [--lie-rule 1|2]
  *   explain  --disease <id> --row <n> [--seed <s>] [--live] [--behaviour-map 1|2] [--lie-rule 1|2]
+ *   verify   [<lock file>...]   replay each case from its lock (replay only, free) and compare hashes; default: all of cases/generated; exit 1 on a difference
  *   report   [--dir cases/generated] [--trace] [--json] | report --sample <n> [--behaviour-map 1|2] [--lie-rule 1|2] [--json]   (free, #161)
  *
  * Default is replay (free, cache only). `--live` is paid: it needs CM's yes and a BUDGET line first.
  * `--max-usd` caps the spend of THIS PROCESS only. Spend across processes accumulates in the ledger file
  * (`--budget-ledger`, default `spikes/case-factory/cache/spend.json`, local and gitignored) and is capped by `--max-usd-total` if given.
  */
-import { existsSync, readFileSync } from "node:fs";
-import type { MvpPersona } from "@vip/shared";
-import { join } from "node:path";
+import { existsSync, readdirSync } from "node:fs";
+import { basename, join } from "node:path";
 import { parseArgs } from "node:util";
 import { createUsageRecorder } from "../../../packages/engine/src/usage/recorder.js";
 import { findRepoRoot } from "../../../packages/engine/src/engine/config.js";
 import { createCachedLlm, DEFAULT_MODEL, readLedger } from "./llm.js";
 import { defaultOutDir, explain, generate } from "./pipeline.js";
-import { ENRICH_PROMPT_VERSION, ENRICH_PROMPT_VERSION_V3, type EnrichVersion } from "./persona/enrich.js";
+import { ENRICH_PROMPT_VERSION, ENRICH_PROMPT_VERSION_V3, ENRICH_PROMPT_VERSION_V4, type EnrichVersion } from "./persona/enrich.js";
 import { ASSEMBLY_VERSIONS, DEFAULT_ASSEMBLY_VERSION, type AssemblyVersion } from "./assembly.js";
-import { authoredRow, type AuthoredPersonaInput } from "./persona/authored.js";
+import { authoredRow, loadAuthoredPerson } from "./persona/authored.js";
+import { verifyLock } from "./verify.js";
 import { createRealStages } from "./stages-real.js";
 import { lintsFor } from "./lints.js";
 import { DEFAULT_BEHAVIOUR_MAP, loadRows, parseBehaviourMap, type BehaviourMapVersion } from "./persona/sample.js";
@@ -80,12 +81,13 @@ export const USAGE = `usage: case generate|explain --disease <id> (--row <n> | -
   --max-usd <usd>     spend cap for THIS PROCESS only (default 1.5); a second process starts again at 0
   --max-usd-total     cap on the ledger total across all processes (off if omitted)
   --audit-reasoning   reasoning effort of the auditor only: none|low|medium|high (default medium; the drafter is unchanged)
-  --enrich-version    persona enrichment prompt: 2 (default, committed cache) or 3 (English occupation, former occupation, no-dialect rule; needs a paid regenerate, #149)
+  --enrich-version    persona enrichment prompt: 2 (default, committed cache) or 3 (English occupation, former occupation, no-dialect rule; needs a paid regenerate, #149) or 4 (like 3, household facts from the dataset row, no household booleans; #206; new cache keys, paid)
   --assembly          assembly version: assembly@1 (default, committed cache) | assembly@2 (#150 fixes; changes the prompts, so replay needs a paid regenerate)
   --budget-ledger     file that accumulates spend across processes (default spikes/case-factory/cache/spend.json)
   --behaviour-map     OCEAN to behaviour mapping: 1 or 2 (default ${DEFAULT_BEHAVIOUR_MAP.slice(-1)}); a non-default map misses the replay cache of committed cases
   --lie-rule          lie rule: 1 or 2 (default: the one calibrated for the behaviour map, map 1 -> 1, map 2 -> 2; #163)
-usage: case report [--dir <folder>] [--trace] [--json]          batch diversity report over generated cases (free)
+usage: case verify [<lock file>...]    replay committed cases from their locks (free, replay only), compare output and input hashes
+       case report [--dir <folder>] [--trace] [--json]          batch diversity report over generated cases (free)
        case report --sample <n> [--behaviour-map 1|2] [--lie-rule 1|2] [--json]  sampler-only report: names, behaviour rates, lie rate (free, no LLM)`;
 
 /**
@@ -179,14 +181,14 @@ export function parseCliArgs(argv: string[]): CliArgs {
   };
   const reasoning = values["audit-reasoning"] ?? "medium";
   if (!["none", "low", "medium", "high"].includes(reasoning)) throw new Error("--audit-reasoning must be none|low|medium|high");
-  if (values["enrich-version"] !== "2" && values["enrich-version"] !== "3") throw new Error("--enrich-version must be 2 or 3");
+  if (!["2", "3", "4"].includes(values["enrich-version"] ?? "")) throw new Error("--enrich-version must be 2, 3 or 4");
   const assembly = values.assembly ?? DEFAULT_ASSEMBLY_VERSION;
   const behaviourMap = values["behaviour-map"] ? parseBehaviourMap(values["behaviour-map"]) : DEFAULT_BEHAVIOUR_MAP;
   if (!(ASSEMBLY_VERSIONS as readonly string[]).includes(assembly)) throw new Error(`--assembly must be ${ASSEMBLY_VERSIONS.join("|")}`);
   return {
     command,
     assembly: assembly as AssemblyVersion,
-    enrichVersion: values["enrich-version"] === "3" ? ENRICH_PROMPT_VERSION_V3 : ENRICH_PROMPT_VERSION,
+    enrichVersion: values["enrich-version"] === "4" ? ENRICH_PROMPT_VERSION_V4 : values["enrich-version"] === "3" ? ENRICH_PROMPT_VERSION_V3 : ENRICH_PROMPT_VERSION,
     auditReasoning: reasoning as CliArgs["auditReasoning"],
     disease: values.disease,
     row: values.person !== undefined && values.row === undefined ? 0 : num("row", values.row),
@@ -203,21 +205,7 @@ export function parseCliArgs(argv: string[]): CliArgs {
   };
 }
 
-/**
- * Authored persona for `--person` (#208, D-CM93): read from `cases/<caseId>.case.json`.
- * @param root Repo root.
- * @param person `<caseId>/<personaId>`.
- * @returns The persona input for the pipeline.
- * @throws If the case or the persona does not exist.
- */
-export function loadAuthoredPerson(root: string, person: string): AuthoredPersonaInput {
-  const [caseId, personaId] = person.split("/") as [string, string];
-  const file = join(root, "cases", `${caseId}.case.json`);
-  if (!existsSync(file)) throw new Error(`--person: no authored case ${file}`);
-  const found = (JSON.parse(readFileSync(file, "utf8")) as { personas: MvpPersona[] }).personas.find((p) => p.id === personaId);
-  if (!found) throw new Error(`--person: case ${caseId} has no persona ${personaId}`);
-  return { baseCaseId: caseId, persona: found };
-}
+export { loadAuthoredPerson };
 
 /**
  * Run the CLI.
@@ -226,6 +214,19 @@ export function loadAuthoredPerson(root: string, person: string): AuthoredPerson
  * @returns Process exit code.
  */
 export async function main(argv: string[], injected?: Stages): Promise<number> {
+  if (argv[0] === "verify") {
+    const paths = argv.slice(1);
+    const root = findRepoRoot();
+    const lockPaths = paths.length ? paths : readdirSync(defaultOutDir(root)).filter((f) => f.endsWith(".lock.json")).sort().map((f) => join(defaultOutDir(root), f));
+    let failed = 0;
+    for (const p of lockPaths) {
+      const r = await verifyLock(p, { root });
+      console.log(`${r.ok ? "ok  " : "FAIL"} ${basename(p)}`);
+      for (const d of r.diffs) console.log(`       ${d}`);
+      if (!r.ok) failed++;
+    }
+    return failed ? 1 : 0;
+  }
   if (argv[0] === "report") {
     try {
       console.log(runReport(parseReportArgs(argv), findRepoRoot()));
