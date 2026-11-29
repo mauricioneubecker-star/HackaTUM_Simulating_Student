@@ -22,7 +22,7 @@ Build plan using these contracts: [`docs/build/README.md`](../docs/build/README.
 ## §1 Case schema
 
 - **Version:** 0.3.7 · **Status:** AGREED (#8, MN second review, 2026-11-28) · **Owner:** CM (clemens)
-- **Types (normative):** [`packages/shared/src/case.ts`](../packages/shared/src/case.ts) · **Test cases:** [`cases/*.case.json`](../cases/) (3 cases × 2 personas, unreviewed) · **Example:** [`docs/vip-design/examples/angina-001.case.json`](../docs/vip-design/examples/angina-001.case.json)
+- **Types (normative):** [`packages/shared/src/case.ts`](../packages/shared/src/case.ts) · **Test cases:** [`cases/*.case.json`](../cases/) (4 cases × 2 personas; migraine-noaura-001 added by #200, AI-reviewed per D-CM67) · **Example:** [`docs/vip-design/examples/angina-001.case.json`](../docs/vip-design/examples/angina-001.case.json)
 - Format: JSON files, camelCase keys. Runtime validation: Zod schema in `packages/engine/src/cases/` (T-CM2; ~~OD-7 still to confirm~~ confirmed with AGREED, #8: JSON + TypeScript types + Zod `validateCase` on load).
 - Background and rationale: [`docs/vip-design/requirements.md`](../docs/vip-design/requirements.md), [`ideas-backlog.md`](../docs/vip-design/ideas-backlog.md), [research summary](../docs/vip-design/research/README.md).
 
