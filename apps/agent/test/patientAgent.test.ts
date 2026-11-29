@@ -1258,6 +1258,30 @@ describe("#93 CP2: Anam cue tags in the transcript", () => {
     expect(h.logs.join(" ")).toMatch(/only the avatar cue/);
   });
 
+  it("on with per-sentence TTS (TTS_PER_SENTENCE=1): no sentence sent to the TTS carries the cue; one cue per reply transcript", async () => {
+    const synthesized: string[] = [];
+    const segTts = Object.assign(new EventEmitter(), {
+      synthesize: (t: string) => (synthesized.push(t), new FakeSynth(t, Promise.resolve())),
+    });
+    const h = setup({
+      engine: engineWith("warm", 0.4),
+      avatarCues: true,
+      perSentenceTts: true,
+      adapter: (fake) => ({ forReply: () => fake as lkTts.TTS, forSegment: () => segTts as unknown as lkTts.TTS }),
+    });
+    const text = await oneTurn(h);
+    const segs = [{ text: "It started a few months ago.", tags: [] }, { text: "Only on the stairs.", tags: [] }];
+    (h.agent as unknown as { current: { segments?: AsyncIterable<unknown> } }).current.segments = (async function* () {
+      yield* segs;
+    })();
+    const frames = (await h.agent.ttsNode(new ReadableStream<string>({ start: (c) => (c.enqueue(text), c.close()) })))!;
+    for await (const f of frames) void f; // drain the per-sentence path
+    expect(synthesized).toEqual(["It started a few months ago.", "Only on the stairs."]);
+    expect(h.fakeTts.streams).toBe(0); // the per-sentence path ran, not the per-reply stream
+    const out = await transcribe(h.agent, ["It started ", "a few months ago. ", "Only on the stairs."]);
+    expect(out).toBe("[warm] It started a few months ago. Only on the stairs.");
+  });
+
   it("on: the heard text is committed without the cue tag", async () => {
     const h = setup({ engine: engineWith("warm", 0.4), avatarCues: true });
     const text = await oneTurn(h);

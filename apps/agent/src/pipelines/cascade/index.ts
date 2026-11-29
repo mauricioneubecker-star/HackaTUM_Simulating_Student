@@ -64,6 +64,22 @@ export function wireSessionEvents(
   session.on(E.Close, (ev) => ctx.encounter.end(endReasonOfClose(ev)));
 }
 
+/**
+ * #93 CP2 wiring (#189: a seam so it is tested): only with an active avatar does the agent put cue tags into the
+ * transcript and does the session send `lk.transcription` as JSON lines (Anam's format); without one nothing changes.
+ * @param agent The patient agent (cues are switched on here).
+ * @param avatar The avatar handle (`active` = Anam accepted the session).
+ * @returns Extra `session.start` options: `{ outputOptions: { jsonFormat: true } }` or `{}`.
+ */
+export function avatarStartOptions(
+  agent: Pick<PatientAgent, "enableAvatarCues">,
+  avatar: { readonly active: boolean },
+): { outputOptions?: { jsonFormat: true } } {
+  if (!avatar.active) return {};
+  agent.enableAvatarCues();
+  return { outputOptions: { jsonFormat: true } };
+}
+
 /** The cascade pipeline implementation. */
 export const cascadePipeline: VoicePipelineImpl = {
   name: "cascade",
@@ -105,11 +121,11 @@ export const cascadePipeline: VoicePipelineImpl = {
     const avatar = await startAvatar(session, ctx.job.room, planAvatar(env, ctx.meta.personaId));
     // #93 CP2: with the avatar on, each reply's emotion goes to Anam as a Director Notes cue in the transcript, which
     // Anam reads as JSON lines (Anam LiveKit configuration). Without an avatar nothing changes.
-    if (avatar.active) agent.enableAvatarCues();
+    const avatarOptions = avatarStartOptions(agent, avatar);
     await session.start({
       agent,
       room: ctx.job.room,
-      ...(avatar.active ? { outputOptions: { jsonFormat: true } } : {}),
+      ...avatarOptions,
       inputOptions: {
         // Typed barge-in: note whether the patient is speaking before LiveKit's default callback interrupts it.
         textInputCallback: (sess, ev) => {

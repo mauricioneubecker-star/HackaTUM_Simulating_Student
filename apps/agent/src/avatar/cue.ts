@@ -8,15 +8,16 @@
  * stays on its baseline (e.g. Frank's resting `concerned` 0.17).
  */
 import { EMOTION_LABELS, type EmotionLabel } from "@vip/shared";
+import { MIN_CUE_INTENSITY } from "@vip/engine";
 import { voice } from "@livekit/agents";
 import { ReadableStream } from "node:stream/web";
 
 /**
- * Below this intensity no cue is sent (the avatar keeps its neutral baseline). Same floor as the engine's
- * `MIN_CUE_INTENSITY` from #157 (D-CM64): its positive cues come out at 0.20–0.24 for stoic / low-expressiveness
- * styles, and a higher floor here would silently drop them. Import the engine constant once #157 is on main.
+ * Below this intensity no cue is sent (the avatar keeps its neutral baseline). It is the engine's `MIN_CUE_INTENSITY`
+ * (#157, D-CM64; imported since #189 so the two floors cannot drift): its positive cues come out at 0.20–0.24 for
+ * stoic / low-expressiveness styles, and a higher floor here would silently drop them.
  */
-export const CUE_MIN_INTENSITY = 0.2;
+export const CUE_MIN_INTENSITY: number = MIN_CUE_INTENSITY;
 
 /** Matches one of our cue tags plus the space after it (any label, anywhere). */
 const CUE_TAG = new RegExp(`\\[(?:${EMOTION_LABELS.join("|")})\\]\\s?`, "g");
