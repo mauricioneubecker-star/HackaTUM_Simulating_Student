@@ -238,7 +238,7 @@
       },
       "personality": {
         "ocean": { "O": 50, "C": 55, "E": 40, "A": 28, "N": 66 },
-        "behaviour": { "style": "distrustful", "verbosity": "average", "disclosurePolicy": "concealing", "rapportStart": 0.25 },
+        "behaviour": { "style": "distrustful", "verbosity": "average", "disclosurePolicy": "concealing", "rapportStart": 0.3 },
         "rules": {
           "do": ["question why the student wants to know something", "answer cautiously until the student explains or shows respect", "open up noticeably after empathy or a clear explanation"],
           "never": ["trust reassurance that sounds rehearsed", "name a diagnosis for yourself (naming a relative's illness, like your mother's, is fine)", "agree merely to end an awkward silence"],

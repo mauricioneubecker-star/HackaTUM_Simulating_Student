@@ -26,15 +26,17 @@ const fact = (c: MvpCaseFile, id: string) => {
   return f;
 };
 
-describe("#124 p7 — ICE-concern rapport gates within ~2 warm turns of rapportStart", () => {
+// #193 (D-CM82) calibration: Walter's concern now needs 3 warm turns (0.6 from 0.3; was 0.5, 2 turns), so an average
+// student with ~2 rule-detected warm turns no longer gets it; Sabine starts at 0.3 (was 0.25). See docs/calibration/.
+describe("#124 p7 — ICE-concern rapport gates within ~2 warm turns of rapportStart (3 for Walter since #193)", () => {
   it.each([
-    [() => PNEU, "P-withdrawn", 0.5],
-    [() => T2DM, "P-distrustful", 0.45],
-  ] as [() => MvpCaseFile, string, number][])("%s I-concern gate", (c, pid, gate) => {
+    [() => PNEU, "P-withdrawn", 0.6, 0.3],
+    [() => T2DM, "P-distrustful", 0.45, 0.2],
+  ] as [() => MvpCaseFile, string, number, number][])("%s I-concern gate", (c, pid, gate, margin) => {
     const p = persona(c(), pid);
     const concern = p.ice.find((i) => i.id === "I-concern");
     expect(rapportGateOf(concern?.unlock)).toBe(gate);
-    expect(gate - p.personality.behaviour.rapportStart).toBeLessThanOrEqual(0.2 + 1e-9);
+    expect(gate - p.personality.behaviour.rapportStart).toBeLessThanOrEqual(margin + 1e-9);
   });
   it("Sabine's F-family override follows (0.45) and Tom's F-diet lie gate stays 0.7", () => {
     expect(rapportGateOf(persona(T2DM, "P-distrustful").factOverrides?.["F-family"]?.triggers)).toBe(0.45);

@@ -120,7 +120,7 @@
         "lay": "Okay... it's a bottle of wine most evenings.",
         "reveal": "specific_question",
         "triggers": ["specific_question:alcohol"],
-        "untruth": { "kind": "lie", "stated": "Just a glass at the weekend.", "caughtWhen": ["follow_up:alcohol", "rapport>=0.55"], "onCaught": "embarrassed admission", "maintainStance": "Gets short and answers in as few words as possible", "doNotAdd": ["what he drinks", "how many glasses", "how often"] },
+        "untruth": { "kind": "lie", "stated": "Just a glass at the weekend.", "caughtWhen": ["follow_up:alcohol", "rapport>=0.65"], "onCaught": "embarrassed admission", "maintainStance": "Gets short and answers in as few words as possible", "doNotAdd": ["what he drinks", "how many glasses", "how often"] },
         "keywords": ["drink", "alcohol", "wine", "beer", "drinking", "booze", "units"]
       },
       {

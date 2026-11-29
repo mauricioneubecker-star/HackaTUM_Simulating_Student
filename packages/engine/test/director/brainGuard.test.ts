@@ -764,9 +764,9 @@ describe("deflections, end, direction (step 3)", () => {
     expect(r.direction?.intent).toBe(expected);
   });
 
-  it("case data (#114, #107): Frank's alcohol lie is caught at rapport 0.55; F-rest has no timing trigger", () => {
+  it("case data (#114, #107, #193 D-CM82): Frank's alcohol lie is caught at rapport 0.65 (was 0.55); F-rest has no timing trigger", () => {
     const alcohol = ANGINA.medical.facts.find((f) => f.id === "F-alcohol")!.untruth;
-    expect(alcohol?.kind === "lie" ? alcohol.caughtWhen : []).toContain("rapport>=0.55");
+    expect(alcohol?.kind === "lie" ? alcohol.caughtWhen : []).toContain("rapport>=0.65");
     const rest = ANGINA.medical.facts.find((f) => f.id === "F-rest")!;
     expect(rest.triggers).toEqual(["specific_question:triggers"]);
   });

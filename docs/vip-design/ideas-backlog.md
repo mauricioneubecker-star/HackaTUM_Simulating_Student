@@ -294,3 +294,4 @@ Difficulty levels are presets across these axes.
 - Lint: W1 extended to `biography`; new W5 for keywords shared between facts or too generic ("work", "chest", "history").
 - Make `chiefComplaint`, `referencePathRef`, `exam`, `diagnostics` optional (a case without exam / labs). *(`referencePathRef` done: optional and deprecated since §1 0.3.5, #140 / D-CM56; removal after submission.)*
 - Sex-conditional pertinent negatives (#170): t2dm needs "no menopausal symptoms" only for Sabine Wolf; the schema has no per-persona / per-sex negatives yet.
+- Calibration research direction (grader metrics: turns to each gated item vs target, efficiency, missed or late items, lie caught; targets in case files, #197): `docs/calibration/README.md` (#193).

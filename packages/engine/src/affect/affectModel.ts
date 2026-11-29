@@ -13,7 +13,7 @@ import type {
   TurnAnalysis,
 } from "@vip/shared";
 import { STYLE_PRESETS, inferStyle } from "../persona/presets.js";
-import type { PersonaStyle } from "../persona/presets.js";
+import type { PersonaStyle, StylePreset } from "../persona/presets.js";
 import { deriveLabel } from "./label.js";
 import type { AffectDims } from "./label.js";
 
@@ -49,12 +49,17 @@ function bound(x: number, max: number): number {
 /**
  * Creates the affect model for one persona.
  * @param profile Persona profile (baseline affect and rapport, style inferred from baseline and timing).
+ * @param presets Style presets (default {@link STYLE_PRESETS}); an override seam for the offline calibration tool
+ *   (`scripts/persona-calibration.ts --preset`, #193). The engine always uses the default.
  * @returns The AffectModel; pure functions of (prev, input).
  */
-export function createAffectModel(profile: PersonaProfile): AffectModel {
+export function createAffectModel(
+  profile: PersonaProfile,
+  presets: Readonly<Record<PersonaStyle, StylePreset>> = STYLE_PRESETS,
+): AffectModel {
   const base = profile.baselineAffect;
   const style: PersonaStyle = profile.style ?? inferStyle(base, profile.timing.minEndpointingMs);
-  const { expressiveness, dynamics } = STYLE_PRESETS[style];
+  const { expressiveness, dynamics, empathyRapportGain = 1 } = presets[style];
   // #166: decay goes toward this target. #159 (arm E) may later pass a slow-brain anchor here; renderers keep reading
   // zones against the FIXED `profile.baselineAffect` (zone.ts), so moving the target changes no zone.
   const target: AffectDims = base;
@@ -94,7 +99,7 @@ export function createAffectModel(profile: PersonaProfile): AffectModel {
       };
       const acts = new Set(analysis.acts);
       if (acts.has("empathy_statement")) {
-        delta.rapport += 0.08 * (distrustful ? 0.6 : anxious ? 1.3 : 1);
+        delta.rapport += 0.08 * empathyRapportGain; // #193: was (distrustful ? 0.6 : anxious ? 1.3 : 1), now preset data
         delta.anxiety -= 0.08;
       }
       if (acts.has("reassurance")) {

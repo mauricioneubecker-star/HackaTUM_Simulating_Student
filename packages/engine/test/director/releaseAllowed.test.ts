@@ -47,8 +47,9 @@ describe("isReleaseAllowed — one verdict per block rule (angina, Frank)", () =
       rule: "rapport_gate",
     });
     const caught = st(ANGINA, "P-downplayer", 6, { "F-alcohol": { stage: "untruth", spokenAtTurn: 5, addressedTurns: [5] } });
-    expect(rules().isReleaseAllowed(caught, a(["alcohol"]), 0.54, "F-alcohol", "corrected")).toEqual({ ok: false, rule: "caught_when" });
-    expect(rules().isReleaseAllowed(caught, a(["alcohol"]), 0.55, "F-alcohol", "corrected")).toMatchObject({ ok: true });
+    // #193 (D-CM82): Frank's caughtWhen gate is 0.65 (was 0.55).
+    expect(rules().isReleaseAllowed(caught, a(["alcohol"]), 0.64, "F-alcohol", "corrected")).toEqual({ ok: false, rule: "caught_when" });
+    expect(rules().isReleaseAllowed(caught, a(["alcohol"]), 0.65, "F-alcohol", "corrected")).toMatchObject({ ok: true });
     const sameTurn = st(ANGINA, "P-downplayer", 6, { "F-alcohol": { stage: "untruth", spokenAtTurn: 6 } });
     expect(rules().isReleaseAllowed(sameTurn, a(["alcohol"]), 1, "F-alcohol", "corrected")).toEqual({ ok: false, rule: "caught_when" });
   });

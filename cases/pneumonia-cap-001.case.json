@@ -245,7 +245,7 @@
       "innerMonologue": "I feel reserved and need time before I answer.",
       "ice": [
         { "id": "I-idea", "type": "idea", "text": "thinks it's a bad cold that will pass", "reveal": "open_question" },
-        { "id": "I-concern", "type": "concern", "text": "afraid of being admitted, because his brother died in hospital", "reveal": "rapport", "unlock": ["empathy_statement", "rapport>=0.5"] },
+        { "id": "I-concern", "type": "concern", "text": "afraid of being admitted, because his brother died in hospital", "reveal": "rapport", "unlock": ["empathy_statement", "rapport>=0.6"] },
         { "id": "I-expect", "type": "expectation", "text": "wants tablets and to go home", "reveal": "specific_question", "unlock": ["specific_question:expectations"] }
       ],
       "factOverrides": {

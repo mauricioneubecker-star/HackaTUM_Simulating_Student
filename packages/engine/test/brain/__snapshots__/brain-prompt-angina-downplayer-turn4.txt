@@ -57,7 +57,7 @@ Chief complaint: chest tightness when climbing stairs
 - F-breath [TP] | key | reveal specific_question | topics breathing, associated_symptoms | truth: mild breathlessness together with the chest pressure | lay: "I get a bit out of puff with it, yes."
 - F-neg-infection | background | reveal specific_question | topics fever, cough | truth: no fever, no cough | lay: "No, no fever or cough."
 - F-smoking | risk_factor | reveal vague_then_full | topics smoking | truth: 20 cigarettes/day for 30 years (30 pack-years) | lay: "Twenty a day, for thirty years." | vague: "Now and then."
-- F-alcohol [TP] | risk_factor | reveal specific_question | topics alcohol | truth: about one bottle of wine most evenings | lay: "Okay... it's a bottle of wine most evenings." | untruth lie: stated "Just a glass at the weekend."; caught when follow_up:alcohol, rapport>=0.55; on caught embarrassed admission
+- F-alcohol [TP] | risk_factor | reveal specific_question | topics alcohol | truth: about one bottle of wine most evenings | lay: "Okay... it's a bottle of wine most evenings." | untruth lie: stated "Just a glass at the weekend."; caught when follow_up:alcohol, rapport>=0.65; on caught embarrassed admission
 - F-med-bp [TP] | background | reveal specific_question | topics medication | also asks_medication_list | truth: ramipril 5 mg once daily for hypertension, often forgotten | lay: "Ramipril, for the blood pressure. I forget it quite often, to be honest." | untruth honest_error: stated "A small white pill for the blood pressure, can't remember the name."; clarified when asks_medication_list, follow_up:medication
 - F-bp-history | risk_factor | reveal specific_question | topics past_history | truth: hypertension diagnosed 5 years ago | lay: "They said my blood pressure was high, about five years ago."
 - F-family | risk_factor | reveal specific_question | topics family_history | truth: father: myocardial infarction at 52 | lay: "My dad had a heart attack at fifty-two."
@@ -90,7 +90,7 @@ P: "Now and then." (cut off)
 State before turn 4: rapport 0.42; affect anxious 0.17.
 Next stage if asked: F-relief full; F-duration full; F-severity full; F-radiation full; F-onset full; F-rest full; F-cold full; F-breath full; F-neg-infection full; F-smoking full (told vague); F-alcohol untruth; F-med-bp untruth; F-bp-history full; F-family full; F-allergy full; F-headache full; F-work full.
 Already told: F-pain, I-idea (repeat question: propose no release and no deflection).
-Gates (gate rapport before this turn): F-alcohol corrected: rapport 0.42 < 0.55, not yet; I-concern: rapport 0.42 < 0.55, not yet.
+Gates (gate rapport before this turn): F-alcohol corrected: rapport 0.42 < 0.65, not yet; I-concern: rapport 0.42 < 0.55, not yet.
 Not yet voiced ICE (propose in iceReleases when its reveal fits this utterance): I-concern concern (topics feelings, concerns; reveal rapport; gate not yet); I-expect expectation (topics expectations; reveal specific_question).
 
 Student utterance, turn 4 (a JSON string):

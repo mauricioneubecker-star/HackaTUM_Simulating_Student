@@ -46,6 +46,12 @@ export interface StylePreset {
    * half-laugh (`playful`) on a joke. `supportive` is never listed (comforting is the clinician's role).
    */
   cues: readonly EmotionLabel[];
+  /**
+   * Multiplier on the rapport an `empathy_statement` adds in the affect model (#193, D-CM82; default 1). Data form of
+   * the old hard-coded rule (distrustful ×0.6, anxious ×1.3). Rapport gates read `min(rapport, gateRapport)`, so this
+   * shapes how fast a persona's gates open for an empathic student (`scripts/persona-calibration.ts --preset`).
+   */
+  empathyRapportGain?: number;
 }
 
 /** Presets per style. */
@@ -77,6 +83,7 @@ export const STYLE_PRESETS: Readonly<Record<PersonaStyle, StylePreset>> = {
     rules: ["Sound worried; voice your fears out loud.", "Seek reassurance in small ways."],
     dynamics: { gain: 1.1, decay: 0.2 }, // #166: reacts a bit more and worry lingers
     cues: ["warm", "curious", "surprised", "playful"], // #157
+    empathyRapportGain: 1.3, // reassurance-seeking: empathy lands harder
   },
   distrustful: {
     baseline: { anxiety: 0.3, irritation: 0.35, sadness: 0.1 },
@@ -91,6 +98,7 @@ export const STYLE_PRESETS: Readonly<Record<PersonaStyle, StylePreset>> = {
     rules: ["Be wary of the student's motives; ask why they want to know.", "Warm up only slowly."],
     dynamics: { gain: 0.9, decay: 0.2 }, // #166: guarded: smaller moves that linger; no joking
     cues: ["warm", "curious", "surprised"], // #157
+    empathyRapportGain: 0.6, // warms up only slowly
   },
   impatient: {
     baseline: { anxiety: 0.2, irritation: 0.45, sadness: 0.05 },

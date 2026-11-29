@@ -476,7 +476,7 @@ describe("gateRapport (D-CM19, #31) in the engine", () => {
     expect(alcohol.slice(turnOf("7") - 1)).toEqual(Array(played.length - turnOf("7") + 1).fill("untruth")); // RUNBOOK row 9: a lie that holds
   });
 
-  it("#114: a warm student (empathy/reassurance turns until both gateRapport and affect rapport reach 0.55) with an explicit alcohol follow-up catches Frank's lie", async () => {
+  it("#114: a warm student (empathy/reassurance turns until both gateRapport and affect rapport reach 0.65, #193 D-CM82; was 0.55) with an explicit alcohol follow-up catches Frank's lie", async () => {
     const seen: (Unit | undefined)[] = [];
     const e = freeEngine("P-downplayer", recording(seen));
     await hear(e, await e.open());
@@ -486,6 +486,7 @@ describe("gateRapport (D-CM19, #31) in the engine", () => {
     await hear(e, await e.respond("It's okay, you're doing the right thing by being here."));
     await hear(e, await e.respond("That must be really hard for you."));
     await hear(e, await e.respond("It's understandable to feel that way, and it's okay to be honest with me."));
+    await hear(e, await e.respond("I can see this has been worrying you, that sounds tough.")); // #193: one more warm turn for the 0.65 gate
     await hear(e, await e.respond("How much alcohol do you really drink in a week?"));
     console.info("#114 warm-student gateRapport trace:", seen.map((g, i) => `${i}:${g}`).join(" "));
     console.info("#114 warm-student rapport:", e.snapshot().rapport);
