@@ -22,7 +22,7 @@ export {
   type ObjectiveSummary,
 } from "./report.js";
 export { lieCollapse, lieCollapseCounts, type LieCollapse } from "./lieCollapse.js";
-export { inventedDetails, caseCorpus, sentencesOf, uncoveredClaims, type InventedFinding } from "./invented.js";
+export { inventedDetails, inventedByCategory, caseUnits, sentencesOf, uncoveredClaims, type InventedFinding, type InventedCategory, type CaseUnit } from "./invented.js";
 export { replay, loadEvalScripts, EvalScriptSchema } from "./replay.js";
 export { CHECK_KINDS } from "./types.js";
 export { buildSummaryRow, appendSummaryRows, renderBySource, type SummaryRow } from "./summary.js";

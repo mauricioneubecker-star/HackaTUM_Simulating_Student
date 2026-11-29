@@ -198,7 +198,8 @@ describe("invariants over every free run (default evals + e2e)", () => {
 
   it("every correction of a lie / error / contradiction has its case reason (no unjustified collapse), no invented detail", () => {
     for (const [key, r] of runs) {
-      for (const c of lieCollapse(r.lines, r.caseFile)) if (c.corrected !== null) expect(c.justified, `${key} ${c.factId}`).toBe(true);
+      // #176 rework: no `justified` field any more; the correction's release reason must carry the case rule.
+      for (const c of lieCollapse(r.lines, r.caseFile)) if (c.corrected !== null) expect(c.because, `${key} ${c.factId}`).toMatch(/(?:^|\|)(?:lie_caught|untruth_resolved):/);
       expect(inventedDetails(r.lines, r.caseFile), key).toEqual([]);
     }
   });

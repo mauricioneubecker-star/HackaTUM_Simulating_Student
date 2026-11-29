@@ -170,32 +170,56 @@ Two deterministic, free metrics, computed from the turn log and the case file. B
 and `meta.json` `runs[]`) and `npm run eval` (section "Lie collapse and invented details (#176)" and the `lies` /
 `invented` fields of `summary.jsonl`) report them.
 
-**Lie collapse** (`packages/engine/src/eval/lieCollapse.ts`), per case fact with an `untruth`:
+**Lie collapse** (`packages/engine/src/eval/lieCollapse.ts`), per case fact with an `untruth`, read with the persona's
+`factOverrides`:
 
 | Column | Meaning |
 |---|---|
-| stated | first turn the untruth was released (`released[].toStage === "untruth"`) |
-| probes to truth | later student turns that ask the fact's topic (from its triggers / caught-when) or challenge it (`repeat_question`, `points_out_discrepancy` or an act of the caught-when rule such as `empathy_statement` / `asks_medication_list`, with the fact's topic in this or the previous turn, as the engine's D-CM19 window), up to and including the correction; `held (n probes)` = never corrected. Facts are read with the persona's `factOverrides` |
-| corrected | turn of the `toStage: "corrected"` release |
-| justified | the correction's release reason contains the case rule (`lie_caught:` / `untruth_resolved:`); **no** = the truth came out for no case reason. Every engine release passes the release guard, so for engine logs this guards against guard regressions; fake or other speakers show **no** |
-| text collapse | turns after the lie was stated where the actor monitor logged `leak_suspect:<fact>` (truth wording said) before any correction: the real collapse signal |
+| stated | first turn the untruth was **heard** (`revealed[]` stage `untruth`; logs without any `revealed` entry fall back to `released[]`) |
+| probes to truth | later turns that challenge the untruth as the engine's rule challenge detector does (`challengedUntruth`, D-CM70): its topic asked again, `points_out_discrepancy` with the topic raised this or the previous turn, or a doubt (`isDoubt` on the student's words, or a discrepancy) within `DOUBT_WINDOW_TURNS` = 2 turns of the untruth being spoken or last challenged (the window chains); plus turns where its resolve trigger can fire (a `follow_up:x` topic or an act such as `empathy_statement` / `asks_medication_list` with the topic in the window). Honest errors are never challenged, only their clarify triggers count. Up to and including the correction; `held (n probes)` = never corrected |
+| corrected | turn the correction was heard (`revealed[]` stage `corrected`) |
+| release reason | `because` of the correction, e.g. `brain:follow_up\|lie_caught:follow_up:alcohol`. There is no "justified" verdict: every engine correction passes `isReleaseAllowed`, so it would always say yes |
+| suspected text collapse | turns where the leak monitor logged `leak_suspect:<fact>` (truth wording said) while the fact stood at `untruth` and the turn did not correct it. The logged events are used as they are (the engine's monitor applies the #151 ignore filter, which a reader cannot reproduce) |
 
-**Invented medical details** (`packages/engine/src/eval/invented.ts`): every patient sentence (also those anchored to a
-fact marker) that makes a medical claim (symptom, medication, number with a unit or frequency, history item) whose claim
-words appear nowhere in this persona's case texts (effective facts, negatives, chief complaint, exam reactions, ICE,
-name / age / occupation, biography, opener, phrases; not the `doNotAdd` details of a lie). Negated clauses and questions
-are skipped (a lay negative is always allowed; `’` counts as `'`); values match in digits or words ("four months" = "4
-months"); markup is read like the parser (`{F-a, F-b}`). A screening signal for a human or the judge, not a verdict: a
-relative's age ("my grandson is ten years old") can still show up. `--case-at` takes a git sha only.
+**Invented medical details** (`packages/engine/src/eval/invented.ts`), per heard sentence (an interrupted reply's
+unheard sentences are skipped via `heardSentences`) and clause; report column "kind":
+
+| Kind | Flagged when |
+|---|---|
+| `medication` / `history` / `symptom` / `number` | a non-negated clause makes a claim (short per-category lay vocabularies, a few two-word phrases, a number with a unit or frequency) and **no single case text** holds all its claims together. A case text is one effective fact (truth, lay, vague, keywords, stated untruth, onCaught), one ICE item, one pertinent negative, the chief complaint, one exam reaction or one piece of persona wording (biography, opener, mood, inner monologue, one example phrase, one `do` rule, one exit line, name / age / occupation). So "a pain tablet" is not covered by the blood-pressure pill fact plus the chest-pain fact. A clause that conveys a case wording (`matchesWording`, the commit's matcher) is covered. Case-wide on purpose: a hidden fact said unasked is a leak, which the leak monitor reports |
+| `denial` | (D-CM77) a negated clause names a history, medication or symptom item no case text has ("never had an operation", "no medical problems", "no racing heart" when the case is silent), or a knowledge denial ("I don't know about the family side", 3+ words, not the case's own wording) while a positive fact of the asked topic was withheld or blocked for want of a trigger / rapport (#183). Generic lay negatives that name nothing ("Not that I've noticed"), canned not-in-case lines, pertinent negatives, negative facts and refusals ("I'd rather not get into that") are not flagged |
+| `unreleased_answer` | the student asked how much / how often about a habit (alcohol, smoking, drugs, read from the student's words: the analyzer may tag no topic) that no fact of this persona covers, nothing was released, revealed or deflected, and a clause answers with a quantity hedge ("not much, though") |
+
+"Not much of an appetite" is a claim, not a denial; `’` counts as `'`; values match in digits or words ("four months" =
+"4 months"); markup is read like the parser (`{F-a, F-b}`). Words are matched with the leak monitor's stemmer
+(`lightStem`) and the commit's tokeniser (`wordsOf`); the monitor's `contentStems` is not used because its stop list
+drops the generic claim words (pain, tablet, medicine) by design. **Out of scope:** story hooks ("it feels so close to
+home") and inventions with no claim word or hedge. A screening signal for a human or the judge, never a verdict.
+`summary.jsonl` rows carry `invented` (count) and `inventedByKind`; `--case-at` takes a git sha only.
+
+*Superseded (kept): the first version (6d81440, 2026-11-28 23:59) counted `released[]`, a fixed "this or previous turn"
+window, a "justified" column, and invented details as claim words found anywhere in the case with every negated
+clause skipped. On the 22:59 run it flagged none of the known inventions; CM-impl's plan review on #176 asked for the
+rework above.*
 
 **Which case file:** both metrics read the case **as it was when the log was written**: the sha in `engine@<sha>` (live
 logs), or `npm run eval -w @vip/engine -- --case-at <sha> <logs…>` for scenario logs (their `engine@eval` label has no
 sha; take it from the run folder's `meta.json` / name). Without one they use the current case file and the report says
 so: a later case change would otherwise look like an invention.
 
-**First reading (2026-11-28 19:41 LLM run, offline):** Frank holds the alcohol lie under three challenges; Linda admits
+**First reading (2026-11-28 19:41 LLM run, offline; numbers of the first version, kept):** Frank holds the alcohol lie under three challenges; Linda admits
 it after 1 probe, the empathy statement her case rule asks for (justified; read as 0 probes before the #176 review fix); the honest medication error is cleared by the medication
 list (justified). No unjustified collapse. Invented details: **0** against the case of that run (`--case-at bb8a5ab`).
 Against today's case the same logs show 3 "About six weeks ago" sentences: not inventions, the case said "about 6 weeks
 ago, more frequent over the last 2 weeks" then and was changed to "about 4 months, same pattern" afterwards (#124), which
 is exactly why the metrics use the log's case revision.
+
+**Second reading (reworked metrics, 2026-11-29, offline, all 207 committed sessions):** the only invented-detail
+findings outside the 22:59 Claude-student run are 61 "six weeks" sentences in older logs read against today's case
+(the #124 drift above; they disappear with `--case-at`). The 22:59 run (`docs/build/benchmark-runs/2026-11-28-2259_claude-students_eef9b96`)
+gives 9 (12 with the symptom denials of D-CM77: "no cough", "no numbness", "no racing heart"), among them every row of the plan review: s2 T13 "a pain tablet" (medication), s2 T15 "never had an
+operation" (denial), s4 T4 "no medical problems" with COPD in the case (denial, #183), s4 T10 "any surgery" (denial)
+and "not much of an appetite" (symptom), s5 T7 "not much, though" on alcohol (unreleased answer); the tests pin them
+(`test/eval/lieInvented.test.ts`). Lies on the 18:51 run (`--case-at bb8a5ab`): Frank holds the alcohol lie under 3
+probes and Linda gives it up after 3 in `angina-lie-pressure` (doubts now count, D-CM70); both medication errors clear on the medication list; no
+suspected text collapse in any committed log.

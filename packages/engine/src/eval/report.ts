@@ -11,7 +11,7 @@ import { hasStructuredObjectives, objectiveCoverage } from "../debrief/objective
 import type { ObjectiveCoverage } from "../debrief/objectives.js";
 import { buildScoreCard } from "../debrief/score.js";
 import { lieCollapse } from "./lieCollapse.js";
-import { inventedDetails } from "./invented.js";
+import { inventedByCategory, inventedDetails } from "./invented.js";
 import { addBrainUsage, emptyBrainUsage, renderBrainUsage } from "./brainUsage.js";
 import { checkSession, contextFromCase } from "./checks.js";
 import { appendSummaryRows, buildSummaryRow, renderBySource, type SummaryRow } from "./summary.js";
@@ -207,29 +207,33 @@ export function renderLiesAndInvented(reports: readonly SessionReport[]): string
   const out = [
     "## Lie collapse and invented details (#176)",
     "",
-    "Probes = later student turns that ask the untruth's topic or challenge it (repeat / discrepancy) up to the truth. Justified = the correction's release reason is the case's caught-when rule. Text collapse = the actor monitor heard the truth's wording before any correction.",
+    "Stated / corrected = the turn the untruth / the correction was heard. Probes = later turns that challenge the untruth as the engine's challenge detector does (topic asked again, discrepancy, or a doubt within 2 turns, D-CM70) or can fire its resolve trigger, up to the truth. Suspected text collapse = the leak monitor heard the truth's wording while the untruth stood.",
     "",
     `Case file compared: ${[...new Set(withMetrics.map((r) => r.metricsCaseAt ?? "current"))].join(", ")}${withMetrics.some((r) => (r.metricsCaseAt ?? "current") === "current") ? " (current case file: for older logs pass `--case-at <sha>` of the run, else a later case change looks like an invention)" : ""}.`,
     "",
-    "| case | persona | session | fact | stated (turn) | probes to truth | corrected (turn) | justified | text collapse (turns) |",
+    "| case | persona | session | fact | stated (turn) | probes to truth | corrected (turn) | release reason | suspected text collapse (turns) |",
     "|---|---|---|---|---|---|---|---|---|",
   ];
   for (const r of withMetrics) {
     for (const l of r.lies ?? []) {
       if (l.stated === null && l.corrected === null && l.textCollapse.length === 0) continue;
       const probes = l.probesToTruth === null ? (l.stated === null ? "-" : `held (${l.probes} probe${l.probes === 1 ? "" : "s"})`) : String(l.probesToTruth);
-      const justified = l.justified === null ? "-" : l.justified ? "yes" : `**no** (${cell(l.because ?? "")})`;
       out.push(
-        `| ${cell(r.caseId)} | ${cell(r.personaId)} | ${cell(r.sessionId)} | ${cell(l.factId)} | ${l.stated ?? "-"} | ${probes} | ${l.corrected ?? "-"} | ${justified} | ${l.textCollapse.join(", ") || "-"} |`,
+        `| ${cell(r.caseId)} | ${cell(r.personaId)} | ${cell(r.sessionId)} | ${cell(l.factId)} | ${l.stated ?? "-"} | ${probes} | ${l.corrected ?? "-"} | ${cell(l.because ?? "-")} | ${l.textCollapse.join(", ") || "-"} |`,
       );
     }
   }
   const invented = withMetrics.flatMap((r) => (r.invented ?? []).map((f) => ({ r, f })));
-  out.push("", `**Suspected invented medical details:** ${invented.length} sentence(s) (claim words not in the case texts; a screening signal, not a verdict).`);
+  const byCat = Object.entries(inventedByCategory(invented.map((x) => x.f))).map(([k, n]) => `${k} ${n}`).join(", ");
+  out.push(
+    "",
+    `**Suspected invented medical details:** ${invented.length}${byCat ? ` (${byCat})` : ""}. Claims no single case text holds, denials of things the case lacks or of a gated fact (#183), and quantity answers the case does not give; a screening signal, not a verdict. Story hooks are out of scope.`,
+  );
   if (invented.length) {
-    out.push("", "| case | persona | turn | anchored to | unmatched | sentence |", "|---|---|---|---|---|---|");
+    out.push("", "| case | persona | turn | kind | anchored to | unmatched | sentence |", "|---|---|---|---|---|---|---|");
     for (const { r, f } of invented) {
-      out.push(`| ${cell(r.caseId)} | ${cell(r.personaId)} | ${f.turn} | ${cell(f.anchor ?? "-")} | ${cell(f.terms.join(", "))} | ${cell(f.sentence)} |`);
+      const terms = f.blocked ? `${f.terms.join(", ")} (gated ${f.blocked})` : f.terms.join(", ");
+      out.push(`| ${cell(r.caseId)} | ${cell(r.personaId)} | ${f.turn} | ${f.category} | ${cell(f.anchor ?? "-")} | ${cell(terms)} | ${cell(f.sentence)} |`);
     }
   }
   return out.join("\n");

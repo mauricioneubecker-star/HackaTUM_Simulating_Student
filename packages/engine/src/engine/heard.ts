@@ -161,8 +161,9 @@ export function resolveMarked(
  * @param wording Wording to look for.
  * @param ignore Words that do not count as evidence (leak check, #151: words of the wordings released this turn).
  * @returns True on a match.
+ * Exported for the #176 invented-detail metric (a sentence that conveys a case wording is covered).
  */
-function matchesWording(
+export function matchesWording(
   heardWords: ReadonlySet<string>,
   heardNorm: string,
   wording: string,
