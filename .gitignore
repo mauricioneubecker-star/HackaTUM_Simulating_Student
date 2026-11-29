@@ -18,8 +18,10 @@ dist/
 # OS
 .DS_Store
 
-# Turn logs are TRACKED since D-CM42 (logs/<date>/<sessionId>.jsonl, eval reports, scenario runs, usage records).
-# Commit your session logs with your next push; never put keys in them.
+# Turn logs were TRACKED since D-CM42. Since D-CM111 live session logs (logs/<date>/) and usage records (logs/usage/) are
+# NOT committed (live runs with human actors); eval reports, benchmark and scenario runs stay tracked. Never put keys in them.
+logs/20[0-9][0-9]-*/
+logs/usage/
 
 # Benchmark datasets (downloaded by T-CM8 scripts, never committed)
 data/

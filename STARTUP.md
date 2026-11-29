@@ -85,7 +85,7 @@ Tutor view and Case lab: since 2026-11-29 `npm run session` / `./start.sh` set `
 3. Start `./start.sh <mode>` (paid: `./start.sh <mode> --yes`) as a **background** task and wait for the line
    `VIP_READY http://localhost:5173`; then give your human the URL.
 4. Afterwards: stop the task, `npm run usage -- --collect --who XX --issue "#n" --append`, add the actuals line to
-   BUDGET.md, commit the session logs (D-CM42).
+   BUDGET.md, do not commit live session logs (D-CM111; was D-CM42).
 
 ## Without start.sh
 

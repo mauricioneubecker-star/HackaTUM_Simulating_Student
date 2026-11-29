@@ -1,7 +1,0 @@
-{"ts":"2026-11-29T02:42:25.943Z","source":"cli","kind":"analyzer","model":"gpt-5.4-mini","inputTokens":1868,"cachedTokens":1664,"outputTokens":783}
-{"ts":"2026-11-29T02:42:29.033Z","source":"cli","kind":"analyzer","model":"gpt-5.4-mini","inputTokens":3005,"cachedTokens":1664,"outputTokens":634}
-{"ts":"2026-11-29T02:42:33.538Z","source":"cli","kind":"analyzer","model":"gpt-5.4-mini","inputTokens":4011,"cachedTokens":0,"outputTokens":616}
-{"ts":"2026-11-29T02:42:36.073Z","source":"cli","kind":"analyzer","model":"gpt-5.4-mini","inputTokens":2399,"cachedTokens":1664,"outputTokens":491}
-{"ts":"2026-11-29T02:42:40.481Z","source":"cli","kind":"analyzer","model":"gpt-5.4-mini","inputTokens":4047,"cachedTokens":3840,"outputTokens":636}
-{"ts":"2026-11-29T02:42:43.102Z","source":"cli","kind":"analyzer","model":"gpt-5.4-mini","inputTokens":2395,"cachedTokens":2176,"outputTokens":491}
-{"ts":"2026-11-29T02:42:51.620Z","source":"cli","kind":"analyzer","model":"gpt-5.4-mini","inputTokens":4048,"cachedTokens":3840,"outputTokens":1414}

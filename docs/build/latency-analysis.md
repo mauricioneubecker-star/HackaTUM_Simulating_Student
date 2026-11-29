@@ -1,6 +1,6 @@
 # Latency analysis (T-CM109, D-CM92, D-CM86)
 
-> Source: turn logs 2026-11-28 and 2026-11-29 (gitignored `logs/`), aggregated with
+> Source: turn logs 2026-11-28 and 2026-11-29 (removed from the repo by D-CM111, still in git history before it), aggregated with
 > [`scripts/latency-agg.py`](../../scripts/latency-agg.py) (`python3 scripts/latency-agg.py logs`; prints numbers only, never
 > transcripts). Live real-engine sessions only (`ENGINE=real`, `DIRECTOR=llm`, `SPEAKER=llm`, `LLM_MODE=live`).
 > Per-run baselines and the table protocol: [`latency-baseline.md`](latency-baseline.md). Target: ~1 s end of speech to first sound

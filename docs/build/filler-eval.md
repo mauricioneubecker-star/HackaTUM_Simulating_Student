@@ -25,7 +25,7 @@ Corpus (deduplicated on lower-cased, punctuation-free text): **715 distinct stud
 |---|---|
 | `cases/student-lines/*.lines.json` (scripted, 4 cases) | 183 |
 | `docs/build/benchmark-runs/*/sessions/*/transcript.jsonl` (Claude-student runs) | 259 |
-| git-tracked turn logs under `logs/` (`student` field, turn >= 1) | 273 |
+| git-tracked turn logs under `logs/` (`student` field, turn >= 1; removed from the repo by D-CM111, still in git history) | 273 |
 
 Corpus traits: median 12 words, p90 37 (Claude students ask several things per turn); the turn-log part holds many short or
 garbled STT turns, orders ("let's do an X-ray") and about one clearly German line. Each line is run through `chooseFiller`

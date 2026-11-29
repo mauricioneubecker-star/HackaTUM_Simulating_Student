@@ -1,3 +1,0 @@
-{"ts":"2026-11-28T18:41:05.476Z","sessionId":"228c19c4-2b78-426e-9dea-c48bb49c711b","source":"agent","who":"MN","kind":"speaker","model":"gpt-5.4-mini","inputTokens":1414,"cachedTokens":0,"outputTokens":67}
-{"ts":"2026-11-28T18:41:06.363Z","sessionId":"228c19c4-2b78-426e-9dea-c48bb49c711b","source":"agent","who":"MN","kind":"stt","model":"gpt-4o-transcribe","audioMinutes":0.015466666666666667}
-{"ts":"2026-11-28T18:41:07.831Z","sessionId":"228c19c4-2b78-426e-9dea-c48bb49c711b","source":"agent","who":"MN","kind":"stt","model":"gpt-4o-transcribe","audioMinutes":0.0292}

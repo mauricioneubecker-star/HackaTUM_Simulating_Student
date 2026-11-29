@@ -1,6 +1,0 @@
-{"ts":"2026-11-29T02:03:25.715Z","source":"cli","kind":"analyzer","model":"gpt-5.4-mini","inputTokens":1666,"cachedTokens":0,"outputTokens":560}
-{"ts":"2026-11-29T02:03:28.240Z","source":"cli","kind":"analyzer","model":"gpt-5.4-mini","inputTokens":2288,"cachedTokens":1536,"outputTokens":506}
-{"ts":"2026-11-29T02:03:32.044Z","source":"cli","kind":"analyzer","model":"gpt-5.4-mini","inputTokens":3220,"cachedTokens":0,"outputTokens":587}
-{"ts":"2026-11-29T02:03:34.415Z","source":"cli","kind":"analyzer","model":"gpt-5.4-mini","inputTokens":2078,"cachedTokens":1536,"outputTokens":441}
-{"ts":"2026-11-29T02:03:38.523Z","source":"cli","kind":"analyzer","model":"gpt-5.4-mini","inputTokens":3256,"cachedTokens":3072,"outputTokens":618}
-{"ts":"2026-11-29T02:03:40.997Z","source":"cli","kind":"analyzer","model":"gpt-5.4-mini","inputTokens":2081,"cachedTokens":1536,"outputTokens":441}

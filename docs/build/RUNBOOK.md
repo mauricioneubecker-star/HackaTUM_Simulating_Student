@@ -163,7 +163,7 @@ Script, feature-coverage table and expected events: [`demo-showcase.md`](demo-sh
 
 ## 7. Showing turn logs and latency
 
-Turn logs are tracked in git since D-CM42: commit `logs/` with your next push. Text-mode evaluation (scripted runs, `npm run eval`, Claude judges): [`text-eval.md`](text-eval.md).
+Live session logs (`logs/<date>/`, `logs/usage/`) are not committed since D-CM111 (were tracked since D-CM42); eval, benchmark and scenario logs stay tracked. Text-mode evaluation (scripted runs, `npm run eval`, Claude judges): [`text-eval.md`](text-eval.md).
 
 Turn logs: `logs/<YYYY-MM-DD>/<sessionId>.jsonl`, one line per turn, with `latency.firstAudioMs` and the per-hop
 fields. Run `npm run latency` for p50 / p95 per hop over the logs (`npm run latency:r1` first generates the free offline baseline logs (fake engine,

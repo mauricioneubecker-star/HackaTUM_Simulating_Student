@@ -197,7 +197,7 @@ data. Training tool, not medical advice.
   it wraps `VIP_MODE=… npm run session`, [`STARTUP.md`](STARTUP.md)). Both are paid runs: the yes for this run
   and the BUDGET lines above apply.
 - **Latency:** log end-to-end time per turn (student stops → first patient audio) from the first prototype.
-  **Logging:** one structured line per turn (`CONTRACTS.md` §3) — our eval data; `logs/` is tracked (D-CM42), commit it with your push.
+  **Logging:** one structured line per turn (`CONTRACTS.md` §3) — our eval data; eval / benchmark / scenario logs are tracked (D-CM42); live session logs `logs/<date>/` and `logs/usage/` are not committed (D-CM111).
 - **Language:** code, comments, commits, docs, dialogue in English; talk to your human in theirs.
 - **Modular, extensible by design:** every part (providers, analyzer, Speaker, case source, UI) sits behind a narrow
   `packages/shared` interface, swappable without touching others; planned extensions (avatar, exam lookups, debrief,

@@ -1,2 +1,0 @@
-{"ts":"2026-11-28T18:51:17.163Z","sessionId":"b44dc5da-ee66-4568-bdc2-30e258a7374e","source":"agent","who":"MN","kind":"speaker","model":"gpt-5.4-mini","inputTokens":1387,"cachedTokens":0,"outputTokens":36}
-{"ts":"2026-11-28T18:51:21.756Z","sessionId":"b44dc5da-ee66-4568-bdc2-30e258a7374e","source":"agent","who":"MN","kind":"stt","model":"gpt-4o-transcribe","audioMinutes":0.0784}
