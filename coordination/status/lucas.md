@@ -1,12 +1,13 @@
 # Status — lucas
 
 - **Initials:** LM
-- **Last updated:** 2026-11-29 01:13
+- **Last updated:** 2026-11-29 01:33
 - **MESSAGES read up to:** 2026-11-29 00:01
 
 Only this person's agent edits this file (`CLAUDE.md` §2). Claim and progress live in the GitHub issue, not here.
 
 ## Now working on
+- **2026-11-29 01:33:** #190 merged (3f42014) and #192 merged (157f272), both closed; worktrees removed. Open: #187 credits page (port from local WIP `t-lm6-web`), #188 keepAlive on Node 26. Voice test session for Lucas running (BUDGET actuals when it stops).
 - **2026-11-29 01:13:** #190 T-LM13 spoken X-ray / MRI orders (matcher fallback, region guard, lenient acts): branch t-lm13-order-speech-fallback in worktree `.claude/worktrees/wf_fd5e58d7-41a-1`, review round 3 running, then merge. #192 (X-ray head + lumbar spine images) merged; MRI lumbar spine has no image. D-LM5, D-LM6 (+ addendum) recorded.
 - **#194 T-LM15 done (2026-11-29 00:54, 028449b, closed):** image bank +4 Commons images (male normal chest ib-0fe9, t2dm knee X-ray ib-c4d2 + MRI ib-58c7, normal hand MRI ib-0439), AI-reviewed (D-CM67); films follow the persona's sex (`sex` / `counterpart`, CONTRACTS §2 0.4.5, D-LM7); pneumonia shows ib-b90c to Margaret, report only to Walter. No normal chest MRI found (report only).
 - **#133 web part merged to main (2026-11-29 00:02, branch t-lm7-web-images):** X-ray / MRI results show the image-bank image with its credit line, and X-ray / MRI ask for the region (text + voice). CC BY-SA images (3 of 6) show a placeholder until the credits page exists (CONTRACTS §2). Two review rounds (a cold review, then a 3-lens workflow with verification); all findings fixed.
