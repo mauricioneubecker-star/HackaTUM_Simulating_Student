@@ -8,7 +8,7 @@ import { createReadStream, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import dotenv from "dotenv";
+import { loadEnv } from "@vip/shared/loadEnv";
 import { findRepoRoot } from "@vip/engine";
 import type { DispatchMetadata, PersonaId } from "@vip/shared";
 import { buildToken } from "./token.js";
@@ -72,7 +72,7 @@ export function createTestPageHandler(env: Env): (req: IncomingMessage, res: Ser
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  dotenv.config({ path: join(findRepoRoot(HERE), ".env"), quiet: true });
+  loadEnv(findRepoRoot(HERE));
   const port = Number(process.env.PORT_TEST_PAGE ?? 8790);
   createServer(createTestPageHandler(process.env)).listen(port, "127.0.0.1", () =>
     console.log(`VIP voice test page: http://localhost:${port}`),

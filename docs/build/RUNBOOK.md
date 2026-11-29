@@ -21,7 +21,8 @@
 2. `.env`: set `OPENAI_API_KEY` (comes from MN out-of-band, D-MN1; never via repo or chat). Keep
    `LIVEKIT_URL=ws://localhost:7880`, `LIVEKIT_API_KEY=devkey`, `LIVEKIT_API_SECRET=secret` (the `livekit-server --dev`
    credentials). Without a key the stack starts, but voice fails at STT/TTS (see §5).
-   After `.env.example` changes, `npm run env:reset` refreshes your `.env` to the new defaults, keeping keys (backup in `.env.bak`; `--dry-run` shows names only).
+   **Settings vs secrets (#210, D-CM96):** all non-secret settings (modes, models, timeouts, ports, flags, with their docs) are in the committed `.env.shared`; `.env` holds secrets only. Precedence: process env > `.env` > `.env.shared`; a key in `.env` that overrides `.env.shared` prints a startup warning naming the key (never the value). Change a shared setting by editing `.env.shared` in a PR, not your `.env`. All Node entry points load both files via `@vip/shared/loadEnv`; `start.sh` reads `PORT` from both. In a worktree `.env` is not inherited (it is gitignored): copy or link it; `.env.shared` is there already.
+   After `.env.example` changes, `npm run env:reset` rebuilds your `.env` from it, keeping keys (backup in `.env.bak`; `--dry-run` shows names only); settings you had in `.env` are dropped, they now come from `.env.shared`.
 3. Hardware: a headset with a close mic (hall noise) and Chrome (mic permission for `localhost`).
 
 ## 2. Start

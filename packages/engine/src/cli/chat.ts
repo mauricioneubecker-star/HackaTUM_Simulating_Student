@@ -5,6 +5,7 @@
  * (`SPEAKER=template`, `LLM_MODE=replay`, `DIRECTOR=rules`); a config that makes paid calls (`LLM_MODE=live` with
  * `SPEAKER=llm` or `DIRECTOR=llm`) refuses to start without `--live` (human's yes first).
  */
+import { loadEnv } from "@vip/shared/loadEnv";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -96,8 +97,7 @@ async function main(): Promise<void> {
     return;
   }
   const repoRoot = findRepoRoot();
-  const envFile = join(repoRoot, ".env");
-  if (existsSync(envFile)) process.loadEnvFile(envFile); // built in (Node ≥ 21.7); no dotenv in @vip/engine
+  loadEnv(repoRoot); // .env.shared + .env, process env wins (#210)
   const session = await createChatSession(args, { env: process.env, repoRoot });
   const { config } = session;
   console.log(

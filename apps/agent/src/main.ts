@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ServerOptions, cli, defineAgent, type JobContext, type JobProcess, type voice } from "@livekit/agents";
 import * as silero from "@livekit/agents-plugin-silero";
-import dotenv from "dotenv";
+import { loadEnv } from "@vip/shared/loadEnv";
 import {
   FileCaseRepository,
   caseRepositoryFor,
@@ -38,9 +38,9 @@ import { createVoiceProviders } from "./providers/index.js";
 import { realtimeModelId } from "./providers/openaiRealtime.js";
 import { sileroVadOptions } from "./vadOptions.js";
 
-// Anchor on this file, not the cwd (`npm run -w` starts in apps/agent). loadEngineConfig does not read .env itself.
+// Anchor on this file, not the cwd (`npm run -w` starts in apps/agent). loadEngineConfig does not read env files itself.
 const repoRoot = findRepoRoot(import.meta.dirname);
-dotenv.config({ path: join(repoRoot, ".env"), quiet: true });
+loadEnv(repoRoot); // .env.shared + .env, process env wins (#210)
 
 /**
  * Build the patient engine for this session.

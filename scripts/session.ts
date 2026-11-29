@@ -17,6 +17,7 @@ import { constants } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
+import { loadEnv } from "@vip/shared/loadEnv";
 
 /** The three session modes (D-RM4). */
 export const SESSION_MODES = ["free", "voice", "full"] as const;
@@ -191,8 +192,9 @@ export const COMMANDS: Readonly<Record<SessionProcess, string>> = {
  */
 function main(): number {
   const root = join(fileURLToPath(import.meta.url), "..", "..");
-  const dotenvPath = join(root, ".env");
-  const dotenv = existsSync(dotenvPath) ? parseDotenv(readFileSync(dotenvPath, "utf8")) : new Map<string, string>();
+  const merged: Record<string, string | undefined> = {}; // .env over .env.shared (#210); the apps warn on overrides themselves
+  loadEnv(root, { env: merged, warn: () => {} });
+  const dotenv = new Map(Object.entries(merged).filter((e): e is [string, string] => e[1] !== undefined));
   let plan: SessionPlan;
   try {
     plan = planSession(process.env, dotenv);

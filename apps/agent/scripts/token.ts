@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { AccessToken, RoomAgentDispatch, RoomConfiguration } from "livekit-server-sdk";
 import { AGENT_NAME, type DispatchMetadata, type PersonaId } from "@vip/shared";
-import dotenv from "dotenv";
+import { loadEnv } from "@vip/shared/loadEnv";
 import { findRepoRoot } from "@vip/engine";
 
 /**
@@ -46,7 +46,7 @@ export async function buildToken(
  * @returns Nothing.
  */
 async function main(argv: string[]): Promise<void> {
-  dotenv.config({ path: join(findRepoRoot(import.meta.dirname), ".env"), quiet: true });
+  loadEnv(findRepoRoot(import.meta.dirname));
   const { values } = parseArgs({
     args: argv,
     options: { case: { type: "string" }, persona: { type: "string" }, debug: { type: "boolean", default: false } },

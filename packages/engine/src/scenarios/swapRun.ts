@@ -4,6 +4,7 @@
  * spec (same student lines, same switches), then `comparison.md` + `comparison.json`. `--noise` adds a second original arm
  * (`orig-repeat`, the noise floor). Free in `LLM_MODE=replay`; a paid config needs `--live` and an explicit `--max-usd`, one hard stop shared by all arms.
  */
+import { loadEnv } from "@vip/shared/loadEnv";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -191,8 +192,7 @@ async function main(): Promise<void> {
     return;
   }
   const repoRoot = findRepoRoot();
-  const envFile = join(repoRoot, ".env");
-  if (existsSync(envFile)) process.loadEnvFile(envFile);
+  loadEnv(repoRoot); // .env.shared + .env, process env wins (#210)
   const r = await runSwap(args, { env: process.env, repoRoot, cwd: process.env.INIT_CWD ?? process.cwd() });
   console.log(readFileSync(r.markdownFile, "utf8").split("\n## Per turn")[0]);
   console.log(`arms: ${r.arms.map((a) => `${a.label} (${a.lines.length} turns)`).join(", ")}; est. $${r.estCostUsd.toFixed(4)}${r.maxUsd !== undefined ? ` (limit $${r.maxUsd.toFixed(2)})` : ""}${r.stoppedByLimit ? " STOPPED by cost limit" : ""}`);

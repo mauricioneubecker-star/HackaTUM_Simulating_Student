@@ -9,7 +9,7 @@ Disclosure policy: asked case-authored negatives get a direct qualified denial. 
 ```bash
 npm ci                    # Node >= 22; after every pull, never `npm install`
 npm run agent:models      # voice: after every npm ci (turn-detector model files, #155)
-cp .env.example .env      # add the key from MN; never commit .env
+cp .env.example .env      # secrets only (key from MN); settings are in the committed .env.shared; never commit .env
 npm run check             # typecheck + tests + web leakcheck, no paid calls
 ./start.sh                # start a local session: asks free / voice / full, ends with VIP_READY http://localhost:5173 (STARTUP.md)
 ```

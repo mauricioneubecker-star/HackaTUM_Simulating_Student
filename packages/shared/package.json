@@ -6,12 +6,16 @@
   "description": "VIP contracts: case schema, runtime interfaces, client protocol, turn log (CONTRACTS.md §1-§5)",
   "exports": {
     ".": "./src/index.ts",
+    "./loadEnv": "./src/loadEnv.ts",
     "./testing": "./src/testing/index.ts",
     "./testing/contract": "./src/testing/contract.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10"
   },
   "devDependencies": {
     "zod": "4.6.7"

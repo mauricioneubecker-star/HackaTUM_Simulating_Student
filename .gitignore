@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+!.env.shared
 
 # Python
 __pycache__/

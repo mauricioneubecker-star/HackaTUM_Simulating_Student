@@ -3,7 +3,7 @@
  * Reads `<repo root>/.env` (existing env vars win), builds the deps and listens on PORT (default 8787).
  */
 import { join } from "node:path";
-import dotenv from "dotenv";
+import { loadEnv } from "@vip/shared/loadEnv";
 import {
   FileCaseRepository,
   createEngineFactory,
@@ -17,9 +17,9 @@ import { fakeEngineFactory } from "@vip/shared/testing";
 import { loadServerConfig } from "./config.js";
 import { buildServer, type ServerDeps } from "./server.js";
 
-// Anchor on this file, not the cwd (`npm run -w` starts in apps/server). loadEngineConfig does not read .env itself.
+// Anchor on this file, not the cwd (`npm run -w` starts in apps/server). loadEngineConfig does not read env files itself.
 const repoRoot = findRepoRoot(import.meta.dirname);
-dotenv.config({ path: join(repoRoot, ".env"), quiet: true });
+loadEnv(repoRoot); // .env.shared + .env, process env wins (#210)
 
 /**
  * Case lab settings, loaded lazily so the spike is not imported without CASE_FACTORY=1.

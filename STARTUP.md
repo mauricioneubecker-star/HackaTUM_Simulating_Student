@@ -28,7 +28,7 @@ What it does, in order:
 1. **Mode.** Takes it from the argument (or `VIP_MODE` in the environment). Without one it asks in the terminal; with no
    terminal (an agent's background task) it refuses, so the human is always asked first.
 2. **Paid check.** `voice` / `full` need `--yes`, or typing `yes` at the prompt.
-3. **Basics.** Node >= 22, `node_modules` present (else it stops and asks you to run `npm ci`), `.env` (paid modes),
+3. **Basics.** Node >= 22, `node_modules` present (else it stops and asks you to run `npm ci`), `.env` (paid modes: secrets only; settings come from `.env.shared`),
    ports 5173 and 8787 free on IPv4 and IPv6 (else a session is already running), `PORT` unset or 8787 (the web's
    `/api` proxy is fixed to it).
 4. **Start.** Runs `scripts/session.ts` with `VIP_MODE=<mode>` (it sets everything else, see the tables below), logs to
@@ -77,7 +77,7 @@ The mode's values override `.env` **for this run only** (the apps' dotenv never 
 | `CASE_FACTORY_LIVE` (Case lab live generate, paid) | blank (off) | blank (off) | from `.env` |
 
 For `voice` and `full` the session first runs `npm run agent:models` (the turn-detector model that `npm ci` wipes, #155).
-Tutor view and Case lab: since 2026-11-29 `npm run session` / `./start.sh` set `ALLOW_DEBUG=true` and `CASE_FACTORY=1` in every mode (MN); `./start.sh <mode> --student` (or `VIP_STUDENT=1`) turns both off for a student-only run. (Was: `ALLOW_DEBUG` came from `.env`, kept as history.) Other settings ( `TTS_PER_SENTENCE`, `VIP_WHO`, models) still come from `.env`.
+Tutor view and Case lab: since 2026-11-29 `npm run session` / `./start.sh` set `ALLOW_DEBUG=true` and `CASE_FACTORY=1` in every mode (MN); `./start.sh <mode> --student` (or `VIP_STUDENT=1`) turns both off for a student-only run. (Was: `ALLOW_DEBUG` came from `.env`, kept as history.) Other settings (`TTS_PER_SENTENCE`, models) come from the committed `.env.shared` (#210; override in your `.env`, which prints a warning naming the key); `.env` holds the secrets and `VIP_WHO`.
 
 ## Agent checklist
 

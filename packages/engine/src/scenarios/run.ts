@@ -4,6 +4,7 @@
  * The RUNBOOK §4 demo rows are ordinary scripts (`evals/angina-runbook-*.json`), so no `--runbook` flag exists.
  * Logic lives in ./core.ts; this file loads `.env` and wires argv.
  */
+import { loadEnv } from "@vip/shared/loadEnv";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -21,8 +22,7 @@ async function main(): Promise<void> {
     return;
   }
   const repoRoot = findRepoRoot();
-  const envFile = join(repoRoot, ".env");
-  if (existsSync(envFile)) process.loadEnvFile(envFile);
+  loadEnv(repoRoot); // .env.shared + .env, process env wins (#210)
   const result = await runScenarios(args, { env: process.env, repoRoot, cwd: process.env.INIT_CWD ?? process.cwd() });
   for (const l of formatSummary(result)) console.log(l);
 }

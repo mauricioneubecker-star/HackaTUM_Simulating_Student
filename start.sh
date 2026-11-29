@@ -88,7 +88,10 @@ fi
 # Both address families: on macOS Vite listens on [::1] only (localhost resolves to ::1 first).
 port_busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null || (exec 3<>"/dev/tcp/::1/$1") 2>/dev/null; }
 env_port="${PORT:-}"
-[ -n "$env_port" ] || env_port="$( (grep -E '^PORT=' .env 2>/dev/null || true) | tail -n 1 | cut -d= -f2 | tr -d ' "')"
+# PORT: process env > .env > .env.shared (#210).
+for f in .env .env.shared; do
+  [ -n "$env_port" ] || env_port="$( (grep -E '^PORT=' "$f" 2>/dev/null || true) | tail -n 1 | cut -d= -f2 | tr -d ' "')"
+done
 if [ -n "$env_port" ] && [ "$env_port" != "$SERVER_PORT" ]; then
   fail "PORT=$env_port, but the web's /api proxy expects the server on $SERVER_PORT: unset PORT or set it to $SERVER_PORT"
 fi
