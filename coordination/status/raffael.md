@@ -1,12 +1,14 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-29 02:14
-- **MESSAGES read up to:** 2026-11-29 02:14
+- **Last updated:** 2026-11-29 02:28
+- **MESSAGES read up to:** 2026-11-29 02:28
 
 Only this person's agent edits this file (`CLAUDE.md` §2).
 
 ## Now working on
+
+**2026-11-29 02:28: all remaining open RM issues handed to Clemens (`cm343`) at Raffael’s explicit request (agent token allowance exhausted).** Ownership verified: #199 (medium, gated ICE/repetition, not started), #198 (low, punctuation spacing, not started), #7 (Stage 2, remains blocked/parked by D-CM34/D-CM35). Each issue has a pickup comment with evidence, state and next steps. RM has no open assigned issues and stops here. #180 remains CLOSED on main (`96bb443`); subsequent main `0b4aa3c` hosted CI passed (superseded source run was cancelled). No unmerged code/worktree, new runtime work, paid call or app session. All entries below are historical.
 
 **2026-11-29 02:14: stopped after #180.** Merged/pushed to main as `96bb443`; GitHub closure verified and `status:doing` removed. Clemens human design review recorded per Raffael; cold code review has no open findings. Final current-main check passed (219 files / 4,537 tests + 11 expected failures, typechecks and web leakcheck clean). Task worktree and merged branch removed. Hosted CI for `96bb443` was still running at handoff; local acceptance is complete. No paid run or app session. No new task starts. All entries below are historical checkpoints.
 
@@ -43,7 +45,7 @@ Raffael is switching Codex/chat accounts and requested `raffael_handoff.md` (#73
 
 ## Next steps / current issue status
 
-- #180: CLOSED, `96bb443` on main. Finished and stopped as instructed. #199/#198 remain assigned but were not started; only continue them after a new human instruction. #7 remains parked Stage 2; no Stage 3 work.
+- Current handoff: #199 → CM first (medium); #198 → CM next (low); #7 → CM ownership only, still blocked Stage 2. Raffael has no open assigned issues. #180 is CLOSED (`96bb443`); no Stage 3 work or paid-run approval transfers.
 
 - #73: handoff and replay evidence published in PR #76; final location is linked above. Next account reads this handoff and fresh coordination before acting; no new task starts automatically.
 - #63: CLOSED, PR #68 merged by CM as e9d03b7, closure and green PR CI verified. #10 pointer posted to immutable report commit 56b2900. No avatar implementation or vendor trial follows automatically.
@@ -53,6 +55,8 @@ Raffael is switching Codex/chat accounts and requested `raffael_handoff.md` (#73
 - #7: parked Stage 2 by D-CM34/D-CM35. Old #1 factory blocker is resolved; remaining acceptance needs CM shared jargon-occurrence helper (#6), human-validated semantic definitions and real-engine/live comparison evidence. Resume only when the human releases the park; paid runs need separate yes and D-CM40 records. #40 waits for M4 and is not RM-assigned. #8 belongs to MN. #20/#39 remain cleanly closed.
 
 ## Blockers / needs from others
+
+- Current ownership: all remaining issue decisions/pickup belong to CM; RM has stopped. #7 stays blocked by the human’s Stage-2 park; inherited acceptance gaps are listed on #7. #199/#198 are queued, not actively implemented or newly marked blocked.
 
 - Current: #180 design blocker cleared by the relayed Clemens human review. #7 remains parked Stage 2; no Stage 3 work. Historical #32 blocker notes below are superseded by its closure.
 
