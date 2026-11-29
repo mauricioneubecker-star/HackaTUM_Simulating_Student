@@ -1,0 +1,111 @@
+{
+  "key": "5cc1b05530c0da6549531ccc902224ddde6f376fb7a76511753bca94ec79b436",
+  "stage": "binding",
+  "promptVersion": "binding-draft@2",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 2192,
+    "cachedTokens": 1408,
+    "outputTokens": 472
+  },
+  "output": {
+    "opener": "This coughing and the fever have knocked me about. I'm not usually like this.",
+    "mood": "calm, tired, mildly guarded",
+    "innerMonologue": "I don't like making a fuss, but this feels wrong enough to get checked. I want it kept plain and practical.",
+    "exitLine": "All right. Tell me what needs doing.",
+    "ice": [
+      {
+        "type": "idea",
+        "text": "I think this is more than just a cold.",
+        "reveal": "spontaneous",
+        "unlockTopics": [
+          "ideas"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      },
+      {
+        "type": "concern",
+        "text": "I'm worried because I'm getting short of breath just doing little things.",
+        "reveal": "open_question",
+        "unlockTopics": [
+          "breathing",
+          "concerns"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      },
+      {
+        "type": "expectation",
+        "text": "I want to know what's going on and what I need to do about it.",
+        "reveal": "open_question",
+        "unlockTopics": [
+          "expectations"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      }
+    ],
+    "factOverrides": [
+      {
+        "factId": "F-cough",
+        "lay": "This cough. I'm bringing up horrible stuff, a sort of rusty brown.",
+        "vague": null
+      },
+      {
+        "factId": "F-breath",
+        "lay": "I'm out of breath just going to the bathroom.",
+        "vague": null
+      },
+      {
+        "factId": "F-confusion",
+        "lay": "My head's clear, just tired.",
+        "vague": null
+      },
+      {
+        "factId": "F-fever",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-onset",
+        "lay": "It started a few days ago, after a bit of a cold the week before.",
+        "vague": null
+      },
+      {
+        "factId": "F-copd",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-inhaler",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-smoking",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-vaccine",
+        "lay": "No, not this year, and I've never had that other jab.",
+        "vague": null
+      },
+      {
+        "factId": "F-allergy",
+        "lay": "Penicillin. I came out in a rash as a child.",
+        "vague": null
+      },
+      {
+        "factId": "F-travel",
+        "lay": "No, we haven't been anywhere.",
+        "vague": null
+      }
+    ]
+  }
+}

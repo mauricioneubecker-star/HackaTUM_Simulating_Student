@@ -1,0 +1,115 @@
+{
+  "key": "9d75d4d1bcf108340fed60934974e6f2587a8576183330f0bb2e46bf2f4cd0f1",
+  "stage": "binding",
+  "promptVersion": "binding-draft@2",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 1653,
+    "cachedTokens": 0,
+    "outputTokens": 549
+  },
+  "output": {
+    "opener": "I've been exhausted for a while now, and I'm thirsty all the time.",
+    "mood": "calm, a bit concerned, matter-of-fact",
+    "innerMonologue": "This has been dragging on too long. I want to know what's going on and get it sorted. I need to keep working and not have this mess up home and work.",
+    "exitLine": "Right, thanks. I hope we can get to the bottom of it.",
+    "ice": [
+      {
+        "type": "idea",
+        "text": "Maybe it's just been a rough stretch and I need to sort my routine out.",
+        "reveal": "spontaneous",
+        "unlockTopics": [
+          "ideas"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      },
+      {
+        "type": "concern",
+        "text": "I'm worried there's something more behind it, because it doesn't feel normal.",
+        "reveal": "open_question",
+        "unlockTopics": [
+          "concerns"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      },
+      {
+        "type": "expectation",
+        "text": "I want to find out what's causing it and what I should do next.",
+        "reveal": "rapport",
+        "unlockTopics": [
+          "expectations"
+        ],
+        "unlockByEmpathy": true,
+        "rapportGate": "low"
+      }
+    ],
+    "factOverrides": [
+      {
+        "factId": "F-fatigue",
+        "lay": "I'm just worn out all the time, really since the summer.",
+        "vague": null
+      },
+      {
+        "factId": "F-thirst",
+        "lay": "I'm always thirsty, I drink a lot.",
+        "vague": "I'm always thirsty."
+      },
+      {
+        "factId": "F-urine",
+        "lay": "I'm up to the toilet a lot, even at night.",
+        "vague": null
+      },
+      {
+        "factId": "F-weight",
+        "lay": "I've always carried a bit too much, but I've lost some weight lately without trying.",
+        "vague": null
+      },
+      {
+        "factId": "F-wound",
+        "lay": "There's a small cut on my foot that just won't heal.",
+        "vague": null
+      },
+      {
+        "factId": "F-diet",
+        "lay": "Honestly, I drink a lot of cola, and I eat whatever's quick.",
+        "vague": null
+      },
+      {
+        "factId": "F-exercise",
+        "lay": "No, I don't really get around to regular exercise.",
+        "vague": null
+      },
+      {
+        "factId": "F-family",
+        "lay": "My mum had diabetes.",
+        "vague": null
+      },
+      {
+        "factId": "F-meds",
+        "lay": "Nothing regular. I take ibuprofen now and then for my knee.",
+        "vague": null
+      },
+      {
+        "factId": "F-knee",
+        "lay": "My knee's been bad for years, but that's old news.",
+        "vague": null
+      },
+      {
+        "factId": "F-smoking",
+        "lay": "Never smoked.",
+        "vague": null
+      },
+      {
+        "factId": "F-alcohol",
+        "lay": "A couple of beers at the weekend.",
+        "vague": null
+      }
+    ]
+  }
+}

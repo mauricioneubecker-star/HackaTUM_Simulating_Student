@@ -1,0 +1,30 @@
+{
+  "key": "8e32e05640c01fa44a7e47342686f72a0a67b8df424335b2b6cfe750f7d4f2e0",
+  "stage": "persona-enrich",
+  "promptVersion": "persona-enrich@3",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 442,
+    "cachedTokens": 0,
+    "outputTokens": 244
+  },
+  "output": {
+    "biography": "Anja Hartmann is 52 and lives in her own home in the Ilm-Kreis in Thuringia. She works as a chef de partie in the hospitality industry and has built her career through an apprenticeship and years of steady practice in busy restaurant kitchens. She is someone who likes clear routines, well-organized work, and doing her part without much fuss. Outside of work, she prefers calm evenings, practical home projects, and simple pleasures over anything flashy. She is single and lives on her own, with a life that is shaped by independence, familiarity, and a sense of responsibility for her space and her work.",
+    "yearsInCurrentJob": 18,
+    "children": [],
+    "partnerLivesWithPerson": false,
+    "family": "Single and living alone in her own home in the Ilm-Kreis; no children in the household and no partner living with her.",
+    "hobbies": [
+      "cooking at home",
+      "gardening",
+      "walking",
+      "reading practical magazines",
+      "home improvement projects"
+    ],
+    "speechStyle": "Calm, friendly, and straightforward. She speaks in a practical way, stays polite, and does not overstate things. Her style is cooperative and warm without being overly expressive."
+  }
+}

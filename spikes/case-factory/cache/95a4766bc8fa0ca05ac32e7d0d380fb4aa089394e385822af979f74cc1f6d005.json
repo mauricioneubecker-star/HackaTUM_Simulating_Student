@@ -1,0 +1,31 @@
+{
+  "key": "95a4766bc8fa0ca05ac32e7d0d380fb4aa089394e385822af979f74cc1f6d005",
+  "stage": "audit",
+  "promptVersion": "case-audit@4",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "medium",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 3379,
+    "cachedTokens": 0,
+    "outputTokens": 1133
+  },
+  "output": {
+    "findings": [
+      {
+        "area": "world",
+        "severity": "warn",
+        "path": "age",
+        "problem": "The persona age is outside the authored age band for this module.",
+        "fix": "Set the patient age within the authored band, or treat this as an intentional out-of-band warn case.",
+        "evidence": {
+          "ref": "E03",
+          "quote": "{\"sex\": [\"male\", \"female\"], \"ageRange\": [45, 60]}"
+        }
+      }
+    ],
+    "previous": []
+  }
+}

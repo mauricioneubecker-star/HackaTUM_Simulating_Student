@@ -1,0 +1,29 @@
+{
+  "key": "25cb6e7df4c1c3e6028e1b3e53a3ab244630ff651a196dd37f4e7ab2cfdf9ec0",
+  "stage": "persona-enrich",
+  "promptVersion": "persona-enrich@3",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 1
+  },
+  "usage": {
+    "inputTokens": 440,
+    "cachedTokens": 0,
+    "outputTokens": 275
+  },
+  "output": {
+    "biography": "Jana Koch is a 52-year-old chef de partie in the hospitality sector in Ilm-Kreis, Thuringia. She owns her home and has built a steady, practical life around work she knows well and a routine that suits her. After completing an apprenticeship, she stayed in the trade and worked her way into a reliable section-chef role in the kitchen, where she likes clear standards, good timing, and getting things done without fuss. Outside work, she keeps her private life quiet and orderly. She values her own space, but also enjoys having the freedom to decide how her day looks. Her everyday life is shaped by work, the home she maintains, and a few dependable interests that help her switch off after a busy shift.",
+    "yearsInCurrentJob": 0,
+    "children": [],
+    "partnerLivesWithPerson": false,
+    "family": "Single, living alone in her own home in a couple-without-children household setup, with no children in the household.",
+    "hobbies": [
+      "Cooking at home",
+      "Gardening",
+      "Reading practical non-fiction",
+      "Walking"
+    ],
+    "speechStyle": "Calm and straightforward, with a practical, matter-of-fact way of speaking. She tends to be concise, mildly reserved, and not overly demonstrative, but she is clear about what she means and prefers direct answers over small talk."
+  }
+}

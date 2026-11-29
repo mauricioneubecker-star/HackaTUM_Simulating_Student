@@ -1,0 +1,71 @@
+{
+  "schema": "vip-case-lock/0.1",
+  "disease": "pneumonia-cap",
+  "row": 3,
+  "seed": 7,
+  "model": "gpt-5.4-mini",
+  "promptVersions": {
+    "assembly": "assembly@2",
+    "persona-enrich": "persona-enrich@3",
+    "behaviour-map": "behaviour-map@2",
+    "names": "names@2",
+    "lie-rule": "lie-rule@2",
+    "ice-gates": "ice-gates@2",
+    "binding": "binding-draft@2",
+    "audit": "case-audit@4"
+  },
+  "lieDecision": {
+    "rule": "lie-rule@2",
+    "p": 0.39
+  },
+  "models": {
+    "persona-enrich": "gpt-5.4-mini",
+    "binding": "gpt-5.4-mini",
+    "audit": "gpt-5.4-mini",
+    "default": "gpt-5.4-mini"
+  },
+  "findings": [],
+  "auditRounds": [
+    {
+      "round": 0,
+      "model": "gpt-5.4-mini",
+      "reasoning": "medium",
+      "findings": [],
+      "previous": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "registry/diseases/pneumonia-cap.module.json",
+      "sha256": "92387bab1fda75a3422ed77d7ddf9e681b940eeca7b7bff5a05fb9ed262a7944"
+    },
+    {
+      "id": "registry/diseases/pneumonia-cap.assembly-v2.json",
+      "sha256": "4d67dda24fc6b4fc8deb501361b9fc4f6a6e9dcd15f6dad1a6ba8a61b31a6ff2"
+    },
+    {
+      "id": "registry/diseases/pneumonia-cap.assembly.json",
+      "sha256": "2a4ef53323b43742c0b4b7ccd7c86211d324f8076c1a30daa70d7a26b2aa0a92"
+    },
+    {
+      "id": "guidelines/pneumonia-cap.authored-case.excerpts.md",
+      "sha256": "a8d63c5efb1a95ca6e957fc71fe0e5f05d718f4dea28a725536d45263592f311"
+    },
+    {
+      "id": "dataset-row:3",
+      "sha256": "ac2765f8a8732750d9988761c2c590cda49afa10fb9bdafab7eb86b47ade0f4e"
+    },
+    {
+      "id": "dataset-occupation-de:Nicht zutreffend",
+      "sha256": "522857a2f06a96faa0831f1f8b8eebaad0ec32283bcbe14ba5319d2687bb0024"
+    }
+  ],
+  "cacheKeys": [
+    "f776abae61a023d8161621ae9d5f023ba492b09931a4766bfda0fc19b1fa5ae8",
+    "97eb0c8bdfaa43ca0130cc6c0cc36a2ccaf07b71c6202f4c86dd18f376aa995c",
+    "5cc1b05530c0da6549531ccc902224ddde6f376fb7a76511753bca94ec79b436",
+    "5ba45cf24a6ad40f1fc99b199199c752c2548f4c8dc2a26ce7a3646d9c2f1506"
+  ],
+  "caseId": "gen-pneumonia-cap-r3-s7",
+  "output": "773544c3cced84029cba33d1d02ef214b1a222390b4dd22aba859aebdb872555"
+}

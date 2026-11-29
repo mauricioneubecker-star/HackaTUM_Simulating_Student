@@ -1,0 +1,579 @@
+{
+  "caseId": "gen-pneumonia-cap-r3-s7",
+  "schemaVersion": "0.2",
+  "review": "unreviewed",
+  "provenance": {
+    "source": "case-factory",
+    "llmDrafted": true,
+    "generator": "case-factory",
+    "assembly": "assembly@2"
+  },
+  "medical": {
+    "scenario": {
+      "setting": "ED",
+      "task": "history_taking",
+      "doorNote": "Older adult with fever and cough, brought in by family. Take a focused history. 8 minutes.",
+      "chiefComplaint": "fever and cough for a few days",
+      "learningObjectives": [
+        {
+          "id": "obj-resp-history",
+          "text": "respiratory history",
+          "kind": "history",
+          "evidence": {
+            "facts": [
+              "F-cough",
+              "F-fever",
+              "F-onset",
+              "F-chestpain"
+            ],
+            "negatives": [
+              "no coughing up blood"
+            ]
+          }
+        },
+        {
+          "id": "obj-severity",
+          "text": "severity signs (confusion, breathlessness)",
+          "kind": "history",
+          "evidence": {
+            "facts": [
+              "F-confusion",
+              "F-breath"
+            ]
+          }
+        },
+        {
+          "id": "obj-resp-disease",
+          "text": "past respiratory disease and inhaler use",
+          "kind": "history",
+          "evidence": {
+            "facts": [
+              "F-copd",
+              "F-inhaler",
+              "F-smoking",
+              "F-vaccine"
+            ]
+          }
+        },
+        {
+          "id": "obj-allergy",
+          "text": "ask about allergies before antibiotics",
+          "kind": "history",
+          "evidence": {
+            "facts": [
+              "F-allergy"
+            ]
+          }
+        },
+        {
+          "id": "obj-ice",
+          "text": "explore the patient's ideas, concerns and expectations, and respond to their worry",
+          "kind": "communication",
+          "evidence": {
+            "ice": [
+              "I-idea",
+              "I-concern",
+              "I-expectation"
+            ],
+            "comm": [
+              "emotional_cues"
+            ]
+          }
+        }
+      ]
+    },
+    "conditions": [
+      {
+        "id": "D-1",
+        "label": "community-acquired pneumonia, right lower lobe",
+        "role": "presenting"
+      },
+      {
+        "id": "D-2",
+        "label": "mild COPD",
+        "role": "comorbidity"
+      }
+    ],
+    "facts": [
+      {
+        "id": "F-cough",
+        "category": "symptom.character",
+        "relevance": "key",
+        "truth": "productive cough with rust-coloured sputum",
+        "lay": "This cough. I'm bringing up horrible stuff, a sort of rusty brown.",
+        "reveal": "open_question",
+        "triggers": [
+          "specific_question:cough"
+        ],
+        "keywords": [
+          "cough",
+          "phlegm",
+          "sputum",
+          "mucus"
+        ]
+      },
+      {
+        "id": "F-chestpain",
+        "category": "symptom.character",
+        "relevance": "key",
+        "truth": "right-sided stabbing chest pain on deep inspiration and coughing",
+        "lay": "It stabs on the right side when I breathe in deep or cough.",
+        "reveal": "specific_question",
+        "triggers": [
+          "specific_question:pain_site",
+          "specific_question:pain_character",
+          "specific_question:breathing"
+        ],
+        "keywords": [
+          "pain",
+          "chest",
+          "side",
+          "stab"
+        ],
+        "body": {
+          "region": "chest",
+          "felt": "It stabs on the right side when I breathe in deep or cough"
+        }
+      },
+      {
+        "id": "F-breath",
+        "category": "symptom.associated",
+        "relevance": "key",
+        "truth": "breathless walking to the bathroom since yesterday",
+        "lay": "I'm out of breath just going to the bathroom.",
+        "reveal": "specific_question",
+        "triggers": [
+          "specific_question:breathing",
+          "specific_question:associated_symptoms"
+        ],
+        "keywords": [
+          "breath",
+          "breathless",
+          "air"
+        ]
+      },
+      {
+        "id": "F-confusion",
+        "category": "symptom.associated",
+        "relevance": "key",
+        "truth": "no confusion; oriented",
+        "lay": "My head's clear, just tired.",
+        "reveal": "specific_question",
+        "triggers": [
+          "specific_question:associated_symptoms"
+        ],
+        "keywords": [
+          "confused",
+          "muddled",
+          "memory"
+        ]
+      },
+      {
+        "id": "F-fever",
+        "category": "symptom",
+        "relevance": "key",
+        "truth": "fever up to 39.2 °C with shaking chills",
+        "lay": "Burning hot and then shaking with cold. Thirty-nine point two last night.",
+        "reveal": "open_question",
+        "triggers": [
+          "specific_question:fever"
+        ],
+        "keywords": [
+          "fever",
+          "temperature",
+          "hot",
+          "chills",
+          "shivering"
+        ]
+      },
+      {
+        "id": "F-onset",
+        "category": "symptom.onset",
+        "relevance": "key",
+        "truth": "started 3 days ago (Wednesday), after a cold the week before",
+        "lay": "It started Wednesday, after a bit of a cold the week before.",
+        "reveal": "specific_question",
+        "triggers": [
+          "specific_question:onset",
+          "specific_question:timing"
+        ],
+        "keywords": [
+          "when",
+          "start",
+          "how long",
+          "days"
+        ]
+      },
+      {
+        "id": "F-copd",
+        "category": "history",
+        "relevance": "key",
+        "truth": "mild COPD diagnosed 4 years ago, no hospital admissions",
+        "lay": "I've got a bit of a weak chest. The lung thing, from the smoking. Four years now.",
+        "reveal": "specific_question",
+        "triggers": [
+          "specific_question:past_history"
+        ],
+        "keywords": [
+          "lung",
+          "illness",
+          "history",
+          "chest"
+        ]
+      },
+      {
+        "id": "F-inhaler",
+        "category": "medication",
+        "relevance": "key",
+        "truth": "salbutamol inhaler as needed, used 6-8 times a day since Wednesday",
+        "lay": "The blue inhaler. I've been using it all day since this started, six, eight times.",
+        "reveal": "specific_question",
+        "triggers": [
+          "specific_question:medication",
+          "asks_medication_list"
+        ],
+        "keywords": [
+          "medication",
+          "inhaler",
+          "puffer",
+          "pills"
+        ]
+      },
+      {
+        "id": "F-smoking",
+        "category": "social.smoking",
+        "relevance": "risk_factor",
+        "truth": "ex-smoker, stopped 4 years ago, about a pack a day for 40 years (40 pack-years)",
+        "lay": "I stopped four years ago when they found the lung thing. About a pack a day, for forty years before that.",
+        "reveal": "specific_question",
+        "triggers": [
+          "specific_question:smoking"
+        ],
+        "keywords": [
+          "smoke",
+          "cigarette"
+        ]
+      },
+      {
+        "id": "F-vaccine",
+        "category": "history",
+        "relevance": "risk_factor",
+        "truth": "no pneumococcal vaccine, no flu vaccine this year",
+        "lay": "Jabs? No, not this year, and I've never had the pneumococcal jab. I never got round to it.",
+        "reveal": "specific_question",
+        "triggers": [
+          "specific_question:past_history"
+        ],
+        "keywords": [
+          "vaccine",
+          "jab",
+          "flu shot",
+          "vaccination"
+        ]
+      },
+      {
+        "id": "F-allergy",
+        "category": "allergy",
+        "relevance": "key",
+        "truth": "penicillin allergy (rash as a child)",
+        "lay": "Penicillin. I came out in a rash as a child.",
+        "reveal": "specific_question",
+        "triggers": [
+          "specific_question:allergies"
+        ],
+        "keywords": [
+          "allergy",
+          "allergic"
+        ]
+      },
+      {
+        "id": "F-travel",
+        "category": "social.travel",
+        "relevance": "background",
+        "truth": "no recent travel",
+        "lay": "No, we haven't been anywhere.",
+        "reveal": "specific_question",
+        "triggers": [
+          "specific_question:travel"
+        ],
+        "keywords": [
+          "travel",
+          "abroad",
+          "holiday"
+        ]
+      }
+    ],
+    "pertinentNegatives": [
+      "no coughing up blood",
+      "no leg swelling",
+      "no recent hospital stay",
+      "no vomiting",
+      "no fresh red blood in the phlegm",
+      "no antibiotics in the last three months",
+      "no night sweats or weight loss",
+      "no calf pain",
+      "no diarrhoea",
+      "no trouble drinking fluids"
+    ],
+    "exam": [
+      {
+        "id": "X-temp",
+        "region": "ear",
+        "manoeuvre": "temperature",
+        "finding": "38.9 °C",
+        "reaction": "none"
+      },
+      {
+        "id": "X-spo2",
+        "region": "finger",
+        "manoeuvre": "oxygen_saturation",
+        "finding": "92 % on room air; respiratory rate 24/min",
+        "reaction": "none"
+      },
+      {
+        "id": "X-lung-ausc",
+        "region": "right lower back",
+        "manoeuvre": "auscultate",
+        "finding": "coarse crackles and bronchial breathing over the right lower back, just below the scapula",
+        "reaction": "coughs"
+      },
+      {
+        "id": "X-lung-perc",
+        "region": "right lower back",
+        "manoeuvre": "percuss",
+        "finding": "dull over the right lower back, just below the scapula",
+        "reaction": "winces on deep breath"
+      },
+      {
+        "id": "X-bp",
+        "region": "arm",
+        "manoeuvre": "blood_pressure",
+        "finding": "118/72 mmHg",
+        "reaction": "none"
+      },
+      {
+        "id": "X-pulse",
+        "region": "wrist",
+        "manoeuvre": "pulse",
+        "finding": "104/min, regular",
+        "reaction": "none"
+      }
+    ],
+    "diagnostics": {
+      "labsPanel": "Laboratory tests",
+      "imaging": [
+        {
+          "modality": "xray",
+          "region": "chest",
+          "imageBankId": "ib-b90c",
+          "report": "PA view. Ill-defined area of increased density in the right mid zone, lateral to the hilum. The right heart border and the right hemidiaphragm stay visible. Left lung clear. No pleural effusion, no cavity. Heart size normal.",
+          "impression": "Airspace consolidation in the right mid zone; the right heart border is preserved (not middle lobe), in keeping with the superior segment of the right lower lobe. Clinical correlation advised."
+        },
+        {
+          "modality": "mri",
+          "report": "No abnormality detected in the imaged region.",
+          "impression": "No significant abnormality."
+        },
+        {
+          "modality": "mri",
+          "region": "chest",
+          "report": "Area of increased T2 signal in the right lower lobe with air-filled bronchi running through it. No pleural effusion. No enlarged mediastinal lymph nodes. Heart and great vessels normal.",
+          "impression": "Airspace consolidation in the right lower lobe, clinical correlation advised."
+        }
+      ],
+      "indications": [
+        {
+          "method": "xray",
+          "region": "chest",
+          "level": "must"
+        },
+        {
+          "method": "labs",
+          "level": "must"
+        },
+        {
+          "method": "ecg",
+          "level": "plausible"
+        }
+      ],
+      "labs": [
+        {
+          "name": "haemoglobin",
+          "value": 13.9,
+          "unit": "g/dL",
+          "ref": "13.5-17.5 (m) / 12.0-15.5 (f)"
+        },
+        {
+          "name": "leukocytes",
+          "value": 15.2,
+          "unit": "10^9/L",
+          "ref": "4.0-10.0"
+        },
+        {
+          "name": "platelets",
+          "value": 368,
+          "unit": "10^9/L",
+          "ref": "150-400"
+        },
+        {
+          "name": "CRP",
+          "value": 180,
+          "unit": "mg/L",
+          "ref": "<5"
+        },
+        {
+          "name": "urea",
+          "value": 6.5,
+          "unit": "mmol/L",
+          "ref": "2.5-7.8"
+        },
+        {
+          "name": "procalcitonin",
+          "value": 1.8,
+          "unit": "ng/mL",
+          "ref": "<0.1"
+        },
+        {
+          "name": "creatinine",
+          "value": 88,
+          "unit": "µmol/L",
+          "ref": "45-110"
+        },
+        {
+          "name": "sodium",
+          "value": 137,
+          "unit": "mmol/L",
+          "ref": "135-145"
+        }
+      ],
+      "ecg": {
+        "record": "PTB-XL:TBD",
+        "report": "sinus tachycardia 104/min, otherwise normal"
+      }
+    },
+    "referencePathRef": "refpath-pneumonia-cap-001"
+  },
+  "personas": [
+    {
+      "id": "P-generated",
+      "person": {
+        "name": "Rainer Huber",
+        "age": 73,
+        "sex": "male",
+        "biography": "Rainer Huber is a 73-year-old retired carpenter from the Heilbronn district in Baden-Württemberg. He spent his working life as a craftsman and has a technical college diploma, which he was proud of for the practical way it matched his profession. After retirement, he has kept a steady routine at home, taking care of small projects around the house and staying involved in everyday decisions together with his wife. Because they own their home and live as a couple without children, their life has a settled rhythm that suits him well. He appreciates useful, well-made things, and he still enjoys looking at how things are built and put together.",
+        "maritalStatus": "Verheiratet",
+        "migrationBackground": "Ohne Einwanderungsgeschichte",
+        "householdType": "Paare ohne Kind(er)",
+        "housingTenure": "Von Eigentümer/-in bewohnt",
+        "education": "Fachschulabschluss",
+        "employmentStatus": "Ruhestand",
+        "jobPosition": "Nicht zutreffend",
+        "industry": "Nicht zutreffend",
+        "occupation": "retired",
+        "kreis": "Heilbronn",
+        "region": "Baden-Württemberg",
+        "country": "Deutschland",
+        "personaSource": {
+          "dataset": "nvidia/Nemotron-Personas-Germany",
+          "rowId": "bb8c5e71-8c35-4d51-a181-0d7974283a1a",
+          "licence": "CC BY 4.0"
+        }
+      },
+      "personality": {
+        "ocean": {
+          "O": 50,
+          "C": 44,
+          "E": 43,
+          "A": 50,
+          "N": 55
+        },
+        "behaviour": {
+          "style": "neutral",
+          "verbosity": "average",
+          "disclosurePolicy": "guarded",
+          "rapportStart": 0.48
+        },
+        "rules": {
+          "do": [
+            "Calm and straightforward, with a practical focus and a mild reservedness. He tends to speak clearly, without exaggeration, and prefers concrete details over long explanations."
+          ],
+          "never": [
+            "use medical terms",
+            "volunteer details nobody asked about"
+          ]
+        },
+        "voice": {
+          "ttsVoiceId": "cedar",
+          "allowedTags": [
+            "sighs",
+            "hesitates",
+            "laughs",
+            "clears_throat"
+          ]
+        }
+      },
+      "opener": "This coughing and the fever have knocked me about. I'm not usually like this.",
+      "mood": "calm, tired, mildly guarded",
+      "innerMonologue": "I don't like making a fuss, but this feels wrong enough to get checked. I want it kept plain and practical.",
+      "ice": [
+        {
+          "id": "I-idea",
+          "type": "idea",
+          "text": "I think this is more than just a cold.",
+          "reveal": "spontaneous",
+          "unlock": [
+            "specific_question:ideas"
+          ]
+        },
+        {
+          "id": "I-concern",
+          "type": "concern",
+          "text": "I'm worried because I'm getting short of breath just doing little things.",
+          "reveal": "open_question",
+          "unlock": [
+            "specific_question:breathing",
+            "specific_question:concerns"
+          ]
+        },
+        {
+          "id": "I-expectation",
+          "type": "expectation",
+          "text": "I want to know what's going on and what I need to do about it.",
+          "reveal": "open_question",
+          "unlock": [
+            "specific_question:expectations"
+          ]
+        }
+      ],
+      "factOverrides": {
+        "F-cough": {
+          "lay": "This cough. I'm bringing up horrible stuff, a sort of rusty brown."
+        },
+        "F-breath": {
+          "lay": "I'm out of breath just going to the bathroom."
+        },
+        "F-confusion": {
+          "lay": "My head's clear, just tired."
+        },
+        "F-onset": {
+          "lay": "It started a few days ago, after a bit of a cold the week before."
+        },
+        "F-vaccine": {
+          "lay": "No, not this year, and I've never had that other jab."
+        },
+        "F-allergy": {
+          "lay": "Penicillin. I came out in a rash as a child."
+        },
+        "F-travel": {
+          "lay": "No, we haven't been anywhere."
+        }
+      },
+      "endTriggers": [
+        {
+          "if": "closing",
+          "exitLine": "All right. Tell me what needs doing."
+        }
+      ]
+    }
+  ]
+}

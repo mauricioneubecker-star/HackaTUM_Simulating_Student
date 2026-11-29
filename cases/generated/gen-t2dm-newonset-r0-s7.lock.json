@@ -1,0 +1,71 @@
+{
+  "schema": "vip-case-lock/0.1",
+  "disease": "t2dm-newonset",
+  "row": 0,
+  "seed": 7,
+  "model": "gpt-5.4-mini",
+  "promptVersions": {
+    "assembly": "assembly@2",
+    "persona-enrich": "persona-enrich@3",
+    "behaviour-map": "behaviour-map@2",
+    "names": "names@2",
+    "lie-rule": "lie-rule@2",
+    "ice-gates": "ice-gates@2",
+    "binding": "binding-draft@2",
+    "audit": "case-audit@4"
+  },
+  "lieDecision": {
+    "rule": "lie-rule@2",
+    "p": 0.04
+  },
+  "models": {
+    "persona-enrich": "gpt-5.4-mini",
+    "binding": "gpt-5.4-mini",
+    "audit": "gpt-5.4-mini",
+    "default": "gpt-5.4-mini"
+  },
+  "findings": [],
+  "auditRounds": [
+    {
+      "round": 0,
+      "model": "gpt-5.4-mini",
+      "reasoning": "medium",
+      "findings": [],
+      "previous": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "registry/diseases/t2dm-newonset.module.json",
+      "sha256": "213440b637792a47398c10657b9f9949aa5d8269f6e04e2c4d942eeb89aa0b2d"
+    },
+    {
+      "id": "registry/diseases/t2dm-newonset.assembly-v2.json",
+      "sha256": "ff19a1c7566abf20ebea641171935dcc02d4d83bd736342c912ce3bc482cd919"
+    },
+    {
+      "id": "registry/diseases/t2dm-newonset.assembly.json",
+      "sha256": "de828b22f7f5be28af30cf1d4d69ea6ffecd2485b1e64f7ec50c9646a8b0e09c"
+    },
+    {
+      "id": "guidelines/t2dm-newonset.authored-case.excerpts.md",
+      "sha256": "64e4204a922ae6abeede5a046f4ace643effce0107685dcaedbe99e30ad8a1e6"
+    },
+    {
+      "id": "dataset-row:0",
+      "sha256": "20e1dcbc7e1f747a1e600dfe6ddbcc18cfbee532a7cbcd42ece5a489b0df443c"
+    },
+    {
+      "id": "dataset-occupation-de:Warendisponent",
+      "sha256": "beb1a413cf0b3b6a7e78062da4d2495f8afc05caa1fb463860ba39bd4ed8fcf9"
+    }
+  ],
+  "cacheKeys": [
+    "e8d41670d1c84f76a42c5069b18d49d206da9646a037c4f30261af8eb8d6cee2",
+    "9d75d4d1bcf108340fed60934974e6f2587a8576183330f0bb2e46bf2f4cd0f1",
+    "388bc22af5ae0a31bb2a087cfc194b8ca17978b0c4410798f7d35dcee8c5f30b",
+    "6bcc6a3cd79971990fa9537e0918976f2f55fd98952ba4612ec5069e19bf57fd"
+  ],
+  "caseId": "gen-t2dm-newonset-r0-s7",
+  "output": "f42857f0d39cfb2587ea339549f96f34874a559432d00a2be5898e0c53f38641"
+}

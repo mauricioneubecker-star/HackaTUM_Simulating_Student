@@ -1,0 +1,115 @@
+{
+  "key": "03b31aed6014c8eef89de9ba4e045f931cc8d0e12f3c08bda50fe4d9077909ff",
+  "stage": "binding",
+  "promptVersion": "binding-draft@2",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 2411,
+    "cachedTokens": 1536,
+    "outputTokens": 513
+  },
+  "output": {
+    "opener": "I’ve been feeling wiped out and so thirsty all the time. It’s been going on for a while now.",
+    "mood": "steady, practical, a bit worried",
+    "innerMonologue": "This is not like me. I keep thinking it’ll pass, but it’s dragging on. I want to know why I feel like this and whether it’s something serious.",
+    "exitLine": "Thanks for listening. I hope we can get to the bottom of it.",
+    "ice": [
+      {
+        "type": "idea",
+        "text": "Maybe I’m just run down from work and all the rushing about.",
+        "reveal": "spontaneous",
+        "unlockTopics": [
+          "ideas"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      },
+      {
+        "type": "concern",
+        "text": "I’m worried there’s something properly wrong, because it’s not getting better.",
+        "reveal": "open_question",
+        "unlockTopics": [
+          "concerns"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      },
+      {
+        "type": "expectation",
+        "text": "I’d like to find out what’s behind it and what I should do next.",
+        "reveal": "specific_question",
+        "unlockTopics": [
+          "expectations"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      }
+    ],
+    "factOverrides": [
+      {
+        "factId": "F-fatigue",
+        "lay": "I’ve been exhausted for a while, and it’s worse in the afternoon.",
+        "vague": null
+      },
+      {
+        "factId": "F-thirst",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-urine",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-weight",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-wound",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-diet",
+        "lay": "Honestly, I drink a lot of sweet fizzy stuff, and I eat whatever is quick.",
+        "vague": null
+      },
+      {
+        "factId": "F-exercise",
+        "lay": "No, I don’t really get round to exercise.",
+        "vague": null
+      },
+      {
+        "factId": "F-family",
+        "lay": "My mum had sugar, the diabetes.",
+        "vague": null
+      },
+      {
+        "factId": "F-meds",
+        "lay": "Nothing regular. Ibuprofen now and then for my knee.",
+        "vague": null
+      },
+      {
+        "factId": "F-knee",
+        "lay": "My knee’s been bad for years, but that’s old news.",
+        "vague": null
+      },
+      {
+        "factId": "F-smoking",
+        "lay": "Never smoked.",
+        "vague": null
+      },
+      {
+        "factId": "F-alcohol",
+        "lay": null,
+        "vague": null
+      }
+    ]
+  }
+}

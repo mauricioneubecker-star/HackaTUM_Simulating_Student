@@ -1,0 +1,30 @@
+{
+  "key": "6a2751f731215fa9bb9a8637e769556c8be6a0c593a5259bff10883fd353e404",
+  "stage": "persona-enrich",
+  "promptVersion": "persona-enrich@3",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 444,
+    "cachedTokens": 0,
+    "outputTokens": 298
+  },
+  "output": {
+    "biography": "Martina Schröder is 61 and has built a steady life for herself in a small town in Thuringia, in the district of Sömmerda. She owns her home and lives alone, keeping her routines simple and dependable. After earning a technical college diploma, she has worked for years as a kindergarten assistant, a role that suits her practical nature and her comfort with children and daily structure. She is an employee rather than self-employed, and she takes pride in being useful in a place where consistency matters. Outside of work, she prefers calm, familiar activities and likes having her own space in the evenings and on weekends. Her life is organized, independent, and quietly active, with close attention to the ordinary things that make a household feel settled.",
+    "yearsInCurrentJob": 0,
+    "children": [],
+    "partnerLivesWithPerson": false,
+    "family": "Widowed and living alone in her own home, Martina keeps a modest, independent household in Thuringia. Her daily life is centered on work, home, and the practical routines she has built for herself over time.",
+    "hobbies": [
+      "reading",
+      "gardening",
+      "walking",
+      "baking",
+      "doing small home projects"
+    ],
+    "speechStyle": "She speaks in a clear, practical way and tends to be direct without being abrupt. Her tone is steady and matter-of-fact, with a light warmth that comes through when she talks about children, home life, or everyday plans."
+  }
+}

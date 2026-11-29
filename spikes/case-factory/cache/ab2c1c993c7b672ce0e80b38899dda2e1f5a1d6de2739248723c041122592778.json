@@ -1,0 +1,111 @@
+{
+  "key": "ab2c1c993c7b672ce0e80b38899dda2e1f5a1d6de2739248723c041122592778",
+  "stage": "binding",
+  "promptVersion": "binding-draft@2",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 1649,
+    "cachedTokens": 0,
+    "outputTokens": 552
+  },
+  "output": {
+    "opener": "Good morning. I've had a bad cough and I've been burning up for a few days now. It's really worn me out.",
+    "mood": "Tired, a bit worried, but composed and clear.",
+    "innerMonologue": "This is not like me. I want to know why it came on so suddenly and whether it will settle quickly. I hope they can explain it plainly and help me breathe and feel better.",
+    "exitLine": "Thank you. Please tell me clearly what happens next.",
+    "ice": [
+      {
+        "type": "idea",
+        "text": "Maybe it's just a bad chest infection that needs treatment.",
+        "reveal": "spontaneous",
+        "unlockTopics": [
+          "ideas"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      },
+      {
+        "type": "concern",
+        "text": "I'm worried because I'm getting so short of breath just moving about.",
+        "reveal": "open_question",
+        "unlockTopics": [
+          "breathing",
+          "concerns"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      },
+      {
+        "type": "expectation",
+        "text": "I expect you to tell me what this is and what you're going to do about it.",
+        "reveal": "rapport",
+        "unlockTopics": [
+          "expectations"
+        ],
+        "unlockByEmpathy": true,
+        "rapportGate": "low"
+      }
+    ],
+    "factOverrides": [
+      {
+        "factId": "F-cough",
+        "lay": "This cough. I'm bringing up horrible stuff, a sort of rusty brown.",
+        "vague": null
+      },
+      {
+        "factId": "F-breath",
+        "lay": "I'm out of breath just going to the bathroom.",
+        "vague": null
+      },
+      {
+        "factId": "F-confusion",
+        "lay": "My head's clear, just tired.",
+        "vague": null
+      },
+      {
+        "factId": "F-fever",
+        "lay": "Burning hot and then shaking with cold.",
+        "vague": null
+      },
+      {
+        "factId": "F-onset",
+        "lay": "It started Wednesday, after a bit of a cold the week before.",
+        "vague": null
+      },
+      {
+        "factId": "F-copd",
+        "lay": "I've got a bit of a weak chest. The lung thing, from the smoking.",
+        "vague": null
+      },
+      {
+        "factId": "F-inhaler",
+        "lay": "The blue inhaler. I've been using it all day since this started.",
+        "vague": null
+      },
+      {
+        "factId": "F-smoking",
+        "lay": "I stopped four years ago. Before that I smoked about a pack a day for years.",
+        "vague": null
+      },
+      {
+        "factId": "F-vaccine",
+        "lay": "No, not this year, and I've never had the other one either.",
+        "vague": null
+      },
+      {
+        "factId": "F-allergy",
+        "lay": "Penicillin. I came out in a rash as a child.",
+        "vague": null
+      },
+      {
+        "factId": "F-travel",
+        "lay": "No, we haven't been anywhere.",
+        "vague": null
+      }
+    ]
+  }
+}

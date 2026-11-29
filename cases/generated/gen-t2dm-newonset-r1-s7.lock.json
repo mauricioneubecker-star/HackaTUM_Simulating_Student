@@ -1,0 +1,104 @@
+{
+  "schema": "vip-case-lock/0.1",
+  "disease": "t2dm-newonset",
+  "row": 1,
+  "seed": 7,
+  "model": "gpt-5.4-mini",
+  "promptVersions": {
+    "assembly": "assembly@2",
+    "persona-enrich": "persona-enrich@3",
+    "behaviour-map": "behaviour-map@2",
+    "names": "names@2",
+    "lie-rule": "lie-rule@2",
+    "ice-gates": "ice-gates@2",
+    "binding": "binding-draft@2",
+    "audit": "case-audit@4"
+  },
+  "lieDecision": {
+    "rule": "lie-rule@2",
+    "p": 0.2
+  },
+  "models": {
+    "persona-enrich": "gpt-5.4-mini",
+    "binding": "gpt-5.4-mini",
+    "audit": "gpt-5.4-mini",
+    "default": "gpt-5.4-mini"
+  },
+  "findings": [
+    {
+      "id": "audit-world-1",
+      "source": "auditor",
+      "severity": "warn",
+      "path": "age",
+      "message": "The persona age is outside the authored age band for this module.",
+      "suggestion": "Set the patient age within the authored band, or treat this as an intentional out-of-band warn case.",
+      "evidence": {
+        "ref": "E03",
+        "quote": "{\"sex\": [\"male\", \"female\"], \"ageRange\": [45, 60]}"
+      }
+    },
+    {
+      "id": "C-above-authored-band",
+      "source": "constraint",
+      "severity": "warn",
+      "message": "row 1: 61-year-old woman, type II diabetes mellitus, new onset module: people aged 61 to 120, person is 61 (Older than the authored forty-five to sixty range; possible but the author did not review it for this case.) (warn) → warning",
+      "passed": false
+    }
+  ],
+  "auditRounds": [
+    {
+      "round": 0,
+      "model": "gpt-5.4-mini",
+      "reasoning": "medium",
+      "findings": [
+        {
+          "id": "audit-world-1",
+          "path": "age",
+          "area": "world",
+          "originalSeverity": "warn",
+          "severity": "warn",
+          "message": "The persona age is outside the authored age band for this module.",
+          "evidence": {
+            "ref": "E03",
+            "quote": "{\"sex\": [\"male\", \"female\"], \"ageRange\": [45, 60]}"
+          }
+        }
+      ],
+      "previous": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "registry/diseases/t2dm-newonset.module.json",
+      "sha256": "213440b637792a47398c10657b9f9949aa5d8269f6e04e2c4d942eeb89aa0b2d"
+    },
+    {
+      "id": "registry/diseases/t2dm-newonset.assembly-v2.json",
+      "sha256": "ff19a1c7566abf20ebea641171935dcc02d4d83bd736342c912ce3bc482cd919"
+    },
+    {
+      "id": "registry/diseases/t2dm-newonset.assembly.json",
+      "sha256": "de828b22f7f5be28af30cf1d4d69ea6ffecd2485b1e64f7ec50c9646a8b0e09c"
+    },
+    {
+      "id": "guidelines/t2dm-newonset.authored-case.excerpts.md",
+      "sha256": "64e4204a922ae6abeede5a046f4ace643effce0107685dcaedbe99e30ad8a1e6"
+    },
+    {
+      "id": "dataset-row:1",
+      "sha256": "1d9d9a9436d8fa0c3b2b9497379b3bfba4b1778f8ffa764281a2cc9085efde79"
+    },
+    {
+      "id": "dataset-occupation-de:Kindergartenassistentin",
+      "sha256": "871153d17795d85d136e26a2aa9424e5829c481c19d12a0312edfe77fb99a033"
+    }
+  ],
+  "cacheKeys": [
+    "6a2751f731215fa9bb9a8637e769556c8be6a0c593a5259bff10883fd353e404",
+    "3b8077bd886f4e02232c24297e2def1dc54acc081a1d3c03a8f44560906225fe",
+    "03b31aed6014c8eef89de9ba4e045f931cc8d0e12f3c08bda50fe4d9077909ff",
+    "95a4766bc8fa0ca05ac32e7d0d380fb4aa089394e385822af979f74cc1f6d005"
+  ],
+  "caseId": "gen-t2dm-newonset-r1-s7",
+  "output": "25f6e27e45d14cf07bca6c715c5a07e9ea3615708020b434a8ad4518d1eded30"
+}

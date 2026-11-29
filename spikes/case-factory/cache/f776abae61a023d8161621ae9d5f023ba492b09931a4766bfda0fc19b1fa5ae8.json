@@ -1,0 +1,30 @@
+{
+  "key": "f776abae61a023d8161621ae9d5f023ba492b09931a4766bfda0fc19b1fa5ae8",
+  "stage": "persona-enrich",
+  "promptVersion": "persona-enrich@3",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 420,
+    "cachedTokens": 0,
+    "outputTokens": 242
+  },
+  "output": {
+    "biography": "Rainer Huber is a 73-year-old retired carpenter from the Heilbronn district in Baden-Württemberg. He spent his working life as a craftsman and has a technical college diploma, which he was proud of for the practical way it matched his profession. After retirement, he has kept a steady routine at home, taking care of small projects around the house and staying involved in everyday decisions together with his wife. Because they own their home and live as a couple without children, their life has a settled rhythm that suits him well. He appreciates useful, well-made things, and he still enjoys looking at how things are built and put together.",
+    "yearsInCurrentJob": 0,
+    "children": [],
+    "partnerLivesWithPerson": true,
+    "family": "Married and living with his wife in their own home; they do not have children in the household.",
+    "hobbies": [
+      "woodworking",
+      "home maintenance",
+      "working on practical repairs",
+      "reading about tools and building methods",
+      "walking"
+    ],
+    "speechStyle": "Calm and straightforward, with a practical focus and a mild reservedness. He tends to speak clearly, without exaggeration, and prefers concrete details over long explanations."
+  }
+}
