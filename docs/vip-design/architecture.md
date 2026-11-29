@@ -2,7 +2,7 @@
 
 > **As built (2026-11-29):** the canonical description of the system on `main` is [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md); the canonical roadmap is [`docs/FUTURE.md`](../FUTURE.md). This file stays the full design record (K1 to K17, research traceability); where it differs from the code, ARCHITECTURE.md describes the code.
 
-By CM (clemens), from the brainstorming and research on 27–28 Nov 2026. **Proposals and research input, not team decisions**: decisions live in `coordination/DECISIONS.md`, interfaces in `coordination/CONTRACTS.md` (case schema §1 v0.2 *(now 0.4.0, kept)*).
+By CM (clemens), from the brainstorming and research on 27–28 Nov 2026. **Proposals and research input, not team decisions**: decisions live in `coordination/DECISIONS.md`, interfaces in `coordination/CONTRACTS.md` (case schema §1 v0.2 *(now CONTRACTS §1 document version 0.4.0; the `schemaVersion` field in case files stays "0.2"; kept)*).
 
 Prototype (conversational layer) build plan and interfaces: docs/build/README.md and packages/shared/src/.
 Where the prototype deviates from this design, §0b [Prototype deviations](#0b-prototype-deviations-2026-11-28) lists it; the original text below is kept and marked "→ prototype".

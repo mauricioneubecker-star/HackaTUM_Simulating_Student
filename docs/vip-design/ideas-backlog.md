@@ -2,7 +2,7 @@
 
 > **Canonical roadmap (2026-11-29):** [`docs/FUTURE.md`](../FUTURE.md) merges this backlog with every other future list (case generation, calibration, latency, deferred decisions, open issues), grouped by theme with status and source. This file keeps the full original text; what is built is in [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md).
 
-By CM (clemens), from the brainstorming and research on 27–28 Nov 2026. **Proposals and research input, not team decisions**: decisions live in `coordination/DECISIONS.md`, interfaces in `coordination/CONTRACTS.md` (case schema §1 v0.2 *(now 0.4.0, kept)*).
+By CM (clemens), from the brainstorming and research on 27–28 Nov 2026. **Proposals and research input, not team decisions**: decisions live in `coordination/DECISIONS.md`, interfaces in `coordination/CONTRACTS.md` (case schema §1 v0.2 *(now CONTRACTS §1 document version 0.4.0; the `schemaVersion` field in case files stays "0.2"; kept)*).
 
 The three design documents: [requirements](requirements.md) · [architecture](architecture.md) · [ideas backlog](ideas-backlog.md). Research reports and their summary: [`research/`](research/README.md).
 

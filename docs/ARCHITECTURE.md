@@ -3,11 +3,36 @@
 > **Canonical architecture page.** It covers the system on `main` at submission (hackaTUM 2026, Avelios challenge,
 > 2026-11-29). Every claim points to code or to a decision (`D-…` in
 > [`coordination/DECISIONS.md`](../coordination/DECISIONS.md)). Interfaces are in
-> [`coordination/CONTRACTS.md`](../coordination/CONTRACTS.md) (§1 case schema 0.4.0, §2 to §5 each with their own
-> changelog) and, as normative TypeScript, in [`packages/shared/src/`](../packages/shared/src/).
+> [`coordination/CONTRACTS.md`](../coordination/CONTRACTS.md) (§1 case schema, document version 0.4.0, while the `schemaVersion` field in case files stays `"0.2"`;
+> §2 to §5 each with their own changelog) and, as normative TypeScript, in [`packages/shared/src/`](../packages/shared/src/).
 > The original design ([`vip-design/architecture.md`](vip-design/architecture.md), K1 to K17) and the build plan
 > ([`build/README.md`](build/README.md)) are kept as history. Where they differ from this page, this page describes the
 > code. Future work is in [`FUTURE.md`](FUTURE.md).
+
+**How to read this page.** `D-CM…`, `D-MN…`, `D-LM…`, `D-RM…` are dated entries in the team's decision log
+[`coordination/DECISIONS.md`](../coordination/DECISIONS.md) (`D-` + the initials of the team member who recorded it + a running
+number, for example D-CM105). `K1` to `K17` are the components of the original design
+([`vip-design/architecture.md`](vip-design/architecture.md) §2); `H-1`, `H-10`, … are requirement ids from
+[`vip-design/requirements.md`](vip-design/requirements.md); `#n` are GitHub issues. You can read every section without
+following them: they are the evidence, not the explanation.
+
+**In one page.**
+
+- **What it does.** A student interviews a virtual patient by voice or text; the patient reveals facts only when asked
+  the right way, has moods, can lie and be caught, and the session ends with an evidence-based score card.
+- **Core idea: facts apart from voice.** An LLM *brain* proposes what the question addressed; deterministic *case
+  rules* decide what may be revealed; the *actor* (Speaker) that phrases the answer never sees the case file (§3.2, §8).
+- **One session layer, three transports.** The same `Encounter` serves the text chat (Fastify HTTP + SSE), the voice
+  agent (LiveKit) and a CLI (§2).
+- **Voice pipeline in one sentence.** Local VAD and turn detection, OpenAI STT, a junk filter, one engine call in
+  `llmNode` (brain, guard, affect, Speaker), a thinking sound while it runs, then expressive OpenAI TTS (or the Anam
+  avatar), with the heard text committed back so an interruption counts only what the student heard (§2.2, §3.3).
+- **Around it.** Deterministic diagnostic orders with a licensed image bank (§4), a Case lab that gives a person a new
+  disease or builds patients from a persona dataset with LLM binding + LLM audit + code lints and no LLM numbers (§5), a
+  deterministic score card with turn + quote evidence and a free offline eval harness (§6), and one `VIP_MODE` switch
+  (`free` / `voice` / `full`) with a "Type yes" gate for paid modes (§7).
+- **Honest limits.** Cases are AI-reviewed, not clinician-reviewed; voice latency was p50 4.6 s before the latest cuts
+  (target <= 2.0 to 2.5 s); speech goes to OpenAI outside the EU (§3.4, §8). What comes next: [`FUTURE.md`](FUTURE.md).
 
 ## 0. What VIP is
 
@@ -145,8 +170,8 @@ Details, with code:
   `end_session`, `set_debug` and `order` on `vip.control` (`TOPICS`, [`packages/shared/src/protocol.ts:510-522`](../packages/shared/src/protocol.ts)).
   Subtitles are LiveKit `lk.transcription`; typed input arrives as `lk.chat` and lands in the same chat context as speech.
 - **PatientAgent** ([`apps/agent/src/pipelines/cascade/PatientAgent.ts`](../apps/agent/src/pipelines/cascade/PatientAgent.ts))
-  overrides `onUserTurnCompleted` (:234, fillers), `sttNode` (:304, junk filter, [`sttJunkFilter.ts`](../apps/agent/src/sttJunkFilter.ts)),
-  `llmNode` (:339, the only engine call, through `pickEngineCall`), and `ttsNode` (:441, per-reply instructions, filler
+  overrides (line numbers as of `main` e82a432) `onUserTurnCompleted` (:237, fillers), `sttNode` (:315, junk filter, [`sttJunkFilter.ts`](../apps/agent/src/sttJunkFilter.ts)),
+  `llmNode` (:350, the only engine call, through `pickEngineCall`), and `ttsNode` (:452, per-reply instructions, filler
   lead-in). A placeholder LLM satisfies LiveKit; the engine produces the words. The engine is never called from
   `onUserTurnCompleted`, because LiveKit's default `lk.chat` callback never calls it (typed input would bypass the
   engine; [`build/README.md` §2](build/README.md)).
@@ -175,7 +200,8 @@ avatar needs a public LiveKit URL (LiveKit Cloud, D-RM3); Anam's Free plan allow
 
 One case = one shared medical truth + 2 personas (`MvpCaseFile`, [`packages/shared/src/case.ts`](../packages/shared/src/case.ts),
 validated with Zod on load by `FileCaseRepository`, [`packages/engine/src/cases/`](../packages/engine/src/cases/); rules
-R1 to R13, warnings W1 to W7, CONTRACTS §1 0.4.0). A case holds facts with reveal triggers and relevance (`key` facts are
+R1 to R13, warnings W1 to W7, CONTRACTS §1 document version 0.4.0; the `schemaVersion` field in case files stays
+`"0.2"`, CONTRACTS §1 0.3.5 changelog). A case holds facts with reveal triggers and relevance (`key` facts are
 teaching points), stages (hidden → vague → full; untruth stated → corrected), ICE items (ideas, concerns, expectations)
 with rapport gates, lies (`untruth` with `caughtWhen`), pertinent negatives, optional pain points (`Fact.body`),
 diagnostics with per-case indications, structured learning objectives, demographics and sources.

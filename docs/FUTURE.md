@@ -9,6 +9,25 @@
 > **partly built** (code on `main` covers part of it) · **parked** (decided to wait). Issue numbers link to
 > [GitHub](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues).
 
+## Vision
+
+VIP should grow from four demo cases into a **practice curriculum for history taking**: patients that answer by voice
+in under two seconds, cases that are clinician-reviewed and calibrated ("an empathic student solves this in about n
+turns"), and a grader whose scores have been validated against human raters. Every step keeps the rule that made the
+prototype trustworthy: deterministic case rules decide what the patient may reveal, and numbers never come from an LLM.
+
+Three headline directions carry the plan below:
+
+1. **Sub-2 s voice.** Measure, then cut the remaining hops: streaming STT, a faster TTS behind the existing seam,
+   speculative speaker start (Month 1; [`build/latency-analysis.md`](build/latency-analysis.md)).
+2. **A validated grader.** Calibration targets per case, gold expected releases, a human-rated study and a clinician
+   sign-off (Month 2; [`calibration/README.md`](calibration/README.md)).
+3. **A case factory at scale.** More disease modules, a seeded persona sample with a distribution audit, an auditor
+   from another model family, real ECGs and images (Month 3; [`case-generation/README.md`](case-generation/README.md)).
+
+The numbered sections after the 3-month plan are the **full backlog**, grouped by area, each item with its status and
+source.
+
 ## Next 3 months (ambitious, but each step builds on code that exists)
 
 **Month 1: a measured, faster, safer patient**
@@ -51,7 +70,7 @@ from an LLM; every paid run needs a human yes and a budget line.
 |---|---|---|---|
 | Streaming STT | ~0.1 s final instead of ~1 s; the only way to the 1.3 s stretch | researched | [latency-analysis §3](build/latency-analysis.md), research 15 |
 | Faster / expressive second TTS | first audio ~1 s; ElevenLabs dropped (D-MN3), provider TBD; `TtsAdapter` seam stays | researched | D-MN3, research 11 / 15, [ideas backlog](vip-design/ideas-backlog.md) |
-| Per-sentence expressive TTS (`TTS_PER_SENTENCE=1`) | tag-aware instructions per sentence | partly built (off until a listen check) | `.env.shared`, #75 |
+| Per-sentence expressive TTS (`TTS_PER_SENTENCE=1`) | tag-aware instructions per sentence | partly built (off until a listen check) | `.env.shared`, #75 (closed; no open tracker for the listen check) |
 | Speculative speaker / preemptive generation on interim transcripts | start the reply before the brain is final | researched | latency-analysis §3, research 15 T4 / T6 / T10 |
 | Late brain result used for the next turn; hybrid fast path only if brain p50 > 1 s | keep the brain off the critical path when slow | researched | research 15, [ideas backlog](vip-design/ideas-backlog.md) |
 | Further latency measurement: venue baseline (#173), cap check at the new 1000 ms setting, avatar A/B | numbers after the D-CM94 / D-CM95 / D-CM98 cuts; each run ~$0.10 to $0.15, needs a human yes | parked | latency-analysis §4 (the cap check there still names 1500 ms), #173 |
@@ -77,7 +96,7 @@ from an LLM; every paid run needs a human yes and a budget line.
 | More illnesses and a disease drafter in the CLI | four modules today | partly built | #186, [spike README](../spikes/case-factory/README.md) "Open items" |
 | Auditor from another model family; text-engine smoke test of generated cases | independent audit errors | idea | spike README, case-generation §4.1 |
 | Structured learning objectives and indications for generated cases | objectives and orders tiles work only for authored cases | idea | spike README, CONTRACTS §1 R13 |
-| Provenance / AI-review tag on the case card | data exists (CONTRACTS §1 0.3.6); card shows "unreviewed" | parked post-hackathon | D-CM90, #150 |
+| Provenance / AI-review tag on the case card | data exists (CONTRACTS §1 0.3.6); card shows "unreviewed" | parked post-hackathon | D-CM90 |
 | Clinician review of authored and generated cases | AI-reviewed only today | idea | D-CM67 |
 | Persona enrichment bug for couple households | blocks the migraine dataset row | open bug | #206 |
 | Teacher case setup UI | tutor-facing picker covers part of it | parked | #37, requirements Q-U1 |
@@ -89,7 +108,7 @@ from an LLM; every paid run needs a human yes and a budget line.
 | AI-generated medical images | research advises against | researched, rejected for now | research 08 |
 | Clickable exam body map (inspect, palpate, percuss, auscultate), heart / lung sounds | K10 exam part; pain figure and orders exist | parked | #21, architecture K10 |
 | Body figure shows only confirmed-heard pain points | stricter leak rule for the figure | parked | #55 |
-| Case-format cleanups (ICE trigger rename, split keywords, new topics, sex-conditional negatives, optional sections) | simpler authoring | idea | [ideas backlog](vip-design/ideas-backlog.md), #170, D-CM19 |
+| Case-format cleanups (ICE trigger rename, split keywords, new topics, sex-conditional negatives, optional sections) | simpler authoring | idea | [ideas backlog](vip-design/ideas-backlog.md) "case-format cleanups" (from the D-CM19 review), CONTRACTS §1 0.2.6 changelog (parked for Stage 2); #170 (closed) only raised the sex-conditional negatives point; no open issue |
 | Follow-up visit / disease progression; Synthea multi-visit histories | longitudinal cases | parked / idea | #27, requirements "Later", research 03 |
 
 ## 3. Evaluation, calibration and grader
@@ -99,7 +118,7 @@ from an LLM; every paid run needs a human yes and a budget line.
 | Calibration target in the case file | a grader needs "solvable in n turns per student type" | parked (stage 3) | #197, D-CM84 |
 | Better grader metrics (turns to each gated item vs target, missed or late items, lie caught, efficiency) | teach pacing, not only coverage | partly built (lie pill, efficiency tile) | D-CM84, D-CM104, #196 |
 | Calibration research questions (are 8 to 12 turns right; synthetic vs real "average" student; empathy-dependent gates; per-persona appraisal rate; LLM variance; difficulty levels); extend beyond the four demo personas | calibration was fitted to authored pairings only | researched (open questions) | [calibration README](calibration/README.md), D-CM82, D-CM83 |
-| Score card remaining fixes (F6, F8, F9) | after the demo-critical F1 to F5, F7 | parked | D-CM104, #214 |
+| Score card remaining fixes (F6, F8, F9) | after the demo-critical F1 to F5, F7 | parked | D-CM104 (fixed F1 to F5, F7); no open issue (closed with #214) |
 | Score card orders penalty refinements, order timing | orders tile exists; #196 still doing | partly built | #196, D-CM85 |
 | Learning objectives follow-ups (judge criterion, factory audit, W8 lint) | richer objectives | parked | #169 |
 | Checklist debrief against a reference path (K13) | largely replaced by the score card | parked (blocked) | #22, D-CM56 |
@@ -136,7 +155,7 @@ from an LLM; every paid run needs a human yes and a budget line.
 
 ## Superseded "future" items (already built)
 
-Listed so old documents are not misread; details in [`ARCHITECTURE.md`](ARCHITECTURE.md).
+Purpose: for readers of older team documents. Listed so old documents are not misread; details in [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 - Live avatar (was "phase 2"): built behind `AVATAR=anam` (D-CM48, #93).
 - Score card / debrief (was "Stage 2" / "out of scope"): built (D-MN4, #119, D-CM104).
