@@ -1,5 +1,5 @@
 /**
- * Still portraits of the personas' Anam avatars (public/personas/<personaId>.webp, 320 px square), shown in the picker
+ * Still portraits of the personas' Anam avatars (public/personas/<personaId>.webp, 640 px square), shown in the picker
  * and, without a live avatar video, in the patient view. Generated personas have none (the SVG face is the fallback).
  */
 

@@ -357,6 +357,100 @@
   visibility: visible;
 }
 
+/* Wide screens (2026-11-29, MN): the cases fill the page instead of leaving a blank band under them; each persona
+   becomes a photo tile (portrait fills the tile, name below). Phones keep the compact rows (mobile.css). */
+@media (min-width: 701px) {
+  .picker__cases {
+    flex: 1 1 auto;
+    grid-auto-rows: minmax(min-content, 1fr);
+  }
+  .case-card__door {
+    flex: none;
+  }
+  .case-card__personas {
+    flex: 1 1 auto;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    grid-auto-rows: 1fr;
+    margin-top: 10px;
+  }
+  .persona {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 0;
+    overflow: hidden;
+    min-height: 220px;
+  }
+  .persona__avatar {
+    flex: 1 1 auto;
+    width: 100%;
+    height: auto;
+    min-height: 150px;
+    max-height: 520px;
+    border: 0;
+    border-bottom: 1px solid var(--c-line);
+    border-radius: 0;
+    object-position: center 25%;
+  }
+  .persona[data-checked] .persona__avatar {
+    box-shadow: none;
+    border-bottom-color: var(--c-accent);
+  }
+  .persona__avatar--initials {
+    font-size: 2.5rem;
+  }
+  .persona__text {
+    flex: none;
+    padding: 10px 14px 12px;
+  }
+  .persona__style {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    max-width: calc(100% - 52px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .persona__check {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 26px;
+    height: 26px;
+    padding: 4px;
+    border-radius: 50%;
+    background: var(--c-accent);
+    color: #fff;
+  }
+}
+
+/* Tall windows: the two personas of a case stack, so each photo tile is about square and the column fills down. */
+@media (min-width: 1100px) and (min-height: 950px) {
+  .case-card__personas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .picker__cases {
+    flex: 1 1 0;
+    min-height: 0;
+    grid-auto-rows: minmax(0, 1fr);
+  }
+  .case-card {
+    min-height: 0;
+  }
+  .case-card__personas {
+    min-height: 0;
+    grid-auto-rows: minmax(0, 1fr);
+  }
+  .persona {
+    min-height: 0;
+  }
+  .persona__avatar {
+    min-height: 0;
+    max-height: none;
+    object-position: center 22%;
+  }
+}
+
 .picker__foot {
   margin-top: auto;
   display: flex;
