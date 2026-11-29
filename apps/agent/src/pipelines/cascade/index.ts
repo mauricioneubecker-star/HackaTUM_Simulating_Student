@@ -8,7 +8,7 @@ import { makeTurnDetector, timingToTurnHandling } from "../../turnHandling.js";
 import { usageMetricsHandler } from "../../usageMetrics.js";
 import { handleSessionError } from "../sessionErrors.js";
 import type { PipelineContext, VoicePipelineImpl } from "../types.js";
-import { FILLER_INSTRUCTIONS, FillerBank, fillerMode, fillerPhrases, fillersEnabled } from "./fillers.js";
+import { FillerBank, fillerInstructions, fillerMode, fillerPhrases, fillersEnabled } from "./fillers.js";
 import { PatientAgent } from "./PatientAgent.js";
 
 export { PatientAgent } from "./PatientAgent.js";
@@ -149,7 +149,7 @@ export const cascadePipeline: VoicePipelineImpl = {
     // Also with the avatar (Anam lip-syncs them like replies). Until they are ready, turns simply get no sound.
     if (fillers) {
       const fillerTts = providers.tts.forReply(
-        { tts: { voice: v.ttsVoice, instructions: `${v.baseInstructions} ${FILLER_INSTRUCTIONS}`, speed: v.speed } },
+        { tts: { voice: v.ttsVoice, instructions: fillerInstructions(v.baseInstructions), speed: v.speed } },
         v,
       );
       fillerTts.on("metrics_collected", (m) => recordUsage?.(m));

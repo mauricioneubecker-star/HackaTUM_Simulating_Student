@@ -52,6 +52,7 @@ export const buildTurnLogLine: BuildTurnLogLine = (args: BuildTurnLogLineArgs): 
     rapport: plan.rapport,
     affect: plan.affect,
     ...(reply.tts.instructions ? { ttsInstructions: reply.tts.instructions } : {}),
+    ...(reply.tts.voice ? { ttsVoice: reply.tts.voice } : {}),
     latency: args.latency,
     tokens: {
       speakerIn: usage.inputTokens,

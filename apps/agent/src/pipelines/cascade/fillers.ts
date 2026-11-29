@@ -16,6 +16,7 @@
 import { ReadableStream } from "node:stream/web";
 import type { tts as lkTts } from "@livekit/agents";
 import type { AudioFrame } from "@livekit/rtc-node";
+import { VOICE_ANCHOR } from "@vip/engine";
 
 /** Thinking sounds per persona style; each style keeps its character (anxious rushes in, stoic barely grunts). */
 export const FILLER_PHRASES: Readonly<Record<string, readonly string[]>> = {
@@ -35,6 +36,17 @@ export const FILLER_NO_REPEAT = 3;
 /** Appended to the persona's base TTS instructions when the sounds are synthesised. */
 export const FILLER_INSTRUCTIONS =
   "This is only a brief, quiet thinking sound before an answer, not a sentence: soft, natural, trailing off.";
+
+/**
+ * TTS instructions for the thinking sounds: the persona's base instructions, the filler style and the voice anchor
+ * (the same one every reply sentence carries). Without the anchor a short, quiet sound could come out in a different
+ * timbre than the replies (CM report: the voice changes inside one conversation).
+ * @param base The persona's `VoiceProfile.baseInstructions`.
+ * @returns The instructions for the filler synthesis.
+ */
+export function fillerInstructions(base: string): string {
+  return `${base.trim()} ${FILLER_INSTRUCTIONS} ${VOICE_ANCHOR}`.trim();
+}
 
 /**
  * The sounds of a persona style.

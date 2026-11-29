@@ -139,6 +139,8 @@ export interface TurnLogLine {
   rapport: number;
   affect: AffectState;
   ttsInstructions?: string;
+  /** TTS voice id the reply was synthesised with (the persona's; one value for the whole session, so a change between turns shows a voice bug). */
+  ttsVoice?: string;
   latency: TurnLatency;
   tokens: { speakerIn: number; speakerOut: number; speakerCached?: number; analyzerIn?: number; analyzerOut?: number };
   /**

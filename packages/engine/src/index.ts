@@ -32,7 +32,7 @@ export { personaDeps } from "./persona/deps.js";
 export { personaFactory } from "./persona/index.js";
 export { PERSONALITY_PRESETS, PERSONALITY_PRESET_NAMES, clampOcean, clampOceanScore, isPersonalityPreset, OCEAN_MIN, OCEAN_MAX } from "./persona/personalityPresets.js"; // #203 (MN): Case lab personality designer
 export { oceanTraitLines } from "./persona/ocean.js";
-export { createAffectModel, voiceStyler, MIN_CUE_INTENSITY } from "./affect/index.js"; // #189: the avatar cue floor
+export { createAffectModel, voiceStyler, MIN_CUE_INTENSITY, VOICE_ANCHOR } from "./affect/index.js"; // #189: the avatar cue floor
 export { createMarkupParser } from "./speaker/markupParser.js";
 export { createLlmSpeaker } from "./speaker/llmSpeaker.js";
 export { renderSpeakerPrompt } from "./speaker/renderSpeakerPrompt.js";

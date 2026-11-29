@@ -138,6 +138,7 @@ const TurnLogLineSchema = z.strictObject({
   rapport: z.number(),
   affect: z.object({ label: z.string(), intensity: z.number() }),
   ttsInstructions: z.string().optional(),
+  ttsVoice: z.string().optional(),
   withheld: z.array(z.strictObject({ id: z.string(), topic: z.string(), why: z.string() })).optional(),
   latency: z.object({
     analyzeMs: z.number(),
@@ -295,6 +296,9 @@ describe("Encounter: turn log", () => {
       expect(() => TurnLogLineSchema.parse(line)).not.toThrow();
       expect(line.latency.firstAudioMs).toBeGreaterThan(0);
     }
+    // CM voice-change report: the TTS voice id is logged on every turn and is one value for the session.
+    expect(new Set(logger.lines.map((l) => l.ttsVoice)).size).toBe(1);
+    expect(logger.lines[0]?.ttsVoice).toBeTruthy();
     const [l0, l1] = logger.lines;
     expect(l0).toMatchObject({ turn: 0, student: "", engine: "engine@test", mode: "text" });
     expect(l0).not.toHaveProperty("pipeline");
