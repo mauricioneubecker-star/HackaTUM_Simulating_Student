@@ -273,6 +273,7 @@ export const CASE_FIELD_USAGE: Readonly<Record<string, FieldUsage>> = {
   "personas[].person.personaSource.dataset": used("no", [VALID], "Provenance of the demographics (#101); never sent to a prompt."),
   "personas[].person.personaSource.rowId": used("no", [VALID], "Provenance (#101); never sent to a prompt."),
   "personas[].person.personaSource.licence": used("no", [VALID], "Provenance (#101); never sent to a prompt."),
+  "personas[].appearance.lookId": used("no", [VALID], "Pins the persona to one catalogue look (#220, T-CM116); absent = derived from age, sex and employment only. Drives live avatar, portrait and voice; never the dialogue."),
   "personas[].opener": used("yes", [c("speaker-prompt", "engine/src/engine/context.ts:buildSpeakerContext")]),
   "personas[].mood": used("yes", [c("speaker-prompt", "engine/src/speaker/prompt.ts:personaRuleLines"), c("persona-factory", "engine/src/persona/personaFactory.ts:personaFactory"), BRAIN_PERSONA], "Also sets baseline pain when it mentions pain/hurt."),
   "personas[].innerMonologue": used("yes", [c("speaker-prompt", "engine/src/engine/context.ts:buildSpeakerContext")]),
