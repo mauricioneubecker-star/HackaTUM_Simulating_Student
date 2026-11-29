@@ -3,7 +3,7 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CaseFactoryGenerateResponse, CaseFactoryPlayResponse, HealthResponse } from "@vip/shared";
+import type { CaseFactoryGenerateResponse, CaseFactoryPlayResponse, CaseFactoryVariantBasesResponse, HealthResponse } from "@vip/shared";
 import { FIXTURE_CASES, FIXTURE_TEXT_OPEN_TURN } from "@vip/shared/testing";
 import { App } from "../src/App.js";
 import { checkSummary, checkTitle } from "../src/components/CaseLab.js";
@@ -43,6 +43,26 @@ const PLAY: CaseFactoryPlayResponse = {
   summary: { caseId: GENERATED.caseId, setting: "GP", doorNote: "58-year-old with chest tightness", review: "unreviewed", personas: [{ personaId: "P-generated", name: "Thomas Hartmann", age: 58, sex: "male", style: "withdrawn" }] },
 };
 
+const VARIANT_BASES: CaseFactoryVariantBasesResponse = {
+  options: { style: ["neutral"], verbosity: ["average"], disclosurePolicy: ["open"] },
+  bases: [
+    {
+      caseId: "angina-stable-001",
+      setting: "GP",
+      personas: [{ personaId: "P-frank", name: "Frank Miller", age: 58, sex: "male", personality: { ocean: { O: 50, C: 50, E: 50, A: 50, N: 50 }, behaviour: { style: "neutral", verbosity: "average", disclosurePolicy: "open", rapportStart: 0.5 }, salient: [] } }],
+    },
+  ],
+  presets: {
+    neutral: { label: "Neutral", hint: "", behaviour: { style: "neutral", verbosity: "average", disclosurePolicy: "open", rapportStart: 0.5 }, ocean: { O: 50, C: 50, E: 50, A: 50, N: 50 } },
+    overanxious: { label: "Overanxious", hint: "", behaviour: { style: "anxious", verbosity: "chatty", disclosurePolicy: "open", rapportStart: 0.4 }, ocean: { O: 45, C: 55, E: 55, A: 55, N: 75 } },
+    distrustful: { label: "Distrustful", hint: "", behaviour: { style: "distrustful", verbosity: "terse", disclosurePolicy: "guarded", rapportStart: 0.2 }, ocean: { O: 42, C: 55, E: 40, A: 25, N: 58 } },
+    stoic_minimiser: { label: "Stoic minimiser", hint: "", behaviour: { style: "stoic_minimiser", verbosity: "terse", disclosurePolicy: "minimising", rapportStart: 0.4 }, ocean: { O: 40, C: 55, E: 40, A: 50, N: 28 } },
+    chatty: { label: "Chatty", hint: "", behaviour: { style: "verbose", verbosity: "chatty", disclosurePolicy: "open", rapportStart: 0.6 }, ocean: { O: 60, C: 38, E: 75, A: 62, N: 50 } },
+    impatient: { label: "Impatient", hint: "", behaviour: { style: "impatient", verbosity: "terse", disclosurePolicy: "guarded", rapportStart: 0.3 }, ocean: { O: 48, C: 42, E: 58, A: 30, N: 55 } },
+    withdrawn: { label: "Withdrawn", hint: "", behaviour: { style: "withdrawn", verbosity: "terse", disclosurePolicy: "concealing", rapportStart: 0.3 }, ocean: { O: 45, C: 50, E: 25, A: 50, N: 62 } },
+  },
+};
+
 afterEach(() => {
   cleanup();
   localStorage.clear();
@@ -67,6 +87,8 @@ function fakeLab(over: Partial<CaseLabApi> = {}): CaseLabApi {
       ],
       text: "",
     })),
+    getVariantBases: vi.fn(async () => VARIANT_BASES),
+    createVariant: vi.fn(async (req) => ({ ...PLAY, caseId: "gen-var-angina-stable-001-abcd1234", baseCaseId: req.caseId, personality: VARIANT_BASES.bases[0]!.personas[0]!.personality })),
     getCached: vi.fn(async () => ({
       combos: [
         { disease: "angina-stable", row: 0, seed: 7, caseId: "gen-angina-stable-r0-s7" },

@@ -223,6 +223,85 @@ export interface CaseFactoryPlayResponse {
   summary: CaseSummary;
 }
 
+// ── Personality designer (since §4 0.2.12, #203): GET /api/case-factory/variant-bases, POST /api/case-factory/variant ──
+
+/** Preset names of the designer (same as `Personality.preset`). */
+export type CaseFactoryPresetName = "neutral" | "overanxious" | "distrustful" | "stoic_minimiser" | "chatty" | "impatient" | "withdrawn";
+
+/** Behaviour part of a persona's personality as the designer shows and edits it. */
+export interface CaseFactoryBehaviour {
+  style: "neutral" | "anxious" | "distrustful" | "impatient" | "stoic_minimiser" | "verbose" | "withdrawn";
+  verbosity: "terse" | "average" | "chatty";
+  disclosurePolicy: "open" | "guarded" | "minimising" | "concealing";
+  /** Trust at the start, 0-1. */
+  rapportStart: number;
+}
+
+/** Big Five T-scores 20-80 (the server clamps requests to this range). */
+export interface CaseFactoryOcean {
+  O: number;
+  C: number;
+  E: number;
+  A: number;
+  N: number;
+}
+
+/** A persona's current personality: what the designer starts from, and what a variant ended up with. */
+export interface CaseFactoryPersonalityView {
+  ocean?: CaseFactoryOcean;
+  behaviour: CaseFactoryBehaviour;
+  /** Salient trait lines the speaker gets from the OCEAN scores (engine `oceanTraitLines`). */
+  salient: string[];
+}
+
+/** One base persona offered by the designer. */
+export interface CaseFactoryVariantPersona {
+  personaId: PersonaId;
+  name: string;
+  age: number;
+  sex: Sex;
+  personality: CaseFactoryPersonalityView;
+}
+
+/** One base case offered by the designer. */
+export interface CaseFactoryVariantBase {
+  caseId: string;
+  setting: Setting;
+  personas: CaseFactoryVariantPersona[];
+}
+
+/** One preset chip: label, one-line hint and the behaviour and OCEAN scores it stands for. */
+export interface CaseFactoryPresetInfo {
+  label: string;
+  hint: string;
+  behaviour: CaseFactoryBehaviour;
+  ocean: CaseFactoryOcean;
+}
+
+/** GET /api/case-factory/variant-bases → 200: the authored cases with their personas' current personality, plus the presets. */
+export interface CaseFactoryVariantBasesResponse {
+  bases: CaseFactoryVariantBase[];
+  presets: Record<CaseFactoryPresetName, CaseFactoryPresetInfo>;
+  /** Allowed values of the behaviour selects (from the server so the web bundle carries no style names, see leakcheck). */
+  options: { style: CaseFactoryBehaviour["style"][]; verbosity: CaseFactoryBehaviour["verbosity"][]; disclosurePolicy: CaseFactoryBehaviour["disclosurePolicy"][] };
+}
+
+/** Body of POST /api/case-factory/variant. Preset first, then `ocean`, then `behaviour` override it. */
+export interface CaseFactoryVariantRequest {
+  /** Authored case or a generated `gen-*` case. */
+  caseId: string;
+  personaId: PersonaId;
+  preset?: CaseFactoryPresetName;
+  ocean?: CaseFactoryOcean;
+  behaviour?: Partial<CaseFactoryBehaviour>;
+}
+
+/** POST /api/case-factory/variant → 200: a `play` response for the new `gen-var-<base>-<hash>` case plus its personality. */
+export interface CaseFactoryVariantResponse extends CaseFactoryPlayResponse {
+  baseCaseId: string;
+  personality: CaseFactoryPersonalityView;
+}
+
 /** POST /api/sessions */
 export interface CreateSessionRequest {
   caseId: string;

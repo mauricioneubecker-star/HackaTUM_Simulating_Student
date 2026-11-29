@@ -1750,3 +1750,16 @@
   from { opacity: 0; }
   to { opacity: 1; }
 }
+
+/* Case lab personality designer (#203) */
+.lab__design { margin-top: 8px; gap: 12px; }
+.lab__design-pick { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.lab__design-pick--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lab__sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 24px; }
+.lab__slider { display: flex; flex-direction: column; gap: 2px; font-size: var(--text-sm); color: var(--c-ink-2); min-width: 0; }
+.lab__slider-head { display: flex; justify-content: space-between; color: var(--c-ink); }
+.lab__slider-head output { font-variant-numeric: tabular-nums; color: var(--c-ink-2); }
+.lab__slider input[type="range"] { width: 100%; accent-color: var(--c-ink-2); }
+.lab__slider-ends { display: flex; justify-content: space-between; gap: 8px; color: var(--c-ink-3); font-size: 12px; }
+.lab__preview { border-top: 1px solid var(--c-line); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; font-size: var(--text-sm); }
+@media (max-width: 640px) { .lab__design-pick, .lab__design-pick--3 { grid-template-columns: 1fr; } }

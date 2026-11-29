@@ -8,11 +8,23 @@
  * generates run one at a time; the optional `CASE_FACTORY_MAX_USD_TOTAL` caps the spike's ledger across processes).
  * The routes exist only with `CASE_FACTORY=1` AND `ALLOW_DEBUG` (tutor-only is enforced here, not just in the UI; see server.ts).
  */
-import { readFile, readdir } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { createUsageRecorder, findRepoRoot, readGeneratedCase, toCaseSummary, withGeneratedCases } from "@vip/engine";
+import {
+  PERSONALITY_PRESETS,
+  clampOcean,
+  createUsageRecorder,
+  findRepoRoot,
+  oceanTraitLines,
+  readGeneratedCase,
+  toCaseSummary,
+  validateCase,
+  withGeneratedCases,
+  formatIssue,
+} from "@vip/engine";
 import type {
   CaseFactoryAuditRound,
   CaseFactoryCaseCard,
@@ -23,8 +35,13 @@ import type {
   CaseFactoryExplainResponse,
   CaseFactoryGenerateResponse,
   CaseFactoryPersonasResponse,
+  CaseFactoryPersonalityView,
   CaseFactoryPlayResponse,
+  CaseFactoryVariantBasesResponse,
+  CaseFactoryVariantResponse,
+  CaseRepository,
   MvpCaseFile,
+  MvpPersona,
 } from "@vip/shared";
 import { createCachedLlm, openAiTransport, CacheMissError, BudgetExceededError, ResponseParseError, type CachedLlm, type Transport } from "../../../spikes/case-factory/src/llm.js";
 import { AuditFailedError } from "../../../spikes/case-factory/src/audit/audit.js";
@@ -106,6 +123,42 @@ const ExplainSchema = z.object({
 });
 const GenerateSchema = ExplainSchema.extend({ mode: z.enum(["replay", "live"]) });
 const PlaySchema = z.object({ caseId: z.string().min(1).max(200) });
+const OceanSchema = z.object({ O: z.number().finite(), C: z.number().finite(), E: z.number().finite(), A: z.number().finite(), N: z.number().finite() }).strict();
+const STYLE_OPTIONS = ["neutral", "anxious", "distrustful", "impatient", "stoic_minimiser", "verbose", "withdrawn"] as const;
+const VERBOSITY_OPTIONS = ["terse", "average", "chatty"] as const;
+const DISCLOSURE_OPTIONS = ["open", "guarded", "minimising", "concealing"] as const;
+const VariantSchema = z
+  .object({
+    caseId: z.string().min(1).max(200),
+    personaId: z.string().min(1).max(100),
+    preset: z.enum(["neutral", "overanxious", "distrustful", "stoic_minimiser", "chatty", "impatient", "withdrawn"]).optional(),
+    ocean: OceanSchema.optional(),
+    behaviour: z
+      .object({
+        style: z.enum(STYLE_OPTIONS),
+        verbosity: z.enum(VERBOSITY_OPTIONS),
+        disclosurePolicy: z.enum(DISCLOSURE_OPTIONS),
+        rapportStart: z.number().finite(),
+      })
+      .partial()
+      .strict()
+      .optional(),
+  })
+  .strict();
+
+/**
+ * Personality of a persona as the designer shows it.
+ * @param p Persona.
+ * @returns Ocean (if any), behaviour and the salient trait lines.
+ */
+function personalityViewOf(p: MvpPersona): CaseFactoryPersonalityView {
+  const { style, verbosity, disclosurePolicy, rapportStart } = p.personality.behaviour;
+  return {
+    ...(p.personality.ocean ? { ocean: { ...p.personality.ocean } } : {}),
+    behaviour: { style, verbosity, disclosurePolicy, rapportStart },
+    salient: oceanTraitLines(p.personality.ocean),
+  };
+}
 
 /**
  * Validate a body.
@@ -166,9 +219,10 @@ export function cardOf(c: MvpCaseFile): CaseFactoryCaseCard {
  * Register the Case lab routes.
  * @param app Fastify app.
  * @param opts Settings.
+ * @param cases Case repository for the personality designer (variants of authored or generated cases); without it those routes are not registered.
  * @returns Nothing.
  */
-export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptions): void {
+export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptions, cases?: CaseRepository): void {
   const stages = opts.stages ?? createRealStages({ ...(opts.registryDir ? { registryDir: opts.registryDir } : {}), ...(opts.rowsPath ? { rowsPath: opts.rowsPath } : {}) });
   const registryDir = opts.registryDir ?? join(import.meta.dirname, "..", "..", "..", "spikes", "case-factory", "registry", "diseases");
   const rowsPath = opts.rowsPath ?? DEFAULT_ROWS_PATH;
@@ -374,6 +428,71 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
     const caseFile = await readGeneratedCase(opts.generatedDir, caseId);
     if (!caseFile) throw new ApiHttpError(404, "unknown_case");
     return { caseId: caseFile.caseId, personaIds: caseFile.personas.map((p) => p.id), summary: toCaseSummary(caseFile) };
+  });
+
+  if (!cases) return;
+
+  app.get("/api/case-factory/variant-bases", async (): Promise<CaseFactoryVariantBasesResponse> => {
+    const { cases: list } = await cases.list();
+    return {
+      presets: PERSONALITY_PRESETS,
+      options: { style: [...STYLE_OPTIONS], verbosity: [...VERBOSITY_OPTIONS], disclosurePolicy: [...DISCLOSURE_OPTIONS] },
+      bases: list.map((c) => ({
+        caseId: c.caseId,
+        setting: c.medical.scenario.setting,
+        personas: c.personas.map((p) => ({ personaId: p.id, name: p.person.name, age: p.person.age, sex: p.person.sex, personality: personalityViewOf(p) })),
+      })),
+    };
+  });
+
+  app.post("/api/case-factory/variant", async (req): Promise<CaseFactoryVariantResponse> => {
+    const body = parse(VariantSchema, req.body);
+    const base = await cases.get(body.caseId);
+    if (!base) throw new ApiHttpError(404, "unknown_case");
+    const persona = base.personas.find((p) => p.id === body.personaId);
+    if (!persona) throw new ApiHttpError(404, "unknown_persona");
+
+    const copy = structuredClone(persona) as MvpPersona;
+    const pers = copy.personality as MvpPersona["personality"] & { oceanSource?: string; preset?: string };
+    if (body.preset) {
+      const preset = PERSONALITY_PRESETS[body.preset];
+      pers.behaviour = { ...pers.behaviour, ...preset.behaviour };
+      pers.ocean = { ...preset.ocean };
+      if ("oceanSource" in pers) pers.oceanSource = "preset";
+      pers.preset = body.preset;
+    }
+    if (body.ocean) {
+      pers.ocean = clampOcean(body.ocean);
+      if ("oceanSource" in pers) pers.oceanSource = "sliders";
+      delete pers.preset;
+    }
+    if (body.behaviour) {
+      const b = body.behaviour;
+      pers.behaviour = {
+        ...pers.behaviour,
+        ...(b.style ? { style: b.style } : {}),
+        ...(b.verbosity ? { verbosity: b.verbosity } : {}),
+        ...(b.disclosurePolicy ? { disclosurePolicy: b.disclosurePolicy } : {}),
+        ...(b.rapportStart !== undefined ? { rapportStart: Math.round(Math.min(1, Math.max(0, b.rapportStart)) * 100) / 100 } : {}),
+      };
+    }
+    if (pers.ocean) pers.ocean = clampOcean(pers.ocean);
+
+    // Same settings give the same id (the hash covers the persona and the resulting personality), so a repeat is a rewrite.
+    const hash = createHash("sha1").update(JSON.stringify([copy.id, pers.ocean ?? null, pers.behaviour])).digest("hex").slice(0, 8);
+    const caseId = `gen-var-${base.caseId}-${hash}`;
+    const variant = { ...structuredClone(base), caseId, review: "unreviewed" as const, provenance: { source: "case-factory" as const, llmDrafted: false, generator: "case-lab-variant" }, personas: [copy] };
+    const checked = validateCase(variant);
+    if (!checked.ok) throw new ApiHttpError(422, "variant_invalid", { message: checked.errors.map(formatIssue).join("; ") });
+    await mkdir(opts.generatedDir, { recursive: true });
+    await writeFile(join(opts.generatedDir, `${caseId}.case.json`), `${JSON.stringify(variant, null, 2)}\n`);
+    return {
+      caseId,
+      baseCaseId: base.caseId,
+      personaIds: [copy.id],
+      summary: toCaseSummary(checked.caseFile),
+      personality: personalityViewOf(checked.caseFile.personas[0]),
+    };
   });
 }
 

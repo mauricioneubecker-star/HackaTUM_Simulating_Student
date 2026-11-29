@@ -14,6 +14,9 @@ import type {
   CaseFactoryCachedResponse,
   CaseFactoryPersonasResponse,
   CaseFactoryPlayResponse,
+  CaseFactoryVariantBasesResponse,
+  CaseFactoryVariantRequest,
+  CaseFactoryVariantResponse,
   CaseSummary,
   CreateSessionRequest,
   CreateSessionResponse,
@@ -62,6 +65,10 @@ export interface CaseLabApi {
   generate(req: CaseFactoryGenerateRequest): Promise<CaseFactoryGenerateResponse>;
   /** POST /api/case-factory/play: makes the generated case startable. */
   play(caseId: string): Promise<CaseFactoryPlayResponse>;
+  /** GET /api/case-factory/variant-bases: authored cases, their personas' personality and the presets (since §4 0.2.12). */
+  getVariantBases(signal?: AbortSignal): Promise<CaseFactoryVariantBasesResponse>;
+  /** POST /api/case-factory/variant: writes a personality variant of a persona and returns it ready to play. */
+  createVariant(req: CaseFactoryVariantRequest): Promise<CaseFactoryVariantResponse>;
 }
 
 /** The API calls the web app makes. */
@@ -201,6 +208,8 @@ export function createApiClient(fetchImpl?: typeof fetch, base = "/api"): ApiCli
       explain: (req) => postForJson<CaseFactoryExplainResponse>("/case-factory/explain", req),
       generate: (req) => postForJson<CaseFactoryGenerateResponse>("/case-factory/generate", req),
       play: (caseId) => postForJson<CaseFactoryPlayResponse>("/case-factory/play", { caseId }),
+      getVariantBases: (signal) => getObject<CaseFactoryVariantBasesResponse>("/case-factory/variant-bases", signal),
+      createVariant: (req) => postForJson<CaseFactoryVariantResponse>("/case-factory/variant", req),
     },
     async getHealth(signal) {
       const body = await getJson("/health", signal);

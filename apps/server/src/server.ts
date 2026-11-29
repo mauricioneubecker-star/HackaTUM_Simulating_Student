@@ -77,7 +77,7 @@ export async function buildServer(givenDeps: ServerDeps): Promise<FastifyInstanc
     onError: (id, err) => app.log.error({ err, sessionId: id }, "closing session failed"),
   });
   registerRoutes(app, deps, sessions);
-  if (lab && deps.caseFactory) lab.registerCaseFactory(app, deps.caseFactory);
+  if (lab && deps.caseFactory) lab.registerCaseFactory(app, deps.caseFactory, deps.cases);
 
   const timer = setInterval(() => {
     sessions.sweep().then(

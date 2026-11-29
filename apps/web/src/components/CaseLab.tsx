@@ -18,6 +18,7 @@ import type {
   PersonaId,
 } from "@vip/shared";
 import { ApiRequestError, type CaseLabApi } from "../api/client.js";
+import { PersonalityDesigner } from "./PersonalityDesigner.js";
 
 export interface CaseLabProps {
   lab: CaseLabApi;
@@ -468,6 +469,7 @@ export function CaseLab({ lab, onPlay }: CaseLabProps) {
           {result ? <Result result={result} onPlay={play} playing={busy === "play"} /> : <p className="lab__empty">Generate to see the case.</p>}
         </div>
       </div>
+      <PersonalityDesigner lab={lab} onPlay={onPlay} />
     </section>
   );
 }
