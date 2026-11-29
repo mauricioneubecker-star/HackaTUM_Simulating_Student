@@ -362,12 +362,129 @@ export function rulePlanCapEvents(plan: Pick<TurnPlan, "releases" | "capped">): 
 }
 
 /**
+ * Observers of one Director step (#218). They never change the step's result.
+ */
+export interface DirectorHooks {
+  /**
+   * Brain path only: called at most once, as soon as the RuleAnalyzer resolved while the brain is still deciding, with
+   * the plan the rule Director would make for this turn (exactly the brain-fallback plan, `director.source` =
+   * `fallback`, without the `brain_fallback` / `brain_error:*` events). Not called when the brain settled first, when
+   * the analyzer fails, or on the rules path. A throwing hook is ignored.
+   */
+  onRulePlan?: (rule: DirectorResult) => void;
+}
+
+/** The rule Director's plan for one turn and what it logged (`ruleDirectorResult`). */
+export interface RuleDirectorPlan {
+  plan: TurnPlan;
+  /** The order matcher's events, `ask_back_answer_unplaced` (fallback only), then the cap events (#181). */
+  events: string[];
+  /** `SessionState.gateRapport` after this turn (undefined when the state does not track it). */
+  gateRapport?: Unit;
+  /** `now()` when the reading of the turn was ready and when the plan was ready. */
+  tBrainEnd: number;
+  tGuardEnd: number;
+}
+
+/**
+ * The rule Director's plan for one turn (rules mode, brain fallback, and the speculative speaker's guess, #218): the
+ * matcher's orders and the topics read again without the order words (T-LM13), on the fallback the #135 bare body
+ * part answer, then the gate step, the rule plan with the flags and the orders, and the cap events.
+ * @param parts Director parts.
+ * @param turn The turn.
+ * @param heard The RuleAnalyzer's reading of the utterance.
+ * @param flags The turn's flags.
+ * @param opts `unplacedAskBack`: apply #135 (a bare body part after "of what?" plans from no topics); brain path only.
+ * @returns The plan, its events, the new gate rapport and the two instants.
+ */
+export async function ruleDirectorResult(
+  parts: DirectorParts,
+  turn: DirectorTurn,
+  heard: TurnAnalysis,
+  flags: TurnFlag[],
+  opts: { unplacedAskBack: boolean },
+): Promise<RuleDirectorPlan> {
+  const { now } = parts;
+  // T-LM13: the matcher's orders (an order phrase, or the answer to a pending ask-back) go onto the rule plan.
+  const matched = await ruleTurnOrders(parts, turn, heard);
+  const events = [...matched.events];
+  // #135: a bare body part right after the patient's "of what?" is the answer to it, not a question about that part
+  // (only reached when the methods asked back for are unknown, so the matcher could not complete the order).
+  const regionOnly =
+    opts.unplacedAskBack && matched.orders.length === 0 && turn.askBackPending === true && regionAnswer(turn.utterance) !== undefined;
+  if (regionOnly) events.push(ASK_BACK_ANSWER_UNPLACED);
+  const analysis: TurnAnalysis = regionOnly ? { ...matched.analysis, topics: [] } : matched.analysis;
+  const tBrainEnd = now();
+  const gated = advanceGate(turn, analysis);
+  const plan = withPlanOrders(rulePlan(parts, gated.turn, withFlags(analysis, flags)), matched.orders);
+  const tGuardEnd = now();
+  events.push(...rulePlanCapEvents(plan)); // #181
+  return { plan, events, ...(gated.gateRapport !== undefined ? { gateRapport: gated.gateRapport } : {}), tBrainEnd, tGuardEnd };
+}
+
+/**
+ * Timings of a rule-planned turn.
+ * @param rule The rule plan's instants.
+ * @param analyzeMs RuleAnalyzer wall time.
+ * @param tA0 `now()` when the Director step started.
+ * @param t0 `now()` when respond() was called.
+ * @returns `DirectorResult.timings`.
+ */
+function ruleTimings(rule: RuleDirectorPlan, analyzeMs: number, tA0: number, t0: number): DirectorResult["timings"] {
+  return {
+    analyzeMs,
+    planMs: rule.tGuardEnd - rule.tBrainEnd,
+    brainMs: rule.tBrainEnd - tA0,
+    guardMs: rule.tGuardEnd - rule.tBrainEnd,
+    marks: { brainEnd: rule.tBrainEnd - t0, guardEnd: rule.tGuardEnd - t0 },
+  };
+}
+
+/**
+ * #218: once the RuleAnalyzer resolved and the brain is still deciding, hand the rule plan to `onRulePlan`. Runs
+ * detached: never throws, never rejects, and never changes the Director's own result.
+ * @param parts Director parts.
+ * @param turn The turn.
+ * @param ruleAnalysis The RuleAnalyzer's pending reading.
+ * @param flags The turn's flags.
+ * @param brainSettled True once the brain's decision (or failure) is in.
+ * @param onRulePlan The hook.
+ * @returns Nothing.
+ */
+function announceRulePlan(
+  parts: DirectorParts,
+  turn: DirectorTurn,
+  ruleAnalysis: Promise<TurnAnalysis>,
+  flags: TurnFlag[],
+  brainSettled: () => boolean,
+  onRulePlan: NonNullable<DirectorHooks["onRulePlan"]>,
+): void {
+  const tA0 = parts.now();
+  void ruleAnalysis
+    .then(async (heard) => {
+      if (brainSettled()) return;
+      const rule = await ruleDirectorResult(parts, turn, heard, flags, { unplacedAskBack: true });
+      if (brainSettled()) return;
+      onRulePlan({
+        plan: rule.plan,
+        flags,
+        events: [...flagEvents(flags), ...rule.events],
+        director: { source: "fallback" },
+        ...(rule.gateRapport !== undefined ? { gateRapport: rule.gateRapport } : {}),
+        timings: ruleTimings(rule, 0, tA0, turn.t0),
+      });
+    })
+    .catch(() => undefined); // the analyzer's failure surfaces on the Director's own path; a hook error is ignored
+}
+
+/**
  * Run the Director for one student turn.
  * @param parts Analyzer, policy, affect, optional brain + guard, clock.
  * @param turn State, utterance, analyzer context, case, flags, signal, t0.
+ * @param hooks Optional observers (#218: `onRulePlan`, the rule plan while the brain is still deciding).
  * @returns Plan, guarded direction, events, `director` log block and timings.
  */
-export async function runDirector(parts: DirectorParts, turn: DirectorTurn): Promise<DirectorResult> {
+export async function runDirector(parts: DirectorParts, turn: DirectorTurn, hooks: DirectorHooks = {}): Promise<DirectorResult> {
   const { now } = parts;
   const tA0 = now();
   let analyzeMs = 0;
@@ -381,30 +498,14 @@ export async function runDirector(parts: DirectorParts, turn: DirectorTurn): Pro
   const flagEv = flagEvents(flags);
 
   if (!parts.brain) {
-    const matched = await ruleTurnOrders(parts, turn, await ruleAnalysis); // T-LM13
-    const analysis = matched.analysis;
-    const tBrainEnd = now();
-    const gated = advanceGate(turn, analysis);
-    const plan = withPlanOrders(rulePlan(parts, gated.turn, withFlags(analysis, flags)), matched.orders);
-    const tGuardEnd = now();
+    const rule = await ruleDirectorResult(parts, turn, await ruleAnalysis, flags, { unplacedAskBack: false });
     return {
-      plan,
+      plan: rule.plan,
       flags,
-      events: [
-        ...flagEv,
-        ...(parts.brainMissing ? ["brain_fallback", "brain_error:no_brain"] : []),
-        ...matched.events,
-        ...rulePlanCapEvents(plan),
-      ],
+      events: [...flagEv, ...(parts.brainMissing ? ["brain_fallback", "brain_error:no_brain"] : []), ...rule.events],
       ...(parts.brainMissing ? { director: { source: "fallback" as const } } : {}),
-      ...(gated.gateRapport !== undefined ? { gateRapport: gated.gateRapport } : {}),
-      timings: {
-        analyzeMs,
-        planMs: tGuardEnd - tBrainEnd,
-        brainMs: tBrainEnd - tA0,
-        guardMs: tGuardEnd - tBrainEnd,
-        marks: { brainEnd: tBrainEnd - turn.t0, guardEnd: tGuardEnd - turn.t0 },
-      },
+      ...(rule.gateRapport !== undefined ? { gateRapport: rule.gateRapport } : {}),
+      timings: ruleTimings(rule, analyzeMs, tA0, turn.t0),
     };
   }
 
@@ -420,8 +521,16 @@ export async function runDirector(parts: DirectorParts, turn: DirectorTurn): Pro
   const events: string[] = [...flagEv];
   let failure: unknown;
   let decision: BrainDecision | undefined;
+  let brainSettled = false;
+  const decided = decideWithin(director, input, timeoutMs, turn.signal);
+  /** Marks the brain as settled (#218: no rule plan is announced after that). */
+  const settle = (): void => {
+    brainSettled = true;
+  };
+  decided.then(settle, settle);
+  if (hooks.onRulePlan) announceRulePlan(parts, turn, ruleAnalysis, flags, () => brainSettled, hooks.onRulePlan);
   try {
-    decision = await decideWithin(director, input, timeoutMs, turn.signal);
+    decision = await decided;
   } catch (err) {
     failure = err;
   }
@@ -480,31 +589,14 @@ export async function runDirector(parts: DirectorParts, turn: DirectorTurn): Pro
   const heard = await ruleAnalysis.catch((err: unknown) => {
     throw new RuleAnalyzerError(err);
   });
-  // T-LM13: the matcher's orders (an order phrase, or the answer to a pending ask-back) go onto the rule plan.
-  const matched = await ruleTurnOrders(parts, turn, heard);
-  events.push(...matched.events);
-  // #135: a bare body part right after the patient's "of what?" is the answer to it, not a question about that part
-  // (only reached when the methods asked back for are unknown, so the matcher could not complete the order).
-  const regionOnly = matched.orders.length === 0 && turn.askBackPending === true && regionAnswer(turn.utterance) !== undefined;
-  if (regionOnly) events.push(ASK_BACK_ANSWER_UNPLACED);
-  const analysis: TurnAnalysis = regionOnly ? { ...matched.analysis, topics: [] } : matched.analysis;
-  const tBrainEnd = now();
-  const gated = advanceGate(turn, analysis);
-  const plan = withPlanOrders(rulePlan(parts, gated.turn, withFlags(analysis, flags)), matched.orders);
-  const tGuardEnd = now();
-  events.push(...rulePlanCapEvents(plan)); // #181
+  const rule = await ruleDirectorResult(parts, turn, heard, flags, { unplacedAskBack: true });
+  events.push(...rule.events);
   return {
-    plan,
+    plan: rule.plan,
     flags,
     events,
     director: { source: "fallback" },
-    ...(gated.gateRapport !== undefined ? { gateRapport: gated.gateRapport } : {}),
-    timings: {
-      analyzeMs,
-      planMs: tGuardEnd - tBrainEnd,
-      brainMs: tBrainEnd - tA0,
-      guardMs: tGuardEnd - tBrainEnd,
-      marks: { brainEnd: tBrainEnd - turn.t0, guardEnd: tGuardEnd - turn.t0 },
-    },
+    ...(rule.gateRapport !== undefined ? { gateRapport: rule.gateRapport } : {}),
+    timings: ruleTimings(rule, analyzeMs, tA0, turn.t0),
   };
 }
