@@ -202,52 +202,53 @@
   ],
   "constraints": [
     {
-      "id": "C-adult-minimum",
-      "label": "adults only",
-      "ageMin": 18,
-      "ageMax": 120,
+      "id": "C-age-band",
+      "label": "adults in the plausible new-onset age band",
+      "ageMin": 30,
+      "ageMax": 80,
       "strength": "hard",
       "weightBasis": "author_judgement",
-      "reason": "The authored case is an adult primary-care history; a minor is out of scope.",
+      "reason": "New-onset type two diabetes with classic symptoms is a disease of adults, common from the middle years into old age. The hard band thirty to eighty is the module author's plausible outer band; the case facts do not depend on age (see the warn bands for the edges). Unreviewed.",
       "cites": [
-        "E03"
+        "E03",
+        "E06"
       ]
     },
     {
       "id": "C-authored-age-band",
-      "label": "persons in the authored case age range",
+      "label": "persons in the typical age range (the authored case age range)",
       "ageMin": 45,
       "ageMax": 60,
       "strength": "weight",
       "weight": 2,
       "weightBasis": "author_judgement",
-      "reason": "The authored case lists the age range forty-five to sixty for either sex; sampling multiplier is our choice.",
+      "reason": "The authored case lists the age range forty-five to sixty for either sex; it is the typical range and only raises the sampling weight (our choice), it is not a limit.",
       "cites": [
         "E03"
       ]
     },
     {
-      "id": "C-below-authored-band",
-      "label": "persons below the authored case age range",
-      "ageMin": 18,
-      "ageMax": 44,
+      "id": "C-younger-edge",
+      "label": "adults aged thirty to thirty-four",
+      "ageMin": 30,
+      "ageMax": 34,
       "strength": "warn",
       "weightBasis": "author_judgement",
-      "reason": "Younger than the authored forty-five to sixty range; possible but the author did not review it for this case.",
+      "reason": "With weight loss and polyuria at this age type one diabetes or LADA belongs in the differential; type two is possible.",
       "cites": [
-        "E03"
+        "E06"
       ]
     },
     {
-      "id": "C-above-authored-band",
-      "label": "persons above the authored case age range",
-      "ageMin": 61,
-      "ageMax": 120,
+      "id": "C-older-edge",
+      "label": "adults aged seventy-five to eighty",
+      "ageMin": 75,
+      "ageMax": 80,
       "strength": "warn",
       "weightBasis": "author_judgement",
-      "reason": "Older than the authored forty-five to sixty range; possible but the author did not review it for this case.",
+      "reason": "Possible, but the heavy sugary-drink diet, no regular medication and occasional ibuprofen are atypical at this age; review that wording.",
       "cites": [
-        "E03"
+        "E06"
       ]
     }
   ],

@@ -46,3 +46,9 @@ Format: `## <id> <topic>`, then Source / Quote / Gloss / Used for.
 - Quote: F-copd: "mild COPD diagnosed 4 years ago, no hospital admissions" | F-inhaler: "salbutamol inhaler as needed, used 6-8 times a day since Wednesday" | F-smoking: "ex-smoker, stopped 4 years ago, about a pack a day for 40 years (40 pack-years)" | F-vaccine: "no pneumococcal vaccine, no flu vaccine this year" | F-allergy: "penicillin allergy (rash as a child)"
 - Gloss: Mild COPD, reliever inhaler, ex-smoker, no vaccines, penicillin allergy.
 - Used for: risk factors, constraints
+
+## E07 Age scope
+- Source: S3 guideline "Behandlung von erwachsenen Patienten mit ambulant erworbener Pneumonie" (AWMF register 020-020, 2021), https://register.awmf.org/de/leitlinien/detail/020-020 (paraphrased, not a quotation; module-author reading, AI-reviewed per D-CM102)
+- Quote: Community-acquired pneumonia is a disease of adults of every age; its risk and severity rise with age, with COPD and with smoking (an age of 65 or more earns a point in the CRB-65 severity score).
+- Gloss: The age range in E03 (62 to 78) is that of the single authored example case. The module accepts persons aged 60 and over because the case's fixed history (about 40 pack-years, stopped 4 years ago, COPD 4 years ago) needs at least that many years of life; a person aged 60 or 61 is therefore plausible, as is anyone above 78. A person under 60 cannot carry this history.
+- Used for: constraints (hard band, auditor age scope)

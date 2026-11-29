@@ -49,3 +49,14 @@ export function renderExcerpts(text: string, ids: readonly string[]): string {
 export function readExcerptFile(spikeDir: string, excerptFile: string): string {
   return readFileSync(join(spikeDir, excerptFile), "utf8");
 }
+
+/**
+ * Ids of the "age scope" sections of an excerpts file (heading `## E07 Age scope ...`, D-CM102). They hold the medical basis
+ * of a module's widened age band; they go into the auditor's age-scope note only, never into the plain excerpt list, so the
+ * audit prompts of already cached cases stay byte-identical.
+ * @param text Excerpts file content.
+ * @returns Ids such as `E07`.
+ */
+export function ageScopeIds(text: string): string[] {
+  return [...parseExcerpts(text)].filter(([, body]) => /^## \S+ Age scope\b/.test(body)).map(([id]) => id);
+}

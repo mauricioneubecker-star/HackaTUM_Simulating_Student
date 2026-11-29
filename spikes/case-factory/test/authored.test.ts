@@ -20,12 +20,14 @@ const base = JSON.parse(readFileSync(join(root, "cases", "angina-stable-001.case
 const authored = (id: string): AuthoredPersonaInput => ({ baseCaseId: base.caseId, persona: base.personas.find((p) => p.id === id)! });
 const FRANK = authored("P-downplayer");
 const LINDA = authored("P-worrier");
+
 const loadBase = (id: string): MvpCaseFile => JSON.parse(readFileSync(join(root, "cases", `${id}.case.json`), "utf8")) as MvpCaseFile;
 const fromCase = (caseId: string, personaId: string): AuthoredPersonaInput => {
   const b = loadBase(caseId);
   return { baseCaseId: b.caseId, persona: b.personas.find((p) => p.id === personaId)! };
 };
 const MARGARET = fromCase("pneumonia-cap-001", "P-chatty");
+const WALTER = fromCase("pneumonia-cap-001", "P-withdrawn");
 const TOM = fromCase("t2dm-newonset-001", "P-impatient");
 const SABINE = fromCase("t2dm-newonset-001", "P-distrustful");
 const tmp = (): string => mkdtempSync(join(tmpdir(), "cf-authored-"));
@@ -65,33 +67,55 @@ const run = (a: AuthoredPersonaInput, disease: string, cacheDir: string, outDir:
   });
 
 describe("authored persona as pipeline input (#208, D-CM93)", () => {
-  it("explain is free and checks the authored age: Frank (58) is not eligible for pneumonia, Linda (61) is not either (below the authored band)", async () => {
-    const e = async (a: AuthoredPersonaInput) =>
-      explain({ disease: "pneumonia-cap", row: authoredRow(a), seed: 7, stages: createRealStages({ authored: a }), llm: createCachedLlm({ mode: "replay", cacheDir: tmp() }) });
+  it("explain is free and checks the module's hard age band, not the authored example range: Frank (58) is not eligible for pneumonia, Linda (61) is (D-CM102)", async () => {
+    const e = async (a: AuthoredPersonaInput, disease = "pneumonia-cap") =>
+      explain({ disease, row: authoredRow(a), seed: 7, stages: createRealStages({ authored: a }), llm: createCachedLlm({ mode: "replay", cacheDir: tmp() }) });
     const frank = await e(FRANK);
     expect(frank.verdict.ok).toBe(false);
     expect(frank.text).toMatch(/58/);
     const linda = await e(LINDA);
-    expect(linda.verdict.ok).toBe(false);
-    expect(linda.text).toMatch(/authored case is written for people aged 62 to 78/);
+    expect(linda.verdict.ok).toBe(true);
+    expect(linda.text).not.toMatch(/authored-age-band/);
+    // the other swaps CM asked for (D-CM102): Sabine (54, f) migraine, Linda and Walter t2dm
+    expect((await e(SABINE, "migraine-noaura")).verdict.ok).toBe(true);
+    expect((await e(LINDA, "t2dm-newonset")).verdict.ok).toBe(true);
+    expect((await e(WALTER, "t2dm-newonset")).verdict.ok).toBe(true);
   });
 
-  it("eligibility and audit agree: a person outside the authored band is refused up front for every module that has one (Linda/pneumonia, Sabine/migraine), with no LLM call", async () => {
-    for (const [a, disease] of [[LINDA, "pneumonia-cap"], [SABINE, "migraine-noaura"]] as const) {
+  it("a person outside the module's hard band is still refused up front, with no LLM call (Frank/pneumonia under 60, Linda/migraine over 55, Walter/migraine male)", async () => {
+    for (const [a, disease] of [[FRANK, "pneumonia-cap"], [LINDA, "migraine-noaura"], [WALTER, "migraine-noaura"]] as const) {
       const f = fake();
-      await expect(run(a, disease, tmp(), tmp(), "live", f.transport)).rejects.toThrow(/hard constraint failed[\s\S]*authored-age-band/);
+      await expect(run(a, disease, tmp(), tmp(), "live", f.transport)).rejects.toThrow(/hard constraint failed/);
       expect(f.calls).toEqual({});
     }
   });
 
-  it("a dataset row is never subject to the authored band (only authored persons carry the flag)", async () => {
-    const f = fake();
-    const row = { index: 1, age: 61, sex: "female" as const };
+  it("the audit judges age against the module band: outside the authored example range the prompt carries the age scope (@5), inside it the prompt is the unchanged @4 (replay-cache safe)", async () => {
+    const out = fake();
+    await run(LINDA, "pneumonia-cap", tmp(), tmp(), "live", out.transport); // 61: inside the hard band 60+, outside the authored 62-78
+    const audit = out.prompts.find((p) => p.includes("strict consistency checker"))!;
+    expect(audit).toMatch(/case-audit@5/);
+    expect(audit).toMatch(/AGE SCOPE/);
+    expect(audit).toMatch(/Age scope of this condition/);
+    expect(audit).toMatch(/aged 60 to 120/);
+    expect(audit).toMatch(/not a limit/);
+    const inside = fake();
+    await run(MARGARET, "pneumonia-cap", tmp(), tmp(), "live", inside.transport); // 71: inside the authored range
+    const plain = inside.prompts.find((p) => p.includes("strict consistency checker"))!;
+    expect(plain).toMatch(/case-audit@4/);
+    expect(plain).not.toMatch(/AGE SCOPE|Age scope/);
+  });
+
+  it("ageScopeNote and moduleAgeScope: only outside the authored range and inside the hard band; dataset rows get the same answer", async () => {
     const m = JSON.parse(readFileSync(join(root, "spikes", "case-factory", "registry", "diseases", "pneumonia-cap.module.json"), "utf8"));
-    const { evaluateModule } = await import("../src/constraints/module.js");
-    expect(evaluateModule(m, row).some((r) => r.id === "authored-age-band")).toBe(false);
-    expect(evaluateModule(m, { ...row, authored: true }).some((r) => r.id === "authored-age-band" && !r.ok)).toBe(true);
-    expect(f.calls).toEqual({});
+    const { moduleAgeScope, ageScopeNote, evaluateModule } = await import("../src/constraints/module.js");
+    expect(moduleAgeScope(m, "female")).toEqual({ hard: { min: 60, max: 120 }, authored: { min: 62, max: 78 } });
+    const row = { index: 1, age: 61, sex: "female" as const };
+    expect(ageScopeNote(m, row, "E07 text")).toMatch(/aged 60 to 120[\s\S]*62 to 78[\s\S]*E07 text/);
+    expect(ageScopeNote(m, { ...row, age: 70 }, "")).toBeUndefined(); // inside the authored range
+    expect(ageScopeNote(m, { ...row, age: 50 }, "")).toBeUndefined(); // outside the hard band: refused before any audit
+    expect(evaluateModule(m, row).every((r) => r.ok || r.level !== "hard")).toBe(true);
+    expect(evaluateModule(m, { ...row, authored: true }).every((r) => r.ok || r.level !== "hard")).toBe(true); // no extra authored-band rule
   });
 
   it("Margaret/angina and Tom/angina-style swaps write: authored persona text with medical words is exempt from B7 (#208)", async () => {

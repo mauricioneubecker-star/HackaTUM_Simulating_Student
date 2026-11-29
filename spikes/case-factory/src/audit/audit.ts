@@ -22,6 +22,21 @@ import type { AuditFinding, AuditRound, Binding, DiseaseModule, PersonaDraft, St
 
 /** Version of the auditor prompt; part of the cache key and the lock. */
 export const AUDIT_PROMPT_VERSION = "case-audit@4";
+/**
+ * Prompt version used when an age-scope note is added (D-CM102, #208): the persona is outside the authored example case's
+ * age range but inside the module's sourced band. Runs without a note keep `case-audit@4` byte for byte, so every cached
+ * audit still replays; only the new, previously refused combinations use this version.
+ */
+export const AUDIT_PROMPT_VERSION_AGE_SCOPE = "case-audit@5";
+
+/**
+ * Prompt version for an audit run.
+ * @param ageScope Age-scope note, if any.
+ * @returns The version string (cache key and lock).
+ */
+export function auditPromptVersion(ageScope?: string): string {
+  return ageScope ? AUDIT_PROMPT_VERSION_AGE_SCOPE : AUDIT_PROMPT_VERSION;
+}
 
 /** Strict output schema of the auditor (all fields required; empty strings where a field does not apply). */
 export const AuditSchema = z.object({
@@ -147,6 +162,9 @@ export class AuditFailedError extends Error {
   }
 }
 
+/** Rule added to the auditor's system prompt when an age-scope note is given (D-CM102). */
+const AGE_SCOPE_RULE = "AGE SCOPE. The section 'Age scope of this condition' states the age range this case may be written for, with its medical basis. Any guideline excerpt that quotes an age range (for example 'The authored case is written for ... aged ...') describes the single authored EXAMPLE case and is not a limit: a persona inside the stated age scope is NOT a contradiction with that excerpt and must not be reported as an error because of age alone. Still report, with the usual evidence, any fact, course or wording that is medically implausible for THIS persona's age (for example a history longer than the person's life, or a fact that cannot exist at that age). Check durations against the age (onset age plus duration, years since quitting plus pack-years). A fact that is merely uncommon for the age is at most a warn; a fact that is impossible at that age, or contradicts the guideline excerpts, remains an error.";
+
 /**
  * Build the auditor messages.
  * @param a.disease Disease module.
@@ -155,9 +173,10 @@ export class AuditFailedError extends Error {
  * @param a.assembly Assembly data.
  * @param a.excerpts Cited guideline excerpts (rendered text) to check the facts against; may be empty.
  * @param a.previous Findings of the previous round (the drafter has revised the case since); empty in round 0.
+ * @param a.ageScope Age-scope note (module age band and its sources); only when the persona lies outside the authored example case's range (D-CM102). Adds a rule and a section; absent = the unchanged @4 prompt.
  * @returns System and user message.
  */
-export function buildAuditMessages(a: { disease: DiseaseModule; persona: PersonaDraft; binding: Binding; assembly: Assembly; excerpts?: string; previous?: AuditFinding[] }): Msg[] {
+export function buildAuditMessages(a: { disease: DiseaseModule; persona: PersonaDraft; binding: Binding; assembly: Assembly; excerpts?: string; previous?: AuditFinding[]; ageScope?: string }): Msg[] {
   const facts = baseFacts(a.disease, a.assembly);
   const eff = facts.map(({ fact }) => {
     const o = a.binding.factOverrides[fact.id];
@@ -165,7 +184,7 @@ export function buildAuditMessages(a: { disease: DiseaseModule; persona: Persona
   });
   const lies = Object.entries(a.binding.factOverrides).flatMap(([id, o]) => (o.untruth?.kind === "lie" ? [renderLie(id, o.untruth)] : []));
   const system = [
-    `You are a strict consistency checker for a simulated-patient case (prompt ${AUDIT_PROMPT_VERSION}). You do not write the case; you only find problems.`,
+    `You are a strict consistency checker for a simulated-patient case (prompt ${auditPromptVersion(a.ageScope)}). You do not write the case; you only find problems.`,
     "Medical checks: (1) every lay statement is supported by the fact's truth (the patient says no more than the truth contains; intended lies are not errors); (2) the course of the complaint is plausible for the condition; (3) nothing contradicts the pertinent negatives; (4) the patient's own ideas and fears do not state a diagnosis in medical language; (5) the facts and the course fit the guideline excerpts given below (a history that contradicts the excerpts, e.g. a new or worsening pattern in a stable-disease case, is an error).",
     "World checks: job, family members and names, place, age and household in the opener, mood, ICE and wording match the persona profile and each other.",
     "Lie checks (only if a lie is listed; whether and about what the patient lies is decided by the case rules and is not an error): `stated` is a false, played-down claim on the lie's fact, in lay words, and differs from the truth; `onCaught` is a short description of the reaction when caught, fitting the persona; `maintainStance` is a description of behaviour (not a spoken line, no admission); `doNotAdd` lists concrete details of the lie's topic the patient must not volunteer (not rules such as 'digits' or 'medical terms'). A malformed `stated` or `onCaught` is an error with the fact id as evidence ref; `caughtWhen`, `maintainStance` and `doNotAdd` are set by the case rules, so report problems with them as warn (path factOverrides.<id>.untruth.<field>).",
@@ -173,6 +192,7 @@ export function buildAuditMessages(a: { disease: DiseaseModule; persona: Persona
     "EVIDENCE. Every finding carries evidence {ref, quote}: ref = the fact id (also for its lie fields), excerpt id, binding field (opener, mood, innerMonologue, exitLine, ice[n].text) or persona field (persona, biography, age, occupation, household, region) that holds the conflicting text, and quote = the exact conflicting words copied from that source. An error without a valid ref and an exactly quoted text is automatically downgraded to warn; for warn/info the evidence may be empty strings.",
     "For each finding give the path (e.g. opener, ice[1].text, factOverrides.F-smoking.lay, factOverrides.F-alcohol.untruth.onCaught), the problem and a concrete fix without any numbers. Report only real problems; return an empty list if there are none.",
     "REPAIR ROUNDS. If previous findings are listed, the drafter has revised the case since. In `previous` state for EACH one (by its P-id) whether it is fixed or not_fixed in the text you now see, with a short note. Report a finding again only if it is still present. New errors in a later round must satisfy the same evidence rule; do not move the goalposts with new opinions.",
+    ...(a.ageScope ? [AGE_SCOPE_RULE] : []),
     "Answer with one JSON object matching the schema.",
   ].join("\n");
   const user = [
@@ -180,6 +200,7 @@ export function buildAuditMessages(a: { disease: DiseaseModule; persona: Persona
     `Condition: ${a.disease.label}`,
     `Fact truths and what the patient says:\n${eff.join("\n")}`,
     `Facts (reference):\n${renderFacts(facts)}`,
+    ...(a.ageScope ? [`Age scope of this condition (judge the persona's age against this, not against the authored example case):\n${a.ageScope}`] : []),
     ...(a.excerpts ? [`Guideline excerpts cited by the module (check against these):\n${a.excerpts}`] : []),
     `Pertinent negatives (patient does NOT have): ${a.disease.pertinentNegatives.map((n) => n.text).join("; ")}`,
     `Opener: "${a.binding.opener}"\nMood: ${a.binding.mood}\nInner monologue: ${a.binding.innerMonologue}\nExit line: "${a.binding.exitLine}"`,
@@ -200,16 +221,17 @@ export function buildAuditMessages(a: { disease: DiseaseModule; persona: Persona
  * @param excerpts Rendered cited guideline excerpts (default none).
  * @param previous Findings of the previous round (default none).
  * @param round Round number (0-based, for the lock record).
+ * @param ageScope Age-scope note (see {@link buildAuditMessages}); absent keeps the @4 prompt.
  * @returns Findings (id `audit-<area>-<n>`, severity after the evidence check) and the round record for the lock.
  */
-export async function auditOnce(ctx: StageContext, disease: DiseaseModule, persona: PersonaDraft, binding: Binding, assembly: Assembly, excerpts = "", previous: AuditFinding[] = [], round = 0): Promise<{ findings: AuditFinding[]; record: AuditRound }> {
+export async function auditOnce(ctx: StageContext, disease: DiseaseModule, persona: PersonaDraft, binding: Binding, assembly: Assembly, excerpts = "", previous: AuditFinding[] = [], round = 0, ageScope?: string): Promise<{ findings: AuditFinding[]; record: AuditRound }> {
   const model = ctx.auditModel ?? ctx.llm.model;
   const reasoning = ctx.auditReasoning ?? "medium";
   const res = await ctx.llm.call({
-    stage: "audit", promptVersion: AUDIT_PROMPT_VERSION, model, seed: ctx.seed, schemaName: "case_audit", schema: AuditSchema, reasoning,
-    messages: buildAuditMessages({ disease, persona, binding, assembly, excerpts, previous }),
+    stage: "audit", promptVersion: auditPromptVersion(ageScope), model, seed: ctx.seed, schemaName: "case_audit", schema: AuditSchema, reasoning,
+    messages: buildAuditMessages({ disease, persona, binding, assembly, excerpts, previous, ...(ageScope ? { ageScope } : {}) }),
   });
-  ctx.recordPrompt("audit", AUDIT_PROMPT_VERSION);
+  ctx.recordPrompt("audit", auditPromptVersion(ageScope));
   ctx.recordModel("audit", model);
   const sources = evidenceSources({ disease, persona, binding, assembly, excerpts });
   const findings = res.output.findings.map((f, i): AuditFinding => {
@@ -242,14 +264,15 @@ export async function auditOnce(ctx: StageContext, disease: DiseaseModule, perso
  * @param maxRounds Repair rounds (default 2).
  * @param excerpts Rendered cited guideline excerpts for the auditor (default none).
  * @param lieRule Lie-rule version for the repair redrafts (default {@link DEFAULT_LIE_RULE}; the same as the first draft, #163).
+ * @param ageScope Age-scope note for the auditor (default none = unchanged @4 prompt).
  * @returns Final binding (marked audited) and the non-error findings.
  * @throws AuditFailedError if errors remain after the last round.
  */
-export async function auditWithRepair(ctx: StageContext, disease: DiseaseModule, persona: PersonaDraft, binding: Binding, assembly: Assembly, maxRounds = 2, excerpts = "", lieRule: LieRuleVersion = DEFAULT_LIE_RULE): Promise<{ binding: Binding; findings: AuditFinding[] }> {
+export async function auditWithRepair(ctx: StageContext, disease: DiseaseModule, persona: PersonaDraft, binding: Binding, assembly: Assembly, maxRounds = 2, excerpts = "", lieRule: LieRuleVersion = DEFAULT_LIE_RULE, ageScope?: string): Promise<{ binding: Binding; findings: AuditFinding[] }> {
   let current = binding;
   let lastFindings: AuditFinding[] = [];
   for (let round = 0; ; round++) {
-    const { findings } = await auditOnce(ctx, disease, persona, current, assembly, excerpts, lastFindings, round);
+    const { findings } = await auditOnce(ctx, disease, persona, current, assembly, excerpts, lastFindings, round, ageScope);
     lastFindings = findings;
     const errors = findings.filter((f) => f.severity === "error");
     if (errors.length === 0) {

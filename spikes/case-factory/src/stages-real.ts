@@ -12,8 +12,8 @@ import { auditWithRepair } from "./audit/audit.js";
 import { draftBinding } from "./binding/draft.js";
 import { LIE_RULE_FOR_MAP, type LieRuleVersion } from "./binding/lie.js";
 import { explainResults } from "./constraints/explain.js";
-import { citedIds, readExcerptFile, renderExcerpts } from "./guidelines.js";
-import { evaluateModule } from "./constraints/module.js";
+import { ageScopeIds, citedIds, readExcerptFile, renderExcerpts } from "./guidelines.js";
+import { ageScopeNote, evaluateModule } from "./constraints/module.js";
 import { DiseaseModule as DiseaseModuleSchema } from "./disease/schema.js";
 import { ENRICH_PROMPT_VERSION, ENRICH_PROMPT_VERSION_V3, type EnrichVersion, EnrichmentSchema, enrichPersona, type JsonLlm } from "./persona/enrich.js";
 import { type AuthoredPersonaInput } from "./persona/authored.js";
@@ -201,6 +201,8 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
   };
 
   const excerpts = new Map<string, string>();
+  /** Rendered age-scope excerpts per disease slug (D-CM102): only used in the auditor's age-scope note. */
+  const ageScopeExcerpts = new Map<string, string>();
 
   /**
    * Resolved assembly (age-relative numbers filled in) for a persona.
@@ -227,7 +229,9 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
         : parsed;
       const excerptText = readExcerptFile(SPIKE_DIR, module.source.excerptFile);
       ctx.recordInput(module.source.excerptFile, excerptText);
-      excerpts.set(slug, renderExcerpts(excerptText, citedIds(module)));
+      const scopeIds = ageScopeIds(excerptText);
+      excerpts.set(slug, renderExcerpts(excerptText, citedIds(module).filter((id) => !scopeIds.includes(id))));
+      ageScopeExcerpts.set(slug, renderExcerpts(excerptText, citedIds(module).filter((id) => scopeIds.includes(id))));
       return module;
     },
 
@@ -326,7 +330,9 @@ export function createRealStages(opts: RealStagesOptions = {}): Stages {
     },
 
     async audit(ctx, disease, persona, binding) {
-      const r = await auditWithRepair(ctx, disease, persona, binding, assemblyFor(ctx, persona), 2, excerpts.get(slugOf(ctx.disease)) ?? "", lieRule);
+      // Keep-person runs only (D-CM102): dataset-row audits keep the @4 prompt so the committed replay cache (t2dm rows aged 61-73 were audited outside the authored range) still replays.
+      const ageScope = opts.authored ? ageScopeNote(disease, persona.constraintRow, ageScopeExcerpts.get(slugOf(ctx.disease)) ?? "") : undefined;
+      const r = await auditWithRepair(ctx, disease, persona, binding, assemblyFor(ctx, persona), 2, excerpts.get(slugOf(ctx.disease)) ?? "", lieRule, ageScope);
       ctx.recordFindings(r.findings);
       return r;
     },

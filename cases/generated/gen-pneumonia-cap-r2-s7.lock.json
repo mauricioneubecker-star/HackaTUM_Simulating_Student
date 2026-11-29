@@ -37,7 +37,7 @@
   "inputs": [
     {
       "id": "registry/diseases/pneumonia-cap.module.json",
-      "sha256": "92387bab1fda75a3422ed77d7ddf9e681b940eeca7b7bff5a05fb9ed262a7944"
+      "sha256": "59ef32fdb4f5da36248b0c65510767d9957423155dd53778d09279b2a0ee0676"
     },
     {
       "id": "registry/diseases/pneumonia-cap.assembly-v2.json",
@@ -49,7 +49,7 @@
     },
     {
       "id": "guidelines/pneumonia-cap.authored-case.excerpts.md",
-      "sha256": "a8d63c5efb1a95ca6e957fc71fe0e5f05d718f4dea28a725536d45263592f311"
+      "sha256": "624a1a5d6cbca2fac3988b205f77c7adc416cc7fb7ff36a6801c50fdc1c82823"
     },
     {
       "id": "dataset-row:2",

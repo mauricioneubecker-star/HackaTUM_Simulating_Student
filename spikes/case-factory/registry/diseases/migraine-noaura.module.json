@@ -242,42 +242,58 @@
     },
     {
       "id": "C-female-age-range",
-      "label": "women of an age that fits the authored history (migraine since the early twenties, pill, periods)",
+      "label": "women of an age that fits the long-standing history (migraine since the early twenties, combined pill, periods)",
       "sex": "female",
       "ageMin": 25,
       "ageMax": 55,
       "strength": "hard",
       "weightBasis": "author_judgement",
-      "reason": "Authored: women aged twenty-five to thirty-four. The hard floor of twenty-five and ceiling of fifty-five are the module author's conservative outer limits (history since the early twenties; periods and pill still plausible). Unreviewed.",
+      "reason": "Hard band for the case's fixed history: migraine since the early twenties (a long-standing history, never a new headache at an older age), a combined pill for about eight years and periods. The floor of twenty-five fits onset in the early twenties plus the pill years. The ceiling of fifty-five is the module author's outer limit; from fifty the combined pill and regular periods become atypical (see the warn band) but a long-standing migraine still fits. The red flag of a new headache after fifty does not apply because the history is long-standing. Module-author band, unreviewed.",
       "cites": [
-        "E03"
+        "E03",
+        "E06"
       ]
     },
     {
       "id": "C-female-authored-band",
-      "label": "women in the authored case age range",
+      "label": "women in the typical age range (the authored case age range)",
       "sex": "female",
       "ageMin": 25,
       "ageMax": 34,
       "strength": "weight",
       "weight": 2,
       "weightBasis": "author_judgement",
-      "reason": "The authored case lists women aged twenty-five to thirty-four; sampling multiplier is our choice.",
+      "reason": "The authored case lists women aged twenty-five to thirty-four; it is the typical range and only raises the sampling weight (our choice), it is not a limit.",
       "cites": [
         "E03"
       ]
     },
     {
-      "id": "C-female-older-than-authored",
-      "label": "women older than the authored case age range",
+      "id": "C-female-older-than-typical",
+      "label": "women older than the typical range, still inside the hard band",
       "sex": "female",
       "ageMin": 35,
+      "ageMax": 49,
+      "strength": "weight",
+      "weightBasis": "author_judgement",
+      "reason": "Older than the typical twenty-five to thirty-four range; the long-standing history, pill and periods still apply, so the weight stays neutral.",
+      "cites": [
+        "E03",
+        "E06"
+      ],
+      "weight": 1
+    },
+    {
+      "id": "C-female-fifty-plus",
+      "label": "women of fifty and over: the fixed pill and period facts become atypical",
+      "sex": "female",
+      "ageMin": 50,
       "ageMax": 55,
       "strength": "warn",
       "weightBasis": "author_judgement",
-      "reason": "Older than the authored twenty-five to thirty-four range; the case facts still apply but the author did not review it.",
+      "reason": "Guidance is to stop the combined pill at fifty and periods become irregular around the menopause transition; the case's pill and period facts are atypical from here. The migraine itself is long-standing and still fits. Possible, but review the pill and period wording.",
       "cites": [
-        "E03"
+        "E06"
       ]
     }
   ],

@@ -22,7 +22,7 @@ const tmp = (): string => mkdtempSync(join(tmpdir(), "cf-mod-"));
 /** slug -> dataset rows that pass the constraints, rows that are rejected, authored case. */
 const CASES = [
   { slug: "pneumonia-cap", ok: [2, 3, 1], rejected: [0, 4, 5], caseFile: "pneumonia-cap-001" },
-  { slug: "t2dm-newonset", ok: [0, 4, 5], rejected: [] as number[], caseFile: "t2dm-newonset-001" },
+  { slug: "t2dm-newonset", ok: [0, 1, 2, 3, 4, 5], rejected: [] as number[], caseFile: "t2dm-newonset-001" },
   { slug: "migraine-noaura", ok: [5], rejected: [0, 1, 2, 3, 4], caseFile: "migraine-noaura-001" },
 ];
 

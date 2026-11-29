@@ -69,7 +69,7 @@ const optionsOf = async (a: FastifyInstance, caseId: string, personaId: string):
   (await get(a, `/api/case-factory/person-options?caseId=${caseId}&personaId=${personaId}`)).json() as CaseFactoryPersonOptionsResponse;
 
 describe("GET /api/case-factory/person-options (free, no LLM)", () => {
-  it("marks pneumonia not eligible for Frank (58) with the reason, and (since the audit enforces the authored band) not for Linda (61)", async () => {
+  it("marks pneumonia not eligible for Frank (58) with the reason, but eligible for Linda (61: inside the module band 60+, outside the authored example range, D-CM102)", async () => {
     const { a } = await start();
     const frank = await optionsOf(a, "angina-stable-001", "P-downplayer");
     const pneumonia = frank.options.find((o) => o.disease === "pneumonia-cap")!;
@@ -78,21 +78,25 @@ describe("GET /api/case-factory/person-options (free, no LLM)", () => {
     expect(pneumonia.reasons[0]).not.toMatch(/row \d|rejected|\(hard\)/);
     expect(frank.options.find((o) => o.disease === "t2dm-newonset")).toMatchObject({ eligible: true });
     const linda = await optionsOf(a, "angina-stable-001", "P-worrier");
-    expect(linda.options.find((o) => o.disease === "pneumonia-cap")).toMatchObject({ eligible: false });
+    expect(linda.options.find((o) => o.disease === "pneumonia-cap")).toMatchObject({ eligible: true });
   });
 
-  it("pre-flight for the four failed pre-generation combos (#208): refused up front or eligible, never a paid dead end", async () => {
+  it("pre-flight (#208, D-CM102): the module's hard band decides, not the authored example range; outside it the swap is still refused up front", async () => {
     const { a } = await start();
-    const eligible = async (caseId: string, personaId: string, disease: string): Promise<boolean> =>
-      (await optionsOf(a, caseId, personaId)).options.find((o) => o.disease === disease)!.eligible;
-    const linda = (await optionsOf(a, "angina-stable-001", "P-worrier")).options.find((o) => o.disease === "pneumonia-cap")!;
+    const opt = async (caseId: string, personaId: string, disease: string) =>
+      (await optionsOf(a, caseId, personaId)).options.find((o) => o.disease === disease)!;
+    expect((await opt("angina-stable-001", "P-worrier", "pneumonia-cap")).eligible).toBe(true); // Linda 61
+    expect((await opt("t2dm-newonset-001", "P-distrustful", "migraine-noaura")).eligible).toBe(true); // Sabine 54
+    expect((await opt("angina-stable-001", "P-worrier", "t2dm-newonset")).eligible).toBe(true); // Linda
+    expect((await opt("pneumonia-cap-001", "P-withdrawn", "t2dm-newonset")).eligible).toBe(true); // Walter 74
+    const linda = await opt("angina-stable-001", "P-worrier", "migraine-noaura"); // 61 > 55
     expect(linda.eligible).toBe(false);
-    expect(linda.reasons[0]).toMatch(/authored case is written for people aged 62 to 78, person is 61/);
-    const sabine = (await optionsOf(a, "t2dm-newonset-001", "P-distrustful")).options.find((o) => o.disease === "migraine-noaura")!;
-    expect(sabine.eligible).toBe(false);
-    expect(sabine.reasons[0]).toMatch(/women aged 25 to 34, person is 54/);
-    expect(await eligible("pneumonia-cap-001", "P-chatty", "angina-stable")).toBe(true); // Margaret
-    expect(await eligible("t2dm-newonset-001", "P-impatient", "angina-stable")).toBe(true); // Tom
+    expect(linda.reasons[0]).toMatch(/women aged 25 to 55, person is 61/);
+    expect((await opt("pneumonia-cap-001", "P-withdrawn", "migraine-noaura")).eligible).toBe(false); // Walter: a man
+    expect((await opt("t2dm-newonset-001", "P-impatient", "pneumonia-cap")).eligible).toBe(false); // Tom 52 < 60
+    expect((await opt("migraine-noaura-001", "P-pragmatic", "t2dm-newonset")).eligible).toBe(false); // Lea 29 < 30
+    expect((await opt("pneumonia-cap-001", "P-chatty", "angina-stable")).eligible).toBe(true); // Margaret
+    expect((await opt("t2dm-newonset-001", "P-impatient", "angina-stable")).eligible).toBe(true); // Tom
   });
 
   it("404s an unknown case or persona", async () => {
@@ -147,8 +151,8 @@ describe("POST /api/case-factory/generate-for-person", () => {
     const { a } = await start({ live: true, transport: fake(calls) });
     for (const body of [
       { ...BODY, disease: "pneumonia-cap" }, // Frank, 58: below the hard floor
-      { ...BODY, personaId: "P-worrier", disease: "pneumonia-cap" }, // Linda, 61: below the authored band (audit would fail)
-      { ...BODY, baseCaseId: "t2dm-newonset-001", personaId: "P-distrustful", disease: "migraine-noaura" }, // Sabine, 54
+      { ...BODY, personaId: "P-worrier", disease: "migraine-noaura" }, // Linda, 61: above the migraine band 25-55
+      { ...BODY, baseCaseId: "t2dm-newonset-001", personaId: "P-impatient", disease: "pneumonia-cap" }, // Tom, 52: below the pneumonia floor
     ]) {
       const res = await post(a, body);
       expect(res.statusCode, JSON.stringify(body)).toBe(422);

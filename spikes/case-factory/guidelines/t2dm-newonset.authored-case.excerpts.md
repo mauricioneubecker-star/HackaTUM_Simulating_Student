@@ -40,3 +40,9 @@ Format: `## <id> <topic>`, then Source / Quote / Gloss / Used for.
 - Quote: [{"name": "HbA1c", "value": 8.9, "unit": "%", "ref": "<5.7"}, {"name": "fasting plasma glucose", "value": 11.2, "unit": "mmol/L", "ref": "3.9-5.5"}, {"name": "urine ketones", "value": "negative", "unit": "", "ref": "negative"}] | [{"method": "labs", "level": "must"}, {"method": "ecg", "level": "plausible"}]
 - Gloss: HbA1c and fasting glucose are raised, urine ketones are negative; blood tests are the must-do test.
 - Used for: assembly diagnostics
+
+## E06 Age scope
+- Source: Nationale VersorgungsLeitlinie Typ-2-Diabetes (AWMF register nvl-001), https://register.awmf.org/de/leitlinien/detail/nvl-001; ADA Standards of Care in Diabetes (screening for type 2 diabetes in all adults from age 35, and earlier with overweight plus a risk factor). Paraphrased, not quotations; AI-reviewed per D-CM102.
+- Quote: Type 2 diabetes is a disease of adults; new diagnoses are common from the middle years into old age, with overweight, inactivity and family history as the main risk factors. In younger adults type 1 and monogenic forms are part of the differential.
+- Gloss: The age range in E03 (45 to 60) is that of the single authored example case. The case facts (overweight, cola, no exercise, mother with diabetes, old knee pain, a slow-healing cut) do not depend on age, so the module accepts adults aged 30 to 80. At 30 to 34 type 1 diabetes or LADA belongs in the differential; at 75 to 80 the diet (1.5 l soft drinks), no regular medication and ibuprofen are atypical: warnings only.
+- Used for: constraints (hard band, auditor age scope)

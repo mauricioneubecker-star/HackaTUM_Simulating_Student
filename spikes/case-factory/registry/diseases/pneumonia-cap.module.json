@@ -206,38 +206,27 @@
   "constraints": [
     {
       "id": "C-age-floor",
-      "label": "adults with a long smoking history and an ex-smoker timeline",
+      "label": "adults whose age fits the fixed smoking and COPD history",
       "ageMin": 60,
       "ageMax": 120,
       "strength": "hard",
       "weightBasis": "author_judgement",
-      "reason": "The authored case says about a pack a day for forty years, stopped four years ago; with a smoking start no earlier than the mid teens this needs an age of at least sixty. Module-author timeline floor, unreviewed.",
+      "reason": "The authored case says about a pack a day for forty years, stopped four years ago, and a COPD diagnosis four years ago; with a smoking start no earlier than the mid teens this needs an age of at least sixty. This floor comes from the case's fixed history, not from the disease: community-acquired pneumonia occurs in all adults and its risk rises with age. Widening it below sixty needs age-relative smoking and COPD facts. Module-author timeline floor, unreviewed.",
       "cites": [
         "E03",
-        "E06"
+        "E06",
+        "E07"
       ]
     },
     {
       "id": "C-authored-age-band",
-      "label": "persons in the authored case age range",
+      "label": "persons in the typical age range (the authored case age range)",
       "ageMin": 62,
       "ageMax": 78,
       "strength": "weight",
       "weight": 2,
       "weightBasis": "author_judgement",
-      "reason": "The authored case lists the age range sixty-two to seventy-eight for either sex; sampling multiplier is our choice.",
-      "cites": [
-        "E03"
-      ]
-    },
-    {
-      "id": "C-above-authored-band",
-      "label": "persons above the authored case age range",
-      "ageMin": 79,
-      "ageMax": 120,
-      "strength": "warn",
-      "weightBasis": "author_judgement",
-      "reason": "Above the authored sixty-two to seventy-eight range; possible but unusual for this case's history; the author did not review it.",
+      "reason": "The authored case lists the age range sixty-two to seventy-eight for either sex; it is the typical range and only raises the sampling weight (our choice), it is not a limit.",
       "cites": [
         "E03"
       ]

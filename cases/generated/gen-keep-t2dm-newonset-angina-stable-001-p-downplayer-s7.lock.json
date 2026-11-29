@@ -35,7 +35,7 @@
   "inputs": [
     {
       "id": "registry/diseases/t2dm-newonset.module.json",
-      "sha256": "213440b637792a47398c10657b9f9949aa5d8269f6e04e2c4d942eeb89aa0b2d"
+      "sha256": "c82b65f58ed7dc2991be41144910be7d37e8ec9764d5191f0718cc704d410606"
     },
     {
       "id": "registry/diseases/t2dm-newonset.assembly-v2.json",
@@ -47,7 +47,7 @@
     },
     {
       "id": "guidelines/t2dm-newonset.authored-case.excerpts.md",
-      "sha256": "64e4204a922ae6abeede5a046f4ace643effce0107685dcaedbe99e30ad8a1e6"
+      "sha256": "1c8459d9314651262cc6d815519f9184e0230cde11e430eed098d120bad57928"
     },
     {
       "id": "authored-persona:angina-stable-001/P-downplayer",
