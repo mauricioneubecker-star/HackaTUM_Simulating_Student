@@ -7,7 +7,7 @@
  * paid live generation, offered only when the server reports live mode, else shown disabled ("not prepared yet"). "Adjust
  * character" opens the personality designer on the chosen case; Start plays it.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   CaseFactoryDisease,
   CaseFactoryGenerateResponse,
@@ -18,6 +18,7 @@ import type {
 } from "@vip/shared";
 import { labErrorMessage, type CaseLabApi } from "../api/client.js";
 import type { LabPlayOptions } from "./CaseLab.js";
+import type { GeneratedTarget } from "./GeneratePatient.js";
 import { PersonalityDesigner } from "./PersonalityDesigner.js";
 
 /** What the person widgets need from the lab routes. */
@@ -108,6 +109,8 @@ export interface PersonBuilderProps {
   person: CaseSummary["personas"][number];
   /** Start a session with a lab-made case (the same path as the Case lab's Play). */
   onPlay(caseId: string, personaId: PersonaId, summary: CaseSummary | undefined, asStudent: boolean, options?: LabPlayOptions): void;
+  /** Reports the case this widget made (or null once it is dropped), so the picker's footer Start follows it (#219, finding 4). */
+  onMade?: (target: GeneratedTarget | null) => void;
 }
 
 /**
@@ -115,7 +118,7 @@ export interface PersonBuilderProps {
  * @param props See PersonBuilderProps.
  * @returns The widget.
  */
-export function PersonBuilder({ lab, data, caseId, person, onPlay }: PersonBuilderProps) {
+export function PersonBuilder({ lab, data, caseId, person, onPlay, onMade }: PersonBuilderProps) {
   const own = diseaseOfCase(caseId);
   const [disease, setDisease] = useState(own);
   const [adjust, setAdjust] = useState(false);
@@ -123,6 +126,20 @@ export function PersonBuilder({ lab, data, caseId, person, onPlay }: PersonBuild
   const [busy, setBusy] = useState<"generate" | "start" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [verdicts, setVerdicts] = useState<CaseFactoryPersonOption[] | null>(null);
+
+  const reported = useRef(false);
+  useEffect(() => {
+    const personaId = made?.play.personaIds[0];
+    // Null is reported only to undo an earlier report, never on mount (it would clear a selection made elsewhere).
+    if (made && personaId) {
+      onMade?.({ caseId: made.play.caseId, personaId, summary: made.play.summary, name: made.gen.card.personaName });
+      reported.current = true;
+    } else if (reported.current) {
+      onMade?.(null);
+      reported.current = false;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- report only when the made case changes, not when the callback identity does
+  }, [made]);
 
   // The server runs each disease module's constraints on this authored person (free, no LLM).
   useEffect(() => {

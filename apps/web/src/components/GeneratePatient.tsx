@@ -20,12 +20,21 @@ import type { LabPlayOptions } from "./CaseLab.js";
 import { OceanRadar } from "./OceanRadar.js";
 import { RecipeForm } from "./RecipeForm.js";
 
+/** A generated patient the picker can start: what the result card, the "Recently generated" list and the person widget all report. */
+export interface GeneratedTarget {
+  caseId: string;
+  personaId: PersonaId;
+  summary: CaseSummary | undefined;
+  /** Display name for the footer. */
+  name: string;
+}
+
 export interface GeneratePatientProps {
   lab: CaseLabApi;
   /** Start a session with the generated case (`asStudent`: tutor view off). */
   onPlay(caseId: string, personaId: PersonaId, summary: CaseSummary | undefined, asStudent: boolean, options?: LabPlayOptions): void;
-  /** Called after a case was written, so the picker can refresh its "Recently generated" list. */
-  onGenerated?: (caseId: string) => void;
+  /** Called after a case was written, so the picker can follow it (footer Start) and refresh its "Recently generated" list. */
+  onGenerated?: (target: GeneratedTarget) => void;
   /** Debounce of the draws in ms (tests pass 0). */
   debounceMs?: number;
 }
@@ -134,7 +143,8 @@ export function GeneratePatient({ lab, onPlay, onGenerated, debounceMs }: Genera
       .then((m) => {
         setMade(m);
         setConfirming(false);
-        onGenerated?.(m.gen.caseId);
+        const personaId = m.play.personaIds[0];
+        if (personaId) onGenerated?.({ caseId: m.play.caseId, personaId, summary: m.play.summary, name: m.gen.card.personaName });
         loadCatalog();
       })
       .catch((e: unknown) => setError(labErrorMessage(e)))

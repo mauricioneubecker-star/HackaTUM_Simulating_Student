@@ -2029,3 +2029,6 @@
 .recipe__filter, .recipe__seed, .recipe__code { flex-direction: row; flex-wrap: wrap; align-items: end; gap: 8px; }
 .recipe__sliders label { display: grid; grid-template-columns: 9rem 1fr 2rem; align-items: center; gap: 8px; }
 @media (max-width: 720px) { .gen__cols { grid-template-columns: minmax(0, 1fr); } }
+.case-card--generate { cursor: pointer; text-align: left; border-style: dashed; font: inherit; color: inherit; }
+.picker__generate, .picker__recent { flex: none; padding: 8px 0; }
+.picker__recent-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
