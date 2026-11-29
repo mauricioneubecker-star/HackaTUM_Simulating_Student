@@ -220,8 +220,7 @@ export function Picker({
               {c.personas.map((p) => {
                 const checked = choice?.caseId === c.caseId && choice.personaId === p.personaId;
                 return (
-                  <div key={p.personaId} className="persona-wrap">
-                  <label className="persona" data-checked={checked || undefined}>
+                  <label key={p.personaId} className="persona" data-checked={checked || undefined}>
                     <input
                       type="radio"
                       name="persona"
@@ -238,14 +237,23 @@ export function Picker({
                     {debug && <span className="chip chip--tutor persona__style">{p.style}</span>}
                     <Icon name="check" className="persona__check" />
                   </label>
-                  {lab && labData && onLabPlay && <PersonBuilder lab={lab} data={labData} caseId={c.caseId} person={p} onPlay={onLabPlay} />}
-                  </div>
                 );
               })}
             </div>
           </fieldset>
         ))}
       </div>
+
+      {/* #208 builder, one at a time (MN, 2026-11-29): only for the chosen person, in one strip under the cases, so the
+          photo tiles keep their space in tutor view. Keyed by the choice: switching person resets it. */}
+      {lab && labData && onLabPlay && chosenPersona && choice && (
+        <section className="picker__builder" aria-label="Tutor: build from the chosen patient">
+          <p className="picker__builder-title">
+            <span className="chip chip--tutor">Tutor</span> Build from <strong>{chosenPersona.name}</strong>
+          </p>
+          <PersonBuilder key={`${choice.caseId}/${choice.personaId}`} lab={lab} data={labData} caseId={choice.caseId} person={chosenPersona} onPlay={onLabPlay} />
+        </section>
+      )}
 
       <footer className="picker__foot">
         <p className="picker__choice" aria-live="polite">

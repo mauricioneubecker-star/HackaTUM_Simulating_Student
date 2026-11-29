@@ -1915,10 +1915,62 @@
 .scripted__text { min-width: 0; overflow-wrap: anywhere; }
 
 /* Person widget of the picker (#208, D-CM91): disease dropdown, generate, adjust character. */
-.persona-wrap { display: flex; flex-direction: column; gap: 0.4rem; }
 .builder { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.5rem 0.75rem; margin: 0 0 0.5rem; border: 1px dashed var(--border, #c8c8d0); border-radius: 8px; font-size: 0.875rem; }
 .builder__field { display: flex; align-items: center; gap: 0.5rem; }
 .builder__field select { flex: 1; min-width: 0; }
 .builder__note { margin: 0; opacity: 0.8; }
 .builder__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .builder__made { font-weight: 600; }
+
+/* One builder strip for the chosen person under the cases (MN, 2026-11-29): the tiles keep their photos; the strip
+   scrolls inside itself when "Adjust character" opens, so the footer stays in view. */
+.picker__builder {
+  flex: none;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 4px 16px;
+  max-height: 42vh;
+  overflow: auto;
+  padding: 10px 14px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-card);
+  background: var(--c-card);
+}
+.picker__builder-title {
+  margin: 0;
+  padding-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  color: var(--c-ink-2);
+}
+.picker__builder .builder {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: minmax(220px, 360px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 14px;
+}
+.picker__builder .builder > .lab__error,
+.picker__builder .builder > :not(.builder__field):not(.builder__note):not(.builder__actions) {
+  grid-column: 1 / -1;
+}
+.builder__field select {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: var(--r-control);
+  background: var(--c-card);
+  color: var(--c-ink);
+  font: inherit;
+}
+@media (max-width: 900px) {
+  .picker__builder,
+  .picker__builder .builder {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
