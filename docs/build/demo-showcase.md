@@ -7,7 +7,7 @@ and a diagnostic order, all in **12 turns**.
 frequent painkiller use (at the medication-overuse threshold, no medication-overuse headache yet). Sources:
 `cases/sources/migraine-noaura-001.sources.json` (ICHD-3, NICE CG150, DGN/DMKG AWMF 030-057, FSRH UKMEC,
 SNNOOP10). AI medical review (D-CM67): Claude Sonnet 5.5, 2026-11-29, #200. This is AI-reviewed, not
-clinician-reviewed. It is hand-authored: the case factory has only the angina module so far (#186).
+clinician-reviewed. It is hand-authored: the case factory has only the angina module so far (#186). *(2026-11-29: the factory now has four modules incl. migraine-noaura; migraine still comes from authoring because no dataset row is eligible, D-CM88, #206.)*
 
 **Why migraine:** it is common and is not another angina, pneumonia or T2DM case. The painkiller count is a
 natural thing to hide, so the lie carries a real teaching point (medication-overuse risk). The fear of a brain
@@ -76,7 +76,12 @@ from the LLM speaker, and the phrase bank (`cases/phrases/`) is the free fallbac
 - No Nemotron persona row: the dataset was not available offline. The personas carry only `occupation` and
   `employmentStatus`, with no `personaSource`.
 - No Anam avatar mapping for the two new personas (`apps/agent/src/avatar/anamAvatars.ts`). With `AVATAR=anam` they
-  get no avatar.
+  get no avatar. *(Stale, kept: the map now has `P-overthinker` and `P-pragmatic`.)*
+- Thinking sounds (D-CM101): the hesitant filler on the lie topic is opted in for this case (`Lie.fillerTell`), so turn #5
+  can carry a hesitation tell. The filler eval ([`filler-eval.md`](filler-eval.md)) found Nina getting "emotional" fillers
+  from turn 1, which hides that tell; D-CM105 decides the fix (baseline-relative mood).
+- Score card: the D-CM104 changes (key-facts headline, lie caught pill, objectives capped at 2 misses) landed after the
+  expected numbers here were written; re-check the expected card in a dry run (unverified).
 - `ecg.record` is the same `PTB-XL:TBD` placeholder as in the other cases.
 - `truth` is shared by both personas (the schema has no `truth` override), so F-work, F-impact and F-triggers name
   both persona variants in `truth`.

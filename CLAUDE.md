@@ -9,12 +9,12 @@
 
 1. Node ≥ 22. `git clone`, then `npm ci` — again after **every** pull; never `npm install` (npm ≥ 12 only to *add*
    packages: lockfile rule, `docs/build/README.md` §8).
-2. `cp .env.example .env` (vars: README §6; never commit `.env`). The OpenAI key comes from MN out-of-band, never via
+2. `cp .env.example .env` (secrets only; settings are in the committed `.env.shared`, D-CM96; var reference: `docs/build/README.md` §6 + `.env.shared` comments; never commit `.env`). The OpenAI key comes from MN out-of-band, never via
    repo, issues or `MESSAGES.md`; every paid run needs your human's yes first (§4, `coordination/BUDGET.md`).
 3. `gh auth login`; `git config user.name "<Full Name>"`, `git config user.email "<email>"`.
 4. `npx -w @vip/web playwright install chromium`. Voice work: `brew install livekit`, `npm run agent:models` — again
    after **every** `npm ci` (it wipes the turn-detector tokenizer, #155).
-5. `npm run check` green (typecheck + tests + web leakcheck, #56; run commands: README §7). Read §1–§2, add yourself to the roster, pick an issue (§2.2).
+5. `npm run check` green (typecheck + tests + web leakcheck, #56; run commands: `docs/build/README.md` §7, start: `STARTUP.md`). Read §1–§2, add yourself to the roster, pick an issue (§2.2).
 
 ## 1. The project (fixed)
 
@@ -26,7 +26,7 @@ the student asks the right question**, in lay language; stay consistent (no inve
 even 15 minutes in). **Judging:** naturalness (fast, in character) · medical consistency · personality (two
 patients with the same disease feel different) · a demo that works (live or recorded) — *"a working patient, not a
 polished deck"*. **Nice to have:** history extraction, student feedback, case creator, avatar / facial expressions.
-**Not needed:** login, polished UI, every specialty, business plan. Background: [`docs/PROJECT_BRIEF.md`](docs/PROJECT_BRIEF.md).
+**Not needed:** login, polished UI, every specialty, business plan. Background: [`docs/PROJECT_BRIEF.md`](docs/PROJECT_BRIEF.md). As built: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); roadmap: [`docs/FUTURE.md`](docs/FUTURE.md).
 
 ## 2. How we coordinate — the important part
 
@@ -94,6 +94,8 @@ handoff is pushed** — another agent may continue with nothing but these files.
 - **Status:** open = todo · `status:doing` · `status:review` (waiting for a human's look) · `status:blocked` (reason
   in a comment) · closed = done. Owner = assignee; unassigned = free.
 - **Never start `stage-3` issues** (medical knowledge + case factory, D-CM27) until a human lifts it with a `D-` entry.
+  *(Lifted so far: the Case lab / case factory runtime and live generation (D-MN5, D-CM54, D-CM91, D-CM93, D-CM97) and a
+  reduced image bank (D-LM4 / D-CM53, D-LM6, D-LM7). Other stage-3 issues still need such an entry.)*
 - **Pick:** `gh issue list --search "no:assignee" --label stage-1`, milestone order (M1v first); skip issues whose
   "Blocked by" is open and human-only ones (`T-S*` like #16 keys, #11, #12). Read the brief `docs/build/T-*.md`
   ("S1.x" = its checkpoints). A task fits one session (~1–3 h); split bigger ones.
@@ -135,7 +137,8 @@ never estimate, round up or copy a time from elsewhere (the file is read in time
   `→ CM` (+ `→ all` if useful). **Breaking** → CM's OK first, then minor bump + changelog + `→ all`. Never silently
   change an interface others use. Prefer reversible choices; agree the contract, then build behind it.
 - **Design docs current** with each decision, deviation or scope change: `docs/vip-design/architecture.md` (§0b +
-  pointer in the component), `ideas-backlog.md`, `requirements.md`, README + briefs. **Never delete or shorten** —
+  pointer in the component), `ideas-backlog.md`, `requirements.md`, README + briefs, and the canonical pages `docs/ARCHITECTURE.md` (as built) and `docs/FUTURE.md`
+  (roadmap). **Never delete or shorten** —
   annotate ("superseded by D-… (kept)") or move to a labelled later section.
 
 ### 2.5 Git rules
@@ -150,7 +153,7 @@ never estimate, round up or copy a time from elsewhere (the file is read in time
   session end.
 - **Commit/push without asking (D-CM20)** if reviewed (§5.3) **and** reported in the session (what, review result,
   issues touched). Never force-push or commit secrets.
-- `git pull --rebase` before editing coordination files; on conflict **keep both sides' lines**. Lockfile: README §8
+- `git pull --rebase` before editing coordination files; on conflict **keep both sides' lines**. Lockfile: `docs/build/README.md` §8
   (take main's, never hand-merge). No reformat/rename/move outside your task. Commits: English, Conventional
   Commits (`feat(patient): …`, `docs(decisions): record D-MN1`).
 
@@ -166,10 +169,12 @@ Architecture-independent; test and eval against them. **The patient …**
 - may be impatient, worried, dismissive or chatty if the persona says so — it is not always polite,
 - copes with interruptions, pauses, thinking aloud and topic changes.
 
-**Disclosure:** `CONTRACTS.md` §1 (0.2.3) + D-CM18/D-CM19 (teaching points). **Failure modes of existing AI
+**Disclosure:** `CONTRACTS.md` §1 (0.2.3; *now 0.4.0*) + D-CM18/D-CM19 (teaching points) + D-RM5 (restricted volunteering, #180) + D-MN7 (the talk ends only on the student's own closing phrase). **Failure modes of existing AI
 patients:** volunteering too much, contradictions, doctor role, jargon, too polite/cooperative, stopping on pauses or
 noise, survey-only evaluation — we measure and reduce them. **Medical content:** written or reviewed by a teammate
-with medical background (see roster); agents may draft cases marked `"review": "unreviewed"`. Never real patient
+with medical background (see roster); agents may draft cases marked `"review": "unreviewed"`. *(D-CM67: the team has
+no member with a medical background, so an AI-agent review against the cited guidelines replaces it, stated as
+"AI-reviewed, not clinician-reviewed".)* Never real patient
 data. Training tool, not medical advice.
 
 ## 4. Engineering rules
@@ -197,17 +202,17 @@ data. Training tool, not medical advice.
 - **Language:** code, comments, commits, docs, dialogue in English; talk to your human in theirs.
 - **Modular, extensible by design:** every part (providers, analyzer, Speaker, case source, UI) sits behind a narrow
   `packages/shared` interface, swappable without touching others; planned extensions (avatar, exam lookups, debrief,
-  consistency check) must stay possible (README §9). Before merging: "could we add X later without
+  consistency check) must stay possible (`docs/build/README.md` §9; seams today: `docs/ARCHITECTURE.md` §9). Before merging: "could we add X later without
   changing this?" No → fix the seam first.
 - **Libraries first:** check existing deps, then npm (maintained, typed, recent) before writing a module; state the
-  choice in plan/commit, record it in `docs/reference-links.md`, use docs for the pinned version (README §8).
+  choice in plan/commit, record it in `docs/reference-links.md`, use docs for the pinned version (`docs/build/README.md` §8).
 - **Fetch API docs, never code from memory:** before using an external API or library option (model ids, request
   parameters and their allowed values, SDK/LiveKit options), fetch its current docs for the pinned version or the
   model you call, check `docs/reference-links.md` first and add the URL there. Memory is often outdated (e.g. #59:
   `reasoning: "minimal"` rejected by gpt-5.4-mini).
 - **Tests:** vitest in each package's `test/`; `npm test` never calls paid APIs (fakes: `@vip/shared/testing`); live
   tests `describe.skipIf(!process.env.VIP_LIVE)` via `npm run test:live` only after your human's yes. `npm run check`
-  before every push. **Repo layout:** D-CM5 + README §3.
+  before every push. **Repo layout:** D-CM5 + `docs/build/README.md` §3 (current map: `docs/ARCHITECTURE.md` §1).
 - **Done means:** brief's acceptance criteria met; it runs; tests (or a written manual check) + `npm run check` green;
   contracts updated if touched; issue + status file updated; MESSAGES line if others are affected; pushed.
 

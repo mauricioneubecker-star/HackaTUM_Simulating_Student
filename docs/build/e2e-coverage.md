@@ -1,5 +1,7 @@
 # End-to-end test coverage (D-CM73)
 
+> **Snapshot note (2026-11-29):** this matrix predates the night's later changes and has no rows yet for `./start.sh` and the start-path confirmation (D-CM100), `loadEnv` / `.env.shared` precedence (D-CM96), filler choice (`fillerChoice.ts`, D-CM101), the latency knobs (D-CM94, D-CM95, D-CM98), keep-person disease swaps (D-CM93, D-CM102) and the D-CM104 score-card changes; those features have their own unit tests on `main`. The pending row (`t-mn8-elevenlabs`) will not land: ElevenLabs was dropped (D-MN3). The paid round with Claude as the student is issue #193 (closed). Current overview: [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md).
+
 > Owner: CM. Built 2026-11-29 on `t-cm-e2e` (first base e9b615f, rebased onto `origin/main` 482cda1, after #104, #133, #157/#166, #170 and #93 CP2 were merged). The feature list comes from the code, not from
 > the docs. Each row lists the tests that exercise the feature end to end, or as close to that as exists. Paths are from
 > the repo root. "**new**" marks a test added on this branch. Everything listed here is free: the default test env is

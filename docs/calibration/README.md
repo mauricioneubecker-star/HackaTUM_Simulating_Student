@@ -44,7 +44,7 @@ npx vitest run scripts/persona-calibration.test.ts
 
 ## Case files carry their calibration target (#197, T-CM103)
 
-Each case file should carry its calibration target per student type (turns to each gated item, expected reached / not reached), so a grader can compare a session against it.
+*(Not in the schema yet: #197 is open, stage 3; CONTRACTS §1 0.4.0 has no calibration field. The fitted values apply to the authored disease pairings only, not to generated or keep-person cases. Roadmap: [`docs/FUTURE.md` §3](../FUTURE.md).)* Each case file should carry its calibration target per student type (turns to each gated item, expected reached / not reached), so a grader can compare a session against it.
 
 ## Status: future research direction (owner CM, to be extended)
 

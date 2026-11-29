@@ -51,6 +51,8 @@ CLI for this path: `npm run case -- explain|generate --disease <slug> --row <n> 
 
     authored persona (e.g. Frank from angina-stable-001) + another disease
       -> eligibility pre-flight (module hard age/sex band AND the authored case's age band; warn-band swaps refused;
+         [since D-CM102 / 43b3757: the module's hard band only; the authored example band is a sampling weight;
+          keep-person audits use the age-scope rule case-audit@5]
          ineligible diseases disabled in the dropdown with the reason, no paid call)
       -> persona stage = authoredDraft (deterministic, verbatim, no LLM; stand-in row from authoredRow())
       -> binding (LLM) -> audit (LLM)    [the only two paid calls]
@@ -74,7 +76,7 @@ Code: `spikes/case-factory/src/persona/authored.ts` (`authoredRow`, `authoredCas
 ## 3. Costs and limits
 
 - **Cost:** about $0.012-0.03 per generated case (binding + audit on gpt-5.4-mini; D-CM97 says ~$0.012-0.02 live; regenerates in the spike README: $0.028 for 2 cases, $0.041 for 3). Persona enrichment on the dataset path adds about $0.002 per call and is cached. A rejected row stops before the paid enrichment. Tests never call the API.
-- **Age bands:** the module and authored-case age bands are narrow (they were copied from the authored example cases) and are being widened per D-CM102 (work in progress on branch `t-cm-ages`); until it lands, plausible swaps can be refused as "not eligible".
+- **Age bands:** the module and authored-case age bands are narrow (they were copied from the authored example cases) and are being widened per D-CM102 (work in progress on branch `t-cm-ages`); until it lands, plausible swaps can be refused as "not eligible". *(Landed, kept: 43b3757 uses the module's hard band: angina 18+, pneumonia 60+ (from the authored smoking / COPD timeline), migraine women 25-55 (50-55 warn), t2dm from 30; D-CM104: missing keep-person swaps are no longer pre-generated and generate live on first click.)*
 - **Dataset path:** only 6 rows; migraine accepts one row, and that row has been blocked by the household bug #206 (enrichment claims "no partner at home" for a couple household). More rows: #178 (open). The dropdown hides or disables diseases with no eligible row and no cached combo (D-CM88).
 - **B7 authored exemption:** the purity lint (no medical words in the biography/rules) does not apply to the verbatim authored persona text, only to LLM-written text.
 - **Generated cases are not in `list()`** by design (`apps/server/src/caseFactory.ts` plays them through the `play` route; test `caseFactory.test.ts`); the engine does not load `cases/generated/` as normal cases.

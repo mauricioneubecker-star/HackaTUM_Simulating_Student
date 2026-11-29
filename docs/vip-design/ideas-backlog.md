@@ -1,6 +1,8 @@
 # VIP ideas backlog
 
-By CM (clemens), from the brainstorming and research on 27–28 Nov 2026. **Proposals and research input, not team decisions**: decisions live in `coordination/DECISIONS.md`, interfaces in `coordination/CONTRACTS.md` (case schema §1 v0.2).
+> **Canonical roadmap (2026-11-29):** [`docs/FUTURE.md`](../FUTURE.md) merges this backlog with every other future list (case generation, calibration, latency, deferred decisions, open issues), grouped by theme with status and source. This file keeps the full original text; what is built is in [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md).
+
+By CM (clemens), from the brainstorming and research on 27–28 Nov 2026. **Proposals and research input, not team decisions**: decisions live in `coordination/DECISIONS.md`, interfaces in `coordination/CONTRACTS.md` (case schema §1 v0.2 *(now 0.4.0, kept)*).
 
 The three design documents: [requirements](requirements.md) · [architecture](architecture.md) · [ideas backlog](ideas-backlog.md). Research reports and their summary: [`research/`](research/README.md).
 
@@ -30,10 +32,10 @@ Full write-up: [`docs/case-generation/README.md`](../case-generation/README.md) 
 | Process mining of the student path | ⬇️ pitch only |
 | Disease prediction models (Delphi-2M) | ⬇️ pitch only (weights gated) |
 | Semantic guideline search | ⬇️ optional later module |
-| Live avatar | ⬇️ phase 2 |
+| Live avatar | ⬇️ phase 2 *(superseded, kept: built and optional behind `AVATAR=anam` with the SVG face as fallback; #93 closed, D-CM48; what is left: [FUTURE.md §1](../FUTURE.md))* |
 | Fine-tuning, speech-to-speech as main stack, 3D/photoreal avatar now, Consumer Health Vocabulary | ❌ dropped *(still dropped: no fine-tuning (requirements F5); S2S was only tried as experimental pipeline A, never the demo pipeline, see the Realtime row below)* |
 | Behaviour anchors for the actor: 3–4 example phrases per persona + a non-secret inner-monologue line + a 2–3 line persona reminder at the end of every turn's prompt (research 13 R5) | ~~⏭️ later (improvement vector, recorded 2026-11-28)~~ ✅ done (#29 T-CM20, closed 2026-11-28): `examplePhrases` and `innerMonologue` in all 6 personas, persona reminder at the end of the actor prompt (example phrases moved to the system prompt, #64) |
-| Hybrid two-speed Director: fast `HybridAnalyzer` (rules ∥ LLM, 350 ms) + slow-brain `Reflector` (mood, stage direction, lie stance, memory; blind input per research 14 S2-1) | ⏭️ Stage 2 (D-CM15, moved from Stage 1 by D-CM16; T-CM11); Stage 1 = one brain LLM + hard case rules (D-CM16/18) *(still Stage 2 only, not on main: no `Reflector` in the code; slow-brain pilot #105 on a branch, continued in #159 under D-CM61)* |
+| Hybrid two-speed Director: fast `HybridAnalyzer` (rules ∥ LLM, 350 ms) + slow-brain `Reflector` (mood, stage direction, lie stance, memory; blind input per research 14 S2-1) | ⏭️ Stage 2 (D-CM15, moved from Stage 1 by D-CM16; T-CM11); Stage 1 = one brain LLM + hard case rules (D-CM16/18) *(still Stage 2 only, not on main: no `Reflector` in the code; slow-brain pilot #105 on a branch, continued in #159 under D-CM61)* *(2026-11-29 correction, kept above: the slow brain is on `main` (`packages/engine/src/slowbrain/`) behind `SLOW_BRAIN=on`, default off; the Reflector and the hybrid fast brain are indeed not implemented, although `DIRECTOR=hybrid` is accepted by the config schema and then behaves like `rules`)* |
 | ~~ElevenLabs TTS adapter (inline tags, streaming, word alignment) behind `TtsAdapter` / `TTS_PROVIDER`~~ | ~~⏭️ Stage 2 (D-CM13, T-CM9, #13)~~ ❌ dropped (D-MN3: the ElevenLabs key got 401; adapter branch `t-mn8-elevenlabs` parked, not merged; TTS stays OpenAI `gpt-4o-mini-tts`; the `TtsAdapter` seam stays) |
 | Speech-to-speech "Realtime" pipeline A (OpenAI Realtime, gated by the Director) side by side with cascade B | 🔬 experimental Stage-1 track, A/B report decides the demo (D-CM14, T-CM10, #14); earlier "dropped" status for S2S as main stack is superseded by this test (kept) *(update: pipeline A is built, but the A/B was not run: #14 closed as "built, A/B not run"; cascade B is the demo pipeline, A is not)* |
 | Need-to-know `BrainCaseView` (brain sees only the facts it needs; research 14 C2) | ❌ rejected for Stage 1 (D-CM17: risks fuzzy mapping of vague questions); Stage-2 option (T-CM11) |

@@ -5,6 +5,7 @@
 > script below. ~~The other sections are placeholders until S1.2 / S1.5.~~ *(stale, kept: the real engine is wired,
 > `ENGINE=real` → `createEngineFactory(defaultDeps())`; §4 was checked against the free CLI run, see the note there.)*
 > **`ENGINE` defaults to `real` (D-CM46); `ENGINE=fake` is the keyword mock and is not the demo engine.**
+> **2026-11-29:** the documented start is `./start.sh [free|voice|full]` ([STARTUP.md](../../STARTUP.md)); the `npm run demo` commands below are the older warm-up path and still work. System overview: [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md). Showcase script (migraine, Nina): [`demo-showcase.md`](demo-showcase.md).
 
 ## 1. Setup
 
@@ -29,7 +30,7 @@
 
 > **Since #195:** `./start.sh [free|voice|full]` takes the mode from the argument, else `VIP_MODE` (shell, `.env`, `.env.shared`), else asks, and asks "Type yes" before a paid mode (`--yes` skips); starts everything and waits until the website answers (`VIP_READY http://localhost:5173`); it wraps `npm run session` with the one variable `VIP_MODE` (D-RM4, [STARTUP.md](../../STARTUP.md)). Ask your human which mode first. The commands below still work and use `.env` as it is.
 
-- **Full demo** (needs T-CM5, [#4](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/4)):
+- **Full demo** (needs T-CM5 *(done, kept)*, [#4](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/4)):
   `npm run demo` starts LiveKit (dev mode), server, agent and web in one terminal (prefixes `lk`, `server`, `agent`,
   `web`). The agent waits for port 7880 first (`scripts/wait-for-port.mjs`; the worker also retries on its own, up
   to 10 times, so this is cheap insurance). If one process fails, all stop (`--kill-others-on-fail`). Open the
@@ -55,21 +56,21 @@
 ## 3. Warm-up (~2 min before the judges arrive)
 
 1. `ENGINE=real npm run demo` (or `ENGINE=real` in `.env`); wait until all four prefixes are up.
-2. `curl localhost:8787/api/health` must answer OK (needs T-CM5; unverified).
+2. `curl localhost:8787/api/health` must answer OK (needs T-CM5; unverified). *(2026-11-29: `./start.sh` waits on `/api/health` through the web proxy itself and prints `VIP_READY`, STARTUP.md step 5.)*
 3. One short voice session per persona (Frank, then Linda): say two sentences, hear the answer, end the session.
    This loads VAD / turn-detector models, opens the STT/TTS connections and primes the Speaker prompt cache.
 4. Check the mic level and volume with the headset you will use; leave the demo at the picker.
 
 ## 4. Demo script (S1.1b)
 
-**Case:** `angina-stable-001` (stable angina, GP setting; `review: unreviewed` until #9).
+**Case:** `angina-stable-001` (stable angina, GP setting; `review: unreviewed` until #9 *(now `reviewed` = AI-agent review per D-CM67, not clinician review)*).
 **Personas, back to back:** first **Frank Miller** (`P-downplayer`: stoic minimiser, terse, rapport starts at
 0.35), then **Linda Hoffmann** (`P-worrier`: anxious, chatty, rapport starts at 0.55). Both have the same disease and
 the same questions, but they feel different (judging criterion "personality").
 **Engine settings for the expectations below:** `DIRECTOR=rules`. With `DIRECTOR=llm` (D-CM18, D-CM30: the brain's
 topics and acts count as stated) the brain may phrase or time facts differently. The stages in the table stay the target either way.
 *(D-CM39, 2026-11-28: `.env.example` now defaults to `DIRECTOR=llm`, `BRAIN_MODEL=gpt-5.4-mini`, `BRAIN_TIMEOUT_MS=2000`;
-existing `.env` files keep their old values, so update yours. `DIRECTOR=rules` stays the free fallback. The expectations
+existing `.env` files keep their old values, so update yours. *(Superseded, kept: since D-CM96 / #210 the settings live in the committed `.env.shared` (`BRAIN_TIMEOUT_MS=2500`) and `.env.example` holds only secrets; a stale value in a local `.env` prints an override warning, and `npm run env:reset` drops old settings.)* `DIRECTOR=rules` stays the free fallback. The expectations
 above were written for `rules`; the #70 judge results show where `llm` differs.)*
 
 Target length is about 3 minutes: Frank gets the full run (about 1:45), Linda the short run marked **L** (about 1:15).
@@ -144,7 +145,7 @@ Script, feature-coverage table and expected events: [`demo-showcase.md`](demo-sh
 | ~~`npm run demo` starts `server` and `web` but there is no interview yet (S1.2 engine + S1.4 wiring still open)~~ *(stale, kept: the real engine is wired)* | The interview answers like a keyword mock, not the case: `ENGINE=fake` is set (an old `.env`, copied before D-CM46, may still have it; the default is `real`). Set `ENGINE=real` or remove the line, and restart. (The old `ERR_MODULE_NOT_FOUND` row is stale.) |
 | Agent exits at start: `` turn-detector model missing: run `npm run agent:models` `` (older trees: `EOU turn detector: Required model files not found locally`) (#155) | `npm run agent:models` (needs network: ~14 MB tokenizer after `npm ci`, ~440 MB the first time on a machine), then start again. Happens after every `npm ci` |
 | Agent log at start: `Unable to fetch file metadata for "https://huggingface.co/livekit/turn-detector/...`, then `failed to initialize en EOU turn detector: ... reading 'tokenizer_class'` (or the worker hangs at start on bad Wi-Fi) (#164) | `TURN_MODEL_OFFLINE=off` is set or the cache entry could not be written (look for `[vip] offline tokenizer probe not written`). Remove the `off`, check `node_modules` is writable, restart; `npm run offline-check -w @vip/agent` confirms |
-| Voice start for a Case lab (`gen-`) case: the call joins, then "The voice agent does not know this case" (#168) | Start the agent with the same `CASE_FACTORY=1` and `ALLOW_DEBUG=true` as the server (`.env`), then restart it. |
+| Voice start for a Case lab (`gen-`) case: the call joins, then "The voice agent does not know this case" (#168) | *(2026-11-29: with `./start.sh` / `npm run session` this cannot happen: both set `CASE_FACTORY=1` and `ALLOW_DEBUG=true` for server, agent and web in every mode (D-MN8) unless `--student`; the row applies to the old `npm run dev -w` paths.)* Start the agent with the same `CASE_FACTORY=1` and `ALLOW_DEBUG=true` as the server (`.env`), then restart it. |
 | `ENOSPC` / disk full during `npm ci` or tests | Free disk space. Worktrees must not run `npm ci` (one `node_modules` each filled the disk): use `bash scripts/link-worktree-deps.sh` |
 | `livekit-server` fails: port 7880 in use | Another `livekit-server` runs (`lsof -i :7880`). Reuse it (then start only the agent: `npm run dev -w @vip/agent`) or stop that one yourself |
 | Agent is up but no `registered worker` / `agentName: "vip-patient"` line | LiveKit is not running or `LIVEKIT_URL/KEY/SECRET` are wrong; the worker retries 10 times, then gives up. Check `lsof -i :7880`, restart `npm run demo` |

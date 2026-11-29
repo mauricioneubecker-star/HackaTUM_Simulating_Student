@@ -3,6 +3,7 @@
 > Plan from T-CM1 (clemens, 2026-11-28), revised after a cold review (D-CM9, D-CM10) and a second review (shared
 > Encounter layer, repo-root paths, forward-compatible parsers, `createLlmClient`, TTS seam, lockfile guard,
 > `ALLOW_DEBUG`; CONTRACTS §2 0.3.1, §3 0.2.2, §4 0.2.1, §5 0.1.2). Status: DRAFT.
+> **2026-11-29:** this is the build plan as written (kept as history, with its annotations). The system as built is described in [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md), the roadmap in [`docs/FUTURE.md`](../FUTURE.md), starting and config in [`STARTUP.md`](../../STARTUP.md) and the inline comments of [`.env.shared`](../../.env.shared). Several §1 "Out of scope" items are built now: the Anam avatar (not lip-synced 3D, but a live video avatar), evaluation / scoring / debrief (score card), labs / ECG report / imaging as order lookups, and a case creator with generated cases (Case lab).
 > Contracts: [`coordination/CONTRACTS.md`](../../coordination/CONTRACTS.md) §1–§5 · normative types: [`packages/shared/src/`](../../packages/shared/src/).
 > Task briefs: [T-CM2 engine core](T-CM2-engine-core.md) · [T-CM3 persona, emotion & Speaker](T-CM3-persona-emotion-speaker.md) · [T-CM4 voice agent](T-CM4-voice-backend.md) · [T-CM5 server + web](T-CM5-frontend.md) · [T-CM6 demo runbook + integration](T-CM6-demo-integration.md) · Stage 2: [T-CM7 consistency check v1](T-CM7-consistency-check.md) · [T-CM8 conversation benchmark](T-CM8-conversation-benchmark.md) · [T-CM9 ElevenLabs TTS adapter](T-CM9-elevenlabs-tts.md) · Experimental (Stage 1, parallel): [T-CM10 voice pipeline A — OpenAI Realtime](T-CM10-realtime-pipeline.md) · Stage 1 (brain, D-CM16; never blocks M4) + Stage 2 (Reflector): [T-CM11 LLM brain + Reflector](T-CM11-llm-brain.md) · Stage 2, issue only (no brief yet; design = architecture §2): [T-CM13 exam/results K10, #21](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/21) · [T-CM14 debrief K13, #22](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/22) · [T-CM15 guideline source K17, #23](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/23) · [T-CM16 case + persona sampler K1/K2, #24](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/24) · [T-CM17 case generator + auditor K3/K4, #25](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/25) · [T-CM18 bias audit K14, #26](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/26) · [T-CM19 follow-up visit K11, #27](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/27) · **Stage 1 additions from the research gap check (D-CM27), issue only:** [T-CM20 behaviour anchors, #29](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/29) · [T-CM21 lie under challenge + demo-case untruths, #30](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/30) · [T-CM22 actor-text monitor + rapport cap, #31](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/31) · [T-CM23 voice robustness probes, #32](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/32) · [T-CM24 client-payload leak test + lie badge, #33](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/33) · Stage 2: [T-CM25 backchannels / talk-over, #34](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/34) · [T-CM26 online consistency checker, #35](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/35) · [T-CM27 human-rated evaluation, #36](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/36) · [T-CM30 open design decisions, #39](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/39) · **Stage 3 (medical knowledge + case factory, do NOT start, D-CM27):** #23, #24, #25, parts of #26, [T-CM28 case setup UI, #37](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/37) · [T-CM29 image bank + radiology report, #38](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/38).
 
@@ -62,6 +63,8 @@ typed text ── lk.chat ──────────────────
 End button ── vip.control {end_session} ───────────────────────────────────▶ encounter.control → vip.state session_ended (snapshot only if debug)
 Order button ── vip.control {order, method} (#77) ─────────────────────────▶ encounter.order → vip.state diagnostic_result (every mode) + order log line
 ```
+
+*(2026-11-29: the diagram above shows the plan; the built cascade also has an STT junk filter in `sttNode`, thinking-sound fillers chosen by rules in `onUserTurnCompleted` (early mode) or as a lead-in inside `ttsNode` (avatar mode), the TurnFlagger, the LLM brain + two-phase guard on the hot path instead of a rules-only analyzer ("<= 30 ms" applies only to the fallback), order detection, canary cut and actor monitor, slow-brain collect / apply (off by default) and per-hop latency. Current flow: [`ARCHITECTURE.md` §2.2, §3.2](../ARCHITECTURE.md).)*
 
 The engine is called **only in `llmNode`** (through the Encounter), never in `onUserTurnCompleted`: LiveKit 1.11's
 default `lk.chat` callback (`room_io.js`, `DEFAULT_TEXT_INPUT_CALLBACK`) runs `interrupt()` + `generateReply({userInput})`,
@@ -160,8 +163,10 @@ Worst-case latency cost of `hybrid`: +350 ms on the hot path (analyzer timeout),
 | `packages/engine/src/eval/`, `packages/engine/{test/eval,evals}/` | **T-CM7** (Stage 2) | deterministic checks, replay runner, optional LLM judge, report | `TurnLogLine` (§3), markup (§5), `createEngineFactory` |
 | `packages/engine/src/eval/benchmark/`, `packages/engine/test/eval/benchmark/`, `data/` (gitignored) | **T-CM8** (Stage 2) | dataset download + normalisers, shared metrics, benchmark report + chart | `TurnLogLine` (§3), T-CM7 metric helpers, T-CM2 analyzer rules |
 | `apps/agent/src/pipelines/realtime/` | **T-CM10** (experimental) | pipeline A: OpenAI Realtime speaks `speakerPrompt`, heard transcript committed back | `VoicePipelineImpl` (T-CM4), `EncounterReply.speakerPrompt`, `encounter.commit` |
-| `apps/agent/src/providers/elevenlabs.ts` (+ voice map) | **T-CM9** (Stage 2) | ElevenLabs `TtsAdapter` (affect → `voiceSettings`, tags from `segments`) | `TtsAdapter` (T-CM4), `PatientReply`, `VoiceProfile` |
-| `cases/` | CM drafts; medical teammate reviews | case files v0.2 (`endTriggers: closing`) | — |
+| ~~`apps/agent/src/providers/elevenlabs.ts` (+ voice map)~~ *(not on `main`: dropped by D-MN3, branch `t-mn8-elevenlabs` parked, kept)* | **T-CM9** (Stage 2) | ElevenLabs `TtsAdapter` (affect → `voiceSettings`, tags from `segments`) | `TtsAdapter` (T-CM4), `PatientReply`, `VoiceProfile` |
+| `cases/` | CM drafts; medical teammate reviews *(D-CM67: AI-agent review, no medical teammate)* | case files v0.2 (`endTriggers: closing`) *(now 0.4.0, 4 cases; plus `cases/generated/`, `images/`, `phrases/`, `student-lines/`, `sources/`)* | — |
+
+*(2026-11-29: parts on `main` that this table does not list: `apps/agent/src/avatar/` (Anam, `FailoverAudioOutput`), `apps/agent/src/pipelines/cascade/fillers*.ts`, `sttJunkFilter.ts`, `usageMetrics.ts`, `modelFiles.ts`; `packages/engine/src/{slowbrain,scripted,diagnostics,debrief,usage}/`, `persona/personalityPresets.ts`; runtime values in `packages/shared` (`pricing.ts`, `usage.ts`, `loadEnv.ts`, `scorecard.ts`, defaults in `runtime.ts`, so it is no longer "types only"); `apps/server/src/{caseFactory,scoreLog}.ts`; `spikes/case-factory` served by the server behind `CASE_FACTORY=1`. Map: [`ARCHITECTURE.md` §1](../ARCHITECTURE.md).)*
 
 Engine test folders (no overlap): T-CM2 `packages/engine/test/{cases,director,engine,log}/`, T-CM3
 `packages/engine/test/{persona,affect,speaker,llm,scenarios}/`, T-CM6 `packages/engine/test/encounter/`, T-CM7
@@ -223,7 +228,7 @@ Stage 2 work starts only after M4 is green.
 
 ## 6. Environment variables
 
-All in `.env` at the repo root (gitignored); `.env.example` (T-CM6) lists them with placeholders.
+All in `.env` at the repo root (gitignored); `.env.example` (T-CM6) lists them with placeholders. *(Superseded by D-CM96 / #210, kept: non-secret settings are in the committed [`.env.shared`](../../.env.shared), documented inline, which is the authoritative list with the demo values; `.env` holds only secrets and `VIP_WHO`; precedence process env > `.env` > `.env.shared` via `@vip/shared/loadEnv`, with a warning naming any key a local `.env` overrides. Variables missing from the table below, see `.env.shared` and [STARTUP.md](../../STARTUP.md): `VIP_MODE`, `VIP_STUDENT`, `MAX_ENDPOINTING_MS_CAP` (demo 1000), `STT_VAD_SILENCE_MS` (demo 200), `REACTION_FILLERS` (`off`/`early`/`lead-in`), `FILLER_SLOW_MS` (code default 800; D-CM105 decides 1500), `TURN_DETECTOR`, `AVATAR`, `ANAM_API_KEY`, `ANAM_AVATAR_ID` / `ANAM_*`, `CASE_FACTORY`, `CASE_FACTORY_LIVE` (shared 1), `CASE_FACTORY_MAX_USD` (shared 0.25), `CASE_FACTORY_MAX_USD_TOTAL` (shared 1.0), `VIP_WHO`. The "default" column gives code defaults; the shared demo values differ for `VAD_MIN_SILENCE_MS` (300) and `ALLOW_DEBUG` (true; the start scripts also force it on, D-MN8).)*
 The browser never sees any of them.
 
 `npm run env:reset` rebuilds `.env` from `.env.example` (new defaults) but keeps keys/secrets/`LIVEKIT_URL` and `--keep VAR,...`; old file saved as `.env.bak`; `--dry-run` lists names only (#144).
@@ -274,6 +279,8 @@ agent, server and CLI load the env with `dotenv.config({ path: join(findRepoRoot
 | `VIP_LIVE` | tests | unset; `1` enables live tests (`npm run test:live`, human "yes" first) |
 
 ## 7. Run commands (target state)
+
+*(2026-11-29: the primary start is `./start.sh [free|voice|full]` / `npm start` / `npm run session` with `VIP_MODE` and a paid confirmation ([STARTUP.md](../../STARTUP.md), D-RM4, D-CM100); `npm run demo` below is the legacy path without a mode or prompt, kept.)*
 
 ```bash
 npm ci                                        # after every pull (NOT npm install, see §8)
@@ -470,7 +477,7 @@ engine side neutral):
 
 Answered 2026-11-28 (clemens): **LiveKit** → local `livekit-server --dev`, no Cloud (D-CM6) · **privacy** → OpenAI
 outside the EU is fine for the demo (D-CM7) · **contracts** → CM owns them; additive changes by task owners, breaking
-ones need CM's OK (D-CM8 amended by D-CM9) · **no filler audio**: the latency target (H-10; ~1.3 s originally, <= 2.0 / 2.5 s since D-CM17) is measured to the first
+ones need CM's OK (D-CM8 amended by D-CM9) · **no filler audio** *(superseded, kept: thinking-sound fillers exist since #85 / #202 / #213, chosen by topic and mood, D-CM101; the latency target is still measured to the real answer's first audio)*: the latency target (H-10; ~1.3 s originally, <= 2.0 / 2.5 s since D-CM17) is measured to the first
 audio of the real answer (`TurnLatency.firstAudioMs`) · **plan revision** → server to T-CM5, voice slice first,
 Stage 1/2, T-CM6 (D-CM10).
 

@@ -1,7 +1,7 @@
 # Project brief — VIP: Virtual Interview Patient
 
 Background for humans and Claude. `CLAUDE.md` has the rules; this file has the context.
-Status: 28 Nov 2026.
+Status: 28 Nov 2026. *(This is the challenge background. What the team built, and which of the candidate technologies were chosen: [`docs/ARCHITECTURE.md`](ARCHITECTURE.md); roadmap: [`docs/FUTURE.md`](FUTURE.md).)*
 
 ---
 

@@ -6,6 +6,8 @@
 > Per-run baselines and the table protocol: [`latency-baseline.md`](latency-baseline.md). Target: ~1 s end of speech to first sound
 > ([ideas backlog](../vip-design/ideas-backlog.md), research 15).
 
+> **2026-11-29 note:** every number in §1 was measured **before** the end-of-turn changes of the same night: `ENDPOINT_FLOOR_MS` 300 (D-CM94), `MAX_ENDPOINTING_MS_CAP=1000` (D-CM95, not 1500 as suggested below), `VAD_MIN_SILENCE_MS=300` and `STT_VAD_SILENCE_MS=200` (D-CM98), all in `.env.shared`. No re-measurement is committed yet. The 1500 mentions below are kept as history. Overview: [`docs/ARCHITECTURE.md` §3.4](../ARCHITECTURE.md); roadmap: [`docs/FUTURE.md` §1](../FUTURE.md).
+
 ## 1. Measured per hop (ms)
 
 | Hop | p50 | p90 | Source field |
@@ -19,7 +21,7 @@
 | Text chat, request to first text delta | 1545 | n/a | `latency.firstAudioMs` (text turns; first delta) |
 
 Endpointing: on 46% of turns the text turn detector says "not finished", so LiveKit waits the persona's full
-`maxEndpointingMs` (1500 to 4000 ms; `packages/engine/src/persona/presets.ts:63-149`). That is the biggest single hop and the
+`maxEndpointingMs` (1500 to 4000 ms uncapped; the demo cap now limits them to 1000 ms; `packages/engine/src/persona/presets.ts:63-149`). That is the biggest single hop and the
 only one that is a setting rather than a model.
 
 Text chat had no sign of life for those 1.5 s (no typing indicator); voice showed "thinking" only after the endpointing wait.
@@ -30,15 +32,16 @@ Text chat had no sign of life for those 1.5 s (no typing indicator); voice showe
 `firstAudio` when audio is sent to Anam, not when it plays (no `waitPlaybackStart`), so avatar sessions understate the real
 delay. Every number above is therefore the no-avatar path. T-CM109 adds `AVATAR`, `TURN_DETECTOR` and
 `MAX_ENDPOINTING_MS_CAP` to the allowlist (they appear in the session start line from now on); the playback stamp is still open
-(post-hackathon list below).
+(post-hackathon rows of the §3 table).
 
 ## 3. Strategies
 
 | Strategy | Real or perceived | When | Status |
 |---|---|---|---|
-| Cap max endpointing (`MAX_ENDPOINTING_MS_CAP=1500`) | real (cuts up to 1.5 to 2.5 s on slow-detector turns; risk: cuts hesitant students) | demo | done (T-CM109); verify with the paid check |
+| Cap max endpointing (`MAX_ENDPOINTING_MS_CAP=1500`, *now 1000 per D-CM95*) | real (cuts up to 1.5 to 2.5 s on slow-detector turns; risk: cuts hesitant students) | demo | done (T-CM109); verify with the paid check |
+| Lower end-of-turn floor and VAD silences (`ENDPOINT_FLOOR_MS` 300, `VAD_MIN_SILENCE_MS=300`, `STT_VAD_SILENCE_MS=200`) | real (~250 ms less wait per turn from VAD alone, per D-CM98; risk: more mid-question cut-offs) | demo | done (D-CM94, D-CM98) |
 | Thinking / typing state at once | perceived | demo | done (T-CM109): typing dots (text and voice), thinking at end of speech via local active-speaker |
-| Filler choice (#85, #213, D-CM101) | perceived | demo | done (T-CM112): the sound follows the topic of the final transcript (sensitive: hesitant, open: thinking, yes/no: quick, stirred patient: emotional, greeting/closing: none), always one when the end-of-turn wait is at least `FILLER_SLOW_MS` (800); clips prepared in parallel before the session starts; the turn log has `filler`; replaces the random 45% rate (D-CM92) |
+| Filler choice (#85, #213, D-CM101) | perceived | demo | done (T-CM112): the sound follows the topic of the final transcript (sensitive: hesitant, open: thinking, yes/no: quick, stirred patient: emotional, greeting/closing: none), always one when the end-of-turn wait is at least `FILLER_SLOW_MS` (800); clips prepared in parallel before the session starts; the turn log has `filler`; replaces the random 45% rate (D-CM92); *offline eval: [`filler-eval.md`](filler-eval.md), fixes decided in D-CM105 (`FILLER_SLOW_MS` 1500, baseline-relative mood, no filler on social turns, max 2 in a row)* |
 | Streaming STT | real (~0.1 s final instead of ~1 s) | post-hackathon | needs a streaming provider |
 | Faster TTS (first audio ~1 s) | real | post-hackathon | provider choice (ElevenLabs dropped, D-MN3) |
 | Speculative speaker (start the reply before the brain is final) | real | post-hackathon | engine change |
@@ -51,13 +54,13 @@ delay. Every number above is therefore the no-avatar path. T-CM109 adds `AVATAR`
 | Run | Cost | Purpose |
 |---|---|---|
 | Avatar A/B (`AVATAR=none` vs `anam`) | ~$0.10 plus 3 Anam minutes | first real avatar delta |
-| Endpointing-cap check (`MAX_ENDPOINTING_MS_CAP=1500`) | ~$0.15 | confirm the p50/p90 drop and watch for cut-off turns |
+| Endpointing-cap check (`MAX_ENDPOINTING_MS_CAP=1500`; *should now measure the 1000 demo setting with the D-CM98 VAD values*) | ~$0.15 | confirm the p50/p90 drop and watch for cut-off turns |
 | Venue baseline (#173) | ~$0.15 | per-hop numbers on venue network for the pitch deck |
 
 ## 5. The cap in practice
 
 `MAX_ENDPOINTING_MS_CAP` (ms, 500 to 10000, unset = presets unchanged) lowers every persona's `maxEndpointingMs` to at most the
-value, never below the persona's own minimum delay. Invalid values warn and apply no cap. Suggested demo value: `1500`. It is
+value, never below the persona's own minimum delay. Invalid values warn and apply no cap. Suggested demo value: `1500` *(superseded, kept: the demo value is 1000, D-CM95)*. It is
 recorded in the turn logs' session switches.
 
-D-CM94: the endpointing floor `ENDPOINT_FLOOR_MS` now defaults to 300 ms and accepts 200 to 5000 (was 500); other fixed waits are Silero `VAD_MIN_SILENCE_MS` 550 and OpenAI STT server VAD 350 ms (`STT_VAD_SILENCE_MS`).
+D-CM94: the endpointing floor `ENDPOINT_FLOOR_MS` now defaults to 300 ms and accepts 200 to 5000 (was 500); other fixed waits are Silero `VAD_MIN_SILENCE_MS` 550 and OpenAI STT server VAD 350 ms (`STT_VAD_SILENCE_MS`). *(Those are the code / plugin defaults; D-CM98 sets 300 and 200 in `.env.shared`.)*

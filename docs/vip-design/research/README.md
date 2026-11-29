@@ -7,6 +7,8 @@ Design documents built on these: [requirements](../requirements.md) · [architec
 
 ## Key findings and consequences
 
+*(2026-11-29: the table covers reports 01 to 12. The consequences of reports 13 to 18 (architecture vs prior work, leak-proofing, hot-path latency, actor invention, input flagging, live avatar) are in the [ideas backlog](../ideas-backlog.md) "Improvement vectors" and, deduplicated with status, in [`docs/FUTURE.md`](../../FUTURE.md); what was built from them is in [`docs/ARCHITECTURE.md`](../../ARCHITECTURE.md) §3 and §8.)*
+
 Full reports and a critical review: [`research/`](#reports) (link fixed, #61: was `research/README.md`, i.e. this file). Sources are marked there as verified or unverified.
 
 | Area | Key finding | Consequence |

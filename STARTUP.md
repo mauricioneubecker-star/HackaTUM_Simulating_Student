@@ -1,5 +1,7 @@
 # STARTUP: starting a local session
 
+> *(2026-11-29 correction: the `CASE_FACTORY_LIVE` row below said voice blanks it; since D-CM100 (`scripts/session.ts` MODES) only `free` blanks it, so with the shared `CASE_FACTORY_LIVE=1` every voice / full start allows paid live case generation, capped by `CASE_FACTORY_MAX_USD` 0.25 per process and `CASE_FACTORY_MAX_USD_TOTAL` 1.0. `LIVEKIT_*` "from `.env`" is right because they are secrets. System overview: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).)*
+
 > **Rule for every agent (CLAUDE.md §4, D-RM4).** Before you start the server / agent / web for a session, ask your
 > human which mode they want:
 >
@@ -74,7 +76,7 @@ The mode's values override `.env` **for this run only** (the apps' dotenv never 
 | `AVATAR` | none | none | anam |
 | `LIVEKIT_URL` / `_API_KEY` / `_API_SECRET` | blank (text only) | from `.env` | from `.env` |
 | `VOICE_PIPELINE` | (no voice) | cascade | cascade (the avatar needs it) |
-| `CASE_FACTORY_LIVE` (Case lab live generate, paid) | blank (off) | blank (off) | from `.env` |
+| `CASE_FACTORY_LIVE` (Case lab live generate, paid) | blank (off) | ~~blank (off)~~ from the settings (`.env` over `.env.shared`; shared value `1`) | from the settings (`.env` over `.env.shared`; shared value `1`) |
 
 For `voice` and `full` the session first runs `npm run agent:models` (the turn-detector model that `npm ci` wipes, #155).
 Tutor view and Case lab: since 2026-11-29 `npm run session` / `./start.sh` set `ALLOW_DEBUG=true` and `CASE_FACTORY=1` in every mode (MN); `./start.sh <mode> --student` (or `VIP_STUDENT=1`) turns both off for a student-only run. (Was: `ALLOW_DEBUG` came from `.env`, kept as history.) Other settings (`TTS_PER_SENTENCE`, models) come from the committed `.env.shared` (#210; override in your `.env`, which prints a warning naming the key); `.env` holds the secrets and `VIP_WHO`.
