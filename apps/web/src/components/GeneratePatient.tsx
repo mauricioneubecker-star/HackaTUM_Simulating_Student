@@ -269,7 +269,7 @@ function ResultCard({ made, onStart }: { made: Made; onStart: (asStudent: boolea
         <span className="chip">{rounds.length === 0 ? "audit: none recorded" : open === 0 ? `audit: ${rounds.length} round${rounds.length === 1 ? "" : "s"}, no open findings` : `audit: ${open} open finding${open === 1 ? "" : "s"}`}</span>
         <span className="chip">{gen.mode === "live" ? "made live (paid)" : "free replay"}</span>
       </div>
-      {from.personality.ocean && <OceanRadar ocean={from.personality.ocean} size={150} />}
+      {from.personality.ocean && <OceanRadar ocean={from.personality.ocean} size={170} />}
       <details className="gen__spoilers">
         <summary>Show opener, ICE and the lie (spoilers)</summary>
         <p>

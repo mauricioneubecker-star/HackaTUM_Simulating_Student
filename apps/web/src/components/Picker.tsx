@@ -306,11 +306,25 @@ export function Picker({
         ))}
       </div>
 
+      {lab && onLabPlay && generating && (
+        <section className="picker__generate" aria-label="Tutor: generate a patient">
+          <GeneratePatient
+            lab={lab}
+            onPlay={onLabPlay}
+            onGenerated={(t) => {
+              setPicked(t);
+              setPickedBy("other");
+              loadRecent();
+            }}
+          />
+        </section>
+      )}
+
       {labOn && recent.length > 0 && (
         <section className="picker__recent" aria-label="Recently generated">
           <p className="picker__builder-title">Recently generated</p>
           <ul className="picker__recent-list">
-            {recent.map((r) => (
+            {recent.slice(0, 6).map((r) => (
               <li key={r.caseId}>
                 <button type="button" className="btn btn--secondary" aria-pressed={picked?.caseId === r.caseId} onClick={() => pickRecent(r)}>
                   <LookPortrait look={r.appearance} name={r.personaName} size={28} />
@@ -323,20 +337,6 @@ export function Picker({
             ))}
           </ul>
           {recentError && <p className="lab__error" role="alert">{recentError}</p>}
-        </section>
-      )}
-
-      {lab && onLabPlay && generating && (
-        <section className="picker__generate" aria-label="Tutor: generate a patient">
-          <GeneratePatient
-            lab={lab}
-            onPlay={onLabPlay}
-            onGenerated={(t) => {
-              setPicked(t);
-              setPickedBy("other");
-              loadRecent();
-            }}
-          />
         </section>
       )}
 
