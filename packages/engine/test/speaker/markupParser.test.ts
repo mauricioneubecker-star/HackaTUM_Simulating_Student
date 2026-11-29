@@ -151,3 +151,37 @@ describe("invented ref ids (#117)", () => {
     expect(r.sentences.flatMap((s) => s.refs)).toEqual(["F-1", "I-1"]);
   });
 });
+
+describe("space before an inline marker (#198)", () => {
+  /** All two-way splits plus the char-by-char split of a text. */
+  const splits = (text: string): string[][] => [
+    [text],
+    [...text].map((c) => c),
+    ...Array.from({ length: text.length - 1 }, (_, i) => [text.slice(0, i + 1), text.slice(i + 1)]),
+  ];
+
+  it("drops the space before punctuation that follows a marker: 'night {F-rest}.' -> 'night.'", () => {
+    for (const chunks of splits("I sleep badly at night {F-rest}.")) {
+      expect(run(chunks).out).toBe("I sleep badly at night.");
+    }
+    for (const chunks of splits("Hm, maybe [sighs] , or not {F-a} ! Yes {F-b} ?")) {
+      expect(run(chunks).out).toBe("Hm, maybe, or not! Yes?");
+    }
+  });
+
+  it("keeps a single space when a word follows the marker", () => {
+    for (const chunks of splits("At night {F-rest} I wake up.")) {
+      expect(run(chunks).out).toBe("At night I wake up.");
+    }
+  });
+
+  it("keeps a space before punctuation when no marker was there", () => {
+    expect(run(["Well , okay."]).out).toBe("Well , okay.");
+  });
+
+  it("keeps the ref on the sentence it follows", () => {
+    const r = run(["I sleep badly at night {F-rest}."]);
+    expect(r.sentences).toHaveLength(1);
+    expect(r.sentences[0]!.refs).toEqual(["F-rest"]);
+  });
+});

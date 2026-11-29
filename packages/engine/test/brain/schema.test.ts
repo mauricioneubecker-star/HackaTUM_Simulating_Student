@@ -234,7 +234,6 @@ describe("parseBrainDecision: lenient release items (#91 R4)", () => {
   it.each<[string, string, Partial<BrainDecision>, string[]]>([
     ["toStage done", decisionJsonWithRelease({ toStage: "done" }), { releases: [] }, ["brain_lenient:releases.0.toStage=done"]],
     ["toStage hidden", decisionJsonWithRelease({ toStage: "hidden" }), { releases: [] }, ["brain_lenient:releases.0.toStage=hidden"]],
-    ["addressedBy asked", decisionJsonWithRelease({ addressedBy: "asked" }), { releases: [] }, ["brain_lenient:releases.0.addressedBy=asked"]],
     ["release without evidence", decisionJsonWithRelease({ evidence: undefined }), { releases: [] }, ["brain_lenient:releases.0.evidence"]],
     ["release without factId", decisionJsonWithRelease({ factId: undefined }), { releases: [] }, ["brain_lenient:releases.0.factId"]],
     ["unknown id and an extra key", decisionJsonWithRelease({ factId: "smoking", junk: 1 }), { releases: [] }, ["brain_lenient:releases.0.factId=smoking"]],
@@ -246,6 +245,17 @@ describe("parseBrainDecision: lenient release items (#91 R4)", () => {
     expect(d).toEqual({ ...fullDecision(), ...changed, events });
   });
 
+  /**
+   * #215: a release whose only defect is an invalid `addressedBy` is kept with the field defaulted to "direct"
+   * (live log: F-pill with `addressedBy: "asks_medication_list"` was lost whole); the event still shows it.
+   */
+  it.each([["asked"], ["asks_medication_list"], [undefined], [7]])("addressedBy %s → release kept, field defaulted (#215)", (bad) => {
+    const d = parseBrainDecision(decisionJsonWithRelease({ factId: "F-pill", addressedBy: bad }));
+    expect(d.releases).toEqual([{ factId: "F-pill", toStage: "vague", addressedBy: "direct", evidence: "do you smoke" }]);
+    expect(d.events).toHaveLength(1);
+    expect(d.events![0]).toMatch(/^brain_lenient:releases\.0\.addressedBy(=[a-z_]{1,12})?$/);
+  });
+
   it("drops only the bad item and keeps the others in order", () => {
     const d = parseBrainDecision(validDecisionJson({ releases: [good, { ...pain, toStage: "done" }, pain] }));
     expect(d.releases.map((r) => r.factId)).toEqual(["F-smoking", "F-pain"]);
@@ -254,14 +264,14 @@ describe("parseBrainDecision: lenient release items (#91 R4)", () => {
 
   it("all items bad → empty releases, the decision is still valid", () => {
     const d = parseBrainDecision(
-      validDecisionJson({ releases: [{ ...good, toStage: "done" }, { ...pain, addressedBy: "asked" }], iceReleases: [{ id: "I-concern" }] }),
+      validDecisionJson({ releases: [{ ...good, toStage: "done" }, { ...pain, evidence: undefined }], iceReleases: [{ id: "I-concern" }] }),
     );
     expect(d.releases).toEqual([]);
     expect(d.iceReleases).toEqual([]);
     expect(d.analysis).toEqual(fullDecision().analysis);
     expect(d.events).toEqual([
       "brain_lenient:releases.0.toStage=done",
-      "brain_lenient:releases.1.addressedBy=asked",
+      "brain_lenient:releases.1.evidence",
       "brain_lenient:iceReleases.0",
     ]);
   });

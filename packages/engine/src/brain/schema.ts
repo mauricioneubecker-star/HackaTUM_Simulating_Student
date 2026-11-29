@@ -7,7 +7,8 @@
  * act, one deflection) is dropped, each with a `brain_lenient:<path>` event on `BrainDecision.events`. Since #91 (R4)
  * an invalid single `releases[i]` / `iceReleases[i]` is dropped too, with event `brain_lenient:<issue path>=<bad
  * value>` (value sanitised to `[a-z_]{1,12}`, left out when it is not a string or missing), e.g.
- * `brain_lenient:releases.0.toStage=done`. The analysis structure, the release lists themselves and the root stay
+ * `brain_lenient:releases.0.toStage=done`. Since #215 an invalid / missing `addressedBy` alone keeps the release with
+ * the field defaulted to `direct` (event `brain_lenient:releases.0.addressedBy=<bad value>`; it only labels the log line). The analysis structure, the release lists themselves and the root stay
  * strict: any other defect rejects the decision (`schema`, with the first such issue's path on `BrainError.path`).
  * Since #104 (D-CM69) the brain no longer writes `lie`; a stray or recorded `lie` key is a legacy key, removed silently
  * (no event, no error), so old recordings replay unchanged.
@@ -365,9 +366,9 @@ type Issue = z.core.$ZodIssue;
  *   when all issues were handled and the caller should parse again.
  */
 function applyLeniency(obj: Record<string, unknown>, issues: readonly Issue[], events: string[]): Issue | undefined {
-  const fatal = issues.find((i) => i.code !== "unrecognized_keys" && dropTarget(i.path) === undefined);
+  const fatal = issues.find((i) => i.code !== "unrecognized_keys" && !isAddressedByIssue(i) && dropTarget(i.path) === undefined);
   if (fatal) return fatal;
-  const targets = issues.filter((i) => i.code !== "unrecognized_keys").map((i) => dropTarget(i.path)!);
+  const targets = issues.filter((i) => i.code !== "unrecognized_keys" && !isAddressedByIssue(i)).map((i) => dropTarget(i.path)!);
   const insideDropped = (path: readonly PropertyKey[]): boolean =>
     targets.some((t) => t.length <= path.length && t.every((seg, k) => seg === path[k]));
   const removals = new Map<unknown[], Set<number>>();
@@ -379,6 +380,14 @@ function applyLeniency(obj: Record<string, unknown>, issues: readonly Issue[], e
         if (isRecord(holder)) delete holder[key];
         events.push(`${BRAIN_LENIENT_EVENT}${issuePath([...issue.path, key])}`);
       }
+      continue;
+    }
+    if (isAddressedByIssue(issue)) {
+      // #215: the field is only a label in the guard's log line; keep the release and default it.
+      const bad = badValueText(at(obj, issue.path));
+      const holder = at(obj, issue.path.slice(0, -1));
+      if (isRecord(holder)) holder.addressedBy = DEFAULT_ADDRESSED_BY;
+      events.push(`${BRAIN_LENIENT_EVENT}${issuePath(issue.path)}${bad ? `=${bad}` : ""}`);
       continue;
     }
     const target = dropTarget(issue.path)!;
@@ -398,6 +407,19 @@ function applyLeniency(obj: Record<string, unknown>, issues: readonly Issue[], e
   }
   for (const [arr, idx] of removals) for (const i of [...idx].sort((a, b) => b - a)) arr.splice(i, 1);
   return undefined;
+}
+
+/** Value a release's invalid `addressedBy` is replaced with (#215). */
+const DEFAULT_ADDRESSED_BY: BrainDecision["releases"][number]["addressedBy"] = "direct";
+
+/**
+ * Whether an issue is the invalid `addressedBy` of one release item (#215): such a release is kept, the field defaulted.
+ * @param issue A zod issue.
+ * @returns True for a non-structural issue at `releases.<n>.addressedBy`.
+ */
+function isAddressedByIssue(issue: Issue): boolean {
+  const [head, index, field] = issue.path;
+  return issue.code !== "unrecognized_keys" && issue.path.length === 3 && head === "releases" && typeof index === "number" && field === "addressedBy";
 }
 
 /**

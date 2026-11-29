@@ -661,9 +661,9 @@ export class BrainGuard {
         blocked(id, "illegal_step");
         continue;
       }
-      const verdict = isTeachingIce(item)
-        ? rules.isIceReleaseAllowed(state, analysis, gate, item.id)
-        : rules.isIceReleaseAllowed(state, analysis, gate, item.id, { addressed: true });
+      // #199a (D-RM5 for ICE): teaching or not, the item needs its topic / act in the brain's own analysis; the
+      // brain's word alone no longer marks a non-teaching item addressed.
+      const verdict = rules.isIceReleaseAllowed(state, analysis, gate, item.id);
       if (!verdict.ok) {
         blocked(id, verdict.rule);
         continue;
