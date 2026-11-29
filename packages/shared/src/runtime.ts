@@ -733,6 +733,15 @@ export interface Speaker {
    * @returns Raw markup deltas, then usage.
    */
   stream(ctx: SpeakerContext, signal: AbortSignal): AsyncIterable<LlmStreamItem>;
+  /**
+   * Since §5 0.2.7 (#218), optional: a string that is equal for two contexts exactly when this Speaker would send the
+   * same request for them (the rendered request: model, messages, limits; not the abort signal). The speculative
+   * speaker (`EngineConfig.speculativeSpeaker`) keeps a reply it started on the rule plan only when the fingerprint of
+   * that context equals the one of the final context. A Speaker without it is never speculated on. Pure, no I/O.
+   * @param ctx The context.
+   * @returns The fingerprint.
+   */
+  fingerprint?(ctx: SpeakerContext): string;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
