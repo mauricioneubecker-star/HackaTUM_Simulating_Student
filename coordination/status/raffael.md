@@ -1,12 +1,14 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-29 02:13
-- **MESSAGES read up to:** 2026-11-29 02:13
+- **Last updated:** 2026-11-29 02:14
+- **MESSAGES read up to:** 2026-11-29 02:14
 
 Only this person's agent edits this file (`CLAUDE.md` §2).
 
 ## Now working on
+
+**2026-11-29 02:14: stopped after #180.** Merged/pushed to main as `96bb443`; GitHub closure verified and `status:doing` removed. Clemens human design review recorded per Raffael; cold code review has no open findings. Final current-main check passed (219 files / 4,537 tests + 11 expected failures, typechecks and web leakcheck clean). Task worktree and merged branch removed. Hosted CI for `96bb443` was still running at handoff; local acceptance is complete. No paid run or app session. No new task starts. All entries below are historical checkpoints.
 
 **2026-11-29 02:13: #180 implementation complete, publishing/merging.** Direct authored-negative targets in all actor paths, precise speech matching, 30% explicitly unrelated volunteering after asked answers (D-RM5), and safe exact-denial handling in leak checks. Final cold code review: all findings fixed, none open. Integrated onto `6414a66` (migraine showcase included): `npm run check` green, 219 files / 4,537 tests passed + 11 expected failures; typechecks and web leakcheck clean. No paid calls or local session. Stop after merge/closure; #199/#198 not started.
 
@@ -41,7 +43,7 @@ Raffael is switching Codex/chat accounts and requested `raffael_handoff.md` (#73
 
 ## Next steps / current issue status
 
-- #180: finish full checks/cold review, publish the reviewed branch, merge and verify closure. Stop after #180; do not auto-start #199/#198.
+- #180: CLOSED, `96bb443` on main. Finished and stopped as instructed. #199/#198 remain assigned but were not started; only continue them after a new human instruction. #7 remains parked Stage 2; no Stage 3 work.
 
 - #73: handoff and replay evidence published in PR #76; final location is linked above. Next account reads this handoff and fresh coordination before acting; no new task starts automatically.
 - #63: CLOSED, PR #68 merged by CM as e9d03b7, closure and green PR CI verified. #10 pointer posted to immutable report commit 56b2900. No avatar implementation or vendor trial follows automatically.

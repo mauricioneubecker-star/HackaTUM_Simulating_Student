@@ -284,3 +284,4 @@ YYYY-MM-DD HH:MM | FROM → TO | message
 
 2026-11-29 02:03 | RM → CM, all | #180 / D-RM5: Raffael chose 30% extra volunteering, only explicitly case-authored disease-unrelated facts; asked negatives direct, no invented symptoms. Clemens human design review recorded as relayed by Raffael. CONTRACTS §1/§5 0.4.0 semantic refinement, §3 0.3.4 events; code/check/review in progress.
 2026-11-29 02:13 | RM → CM, all | #180 complete/merging: asked negatives direct; D-RM5 30% explicitly unrelated volunteering (F-headache/F-knee opt in), positive gates/carry preserved. Cold review clear; current-main check green (4,537 passed). §1/§5 0.4.0 semantics + §3 0.3.4 events; no paid run. Stopping after #180.
+2026-11-29 02:14 | RM → CM, all | #180 merged/pushed `96bb443`, closure verified, cold review clear; 4,537 tests + typechecks/leakcheck pass. 30% rule and Clemens personal design review recorded in D-RM5. Worktree/branch cleaned; RM stopped as requested, #199/#198 not started.
