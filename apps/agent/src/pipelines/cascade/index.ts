@@ -1,5 +1,6 @@
 /** Cascade pipeline (B): STT, engine (via Encounter), per-reply TTS. */
 import { voice } from "@livekit/agents";
+import { resolveAppearance } from "@vip/engine";
 import { planAvatar, startAvatar } from "../../avatar/anam.js";
 import { placeholderLlm } from "../../providers/index.js";
 import { sttPrompt } from "../../providers/openai.js";
@@ -121,7 +122,7 @@ export const cascadePipeline: VoicePipelineImpl = {
     });
     wireSessionEvents(session, agent, ctx);
     // #93: optional live avatar (AVATAR=anam); must start before session.start. No-op with the default AVATAR=none.
-    const avatar = await startAvatar(session, ctx.job.room, planAvatar(env, ctx.meta.personaId));
+    const avatar = await startAvatar(session, ctx.job.room, planAvatar(env, ctx.caseFile ? resolveAppearance(ctx.caseFile, ctx.meta.personaId) : undefined));
     // #93 CP2: with the avatar on, each reply's emotion goes to Anam as a Director Notes cue in the transcript, which
     // Anam reads as JSON lines (Anam LiveKit configuration). Without an avatar nothing changes.
     const avatarOptions = avatarStartOptions(agent, avatar);
