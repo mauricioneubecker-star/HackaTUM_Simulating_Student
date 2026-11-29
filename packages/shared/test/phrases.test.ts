@@ -20,7 +20,7 @@ const PersonaSchema = z.object({
   openers: Phrases.min(2),
   facts: z.record(z.string(), StageSchema),
   ice: z.record(z.string(), Phrases),
-  deflections: z.object({ not_in_case: Phrases, rapport_too_low: Phrases, meta_probe: Phrases }),
+  deflections: z.object({ not_in_case: Phrases, rapport_too_low: Phrases, meta_probe: Phrases, cap: Phrases }),
   negatives: Phrases,
   acknowledgements: z.object({ greeting: Phrases, empathy: Phrases, filler: Phrases }),
   exitLines: Phrases,

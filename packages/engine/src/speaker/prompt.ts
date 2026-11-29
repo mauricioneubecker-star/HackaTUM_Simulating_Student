@@ -141,12 +141,16 @@ function affectWords(ctx: SpeakerContext): string {
 /**
  * Actor instruction per deflection reason (#71, T-CM40). Phrased as instructions with no quotable reason label
  * (the long-session judge heard "Not in the case." spoken). `rapport_too_low` (the case has a fact here that is not
- * told yet: gated, or a blocked / unproposed release) never denies: a later reveal would contradict a "No".
+ * told yet: gated, or a blocked / unproposed release) never denies: a later reveal would contradict a "No"; since
+ * #181 its hedge is limited to that part, so pertinent negatives asked in the same breath still get a plain no.
+ * `cap` (#181): the per-turn release cap moved this topic's fact to the next turn: "one thing at a time", never a
+ * refusal or a denial.
  */
 export const DEFLECT_HINT: Readonly<Record<Exclude<SpeakerContext["deflections"][number]["reason"], "meta_probe">, string>> = {
   rapport_too_low:
-    "you are not ready to tell this yet: give a vague, in-character non-answer (a short, natural hedge in your own words) or steer away; never deny it and never say no, except for something listed under \"You don't have\"",
+    "there is something here you are not ready to tell yet: for that part give a vague, in-character non-answer (a short, natural hedge in your own words) or steer away; never deny it and never say no to it. The hedge covers only that part: anything the doctor names that is listed under \"You don't have\" still gets a plain lay no",
   not_in_case: "you have nothing like this: answer with a short lay negative in your own words",
+  cap: "you will answer this next turn: answer the other parts now, then show naturally that you are taking one thing at a time; this is not a refusal, so never refuse it, never deny it and never say no to it",
 };
 
 /**

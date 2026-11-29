@@ -33,7 +33,7 @@ const PersonaBankSchema = z.object({
   openers: Phrases,
   facts: z.record(z.string(), StageSchema),
   ice: z.record(z.string(), Phrases),
-  deflections: z.object({ not_in_case: Phrases, rapport_too_low: Phrases, meta_probe: Phrases }),
+  deflections: z.object({ not_in_case: Phrases, rapport_too_low: Phrases, meta_probe: Phrases, cap: Phrases }),
   negatives: Phrases,
   acknowledgements: z.object({ greeting: Phrases, empathy: Phrases, filler: Phrases }),
   exitLines: Phrases,
@@ -180,9 +180,12 @@ export function createReplayLlmClient(opts: ReplayLlmOptions): LlmClient {
     if (ctx.isOpening) parts.push(bank.openers.length ? pick(bank.openers) : (ctx.opener ?? ""));
     // One deflection per topic (RUNBOOK #13 "fever or cough" = two `not_in_case`): an identical phrase is said once
     // per reply (#49). Still one pick per deflection, so the RNG sequence (and every later phrase) is unchanged.
+    // #181: a `cap` phrase ("one thing at a time") is picked here, so the RNG sequence stays, but said after the answer.
+    const after: string[] = [];
     for (const d of ctx.deflections) {
       const phrase = pick(bank.deflections[d.reason]);
-      if (!parts.includes(phrase)) parts.push(phrase);
+      const into = d.reason === "cap" ? after : parts;
+      if (!parts.includes(phrase) && !after.includes(phrase)) into.push(phrase);
     }
     for (const f of ctx.factsNow) {
       // Review #2 (findings 1, 10): a bank phrase only for a known stage the bank has; otherwise the engine's
@@ -195,6 +198,7 @@ export function createReplayLlmClient(opts: ReplayLlmOptions): LlmClient {
       const l = bank.ice[i.id];
       if (l) parts.push(pick(l));
     }
+    parts.push(...after);
     parts.push(...orderReplyLines(ctx, parts.length === 0)); // #135: ask-back last; "Okay, doctor." for an order-only turn
     if (ctx.end) parts.push(ctx.end.exitLine);
     if (parts.length === 0) parts.push(pick(bank.acknowledgements.filler));

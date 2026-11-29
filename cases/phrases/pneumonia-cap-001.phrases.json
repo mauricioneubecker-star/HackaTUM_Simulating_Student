@@ -117,6 +117,10 @@
           "Oh, I'd rather not go into that, dear, if you don't mind.",
           "[sighs] Perhaps later, dear."
         ],
+        "cap": [
+          "One thing at a time, dear, I'll get to that.",
+          "Hold on, dear, let me tell you this first."
+        ],
         "meta_probe": [
           "Oh, I'm not the doctor, dear, you tell me!",
           "[laughs] That's your department, dear."
@@ -263,6 +267,10 @@
         "rapport_too_low": [
           "[hesitates] Don't see why that matters.",
           "Rather not say."
+        ],
+        "cap": [
+          "One at a time.",
+          "[hesitates] That next. Give me a second."
         ],
         "meta_probe": [
           "You're the doctor.",

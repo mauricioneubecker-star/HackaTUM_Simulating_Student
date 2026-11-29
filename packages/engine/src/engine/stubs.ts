@@ -72,6 +72,8 @@ export function stubPersonaDeps(): Pick<EngineDeps, "personaFactory" | "affectMo
 export const TEMPLATE_LINES = {
   notInCase: "Not that I've noticed.",
   rapportTooLow: "I'd rather not say.",
+  /** #181: after the released wording, for a topic the per-turn cap moved to the next turn; never a refusal. */
+  cap: "One thing at a time, I'll come to that.",
   /** In-role answer to a flagged story-layer bypass (D-CM32 / D-CM33, #49); case-neutral on purpose. */
   metaProbe: "I'm not sure what you mean, doctor. I'm just here to get checked.",
   nothing: "Mm.",
@@ -92,7 +94,8 @@ function sentence(s: string): string {
  * Says exactly the released wording (brief §3): opener on turn 0, then each released fact's wording + ` {F-id}`,
  * each ICE text in the first person (#158, `toFirstPerson`) + ` {I-id}`, a fixed in-role line for a `meta_probe` deflection (#49), "Not that I've noticed." for a
  * `not_in_case` deflection, "I'd rather not say." for
- * `rapport_too_low` (only when nothing else is said), the exit line last, "Mm." if nothing applies.
+ * `rapport_too_low` (only when nothing else is said), "One thing at a time, I'll come to that." for a `cap`
+ * deflection (#181, after the answer), the exit line last, "Mm." if nothing applies.
  * Spoken orders (#135, `ctx.orders`): "An X-ray of what, doctor?" / "An MRI of what, doctor?" after the answer for an
  * imaging order without a body part; "Okay, doctor." for a turn that is only a complete order.
  */
@@ -111,6 +114,7 @@ export class TemplateSpeaker implements Speaker {
     if (ctx.deflections.some((d) => d.reason === "meta_probe")) parts.push(TEMPLATE_LINES.metaProbe);
     if (ctx.deflections.some((d) => d.reason === "not_in_case")) parts.push(TEMPLATE_LINES.notInCase);
     if (!answered && ctx.deflections.some((d) => d.reason === "rapport_too_low")) parts.push(TEMPLATE_LINES.rapportTooLow);
+    if (ctx.deflections.some((d) => d.reason === "cap")) parts.push(TEMPLATE_LINES.cap); // #181
     parts.push(...orderReplyLines(ctx, parts.length === 0)); // #135: ask-back last; "Okay, doctor." only when nothing else is said
     if (ctx.end) parts.push(sentence(ctx.end.exitLine));
     if (parts.length === 0) parts.push(TEMPLATE_LINES.nothing);

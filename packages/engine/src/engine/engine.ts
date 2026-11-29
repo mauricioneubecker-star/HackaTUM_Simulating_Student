@@ -303,6 +303,7 @@ export class RealPatientEngine implements PatientEngine {
       if (speakerOrders(plan)?.some((o) => o.needsRegion)) this.askBackTurn = turn;
       if (result.gateRapport !== undefined) this.state.gateRapport = result.gateRapport; // #31, rule acts only
       this.recordAddressed(plan.analysis, turn);
+      this.recordCapped(plan.capped, turn);
       this.previousTopics = [...plan.analysis.topics];
       this.applyAffect(plan, result.direction?.intent);
       const challenged = challengedUntruth(this.factMap, this.state, plan, studentText); // before the context, same state
@@ -481,6 +482,20 @@ export class RealPatientEngine implements PatientEngine {
     for (const id of ids) {
       const fs = this.state.facts[id];
       if (fs && !fs.addressedTurns.includes(turn)) fs.addressedTurns.push(turn);
+    }
+  }
+
+  /**
+   * Stamp `FactState.cappedAtTurn` on the facts the per-turn cap dropped this turn (#181), so the next turn's policy
+   * or brain guard carries them (released first while still allowed). Rolled back with the turn's transaction.
+   * @param capped The plan's `capped` ids (absent when none).
+   * @param turn This turn.
+   * @returns Nothing.
+   */
+  private recordCapped(capped: readonly FactId[] | undefined, turn: number): void {
+    for (const id of capped ?? []) {
+      const fs = this.state.facts[id];
+      if (fs) fs.cappedAtTurn = turn;
     }
   }
 

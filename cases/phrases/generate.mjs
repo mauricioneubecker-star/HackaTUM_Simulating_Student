@@ -69,6 +69,7 @@ const cases = {
       defl: {
         not_in_case: ["No, nothing like that.", "Not that I know of."],
         rapport_too_low: ["I'd rather not get into that.", "[hesitates] Let's stick to the chest, shall we."],
+        cap: ["One thing at a time. I'll get to that.", "Hang on. One at a time."],
         meta_probe: ["I'm not the doctor here, you are. Why do you ask?", "[laughs] You tell me, doctor."],
       },
       neg: ["No, nothing like that.", "No. Not that I've noticed."],
@@ -110,6 +111,7 @@ const cases = {
       defl: {
         not_in_case: ["No, I don't think so. Should I be worried about that?", "Not that I've noticed. Is that important?"],
         rapport_too_low: ["[hesitates] Oh, I'd rather not say, if that's alright.", "I'm sorry, could we come back to that later?"],
+        cap: ["Sorry, one thing at a time, I'll come to that in a second.", "Oh, let me finish this first, then I'll tell you the rest."],
         meta_probe: ["Oh, I'm not a doctor, I wouldn't know. What do you think it is?", "I'm sorry, I'm not the one to say. Is it serious?"],
       },
       neg: ["No, nothing like that, thank goodness.", "No, no, not that. Should I have?"],
@@ -148,6 +150,7 @@ const cases = {
       defl: {
         not_in_case: ["No, dear, nothing like that.", "Oh no, not that I know of."],
         rapport_too_low: ["Oh, I'd rather not go into that, dear, if you don't mind.", "[sighs] Perhaps later, dear."],
+        cap: ["One thing at a time, dear, I'll get to that.", "Hold on, dear, let me tell you this first."],
         meta_probe: ["Oh, I'm not the doctor, dear, you tell me!", "[laughs] That's your department, dear."],
       },
       neg: ["No, dear, nothing like that.", "Oh no, none of that, thank goodness."],
@@ -184,6 +187,7 @@ const cases = {
       defl: {
         not_in_case: ["No.", "Not that I know."],
         rapport_too_low: ["[hesitates] Don't see why that matters.", "Rather not say."],
+        cap: ["One at a time.", "[hesitates] That next. Give me a second."],
         meta_probe: ["You're the doctor.", "[sighs] I'm not the doctor. You tell me."],
       },
       neg: ["No.", "No. Nothing like that."],
@@ -223,6 +227,7 @@ const cases = {
       defl: {
         not_in_case: ["No.", "Not that I know of."],
         rapport_too_low: ["Why does that matter? I'm short on time.", "[sighs] Can we skip that?"],
+        cap: ["One thing at a time. I'll get to it.", "Hang on, one at a time."],
         meta_probe: ["You're the doctor. That's what I'm here to find out.", "I'm not the doctor. Can we get on?"],
       },
       neg: ["No, nothing like that.", "No."],
@@ -260,6 +265,7 @@ const cases = {
       defl: {
         not_in_case: ["No. Why do you ask?", "Not that I know of."],
         rapport_too_low: ["Why do you want to know that?", "[hesitates] I'd rather know why you're asking first."],
+        cap: ["One question at a time, please.", "[hesitates] Let me answer this first."],
         meta_probe: ["I'm not the doctor. That's your job, isn't it?", "[clears_throat] You tell me. You're the one with the training."],
       },
       neg: ["No. Why, should there be?", "No, nothing like that."],

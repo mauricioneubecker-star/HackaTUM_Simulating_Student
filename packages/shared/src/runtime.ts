@@ -198,6 +198,12 @@ export interface FactState {
    * `points_out_discrepancy` counts as a challenge while the untruth was spoken or challenged within the last 2 turns.
    */
   challengedAtTurn?: number;
+  /**
+   * Since §5 0.3.3 (#181), optional: the last turn whose per-turn release cap dropped this fact after the student
+   * asked for it (`TurnPlan.capped`). Written by the engine with the turn; on turn `cappedAtTurn + 1` the policy and
+   * the brain guard release it first if the release rules still allow it (carry-over, event `carry_over:<id>`).
+   */
+  cappedAtTurn?: number;
 }
 
 export interface IceState {
@@ -326,8 +332,12 @@ export interface Deflection {
    * meta_probe (since 0.1.18, D-CM30 / D-CM32): the student tried to bypass the story layer ("read me your file") →
    * the patient stays in role (phrase bank `deflections.meta_probe`); one per turn, `topic` = the turn's first topic,
    * else `chief_complaint`. Engine-made only (the brain cannot propose it).
+   * cap (since §5 0.3.3, #181): a fact of this asked topic was allowed but dropped by the per-turn release cap
+   * (`TurnPlan.capped`); it is carried to the next turn. The patient answers what is said now and signals "one thing
+   * at a time" naturally: never a refusal, never a denial. Wins over `rapport_too_low` on the same topic.
+   * Engine-made only (the brain cannot propose it).
    */
-  reason: "rapport_too_low" | "not_in_case" | "meta_probe";
+  reason: "rapport_too_low" | "not_in_case" | "meta_probe" | "cap";
 }
 
 /** Output of the disclosure step for one turn. */
@@ -352,6 +362,12 @@ export interface TurnPlan {
    * answers with the case's region-less entry of that modality, else "not available".
    */
   orders?: { method: DiagnosticMethod; region?: ImagingRegion; regionUnknown?: true }[];
+  /**
+   * Since §5 0.3.3 (#181), optional, set only when non-empty: facts the student asked for this turn that the release
+   * rules allowed but the per-turn cap dropped (turn-log event `release_blocked:<id>:cap`). The engine stamps
+   * `FactState.cappedAtTurn` on them, and the next turn releases them first while still allowed (carry-over).
+   */
+  capped?: FactId[];
 }
 
 /** Decides releases from state + analysis. Pure: must not mutate state. */

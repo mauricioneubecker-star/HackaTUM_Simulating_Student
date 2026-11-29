@@ -20,6 +20,11 @@
  *     gateRapport)`, `caughtWhen` with D-CM19); other facts: the brain decides addressing. Caps: min(3,
  *     maxSentences) facts, ≤ MAX_OPEN_QUESTION_PICKS open-question picks, ≤ 1 ICE. Blocked →
  *     `release_blocked:<id>:<rule>`.
+ *  2a. Carry-over (#181): facts the cap dropped on the turn before (`FactState.cappedAtTurn`) go first, at most
+ *     `maxReleases - 1` of them, if the predicate still allows them as asked (`addressed: true`; rapport gates
+ *     apply), not on a meta_probe / closing turn (`carry_over:<id>`). Every fact the cap drops after the student
+ *     asked for it (a brain proposal that is not an open-question pick, a rule-floor teaching point, a carried
+ *     fact that did not fit) goes on `TurnPlan.capped`; its asked topics get a `cap` deflection (step 3).
  *  2b. Rule floor (#80): teaching-point facts / ICE items the rule policy releases this turn on the same guarded
  *     analysis and the brain omitted are added within the caps (`rule_floor:<id>`, {@link BrainGuard.applyRuleFloor}).
  *  3. Deflections (closed world + valid brain deflections), end only from the persona `endTriggers` (the brain's
@@ -70,7 +75,17 @@ import {
 import type { TurnFlag } from "./flags.js";
 import { withFlags } from "./flags.js";
 import { namesOnlyNegatives, pertinentNegativeTerms } from "./pertinentNegatives.js";
-import { iceReleaseOf, MAX_OPEN_QUESTION_PICKS, releaseOf, RuleDisclosurePolicy } from "./policy.js";
+import {
+  carryAllowed,
+  carriedRelease,
+  CARRY_OVER_EVENT,
+  iceReleaseOf,
+  isCarried,
+  MAX_OPEN_QUESTION_PICKS,
+  releaseOf,
+  RELEVANCE_ORDER,
+  RuleDisclosurePolicy,
+} from "./policy.js";
 import type { BlockRule } from "./releaseAllowed.js";
 import { factStateOf, gateRapportOf, isRuleWarm } from "./releaseAllowed.js";
 import { findAbbreviations } from "../eval/lexicon.js";
@@ -361,6 +376,8 @@ export interface BrainGuardResult {
   appraisal?: Appraisal;
   /** #135: guarded diagnostic orders of this turn (`TurnPlan.orders`); absent when there is none. */
   orders?: TurnPlan["orders"];
+  /** #181: facts the per-turn cap dropped after the student asked for them (`TurnPlan.capped`); absent when none. */
+  capped?: FactId[];
   /** Turn-log events (`release_blocked:*`, `topic_dropped_no_evidence:*`, …); log / tutor only. */
   events: string[];
 }
@@ -500,6 +517,7 @@ export class BrainGuard {
       deflections: r.deflections,
       ...(r.end ? { end: r.end } : {}),
       ...(r.orders ? { orders: r.orders } : {}),
+      ...(r.capped ? { capped: r.capped } : {}),
     };
     return { plan, ...(r.direction ? { direction: { intent: r.direction.intent, note: r.direction.note } } : {}), events: r.events };
   }
@@ -531,13 +549,24 @@ export class BrainGuard {
       events.push(`${GUARD_EVENT.RELEASE_BLOCKED}${id}:${rule}`);
     };
 
-    // Step 2: fact releases.
+    // Step 2a (#181): facts carried from the turn before go first.
     const releases: FactRelease[] = [];
+    const capped: FactId[] = [];
+    const carried = this.carriedReleases(state, analysis, gate);
+    const carriedIds = new Set<string>(carried.map((r) => r.id));
+    const carryFirst = carried.slice(0, this.policy.maxReleases - 1);
+    for (const r of carryFirst) {
+      releases.push(r);
+      events.push(`${CARRY_OVER_EVENT}${r.id}`);
+    }
+
+    // Step 2: fact releases.
     const seen = new Set<string>();
     const withheldGatedTopics = new Set<QuestionTopic>();
     let openPicks = 0;
     for (const proposal of decision.releases) {
       const id = safeId(proposal?.factId);
+      if (carriedIds.has(id)) continue; // #181: carried this turn (released above, or placed after the brain's)
       if (insideOrderEvidence(proposal?.evidence, orders.orders, utterance, ORDER_TEXT)) {
         // #135: order words release nothing; the id stays in `decision.releases`, so the rule floor skips it too.
         events.push(`${ORDER_GUARD_EVENT.RELEASE}${id}`);
@@ -577,6 +606,7 @@ export class BrainGuard {
       const openPick = analysis.acts.includes("open_question") && !topicsOfFact(fact).some((t) => analysis.topics.includes(t));
       if (releases.length >= this.policy.maxReleases || (openPick && openPicks >= MAX_OPEN_QUESTION_PICKS)) {
         blocked(id, "cap");
+        if (!openPick) capped.push(fact.id); // #181: asked, so carried to the next turn
         continue;
       }
       if (openPick) openPicks += 1;
@@ -611,10 +641,23 @@ export class BrainGuard {
     }
 
     // #80 (T-CM42): rule floor, before the deflections so a floor release counts as "released this turn".
-    if (this.ruleFloor) this.applyRuleFloor(state, decision, analysis, rapport, { releases, iceReleases, openPicks }, events);
+    if (this.ruleFloor) {
+      this.applyRuleFloor(state, decision, analysis, rapport, { releases, iceReleases, openPicks, capped }, events);
+    }
+    // #181: carried facts that did not fit first fill what is left, else they are carried again.
+    for (const r of carried.slice(carryFirst.length)) {
+      if (releases.some((x) => x.id === r.id) || capped.includes(r.id)) continue; // the rule floor handled it
+      if (releases.length < this.policy.maxReleases) {
+        releases.push(r);
+        events.push(`${CARRY_OVER_EVENT}${r.id}`);
+      } else {
+        blocked(r.id, "cap");
+        capped.push(r.id as FactId);
+      }
+    }
 
     // Step 3: deflections, end, direction.
-    const deflections = this.policy.deflections(analysis, releases, withheldGatedTopics, state);
+    const deflections = this.policy.deflections(analysis, releases, withheldGatedTopics, state, capped);
     const metaProbe = analysis.acts.includes("meta_probe"); // one in-role meta_probe deflection only
     for (const d of decision.deflections) {
       const topic = d?.topic;
@@ -648,8 +691,38 @@ export class BrainGuard {
       ...(direction ? { direction } : {}),
       ...(analysis.appraisal ? { appraisal: analysis.appraisal } : {}),
       ...(planned ? { orders: planned } : {}),
+      ...(capped.length ? { capped } : {}),
       events,
     };
+  }
+
+  /**
+   * Carry-over candidates of this turn (#181): facts the cap dropped on the turn before whose next stage is still
+   * legal and that the shared predicate allows as asked (`addressed: true`: rapport gates and `caughtWhen` still
+   * apply), none on a meta_probe or closing turn ({@link carryAllowed}). Ordered by relevance, then case order, like
+   * the rule policy's carried facts.
+   * @param state Session state (`turn` = this turn).
+   * @param analysis Guarded analysis (flags applied).
+   * @param gate Gate rapport.
+   * @returns Carried releases (`because` `carry_over:t<n>|…`, carry cue), possibly empty.
+   */
+  private carriedReleases(state: Readonly<SessionState>, analysis: TurnAnalysis, gate: Unit): FactRelease[] {
+    if (!carryAllowed(analysis)) return [];
+    const rules = this.policy.rules;
+    const out: { release: FactRelease; relevance: number; index: number }[] = [];
+    rules.facts.forEach((fact, index) => {
+      if (!isCarried(state, fact.id)) return;
+      const toStage = rules.nextStage(fact, factStateOf(state, fact.id).stage);
+      if (!toStage) return;
+      const verdict = rules.isReleaseAllowed(state, analysis, gate, fact.id, toStage, { addressed: true });
+      if (!verdict.ok) return;
+      out.push({
+        release: carriedRelease(releaseOf(fact, toStage, verdict.because), verdict.because, state.turn - 1),
+        relevance: RELEVANCE_ORDER[fact.relevance],
+        index,
+      });
+    });
+    return out.sort((a, b) => a.relevance - b.relevance || a.index - b.index).map((x) => x.release);
   }
 
   /**
@@ -673,7 +746,7 @@ export class BrainGuard {
     decision: BrainDecision,
     analysis: TurnAnalysis,
     rapport: Unit,
-    out: { releases: FactRelease[]; iceReleases: IceRelease[]; readonly openPicks: number },
+    out: { releases: FactRelease[]; iceReleases: IceRelease[]; readonly openPicks: number; capped: FactId[] },
     events: string[],
   ): void {
     if (analysis.acts.includes("meta_probe")) return;
@@ -682,18 +755,33 @@ export class BrainGuard {
       ...decision.releases.map((p) => safeId(p?.factId)),
       ...decision.iceReleases.map((id) => safeId(id)),
     ]);
-    const floor = this.policy.plan(state, analysis, rapport);
+    const floor = this.policy.plan(state, analysis, rapport, { carry: false }); // #181: carried facts are step 2a's
     let openPicks = out.openPicks;
     for (const r of floor.releases) {
-      if (out.releases.length >= this.policy.maxReleases) break;
       const fact = rules.fact(r.id);
       if (!fact || !isTeachingPoint(fact) || proposed.has(r.id) || out.releases.some((x) => x.id === r.id)) continue;
       if (this.askedOnlyNegatives(fact, r.because, decision)) continue; // #116
       const openPick = analysis.acts.includes("open_question") && !topicsOfFact(fact).some((t) => analysis.topics.includes(t));
+      if (out.releases.length >= this.policy.maxReleases) {
+        // #181: a teaching point the student asked for, dropped by the cap: carried to the next turn.
+        if (!openPick && r.because.startsWith("addressed:") && !out.capped.includes(fact.id)) {
+          events.push(`${GUARD_EVENT.RELEASE_BLOCKED}${r.id}:cap`);
+          out.capped.push(fact.id);
+        }
+        continue;
+      }
       if (openPick && openPicks >= MAX_OPEN_QUESTION_PICKS) continue;
       if (openPick) openPicks += 1;
       out.releases.push({ ...r, because: `rule_floor|${r.because}` });
       events.push(`${RULE_FLOOR_EVENT}${r.id}`);
+    }
+    // #181: teaching points the rule policy's own cap dropped while the guard's releases are full: carried too.
+    for (const id of floor.capped ?? []) {
+      const fact = rules.fact(id);
+      if (out.releases.length < this.policy.maxReleases || !fact || !isTeachingPoint(fact)) continue;
+      if (proposed.has(id) || out.releases.some((x) => x.id === id) || out.capped.includes(id)) continue;
+      events.push(`${GUARD_EVENT.RELEASE_BLOCKED}${id}:cap`);
+      out.capped.push(id);
     }
     for (const r of floor.iceReleases) {
       if (out.iceReleases.length >= MAX_BRAIN_ICE_PER_TURN) break;

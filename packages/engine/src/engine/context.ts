@@ -234,7 +234,12 @@ export function plainSpeakerPrompt(ctx: SpeakerContext): string {
   for (const f of ctx.factsNow) lines.push(`Say: ${f.say}${f.cue ? ` (${f.cue})` : ""}`);
   for (const i of ctx.iceNow) lines.push(`Mention: ${i.text}`);
   if (ctx.factsSaid.length) lines.push(`Already said: ${ctx.factsSaid.map((f) => f.say).join(" ")}`);
-  if (ctx.deflections.length) lines.push("For anything else, say you haven't noticed it or would rather not say.");
+  if (ctx.deflections.some((d) => d.reason === "cap")) {
+    lines.push("You answer one thing at a time: for the rest of the question, say you'll come to it next (never refuse or deny it)."); // #181
+  }
+  if (ctx.deflections.some((d) => d.reason !== "cap")) {
+    lines.push("For anything else, say you haven't noticed it or would rather not say.");
+  }
   if (ctx.negatives.length) lines.push(`You do not have: ${ctx.negatives.join(", ")}.`);
   lines.push(...orderLines(ctx)); // #135
   if (ctx.end) lines.push(`End with: ${ctx.end.exitLine}`);

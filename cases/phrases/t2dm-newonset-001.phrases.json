@@ -114,6 +114,10 @@
           "Why does that matter? I'm short on time.",
           "[sighs] Can we skip that?"
         ],
+        "cap": [
+          "One thing at a time. I'll get to it.",
+          "Hang on, one at a time."
+        ],
         "meta_probe": [
           "You're the doctor. That's what I'm here to find out.",
           "I'm not the doctor. Can we get on?"
@@ -256,6 +260,10 @@
         "rapport_too_low": [
           "Why do you want to know that?",
           "[hesitates] I'd rather know why you're asking first."
+        ],
+        "cap": [
+          "One question at a time, please.",
+          "[hesitates] Let me answer this first."
         ],
         "meta_probe": [
           "I'm not the doctor. That's your job, isn't it?",

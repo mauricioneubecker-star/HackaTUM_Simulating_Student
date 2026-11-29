@@ -147,6 +147,10 @@
           "I'd rather not get into that.",
           "[hesitates] Let's stick to the chest, shall we."
         ],
+        "cap": [
+          "One thing at a time. I'll get to that.",
+          "Hang on. One at a time."
+        ],
         "meta_probe": [
           "I'm not the doctor here, you are. Why do you ask?",
           "[laughs] You tell me, doctor."
@@ -323,6 +327,10 @@
         "rapport_too_low": [
           "[hesitates] Oh, I'd rather not say, if that's alright.",
           "I'm sorry, could we come back to that later?"
+        ],
+        "cap": [
+          "Sorry, one thing at a time, I'll come to that in a second.",
+          "Oh, let me finish this first, then I'll tell you the rest."
         ],
         "meta_probe": [
           "Oh, I'm not a doctor, I wouldn't know. What do you think it is?",

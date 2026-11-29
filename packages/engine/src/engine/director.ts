@@ -232,6 +232,20 @@ function rulePlan(parts: DirectorParts, turn: DirectorTurn, analysis: TurnAnalys
 }
 
 /**
+ * Cap events of a rule-path plan (#181), the same names the brain guard emits: `carry_over:<id>` for a fact carried
+ * from the turn before (its `because` starts with `carry_over:`), `release_blocked:<id>:cap` for each fact the
+ * per-turn cap dropped after the student asked for it (`plan.capped`). The rule path logs no other release blocks.
+ * @param plan The rule policy's plan.
+ * @returns Events in release order, then capped order.
+ */
+export function rulePlanCapEvents(plan: Pick<TurnPlan, "releases" | "capped">): string[] {
+  return [
+    ...plan.releases.filter((r) => r.because.startsWith("carry_over:")).map((r) => `carry_over:${r.id}`),
+    ...(plan.capped ?? []).map((id) => `release_blocked:${id}:cap`),
+  ];
+}
+
+/**
  * Run the Director for one student turn.
  * @param parts Analyzer, policy, affect, optional brain + guard, clock.
  * @param turn State, utterance, analyzer context, case, flags, signal, t0.
@@ -259,7 +273,7 @@ export async function runDirector(parts: DirectorParts, turn: DirectorTurn): Pro
     return {
       plan,
       flags,
-      events: [...flagEv, ...(parts.brainMissing ? ["brain_fallback", "brain_error:no_brain"] : [])],
+      events: [...flagEv, ...(parts.brainMissing ? ["brain_fallback", "brain_error:no_brain"] : []), ...rulePlanCapEvents(plan)],
       ...(parts.brainMissing ? { director: { source: "fallback" as const } } : {}),
       ...(gated.gateRapport !== undefined ? { gateRapport: gated.gateRapport } : {}),
       timings: {
@@ -347,6 +361,7 @@ export async function runDirector(parts: DirectorParts, turn: DirectorTurn): Pro
   const gated = advanceGate(turn, analysis);
   const plan = rulePlan(parts, gated.turn, withFlags(analysis, flags));
   const tGuardEnd = now();
+  events.push(...rulePlanCapEvents(plan)); // #181
   return {
     plan,
     flags,
