@@ -38,6 +38,8 @@ export function createMarkupParser(allowedTags: EmotionTag[]): MarkupParserWithW
    * clean text never ends with a space.
    */
   let owed: "none" | "soft" | "hard" = "none";
+  /** True when markup was stripped since the last visible char (#198: a held space before punctuation is then dropped). */
+  let markupSince = false;
   const tagEvents: { offset: number; tag: EmotionTag }[] = [];
   const refEvents: { offset: number; ref: FactId | IceId }[] = [];
 
@@ -52,19 +54,23 @@ export function createMarkupParser(allowedTags: EmotionTag[]): MarkupParserWithW
       return "";
     }
     let out = "";
-    if (owed === "hard" || (owed === "soft" && !/[.,!?;:)]/.test(c))) {
+    // #198: "night {F-rest}." -> "night." (the held space goes when punctuation follows the marker).
+    const punct = /[.,!?;:)]/.test(c);
+    if ((owed === "hard" && !(markupSince && punct)) || (owed === "soft" && !punct)) {
       // Tags recorded right before this space belong to the following sentence.
       for (const e of tagEvents) if (e.offset === clean.length) e.offset++;
       clean += " ";
       out = " ";
     }
     owed = "none";
+    markupSince = false;
     clean += c;
     return out + c;
   }
 
   /** Marks stripped markup: a space is owed if the text so far ends without one. */
   function stripped(): void {
+    markupSince = true;
     if (clean !== "" && owed === "none") owed = "soft";
   }
 
