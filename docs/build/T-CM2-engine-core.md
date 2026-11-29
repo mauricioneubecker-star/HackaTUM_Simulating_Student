@@ -1,5 +1,7 @@
 # T-CM2 — Engine core (cases, Director, session, engine facade, CLI, turn log)
 
+**#180 / D-RM5 update (2026-11-29):** CONTRACTS §1/§5 0.4.0 supersedes older unrestricted non-teaching disclosure wording below (kept). Normal fact routes are checked; extra volunteering is explicitly disease-unrelated, opted in and gated by one shared seeded 30% turn opportunity, at most one. Asked case-authored negatives are direct qualified Speaker targets, not synthetic fact releases. No symptom may be invented, even without an explicit negative.
+
 > Self-contained brief. Read first: `CLAUDE.md`, [`docs/build/README.md`](README.md),
 > `coordination/CONTRACTS.md` §1, §3, §5, and `packages/shared/src/{case,runtime,turnlog,encounter}.ts`.
 > Branch: `t-cm2-engine` · Issue: [#1](https://github.com/mauricioneubecker-star/HackaTUM_Simulating_Student/issues/1) (`T-CM2`) · Area: `patient-engine`.

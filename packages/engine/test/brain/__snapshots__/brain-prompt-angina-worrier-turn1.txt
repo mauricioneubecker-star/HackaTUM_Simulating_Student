@@ -25,7 +25,7 @@ deltas keys: anxiety, irritation, sadness, pain, embarrassment, rapport
 ## Rules
 - Topics: for each topic the utterance asks about, quote at most 6 words of the current utterance as evidence. No quote, no topic.
 - past_history also covers broad questions about the patient's own illnesses, conditions or health problems ("Any medical conditions?").
-- Releases: facts this utterance addresses; for each, quote the student's words that ask for it as evidence. Additionally a fact without [TP] may be volunteered (addressedBy volunteered, empty evidence) when it fits the persona's style.
+- Releases: facts this utterance addresses; quote the student's words that ask for it as evidence and match the printed topics or acts. Extra volunteering needs an explicit volunteer unrelated marker, no [TP], and a fitting persona style (addressedBy volunteered, empty evidence). The engine permits at most one on a shared 30% turn opportunity; do not roll another chance yourself. Unmarked clinical facts and negatives need their question or authored opening/open-question route.
 - Evidence: a contiguous run of the student's words, copied exactly; it never contains ‹ or › (quote the words before or after them).
 - Any fact or ICE item with a printed gate needs rapport at or above it.
 - A [TP] release needs one of its topics in your analysis.topics this turn (or one of its also-acts in analysis.acts); open questions release only [TP]s with reveal open_question and no gate or untruth; reveal spontaneous [TP]s also on turn 1. Never volunteered.
@@ -62,7 +62,7 @@ Chief complaint: chest tightness when climbing stairs
 - F-bp-history | risk_factor | reveal specific_question | topics past_history | truth: hypertension diagnosed 5 years ago | lay: "They said my blood pressure was high, about five years ago."
 - F-family | risk_factor | reveal specific_question | topics family_history | truth: father: myocardial infarction at 52 | lay: "My father had a heart attack at fifty-two."
 - F-allergy | background | reveal specific_question | topics allergies | truth: no known drug allergies | lay: "No allergies that I know of."
-- F-headache | red_herring | reveal spontaneous | topics associated_symptoms, stress | truth: dull band-like headache after long working days, no red flags | lay: "And I get a heavy pressure in my head after work too, but that's just stress."
+- F-headache | red_herring | volunteer unrelated | reveal spontaneous | topics associated_symptoms, stress | truth: dull band-like headache after long working days, no red flags | lay: "And I get a heavy pressure in my head after work too, but that's just stress."
 - F-work | background | reveal specific_question | topics occupation | truth: works full time, long shifts, mostly sitting | lay: "I assist at a kindergarten, mostly sitting down with the little ones."
 Pertinent negatives (the patient does not have these): no fever; no cough; no leg swelling; no palpitations or racing heart; no fainting; no heartburn or reflux; no sweating or nausea with the pain; no pain in jaw or neck; no pain on pressing the chest or on deep breath; no dizziness; no weight loss; no heart disease; no leg pain when walking
 

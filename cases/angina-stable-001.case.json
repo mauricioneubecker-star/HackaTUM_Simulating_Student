@@ -157,7 +157,7 @@
         "keywords": ["allergy", "allergic"]
       },
       {
-        "id": "F-headache", "category": "symptom", "relevance": "red_herring",
+        "id": "F-headache", "category": "symptom", "relevance": "red_herring", "volunteer": "unrelated",
         "truth": "dull band-like headache after long working days, no red flags",
         "lay": "And I get a heavy pressure in my head after work too, but that's just stress.",
         "reveal": "spontaneous",

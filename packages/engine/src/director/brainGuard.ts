@@ -17,7 +17,8 @@
  *     fact's one legal next stage (`stage_coerced:<id>:<proposed>><next>`, #71; done facts stay `illegal_step`), and the shared predicate
  *     `isReleaseAllowed` evaluated on the guarded analysis: teaching points (key / untruth / rapport gate) need
  *     their case trigger to fire from the brain's topics / acts (reveal, rapport gate on `min(rapport,
- *     gateRapport)`, `caughtWhen` with D-CM19); other facts: the brain decides addressing. Caps: min(3,
+ *     gateRapport)`, `caughtWhen` with D-CM19). Since D-RM5 all facts need their normal route, with an extra
+ *     30% opportunity only for explicitly unrelated, hidden non-teaching facts. Caps: min(3,
  *     maxSentences) facts, ≤ MAX_OPEN_QUESTION_PICKS open-question picks, ≤ 1 ICE. Blocked →
  *     `release_blocked:<id>:<rule>`.
  *  2a. Carry-over (#181): facts the cap dropped on the turn before (`FactState.cappedAtTurn`) go first, at most
@@ -91,6 +92,7 @@ import { factStateOf, gateRapportOf, isRuleWarm } from "./releaseAllowed.js";
 import { findAbbreviations } from "../eval/lexicon.js";
 import { ACT_LEXICON } from "./lexicon.js";
 import { guardOrders, insideOrderEvidence, ORDER_GUARD_EVENT, planOrders } from "../diagnostics/orderGuard.js"; // #135
+import { BACKGROUND_VOLUNTEER_PROBABILITY, canVolunteer, volunteerDraw } from "./volunteering.js";
 
 /** Max ICE items the brain may release per turn (CONTRACTS §1: ≤ 1 ICE item per open question). */
 export const MAX_BRAIN_ICE_PER_TURN = 1;
@@ -414,6 +416,8 @@ interface LeakSource {
 
 /** Options of {@link BrainGuard}. */
 export interface BrainGuardOptions {
+  /** #180: reproducible volunteering opportunity (EngineConfig.seed), session id is the default seed. */
+  seed?: number;
   /**
    * Add the rule floor (#80, {@link BrainGuard.applyRuleFloor}): teaching points the rule policy releases this turn
    * and the brain omitted. Default true (the engine's `createBrainGuard`); false checks the brain's proposals only
@@ -436,6 +440,7 @@ export class BrainGuard {
   private readonly factKeywords: ReadonlyMap<FactId, readonly string[]>;
   private readonly gatedTopics: ReadonlyMap<QuestionTopic, number>;
   private readonly ruleFloor: boolean;
+  private readonly seed: number | undefined;
   /** Normalised symptom terms of the case's pertinent negatives ("no fever" -> "fever"), #116. */
   private readonly negativeTerms: readonly string[];
   /** Anxious / verbose persona (case `behaviour.style`): an `irritated` direction becomes `worry` (#118). */
@@ -456,6 +461,7 @@ export class BrainGuard {
   ) {
     this.policy = new RuleDisclosurePolicy(caseFile, personaId, profile);
     this.ruleFloor = opts.ruleFloor ?? true;
+    this.seed = opts.seed;
     const style = caseFile.personas.find((p) => p.id === personaId)?.personality.behaviour.style;
     this.reExplainsWithWorry = style === "anxious" || style === "verbose";
     this.monitor = buildActorMonitorView(caseFile, personaId);
@@ -567,6 +573,7 @@ export class BrainGuard {
 
     // Step 2a (#181): facts carried from the turn before go first.
     const releases: FactRelease[] = [];
+    const volunteers: FactRelease[] = [];
     const capped: FactId[] = [];
     const carried = this.carriedReleases(state, analysis, gate);
     const carriedIds = new Set<string>(carried.map((r) => r.id));
@@ -608,9 +615,21 @@ export class BrainGuard {
       // (no next stage) keeps the proposal and is blocked as illegal_step by the predicate.
       const toStage = coerceStage(rules.nextStage(fact, factStateOf(state, fact.id).stage), proposal.toStage);
       if (toStage !== proposal.toStage) events.push(`${GUARD_EVENT.STAGE_COERCED}${id}:${proposal.toStage}>${toStage}`);
-      const verdict = isTeachingPoint(fact)
-        ? rules.isReleaseAllowed(state, analysis, gate, id, toStage)
-        : rules.isReleaseAllowed(state, analysis, gate, id, toStage, { addressed: true });
+      // D-RM5: an unasked clinical fact is not made "addressed" by a brain label. Genuine topic/act answers and
+      // authored opening/open-question routes retain their rules. Only explicitly unrelated facts may volunteer.
+      let verdict = rules.isReleaseAllowed(state, analysis, gate, id, toStage);
+      if (!verdict.ok && verdict.rule === "no_trigger" && factStateOf(state, fact.id).stage === "hidden" && !analysis.acts.some((a) => a === "meta_probe" || a === "closing" || a === "unclear") && state.turn > 0 && canVolunteer(fact)) {
+        if (volunteerDraw(state, this.seed) >= BACKGROUND_VOLUNTEER_PROBABILITY) {
+          events.push(`volunteer_skipped:${id}:chance`);
+          blocked(id, "no_trigger");
+          continue;
+        }
+        verdict = rules.isReleaseAllowed(state, analysis, gate, id, toStage, { addressed: true });
+        if (verdict.ok) {
+          volunteers.push(releaseOf(fact, toStage, `volunteered:p0.3|${verdict.because}`));
+          continue; // asked and carried facts take priority; unsolicited facts never enter carry-over
+        }
+      }
       if (!verdict.ok) {
         if (verdict.rule === "rapport_gate") {
           for (const t of topicsOfFact(fact)) if (analysis.topics.includes(t)) withheldGatedTopics.add(t);
@@ -670,6 +689,14 @@ export class BrainGuard {
         blocked(r.id, "cap");
         capped.push(r.id as FactId);
       }
+    }
+
+    // At most one volunteered fact; one shared 30% opportunity, after every asked / carried / rule-floor answer.
+    for (const [index, r] of volunteers.entries()) {
+      if (index === 0 && releases.length < this.policy.maxReleases) {
+        releases.push(r);
+        events.push(`volunteer_allowed:${r.id}`);
+      } else blocked(r.id, "cap");
     }
 
     // Step 3: deflections, end, direction.
@@ -929,8 +956,9 @@ export function createBrainGuard(
   caseFile: MvpCaseFile,
   personaId: PersonaId,
   profile: Pick<PersonaProfile, "maxSentences">,
+  opts: BrainGuardOptions = {},
 ): BrainGuard {
-  return new BrainGuard(caseFile, personaId, profile);
+  return new BrainGuard(caseFile, personaId, profile, opts);
 }
 
 /** Everyday words ignored by the ICE overlap check. */

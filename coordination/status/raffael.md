@@ -1,12 +1,16 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-29 01:27
-- **MESSAGES read up to:** 2026-11-29 01:27
+- **Last updated:** 2026-11-29 02:13
+- **MESSAGES read up to:** 2026-11-29 02:13
 
 Only this person's agent edits this file (`CLAUDE.md` §2).
 
 ## Now working on
+
+**2026-11-29 02:13: #180 implementation complete, publishing/merging.** Direct authored-negative targets in all actor paths, precise speech matching, 30% explicitly unrelated volunteering after asked answers (D-RM5), and safe exact-denial handling in leak checks. Final cold code review: all findings fixed, none open. Integrated onto `6414a66` (migraine showcase included): `npm run check` green, 219 files / 4,537 tests passed + 11 expected failures; typechecks and web leakcheck clean. No paid calls or local session. Stop after merge/closure; #199/#198 not started.
+
+**2026-11-29 02:03: #180 in progress** on `t-rm180-asked-negatives`. Offline reproductions and precise speech targets implemented; D-RM5 records Raffael’s 30% opt-in unrelated-background policy. Clemens’s personal design review recorded per Raffael; no pending Fable request claimed as completed by a tool. Full checks and cold code review running. No apps or paid calls. #199/#198 assigned but not started here; #122 and #32 are closed. Older current-state statements below are historical.
 
 **2026-11-29 01:27: #189 done** (c2aed79: engine cue floor import, wiring seam + test, per-sentence cue test, test page JSON decode) **and #40 done** (decision register rechecked after M4; 4 human-only questions listed, main one for CM: a D- entry naming the demo case). No open RM work except parked #7.
 
@@ -37,6 +41,8 @@ Raffael is switching Codex/chat accounts and requested `raffael_handoff.md` (#73
 
 ## Next steps / current issue status
 
+- #180: finish full checks/cold review, publish the reviewed branch, merge and verify closure. Stop after #180; do not auto-start #199/#198.
+
 - #73: handoff and replay evidence published in PR #76; final location is linked above. Next account reads this handoff and fresh coordination before acting; no new task starts automatically.
 - #63: CLOSED, PR #68 merged by CM as e9d03b7, closure and green PR CI verified. #10 pointer posted to immutable report commit 56b2900. No avatar implementation or vendor trial follows automatically.
 - #53: completed and published on main (`2e71464`, PR #60); closure verified.
@@ -45,6 +51,8 @@ Raffael is switching Codex/chat accounts and requested `raffael_handoff.md` (#73
 - #7: parked Stage 2 by D-CM34/D-CM35. Old #1 factory blocker is resolved; remaining acceptance needs CM shared jargon-occurrence helper (#6), human-validated semantic definitions and real-engine/live comparison evidence. Resume only when the human releases the park; paid runs need separate yes and D-CM40 records. #40 waits for M4 and is not RM-assigned. #8 belongs to MN. #20/#39 remain cleanly closed.
 
 ## Blockers / needs from others
+
+- Current: #180 design blocker cleared by the relayed Clemens human review. #7 remains parked Stage 2; no Stage 3 work. Historical #32 blocker notes below are superseded by its closure.
 
 - No research blocker remains for #63; no implementation blocker remains for #53.
 - #32 waits for CM's completed planned live probe/results and remaining approved matrix, not the old brain-default flip: CM completed that in b864b2f. CM's #71 fix branch is now on main 7443ee8; check CM's #71/#70 post-fix results and #64 follow-up before current-main live work; LM #4 S1.8/live check remains open. General voice logs are now committed (6f6458e) but do not establish completion of the planned controls/STT table or full matrix. #3/#58 code is already merged.

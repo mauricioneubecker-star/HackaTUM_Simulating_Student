@@ -257,7 +257,7 @@ describe("buildBrainMessages: prefix content", () => {
       "- A bare doubt (\"Are you sure?\") is closed_question, never empathy_statement or reassurance; points_out_discrepancy needs a stated conflict.",
     ],
     ["rapport gate on any item", "Any fact or ICE item with a printed gate needs rapport at or above it."],
-    ["volunteering", "Additionally a fact without [TP] may be volunteered"],
+    ["volunteering", "Extra volunteering needs an explicit volunteer unrelated marker"],
     ["note rule", "never names or hints at an unreleased fact"],
     [
       "meta_probe act",

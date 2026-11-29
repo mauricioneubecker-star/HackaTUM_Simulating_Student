@@ -179,7 +179,7 @@ const RULE_LINES = [
   "## Rules",
   "- Topics: for each topic the utterance asks about, quote at most 6 words of the current utterance as evidence. No quote, no topic.",
   "- past_history also covers broad questions about the patient's own illnesses, conditions or health problems (\"Any medical conditions?\").",
-  "- Releases: facts this utterance addresses; for each, quote the student's words that ask for it as evidence. Additionally a fact without [TP] may be volunteered (addressedBy volunteered, empty evidence) when it fits the persona's style.",
+  "- Releases: facts this utterance addresses; quote the student's words that ask for it as evidence and match the printed topics or acts. Extra volunteering needs an explicit volunteer unrelated marker, no [TP], and a fitting persona style (addressedBy volunteered, empty evidence). The engine permits at most one on a shared 30% turn opportunity; do not roll another chance yourself. Unmarked clinical facts and negatives need their question or authored opening/open-question route.",
   "- Evidence: a contiguous run of the student's words, copied exactly; it never contains \u2039 or \u203a (quote the words before or after them).",
   "- Any fact or ICE item with a printed gate needs rapport at or above it.",
   "- A [TP] release needs one of its topics in your analysis.topics this turn (or one of its also-acts in analysis.acts); open questions release only [TP]s with reveal open_question and no gate or untruth; reveal spontaneous [TP]s also on turn 1. Never volunteered.",
@@ -254,6 +254,7 @@ function factLine(fact: MvpFact): string {
   const topics = topicsOfFact(fact);
   return (
     `- ${fact.id} ${isTeachingPoint(fact) ? "[TP] " : ""}| ${fact.relevance}` +
+    (fact.volunteer === "unrelated" ? " | volunteer unrelated" : "") +
     gateText(rapportGateOfFact(fact)) +
     (fact.reveal ? ` | reveal ${fact.reveal}` : "") +
     (topics.length ? ` | topics ${topics.join(", ")}` : "") +

@@ -65,7 +65,7 @@ export interface BrainGuard {
  * Builds the brain guard for one session (like `EngineDeps.policy`). Stream A's `createBrainGuard`
  * (`director/brainGuard.ts`) has this shape.
  */
-export type BrainGuardFactory = (caseFile: MvpCaseFile, personaId: PersonaId, profile: PersonaProfile) => BrainGuard;
+export type BrainGuardFactory = (caseFile: MvpCaseFile, personaId: PersonaId, profile: PersonaProfile, opts?: { seed?: number }) => BrainGuard;
 
 /** Engine-only extras on top of the shared `EngineDeps`. */
 export interface EngineExtras {

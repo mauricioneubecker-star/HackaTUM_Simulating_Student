@@ -353,7 +353,7 @@ describe.each(["P-impatient", "P-distrustful"])("t2dm-newonset-001 / %s", (perso
   it("a symptom outside the case (tummy pain) gets a not_in_case lay negative", () => {
     expect(at(key, 13).released).toEqual([]);
     expect(defl(at(key, 13))).toEqual(["bowel:not_in_case"]);
-    expect(at(key, 13).patientHeard).toBe("Not that I've noticed.");
+    expect(at(key, 13).patientHeard).toBe("No abdominal pain."); // #180: explicit authored denial
   });
 
   it("score card: the caught lie is lie_caught covered for Sabine and missed with the 'held' note for Tom", () => {

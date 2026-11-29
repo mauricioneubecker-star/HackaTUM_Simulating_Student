@@ -26,6 +26,8 @@ The three design documents: [requirements](requirements.md) · [architecture](ar
 | H-14 | Claude-drafted cases are marked `review: "unreviewed"` until the medical teammate approves *(D-CM67: the team has no medical teammate; an AI-agent review against the cited guidelines replaces the approval, recorded as `meta.reviewedBy: "AI agent review (<model>, <date>, #<issue>)"` and stated as "AI-reviewed, not clinician-reviewed"; [architecture §0b](architecture.md#0b-prototype-deviations-2026-11-28) P31)* | Team rule |
 | H-15 | Demo privacy: team voices or scripted speech, EU speech-to-text endpoint where possible, nothing stored | Research 11 |
 
+**Disclosure refinement (D-RM5, #180, 2026-11-29):** H-3 now checks normal topic/act or authored opening/open-question routes for all facts. Extra volunteering requires explicit case-author eligibility unrelated to the disease and one shared 30% turn opportunity, at most one fact. Asked case-authored pertinent negatives receive a direct qualified denial, even alongside a hidden-positive hedge; H-2 consistency includes never inventing a symptom absent from the case, whether or not it has an explicit negative. Earlier D-CM18 background freedom is superseded for this route (kept).
+
 ## Soft requirements (should / later)
 
 **Should (if the core is stable by Saturday night)**

@@ -879,6 +879,8 @@ export interface BrainOrder {
  * them; a flagged turn (TurnFlagger, `flag:<kind>`) or a brain `meta_probe` act releases nothing. Blocked releases →
  * turn-log events `release_blocked:<id>:<rule>`; `appraisal` deltas clamped to ±APPRAISAL_MAX_DELTA;
  * `direction.note` leak-checked (`direction_dropped_leak`).
+ * D-RM5 (#180) refines non-teaching fact routing: topic/act or authored opening/open-question route required;
+ * extra volunteering needs explicit disease-unrelated eligibility and the engine's one shared 30% turn opportunity.
  */
 export interface BrainDecision {
   /** Topics (each with evidence) and acts of the utterance. Topics without found evidence are dropped. */

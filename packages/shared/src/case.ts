@@ -205,6 +205,12 @@ export interface MvpFact {
   category: FactCategory;
   /** key = must-elicit (diagnosis, severity, safety); drives the debrief. Then risk_factor, background, red_herring. */
   relevance: "key" | "risk_factor" | "background" | "red_herring";
+  /**
+   * Case-author opt-in for an existing background/red-herring fact unrelated to the presenting disease (#180,
+   * D-RM5). Absence forbids unsolicited volunteering; never inferred from relevance. Teaching-point gates win.
+   * Direct answers and authored opening/open-question routes do not use the 30% volunteering opportunity.
+   */
+  volunteer?: "unrelated";
   /** Clinical truth; never spoken as is. */
   truth: string;
   /** Default lay answer once revealed ("Twenty a day, for thirty years."). */
@@ -214,7 +220,8 @@ export interface MvpFact {
   /**
    * How the fact comes out. Teaching points (D-CM18: `relevance === "key"`, or an `untruth`, or a `rapport>=x`
    * trigger, after persona `factOverrides`) are hard rules: the guard enforces it, so it is required for them
-   * (cases test). **Optional for all other facts (D-CM19):** then only a hint for the brain, and the
+   * (cases test). **Optional for all other facts (D-CM19):** historically a hint for the brain; since D-RM5
+   * (#180), their topic/act or authored opening/open-question route is checked too. Without a reveal, the
    * rules-only fallback derives it from the persona `disclosurePolicy`: open -> `open_question`,
    * guarded / minimising / concealing -> `specific_question` (never volunteered). The guard enforces legal
    * stage steps for all facts. A spontaneous teaching point (e.g. fatigue) may be `volunteered` on turns 0-1.
@@ -222,7 +229,7 @@ export interface MvpFact {
   reveal?: Reveal;
   /**
    * Extra or more specific conditions; default derives from `reveal`. Hard gate for teaching points; for other
-   * facts a hint for the brain and the input of the rules-only fallback `DIRECTOR=rules` (D-CM18).
+   * facts historically a hint (D-CM18); since D-RM5 also checked for addressed releases in the brain path.
    */
   triggers?: Trigger[];
   /** Words for the keyword mock patient (T-S6). */

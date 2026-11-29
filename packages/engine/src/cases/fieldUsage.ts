@@ -216,6 +216,7 @@ export const CASE_FIELD_USAGE: Readonly<Record<string, FieldUsage>> = {
   "medical.facts[].id": used("yes", [RELEASE, c("rules-director", "engine/src/engine/session.ts:createSessionState")]),
   "medical.facts[].category": used("indirect", [ACTOR, UI_FACT], "Family-history facts feed the diagnosis-term leak check; not in the speaker prompt."),
   "medical.facts[].relevance": used("yes", [VIEW, c("rules-director", "engine/src/director/policy.ts:RuleDisclosurePolicy"), c("debrief", "engine/src/debrief/referencePath.ts:deriveReferencePath")], "key => teaching point (hard release rule); orders candidates."),
+  "medical.facts[].volunteer": used("yes", [BRAIN_FACT, c("rules-director", "engine/src/director/volunteering.ts:canVolunteer")], "D-RM5: explicit disease-unrelated opt-in; one shared 30% turn opportunity, never a teaching-point bypass."),
   "medical.facts[].truth": used("indirect", [BRAIN_FACT, c("monitor", "engine/src/director/brainGuard.ts:leakSource"), c("speaker-prompt", "engine/src/engine/lieStance.ts:lieStanceFor")], "Never spoken as is; leak source and brain context."),
   "medical.facts[].lay": used("yes", [c("speaker-prompt", "engine/src/engine/session.ts:wordingOf"), c("rules-director", "engine/src/director/policy.ts:wordingFor")]),
   "medical.facts[].vague": used("yes", [c("speaker-prompt", "engine/src/engine/session.ts:wordingOf"), c("rules-director", "engine/src/director/policy.ts:wordingFor")]),

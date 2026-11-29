@@ -92,3 +92,33 @@ function partAsked(term: string, text: string): boolean {
 export function negativeAsked(negative: string, text: string): boolean {
   return pertinentNegativeTerms([negative]).some((t) => partAsked(t, text));
 }
+
+/**
+ * Spoken answers need more precise evidence than score credit (#180). Keep discriminating symptom words:
+ * cough alone never asks haemoptysis, dizziness never asks fainting, and exertion never asks leg pain.
+ * The original grouped entry is still indivisible (D-CM80), and its qualifiers must be kept by the speaker.
+ */
+export function negativeRequested(negative: string, text: string): boolean {
+  const precise: readonly NegativeRule[] = [
+    { term: /faint|collapse/, asked: /\b(faint\w*|pass(ed)? out|black(ed)? out|lose consciousness|collaps\w*)\b/i },
+    { term: /antibiotic/, asked: /\bantibiotics?\b/i },
+    { term: /leg pain|walking/, asked: /\b(leg (pain|cramps?)|pain in (your |the )?legs?|calf|calves|claudicat\w*)\b/i },
+    { term: /press|deep breath|chest wall/, asked: /\b(press(ing|ed)?|push(ing|ed)?|tender\w*|deep breath\w*|breathe in|breathing in|take a breath)\b/i },
+  ];
+  return pertinentNegativeTerms([negative]).some((term) => {
+    if (/blood|ha?emoptysis/.test(term)) {
+      // A shared word is not symptom evidence: blood pressure/sugar and blood in urine are not haemoptysis.
+      if (/cough|phlegm|sputum|ha?emoptysis/.test(term)) {
+        return /\bha?emoptysis\b/i.test(text) ||
+          /\b(cough\w*|spit\w*)\s+(?:(?:up|out|any|some|much|fresh|red)\s+){0,3}blood\b/i.test(text) ||
+          /\b(blood|bloody)\s+(?:(?:in|your|the|any|that)\s+){0,3}(phlegm|sputum|mucus|spit)\b/i.test(text) ||
+          /\bblood\s+(when|if|as)\s+(?:you\s+)?(cough\w*|spit\w*)\b/i.test(text) ||
+          /\bblood\s+in\s+(what|anything|something)\s+(?:you\s+)?(cough\w*|spit\w*|bring)\s+(up|out)\b/i.test(text) ||
+          /\b(phlegm|sputum|mucus|spit)\s+(?:(?:with|contains?|containing|have|has|any|some|red|fresh)\s+){0,3}(blood|bloody)\b/i.test(text);
+      }
+      return stemsAllPresent(term, text);
+    }
+    const rule = precise.find((r) => r.term.test(term));
+    return rule ? rule.asked.test(text) : partAsked(term, text);
+  });
+}

@@ -102,6 +102,7 @@ const FactSchema = z.looseObject({
   id: itemId("F-"),
   category: z.string().regex(new RegExp(`^(${FACT_CATEGORY_ROOTS.join("|")})(\\..+)?$`), "unknown fact category") as unknown as z.ZodType<FactCategory>,
   relevance: z.enum(["key", "risk_factor", "background", "red_herring"]),
+  volunteer: z.literal("unrelated").optional(),
   truth: z.string(),
   lay: z.string(),
   vague: z.string().optional(),

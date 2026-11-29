@@ -53,6 +53,7 @@ import { caseStems, caseWording } from "../slowbrain/memoryChecks.js";
 import type { AffectTrailEntry, SlowBrainInput } from "../slowbrain/prompt.js";
 import { SlowBrain } from "../slowbrain/slowBrain.js";
 import { canaryLine, createCanary, withCanaryCut, withSystemLine } from "../speaker/canary.js";
+import { askedNegatives } from "../speaker/askedNegatives.js";
 import { DEFAULT_HISTORY_TURNS } from "./config.js";
 import { buildSpeakerContext, plainSpeakerPrompt, speakerOrders, withoutOrders } from "./context.js";
 import { challengedUntruth } from "./lieStance.js";
@@ -68,6 +69,7 @@ interface Pending {
   plan: TurnPlan;
   run: ReplyRun;
   external: boolean;
+  askedNegatives: string[];
   /** Reply-owned abort (linked to the caller's signal); aborted on commit / autocommit so a late Speaker stops. */
   abort: AbortController;
   /** Removes the abort listener from the caller's signal (a long-lived signal must not collect one per turn). */
@@ -431,6 +433,7 @@ export class RealPatientEngine implements PatientEngine {
           this.factMap,
           this.persona.ice,
           this.facts.filter((f) => this.state.facts[f.id]?.stage === "hidden" && !released.has(f.id)),
+          p.askedNegatives,
         )
       : resolveMarkedSafely(plan, p.run, spoken);
     const result: CommitResult = { revealed: [], iceRevealed: [], unheard: [] };
@@ -473,7 +476,7 @@ export class RealPatientEngine implements PatientEngine {
     // `leak_suspect:<id>`, so the merged list is deduplicated (CONTRACTS §3 0.2.7).
     const stages: Record<string, FactStage> = {};
     for (const [id, fs] of Object.entries(this.state.facts)) stages[id] = fs.stage;
-    const events = [...new Set([...heard.events, ...checkActorText(text, this.monitor, { released: stages }), ...slowStart])];
+    const events = [...new Set([...heard.events, ...checkActorText(text, this.monitor, { released: stages, askedNegatives: p.askedNegatives }), ...slowStart])];
     return events.length ? { ...result, events } : result;
   }
 
@@ -756,7 +759,7 @@ export class RealPatientEngine implements PatientEngine {
           segmentInstructions: (tags) => deps.voiceStyler.instructions(profile.voice, plan.affect, tags),
         })
       : emptyReply({ now: deps.now, t0, base });
-    this.pending.set(replyId, { plan, run, external, abort, unlink });
+    this.pending.set(replyId, { plan, run, external, abort, unlink, askedNegatives: askedNegatives(ctx) });
     return {
       replyId,
       turn: plan.turn,
@@ -807,7 +810,7 @@ export function createRealEngine(
   const canary = createCanary();
   let brain: DirectorParts["brain"];
   if (config.director === "llm" && deps.brain) {
-    const guard: BrainGuard = deps.brainGuard(opts.caseFile, opts.personaId, p);
+    const guard: BrainGuard = deps.brainGuard(opts.caseFile, opts.personaId, p, config.seed === undefined ? {} : { seed: config.seed });
     brain = {
       // Canary hook for the brain (D-CM33 b): the marker line is appended to its system message here, engine-side,
       // so brain/prompt.ts stays unchanged; the brain's output is never spoken, a leak shows only via the actor.

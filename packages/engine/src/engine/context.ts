@@ -14,6 +14,7 @@ import type {
   TurnPlan,
 } from "@vip/shared";
 import { orderLines } from "../speaker/orderLines.js";
+import { askedNegatives } from "../speaker/askedNegatives.js";
 import { spotlightStudent, STUDENT_SAID_RULE } from "../speaker/spotlight.js";
 import { findAbbreviations } from "../eval/lexicon.js";
 import { lieStanceFor } from "./lieStance.js";
@@ -240,7 +241,11 @@ export function plainSpeakerPrompt(ctx: SpeakerContext): string {
   if (ctx.deflections.some((d) => d.reason !== "cap")) {
     lines.push("For anything else, say you haven't noticed it or would rather not say.");
   }
-  if (ctx.negatives.length) lines.push(`You do not have: ${ctx.negatives.join(", ")}.`);
+  const requestedNegatives = askedNegatives(ctx);
+  if (requestedNegatives.length) {
+    lines.push("Asked negatives: answer these directly alongside the released facts; keep qualifiers, never hedge these denials:", ...requestedNegatives);
+  }
+  if (ctx.negatives.length) lines.push(`You do not have (background only; deny only the Asked negatives this turn): ${ctx.negatives.join(", ")}.`);
   lines.push(...orderLines(ctx)); // #135
   if (ctx.end) lines.push(`End with: ${ctx.end.exitLine}`);
   return lines.join("\n");

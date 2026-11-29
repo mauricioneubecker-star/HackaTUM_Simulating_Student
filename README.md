@@ -2,6 +2,8 @@
 
 A virtual patient that medical students talk to in order to practise history taking (*Anamnese*). It has a medical background and a personality, speaks English with emotion, and reveals facts only when asked the right question (Avelios challenge, hackaTUM 2026).
 
+Disclosure policy: asked case-authored negatives get a direct qualified denial. Extra volunteering is limited to explicitly designated disease-unrelated facts, with one seeded 30% opportunity per eligible turn and at most one fact; no symptoms are invented, including when the case has no explicit negative. Direct answers and authored opening/open-question routes keep their disclosure rules ([D-RM5 / #180](coordination/DECISIONS.md)).
+
 ## Quick start
 
 ```bash

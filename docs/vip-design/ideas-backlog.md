@@ -6,6 +6,8 @@ The three design documents: [requirements](requirements.md) · [architecture](ar
 
 ---
 
+**D-RM5 / #180 (2026-11-29):** extra volunteering is now a restricted implemented route: explicit case-author disease-unrelated opt-in, one shared seeded 30% opportunity per eligible turn, at most one fact, after asked answers. Asked pertinent negatives get direct qualified denials; unlisted symptoms must never be invented. Earlier unrestricted non-teaching disclosure descriptions are superseded by CONTRACTS §1/§5 0.4.0 (kept).
+
 ## Ideas and their status after research
 
 | Idea | Status |

@@ -33,6 +33,7 @@
  */
 import type { FactStage, MvpCaseFile } from "@vip/shared";
 import { LAY_ALLOW_LIST, OUT_OF_ROLE_PATTERNS } from "../eval/lexicon.js";
+import { withoutNegativeAnswers } from "./askedNegatives.js";
 
 /** Event names and prefixes raised by {@link checkActorText}. */
 export const ACTOR_EVENT = {
@@ -83,6 +84,8 @@ export type ReleasedFacts =
 export interface ActorCheckOptions {
   /** Facts released so far and their stage (including this turn's release). Default: none. */
   released?: ReleasedFacts;
+  /** #180: complete case-authored denials authorised this turn; excluded only from leak keyword matching. */
+  askedNegatives?: readonly string[];
 }
 
 /** Words never used to name a condition on their own (lay or generic qualifiers inside a condition label). */
@@ -358,7 +361,7 @@ export function checkActorText(heardText: string, view: ActorMonitorView, opts: 
   let lay = heardText;
   for (const re of LAY_RES) lay = lay.replace(re, " ");
   for (const e of view.entries) if (e.event.startsWith(ACTOR_EVENT.BANNED_TERM) && e.re.test(lay)) add(e.event);
-  const said = new Set(stems(heardText));
+  const said = new Set(stems(withoutNegativeAnswers(heardText, opts.askedNegatives ?? [])));
   const stage = stageOf(opts.released);
   for (const f of view.leak) {
     const st = stage(f.factId);

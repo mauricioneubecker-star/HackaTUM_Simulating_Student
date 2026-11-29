@@ -108,7 +108,7 @@
         "keywords": ["medication", "tablets", "pills"]
       },
       {
-        "id": "F-knee", "category": "symptom", "relevance": "red_herring",
+        "id": "F-knee", "category": "symptom", "relevance": "red_herring", "volunteer": "unrelated",
         "truth": "right knee pain on stairs for years, unchanged",
         "lay": "My knee's been bad for years, but that's old news.",
         "reveal": "open_question",

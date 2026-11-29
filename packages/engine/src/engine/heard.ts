@@ -17,6 +17,7 @@
 import type { FactId, IceId, MvpFact, MvpIce, ParsedSentence, SpokenReport, TurnPlan } from "@vip/shared";
 import { NON_DISCRIMINATING_KEYWORDS } from "../director/caseView.js";
 import { toFirstPerson } from "./personShift.js";
+import { withoutNegativeAnswers } from "../speaker/askedNegatives.js";
 
 /** Share of a sentence's normalised characters that must be covered for it to count as heard. */
 export const HEARD_SENTENCE_COVERAGE = 0.9;
@@ -227,6 +228,7 @@ export function resolveUnmarked(
   facts: ReadonlyMap<FactId, MvpFact>,
   ice: readonly MvpIce[],
   hiddenUnreleased: readonly MvpFact[],
+  askedNegatives: readonly string[] = [],
 ): HeardResolution {
   const heardWordList = wordsOf(spoken.heardText);
   const heardWords = new Set(heardWordList);
@@ -262,11 +264,15 @@ export function resolveUnmarked(
       return [...wordsOf(t), ...wordsOf(toFirstPerson(t))];
     }),
   ]);
+  const leakText = withoutNegativeAnswers(spoken.heardText, askedNegatives);
+  const leakWords = wordsOf(leakText);
+  const leakWordSet = new Set(leakWords);
+  const leakNorm = normaliseChars(leakText);
   for (const fact of hiddenUnreleased) {
     const wordings = [fact.lay, fact.vague, fact.untruth?.kind === "contradiction" ? undefined : fact.untruth?.stated];
     const leaked =
-      wordings.some((w) => w !== undefined && matchesWording(heardWords, heardNorm, w, releasedWords)) ||
-      keywordHits(heardWordList, heardLower, fact.keywords, releasedWords) >= 2;
+      wordings.some((w) => w !== undefined && matchesWording(leakWordSet, leakNorm, w, releasedWords)) ||
+      keywordHits(leakWords, leakText.toLowerCase(), fact.keywords, releasedWords) >= 2;
     if (leaked) events.push(`leak_suspect:${fact.id}`);
   }
   return { facts: heardFacts, ice: heardIce, events };

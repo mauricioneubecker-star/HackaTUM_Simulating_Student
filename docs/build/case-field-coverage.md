@@ -11,7 +11,7 @@ realtime prompt, SpeakerContext), persona-factory (derived PersonaProfile), voic
 debrief, monitor (leak checks), validation (validate.ts only). Reaches patient: yes = shapes what the patient
 says or does; indirect = only via a brain/director decision or a leak check; no = UI, validation or debrief only.
 
-Totals: 125 schema leaf fields, 6 GAP (read by nothing), 48 more that never reach the patient.
+Totals: 126 schema leaf fields, 6 GAP (read by nothing), 48 more that never reach the patient.
 
 | Field | Consumed by | Reaches patient | Note / gap |
 | --- | --- | --- | --- |
@@ -61,6 +61,7 @@ Totals: 125 schema leaf fields, 6 GAP (read by nothing), 48 more that never reac
 | `medical.facts[].untruth.stated` | rules-director: `engine/src/director/policy.ts:wordingFor`<br>speaker-prompt: `engine/src/engine/lieStance.ts:lieStanceFor` | yes |  |
 | `medical.facts[].untruth.statements[]` | rules-director: `engine/src/director/policy.ts:wordingFor`<br>brain-prompt: `engine/src/brain/prompt.ts:untruthText` | yes |  |
 | `medical.facts[].vague` | speaker-prompt: `engine/src/engine/session.ts:wordingOf`<br>rules-director: `engine/src/director/policy.ts:wordingFor` | yes |  |
+| `medical.facts[].volunteer` | brain-prompt: `engine/src/brain/prompt.ts:factLine`<br>rules-director: `engine/src/director/volunteering.ts:canVolunteer` | yes | D-RM5: explicit disease-unrelated opt-in; one shared 30% turn opportunity, never a teaching-point bypass. |
 | `medical.pertinentNegatives[]` | speaker-prompt: `engine/src/engine/context.ts:buildSpeakerContext`<br>brain-prompt: `engine/src/brain/prompt.ts:caseLines`<br>debrief: `engine/src/debrief/referencePath.ts:deriveReferencePath` | yes |  |
 | `medical.referencePathRef` | **GAP** (none) | no | Deprecated, optional since §1 0.3.5 (#140): the debrief derives the path from facts (debrief/referencePath.ts); removed at the next breaking §1 bump. Owner: packages/engine/src/debrief/referencePath.ts. (#91) |
 | `medical.scenario.chiefComplaint` | brain-prompt: `engine/src/brain/prompt.ts:caseLines`<br>ui: `engine/src/encounter/caseDebug.ts:buildCaseDebug` | indirect | Not in the speaker prompt; the patient's wording comes from the persona opener. |

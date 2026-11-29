@@ -6,6 +6,7 @@
  */
 import type { EngineDeps, LlmStreamItem, Speaker, SpeakerContext } from "@vip/shared";
 import { orderReplyLines } from "../speaker/orderLines.js";
+import { askedNegatives, negativeReply, remainingNegatives } from "../speaker/askedNegatives.js";
 import { toFirstPerson } from "./personShift.js";
 import type { BrainGuardFactory } from "./types.js";
 
@@ -110,9 +111,11 @@ export class TemplateSpeaker implements Speaker {
     if (ctx.isOpening && ctx.opener) parts.push(sentence(ctx.opener));
     for (const f of ctx.factsNow) parts.push(`${sentence(f.say)} {${f.id}}`);
     for (const i of ctx.iceNow) parts.push(`${sentence(toFirstPerson(i.text))} {${i.id}}`);
-    const answered = ctx.factsNow.length + ctx.iceNow.length > 0;
+    const negative = negativeReply(remainingNegatives(askedNegatives(ctx), ctx.factsNow));
+    if (negative) parts.push(negative);
+    const answered = ctx.factsNow.length + ctx.iceNow.length > 0 || negative !== undefined;
     if (ctx.deflections.some((d) => d.reason === "meta_probe")) parts.push(TEMPLATE_LINES.metaProbe);
-    if (ctx.deflections.some((d) => d.reason === "not_in_case")) parts.push(TEMPLATE_LINES.notInCase);
+    if (!negative && ctx.deflections.some((d) => d.reason === "not_in_case")) parts.push(TEMPLATE_LINES.notInCase);
     if (!answered && ctx.deflections.some((d) => d.reason === "rapport_too_low")) parts.push(TEMPLATE_LINES.rapportTooLow);
     if (ctx.deflections.some((d) => d.reason === "cap")) parts.push(TEMPLATE_LINES.cap); // #181
     parts.push(...orderReplyLines(ctx, parts.length === 0)); // #135: ask-back last; "Okay, doctor." only when nothing else is said
