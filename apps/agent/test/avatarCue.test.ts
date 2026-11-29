@@ -3,6 +3,7 @@ import { ReadableStream } from "node:stream/web";
 import { describe, expect, it } from "vitest";
 import { voice } from "@livekit/agents";
 import { EMOTION_LABELS } from "@vip/shared";
+import { MIN_CUE_INTENSITY } from "@vip/engine";
 import { CUE_MIN_INTENSITY, cueTagFor, stripCueTags, withCueTag } from "../src/avatar/cue.js";
 
 describe("cueTagFor", () => {
@@ -12,6 +13,7 @@ describe("cueTagFor", () => {
     }
   });
   it("a stoic persona's faint positive cue at the #157 floor (0.2) still goes out; just below it does not", () => {
+    expect(CUE_MIN_INTENSITY).toBe(MIN_CUE_INTENSITY); // #189: the engine's floor (#157), not a copy
     expect(CUE_MIN_INTENSITY).toBe(0.2);
     expect(cueTagFor({ label: "happy", intensity: 0.2 })).toBe("[happy] ");
     expect(cueTagFor({ label: "warm", intensity: 0.24 })).toBe("[warm] ");

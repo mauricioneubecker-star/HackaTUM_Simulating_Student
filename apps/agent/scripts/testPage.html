@@ -18,6 +18,21 @@
 <script type="module">
 import { Room, RoomEvent, Track } from "/livekit-client.esm.mjs";
 const $ = (id) => document.getElementById(id);
+// #93 CP2 / #189: with the Anam avatar on, lk.transcription comes as JSON lines ({"text": …}\n) and a reply starts
+// with a Director Notes cue tag ([warm]). Same decoding as the web (apps/web/src/voice/livekitTransport.ts).
+const CUE_TAG = /\[(?:happy|warm|playful|curious|supportive|concerned|sad|surprised|angry|distressed|laughter)\]\s?/g;
+const transcriptDecoder = () => {
+  let mode = "unknown", buf = "";
+  const textOf = (l) => { if (!l.trim()) return ""; try { const v = JSON.parse(l); return typeof v.text === "string" ? v.text : ""; } catch { return ""; } };
+  return {
+    push(chunk) {
+      if (mode === "unknown") { if (!chunk.trim()) return chunk; mode = chunk.trimStart().startsWith("{") ? "json" : "plain"; }
+      if (mode === "plain") return chunk;
+      buf += chunk; const lines = buf.split("\n"); buf = lines.pop() ?? ""; return lines.map(textOf).join("");
+    },
+    end() { const rest = mode === "json" ? textOf(buf) : ""; buf = ""; return rest; },
+  };
+};
 const status = (s) => ($("status").textContent = s);
 const fail = (e) => ($("err").textContent = String(e?.message ?? e));
 let room;
@@ -39,7 +54,9 @@ $("go").onclick = async () => {
       const line = document.createElement("div");
       $("tr").append(line);
       let text = "";
-      try { for await (const chunk of reader) { text += chunk; line.textContent = `${identity}: ${text}`; } } catch (e) { fail(e); }
+      const dec = transcriptDecoder();
+      const show = () => (line.textContent = `${identity}: ${text.replace(CUE_TAG, "")}`);
+      try { for await (const chunk of reader) { text += dec.push(chunk); show(); } text += dec.end(); show(); } catch (e) { fail(e); }
     });
     room.registerTextStreamHandler("vip.state", async (reader) => {
       try { $("st").textContent += (await reader.readAll()) + "\n"; } catch (e) { fail(e); }

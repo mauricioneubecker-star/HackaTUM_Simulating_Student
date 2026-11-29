@@ -1,6 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { EMOTION_LABELS } from "@vip/shared";
 import { createTestPageHandler } from "../scripts/testPage.js";
 
 let server: Server;
@@ -42,5 +43,18 @@ describe("test page server", () => {
   it("rejects a bad persona or case with 400", async () => {
     expect((await fetch(`${base}/token?case=angina-stable-001&persona=evil`)).status).toBe(400);
     expect((await fetch(`${base}/token?case=../x&persona=P-worrier`)).status).toBe(400);
+  });
+
+  it("#189: decodes the avatar's JSON-line transcript and strips every cue tag (labels in sync with EMOTION_LABELS)", async () => {
+    const html = await (await fetch(`${base}/`)).text();
+    const labels = /const CUE_TAG = \/\\\[\(\?:([a-z|]+)\)/.exec(html)?.[1]?.split("|");
+    expect(labels?.sort()).toEqual(EMOTION_LABELS.filter((l) => l !== "neutral").sort());
+    const src = /const transcriptDecoder = (\(\) => \{[\s\S]*?\n\});/.exec(html)?.[1];
+    const make = new Function(`return ${src}`)() as () => { push(c: string): string; end(): string };
+    const json = make();
+    const text = json.push('{"text":"[warm]","end_time":0.1}\n{"text":" Thank"') + json.push(',"start_time":0.2}\n{"text":" you."}') + json.end();
+    expect(text).toBe("[warm] Thank you.");
+    const plain = make();
+    expect(plain.push("Now ") + plain.push("and then.") + plain.end()).toBe("Now and then.");
   });
 });
