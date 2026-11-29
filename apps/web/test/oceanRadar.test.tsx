@@ -33,6 +33,13 @@ describe("OceanRadar", () => {
     expect(radarPoint(0, -5, 100, 100)).toBe(radarPoint(0, 20, 100, 100));
   });
 
+  it("labels every axis with its letter and score, with the full trait name as title text", () => {
+    const { container } = render(<OceanRadar ocean={OCEAN} />);
+    const texts = [...container.querySelectorAll("text")].map((t) => t.textContent);
+    expect(texts).toEqual(["Openness: 62O 62", "Conscientiousness: 48C 48", "Extraversion: 30E 30", "Agreeableness: 75A 75", "Neuroticism: 20N 20"]);
+    expect(container.querySelector("text title")?.textContent).toBe("Openness: 62");
+  });
+
   it("honours size", () => {
     const { container } = render(<OceanRadar ocean={OCEAN} size={240} />);
     expect(container.querySelector("svg")!.getAttribute("width")).toBe("240");

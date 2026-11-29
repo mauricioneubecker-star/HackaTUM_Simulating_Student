@@ -89,6 +89,17 @@ describe("Picker with the Generate patient tile (#219)", () => {
     expect(onStart).not.toHaveBeenCalled();
   });
 
+  it("the recent list shows each patient's portrait, or initials without one", async () => {
+    const face = drawn().appearance!.face;
+    show(fakeLab([
+      { caseId: "gen-a", personaName: "Hans Keller", age: 73, sex: "male", createdAt: "2026-11-29T10:00:00Z", appearance: { lookId: "look-m-70s-01", portrait: "looks/look-m-70s-01.webp", face, quality: "good" } },
+      { caseId: "gen-b", personaName: "Anna Roth", age: 30, sex: "female", createdAt: "2026-11-29T09:00:00Z", appearance: { lookId: null, face, quality: "fallback" } },
+    ]));
+    const list = await screen.findByRole("region", { name: "Recently generated" });
+    expect(list.querySelectorAll("img.look-portrait")).toHaveLength(1);
+    expect(list.querySelector(".look-portrait--initials")?.textContent).toBe("A");
+  });
+
   it("choosing an authored radio again hands the footer Start back to the authored case", async () => {
     const { onStart } = show(fakeLab([{ caseId: "gen-x", personaName: "Hans Keller", age: 73, sex: "male", createdAt: "2026-11-29T10:00:00Z" }]));
     fireEvent.click((await screen.findByRole("region", { name: "Recently generated" })).querySelector("button")!);

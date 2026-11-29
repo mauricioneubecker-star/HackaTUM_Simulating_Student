@@ -121,7 +121,7 @@ export function RecipeForm({ catalog, recipe }: RecipeFormProps) {
         </label>
       ) : null}
       {filter ? (
-        <div className="recipe__field recipe__field--sub recipe__filter">
+        <div className="recipe__field--sub recipe__filter">
           <label>
             <span>Age from</span>
             <input type="number" min={catalog.rowFacets.ageMin} max={catalog.rowFacets.ageMax} value={filter.ageMin ?? ""} placeholder={String(catalog.rowFacets.ageMin)} onChange={(e) => recipe.pin("person", { ...filter, ageMin: e.target.value === "" ? undefined : Number(e.target.value) })} />
@@ -164,7 +164,7 @@ export function RecipeForm({ catalog, recipe }: RecipeFormProps) {
         </select>
       </label>
       {personality?.kind === "ocean" ? (
-        <div className="recipe__field recipe__field--sub recipe__sliders">
+        <div className="recipe__field--sub recipe__sliders">
           {TRAITS.map(({ dim, label }) => (
             <label key={dim}>
               <span>{label}</span>
@@ -175,26 +175,29 @@ export function RecipeForm({ catalog, recipe }: RecipeFormProps) {
         </div>
       ) : null}
 
-      <div className="recipe__field recipe__seed">
+      <div className="recipe__seed">
         <label>
           <span>Seed</span>
           <input type="number" min={0} value={request.seed} onChange={(e) => recipe.setSeed(Number(e.target.value))} />
         </label>
-        <button type="button" onClick={() => recipe.redraw()}>Draw again</button>
-        {drawn ? (
-          <span className="recipe__code">
-            <code>{drawn.recipe.code}</code>
-            <button
-              type="button"
-              onClick={() => {
-                void navigator.clipboard?.writeText(drawn.recipe.code).then(() => setCopied(true), () => setCopied(false));
-              }}
-            >
-              {copied ? "Copied" : "Copy recipe"}
-            </button>
-          </span>
-        ) : null}
+        <button type="button" className="btn btn--secondary btn--sm" onClick={() => recipe.redraw()}>
+          Draw again
+        </button>
       </div>
+      {drawn ? (
+        <div className="recipe__code">
+          <code title="Recipe code: the same code reproduces this patient">{drawn.recipe.code}</code>
+          <button
+            type="button"
+            className="btn btn--secondary btn--sm"
+            onClick={() => {
+              void navigator.clipboard?.writeText(drawn.recipe.code).then(() => setCopied(true), () => setCopied(false));
+            }}
+          >
+            {copied ? "Copied" : "Copy recipe"}
+          </button>
+        </div>
+      ) : null}
     </form>
   );
 }

@@ -13,6 +13,7 @@ import { personaPortrait } from "../personaPortrait.js";
 import { ageSexLabel, pipelineLabel, settingLabel } from "./labels.js";
 import { labErrorMessage, type CaseLabApi } from "../api/client.js";
 import type { LabPlayOptions } from "./CaseLab.js";
+import { LookPortrait } from "./LookPortrait.js";
 import { GeneratePatient, type GeneratedTarget } from "./GeneratePatient.js";
 import { PersonBuilder, useLabData } from "./PersonBuilder.js";
 
@@ -305,23 +306,6 @@ export function Picker({
         ))}
       </div>
 
-      {labOn && recent.length > 0 && (
-        <section className="picker__recent" aria-label="Recently generated">
-          <p className="picker__builder-title">Recently generated</p>
-          <ul className="picker__recent-list">
-            {recent.map((r) => (
-              <li key={r.caseId}>
-                <button type="button" className="btn btn--secondary" aria-pressed={picked?.caseId === r.caseId} onClick={() => pickRecent(r)}>
-                  {r.personaName}, {r.age} {r.sex === "male" ? "m" : "f"}
-                  {r.disease ? ` · ${r.disease}` : ""}
-                </button>
-              </li>
-            ))}
-          </ul>
-          {recentError && <p className="lab__error" role="alert">{recentError}</p>}
-        </section>
-      )}
-
       {lab && onLabPlay && generating && (
         <section className="picker__generate" aria-label="Tutor: generate a patient">
           <GeneratePatient
@@ -333,6 +317,26 @@ export function Picker({
               loadRecent();
             }}
           />
+        </section>
+      )}
+
+      {labOn && recent.length > 0 && (
+        <section className="picker__recent" aria-label="Recently generated">
+          <p className="picker__builder-title">Recently generated</p>
+          <ul className="picker__recent-list">
+            {recent.slice(0, 6).map((r) => (
+              <li key={r.caseId}>
+                <button type="button" className="btn btn--secondary" aria-pressed={picked?.caseId === r.caseId} onClick={() => pickRecent(r)}>
+                  <LookPortrait look={r.appearance} name={r.personaName} size={28} />
+                  <span>
+                    {r.personaName}, {r.age} {r.sex === "male" ? "m" : "f"}
+                    {r.disease ? ` · ${r.disease}` : ""}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {recentError && <p className="lab__error" role="alert">{recentError}</p>}
         </section>
       )}
 

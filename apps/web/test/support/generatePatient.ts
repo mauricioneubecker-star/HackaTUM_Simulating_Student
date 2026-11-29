@@ -40,12 +40,13 @@ export const CATALOG: CaseFactoryCatalogResponse = {
 export function drawn(over: Partial<CaseFactoryDrawResponse> = {}): CaseFactoryDrawResponse {
   return {
     recipe: { seed: 7, disease: "angina-stable", person: { kind: "row", row: 3 }, personality: { kind: "drawn" }, code: "v1:angina-stable:7:r3:drawn" },
-    person: { kind: "row", age: 73, sex: "male", occupation: "Rentner", place: "Soest, NRW" },
+    person: { kind: "row", age: 73, sex: "male", occupation: "retired"},
     personality: { ocean: { O: 62, C: 48, E: 30, A: 75, N: 20 }, behaviour: BEHAVIOUR, salient: ["Rather reserved.", "Easygoing and cooperative."] },
     explain: { row: 3, accepted: true, enriched: false, constraints: [{ id: "C-age", status: "pass", message: "person is 73 (hard) → ok" }], text: "" },
     attempts: [],
     caseId: "gen-angina-stable-r3-s7",
     availability: "cached",
+    appearance: { lookId: "look-m-70s-01", portrait: "looks/look-m-70s-01.webp", face: { hair: "bald", hairTone: "white", skinTone: 3, ageMarks: 3, glasses: false, facialHair: "none", shirt: 0 }, quality: "good" },
     ...over,
   };
 }

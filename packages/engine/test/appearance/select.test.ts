@@ -203,7 +203,7 @@ describe("invariance (property test with a seeded generator)", () => {
 describe("toCaseSummary", () => {
   it("fills PersonaSummary.appearance with the look and never a provider id", () => {
     const s = toCaseSummary(loadRepoCase("angina-stable-001"));
-    expect(s.personas[0]?.appearance).toMatchObject({ lookId: "look-m-60s-01", quality: "good", portrait: "personas/P-downplayer.webp" });
+    expect(s.personas[0]?.appearance).toMatchObject({ lookId: "look-m-60s-01", quality: "good", portrait: "looks/look-m-60s-01.webp" });
     expect(JSON.stringify(s)).not.toMatch(/avatarId|a64dd018/);
   });
 });

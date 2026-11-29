@@ -9,7 +9,7 @@ export interface OceanRadarProps {
   ocean: CaseFactoryOcean;
   /** A second profile drawn as a dashed outline (e.g. the drawn personality next to a pinned one). */
   compare?: CaseFactoryOcean;
-  /** Side length in px (default 180). */
+  /** Side length in px (default 180; the preview uses 280, the result card 150). */
   size?: number;
 }
 
@@ -32,24 +32,26 @@ const MAX = 80;
  * @param i Axis index (0 = top, clockwise).
  * @param score T-score (clamped to 20..80).
  * @param radius Radius of the 80 ring in px.
- * @param c Centre coordinate.
+ * @param c Centre x coordinate.
+ * @param cy Centre y coordinate (default: same as `c`).
  * @returns `x,y` as a string.
  */
-export function radarPoint(i: number, score: number, radius: number, c: number): string {
+export function radarPoint(i: number, score: number, radius: number, c: number, cy: number = c): string {
   const t = (Math.min(MAX, Math.max(MIN, score)) - MIN) / (MAX - MIN);
   const a = -Math.PI / 2 + (i * 2 * Math.PI) / AXES.length;
-  return `${(c + Math.cos(a) * radius * t).toFixed(1)},${(c + Math.sin(a) * radius * t).toFixed(1)}`;
+  return `${(c + Math.cos(a) * radius * t).toFixed(1)},${(cy + Math.sin(a) * radius * t).toFixed(1)}`;
 }
 
 /**
  * Closed polygon of a profile.
  * @param o Scores.
  * @param radius Radius of the 80 ring.
- * @param c Centre coordinate.
+ * @param c Centre x coordinate.
+ * @param cy Centre y coordinate.
  * @returns SVG `points` value.
  */
-function polygon(o: CaseFactoryOcean, radius: number, c: number): string {
-  return AXES.map((a, i) => radarPoint(i, o[a.dim], radius, c)).join(" ");
+function polygon(o: CaseFactoryOcean, radius: number, c: number, cy: number): string {
+  return AXES.map((a, i) => radarPoint(i, o[a.dim], radius, c, cy)).join(" ");
 }
 
 /**
@@ -68,24 +70,29 @@ function scoreList(o: CaseFactoryOcean): string {
  */
 export function OceanRadar({ ocean, compare, size = 180 }: OceanRadarProps) {
   const c = size / 2;
-  const radius = size / 2 - 22; // room for the axis letters
-  const ring = (score: number): string => AXES.map((_, i) => radarPoint(i, score, radius, c)).join(" ");
+  // The pentagon's lower vertices sit at 0.81 of the radius: the centre moves up a little and the canvas is shorter, so there is no empty band below.
+  const height = Math.round(size * 0.9);
+  const cy = c - size * 0.03;
+  const radius = size / 2 - 34; // room for the axis labels (letter and score)
+  const ring = (score: number): string => AXES.map((_, i) => radarPoint(i, score, radius, c, cy)).join(" ");
   const label = `Personality scores (T-scores, 50 is average): ${scoreList(ocean)}.${compare ? ` Compared with: ${scoreList(compare)}.` : ""}`;
   return (
-    <svg className="ocean-radar" width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label}>
+    <svg className="ocean-radar" width={size} height={height} viewBox={`0 0 ${size} ${height}`} role="img" aria-label={label}>
       <polygon className="ocean-radar__ring" points={ring(MAX)} fill="none" stroke="currentColor" strokeOpacity="0.25" />
       <polygon className="ocean-radar__ring ocean-radar__ring--mean" points={ring(50)} fill="none" stroke="currentColor" strokeOpacity="0.6" strokeDasharray="3 3" data-testid="ocean-radar-50" />
       {AXES.map((a, i) => {
-        const [x2, y2] = radarPoint(i, MAX, radius, c).split(",");
-        return <line key={a.dim} x1={c} y1={c} x2={x2} y2={y2} stroke="currentColor" strokeOpacity="0.2" />;
+        const [x2, y2] = radarPoint(i, MAX, radius, c, cy).split(",");
+        return <line key={a.dim} x1={c} y1={cy} x2={x2} y2={y2} stroke="currentColor" strokeOpacity="0.2" />;
       })}
-      {compare ? <polygon className="ocean-radar__compare" points={polygon(compare, radius, c)} fill="none" stroke="currentColor" strokeOpacity="0.7" strokeDasharray="4 3" strokeWidth="1.5" /> : null}
-      <polygon className="ocean-radar__shape" points={polygon(ocean, radius, c)} fill="var(--c-accent, #3456d1)" fillOpacity="0.25" stroke="var(--c-accent, #3456d1)" strokeWidth="2" />
+      {compare ? <polygon className="ocean-radar__compare" points={polygon(compare, radius, c, cy)} fill="none" stroke="currentColor" strokeOpacity="0.7" strokeDasharray="4 3" strokeWidth="1.5" /> : null}
+      <polygon className="ocean-radar__shape" points={polygon(ocean, radius, c, cy)} fill="var(--c-accent, #3456d1)" fillOpacity="0.25" stroke="var(--c-accent, #3456d1)" strokeWidth="2" />
       {AXES.map((a, i) => {
-        const [x, y] = radarPoint(i, MAX + 9, radius, c).split(",");
+        const [x, y] = radarPoint(i, MAX + 13, radius, c, cy).split(",");
+        const anchor = Number(x) < c - 4 ? "end" : Number(x) > c + 4 ? "start" : "middle";
         return (
-          <text key={a.dim} x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize="11" fill="currentColor" aria-hidden="true">
-            {a.label}
+          <text key={a.dim} x={x} y={y} textAnchor={anchor} dominantBaseline="central" fontSize={size >= 240 ? 14 : 11} fontWeight="600" fill="currentColor">
+            <title>{`${a.name}: ${ocean[a.dim]}`}</title>
+            {`${a.label} ${ocean[a.dim]}`}
           </text>
         );
       })}

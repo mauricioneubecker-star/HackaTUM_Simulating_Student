@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 import type { CaseFactoryCatalogResponse, CaseFactoryDrawResponse, CaseFactoryPlayResponse, CaseFactoryRecipeRequest } from "@vip/shared";
-import { loadCaseFactoryOptions, type CaseFactoryOptions } from "../src/caseFactory.js";
+import { selectAppearance } from "@vip/engine";
+import { loadCaseFactoryOptions, occupationLabel, type CaseFactoryOptions } from "../src/caseFactory.js";
 import { loadRows, samplePersona } from "../../../spikes/case-factory/src/persona/sample.js";
 import type { Transport } from "../../../spikes/case-factory/src/llm.js";
 import { buildServer } from "../src/server.js";
@@ -202,5 +203,52 @@ describe("POST /api/case-factory/play returns the real personality (#219, findin
     expect(view?.ocean).toEqual(committed.ocean);
     expect(view?.behaviour).toEqual({ style: committed.behaviour.style, verbosity: committed.behaviour.verbosity, disclosurePolicy: committed.behaviour.disclosurePolicy, rapportStart: committed.behaviour.rapportStart });
     expect(view?.salient.length).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("no German dataset value in the draw (#219 polish)", () => {
+  it("a retired row (dataset occupation \"Nicht zutreffend\") is described as retired, in English", async () => {
+    const a = await start();
+    const retired = loadRows().findIndex((r) => r.employment_status === "Ruhestand");
+    const res = await draw(a, { seed: 7, disease: "angina-stable", person: { kind: "row", row: retired } });
+    expect(res.statusCode).toBe(200);
+    expect((res.json() as CaseFactoryDrawResponse).person.occupation).toBe("retired");
+    expect(res.body).not.toContain("Nicht zutreffend");
+    expect(res.body).not.toContain("Nordrhein");
+  });
+
+  it("a mapped occupation gets its English label; an unmapped one falls back to the English employment status, never the raw term", () => {
+    const base = { occupation: "Warendisponent", employment_status: "Erwerbstätig" };
+    expect(occupationLabel(base)).toMatch(/^goods dispatcher/);
+    expect(occupationLabel({ occupation: "Zahnarzthelferin", employment_status: "Erwerbstätig" })).toBe("employed");
+    expect(occupationLabel({ occupation: "Auszubildende", employment_status: "In Ausbildung" })).toBe("in training");
+    expect(occupationLabel({ occupation: "Irgendwas", employment_status: "Unbekannt" })).toBe("occupation not recorded");
+  });
+});
+
+describe("the draw and the recent list carry the look (#219 polish)", () => {
+  it("a dataset person gets the look the written case would get, with a neutral portrait path and no provider or style names", async () => {
+    const a = await start();
+    const res = await draw(a, { seed: 7, disease: "angina-stable" });
+    const d = res.json() as CaseFactoryDrawResponse;
+    expect(d.appearance).toBeDefined();
+    if (d.appearance!.quality !== "fallback") expect(d.appearance!.portrait).toMatch(/^looks\/look-[fm]-\d+s-\d+\.webp$/);
+    expect(res.body).not.toMatch(/avatarId|providers|personas\/P-/i);
+    // Same inputs, same look; and it is what the engine's selector gives for that row (seed row:<uuid>).
+    expect((await drawOk(a, { seed: 7, disease: "angina-stable" })).appearance).toEqual(d.appearance);
+    const row = loadRows()[(d.recipe.person as { row: number }).row]!;
+    expect(selectAppearance({ age: row.age, sex: row.sex === "Weiblich" ? "female" : "male", employmentStatus: row.employment_status as never }, `row:${row.uuid}`).look.lookId).toBe(d.appearance!.lookId);
+  });
+
+  it("a kept person carries the look the authored case resolves, and a recent case carries its look", async () => {
+    const a = await start();
+    const cat = (await a.inject({ method: "GET", url: "/api/case-factory/catalog" })).json() as CaseFactoryCatalogResponse;
+    const p = cat.namedPersonas[0]!;
+    const kept = await drawOk(a, { seed: 7, person: { kind: "keep", caseId: p.caseId, personaId: p.personaId } });
+    expect(kept.appearance?.lookId).toBeTruthy();
+    copyFileSync(join(REPO_ROOT, "cases", "generated", "gen-angina-stable-r0-s7.case.json"), join(tmp!, "gen-angina-stable-r0-s7.case.json"));
+    const after = (await a.inject({ method: "GET", url: "/api/case-factory/catalog" })).json() as CaseFactoryCatalogResponse;
+    expect(after.recent[0]!.appearance).toBeDefined();
+    expect(JSON.stringify(after.recent)).not.toMatch(/avatarId|providers|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
   });
 });

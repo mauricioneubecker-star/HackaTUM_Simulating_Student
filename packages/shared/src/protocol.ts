@@ -403,6 +403,8 @@ export interface CaseFactoryRecentCase {
   disease?: string;
   /** Case file mtime, ISO 8601. */
   createdAt: string;
+  /** Since §4 0.2.34 (#219): the patient's look (never provider ids); absent from older servers. */
+  appearance?: PersonaLook;
 }
 
 /** Spend state of this server process (live generation only). */
@@ -465,6 +467,8 @@ export interface CaseFactoryDrawResponse {
   availability: CaseFactoryAvailability;
   /** Rough cost of a live generation in USD; present when `availability` is `live` or `budget_exceeded`. */
   estimateUsd?: number;
+  /** Since §4 0.2.34 (#219): the look the generated case will get (same selector, never provider ids); `fallback` = no portrait. */
+  appearance?: PersonaLook;
 }
 
 /** One line of a scripted student (#205): plain student speech plus tutor labels. */
