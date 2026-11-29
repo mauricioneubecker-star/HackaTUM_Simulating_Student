@@ -62,6 +62,7 @@ export const buildTurnLogLine: BuildTurnLogLine = (args: BuildTurnLogLineArgs): 
     ...(args.director ? { director: forMode(args.director, args.mode) } : {}),
     ...(args.withheld?.length ? { withheld: args.withheld } : {}),
     ...(args.filler ? { filler: args.filler } : {}),
+    ...(result.speculation ? { speculation: { ...result.speculation } } : {}), // #218: absent with the switch off
     events: args.events ?? [],
   };
 };

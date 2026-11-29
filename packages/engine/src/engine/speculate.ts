@@ -10,22 +10,17 @@
  * remove acting advice (a `neutral` stage direction), never add anything, so the speculated request never holds more
  * than the final one.
  *
- * A dropped speculation keeps running to its end (drained, not aborted, so its usage item arrives and the wasted
- * tokens are metered exactly; #218 open question, recommended) unless the turn is aborted. `SpecBreaker` turns
- * speculation off for the rest of a session when it rarely hits.
+ * A dropped speculation keeps running to its end (drained, not aborted; #218 open question, recommended) unless the
+ * turn is aborted, so its usage item arrives and the live usage recorder (`withUsageRecording`) meters the wasted call
+ * exactly; the turn log's `speculation.wasted` holds it when the call had ended by the time the reply did (the reply
+ * never waits for it). `SpecBreaker` turns speculation off for the rest of a session when it rarely hits.
  */
-import type { LlmStreamItem, Speaker, SpeakerContext } from "@vip/shared";
+import { DEFAULT_SPEC_STRICTNESS, type LlmStreamItem, type SpecStrictness, type SpeculationLog, type Speaker, type SpeakerContext } from "@vip/shared";
 import { turnLines } from "../speaker/prompt.js";
 
-/**
- * How a brain stage direction counts in the comparison (#218, open for CM): `neutral-direction-ignored` (recommended,
- * default) drops a `neutral` direction from both contexts before comparing, so a kept speculation may lack the brain's
- * neutral acting note; `strict` keeps every direction, so any kept direction is a miss (rule plans have none).
- */
-export type SpecStrictness = "neutral-direction-ignored" | "strict";
-
-/** Default predicate strictness (#218 recommendation, not yet confirmed by CM). */
-export const DEFAULT_SPEC_STRICTNESS: SpecStrictness = "neutral-direction-ignored";
+/** Predicate strictness (CONTRACTS §5 `SpecStrictness`; #218 open question, `neutral-direction-ignored` recommended). */
+export type { SpecStrictness };
+export { DEFAULT_SPEC_STRICTNESS };
 
 /** Breaker window: the last N speculated turns (kept or mismatch) are looked at. */
 export const SPEC_BREAKER_WINDOW = 8;
@@ -33,7 +28,8 @@ export const SPEC_BREAKER_WINDOW = 8;
 export const SPEC_BREAKER_MIN_HITS = 3;
 
 /** Speculation outcome of a turn (`SpeculationLog.outcome`). */
-export type SpecOutcome = "kept" | "mismatch" | "aborted" | "error";
+export type SpecOutcome = SpeculationLog["outcome"];
+
 
 /** Token usage of one Speaker call. */
 export interface SpecUsage {
@@ -196,12 +192,14 @@ export class SpeculativeSpeech {
 
   /** @returns The call's state so far: `running`, `done`, `error` or `aborted`. */
   get state(): "running" | "done" | "error" | "aborted" {
-    return this.status;
+    // An abort counts at once, before the pump has noticed it (the verdict may come first).
+    return this.status === "running" && this.abort.signal.aborted ? "aborted" : this.status;
   }
 
   /** @returns True if `adopt()` may still be called (not dropped, adopted, failed or aborted). */
   adoptable(): boolean {
-    return !this.adopted && !this.dropped && (this.status === "running" || this.status === "done");
+    const state = this.state;
+    return !this.adopted && !this.dropped && (state === "running" || state === "done");
   }
 
   /** @returns A copy of the marks so far. */
@@ -255,7 +253,16 @@ export class SpeculativeSpeech {
   }
 
   /**
-   * Usage of the call once it ended (for `SpeculationLog.wasted` of a dropped one).
+   * Usage of the call if it has already ended (for `SpeculationLog.wasted` of a dropped one), without waiting: the
+   * Encounter waits only briefly for `reply.done`, so the reply result must not wait for a drained call.
+   * @returns The usage, or undefined while the call still runs (or when it failed before its usage item).
+   */
+  endedUsage(): SpecUsage | undefined {
+    return this.status !== "running" && this.usage ? { ...this.usage } : undefined;
+  }
+
+  /**
+   * Usage of the call once it ended.
    * @param waitMs Longest wait for the call to end.
    * @returns The usage, or undefined when it did not arrive in time (or the call failed before it).
    */

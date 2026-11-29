@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto";
 import {
   DEFAULT_BRAIN_TIMEOUT_MS,
   DEFAULT_SPEAKER_MODE,
+  DEFAULT_SPEC_STRICTNESS,
   type AffectModel,
   type CommitResult,
   type DisclosurePolicy,
@@ -30,10 +31,13 @@ import {
   type PersonaId,
   type PersonaProfile,
   type QuestionTopic,
+  type ReplyResult,
   type SessionSnapshot,
   type SessionState,
   type Speaker,
   type SpeakerContext,
+  type SpecStrictness,
+  type SpeculationLog,
   type SpokenReport,
   type StageIntent,
   type TurnAnalysis,
@@ -57,12 +61,26 @@ import { askedNegatives } from "../speaker/askedNegatives.js";
 import { DEFAULT_HISTORY_TURNS } from "./config.js";
 import { buildSpeakerContext, plainSpeakerPrompt, speakerOrders, withoutOrders } from "./context.js";
 import { challengedUntruth } from "./lieStance.js";
-import { runDirector, type DirectorParts, type DirectorResult } from "./director.js";
+import { runDirector, type DirectorHooks, type DirectorParts, type DirectorResult } from "./director.js";
 import type { ImagingMethod } from "../diagnostics/orderMatcher.js";
 import { resolveMarked, resolveUnmarked, type HeardResolution } from "./heard.js";
 import { emptyReply, startReply, type ReplyBase, type ReplyRun } from "./replyStream.js";
 import { addressedFactIds, createSessionState, toSnapshot, wordingOf } from "./session.js";
+import { normaliseForSpec, SpecBreaker, specDiff, startSpeculation, type SpeculativeSpeech } from "./speculate.js";
 import type { AddressAwarePolicy, BrainGuard, EngineInternalDeps } from "./types.js";
+
+/** #218: a speculation running for the current turn, handed to `reply()` for the verdict. */
+interface TurnSpeculation {
+  speech: SpeculativeSpeech;
+  strictness: SpecStrictness;
+}
+
+/** #218: what `finishPlan` derived from a Director result (the state changes went into the given state). */
+interface FinishedPlan {
+  plan: TurnPlan;
+  /** T-LM13: imaging methods the patient asks back for this turn (empty = none). */
+  askBack: ImagingMethod[];
+}
 
 /** A reply that waits for its commit. */
 interface Pending {
@@ -193,6 +211,8 @@ export class RealPatientEngine implements PatientEngine {
   private readonly trail: AffectTrailEntry[] = [];
   /** #105: scripted student turns (text runner), so no slow call starts that no later turn can use. */
   private plannedTurns: number | undefined;
+  /** #218: turns speculation off for the session when it rarely hits. */
+  private readonly specBreaker = new SpecBreaker();
 
   /** @param parts Case, persona, config and the resolved per-session parts. */
   constructor(private readonly parts: EngineParts) {
@@ -299,45 +319,127 @@ export class RealPatientEngine implements PatientEngine {
       const slowEvents = this.collectSlow(turn);
       const lastPatient = [...this.state.history].reverse().find((t) => t.role === "patient");
       this.state.history.push({ role: "student", text: studentText, turn });
-      const result: DirectorResult = await this.runDirectorFor(studentText, lastPatient?.text, opts, t0, this.slowKeeper.active(turn)?.moodTarget);
-      // #135: with the kill switch (`config.orderSpeech === false`) the plan carries no orders, so the patient does
-      // not ask back or acknowledge a test that nobody places.
-      const directed = this.parts.config.orderSpeech === false ? withoutOrders(result.plan) : result.plan;
-      // #95: a positive / reactive Anam cue when no negative feeling is on (expression.ts); dimensions unchanged.
-      // #157: "no negative feeling" = at the persona's fixed baseline, none rose since the last turn; ambient cooldown.
-      const plan: TurnPlan = {
-        ...directed,
-        affect: expressCue(directed.affect, {
-          acts: directed.analysis.acts,
-          intent: result.direction?.intent,
-          rapport: directed.rapport,
-          style: this.profile.style ?? inferStyle(this.profile.baselineAffect, this.profile.timing.minEndpointingMs),
-          baseline: this.profile.baselineAffect,
-          previous: this.state.affect, // before applyAffect: the affect after the last turn
-          turnsSinceAmbientCue: this.ambientCueTurn === undefined ? undefined : turn - this.ambientCueTurn,
-        }),
-      };
-      if (AMBIENT_CUES.has(plan.affect.label)) this.ambientCueTurn = turn;
-      const askBack = askBackMethodsOf(speakerOrders(plan));
-      if (askBack.length) {
-        this.askBackTurn = turn;
-        this.askBackMethods = askBack;
+      // #218: with the speculative speaker, the rule plan starts a Speaker call while the brain decides (held inside).
+      const spec = this.specSettings();
+      let speculation: SpeculativeSpeech | undefined;
+      let directed = false;
+      const hooks: DirectorHooks = spec
+        ? {
+            onRulePlan: (rule) => {
+              if (directed || speculation) return;
+              speculation = this.speculate(rule, studentText, opts.signal, t0, spec.strictness);
+            },
+          }
+        : {};
+      try {
+        const result: DirectorResult = await this.runDirectorFor(studentText, lastPatient?.text, opts, t0, this.slowKeeper.active(turn)?.moodTarget, hooks);
+        directed = true;
+        const { plan, askBack } = this.finishPlan(result, this.state, turn);
+        if (AMBIENT_CUES.has(plan.affect.label)) this.ambientCueTurn = turn;
+        if (askBack.length) {
+          this.askBackTurn = turn;
+          this.askBackMethods = askBack;
+        }
+        this.previousTopics = [...plan.analysis.topics];
+        this.pushTrail(plan, result.direction?.intent);
+        const challenged = challengedUntruth(this.factMap, this.state, plan, studentText); // before the context, same state
+        const reply = this.reply(
+          plan,
+          studentText,
+          opts.signal,
+          t0,
+          {
+            ...result.timings,
+            events: [...events, ...slowEvents.events, ...result.events],
+            ...(result.director || slowEvents.block ? { director: { ...result.director, ...(slowEvents.block ? { slowBrain: slowEvents.block } : {}) } } : {}),
+            ...(result.flags.length ? { flags: flagInfos(result.flags) } : {}),
+          },
+          result.direction,
+          speculation && spec ? { speech: speculation, strictness: spec.strictness } : undefined,
+        );
+        this.recordChallenge(challenged, turn);
+        return reply;
+      } finally {
+        directed = true; // a rule plan announced from here on starts nothing
+        speculation?.drop(); // no-op once adopted; a turn that threw or missed never speaks it
       }
-      if (result.gateRapport !== undefined) this.state.gateRapport = result.gateRapport; // #31, rule acts only
-      this.recordAddressed(plan.analysis, turn);
-      this.recordCapped(plan.capped, turn);
-      this.previousTopics = [...plan.analysis.topics];
-      this.applyAffect(plan, result.direction?.intent);
-      const challenged = challengedUntruth(this.factMap, this.state, plan, studentText); // before the context, same state
-      const reply = this.reply(plan, studentText, opts.signal, t0, {
-        ...result.timings,
-        events: [...events, ...slowEvents.events, ...result.events],
-        ...(result.director || slowEvents.block ? { director: { ...result.director, ...(slowEvents.block ? { slowBrain: slowEvents.block } : {}) } } : {}),
-        ...(result.flags.length ? { flags: flagInfos(result.flags) } : {}),
-      }, result.direction);
-      this.recordChallenge(challenged, turn);
-      return reply;
     });
+  }
+
+  /**
+   * #218: whether this turn may speculate, and with which predicate.
+   * @returns The strictness, or undefined when the switch is off, the brain is not in use, the Speaker has no
+   *   fingerprint, the speaker is external, or the session's breaker turned speculation off.
+   */
+  private specSettings(): { strictness: SpecStrictness } | undefined {
+    const { config, brain, speaker } = this.parts;
+    const cfg = config.speculativeSpeaker;
+    if (!cfg?.enabled || config.director !== "llm" || !brain || config.externalSpeaker === true) return undefined;
+    if (typeof speaker.fingerprint !== "function" || !this.specBreaker.open) return undefined;
+    return { strictness: cfg.strictness ?? DEFAULT_SPEC_STRICTNESS };
+  }
+
+  /**
+   * #218: start the Speaker on the rule Director's plan, on a copy of the state (the engine's state is not touched):
+   * the same `finishPlan` and `contextFor` steps as the final plan takes, so equal plans give equal requests.
+   * @param rule The rule Director's result (`onRulePlan`).
+   * @param studentText Student utterance.
+   * @param signal The turn's signal.
+   * @param t0 `now()` when respond() was called.
+   * @param strictness Predicate strictness.
+   * @returns The running speculation, or undefined (no fingerprint, or building the context threw).
+   */
+  private speculate(
+    rule: DirectorResult,
+    studentText: string,
+    signal: AbortSignal | undefined,
+    t0: number,
+    strictness: SpecStrictness,
+  ): SpeculativeSpeech | undefined {
+    try {
+      const state = structuredClone(this.state);
+      const { plan } = this.finishPlan(rule, state, state.turn);
+      const ctx = this.contextFor(plan, studentText, rule.direction, state);
+      return startSpeculation({ speaker: this.parts.speaker, ctx, strictness, ...(signal ? { signal } : {}), now: this.parts.deps.now, t0 });
+    } catch {
+      return undefined; // no speculation; the turn runs as without the switch
+    }
+  }
+
+  /**
+   * The turn's plan from a Director result, and its state changes written into `state` (the engine's state, or a copy
+   * for the speculation, #218): orders kill switch (#135), the cue step (#95 / #157), gate rapport (#31), addressed and
+   * capped facts (#181), rapport and affect. Engine fields (cue cooldown, ask-back, topics, trail) are left to the caller.
+   * @param result The Director's result.
+   * @param state The state to write into.
+   * @param turn This turn.
+   * @returns The plan and the ask-back methods.
+   */
+  private finishPlan(result: DirectorResult, state: SessionState, turn: number): FinishedPlan {
+    // #135: with the kill switch (`config.orderSpeech === false`) the plan carries no orders, so the patient does
+    // not ask back or acknowledge a test that nobody places.
+    const directed = this.parts.config.orderSpeech === false ? withoutOrders(result.plan) : result.plan;
+    // #95: a positive / reactive Anam cue when no negative feeling is on (expression.ts); dimensions unchanged.
+    // #157: "no negative feeling" = at the persona's fixed baseline, none rose since the last turn; ambient cooldown.
+    const plan: TurnPlan = {
+      ...directed,
+      affect: expressCue(directed.affect, {
+        acts: directed.analysis.acts,
+        intent: result.direction?.intent,
+        rapport: directed.rapport,
+        style: this.profile.style ?? inferStyle(this.profile.baselineAffect, this.profile.timing.minEndpointingMs),
+        baseline: this.profile.baselineAffect,
+        previous: state.affect, // before the write below: the affect after the last turn
+        turnsSinceAmbientCue: this.ambientCueTurn === undefined ? undefined : turn - this.ambientCueTurn,
+      }),
+    };
+    const askBack = askBackMethodsOf(speakerOrders(plan));
+    if (result.gateRapport !== undefined) state.gateRapport = result.gateRapport; // #31, rule acts only
+    this.recordAddressed(plan.analysis, turn, state);
+    this.recordCapped(plan.capped, turn, state);
+    state.rapport = plan.rapport;
+    state.affect = { ...plan.affect };
+    return { plan, askBack };
   }
 
   /**
@@ -382,6 +484,7 @@ export class RealPatientEngine implements PatientEngine {
    * @param opts Signal and studentInterrupted.
    * @param t0 `now()` when respond() was called.
    * @param moodTarget #105: the active slow-brain plan's mood target, if any.
+   * @param hooks #218: Director observers (`onRulePlan` for the speculative speaker).
    * @returns The Director's result.
    */
   private runDirectorFor(
@@ -390,6 +493,7 @@ export class RealPatientEngine implements PatientEngine {
     opts: { signal?: AbortSignal; studentInterrupted?: boolean },
     t0: number,
     moodTarget?: NonNullable<ReturnType<SlowPlanKeeper["active"]>>["moodTarget"],
+    hooks: DirectorHooks = {},
   ): Promise<DirectorResult> {
     return runDirector(this.directorParts(), {
       state: this.state,
@@ -410,7 +514,7 @@ export class RealPatientEngine implements PatientEngine {
         ? { askBackPending: true, askBackMethods: [...this.askBackMethods] }
         : {}),
       ...(moodTarget ? { moodTarget } : {}),
-    });
+    }, hooks);
   }
 
   /**
@@ -501,13 +605,14 @@ export class RealPatientEngine implements PatientEngine {
    * Record this turn in `addressedTurns` of every addressed fact (after the plan: the policy sees earlier turns only).
    * @param analysis The turn's (guarded) analysis.
    * @param turn The turn.
+   * @param state The state to write into (the engine's, or the speculation's copy, #218).
    * @returns Nothing.
    */
-  private recordAddressed(analysis: TurnAnalysis, turn: number): void {
+  private recordAddressed(analysis: TurnAnalysis, turn: number, state: SessionState): void {
     const { policy } = this.parts;
     const ids = isAddressAware(policy) ? policy.addressedFacts(analysis) : addressedFactIds(this.facts, analysis);
     for (const id of ids) {
-      const fs = this.state.facts[id];
+      const fs = state.facts[id];
       if (fs && !fs.addressedTurns.includes(turn)) fs.addressedTurns.push(turn);
     }
   }
@@ -517,11 +622,12 @@ export class RealPatientEngine implements PatientEngine {
    * or brain guard carries them (released first while still allowed). Rolled back with the turn's transaction.
    * @param capped The plan's `capped` ids (absent when none).
    * @param turn This turn.
+   * @param state The state to write into (the engine's, or the speculation's copy, #218).
    * @returns Nothing.
    */
-  private recordCapped(capped: readonly FactId[] | undefined, turn: number): void {
+  private recordCapped(capped: readonly FactId[] | undefined, turn: number, state: SessionState): void {
     for (const id of capped ?? []) {
-      const fs = this.state.facts[id];
+      const fs = state.facts[id];
       if (fs) fs.cappedAtTurn = turn;
     }
   }
@@ -551,6 +657,16 @@ export class RealPatientEngine implements PatientEngine {
   private applyAffect(plan: TurnPlan, intent?: StageIntent): void {
     this.state.rapport = plan.rapport;
     this.state.affect = { ...plan.affect };
+    this.pushTrail(plan, intent);
+  }
+
+  /**
+   * #105: rapport and affect of the turn for the slow brain's trail (last entry per turn). Nothing when it is off.
+   * @param plan Plan with rapport/affect after both affect steps.
+   * @param intent #159: the fast brain's stage intent of the turn (kept direction).
+   * @returns Nothing.
+   */
+  private pushTrail(plan: TurnPlan, intent?: StageIntent): void {
     if (this.slow) {
       if (this.trail.at(-1)?.turn === plan.turn) this.trail.pop();
       this.trail.push({
@@ -681,11 +797,12 @@ export class RealPatientEngine implements PatientEngine {
    * the avoid list (the patient's most repeated 3/4-grams, at most 8; #159: the slow brain no longer adds phrases).
    * Empty with both features off.
    * @param turn The turn.
+   * @param state The state the context is built from (the engine's, or the speculation's copy, #218).
    * @returns Fields for `buildSpeakerContext`.
    */
-  private slowExtras(turn: number): { memory?: string[]; slowNote?: string; avoidPhrases?: string[] } {
+  private slowExtras(turn: number, state: SessionState): { memory?: string[]; slowNote?: string; avoidPhrases?: string[] } {
     const active = this.slowKeeper.active(turn);
-    const avoid = this.parts.config.speakerAntiRepeat ? mostRepeatedGrams(this.state.history) : [];
+    const avoid = this.parts.config.speakerAntiRepeat ? mostRepeatedGrams(state.history) : [];
     const unique = [...new Set(avoid)].slice(0, ANTI_REPEAT_MAX);
     const memory = this.slowKeeper.memory();
     return {
@@ -696,6 +813,97 @@ export class RealPatientEngine implements PatientEngine {
   }
 
   /**
+   * The SpeakerContext of a plan, built from a state (the engine's, or the speculation's copy, #218).
+   * @param plan The turn's plan.
+   * @param studentUtterance Student text (undefined on the opener).
+   * @param direction Guarded stage direction, if any.
+   * @param state The state (stages = what was heard so far).
+   * @returns The context.
+   */
+  private contextFor(
+    plan: TurnPlan,
+    studentUtterance: string | undefined,
+    direction: SpeakerContext["direction"] | undefined,
+    state: SessionState,
+  ): SpeakerContext {
+    return buildSpeakerContext({
+      persona: this.persona,
+      profile: this.parts.profile,
+      facts: this.factMap,
+      negatives: this.parts.caseFile.medical.pertinentNegatives,
+      state,
+      plan,
+      ...(studentUtterance !== undefined ? { studentUtterance } : {}),
+      historyTurns: this.historyTurns,
+      ...(direction ? { direction } : {}),
+      canary: this.parts.canary,
+      ...this.slowExtras(plan.turn, state),
+    });
+  }
+
+  /**
+   * #218: the verdict on a speculation. Equal fingerprints (both contexts normalised) and a usable call → keep it: the
+   * reply streams the speculated items. Otherwise drop it (its text is never read) and use the Speaker as usual.
+   * Records the outcome in the session's breaker. Never throws.
+   * @param spec The turn's speculation.
+   * @param ctx The final context.
+   * @param replySignal The reply's abort signal.
+   * @returns The Speaker for the reply, the turn events and the log block.
+   */
+  private judgeSpeculation(
+    spec: TurnSpeculation,
+    ctx: SpeakerContext,
+    replySignal: AbortSignal,
+  ): { speaker: Speaker; events: string[]; log: SpeculationLog } {
+    const { speech, strictness } = spec;
+    const finalCtx = normaliseForSpec(ctx, strictness);
+    let equal = false;
+    try {
+      equal = this.parts.speaker.fingerprint?.(finalCtx) === speech.fingerprint;
+    } catch {
+      equal = false;
+    }
+    if (equal && speech.adoptable()) {
+      const off = this.specBreaker.record(true);
+      return {
+        speaker: speech.adopt(replySignal),
+        events: ["spec_kept", ...(off ? ["spec_off:low_hit_rate"] : [])],
+        log: { outcome: "kept", strictness },
+      };
+    }
+    const state = speech.state;
+    speech.drop();
+    if (state === "aborted" || state === "error") return { speaker: this.parts.speaker, events: [], log: { outcome: state, strictness } };
+    const off = this.specBreaker.record(false);
+    return {
+      speaker: this.parts.speaker,
+      events: ["spec_mismatch", ...(off ? ["spec_off:low_hit_rate"] : [])],
+      log: { outcome: "mismatch", strictness, diff: specDiff(speech.ctx, finalCtx) },
+    };
+  }
+
+  /**
+   * #218: the reply result with the speculation block and marks; a dropped call's tokens if it has already ended (no
+   * wait: the Encounter gives `done` only a short time). Never rejects.
+   * @param result The reply's result.
+   * @param speech The turn's speculation.
+   * @param log The verdict's log block.
+   * @returns The result with `speculation` and the `spec*` marks.
+   */
+  private withSpeculation(result: ReplyResult, speech: SpeculativeSpeech, log: SpeculationLog): ReplyResult {
+    try {
+      const wasted = log.outcome === "kept" ? undefined : speech.endedUsage();
+      return {
+        ...result,
+        speculation: { ...log, ...(wasted ? { wasted } : {}) },
+        timings: { ...result.timings, marks: { ...result.timings.marks, ...speech.timings() } },
+      };
+    } catch {
+      return { ...result, speculation: log };
+    }
+  }
+
+  /**
    * Build the SpeakerContext, start the Speaker (or render the external prompt), register the pending reply.
    * @param plan The turn's plan.
    * @param studentUtterance Student text (undefined on the opener).
@@ -703,6 +911,7 @@ export class RealPatientEngine implements PatientEngine {
    * @param t0 `now()` when open()/respond() was called.
    * @param base Timings, events and director block so far.
    * @param direction Guarded stage direction, if any.
+   * @param spec #218: the turn's speculation, if one runs; the verdict happens here, right before the Speaker starts.
    * @returns The reply in flight.
    */
   private reply(
@@ -712,21 +921,10 @@ export class RealPatientEngine implements PatientEngine {
     t0: number,
     base: ReplyBase,
     direction?: SpeakerContext["direction"],
+    spec?: TurnSpeculation,
   ): PatientReply {
     const { deps, profile, config } = this.parts;
-    const ctx = buildSpeakerContext({
-      persona: this.persona,
-      profile,
-      facts: this.factMap,
-      negatives: this.parts.caseFile.medical.pertinentNegatives,
-      state: this.state,
-      plan,
-      ...(studentUtterance !== undefined ? { studentUtterance } : {}),
-      historyTurns: this.historyTurns,
-      ...(direction ? { direction } : {}),
-      canary: this.parts.canary,
-      ...this.slowExtras(plan.turn),
-    });
+    const ctx = this.contextFor(plan, studentUtterance, direction, this.state);
     const replyId = `${this.sessionId}-r${plan.turn}`;
     const external = config.externalSpeaker === true;
     // Everything that can throw comes before the Speaker starts and before the reply is registered.
@@ -745,15 +943,18 @@ export class RealPatientEngine implements PatientEngine {
     if (signal?.aborted) abort.abort(signal.reason);
     else signal?.addEventListener("abort", onAbort, { once: true });
     const unlink = (): void => signal?.removeEventListener("abort", onAbort);
+    // #218: the verdict comes last before the Speaker starts (nothing after it throws), so a kept speculation is
+    // always registered as this reply.
+    const verdict = parser && spec ? this.judgeSpeculation(spec, ctx, abort.signal) : undefined;
     const run = parser
       ? startReply({
-          speaker: this.parts.speaker,
+          speaker: verdict?.speaker ?? this.parts.speaker,
           ctx,
           parser,
           signal: abort.signal,
           now: deps.now,
           t0,
-          base,
+          base: verdict ? { ...base, events: [...base.events, ...verdict.events] } : base,
           canaryLeaks: parser.leaks,
           sentencesSettled: true, // the canary cut lists decided sentences only
           segmentInstructions: (tags) => deps.voiceStyler.instructions(profile.voice, plan.affect, tags),
@@ -768,7 +969,7 @@ export class RealPatientEngine implements PatientEngine {
       text: run.text,
       ...(run.segments ? { segments: run.segments } : {}),
       ...(speakerPrompt !== undefined ? { speakerPrompt } : {}),
-      done: run.done,
+      done: verdict && spec ? run.done.then((r) => this.withSpeculation(r, spec.speech, verdict.log)) : run.done,
     };
   }
 }
