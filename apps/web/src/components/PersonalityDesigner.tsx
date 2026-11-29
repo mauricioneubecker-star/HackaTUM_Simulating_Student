@@ -15,7 +15,7 @@ import type {
   CaseSummary,
   PersonaId,
 } from "@vip/shared";
-import { ApiRequestError, type CaseLabApi } from "../api/client.js";
+import { labErrorMessage, type CaseLabApi } from "../api/client.js";
 import type { LabPlayOptions } from "./CaseLab.js";
 
 export interface PersonalityDesignerProps {
@@ -68,19 +68,6 @@ export function salientLines(ocean: CaseFactoryOcean): string[] {
 }
 
 const NEUTRAL_OCEAN: CaseFactoryOcean = { O: 50, C: 50, E: 50, A: 50, N: 50 };
-
-/**
- * Readable text of a failed request.
- * @param e What the call rejected with.
- * @returns One sentence.
- */
-function messageOf(e: unknown): string {
-  if (e instanceof ApiRequestError) {
-    const detail = (e.details as { message?: unknown } | undefined)?.message;
-    return typeof detail === "string" ? detail : e.message;
-  }
-  return e instanceof Error ? e.message : String(e);
-}
 
 /**
  * The designer panel.
@@ -136,7 +123,7 @@ export function PersonalityDesigner({ lab, onPlay, target }: PersonalityDesigner
         }
       })
       .catch((e: unknown) => {
-        if (!controller.signal.aborted) setError(messageOf(e));
+        if (!controller.signal.aborted) setError(labErrorMessage(e));
       });
     return () => controller.abort();
   }, [lab, target?.caseId, target?.personaId]);
@@ -178,7 +165,7 @@ export function PersonalityDesigner({ lab, onPlay, target }: PersonalityDesigner
         if (script) onPlay(v.caseId, first, v.summary, asStudent, { script });
         else onPlay(v.caseId, first, v.summary, asStudent);
       })
-      .catch((e: unknown) => setError(messageOf(e)))
+      .catch((e: unknown) => setError(labErrorMessage(e)))
       .finally(() => setBusy(false));
   }
 

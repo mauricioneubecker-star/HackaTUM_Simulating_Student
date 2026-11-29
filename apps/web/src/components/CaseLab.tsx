@@ -18,7 +18,7 @@ import type {
   PersonaId,
   ScriptedStudent,
 } from "@vip/shared";
-import { ApiRequestError, type CaseLabApi } from "../api/client.js";
+import { labErrorMessage, type CaseLabApi } from "../api/client.js";
 import { PersonalityDesigner } from "./PersonalityDesigner.js";
 import { ScriptedStudentPanel } from "./ScriptedStudentPanel.js";
 
@@ -83,31 +83,6 @@ export function checkSummary(message: string): string {
   if (verdict.length > 12) return verdict;
   const reason = (head.split(", ").pop() ?? head).replace(/\s*\((hard|soft|warn)\)\s*$/, "");
   return `${reason} → ${verdict}`;
-}
-
-/**
- * Readable text of a failed lab request.
- * @param error What the call rejected with.
- * @returns One sentence.
- */
-function messageOf(error: unknown): string {
-  if (error instanceof ApiRequestError) {
-    const detail = (error.details as { message?: unknown } | undefined)?.message;
-    if (typeof detail === "string") return detail;
-    const known: Record<string, string> = {
-      live_disabled: "Live generation is off on this server.",
-      not_in_replay_cache: "This combination is not cached; pick one marked ready.",
-      budget_exceeded: "The live spend cap is reached.",
-      generation_failed: "Generation failed.",
-      rejected_by_constraints: "The checks rejected this combination.",
-      upstream_unavailable: "The model provider could not be reached; try again.",
-      unknown_disease: "Unknown disease.",
-      unknown_case: "That generated case no longer exists.",
-      invalid_body: "Invalid choice (check row and seed).",
-    };
-    return (error.code ? known[error.code] : undefined) ?? error.message;
-  }
-  return error instanceof Error ? error.message : String(error);
 }
 
 /**
@@ -331,7 +306,7 @@ export function CaseLab({ lab, onPlay, voiceAvailable = false }: CaseLabProps) {
         }
       })
       .catch((e: unknown) => {
-        if (!controller.signal.aborted) setError(messageOf(e));
+        if (!controller.signal.aborted) setError(labErrorMessage(e));
       });
     return () => controller.abort();
   }, [lab]);
@@ -353,7 +328,7 @@ export function CaseLab({ lab, onPlay, voiceAvailable = false }: CaseLabProps) {
       .catch((e: unknown) => {
         if (mine !== request.current) return;
         setExplained(null);
-        setError(messageOf(e));
+        setError(labErrorMessage(e));
       });
   }, [lab, disease, row, seedNumber]);
 
@@ -380,7 +355,7 @@ export function CaseLab({ lab, onPlay, voiceAvailable = false }: CaseLabProps) {
     lab
       .generate({ disease, row: row === RANDOM ? null : Number(row), seed: seedNumber, mode: isCached || !live ? "replay" : "live" })
       .then((r) => mine === genRequest.current && setResult(r))
-      .catch((e: unknown) => mine === genRequest.current && setError(messageOf(e)))
+      .catch((e: unknown) => mine === genRequest.current && setError(labErrorMessage(e)))
       .finally(() => mine === genRequest.current && setBusy(null));
   }
 
@@ -405,7 +380,7 @@ export function CaseLab({ lab, onPlay, voiceAvailable = false }: CaseLabProps) {
         if (script) onPlay(p.caseId, personaId, p.summary, asStudent, { script });
         else onPlay(p.caseId, personaId, p.summary, asStudent);
       })
-      .catch((e: unknown) => setError(messageOf(e)))
+      .catch((e: unknown) => setError(labErrorMessage(e)))
       .finally(() => setBusy(null));
   }
 

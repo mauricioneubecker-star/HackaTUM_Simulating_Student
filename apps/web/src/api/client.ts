@@ -6,7 +6,10 @@
 import { fetchEventSource } from "@microsoft/fetch-event-source";
 import type {
   ApiError,
+  CaseFactoryCatalogResponse,
   CaseFactoryDiseasesResponse,
+  CaseFactoryDrawResponse,
+  CaseFactoryRecipeRequest,
   CaseFactoryExplainRequest,
   CaseFactoryExplainResponse,
   CaseFactoryGenerateRequest,
@@ -56,10 +59,46 @@ export class ApiRequestError extends Error {
   }
 }
 
+/** Server error codes of the lab routes and what to tell the person (one text per code, shared by every lab component). */
+const LAB_ERROR_TEXT: Record<string, string> = {
+  live_disabled: "Live generation is off on this server.",
+  not_in_replay_cache: "This combination is not cached; pick one marked ready.",
+  budget_exceeded: "The live spend cap is reached. Choose a free (cached) patient, or ask the team to raise the cap.",
+  generation_failed: "Generation failed.",
+  rejected_by_constraints: "The checks rejected this combination.",
+  upstream_unavailable: "The model provider could not be reached; try again.",
+  unknown_disease: "Unknown disease.",
+  unknown_case: "That case no longer exists.",
+  unknown_persona: "That person no longer exists.",
+  invalid_body: "Invalid choice (check row and seed).",
+};
+
+/**
+ * Readable text of a failed Case lab request: the one place that turns an error into a sentence (replaces the per-component copies).
+ * A server message wins where it explains more (a generation failure keeps its reason; a budget stop adds what to do about it).
+ * @param error What the call rejected with.
+ * @returns One or two sentences.
+ */
+export function labErrorMessage(error: unknown): string {
+  if (error instanceof ApiRequestError) {
+    const detail = (error.details as { message?: unknown } | undefined)?.message;
+    const text = typeof detail === "string" ? detail : undefined;
+    const known = error.code ? LAB_ERROR_TEXT[error.code] : undefined;
+    if (error.code === "generation_failed") return `The generated case did not pass its checks (nothing was saved). ${text ?? ""}`.trim();
+    if (error.code === "budget_exceeded") return [text, known].filter(Boolean).join(" ");
+    return text ?? known ?? error.message;
+  }
+  return error instanceof Error ? error.message : String(error);
+}
+
 /** The Case lab calls (#142, D-MN5); the routes exist only when the server runs with CASE_FACTORY=1. */
 export interface CaseLabApi {
   /** GET /api/case-factory/diseases. */
   getDiseases(signal?: AbortSignal): Promise<CaseFactoryDiseasesResponse>;
+  /** Everything the Generate patient form offers (since §4 0.2.32). */
+  getCatalog(signal?: AbortSignal): Promise<CaseFactoryCatalogResponse>;
+  /** Free, deterministic draw of a recipe (no LLM). */
+  draw(req: CaseFactoryRecipeRequest): Promise<CaseFactoryDrawResponse>;
   /** GET /api/case-factory/personas. */
   getPersonas(signal?: AbortSignal): Promise<CaseFactoryPersonasResponse>;
   /** Combinations the replay cache can generate (since §4 0.2.7). */
@@ -214,6 +253,8 @@ export function createApiClient(fetchImpl?: typeof fetch, base = "/api"): ApiCli
   return {
     caseLab: {
       getDiseases: (signal) => getObject<CaseFactoryDiseasesResponse>("/case-factory/diseases", signal),
+      getCatalog: (signal) => getObject<CaseFactoryCatalogResponse>("/case-factory/catalog", signal),
+      draw: (req) => postForJson<CaseFactoryDrawResponse>("/case-factory/draw", req),
       getPersonas: (signal) => getObject<CaseFactoryPersonasResponse>("/case-factory/personas", signal),
       getCached: (signal) => getObject<CaseFactoryCachedResponse>("/case-factory/cached", signal),
       explain: (req) => postForJson<CaseFactoryExplainResponse>("/case-factory/explain", req),

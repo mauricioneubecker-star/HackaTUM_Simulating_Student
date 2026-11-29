@@ -99,6 +99,8 @@ function fakeLab(over: Partial<CaseLabApi> = {}): CaseLabApi {
       ],
       text: "",
     })),
+    getCatalog: vi.fn(async () => { throw new Error("getCatalog not faked"); }),
+    draw: vi.fn(async () => { throw new Error("draw not faked"); }),
     getVariantBases: vi.fn(async () => VARIANT_BASES),
     createVariant: vi.fn(async (req) => ({ ...PLAY, caseId: "gen-var-angina-stable-001-abcd1234", baseCaseId: req.caseId, personality: VARIANT_BASES.bases[0]!.personas[0]!.personality })),
     getCached: vi.fn(async () => ({

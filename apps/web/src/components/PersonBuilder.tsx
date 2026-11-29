@@ -16,7 +16,7 @@ import type {
   CaseSummary,
   PersonaId,
 } from "@vip/shared";
-import { ApiRequestError, type CaseLabApi } from "../api/client.js";
+import { labErrorMessage, type CaseLabApi } from "../api/client.js";
 import type { LabPlayOptions } from "./CaseLab.js";
 import { PersonalityDesigner } from "./PersonalityDesigner.js";
 
@@ -100,23 +100,6 @@ export function planFor(disease: string, ownDisease: string, option: CaseFactory
   return live ? { kind: "live" } : { kind: "unavailable" };
 }
 
-/**
- * Readable text of a failed lab request.
- * @param e What the call rejected with.
- * @returns One sentence.
- */
-function messageOf(e: unknown): string {
-  if (e instanceof ApiRequestError) {
-    const detail = (e.details as { message?: unknown } | undefined)?.message;
-    if (e.code === "generation_failed") return `The generated case did not pass its checks (nothing was saved). ${typeof detail === "string" ? detail : ""}`.trim();
-    if (typeof detail === "string") return detail;
-    if (e.code === "live_disabled") return "Live generation is off on this server.";
-    if (e.code === "not_in_replay_cache") return "Not prepared yet.";
-    return e.message;
-  }
-  return e instanceof Error ? e.message : String(e);
-}
-
 export interface PersonBuilderProps {
   lab: CaseLabApi;
   data: LabData;
@@ -184,7 +167,7 @@ export function PersonBuilder({ lab, data, caseId, person, onPlay }: PersonBuild
       .generateForPerson({ baseCaseId: caseId, personaId: person.personaId, disease, seed: DEFAULT_SEED, mode: plan.kind === "live" ? "live" : "replay" })
       .then(async (gen) => ({ gen, play: await lab.play(gen.caseId) }))
       .then(setMade)
-      .catch((e: unknown) => setError(messageOf(e)))
+      .catch((e: unknown) => setError(labErrorMessage(e)))
       .finally(() => setBusy(null));
   }
 
