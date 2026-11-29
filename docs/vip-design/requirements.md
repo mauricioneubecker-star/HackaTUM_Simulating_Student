@@ -298,7 +298,7 @@ Status and key findings: see **3b** below. Full reports are in `research/` (inde
 | ID | Question |
 |---|---|
 | ~~Q-D1~~ | Decided: feedback only after the encounter. |
-| Q-X3 | Demo case: which case anchors the live demo? |
+| Q-X3 | Demo case: which case anchors the live demo? *(No `D-` entry yet; in practice stable angina, Frank and Linda, D-CM36; [register recheck 2026-11-29](../build/decision-register.md#recheck-2026-11-29-40).)* |
 | ~~Q-B1~~ | Decided: diagnostic results appear instantly. |
 | ~~Q-T1~~ | Treated as solved (team size and skills not a constraint for planning). |
 
@@ -310,12 +310,12 @@ Status and key findings: see **3b** below. Full reports are in `research/` (inde
 | ~~Q-A3~~ | Decided: feedback scores each kind separately (lie caught, error clarified, contradiction resolved). |
 | ~~Q-B5~~ | Decided for the MVP: at most one comorbidity and one red-herring symptom; comorbidities from prevalence/co-occurrence statistics (C-14a). Whether a second illness can be the hidden main diagnosis: later. |
 | Q-A4 | **Medical vs. non-medical boundary:** social history that matters clinically (smoking, alcohol, drugs, job exposures, travel, family history, stress, sexual history) counts as **medical** and must come from the case file. Proposed: improvised details are logged and stay fixed for the rest of the session (and later visits), and must not imply symptoms or risk factors. Agree? **Decided by D-CM38 (2026-11-28): approved as proposed (+ sleep); Stage 1 via prompts + log keywords (#53), classifier Stage 3 (#54). Implementation: [brain](../../packages/engine/src/brain/prompt.ts) and [actor](../../packages/engine/src/speaker/prompt.ts) instructions, observational [topic logs](../../packages/engine/src/speaker/actorMonitor.ts), and [free case-silent replay probes](../../packages/engine/test/speaker/socialHistoryBoundary.test.ts); these deterministic checks do not establish live-model compliance.** |
-| Q-A5 | **Improvisation classifier (A7a):** (1) **When does it run?** Before the sentence is spoken (safe, adds delay, only on turns with improvised content) or afterwards (no delay, but a bad detail was already said)? (2) **What happens on a violation?** Block or rewrite the sentence, or only log and flag it? (3) **How does it find invented details?** The Speaker marks them itself, or the classifier compares every claim with the case file? |
-| Q-B2 | **Other diagnostics:** which methods beyond labs and radiology (ECG, ultrasound, endoscopy, pulmonary function…)? |
+| Q-A5 | **Improvisation classifier (A7a):** (1) **When does it run?** Before the sentence is spoken (safe, adds delay, only on turns with improvised content) or afterwards (no delay, but a bad detail was already said)? (2) **What happens on a violation?** Block or rewrite the sentence, or only log and flag it? (3) **How does it find invented details?** The Speaker marks them itself, or the classifier compares every claim with the case file? *(D-CM38: no classifier in Stage 1, Stage 3 #54 if logs show invented medical details; [register recheck 2026-11-29](../build/decision-register.md#recheck-2026-11-29-40).)* |
+| Q-B2 | **Other diagnostics:** which methods beyond labs and radiology (ECG, ultrasound, endoscopy, pulmonary function…)? *(Prototype: X-ray, MRI, labs, ECG with imaging regions and an image bank, D-CM45 / D-CM50 / D-LM4 / D-CM53; others later, #21; [register recheck 2026-11-29](../build/decision-register.md#recheck-2026-11-29-40).)* |
 | ~~Q-B3~~ | Decided for the MVP: the student learns the history only by asking (no records up front). |
 | Q-B4 | **Several visits:** can the student prescribe treatment or order things that change the next visit? Is the time between visits fixed or chosen by the student? Does the patient remember the previous visit? |
 | ~~Q-C1~~ | Decided: **US data is acceptable** where German data isn't free (e.g. co-occurrence, encounter statistics), labelled as such; demographics from Nemotron-Personas-Germany. |
-| Q-U1 | **Users:** only students, or also teachers who create or tune cases (Avelios' "case creator" direction)? |
+| Q-U1 | **Users:** only students, or also teachers who create or tune cases (Avelios' "case creator" direction)? *(Partly: tutor-facing case lab, D-CM54; teacher workflow Stage 3, #37; [register recheck 2026-11-29](../build/decision-register.md#recheck-2026-11-29-40).)* |
 | ~~Q-E1~~ | Decided (E1): phase 1 voice (+ optional 2D face), phase 2 live-generated avatar. |
 | ~~Q-C2~~ | Answered by C-9 (reduced): public records are used only as statistics. |
 | ~~Q-C3~~ | Decided for the MVP: automatic generation + medical-LLM review, and a person signs off the demo case. |
