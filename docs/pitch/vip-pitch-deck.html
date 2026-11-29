@@ -6,9 +6,9 @@
 <title>VIP pitch deck</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
-:root{--bg:#111b35;--fg:#141d36;--muted:#56617e;--accent:#3456d1;--tbd:#b3261e;--card:#fff;--line:#e3e8f3}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0b1226;--fg:#fff;--muted:#c9d4ec;--accent:#8ea4ff;--tbd:#ff8a80;--card:#1b2b52;--line:#34467a}}
-:root[data-theme="dark"]{--bg:#0b1226;--fg:#fff;--muted:#c9d4ec;--accent:#8ea4ff;--tbd:#ff8a80;--card:#1b2b52;--line:#34467a}
+:root{--bg:#111b35;--fg:#141d36;--muted:#56617e;--accent:#3456d1;--tbd:#b3261e;--card:#fff;--line:#e3e8f3;--soft:#e0e7fc}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0b1226;--fg:#fff;--muted:#c9d4ec;--accent:#8ea4ff;--tbd:#ff8a80;--card:#1b2b52;--line:#34467a;--soft:#2c4080}}
+:root[data-theme="dark"]{--bg:#0b1226;--fg:#fff;--muted:#c9d4ec;--accent:#8ea4ff;--tbd:#ff8a80;--card:#1b2b52;--line:#34467a;--soft:#2c4080}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 "Inter",system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px}
 section.slide{max-width:960px;aspect-ratio:16/9;margin:0 auto 24px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:40px 48px;display:flex;flex-direction:column;overflow:hidden}
@@ -35,6 +35,7 @@ table{border-collapse:collapse;width:100%;font-size:.92em}td,th{border-bottom:1p
 .data .convo{align-items:stretch;margin:.3em 0}.data .convo .arrow{align-self:center}.data .layers>div{padding:9px 0}.data .box{font-size:.74em}
 .special h3{margin:0 0 .3em;font-size:1.05em}.special li{font-size:.9em}
 .title{justify-content:center;text-align:center}.title h1{font-size:5.5em;letter-spacing:.08em;color:var(--accent);margin:0}.slogan{font-size:2em;font-weight:600;margin:0 0 .3em}.hook{font-size:1.4em;font-style:italic;color:var(--accent);margin:0 0 .9em}.title .notes{text-align:left}
+.pill{flex:1 1 0;min-width:0;background:var(--soft);border-radius:14px;padding:5px 8px;font-size:.7em;line-height:1.25;text-align:center;align-self:center}.data .convo{gap:3px}
 .lc{display:flex;flex-wrap:wrap;gap:5px}.full .box{font-size:.72em;padding:4px 7px}
 aside.notes{margin-top:auto;border-top:1px dashed var(--line);padding-top:8px;color:var(--muted);font-size:.85em}
 aside.notes::before{content:"Speaker notes: ";font-weight:600}
@@ -54,30 +55,32 @@ aside.notes::before{content:"Speaker notes: ";font-weight:600}
   <div class="layers">
     <div class="ll">1 · Before<br><small>case generator</small></div>
     <div class="convo">
-      <span class="box">Person<br><small>age, sex, job, biography, OCEAN personality</small></span><span class="arrow">+</span>
-      <span class="box">Disease module<br><small>symptoms, findings, lab numbers</small></span><span class="arrow">→</span>
-      <span class="box key">Generator (LLM)<br><small>invents the medical history; a 2nd LLM audits it; code checks</small></span><span class="arrow">→</span>
-      <span class="box">Case file<br><small>facts, when each may be revealed, the lie, the persona</small></span>
+      <span class="pill">Person<br><small>age, sex, job, biography, OCEAN personality</small></span><span class="arrow">+</span>
+      <span class="pill">Disease module<br><small>symptoms, findings, lab numbers</small></span><span class="arrow">→</span>
+      <span class="box key">Generator (LLM)<br><small>invents the medical history</small></span><span class="arrow">→</span>
+      <span class="box key">Auditor (LLM)<br><small>checks it, plus code checks</small></span><span class="arrow">→</span>
+      <span class="pill">Case file<br><small>facts, when each may be revealed, the lie</small></span>
     </div>
     <div class="ll">2 · Each turn<br><small>patient engine</small></div>
-    <div>
-      <div class="convo">
-        <span class="box">Speech-to-text<br><small>student audio → text</small></span><span class="arrow">→</span>
-        <span class="box key">Brain (LLM)<br><small><b>in:</b> case file, state, student text<br><b>out:</b> what was asked, facts to release, how empathic</small></span><span class="arrow">→</span>
-        <span class="box">Rules (code)<br><small>check each release against the case file</small></span><span class="arrow">→</span>
-        <span class="box">Updated state<br><small>mood, rapport, revealed facts</small></span><span class="arrow">→</span>
-        <span class="box key">Actor (LLM)<br><small><b>in:</b> released facts, mood, persona, history<br><b>never</b> the case file</small></span><span class="arrow">→</span>
-        <span class="box">Speech API<br><small>text + emotion → audio</small></span>
-      </div>
+    <div class="convo">
+      <span class="box">Speech to text</span><span class="arrow">→</span>
+      <span class="pill">Student text</span><span class="arrow">→</span>
+      <span class="box key">Brain (LLM)<br><small>reads case file + state</small></span><span class="arrow">→</span>
+      <span class="pill">Proposal<br><small>what was asked, facts to release, how empathic</small></span><span class="arrow">→</span>
+      <span class="box">Rules (code)<br><small>check each release</small></span><span class="arrow">→</span>
+      <span class="pill">Updated state<br><small>mood, rapport, revealed facts</small></span><span class="arrow">→</span>
+      <span class="box key">Actor (LLM)<br><small>never sees the case file</small></span><span class="arrow">→</span>
+      <span class="pill">Text + emotion</span><span class="arrow">→</span>
+      <span class="box">Speech API</span>
     </div>
     <div class="ll">3 · After<br><small>evaluation</small></div>
     <div class="convo">
-      <span class="box">Turn log<br><small>transcript, brain output per turn, revealed facts, ordered tests</small></span><span class="arrow">→</span>
-      <span class="box">Score card (code, no LLM)<br><small>history score + communication score, every point with a quote</small></span>
+      <span class="pill">Turn log<br><small>transcript, brain output per turn, revealed facts, ordered tests</small></span><span class="arrow">→</span>
+      <span class="box">Score card (code)<br><small>counts and matches, no LLM call</small></span><span class="arrow">→</span>
+      <span class="pill">Two scores<br><small>history + communication, every point with a quote</small></span>
     </div>
   </div>
-  <p class="legend">Dark = LLM call · outline = code or data · lab numbers never come from an LLM</p>
-  <aside class="notes">Three phases. Before: person (demographics + OCEAN) plus disease module go into an LLM that writes the history; a second LLM call audits; the lie is set by code from personality. Each turn: the brain reads the whole case and proposes; code rules decide; the actor only gets released facts, so it cannot leak. After: score card is deterministic code over the turn log.</aside>
+  <aside class="notes">Three phases. Before: person (demographics + OCEAN) plus disease module go into an LLM that writes the history; a second LLM call audits; the lie is set by code from personality. Each turn: the brain reads the whole case and proposes; code rules decide; the actor only gets released facts, so it cannot leak. After: the score card is code over the turn log; it uses the labels the brain gave each student turn, so it has no LLM call of its own.</aside>
 </section>
 
 <section class="slide special">
