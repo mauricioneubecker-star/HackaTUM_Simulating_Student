@@ -280,7 +280,7 @@ describe("releases (step 2) — angina, Frank", () => {
     const r = guardFor(ANGINA, "P-downplayer").guard({ flags: [],
       state: st(ANGINA, "P-downplayer", 4),
       decision: dec({
-        analysis: brainAnalysis([["allergies", "allergies"]]),
+        analysis: brainAnalysis([["allergies", "allergies"], ["ideas", "Tell me more"]]), // #199a: I-idea needs its topic
         releases: [
           rel("F-nope", "full", "direct", "x"),
           rel("F-work", "hidden" as never, "direct", "work"),
@@ -342,13 +342,13 @@ describe("releases (step 2) — angina, Frank", () => {
     const r = guardFor(ANGINA, "P-downplayer", 2).guard({ flags: [],
       state: st(ANGINA, "P-downplayer", 4),
       decision: dec({
-        analysis: brainAnalysis([["allergies", "allergies"], ["occupation", "work"], ["past_history", "illnesses"]]),
+        analysis: brainAnalysis([["allergies", "allergies"], ["occupation", "work"], ["past_history", "illnesses"], ["ideas", "what do you hope for"], ["expectations", "hope for"]]),
         releases: [
           rel("F-allergy", "full", "direct", "allergies"),
           rel("F-work", "full", "direct", "work"),
           rel("F-bp-history", "full", "direct", "illnesses"),
         ],
-        iceReleases: ["I-idea", "I-expect"],
+        iceReleases: ["I-idea", "I-expect"], // #199a: both are asked on their topics
       }),
       ruleAnalysis: a(),
       utterance: "Any allergies, work, illnesses, and what do you hope for today?",
@@ -1198,9 +1198,9 @@ describe("rule floor (#80)", () => {
   });
 
   it("#80: the floor respects the fact cap (min(3, maxSentences)) and the ICE cap (1)", () => {
-    const utterance = `${LINDA_8} Any heart problems in your family?`;
+    const utterance = `${LINDA_8} Any heart problems in your family? What do you hope for?`;
     const answeredFamily = {
-      analysis: brainAnalysis([["family_history", "family"]], ["empathy_statement"]),
+      analysis: brainAnalysis([["family_history", "family"], ["expectations", "hope for"]], ["empathy_statement"]),
       releases: [rel("F-family", "full", "direct", "family")],
     };
     const r = linda8(empathy({ ...answeredFamily, iceReleases: ["I-expect"] }), { maxSentences: 1, utterance });
@@ -1684,5 +1684,48 @@ describe("unexplained clinical abbreviations (#184, D-CM81)", () => {
   it("evidence with words besides the abbreviation is kept", () => {
     const r = walter(dec({ analysis: brainAnalysis([["allergies", "allergic to anything"]]) }), "Allergic to anything? NKDA?");
     expect(r.analysis.topics).toEqual(["allergies"]);
+  });
+});
+
+/**
+ * #199a (D-RM5 for ICE): a non-teaching ICE item the brain proposes needs its topic (or one of its acts) in the
+ * brain's own analysis this turn; the brain's word alone is no longer enough. The #115 rule floor is unaffected.
+ */
+describe("brain-proposed non-teaching ICE needs the analysis (#199a)", () => {
+  const frank = (d: BrainDecision, utterance: string, opts: { floor?: boolean } = {}) =>
+    (opts.floor ? guardFor(ANGINA, "P-downplayer") : brainOnly(ANGINA, "P-downplayer")).guard({
+      flags: [],
+      state: st(ANGINA, "P-downplayer", 5, {}, { "I-idea": { released: true, spokenAtTurn: 2 } }),
+      decision: d,
+      ruleAnalysis: a(),
+      utterance,
+      rapport: 0.4,
+    });
+
+  it("I-expect proposed while the analysis topics are only concerns / ideas is blocked (no_trigger)", () => {
+    const r = frank(
+      dec({ analysis: brainAnalysis([["concerns", "worried"], ["ideas", "think"]], ["closed_question"]), iceReleases: ["I-expect"] }),
+      "Is something worrying you, what do you think it is?",
+    );
+    expect(r.iceReleases).toEqual([]);
+    expect(r.events).toContain("release_blocked:I-expect:no_trigger");
+  });
+
+  it("asked on its topic (expectations) the same proposal is still released", () => {
+    const r = frank(
+      dec({ analysis: brainAnalysis([["expectations", "hoping for"]], ["closed_question"]), iceReleases: ["I-expect"] }),
+      "What are you hoping for today?",
+    );
+    expect(ids(r.iceReleases)).toEqual(["I-expect"]);
+  });
+
+  it("the #115 rule floor still releases it on the rule route when the brain omits it", () => {
+    const r = frank(
+      dec({ analysis: brainAnalysis([["expectations", "hoping for"]], ["closed_question"]) }),
+      "What are you hoping for today?",
+      { floor: true },
+    );
+    expect(ids(r.iceReleases)).toEqual(["I-expect"]);
+    expect(r.events).toContain("rule_floor:I-expect");
   });
 });
