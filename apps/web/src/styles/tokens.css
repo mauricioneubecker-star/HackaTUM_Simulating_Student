@@ -4,20 +4,20 @@
  */
 :root {
   /* ground + sidebar */
-  --c-ground-1: #121d38;
+  --c-ground-1: #111b35;
   --c-ground-2: #1b2b52;
-  --c-ground-3: #2a3f72;
+  --c-ground-3: #1f305e;
   --c-sidebar-ink: #c9d4ec;
   --c-sidebar-ink-strong: #ffffff;
-  --c-nav-active-bg: rgba(110, 145, 255, 0.24);
-  --c-nav-active-border: rgba(150, 178, 255, 0.45);
-  --c-nav-hover-bg: rgba(255, 255, 255, 0.07);
+  --c-nav-active-bg: rgba(255, 255, 255, 0.10);
+  --c-nav-active-border: transparent;
+  --c-nav-hover-bg: rgba(255, 255, 255, 0.06);
 
   /* panels */
   --c-panel: #f6f8fd;
   --c-card: #ffffff;
-  --c-line: #e1e6f2;
-  --c-line-strong: #c3cbe0;
+  --c-line: #e3e8f3;
+  --c-line-strong: #cdd5e6;
   --c-ink: #141d36;
   --c-ink-2: #3d4865;
   --c-ink-3: #56617e;
@@ -70,7 +70,7 @@
   --c-mic-on-ink: #ffffff;
   --c-mic-off: #fde4e4;
   --c-mic-off-ink: #b3261e;
-  --text-call-state: 17px;
+  --text-call-state: 15px;
   --call-mic-size: 44px;
 
   /* body figure */
@@ -103,34 +103,40 @@
   --face-collar: #f4efe6;
 
   /* type */
-  --font-sans: system-ui, -apple-system, "Segoe UI", "Noto Sans", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", "Noto Sans", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  --text-xs: 13px;
-  --text-sm: 14px;
-  --text-md: 16px;
-  --text-lg: 18px;
-  --text-xl: 22px;
-  --text-2xl: 26px;
-  --text-bubble: 20px;
-  --text-bubble-current: 22px;
+  --text-xs: 12.5px;
+  --text-sm: 13.5px;
+  --text-md: 15px;
+  --text-lg: 17px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-bubble: 18px;
+  --text-bubble-current: 20px;
   --weight-semibold: 600;
   --weight-bold: 700;
 
   /* shape */
-  --r-panel: 18px;
-  --r-card: 14px;
-  --r-bubble: 16px;
+  --r-panel: 16px;
+  --r-card: 12px;
+  --r-bubble: 14px;
   --r-pill: 999px;
-  --r-control: 12px;
-  --shadow-panel: 0 10px 30px rgba(6, 12, 32, 0.28), 0 2px 6px rgba(6, 12, 32, 0.18);
-  --shadow-float: 0 6px 18px rgba(20, 29, 54, 0.16);
+  --r-control: 10px;
+  --shadow-panel: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 12px 32px rgba(4, 9, 24, 0.32);
+  --shadow-float: 0 8px 24px rgba(20, 29, 54, 0.14);
   --shadow-knob: 0 1px 2px rgba(0, 0, 0, 0.25);
-  --shadow-card: 0 1px 2px rgba(20, 29, 54, 0.06), 0 4px 14px rgba(20, 29, 54, 0.06);
+  --shadow-card: 0 1px 2px rgba(20, 29, 54, 0.05);
+  --shadow-card-hover: 0 2px 8px rgba(20, 29, 54, 0.08);
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur: 150ms;
+  --h-control: 40px;
+  --h-control-sm: 36px;
+  --h-control-lg: 44px;
 
   /* spacing */
   --gap: 16px;
-  --pad-panel: 20px;
-  --sidebar-w: 196px;
+  --pad-panel: 24px;
+  --sidebar-w: 200px;
   --body-share: 3fr;
   --interview-share: 7fr;
   --frame-max-vh: 42vh;
