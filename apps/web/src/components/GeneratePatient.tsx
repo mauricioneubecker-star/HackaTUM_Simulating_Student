@@ -192,7 +192,7 @@ export function GeneratePatient({ lab, onPlay, onGenerated, debounceMs }: Genera
                   {drawn.attempts.length === 1 ? "1 person did not fit this disease and was skipped" : `${drawn.attempts.length} people did not fit this disease and were skipped`}.
                 </p>
               )}
-              {drawn.personality.ocean && <OceanRadar ocean={drawn.personality.ocean} />}
+              {drawn.personality.ocean && <OceanRadar ocean={drawn.personality.ocean} size={280} />}
               <ul className="gen__salient" aria-label="How this patient comes across">
                 {drawn.personality.salient.map((s) => (
                   <li key={s}>{s}</li>
@@ -269,7 +269,7 @@ function ResultCard({ made, onStart }: { made: Made; onStart: (asStudent: boolea
         <span className="chip">{rounds.length === 0 ? "audit: none recorded" : open === 0 ? `audit: ${rounds.length} round${rounds.length === 1 ? "" : "s"}, no open findings` : `audit: ${open} open finding${open === 1 ? "" : "s"}`}</span>
         <span className="chip">{gen.mode === "live" ? "made live (paid)" : "free replay"}</span>
       </div>
-      {from.personality.ocean && <OceanRadar ocean={from.personality.ocean} size={140} />}
+      {from.personality.ocean && <OceanRadar ocean={from.personality.ocean} size={150} />}
       <details className="gen__spoilers">
         <summary>Show opener, ICE and the lie (spoilers)</summary>
         <p>
