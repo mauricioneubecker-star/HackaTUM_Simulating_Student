@@ -108,6 +108,7 @@ export function planFor(disease: string, ownDisease: string, option: CaseFactory
 function messageOf(e: unknown): string {
   if (e instanceof ApiRequestError) {
     const detail = (e.details as { message?: unknown } | undefined)?.message;
+    if (e.code === "generation_failed") return `The generated case did not pass its checks (nothing was saved). ${typeof detail === "string" ? detail : ""}`.trim();
     if (typeof detail === "string") return detail;
     if (e.code === "live_disabled") return "Live generation is off on this server.";
     if (e.code === "not_in_replay_cache") return "Not prepared yet.";
@@ -238,6 +239,11 @@ export function PersonBuilder({ lab, data, caseId, person, onPlay }: PersonBuild
           ))}
         </ul>
       )}
+      {busy === "generate" && plan.kind === "live" && (
+        <p className="builder__note" role="status">
+          Writing a new case for {person.name} with the model; it is cached afterwards, so the next click is instant.
+        </p>
+      )}
       {error && (
         <p className="lab__error" role="alert">
           {error}
@@ -246,7 +252,7 @@ export function PersonBuilder({ lab, data, caseId, person, onPlay }: PersonBuild
       <div className="builder__actions">
         {(plan.kind === "replay" || plan.kind === "live") && !made && (
           <button type="button" className="btn btn--secondary" disabled={busy !== null} onClick={generate}>
-            {busy === "generate" ? "Generating …" : plan.kind === "live" ? "Generate (live, paid)" : "Generate"}
+            {busy === "generate" ? (plan.kind === "live" ? "Generating live, this can take a minute …" : "Generating …") : plan.kind === "live" ? "Generate (live, paid)" : "Generate"}
           </button>
         )}
         {made && (

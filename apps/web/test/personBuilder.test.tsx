@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CaseFactoryPersonOption } from "@vip/shared";
 import { FIXTURE_CASES } from "@vip/shared/testing";
-import type { CaseLabApi } from "../src/api/client.js";
+import { ApiRequestError, type CaseLabApi } from "../src/api/client.js";
 import { Picker } from "../src/components/Picker.js";
 import { diseaseOfCase, planFor, type LabData } from "../src/components/PersonBuilder.js";
 
@@ -139,6 +139,35 @@ describe("Picker person widgets", () => {
     await waitFor(() => expect(onLabPlay).toHaveBeenCalledTimes(1));
     expect(onLabPlay.mock.calls[0]![0]).toBe("gen-keep-t2dm-newonset-angina-stable-001-p-downplayer-s7");
     expect(onLabPlay.mock.calls[0]![3]).toBe(false);
+  });
+
+  it("generates a not yet generated disease LIVE when the server is live, shows progress, then Start plays it (D-CM97)", async () => {
+    const lab = fakeLab(true);
+    let finish: () => void = () => {};
+    const real = lab.generateForPerson as ReturnType<typeof vi.fn>;
+    const impl = real.getMockImplementation() as (req: unknown) => unknown;
+    real.mockImplementation((req: unknown) => new Promise((res) => (finish = () => res(impl(req)))));
+    renderPicker(lab);
+    const select = await screen.findByLabelText("Disease for Frank Miller");
+    await waitFor(() => expect((within(select).getByRole("option", { name: /type 2 diabetes/ }) as HTMLOptionElement).disabled).toBe(false));
+    await userEvent.selectOptions(select, "t2dm-newonset");
+    const widget = screen.getByLabelText("Build a case for Frank Miller");
+    await userEvent.click(within(widget).getByRole("button", { name: /Generate \(live, paid\)/ }));
+    expect(lab.generateForPerson).toHaveBeenCalledWith(expect.objectContaining({ disease: "t2dm-newonset", mode: "live" }));
+    expect(await within(widget).findByRole("status")).toBeTruthy();
+    finish();
+    expect(await within(widget).findByRole("button", { name: "Start" })).toBeTruthy();
+  });
+
+  it("shows an audit failure readably", async () => {
+    const lab = fakeLab(true);
+    (lab.generateForPerson as ReturnType<typeof vi.fn>).mockRejectedValue(new ApiRequestError(422, "Generation failed", "generation_failed", { message: "audit: opener contradicts F-onset" }));
+    renderPicker(lab);
+    const select = await screen.findByLabelText("Disease for Frank Miller");
+    await waitFor(() => expect((within(select).getByRole("option", { name: /type 2 diabetes/ }) as HTMLOptionElement).disabled).toBe(false));
+    await userEvent.selectOptions(select, "t2dm-newonset");
+    await userEvent.click(within(screen.getByLabelText("Build a case for Frank Miller")).getByRole("button", { name: /Generate/ }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/did not pass its checks.*opener contradicts F-onset/);
   });
 
   it("opens the personality designer on the authored case without base pickers", async () => {

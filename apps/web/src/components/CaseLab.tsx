@@ -293,6 +293,8 @@ export function CaseLab({ lab, onPlay, voiceAvailable = false }: CaseLabProps) {
   const [diseases, setDiseases] = useState<CaseFactoryDisease[]>([]);
   const [rows, setRows] = useState<CaseFactoryPersonaRow[]>([]);
   const [combos, setCombos] = useState<CaseFactoryCachedCombo[]>([]);
+  /** The server allows paid live generation (D-CM97): a combination that is not cached then generates live. */
+  const [live, setLive] = useState(false);
   const [disease, setDisease] = useState("");
   const [row, setRow] = useState<string>("0");
   const [seed, setSeed] = useState("7");
@@ -317,6 +319,7 @@ export function CaseLab({ lab, onPlay, voiceAvailable = false }: CaseLabProps) {
         setDiseases(d.diseases);
         setRows(p.rows);
         setCombos(c.combos);
+        setLive(c.live === true);
         const first = c.combos[0];
         if (first) {
           // Open on something that works: the first cached combination.
@@ -375,7 +378,7 @@ export function CaseLab({ lab, onPlay, voiceAvailable = false }: CaseLabProps) {
     setBusy("generate");
     setError(null);
     lab
-      .generate({ disease, row: row === RANDOM ? null : Number(row), seed: seedNumber, mode: "replay" })
+      .generate({ disease, row: row === RANDOM ? null : Number(row), seed: seedNumber, mode: isCached || !live ? "replay" : "live" })
       .then((r) => mine === genRequest.current && setResult(r))
       .catch((e: unknown) => mine === genRequest.current && setError(messageOf(e)))
       .finally(() => mine === genRequest.current && setBusy(null));
@@ -475,10 +478,10 @@ export function CaseLab({ lab, onPlay, voiceAvailable = false }: CaseLabProps) {
           </div>
           {explained && <ExplainPanel result={explained} />}
           <div className="lab__actions">
-            <button type="button" className="btn btn--secondary" disabled={!explained?.accepted || !isCached || busy !== null || seedNumber === null} onClick={generate}>
-              {busy === "generate" ? "Generating …" : "Generate (replay, free)"}
+            <button type="button" className="btn btn--secondary" disabled={!explained?.accepted || (!isCached && !live) || busy !== null || seedNumber === null} onClick={generate}>
+              {busy === "generate" ? (isCached || !live ? "Generating …" : "Generating live, this takes a while …") : isCached || !live ? "Generate (replay, free)" : "Generate (live, paid)"}
             </button>
-            {explained && !isCached && <span className="lab__hint">Not in the replay cache — pick a ready combination.</span>}
+            {explained && !isCached && !live && <span className="lab__hint">Not in the replay cache — pick a ready combination.</span>}
           </div>
         </div>
         <div className="lab__right">
