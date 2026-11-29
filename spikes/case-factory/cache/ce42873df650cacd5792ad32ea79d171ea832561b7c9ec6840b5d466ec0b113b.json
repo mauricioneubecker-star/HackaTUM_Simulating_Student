@@ -1,0 +1,115 @@
+{
+  "key": "ce42873df650cacd5792ad32ea79d171ea832561b7c9ec6840b5d466ec0b113b",
+  "stage": "binding",
+  "promptVersion": "binding-draft@2",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 2361,
+    "cachedTokens": 1536,
+    "outputTokens": 530
+  },
+  "output": {
+    "opener": "Well, I’ve not been feeling myself for quite a while now. I’m just tired all the time, and it’s starting to get on my nerves.",
+    "mood": "Calm but a bit worn down; open and matter-of-fact.",
+    "innerMonologue": "I don’t want to make a fuss, but this is not normal. I’d like to understand what’s going on and what I’m supposed to do about it.",
+    "exitLine": "So, what happens next? I’d like to get this sorted out properly.",
+    "ice": [
+      {
+        "type": "idea",
+        "text": "I’m hoping it’s something straightforward that can be put right.",
+        "reveal": "spontaneous",
+        "unlockTopics": [
+          "ideas"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      },
+      {
+        "type": "concern",
+        "text": "I’m worried there’s something more serious behind all this tiredness and thirst.",
+        "reveal": "open_question",
+        "unlockTopics": [
+          "concerns"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      },
+      {
+        "type": "expectation",
+        "text": "I want a clear explanation and to know what I should do next.",
+        "reveal": "rapport",
+        "unlockTopics": [
+          "expectations"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "medium"
+      }
+    ],
+    "factOverrides": [
+      {
+        "factId": "F-fatigue",
+        "lay": "I'm just exhausted all the time, since the summer really.",
+        "vague": null
+      },
+      {
+        "factId": "F-thirst",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-urine",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-weight",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-wound",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-diet",
+        "lay": "Honestly? A lot of cola. A big bottle a day, maybe more. And whatever's quick.",
+        "vague": null
+      },
+      {
+        "factId": "F-exercise",
+        "lay": "Exercise? No, I don't really get round to it.",
+        "vague": null
+      },
+      {
+        "factId": "F-family",
+        "lay": "My mum had sugar, the diabetes. She had to inject in the end.",
+        "vague": null
+      },
+      {
+        "factId": "F-meds",
+        "lay": "Nothing regular. Ibuprofen now and then for my knee.",
+        "vague": null
+      },
+      {
+        "factId": "F-knee",
+        "lay": "My knee's been bad for years, but that's old news.",
+        "vague": null
+      },
+      {
+        "factId": "F-smoking",
+        "lay": "Never smoked.",
+        "vague": null
+      },
+      {
+        "factId": "F-alcohol",
+        "lay": null,
+        "vague": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,115 @@
+{
+  "key": "44b4394ef66313d64b94945653e24c052066fa419271f82939f81f8cbc906373",
+  "stage": "binding",
+  "promptVersion": "binding-draft@2",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 2271,
+    "cachedTokens": 1408,
+    "outputTokens": 476
+  },
+  "output": {
+    "opener": "I've been feeling exhausted all the time, and I'm thirsty constantly.",
+    "mood": "calm, a bit tired, matter-of-fact",
+    "innerMonologue": "Something's not right. It's been dragging on, and I want to know what's behind it.",
+    "exitLine": "Right, I'll do what you suggest. I just want to get to the bottom of it.",
+    "ice": [
+      {
+        "type": "idea",
+        "text": "Maybe it's just from getting older and not doing as much.",
+        "reveal": "spontaneous",
+        "unlockTopics": [
+          "ideas"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      },
+      {
+        "type": "concern",
+        "text": "I'm worried there's something more serious going on.",
+        "reveal": "open_question",
+        "unlockTopics": [
+          "concerns"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      },
+      {
+        "type": "expectation",
+        "text": "I want to find out what's causing it and what I should do about it.",
+        "reveal": "specific_question",
+        "unlockTopics": [
+          "expectations"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      }
+    ],
+    "factOverrides": [
+      {
+        "factId": "F-fatigue",
+        "lay": "I'm just exhausted all the time, since the summer really.",
+        "vague": null
+      },
+      {
+        "factId": "F-thirst",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-urine",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-weight",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-wound",
+        "lay": null,
+        "vague": null
+      },
+      {
+        "factId": "F-diet",
+        "lay": "Honestly, I drink a lot of sweet soft drinks, and I eat whatever's quick.",
+        "vague": null
+      },
+      {
+        "factId": "F-exercise",
+        "lay": "No, I don't really get round to it.",
+        "vague": null
+      },
+      {
+        "factId": "F-family",
+        "lay": "My mum had sugar.",
+        "vague": null
+      },
+      {
+        "factId": "F-meds",
+        "lay": "Nothing regular. Just pain tablets now and then for my knee.",
+        "vague": null
+      },
+      {
+        "factId": "F-knee",
+        "lay": "My knee's been bad for years, but that's old news.",
+        "vague": null
+      },
+      {
+        "factId": "F-smoking",
+        "lay": "Never smoked.",
+        "vague": null
+      },
+      {
+        "factId": "F-alcohol",
+        "lay": null,
+        "vague": null
+      }
+    ]
+  }
+}

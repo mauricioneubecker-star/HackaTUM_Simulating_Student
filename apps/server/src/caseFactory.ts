@@ -342,14 +342,33 @@ export function registerCaseFactory(app: FastifyInstance, opts: CaseFactoryOptio
     return { row, accepted: r.verdict.ok, enriched: r.enriched, constraints: constraintsOf(r.verdict), text: r.text };
   };
 
+  /**
+   * Whether a disease can produce a case now (D-CM88): a cached combo exists, or some dataset row passes the
+   * existing explain check (replay only, free). An explain error keeps the disease visible.
+   * @param id Disease slug.
+   * @param cached Cached combos.
+   * @returns True when the lab should offer the disease.
+   */
+  const isOffered = async (id: string, cached: CaseFactoryCachedCombo[]): Promise<boolean> => {
+    if (cached.some((c) => slugOf(c.disease) === id)) return true;
+    try {
+      const llm = clientFor(false).llm;
+      const verdicts = await Promise.all(loadRows(rowsPath).map((_, row) => explainOf(llm, id, row, 7)));
+      return verdicts.some((v) => v.accepted);
+    } catch {
+      return true;
+    }
+  };
+
   app.get("/api/case-factory/diseases", async (): Promise<CaseFactoryDiseasesResponse> => {
-    const diseases = await Promise.all(
+    const cached = await cachedCombos(opts.generatedDir);
+    const all = await Promise.all(
       (await diseaseSlugs(registryDir)).map(async (id) => {
         const m = JSON.parse(await readFile(join(registryDir, `${id}.module.json`), "utf8")) as { label?: string };
-        return { id, label: m.label ?? id };
+        return { id, label: m.label ?? id, offered: await isOffered(id, cached) };
       }),
     );
-    return { diseases };
+    return { diseases: all.filter((d) => d.offered).map(({ id, label }) => ({ id, label })) };
   });
 
   app.get("/api/case-factory/personas", async (): Promise<CaseFactoryPersonasResponse> => ({

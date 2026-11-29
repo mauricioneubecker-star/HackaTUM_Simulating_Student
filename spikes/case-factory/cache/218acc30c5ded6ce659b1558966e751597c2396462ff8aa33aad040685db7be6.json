@@ -1,0 +1,19 @@
+{
+  "key": "218acc30c5ded6ce659b1558966e751597c2396462ff8aa33aad040685db7be6",
+  "stage": "audit",
+  "promptVersion": "case-audit@4",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "medium",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 5322,
+    "cachedTokens": 0,
+    "outputTokens": 203
+  },
+  "output": {
+    "findings": [],
+    "previous": []
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "schema": "vip-case-lock/0.1",
+  "disease": "t2dm-newonset",
+  "row": 3,
+  "seed": 7,
+  "model": "gpt-5.4-mini",
+  "promptVersions": {
+    "assembly": "assembly@2",
+    "persona-enrich": "persona-enrich@3",
+    "behaviour-map": "behaviour-map@2",
+    "names": "names@2",
+    "lie-rule": "lie-rule@2",
+    "ice-gates": "ice-gates@2",
+    "binding": "binding-draft@2",
+    "audit": "case-audit@4"
+  },
+  "lieDecision": {
+    "rule": "lie-rule@2",
+    "p": 0.39
+  },
+  "models": {
+    "persona-enrich": "gpt-5.4-mini",
+    "binding": "gpt-5.4-mini",
+    "audit": "gpt-5.4-mini",
+    "default": "gpt-5.4-mini"
+  },
+  "findings": [
+    {
+      "id": "C-above-authored-band",
+      "source": "constraint",
+      "severity": "warn",
+      "message": "row 3: 73-year-old man, type II diabetes mellitus, new onset module: people aged 61 to 120, person is 73 (Older than the authored forty-five to sixty range; possible but the author did not review it for this case.) (warn) → warning",
+      "passed": false
+    }
+  ],
+  "auditRounds": [
+    {
+      "round": 0,
+      "model": "gpt-5.4-mini",
+      "reasoning": "medium",
+      "findings": [],
+      "previous": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "registry/diseases/t2dm-newonset.module.json",
+      "sha256": "213440b637792a47398c10657b9f9949aa5d8269f6e04e2c4d942eeb89aa0b2d"
+    },
+    {
+      "id": "registry/diseases/t2dm-newonset.assembly-v2.json",
+      "sha256": "ff19a1c7566abf20ebea641171935dcc02d4d83bd736342c912ce3bc482cd919"
+    },
+    {
+      "id": "registry/diseases/t2dm-newonset.assembly.json",
+      "sha256": "de828b22f7f5be28af30cf1d4d69ea6ffecd2485b1e64f7ec50c9646a8b0e09c"
+    },
+    {
+      "id": "guidelines/t2dm-newonset.authored-case.excerpts.md",
+      "sha256": "64e4204a922ae6abeede5a046f4ace643effce0107685dcaedbe99e30ad8a1e6"
+    },
+    {
+      "id": "dataset-row:3",
+      "sha256": "ac2765f8a8732750d9988761c2c590cda49afa10fb9bdafab7eb86b47ade0f4e"
+    },
+    {
+      "id": "dataset-occupation-de:Nicht zutreffend",
+      "sha256": "522857a2f06a96faa0831f1f8b8eebaad0ec32283bcbe14ba5319d2687bb0024"
+    }
+  ],
+  "cacheKeys": [
+    "f776abae61a023d8161621ae9d5f023ba492b09931a4766bfda0fc19b1fa5ae8",
+    "ca17966a1508d9f886a9c9e2c4614b49c0c58785357b7eb0c449fabda1522b70",
+    "44b4394ef66313d64b94945653e24c052066fa419271f82939f81f8cbc906373",
+    "1d260ae3f94bf26826d5a73924c8ce2b006e4f4d25a6ac4c7cdd8985df1a03a5"
+  ],
+  "caseId": "gen-t2dm-newonset-r3-s7",
+  "output": "55f575c96a024526c36bf18482c614ff5858611cc9ca50bd14d2341ffd160ce8"
+}

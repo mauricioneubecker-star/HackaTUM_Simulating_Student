@@ -121,6 +121,22 @@ describe("Case lab routes (CASE_FACTORY=1)", () => {
     expect(after.some((c) => c.caseId.startsWith("gen-"))).toBe(false);
   });
 
+  it("hides diseases with no eligible persona row and no cached combo (#207, D-CM88)", async () => {
+    const a = await start(true);
+    const ids = ((await a.inject({ method: "GET", url: "/api/case-factory/diseases" })).json() as CaseFactoryDiseasesResponse).diseases.map((x) => x.id);
+    expect(ids).not.toContain("migraine-noaura");
+    expect(ids).toEqual(expect.arrayContaining(["angina-stable", "pneumonia-cap", "t2dm-newonset"]));
+  });
+
+  it("keeps a disease with no eligible row when a combo of it is cached (#207)", async () => {
+    tmp = mkdtempSync(join(tmpdir(), "case-lab-"));
+    writeFileSync(join(tmp, "gen-migraine-noaura-r5-s7.case.json"), "{}");
+    const options = { ...loadCaseFactoryOptions({ CASE_FACTORY: "1" }, REPO_ROOT)!, generatedDir: tmp };
+    app = await buildServer({ ...testDeps({ env: { ALLOW_DEBUG: "true" } }).deps, caseFactory: options });
+    const ids = ((await app.inject({ method: "GET", url: "/api/case-factory/diseases" })).json() as CaseFactoryDiseasesResponse).diseases.map((x) => x.id);
+    expect(ids).toContain("migraine-noaura");
+  });
+
   it("lists the registry diseases and the dataset rows (demographics only)", async () => {
     const a = await start(true);
     const d = (await a.inject({ method: "GET", url: "/api/case-factory/diseases" })).json() as CaseFactoryDiseasesResponse;
@@ -139,8 +155,8 @@ describe("Case lab routes (CASE_FACTORY=1)", () => {
     expect(e.constraints.length).toBeGreaterThan(3);
     expect(e.constraints.every((c) => ["pass", "warn", "reject"].includes(c.status))).toBe(true);
     expect(e.text).toContain("Checks after persona enrichment");
-    const e1 = (await post(a, "/api/case-factory/explain", { disease: "angina-stable", row: 4, seed: 7 })).json() as CaseFactoryExplainResponse;
-    // Row 1 is enriched since the #186 t2dm run (the enrichment cache is per row and seed, not per disease).
+    const e1 = (await post(a, "/api/case-factory/explain", { disease: "angina-stable", row: 4, seed: 99 })).json() as CaseFactoryExplainResponse;
+    // Seed 99 was never enriched; the enrichment cache is per row and seed (rows 0-4 of seed 7 all are, #207).
     expect(e1).toMatchObject({ row: 4, accepted: true, enriched: false });
   });
 
@@ -205,7 +221,7 @@ describe("Case lab routes (CASE_FACTORY=1)", () => {
 
   it("answers 409 for a combination that is not in the replay cache", async () => {
     const a = await start(true);
-    const res = await post(a, "/api/case-factory/generate", { disease: "angina-stable", row: 1, seed: 7, mode: "replay" });
+    const res = await post(a, "/api/case-factory/generate", { disease: "angina-stable", row: 1, seed: 99, mode: "replay" });
     expect(res.statusCode).toBe(409);
     const body = res.json() as ApiError;
     expect(body.error).toBe("not_in_replay_cache");

@@ -1,0 +1,35 @@
+{
+  "key": "0b93d701888e94abeffc95ee5bff35f48c8fd0563e4eea4a583fc2305e467682",
+  "stage": "persona-enrich",
+  "promptVersion": "persona-enrich@3",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 437,
+    "cachedTokens": 0,
+    "outputTokens": 340
+  },
+  "output": {
+    "biography": "Torsten Jung is a 52-year-old restaurant host in Bavaria who runs his own business with a small team of staff. He has built his working life without a formal vocational qualification, relying instead on practical experience, long hours, and a clear sense for what keeps guests comfortable and a place running smoothly. As a homeowner and single parent, he has organized his life around steady routines, practical decisions, and keeping things dependable for the people who rely on him.\n\nAfter a divorce, he settled into a daily rhythm that balances work, household responsibilities, and time with his child. He is the kind of person who prefers action over long explanations, and he is usually most relaxed when everything is in order and moving along as planned. He takes pride in being self-employed, especially because it lets him shape things his own way, even if that also means carrying a lotof",
+    "yearsInCurrentJob": 12,
+    "children": [
+      {
+        "firstName": "Lena",
+        "age": 16,
+        "livesWithPerson": true
+      }
+    ],
+    "partnerLivesWithPerson": false,
+    "family": "Divorced single parent living in his own home in the Augsburg district of Bavaria, raising one teenage child and managing his restaurant business with staff.",
+    "hobbies": [
+      "walking",
+      "grilling for family and friends",
+      "watching football",
+      "tinkering with home improvement projects"
+    ],
+    "speechStyle": "Direct, practical, and a little reserved. He speaks in a matter-of-fact way, with brief explanations and a preference for useful details over small talk. When he is under pressure, his wording can become sharper, but he usually stays polite and focused on getting things done."
+  }
+}

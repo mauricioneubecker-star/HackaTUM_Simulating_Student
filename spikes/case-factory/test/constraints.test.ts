@@ -102,3 +102,13 @@ describe("explain", () => {
     expect(e.lines.length).toBe(e.results.length + 1);
   });
 });
+
+describe("module constraint wording (#207)", () => {
+  it("an age-zero ceiling reads 'of any age', not 'aged 0 and under'", async () => {
+    const { moduleConstraintResults } = await import("../src/constraints/module.js");
+    const m = { label: "m", constraints: [{ id: "C-x", sex: "male", ageMax: 0, strength: "hard", reason: "r" }] } as never;
+    const r = moduleConstraintResults(m, { index: 0, age: 58, sex: "male" });
+    expect(r[0]!.reason).toContain("men of any age");
+    expect(r[0]!.reason).not.toContain("and under");
+  });
+});

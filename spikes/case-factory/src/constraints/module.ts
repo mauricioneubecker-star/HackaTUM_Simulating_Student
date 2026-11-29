@@ -23,6 +23,7 @@ function describeBand(c: ModuleConstraint): string {
   const lo = c.ageMin, hi = c.ageMax;
   if (lo !== undefined && hi !== undefined) return `${who} aged ${lo} to ${hi}`;
   if (lo !== undefined) return `${who} aged ${lo} and over`;
+  if (hi === 0) return `${who} of any age`; // an age-zero ceiling is how a module excludes a whole sex
   if (hi !== undefined) return `${who} aged ${hi} and under`;
   return who;
 }

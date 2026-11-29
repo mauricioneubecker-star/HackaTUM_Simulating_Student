@@ -1,0 +1,71 @@
+{
+  "schema": "vip-case-lock/0.1",
+  "disease": "angina-stable",
+  "row": 1,
+  "seed": 7,
+  "model": "gpt-5.4-mini",
+  "promptVersions": {
+    "assembly": "assembly@2",
+    "persona-enrich": "persona-enrich@3",
+    "behaviour-map": "behaviour-map@2",
+    "names": "names@2",
+    "lie-rule": "lie-rule@2",
+    "ice-gates": "ice-gates@2",
+    "binding": "binding-draft@2",
+    "audit": "case-audit@4"
+  },
+  "lieDecision": {
+    "rule": "lie-rule@2",
+    "p": 0.2
+  },
+  "models": {
+    "persona-enrich": "gpt-5.4-mini",
+    "binding": "gpt-5.4-mini",
+    "audit": "gpt-5.4-mini",
+    "default": "gpt-5.4-mini"
+  },
+  "findings": [],
+  "auditRounds": [
+    {
+      "round": 0,
+      "model": "gpt-5.4-mini",
+      "reasoning": "medium",
+      "findings": [],
+      "previous": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "registry/diseases/angina-stable.module.json",
+      "sha256": "ed27fd286a3241716a2d5b10d9795186829c94c2ee7f16cde7aeb3af9f089e50"
+    },
+    {
+      "id": "registry/diseases/angina-stable.assembly-v2.json",
+      "sha256": "9f992221b7170cdff31344d412b0b69e626ce437a95790bf6d0f9f1801c093cc"
+    },
+    {
+      "id": "registry/diseases/angina-stable.assembly.json",
+      "sha256": "ea7b0db514ec9b6cf5c0747593b901897b4e3284d26280f8c95ad01a88d7bd86"
+    },
+    {
+      "id": "guidelines/degam-brustschmerz.excerpts.md",
+      "sha256": "95d5356807281efe276c059d0786e21933a94fb94ae22ac06b18e732e417dbfe"
+    },
+    {
+      "id": "dataset-row:1",
+      "sha256": "1d9d9a9436d8fa0c3b2b9497379b3bfba4b1778f8ffa764281a2cc9085efde79"
+    },
+    {
+      "id": "dataset-occupation-de:Kindergartenassistentin",
+      "sha256": "871153d17795d85d136e26a2aa9424e5829c481c19d12a0312edfe77fb99a033"
+    }
+  ],
+  "cacheKeys": [
+    "6a2751f731215fa9bb9a8637e769556c8be6a0c593a5259bff10883fd353e404",
+    "6f12672a8cdf20782174afb84c60bdb52bf333bed3c75d10d0696221127c5f6a",
+    "8de1093bcb4e639d90837ad80f760cfd00d6aa00f6bb84ff39e0573345134271",
+    "0920d71e2f006369dbcb2b5637bb4f0af972e8334159084ec44f346290277ed7"
+  ],
+  "caseId": "gen-angina-stable-r1-s7",
+  "output": "a04ffb815bd1386212b7be0d1854aca7d7d0b0016448f1fb6fe6b12f047378b7"
+}

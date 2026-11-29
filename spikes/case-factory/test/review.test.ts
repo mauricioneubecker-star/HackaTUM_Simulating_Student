@@ -154,8 +154,8 @@ describe("batch diversity report (#161)", () => {
     expect(ageBand(58)).toBe("50-59");
   });
   it("summarises the committed generated cases (#161)", () => {
-    // The angina batch only: other diseases' cases (#186) and local gitignored gen-var-* variants (#203) live in the same folder.
-    const angina = loadGeneratedCases(GENERATED).filter((g) => /^gen-angina-stable-r\d+-s\d+$/.test(g.caseFile.caseId));
+    // The first angina batch only (r0 s7, r2 s1, r2 s7; later combos #207 are excluded): other diseases' cases (#186) and local gitignored gen-var-* variants (#203) live in the same folder.
+    const angina = loadGeneratedCases(GENERATED).filter((g) => /^gen-angina-stable-r(0-s7|2-s1|2-s7)$/.test(g.caseFile.caseId));
     const r = batchReport(caseRows(angina), loadRows());
     expect(r.n).toBe(3);
     expect(r.lieRate).toBe(0.333);

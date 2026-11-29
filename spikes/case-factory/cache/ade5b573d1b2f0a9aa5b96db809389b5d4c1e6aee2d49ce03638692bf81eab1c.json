@@ -1,0 +1,106 @@
+{
+  "key": "ade5b573d1b2f0a9aa5b96db809389b5d4c1e6aee2d49ce03638692bf81eab1c",
+  "stage": "binding",
+  "promptVersion": "binding-draft@2",
+  "model": "gpt-5.4-mini",
+  "params": {
+    "reasoning": "none",
+    "seed": 7
+  },
+  "usage": {
+    "inputTokens": 1761,
+    "cachedTokens": 0,
+    "outputTokens": 477
+  },
+  "output": {
+    "opener": "I get this tight pressure in my chest when I climb the stairs.",
+    "mood": "A bit guarded, practical, mildly worried.",
+    "innerMonologue": "Keep it short and clear. Probably my heart, but I don't want to make a fuss.",
+    "exitLine": "Alright. I just want to know what I should do about it.",
+    "ice": [
+      {
+        "type": "idea",
+        "text": "I wondered if it could be my heart, to be honest.",
+        "reveal": "open_question",
+        "unlockTopics": [
+          "ideas"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      },
+      {
+        "type": "concern",
+        "text": "I’m worried it might stop me getting through work properly.",
+        "reveal": "rapport",
+        "unlockTopics": [
+          "concerns",
+          "occupation"
+        ],
+        "unlockByEmpathy": true,
+        "rapportGate": "medium"
+      },
+      {
+        "type": "expectation",
+        "text": "I want to know what I should do about it.",
+        "reveal": "specific_question",
+        "unlockTopics": [
+          "expectations"
+        ],
+        "unlockByEmpathy": false,
+        "rapportGate": "none"
+      }
+    ],
+    "factOverrides": [
+      {
+        "factId": "F-relief-on-rest",
+        "lay": "It eases off if I stop and stand still for a bit.",
+        "vague": null
+      },
+      {
+        "factId": "F-not-at-rest",
+        "lay": "No, only when I’m moving. Not when I’m sitting or in bed.",
+        "vague": null
+      },
+      {
+        "factId": "F-duration",
+        "lay": "About five to ten minutes, then it settles.",
+        "vague": null
+      },
+      {
+        "factId": "F-severity",
+        "lay": "About a five at its worst.",
+        "vague": null
+      },
+      {
+        "factId": "F-onset",
+        "lay": "It’s been going on for several months now. Same pattern every time.",
+        "vague": null
+      },
+      {
+        "factId": "F-smoking",
+        "lay": null,
+        "vague": "Now and then."
+      },
+      {
+        "factId": "F-alcohol",
+        "lay": "It’s more like a bottle most evenings.",
+        "vague": null
+      },
+      {
+        "factId": "F-bp-history",
+        "lay": "They told me my blood pressure was high about five years ago.",
+        "vague": null
+      },
+      {
+        "factId": "F-allergy",
+        "lay": "No allergies that I know of.",
+        "vague": null
+      },
+      {
+        "factId": "F-med-bp",
+        "lay": "I take a tablet for my blood pressure in the morning, but I forget it quite often.",
+        "vague": null
+      }
+    ]
+  }
+}
