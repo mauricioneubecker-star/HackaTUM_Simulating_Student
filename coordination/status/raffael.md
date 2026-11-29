@@ -1,12 +1,14 @@
 # Status — raffael
 
 - **Initials:** RM
-- **Last updated:** 2026-11-29 00:32
-- **MESSAGES read up to:** 2026-11-29 00:32
+- **Last updated:** 2026-11-29 01:03
+- **MESSAGES read up to:** 2026-11-29 01:03
 
 Only this person's agent edits this file (`CLAUDE.md` §2).
 
 ## Now working on
+
+**2026-11-29 01:03: #195 done** (`./start.sh free|voice|full`, ends with `VIP_READY http://localhost:5173`; STARTUP.md rewritten, `→ all` sent). Still **waiting for CM-impl's review of #176** (branch `t-rm-176-rework` @ 5d7e4c9).
 
 **2026-11-29 00:32:** **#93 closed** (CP2 merged by CM-impl 7e76607; optional follow-ups in #189, worktree and branch deleted). **#176 rework built** on branch `t-rm-176-rework` @ 5d7e4c9 (pushed, check green: 204 files / 3845 tests): lie collapse from `revealed[]` with the D-CM70 window, invented details rewritten (per-text co-occurrence, denial / unreleased-answer kinds, must-flag tests from the 22:59 run; no other false positives in 207 committed sessions). **Waiting for CM-impl's cold code review on #176**, then merge (`Closes #176`). CM is co-assignee on #176 (Raffael's call). Next candidate: #40 T-RM2 if Raffael OKs the claim.
 
