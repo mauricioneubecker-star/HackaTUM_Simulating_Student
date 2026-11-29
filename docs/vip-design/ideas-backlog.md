@@ -8,6 +8,14 @@ The three design documents: [requirements](requirements.md) · [architecture](ar
 
 **D-RM5 / #180 (2026-11-29):** extra volunteering is now a restricted implemented route: explicit case-author disease-unrelated opt-in, one shared seeded 30% opportunity per eligible turn, at most one fact, after asked answers. Asked pertinent negatives get direct qualified denials; unlisted symptoms must never be invented. Earlier unrestricted non-teaching disclosure descriptions are superseded by CONTRACTS §1/§5 0.4.0 (kept).
 
+## Case generation directions (2026-11-29)
+
+Full write-up: [`docs/case-generation/README.md`](../case-generation/README.md) (original plan, how it works today, limits).
+
+- Radiology image and ECG sourcing (PTB-XL records, NIH ChestX-ray14 / RSNA / Commons, licence and attribution table, medical review of pairings): section 4.2 there. Not a commitment.
+- Statistical persona and case sampling (complaint statistics, p(disease | age, sex), SES multiplier, batch distribution audit): parked by D-CM59, section 4.1.
+- Provenance / AI-review tag on the case card (D-CM90) and config cleanup (#212): section 4.1.
+
 ## Ideas and their status after research
 
 | Idea | Status |

@@ -18,4 +18,5 @@ npm run check             # typecheck + tests + web leakcheck, no paid calls
 
 - [`docs/build/README.md`](docs/build/README.md): build guide, layout, env vars, run commands
 - [`docs/build/RUNBOOK.md`](docs/build/RUNBOOK.md): running the demo
+- [`docs/case-generation/README.md`](docs/case-generation/README.md): case generation (original plan, how it works today, future directions)
 - [`CLAUDE.md`](CLAUDE.md): project rules and team coordination (read first, also for agents)
