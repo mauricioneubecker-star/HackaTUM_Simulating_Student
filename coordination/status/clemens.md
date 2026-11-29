@@ -1,12 +1,17 @@
 # Status — clemens
 
 - **Initials:** CM
-- **Last updated:** 2026-11-28 17:48
+- **Last updated:** 2026-11-29 13:35
 - **MESSAGES read up to:** 2026-11-28 17:48
 
 Only this person's Claude edits this file (`CLAUDE.md` §2).
 
 ## Now working on
+*(since 2026-11-29 13:35, branch `after-deadline`, D-CM112; nothing goes to main; older lines below kept)*
+- #218 T-CM114 voice latency: speculative speaker (brain and speaker overlap), branch `t-cm114-brain-speaker-overlap`, implementer agent running; switch default off.
+- #219 T-CM115 Generate patient flow in the picker, branch `t-cm115-generate-patient`.
+- #220 T-CM116 appearance (avatar, portrait, voice, face) by demographics, branch `t-cm116-appearance` (checkpoints A–C).
+- #221 T-CM117 case factory next steps (umbrella) + #206 household fix + `case verify`, branch `t-cm117-factory-fixes`.
 
 Stage 1 only (D-CM34); plus MN's issues taken over (#74 closed, #75, #58 closed).
 - **#92:** per-sentence TTS loses the commit and the web transcript; fix subagent on `t-cm92-segment-commit`. Demo runs with `TTS_PER_SENTENCE=0`.
@@ -21,6 +26,7 @@ Stage 1 only (D-CM34); plus MN's issues taken over (#74 closed, #75, #58 closed)
 3. #5 S1.4b latency row from the next live session; "Stage 1 done" in MESSAGES (D-CM35).
 
 ## Blockers / needs from others
+- (2026-11-29 13:35) CM decisions open: listed in #218, #219, #220, #221 ("Open for CM"). No paid run until CM confirms the key and the $30 cap still apply after the deadline.
 
 - MN: #65 (analyzer misses).
 - ElevenLabs key (Stage 2 TTS) returns 401 Invalid API key; human to re-issue.
