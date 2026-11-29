@@ -1359,3 +1359,57 @@ describe("#85 reaction first: a thinking sound before the reply", () => {
     expect(said).toEqual(["Hm."]);
   });
 });
+
+describe("#202 lead-in filler: prepended to the reply audio inside ttsNode", () => {
+  const clip = { text: "Hm.", frames: [{ id: "fill1" }, { id: "fill2" }] };
+  const bank = () => ({ nextCalls: 0, next() { this.nextCalls++; return clip; } });
+  const textStream = (text: string) => new ReadableStream<string>({ start: (c) => (c.enqueue(text), c.close()) });
+
+  /** Agent in lead-in mode (short grace), real audio held back by `gate` if given. */
+  async function leadIn(gate?: Promise<void>) {
+    const h = setup();
+    const b = bank();
+    const said: string[] = [];
+    Object.assign((h.agent as unknown as { opts: Record<string, unknown> }).opts, { fillers: b, fillerLeadInGraceMs: 20 });
+    h.agent.setFillerMode("lead-in");
+    Object.assign(h.agent.session, { say: (t: string) => said.push(t) });
+    if (gate) h.fakeTts.frameGate = gate;
+    const text = await readAll(await h.agent.llmNode(chat({ role: "user", text: "Do you smoke?", id: "u1" })));
+    return { h, b, said, text };
+  }
+
+  it("slow real audio: filler frames first, then the real frames in order; no transcript on filler frames", async () => {
+    let open!: () => void;
+    const { h, b, text } = await leadIn(new Promise<void>((r) => (open = r)));
+    const reader = (await h.agent.ttsNode(textStream(text)))!.getReader();
+    setTimeout(open, 80);
+    const got: unknown[] = [];
+    for (let r = await reader.read(); !r.done; r = await reader.read()) got.push(r.value);
+    expect(got).toEqual([clip.frames[0], clip.frames[1], "f1", "f2"]);
+    expect(b.nextCalls).toBe(1);
+    for (const f of clip.frames) expect((f as { userdata?: unknown }).userdata).toBeUndefined();
+    expect((h.agent as unknown as { sttEvents: string[] }).sttEvents).toContain("reaction_filler");
+  });
+
+  it("fast real audio: no filler and the bank is not consulted", async () => {
+    const { h, b, text } = await leadIn();
+    const got: unknown[] = [];
+    for await (const f of (await h.agent.ttsNode(textStream(text)))!) got.push(f);
+    expect(got).toEqual(["f1", "f2"]);
+    expect(b.nextCalls).toBe(0);
+  });
+
+  it("cancel during the filler stops cleanly and commits the reply as unspoken", async () => {
+    const { h } = await leadIn(new Promise<void>(() => {}));
+    const reader = (await h.agent.ttsNode(textStream("x")))!.getReader();
+    expect((await reader.read()).value).toBe(clip.frames[0]);
+    await reader.cancel();
+    expect(h.logs.filter((l) => l.includes("failed"))).toEqual([]);
+  });
+
+  it("onUserTurnCompleted does not say anything in lead-in mode", async () => {
+    const { h, said } = await leadIn();
+    await h.agent.onUserTurnCompleted();
+    expect(said).toEqual([]);
+  });
+});

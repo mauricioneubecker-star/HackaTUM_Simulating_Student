@@ -38,7 +38,7 @@ import { filterJunkTranscripts, type JunkReason } from "../../sttJunkFilter.js";
 import { LatencyTracker, ReplyLatencies } from "../../latency.js";
 import type { TtsAdapter } from "../../providers/index.js";
 import { pickEngineCall, takeAwaitingReply, type AwaitingReply, type ChatItemLike, type EngineCall } from "./pickEngineCall.js";
-import { framesStream, type FillerBank } from "./fillers.js";
+import { FILLER_LEAD_IN_GRACE_MS, framesStream, type FillerBank, type FillerMode } from "./fillers.js";
 
 /** Constructor options of {@link PatientAgent}. */
 export interface PatientAgentOptions {
@@ -79,6 +79,10 @@ export interface PatientAgentOptions {
   sttJunkFilter?: boolean;
   /** #85: thinking sounds played right after the student's turn (fillers.ts); absent = none. */
   fillers?: FillerBank;
+  /** #202: how the thinking sound is played (fillers.ts `FillerMode`); default "early". `setFillerMode` changes it later. */
+  fillerMode?: FillerMode;
+  /** #202: lead-in grace in ms (default FILLER_LEAD_IN_GRACE_MS; tests shorten it). */
+  fillerLeadInGraceMs?: number;
   /** Active STT prompt (`STT_PROMPT`, opt-in); transcripts echoing it are dropped as `stt_dropped:prompt_echo` (#98). */
   sttPrompt?: string;
 }
@@ -141,6 +145,7 @@ export class PatientAgent extends voice.Agent {
     this.now = opts.now ?? Date.now;
     this.log = opts.log ?? ((l) => console.warn(`[vip] ${l}`));
     if (opts.avatarCues) this.avatarCues = true;
+    if (opts.fillerMode) this.fillerMode = opts.fillerMode;
   }
 
   /**
@@ -182,6 +187,18 @@ export class PatientAgent extends voice.Agent {
     if (ttfbMs >= 0) this.latency.get(this.speakingReplyId)?.onTtsMetrics(ttfbMs);
   }
 
+  /** #202: current filler mode ("early" = say() before the reply, "lead-in" = prepended inside `ttsNode`, "off"). */
+  private fillerMode: FillerMode = "early";
+
+  /**
+   * #202: switch the filler mode (the cascade sets it once it knows whether the avatar joined).
+   * @param mode The new mode.
+   * @returns Nothing.
+   */
+  setFillerMode(mode: FillerMode): void {
+    this.fillerMode = mode;
+  }
+
   /**
    * #85 reaction first: LiveKit calls this before it generates the reply, so a thinking sound said here plays first
    * and the reply queues right behind it. `addToChatCtx: false`: no assistant item, so the commit / heard-text logic
@@ -190,7 +207,7 @@ export class PatientAgent extends voice.Agent {
    * @returns Resolves at once (the sound plays in the background).
    */
   override async onUserTurnCompleted(): Promise<void> {
-    if (!this.opts.fillers) return;
+    if (!this.opts.fillers || this.fillerMode !== "early") return;
     const clip = this.opts.fillers.next();
     if (!clip) return;
     try {
@@ -436,14 +453,43 @@ export class PatientAgent extends voice.Agent {
       if (!closed && frames === 0 && this.awaiting.some((r) => r.replyId === reply.replyId)) this.commitUnspoken(reply);
       await cleanup();
     };
+    // #202 lead-in: if no real frame exists after the grace, the filler goes first in this same stream (one continuous
+    // speech, no gap). Filler frames carry no timed transcript, so the filler text never reaches the transcript or chat
+    // context, and they are not counted in `frames` / `ttsFirstAudio` (those stay about the real reply audio; a reply
+    // cancelled during the filler is committed as unspoken, as nothing of it was heard).
+    const leadIn = this.fillerMode === "lead-in" ? this.opts.fillers : undefined;
+    const graceMs = this.opts.fillerLeadInGraceMs ?? FILLER_LEAD_IN_GRACE_MS;
+    const noteFiller = (): void => {
+      if (this.sttEvents.length < MAX_STT_EVENTS) this.sttEvents.push("reaction_filler");
+    };
     return new ReadableStream<AudioFrame>({
       async start(controller) {
         try {
-          for await (const frame of source.frames) {
-            if (closed) break;
+          const it = source.frames[Symbol.asyncIterator]();
+          let next = it.next();
+          if (leadIn) {
+            const GRACE = Symbol("grace");
+            let timer: ReturnType<typeof setTimeout> | undefined;
+            const first = await Promise.race([next, new Promise<typeof GRACE>((r) => (timer = setTimeout(() => r(GRACE), graceMs)))]);
+            clearTimeout(timer);
+            if (first === GRACE && !closed) {
+              const clip = leadIn.next();
+              if (clip) {
+                noteFiller();
+                for (const f of clip.frames) {
+                  if (closed) break;
+                  controller.enqueue(f);
+                }
+              }
+            }
+          }
+          for (;;) {
+            const r = await next;
+            if (r.done || closed) break;
             frames++;
             tracker?.onTtsFirstAudio(now());
-            controller.enqueue(frame);
+            controller.enqueue(r.value);
+            next = it.next();
           }
           // An aborted request (interruption, cancel) ends the audio quietly; only a real failure errors the stream.
           const failure = source.failure();

@@ -8,7 +8,7 @@ import { makeTurnDetector, timingToTurnHandling } from "../../turnHandling.js";
 import { usageMetricsHandler } from "../../usageMetrics.js";
 import { handleSessionError } from "../sessionErrors.js";
 import type { PipelineContext, VoicePipelineImpl } from "../types.js";
-import { FILLER_INSTRUCTIONS, FillerBank, fillerPhrases, fillersEnabled } from "./fillers.js";
+import { FILLER_INSTRUCTIONS, FillerBank, fillerMode, fillerPhrases, fillersEnabled } from "./fillers.js";
 import { PatientAgent } from "./PatientAgent.js";
 
 export { PatientAgent } from "./PatientAgent.js";
@@ -122,6 +122,7 @@ export const cascadePipeline: VoicePipelineImpl = {
     // #93 CP2: with the avatar on, each reply's emotion goes to Anam as a Director Notes cue in the transcript, which
     // Anam reads as JSON lines (Anam LiveKit configuration). Without an avatar nothing changes.
     const avatarOptions = avatarStartOptions(agent, avatar);
+    agent.setFillerMode(fillerMode(env, avatar.active)); // #202: lead-in with the avatar, early say() otherwise
     await session.start({
       agent,
       room: ctx.job.room,

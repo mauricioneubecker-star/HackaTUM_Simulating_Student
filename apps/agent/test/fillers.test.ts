@@ -97,3 +97,14 @@ describe("fillers (#85)", () => {
     }
   });
 });
+
+describe("fillerMode (#202)", () => {
+  it("defaults: lead-in with the avatar, early without; env forces one; off wins", async () => {
+    const { fillerMode } = await import("../src/pipelines/cascade/fillers.js");
+    expect(fillerMode({}, true)).toBe("lead-in");
+    expect(fillerMode({}, false)).toBe("early");
+    expect(fillerMode({ REACTION_FILLERS: "early" }, true)).toBe("early");
+    expect(fillerMode({ REACTION_FILLERS: "lead-in" }, false)).toBe("lead-in");
+    expect(fillerMode({ REACTION_FILLERS: "off" }, true)).toBe("off");
+  });
+});

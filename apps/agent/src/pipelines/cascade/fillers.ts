@@ -4,6 +4,14 @@
  * are synthesised once at session start with the persona's voice and cached as audio frames; playing one costs nothing
  * and starts at once. They are not part of the conversation (no chat item, no engine fact): pure delivery.
  * Kill switch: `REACTION_FILLERS=off`.
+ *
+ * Modes (#202, `REACTION_FILLERS=off|early|lead-in`; default: `lead-in` with the Anam avatar, else `early`):
+ * - `early`: `PatientAgent.onUserTurnCompleted` says the clip at once; the reply (brain ~2 s + TTS) follows later, so
+ *   the student hears "Hmm…", a gap, then the answer. Fine for audio only.
+ * - `lead-in`: nothing is said early. In `ttsNode` (called once the first reply text exists) the real audio is raced
+ *   against FILLER_LEAD_IN_GRACE_MS; if no real frame arrived, the clip's frames go first in the SAME audio stream and
+ *   the real frames follow: one continuous speech "Hmm… <answer>" (no second utterance, so the avatar does not stop and
+ *   restart). The filler then starts only when the reply text exists, not right after the student stops.
  */
 import { ReadableStream } from "node:stream/web";
 import type { tts as lkTts } from "@livekit/agents";
@@ -35,6 +43,25 @@ export const FILLER_INSTRUCTIONS =
  */
 export function fillerPhrases(style?: string): readonly string[] {
   return (style && FILLER_PHRASES[style]) || DEFAULT_FILLERS;
+}
+
+/** How the thinking sound is played (see the header). */
+export type FillerMode = "off" | "early" | "lead-in";
+/** Lead-in mode: how long the real audio gets to arrive before the filler is put in front of it. */
+export const FILLER_LEAD_IN_GRACE_MS = 150;
+
+/**
+ * Resolve the filler mode: `REACTION_FILLERS=early|lead-in` forces one, off/0/false disables, otherwise lead-in with
+ * an avatar and early without.
+ * @param env Process env.
+ * @param avatarActive Whether the avatar joined.
+ * @returns The mode.
+ */
+export function fillerMode(env: Record<string, string | undefined>, avatarActive: boolean): FillerMode {
+  if (!fillersEnabled(env)) return "off";
+  const v = env.REACTION_FILLERS?.trim().toLowerCase();
+  if (v === "early" || v === "lead-in") return v;
+  return avatarActive ? "lead-in" : "early";
 }
 
 /**
