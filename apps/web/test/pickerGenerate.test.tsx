@@ -1,6 +1,6 @@
 // @vitest-environment jsdom-web
 /** Picker integration of the Generate patient flow (#219): tile, recent list, and the footer Start following the selection (finding 4). */
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CaseFactoryGenerateResponse, CaseFactoryPlayResponse, HealthResponse } from "@vip/shared";
 import { FIXTURE_CASES } from "@vip/shared/testing";
@@ -101,6 +101,8 @@ describe("Picker with the Generate patient tile (#219)", () => {
   it("finding 4: after a disease swap in the person widget the footer Start plays the swapped case, not the authored one", async () => {
     const { onStart, onLabPlay } = show(fakeLab());
     const select = await screen.findByLabelText("Disease for Frank Miller");
+    // The person's options load asynchronously: the swap target is selectable only once its verdict is in.
+    await waitFor(() => expect((screen.getByRole("option", { name: /pneumonia/ }) as HTMLOptionElement).disabled).toBe(false));
     fireEvent.change(select, { target: { value: "pneumonia-cap" } });
     fireEvent.click(await screen.findByRole("button", { name: "Generate" }));
     await screen.findByText("Hans Keller · generated");
