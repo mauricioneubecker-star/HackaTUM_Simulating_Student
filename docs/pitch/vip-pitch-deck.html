@@ -22,6 +22,13 @@ table{border-collapse:collapse;width:100%;font-size:.92em}td,th{border-bottom:1p
 .box{border:1px solid var(--accent);border-radius:8px;padding:8px 10px;font-size:.92em}
 .box.key{background:var(--accent);color:var(--card)}
 .arrow{color:var(--muted)}
+.arch h2{margin-bottom:.3em}.arch .flow{margin:.15em 0 .35em;gap:6px}.arch .box{font-size:.8em;padding:5px 8px;line-height:1.25}.arch small{color:inherit;opacity:.8}
+.convo{display:flex;flex-wrap:nowrap;align-items:center;gap:5px;margin:.15em 0 .3em}.convo>.box{flex:1 1 0;min-width:0}.convo .group{flex:4 1 0;flex-wrap:nowrap}.convo .group .box{flex:1 1 0;min-width:0}
+.lane{font-size:.78em;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-top:.35em}
+.group{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center;border:1px dashed var(--accent);border-radius:10px;padding:14px 6px 6px;position:relative}
+.glabel{position:absolute;top:-1px;left:8px;font-size:.68em;color:var(--accent);font-weight:600}
+.box.miss{border-style:dashed;border-color:var(--tbd);color:var(--muted)}
+.back,.legend{font-size:.8em;color:var(--muted);margin:.1em 0}
 aside.notes{margin-top:auto;border-top:1px dashed var(--line);padding-top:8px;color:var(--muted);font-size:.85em}
 aside.notes::before{content:"Speaker notes: ";font-weight:600}
 </style>
@@ -125,19 +132,38 @@ aside.notes::before{content:"Speaker notes: ";font-weight:600}
   <aside class="notes">Research 13 R8: any rating scale is "adapted, not validated".</aside>
 </section>
 
-<section class="slide">
-  <h2>Built to extend</h2>
-  <div class="cols">
-    <ul>
-      <li><b>Swappable voice providers:</b> OpenAI now, ElevenLabs as an adapter (#13)</li>
-      <li><b>Two voice pipelines:</b> cascade (default) vs. OpenAI Realtime gated by our Director, an A/B experiment (#14)</li>
-    </ul>
-    <ul>
-      <li><b>Face:</b> a 2D SVG face shows emotion now. A live avatar can come later via LiveKit AvatarSession (D-CM22)</li>
-      <li><b>Text mode</b> as a fallback and for free offline runs (replay LLM)</li>
-    </ul>
+<section class="slide arch">
+  <h2>Architecture: what we built, what is missing</h2>
+  <div class="lane">Conversation: student speaks → patient answers</div>
+  <div class="convo">
+    <span class="box">Listen<br><small>turn detection, speech-to-text</small></span><span class="arrow">→</span>
+    <span class="group">
+      <span class="glabel">Patient engine</span>
+      <span class="box key">Brain (LLM)<br><small>what was asked?</small></span><span class="arrow">→</span>
+      <span class="box key">Case rules<br><small>what may be revealed</small></span><span class="arrow">→</span>
+      <span class="box key">Mood<br><small>rapport, anxiety, pain</small></span><span class="arrow">→</span>
+      <span class="box key">Actor (LLM)<br><small>says only released facts</small></span>
+    </span><span class="arrow">→</span>
+    <span class="box">Voice<br><small>expressive, fillers</small></span>
   </div>
-  <aside class="notes">Each part sits behind a narrow shared interface, so it can be swapped without touching the others (CLAUDE.md §4).</aside>
+  <p class="back">↩ Only what the student actually heard counts as told. Text chat uses the same engine.</p>
+  <div class="lane">Around it</div>
+  <div class="flow">
+    <span class="box">Cases: 4 diseases</span>
+    <span class="box">Case lab: same person, new disease</span>
+    <span class="box">Diagnostic orders + image bank</span>
+    <span class="box">Score card with quotes as evidence</span>
+  </div>
+  <div class="lane">Still missing</div>
+  <div class="flow">
+    <span class="box miss">Live avatar (code in, not live)</span>
+    <span class="box miss">Answers in ≤ 2 s (was 4.6 s)</span>
+    <span class="box miss">Clinician-reviewed cases</span>
+    <span class="box miss">Real imaging + lab data</span>
+    <span class="box miss">Tutor-calibrated grading</span>
+  </div>
+  <p class="legend">Solid = built and running · dashed = missing</p>
+  <aside class="notes">Brain says what was asked; rules decide what is revealed; the actor never sees the case file, so it cannot leak. One shared interface (Encounter), so providers swap. 4.6 s p50 was before the D-CM94/95/98 cuts. Anam code exists, AVATAR=none. Cases AI-reviewed (D-CM67). docs/ARCHITECTURE.md, docs/FUTURE.md.</aside>
 </section>
 
 <section class="slide">
