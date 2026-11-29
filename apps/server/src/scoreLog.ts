@@ -5,7 +5,7 @@
  */
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
-import type { TurnLogLine } from "@vip/shared";
+import type { OrderLogLine, TurnLogLine } from "@vip/shared";
 
 /** Session ids the score route accepts (UUIDs in practice); no dots or separators, so no path escape. */
 export const SESSION_ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
@@ -23,6 +23,8 @@ export async function readSessionTurns(logDir: string, sessionId: string): Promi
 /** A session's log as the score route needs it. */
 export interface SessionLog {
   turns: TurnLogLine[];
+  /** The session's diagnostic orders (`kind: "order"` lines; #196 score card). */
+  orders: OrderLogLine[];
   /** True once the Encounter wrote its `{kind:"session", phase:"end"}` line (#103). */
   ended: boolean;
   /** Last write time of the log file(s) in ms since epoch (0 when there is no log). */
@@ -39,9 +41,10 @@ export async function readSessionLog(logDir: string, sessionId: string): Promise
   try {
     days = await readdir(logDir);
   } catch {
-    return { turns: [], ended: false, lastWriteMs: 0 };
+    return { turns: [], orders: [], ended: false, lastWriteMs: 0 };
   }
   const out: TurnLogLine[] = [];
+  const orders: OrderLogLine[] = [];
   let ended = false;
   let lastWriteMs = 0;
   for (const day of days.sort()) {
@@ -59,10 +62,11 @@ export async function readSessionLog(logDir: string, sessionId: string): Promise
         const o = JSON.parse(raw) as Partial<TurnLogLine> & { kind?: string; phase?: string };
         if (o.kind === "session" && o.phase === "end") ended = true;
         if (o.kind === undefined && Number.isInteger(o.turn) && typeof o.caseId === "string") out.push(o as TurnLogLine);
+        if (o.kind === "order" && Number.isInteger(o.turn) && typeof (o as Partial<OrderLogLine>).method === "string") orders.push(o as unknown as OrderLogLine);
       } catch {
         // a half-written last line: ignore it
       }
     }
   }
-  return { turns: out, ended, lastWriteMs };
+  return { turns: out, orders, ended, lastWriteMs };
 }

@@ -5,7 +5,8 @@
  * `reassurance` or `jargon`, which would turn those items into free points or into a zero the student did not earn),
  * not from the tone of voice. Reuses `buildDebrief` for the medical history score.
  */
-import type { CommunicationItem, MedicalScore, MvpCaseFile, PersonaId, ScoreCard, ScoreEvidence, StudentAct, TurnLogLine } from "@vip/shared";
+import type { CommunicationItem, MedicalScore, MvpCaseFile, OrderLogLine, PersonaId, ScoreCard, ScoreEvidence, StudentAct, TurnLogLine } from "@vip/shared";
+import { scoreEfficiency, scoreOrders } from "./ordersScore.js";
 import { buildDebrief, shortQuote } from "./buildDebrief.js";
 import { evaluateObjectives, hasStructuredObjectives } from "./objectives.js";
 import type { DebriefItem } from "./types.js";
@@ -125,9 +126,15 @@ export function historyItems(lines: TurnLogLine[], caseFile: MvpCaseFile, person
  * @param lines Turn log lines of one session.
  * @param caseFile The case the session ran on.
  * @param personaId Persona the student talked to.
+ * @param orderLines The session's order log lines (#196: diagnostics points and efficiency); default none.
  * @returns The score card; both scores are null when there is not enough conversation.
  */
-export function buildScoreCard(lines: TurnLogLine[], caseFile: MvpCaseFile, personaId: PersonaId): ScoreCard {
+export function buildScoreCard(
+  lines: TurnLogLine[],
+  caseFile: MvpCaseFile,
+  personaId: PersonaId,
+  orderLines: readonly OrderLogLine[] = [],
+): ScoreCard {
   const all = [...lines].sort((a, b) => a.turn - b.turn);
   const has = (l: TurnLogLine, a: StudentAct): boolean => l.acts.includes(a);
   const greets = (l: TurnLogLine): boolean => has(l, "greeting") || GREETING_RE.test(l.student) || INTRO_RE.test(l.student);
@@ -146,6 +153,10 @@ export function buildScoreCard(lines: TurnLogLine[], caseFile: MvpCaseFile, pers
   const rapportEnd = last ? { rapportEnd: last.rapport } : {};
   // Medical history: weighted coverage without opening / closing.
   const medItems = historyItems(lines, caseFile, personaId);
+  // #196: the tests ordered (rated by the case, deduction for unnecessary ones) and how efficiently the student worked.
+  const orders = scoreOrders(orderLines, caseFile);
+  const efficiency = scoreEfficiency(turns, medItems, orders, new Set(orderLines.map((o) => o.turn)));
+  const extras = { ...(orders ? { orders } : {}), efficiency };
   /**
    * #140: the learning objectives (only with a structured one, else the card is unchanged). They read the same items
    * and criteria as the two scores and change neither.
@@ -175,6 +186,7 @@ export function buildScoreCard(lines: TurnLogLine[], caseFile: MvpCaseFile, pers
       medical,
       communication: null,
       ...objectivesFor(null),
+      ...extras,
       ...rapportEnd,
     };
   }
@@ -288,6 +300,7 @@ export function buildScoreCard(lines: TurnLogLine[], caseFile: MvpCaseFile, pers
     medical,
     communication: { score: commScore, items, ...communicationVerdict(commScore, items) },
     ...objectivesFor(items),
+    ...extras,
     ...rapportEnd,
   };
 }

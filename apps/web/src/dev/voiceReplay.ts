@@ -27,6 +27,17 @@ const REPLAY_SCORE_CARD: ScoreCard = {
     missed: [{ id: "x-1", label: "Example key item", kind: "key_fact", weight: 3, status: "missed", hint: "ask about it next time" }],
     covered: [{ id: "x-2", label: "Example item", kind: "fact", weight: 1, status: "covered", turn: 1, studentQuote: "Do you smoke?" }],
   },
+  orders: {
+    points: 1,
+    max: 5,
+    ordered: [
+      { method: "labs", label: "Blood tests", level: "must", points: 2, turn: 3, source: "button" },
+      { method: "mri", region: "knee", label: "MRI (knee)", level: "not_relevant", points: -1, turn: 5, source: "speech" },
+    ],
+    missingEssential: ["ECG"],
+    summary: "Essential: Blood tests. Missing: ECG. Not indicated (1 point off): MRI (knee).",
+  },
+  efficiency: { rating: "ok", turns: 6, minutes: 3.2, itemsFound: 3, itemsPerTurn: 0.5, repeatedQuestions: 1, emptyTurns: 1, unnecessaryTests: 1, summary: "6 questions in 3.2 min, 3 history items found (0.50 per question), 1 repeated question, 1 test not indicated." },
   communication: {
     score: 60,
     rating: "mixed",
