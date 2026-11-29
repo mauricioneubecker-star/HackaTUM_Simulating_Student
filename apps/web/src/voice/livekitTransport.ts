@@ -4,7 +4,7 @@
  * messages into parsed events, and sends typed input (`lk.chat`) and control messages (`vip.control`).
  * Protocol: CONTRACTS §2 (packages/shared/src/protocol.ts); attribute names from @livekit/agents 1.11 constants.
  */
-import { Room, RoomEvent, type TextStreamHandler, type TextStreamInfo } from "livekit-client";
+import { ParticipantEvent, Room, RoomEvent, type TextStreamHandler, type TextStreamInfo } from "livekit-client";
 import { PARTICIPANT_ROLES, TOPICS } from "@vip/shared";
 import type { VipControlMessage } from "@vip/shared";
 import { createWarnOnce, EMOTION_LABELS, parseStateEvent, type WarnFn } from "../protocol/parse.js";
@@ -24,6 +24,9 @@ export type RoomLike = Pick<
   | "remoteParticipants"
   | "canPlaybackAudio"
 >;
+
+/** How long an early "thinking" hint (student stopped speaking) waits for the agent's own reaction, ms. */
+export const EARLY_THINKING_TIMEOUT_MS = 8000;
 
 /** @livekit/agents attribute names (dist/constants.d.ts). */
 const ATTR = {
@@ -213,6 +216,30 @@ export function createLiveKitTransport(opts: { createRoom?: () => RoomLike; warn
     }
   };
 
+  /** Timer that ends an early thinking hint the agent never confirmed. */
+  let giveUpTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Cancel the give-up timer. */
+  const clearGiveUp = (): void => {
+    if (giveUpTimer !== undefined) clearTimeout(giveUpTimer);
+    giveUpTimer = undefined;
+  };
+
+  /**
+   * Report the local participant's speaking flag (active-speaker detection) as a `student_speech` event; an "ended"
+   * arms a timer that reports "gave_up" unless the agent state changes first.
+   * @param speaking Whether the student is speaking now.
+   */
+  const onLocalSpeaking = (speaking: boolean): void => {
+    clearGiveUp();
+    emit({ type: "student_speech", state: speaking ? "started" : "ended" });
+    if (!speaking) {
+      giveUpTimer = setTimeout(() => {
+        giveUpTimer = undefined;
+        emit({ type: "student_speech", state: "gave_up" });
+      }, EARLY_THINKING_TIMEOUT_MS);
+    }
+  };
+
   /**
    * Get the room, creating it on first use.
    * @returns The room.
@@ -231,6 +258,7 @@ export function createLiveKitTransport(opts: { createRoom?: () => RoomLike; warn
       return;
     }
     lastAgentState = value as AgentActivity;
+    clearGiveUp();
     emit({ type: "agent_state", state: lastAgentState });
   };
 
@@ -382,7 +410,9 @@ export function createLiveKitTransport(opts: { createRoom?: () => RoomLike; warn
   const stop = (): void => {
     phase = "ended";
     heldEvents = [];
+    clearGiveUp();
     if (!room) return;
+    room.localParticipant.off?.(ParticipantEvent.IsSpeakingChanged, onLocalSpeaking);
     room.off(RoomEvent.ParticipantConnected, onParticipantChange);
     room.off(RoomEvent.ParticipantDisconnected, onParticipantChange);
     room.off(RoomEvent.ParticipantAttributesChanged, onParticipantChange);
@@ -439,6 +469,7 @@ export function createLiveKitTransport(opts: { createRoom?: () => RoomLike; warn
       r.on(RoomEvent.Reconnecting, onReconnecting);
       r.on(RoomEvent.Reconnected, onReconnected);
       r.on(RoomEvent.Disconnected, onDisconnected);
+      r.localParticipant.on?.(ParticipantEvent.IsSpeakingChanged, onLocalSpeaking);
       emit({ type: "connection", state: "connecting", byUser: false });
       const onAbort = (): void => void r.disconnect().catch(() => undefined);
       signal.addEventListener("abort", onAbort);

@@ -184,3 +184,14 @@ describe("readers skip session lines", () => {
     expect(readFileSync(join(out, "summary.jsonl"), "utf8").trim().split("\n")).toHaveLength(2);
   });
 });
+
+describe("latency switches in the allowlist (T-CM109)", () => {
+  it("records MAX_ENDPOINTING_MS_CAP, TURN_DETECTOR and AVATAR when set", async () => {
+    const { pickSwitches } = await import("../../src/encounter/switches.js");
+    expect(pickSwitches({ MAX_ENDPOINTING_MS_CAP: "1500", TURN_DETECTOR: "text", AVATAR: "anam" })).toEqual({
+      MAX_ENDPOINTING_MS_CAP: "1500",
+      TURN_DETECTOR: "text",
+      AVATAR: "anam",
+    });
+  });
+});

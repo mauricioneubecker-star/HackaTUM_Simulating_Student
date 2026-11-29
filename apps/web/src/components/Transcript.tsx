@@ -12,6 +12,8 @@ import { initials } from "./labels.js";
 export interface TranscriptProps {
   lines: TranscriptLine[];
   patientName: string;
+  /** Show subtle typing dots as the newest patient row: the reply is on its way (T-CM109). */
+  thinking?: boolean;
 }
 
 /**
@@ -31,7 +33,7 @@ const STICK_PX = 8;
  * @param props See TranscriptProps.
  * @returns The transcript list.
  */
-export function Transcript({ lines, patientName }: TranscriptProps) {
+export function Transcript({ lines, patientName, thinking = false }: TranscriptProps) {
   const listRef = useRef<HTMLOListElement>(null);
   /** Whether the list was at its end before the last resize (false while the reader scrolled up). */
   const stickRef = useRef(true);
@@ -43,7 +45,7 @@ export function Transcript({ lines, patientName }: TranscriptProps) {
     if (!list) return;
     list.scrollTop = list.scrollHeight;
     stickRef.current = true;
-  }, [lines]);
+  }, [lines, thinking]);
 
   // A smaller area keeps its end in view unless the reader scrolled up.
   useEffect(() => {
@@ -89,6 +91,18 @@ export function Transcript({ lines, patientName }: TranscriptProps) {
           </li>
         );
       })}
+      {thinking && (
+        <li className="bubble-row bubble-row--patient bubble-row--typing" aria-hidden="true" data-testid="typing">
+          <span className="bubble-row__avatar">{initials(patientName)}</span>
+          <div className="bubble bubble--typing">
+            <span className="typing-dots">
+              <span />
+              <span />
+              <span />
+            </span>
+          </div>
+        </li>
+      )}
     </ol>
   );
 }

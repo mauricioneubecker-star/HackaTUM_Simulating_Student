@@ -87,3 +87,16 @@ describe("Transcript", () => {
     expect(scroll.top).toBe(100);
   });
 });
+
+describe("typing dots (T-CM109)", () => {
+  it("shows subtle dots as the last row only while thinking", () => {
+    const { rerender } = render(<Transcript lines={LINES} patientName="Frau Keller" />);
+    expect(screen.queryByTestId("typing")).toBeNull();
+    rerender(<Transcript lines={LINES} patientName="Frau Keller" thinking />);
+    const dots = screen.getByTestId("typing");
+    expect(dots.getAttribute("aria-hidden")).toBe("true");
+    expect(dots.parentElement?.lastElementChild).toBe(dots);
+    rerender(<Transcript lines={LINES} patientName="Frau Keller" />);
+    expect(screen.queryByTestId("typing")).toBeNull();
+  });
+});

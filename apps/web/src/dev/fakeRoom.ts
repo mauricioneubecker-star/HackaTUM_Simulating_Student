@@ -63,6 +63,11 @@ export interface FakeRoom {
    * @param track The track, or undefined to unsubscribe.
    */
   setVideoTrack(identity: string, track: unknown): void;
+  /**
+   * Emit the local participant's `isSpeakingChanged` (the student starts or stops speaking, T-CM109).
+   * @param speaking New speaking flag.
+   */
+  setLocalSpeaking(speaking: boolean): void;
   /** Simulate a lost connection: the room disconnects without the client asking. */
   drop(): void;
   /**
@@ -184,6 +189,16 @@ export function createFakeRoom(localIdentity = "student"): FakeRoom {
     remoteParticipants,
     localParticipant: {
       identity: localIdentity,
+      on(event: string, listener: Listener) {
+        let set = listeners.get(`local:${event}`);
+        if (!set) listeners.set(`local:${event}`, (set = new Set()));
+        set.add(listener);
+        return room.localParticipant;
+      },
+      off(event: string, listener: Listener) {
+        listeners.get(`local:${event}`)?.delete(listener);
+        return room.localParticipant;
+      },
       async sendText(text: string, options?: { topic?: string }) {
         if (state !== "connected") throw new Error("fake room: not connected");
         fake.sent.push({ topic: options?.topic ?? "", text });
@@ -324,6 +339,10 @@ export function createFakeRoom(localIdentity = "student"): FakeRoom {
         queue.push(chunk);
       }
       queue.close();
+    },
+
+    setLocalSpeaking(speaking) {
+      emit("local:isSpeakingChanged", speaking);
     },
 
     drop() {

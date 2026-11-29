@@ -26,6 +26,23 @@ function endpointFloorMs(env: Record<string, string | undefined>): number {
   return floor;
 }
 
+/**
+ * Read the optional `MAX_ENDPOINTING_MS_CAP` (T-CM109, D-CM92): an upper bound on every persona's
+ * `maxEndpointingMs`, the longest wait for an unfinished-looking turn. Unset = no cap (presets unchanged).
+ * @param env Environment.
+ * @returns The cap in ms, or undefined when unset or invalid (invalid values warn; a typo must not stop a session).
+ */
+export function maxEndpointingCapMs(env: Record<string, string | undefined>): number | undefined {
+  const raw = env.MAX_ENDPOINTING_MS_CAP?.trim();
+  if (!raw) return undefined;
+  const cap = Number(raw);
+  if (!/^\d+$/.test(raw) || cap < 500 || cap > 10000) {
+    console.warn("Invalid MAX_ENDPOINTING_MS_CAP; expected a decimal integer from 500 to 10000 ms. No cap applied.");
+    return undefined;
+  }
+  return cap;
+}
+
 /** Words an interruption needs (STT on) unless `INTERRUPTION_MIN_WORDS` says otherwise (#58: hall noise, "mhm"). */
 export const DEFAULT_INTERRUPTION_MIN_WORDS = 2;
 const MAX_INTERRUPTION_MIN_WORDS = 5;
@@ -51,7 +68,8 @@ function interruptionMinWords(env: Record<string, string | undefined>): number {
  * preemptive generation off (the engine call in `llmNode` must not be speculative).
  * @param t Persona timing profile.
  * @param env Environment (`ENDPOINT_FLOOR_MS`, decimal integer 500–5000; `INTERRUPTION_MIN_WORDS`, integer 0–5,
- *   default 2; invalid values warn and use the default).
+ *   default 2; `MAX_ENDPOINTING_MS_CAP`, 500–10000, caps the persona's max endpointing wait, never below the
+ *   floor, unset = no cap; invalid values warn and use the default).
  * @returns Partial turn-handling options (no `turnDetection`; see `makeTurnDetector`).
  */
 export function timingToTurnHandling(
@@ -59,6 +77,7 @@ export function timingToTurnHandling(
   env: Record<string, string | undefined> = {},
 ): VipTurnHandling {
   const minDelay = Math.max(t.minEndpointingMs, endpointFloorMs(env));
+  const cap = maxEndpointingCapMs(env);
   return {
     interruption: {
       mode: "vad",
@@ -67,7 +86,7 @@ export function timingToTurnHandling(
       falseInterruptionTimeout: FALSE_INTERRUPTION_TIMEOUT_MS,
       resumeFalseInterruption: true,
     },
-    endpointing: { mode: "fixed", minDelay, maxDelay: Math.max(t.maxEndpointingMs, minDelay) },
+    endpointing: { mode: "fixed", minDelay, maxDelay: Math.max(Math.min(t.maxEndpointingMs, cap ?? Infinity), minDelay) },
     preemptiveGeneration: { enabled: false },
   };
 }

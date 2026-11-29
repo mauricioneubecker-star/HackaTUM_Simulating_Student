@@ -43,6 +43,12 @@ export type VoiceTransportEvent =
   | { type: "agent"; joined: boolean }
   | { type: "agent_state"; state: AgentActivity }
   | { type: "transcription"; segment: TranscriptSegment }
+  /**
+   * The student's own speech activity, the earliest client-visible end-of-speech signal (LiveKit active-speaker
+   * detection on the local mic, T-CM109): "started" / "ended", or "gave_up" when the agent did not react to an end
+   * within the transport's timeout (so a thinking hint never sticks).
+   */
+  | { type: "student_speech"; state: "started" | "ended" | "gave_up" }
   /** One `vip.state` message, already parsed and validated. */
   | { type: "state"; event: VipStateEvent }
   /** Result of `setMicrophone`; `error` is set when the browser or LiveKit refused. */

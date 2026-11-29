@@ -549,3 +549,50 @@ describe("createLiveKitTransport", () => {
     ]);
   });
 });
+
+describe("student_speech (T-CM109)", () => {
+  /**
+   * A connected transport with an agent, collecting its events.
+   * @returns The fake room, the events and the transport.
+   */
+  async function connected() {
+    const fake = createFakeRoom();
+    fake.join(AGENT, { "lk.agent.state": "listening", "lk.agent.role": "patient" });
+    const transport = createLiveKitTransport({ createRoom: () => fake.room });
+    const events: VoiceTransportEvent[] = [];
+    transport.on((e) => events.push(e));
+    await transport.connect(CREDS, new AbortController().signal);
+    return { fake, events, transport };
+  }
+  const speech = (events: VoiceTransportEvent[]): string[] =>
+    events.flatMap((e) => (e.type === "student_speech" ? [e.state] : []));
+
+  it("reports the local speaking flag, then gives up if the agent does not react", async () => {
+    vi.useFakeTimers();
+    try {
+      const { fake, events } = await connected();
+      fake.setLocalSpeaking(true);
+      fake.setLocalSpeaking(false);
+      expect(speech(events)).toEqual(["started", "ended"]);
+      await vi.advanceTimersByTimeAsync(8000);
+      expect(speech(events)).toEqual(["started", "ended", "gave_up"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("no give-up once the agent state changed; listener released on disconnect", async () => {
+    vi.useFakeTimers();
+    try {
+      const { fake, events, transport } = await connected();
+      fake.setLocalSpeaking(false);
+      fake.setAttrs(AGENT, { "lk.agent.state": "thinking" });
+      await vi.advanceTimersByTimeAsync(9000);
+      expect(speech(events)).toEqual(["ended"]);
+      await transport.disconnect();
+      expect(fake.listenerCount("local:isSpeakingChanged")).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

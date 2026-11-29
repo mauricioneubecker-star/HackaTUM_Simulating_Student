@@ -46,6 +46,8 @@ export interface VoiceState {
   /** The patient agent is in the room. */
   agentJoined: boolean;
   mic: MicState;
+  /** True while "thinking" is shown only because the student stopped speaking (T-CM109); the agent state replaces it. */
+  earlyThinking?: boolean;
 }
 
 export type TurnDebugEvent = Extract<VipStateEvent, { type: "turn_debug" }>;
@@ -460,7 +462,18 @@ function applyVoiceEvent(
       const activity = toActivity(event.state);
       const transcript =
         activity === "thinking" || activity === "speaking" ? finaliseStudentInterims(state.transcript) : state.transcript;
-      return { ...state, activity, transcript };
+      return { ...state, activity, transcript, voice: voice.earlyThinking ? { ...voice, earlyThinking: false } : voice };
+    }
+    case "student_speech": {
+      // T-CM109: show "thinking" at the student's end of speech instead of after the endpointing wait. Only from
+      // listening (never over a patient who is speaking), and only while the mic is on; undone when the student
+      // speaks on, or when the agent never reacted (timeout), so it cannot stick.
+      if (event.state === "ended") {
+        if (state.phase !== "active" || state.activity !== "listening" || voice.mic !== "on") return state;
+        return { ...state, activity: "thinking", voice: { ...voice, earlyThinking: true } };
+      }
+      if (!voice.earlyThinking) return state;
+      return { ...state, activity: "listening", voice: { ...voice, earlyThinking: false } };
     }
     case "transcription": {
       const transcript = upsertSegment(state.transcript, event.segment, at);

@@ -4,7 +4,7 @@ import { personaFactory } from "@vip/engine";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { STYLE_PRESETS } from "../../../packages/engine/src/persona/presets.js";
 import { InferenceRunner } from "@livekit/agents";
-import { dropUnusedTurnRunners, pickTurnDetectorKind, timingToTurnHandling } from "../src/turnHandling.js";
+import { dropUnusedTurnRunners, maxEndpointingCapMs, pickTurnDetectorKind, timingToTurnHandling } from "../src/turnHandling.js";
 
 const timings: Record<string, TurnTimingProfile> = {
   impatient: { minInterruptionMs: 300, minEndpointingMs: 300, maxEndpointingMs: 1500 },
@@ -13,6 +13,28 @@ const timings: Record<string, TurnTimingProfile> = {
 };
 
 afterEach(() => vi.restoreAllMocks());
+
+describe("MAX_ENDPOINTING_MS_CAP (T-CM109)", () => {
+  it("unset: presets unchanged", () => {
+    expect(maxEndpointingCapMs({})).toBeUndefined();
+    expect(timingToTurnHandling(timings.withdrawn!, {}).endpointing?.maxDelay).toBe(4500);
+  });
+  it("caps a longer persona wait and leaves a shorter one", () => {
+    const env = { MAX_ENDPOINTING_MS_CAP: "1500" };
+    expect(timingToTurnHandling(timings.neutral!, env).endpointing?.maxDelay).toBe(1500);
+    expect(timingToTurnHandling({ ...timings.impatient!, maxEndpointingMs: 1200 }, env).endpointing?.maxDelay).toBe(1200);
+  });
+  it("never goes below the persona minimum delay", () => {
+    const h = timingToTurnHandling(timings.withdrawn!, { MAX_ENDPOINTING_MS_CAP: "500" });
+    expect(h.endpointing?.minDelay).toBe(1100);
+    expect(h.endpointing?.maxDelay).toBe(1100);
+  });
+  it.each(["abc", "100", "20000", "1.5", "-1"])("invalid %s warns and applies no cap", (v) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(timingToTurnHandling(timings.neutral!, { MAX_ENDPOINTING_MS_CAP: v }).endpointing?.maxDelay).toBe(3000);
+    expect(warn).toHaveBeenCalled();
+  });
+});
 
 describe("timingToTurnHandling", () => {
   it.each(Object.entries(timings))("%s: vad interruption, preemptive off, ms values", (_n, t) => {

@@ -203,7 +203,7 @@ export function Encounter({ state, onSend, onOrder, onEnd, onDebugChange, onTogg
             ),
           }
         : {})}
-      transcript={<Transcript lines={state.transcript} patientName={session.personaName} />}
+      transcript={<Transcript lines={state.transcript} patientName={session.personaName} thinking={state.phase === "active" && state.activity === "thinking"} />}
       composer={composer}
     />
   );

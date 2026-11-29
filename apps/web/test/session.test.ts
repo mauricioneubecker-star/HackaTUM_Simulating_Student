@@ -635,6 +635,42 @@ describe("sessionReducer (voice encounter)", () => {
     expect(run(joined(true), voiceEvents).debugEvents).toHaveLength(1);
   });
 
+  describe("early thinking at the student's end of speech (T-CM109)", () => {
+    /**
+     * A student_speech action.
+     * @param st Speech state.
+     * @returns The action.
+     */
+    const speech = (st: "started" | "ended" | "gave_up"): Action => ({
+      type: "voice_event",
+      event: { type: "student_speech", state: st },
+    });
+    /** @returns A joined session with the mic on. */
+    const micOn = (): State => sessionReducer(joined(), { type: "voice_event", event: { type: "mic", enabled: true } });
+
+    it("shows thinking at once on end of speech, the agent state then takes over", () => {
+      let state = sessionReducer(micOn(), speech("ended"));
+      expect(state.activity).toBe("thinking");
+      expect(state.voice?.earlyThinking).toBe(true);
+      state = sessionReducer(state, agentState("thinking"));
+      expect(state).toMatchObject({ activity: "thinking", voice: { earlyThinking: false } });
+    });
+
+    it("is undone when the student speaks on or the transport gives up", () => {
+      const early = sessionReducer(micOn(), speech("ended"));
+      expect(sessionReducer(early, speech("started")).activity).toBe("listening");
+      expect(sessionReducer(early, speech("gave_up")).activity).toBe("listening");
+    });
+
+    it("never overrides a speaking patient, a muted mic or an agent-driven state", () => {
+      const speaking = sessionReducer(micOn(), agentState("speaking"));
+      expect(sessionReducer(speaking, speech("ended"))).toBe(speaking);
+      expect(sessionReducer(joined(), speech("ended")).activity).toBe("listening"); // mic not on
+      const agentThinking = sessionReducer(micOn(), agentState("thinking"));
+      expect(sessionReducer(agentThinking, speech("started")).activity).toBe("thinking");
+    });
+  });
+
   it("tracks the microphone: pending while switching, on, off, blocked on a refusal", () => {
     let state = sessionReducer(joined(), { type: "voice_event", event: { type: "mic", enabled: true } });
     expect(state.voice?.mic).toBe("on");

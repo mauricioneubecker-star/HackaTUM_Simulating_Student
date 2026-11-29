@@ -219,7 +219,7 @@ export function CallLook(props: CallLookProps) {
           </button>
         </div>
         <div className="call-look__drawer-body call-look__drawer-body--chat">
-          <Transcript lines={lines} patientName={patientName} />
+          <Transcript lines={lines} patientName={patientName} thinking={active && activity === "thinking"} />
         </div>
         <div className="call-look__drawer-foot">
           {composer}
