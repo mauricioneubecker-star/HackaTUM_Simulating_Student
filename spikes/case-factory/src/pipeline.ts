@@ -90,7 +90,7 @@ export async function generate(o: GenerateOptions): Promise<ReturnType<typeof wr
   if (!verdict.ok) throw new Error(`hard constraint failed:\n${renderVerdict(verdict)}`);
   const drafted = await o.stages.fusion(ctx, disease, persona);
   const { binding } = await o.stages.audit(ctx, disease, persona, drafted);
-  // Constraints run again on the final binding (the repair loops may have changed it).
+  // Constraints run again on the final binding (the repair loops may have changed it); the real stage also checks the binding itself (#221).
   const after = await o.stages.constraints(ctx, disease, persona, binding);
   if (!after.ok) throw new Error(`hard constraint failed after fusion:\n${renderVerdict(after)}`);
   ctx.recordFindings(after.findings.filter((f) => !f.passed && f.severity !== "error"));

@@ -51,6 +51,20 @@ afterEach(async () => {
 });
 
 /**
+ * Write a copy of the committed dataset excerpt in which row 5 (the only row eligible for migraine since #206) is
+ * replaced by row 0 (a man, out of the migraine module's scope), so no row is eligible for migraine.
+ * @param dir Temp folder to write into.
+ * @returns Path of the rows file.
+ */
+function rowsWithoutMigraineRow(dir: string): string {
+  const file = JSON.parse(readFileSync(join(REPO_ROOT, "cases/sources/nemotron-personas-germany.rows.json"), "utf8")) as { rows: unknown[] };
+  file.rows[5] = file.rows[0];
+  const path = join(dir, "rows.json");
+  writeFileSync(path, JSON.stringify(file));
+  return path;
+}
+
+/**
  * Server with the Case lab on (generated cases go to a temp folder, never into the repo) or off.
  * @param on Whether the feature is enabled.
  * @param extra Overrides of the lab options.
@@ -121,9 +135,17 @@ describe("Case lab routes (CASE_FACTORY=1)", () => {
     expect(after.some((c) => c.caseId.startsWith("gen-"))).toBe(false);
   });
 
-  it("hides diseases with no eligible persona row and no cached combo (#207, D-CM88)", async () => {
+  it("lists migraine now that its couple-household row is eligible (#206)", async () => {
     const a = await start(true);
     const ids = ((await a.inject({ method: "GET", url: "/api/case-factory/diseases" })).json() as CaseFactoryDiseasesResponse).diseases.map((x) => x.id);
+    expect(ids).toEqual(expect.arrayContaining(["angina-stable", "pneumonia-cap", "t2dm-newonset", "migraine-noaura"]));
+  });
+
+  it("hides diseases with no eligible persona row and no cached combo (#207, D-CM88)", async () => {
+    tmp = mkdtempSync(join(tmpdir(), "case-lab-"));
+    const options = { ...loadCaseFactoryOptions({ CASE_FACTORY: "1" }, REPO_ROOT)!, generatedDir: tmp, rowsPath: rowsWithoutMigraineRow(tmp) };
+    app = await buildServer({ ...testDeps({ env: { ALLOW_DEBUG: "true" } }).deps, caseFactory: options });
+    const ids = ((await app.inject({ method: "GET", url: "/api/case-factory/diseases" })).json() as CaseFactoryDiseasesResponse).diseases.map((x) => x.id);
     expect(ids).not.toContain("migraine-noaura");
     expect(ids).toEqual(expect.arrayContaining(["angina-stable", "pneumonia-cap", "t2dm-newonset"]));
   });
@@ -131,7 +153,7 @@ describe("Case lab routes (CASE_FACTORY=1)", () => {
   it("keeps a disease with no eligible row when a combo of it is cached (#207)", async () => {
     tmp = mkdtempSync(join(tmpdir(), "case-lab-"));
     writeFileSync(join(tmp, "gen-migraine-noaura-r5-s7.case.json"), "{}");
-    const options = { ...loadCaseFactoryOptions({ CASE_FACTORY: "1" }, REPO_ROOT)!, generatedDir: tmp };
+    const options = { ...loadCaseFactoryOptions({ CASE_FACTORY: "1" }, REPO_ROOT)!, generatedDir: tmp, rowsPath: rowsWithoutMigraineRow(tmp) };
     app = await buildServer({ ...testDeps({ env: { ALLOW_DEBUG: "true" } }).deps, caseFactory: options });
     const ids = ((await app.inject({ method: "GET", url: "/api/case-factory/diseases" })).json() as CaseFactoryDiseasesResponse).diseases.map((x) => x.id);
     expect(ids).toContain("migraine-noaura");

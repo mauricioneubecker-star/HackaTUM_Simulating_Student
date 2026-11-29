@@ -12,7 +12,7 @@ import {
   type AvatarSessionLike,
   type StartAvatarDeps,
 } from "../src/avatar/anam.js";
-import { ANAM_AVATARS } from "../src/avatar/anamAvatars.js";
+import { LOOK_CATALOGUE, resolveAppearance } from "@vip/engine";
 import { FailoverAudioOutput } from "../src/avatar/failoverAudio.js";
 
 /** Minimal sink standing in for the plugin's DataStreamAudioOutput / RoomIO's ParticipantAudioOutput. */
@@ -22,6 +22,24 @@ class SinkOut extends voice.AudioOutput {
   }
   override clearBuffer(): void {}
 }
+
+const REPO_CASES = ["angina-stable-001", "pneumonia-cap-001", "t2dm-newonset-001", "migraine-noaura-001"];
+
+/**
+ * Resolved look of an authored persona (what the cascade pipeline passes to `planAvatar`).
+ * @param personaId Persona id of one of the four repo cases.
+ * @returns The `resolveAppearance` result.
+ */
+function lookOf(personaId: `P-${string}`) {
+  for (const id of REPO_CASES) {
+    const c = loadRepoCase(id);
+    if (c.personas.some((p) => p.id === personaId)) return resolveAppearance(c, personaId);
+  }
+  throw new Error(`no repo case has ${personaId}`);
+}
+
+/** Avatar id of an authored persona's look. */
+const avatarOf = (personaId: `P-${string}`): string | undefined => lookOf(personaId).entry?.providers.anam?.avatarId;
 
 const CLOUD = "wss://example-project.livekit.cloud";
 const anamEnv = { AVATAR: "anam", ANAM_API_KEY: "test-key", LIVEKIT_URL: CLOUD };
@@ -52,48 +70,84 @@ describe("isPublicLiveKitUrl", () => {
 
 describe("planAvatar", () => {
   it("is off by default and for AVATAR=none", () => {
-    expect(planAvatar({}, "P-downplayer")).toEqual({ kind: "none" });
-    expect(planAvatar({ ...anamEnv, AVATAR: "none" }, "P-downplayer")).toEqual({ kind: "none" });
-    expect(planAvatar({ ...anamEnv, AVATAR: " " }, "P-downplayer")).toEqual({ kind: "none" });
+    expect(planAvatar({}, lookOf("P-downplayer"))).toEqual({ kind: "none" });
+    expect(planAvatar({ ...anamEnv, AVATAR: "none" }, lookOf("P-downplayer"))).toEqual({ kind: "none" });
+    expect(planAvatar({ ...anamEnv, AVATAR: " " }, lookOf("P-downplayer"))).toEqual({ kind: "none" });
   });
 
-  it("plans the persona's mapped avatar with the Cara 4 default model", () => {
-    expect(planAvatar(anamEnv, "P-chatty")).toEqual({
+  it("plans the persona's resolved avatar with the Cara 4 default model", () => {
+    expect(planAvatar(anamEnv, lookOf("P-chatty"))).toEqual({
       kind: "anam",
-      avatarId: ANAM_AVATARS["P-chatty"]?.avatarId,
-      name: ANAM_AVATARS["P-chatty"]?.name,
+      avatarId: avatarOf("P-chatty"),
+      name: "Marie (home)",
       avatarModel: DEFAULT_ANAM_AVATAR_MODEL,
       apiKey: "test-key",
     });
   });
 
-  it("lets ANAM_AVATAR_ID and ANAM_AVATAR_MODEL override", () => {
-    const plan = planAvatar({ ...anamEnv, ANAM_AVATAR_ID: "abc", ANAM_AVATAR_MODEL: "cara-4" }, "P-unknown");
-    expect(plan).toMatchObject({ kind: "anam", avatarId: "abc", avatarModel: "cara-4" });
+  it("lets ANAM_AVATAR_ID and ANAM_AVATAR_MODEL override, and warns when it differs from the resolved look", () => {
+    const plan = planAvatar({ ...anamEnv, ANAM_AVATAR_ID: "abc", ANAM_AVATAR_MODEL: "cara-4" }, lookOf("P-chatty"));
+    expect(plan).toMatchObject({ kind: "anam", avatarId: "abc", avatarModel: "cara-4", name: "VIP patient" });
+    expect(plan.kind === "anam" && plan.warning).toMatch(/ANAM_AVATAR_ID overrides .*look-f-70s-01/);
+  });
+
+  it("does not warn when ANAM_AVATAR_ID equals the resolved avatar, and works without a look", () => {
+    const same = planAvatar({ ...anamEnv, ANAM_AVATAR_ID: avatarOf("P-chatty") }, lookOf("P-chatty"));
+    expect(same.kind === "anam" && same.warning).toBeUndefined();
+    expect(planAvatar({ ...anamEnv, ANAM_AVATAR_ID: "abc" }, undefined)).toMatchObject({ kind: "anam", avatarId: "abc" });
   });
 
   it.each([
     [{ ...anamEnv, AVATAR: "heygen" }, /unknown AVATAR/],
     [{ ...anamEnv, ANAM_API_KEY: "" }, /ANAM_API_KEY/],
     [{ ...anamEnv, LIVEKIT_URL: "ws://localhost:7880" }, /public LIVEKIT_URL/],
-    [{ ...anamEnv }, /no Anam avatar for persona P-unknown/],
+    [{ ...anamEnv }, /no case file/],
   ])("skips with a reason when misconfigured (%#)", (env, reason) => {
-    const plan = planAvatar(env, "P-unknown");
+    const plan = planAvatar(env, undefined);
     expect(plan.kind).toBe("skip");
     expect(plan.kind === "skip" && plan.reason).toMatch(reason);
   });
 
   it("never puts the API key into a skip reason", () => {
-    const plan = planAvatar({ ...anamEnv, LIVEKIT_URL: "ws://localhost:7880" }, "P-downplayer");
+    const plan = planAvatar({ ...anamEnv, LIVEKIT_URL: "ws://localhost:7880" }, lookOf("P-downplayer"));
     expect(JSON.stringify(plan)).not.toContain("test-key");
   });
 
-  it("maps every persona of the repo cases to an avatar", () => {
-    for (const caseId of ["angina-stable-001", "pneumonia-cap-001", "t2dm-newonset-001"]) {
+  it("plans the present avatar for every persona of the four repo cases", () => {
+    const want: Record<string, string> = {
+      "P-downplayer": "Harold", "P-worrier": "Eleanor", "P-chatty": "Marie (home)", "P-withdrawn": "William (lean)",
+      "P-impatient": "Richard (table)", "P-distrustful": "Susan", "P-overthinker": "Layla (home)", "P-pragmatic": "Astrid (desk)",
+    };
+    for (const caseId of REPO_CASES) {
       for (const p of loadRepoCase(caseId).personas) {
-        expect(planAvatar(anamEnv, p.id), `${caseId}/${p.id}`).toMatchObject({ kind: "anam" });
+        expect(planAvatar(anamEnv, resolveAppearance(loadRepoCase(caseId), p.id)), `${caseId}/${p.id}`).toMatchObject({ kind: "anam", name: want[p.id] });
       }
     }
+  });
+
+  it("plans an avatar for a generated P-generated patient with a good catalogue match", () => {
+    const base = loadRepoCase("angina-stable-001");
+    const generated = { ...base, personas: [{ ...base.personas[0], id: "P-generated" as const, person: { ...base.personas[0].person, name: "Gen Erated", age: 63, sex: "female" as const } }] } as typeof base;
+    const plan = planAvatar(anamEnv, resolveAppearance(generated, "P-generated"));
+    expect(plan).toMatchObject({ kind: "anam", avatarId: LOOK_CATALOGUE.find((e) => e.id === "look-f-60s-01")?.providers.anam?.avatarId });
+  });
+
+  it("skips a fallback look with a clear reason, unless ANAM_AVATAR_ID forces one (then it warns)", () => {
+    const base = loadRepoCase("angina-stable-001");
+    const kid = { ...base, personas: [{ ...base.personas[0], id: "P-generated" as const, person: { ...base.personas[0].person, age: 6 } }] } as typeof base;
+    const look = resolveAppearance(kid, "P-generated");
+    const plan = planAvatar(anamEnv, look);
+    expect(plan.kind).toBe("skip");
+    expect(plan.kind === "skip" && plan.reason).toMatch(/no catalogue look fits .*fallback.*parametric face/);
+    const forced = planAvatar({ ...anamEnv, ANAM_AVATAR_ID: "abc" }, look);
+    expect(forced).toMatchObject({ kind: "anam", avatarId: "abc" });
+    expect(forced.kind === "anam" && forced.warning).toMatch(/no look: fallback/);
+  });
+
+  it("skips a look without an Anam avatar", () => {
+    const look = lookOf("P-chatty");
+    const bare = { ...look, entry: look.entry && { ...look.entry, providers: {} } };
+    expect(planAvatar(anamEnv, bare)).toMatchObject({ kind: "skip", reason: expect.stringMatching(/no Anam avatar/) });
   });
 });
 
@@ -193,11 +247,11 @@ describe("startAvatar", () => {
   it("starts the Anam session with the plan's persona config, waits for the join and wraps its audio output", async () => {
     const session = fakeSession();
     const { deps, created, avatar, datastream } = fakeDeps();
-    const handle = await startAvatar(session, room, planAvatar(anamEnv, "P-downplayer"), deps, FAST);
+    const handle = await startAvatar(session, room, planAvatar(anamEnv, lookOf("P-downplayer")), deps, FAST);
     expect(handle.active).toBe(true);
     expect(created).toEqual([
       {
-        personaConfig: { name: "Harold", avatarId: ANAM_AVATARS["P-downplayer"]?.avatarId, avatarModel: DEFAULT_ANAM_AVATAR_MODEL },
+        personaConfig: { name: "Harold", avatarId: avatarOf("P-downplayer"), avatarModel: DEFAULT_ANAM_AVATAR_MODEL },
         apiKey: "test-key",
         connOptions: { maxRetry: 2, retryInterval: 1 },
       },
@@ -210,16 +264,22 @@ describe("startAvatar", () => {
     expect(avatar.aclose).not.toHaveBeenCalled();
   });
 
+  it("logs the ANAM_AVATAR_ID mismatch warning when it starts the avatar", async () => {
+    const { deps } = fakeDeps();
+    await startAvatar(fakeSession(), room, planAvatar({ ...anamEnv, ANAM_AVATAR_ID: "abc" }, lookOf("P-downplayer")), deps, FAST);
+    expect(deps.warn).toHaveBeenCalledWith(expect.stringMatching(/ANAM_AVATAR_ID overrides/));
+  });
+
   it("uses the 15 s start / 20 s join defaults", async () => {
     const { deps, avatar } = fakeDeps();
-    await startAvatar(fakeSession(), room, planAvatar(anamEnv, "P-downplayer"), deps);
+    await startAvatar(fakeSession(), room, planAvatar(anamEnv, lookOf("P-downplayer")), deps);
     expect(avatar.waitForJoin).toHaveBeenCalledWith({ timeout: 20_000 });
   });
 
   it("#113: switches the voice to the room audio track when the avatar leaves mid-session; the session goes on", async () => {
     const session = fakeSession();
     const { deps, fire } = fakeDeps();
-    const handle = await startAvatar(session, room, planAvatar(anamEnv, "P-chatty"), deps, FAST);
+    const handle = await startAvatar(session, room, planAvatar(anamEnv, lookOf("P-chatty")), deps, FAST);
     const onFailed = vi.fn();
     handle.afterSessionStart({ active: () => true, onFailed });
     const output = session.output.audio as FailoverAudioOutput;
@@ -238,7 +298,7 @@ describe("startAvatar", () => {
 
   it("#113: ends via onFailed only when the room audio track cannot be created", async () => {
     const { deps, fire } = fakeDeps({ fallbackFails: true });
-    const handle = await startAvatar(fakeSession(), room, planAvatar(anamEnv, "P-chatty"), deps, FAST);
+    const handle = await startAvatar(fakeSession(), room, planAvatar(anamEnv, lookOf("P-chatty")), deps, FAST);
     const onFailed = vi.fn();
     handle.afterSessionStart({ active: () => true, onFailed });
     fire("left", "anam-avatar-agent");
@@ -248,7 +308,7 @@ describe("startAvatar", () => {
 
   it("#113: does not switch when the session is already ending (avatar removed at shutdown)", async () => {
     const { deps, fire } = fakeDeps();
-    const handle = await startAvatar(fakeSession(), room, planAvatar(anamEnv, "P-chatty"), deps, FAST);
+    const handle = await startAvatar(fakeSession(), room, planAvatar(anamEnv, lookOf("P-chatty")), deps, FAST);
     handle.afterSessionStart({ active: () => false, onFailed: vi.fn() });
     fire("left", "anam-avatar-agent");
     await tick();
@@ -258,7 +318,7 @@ describe("startAvatar", () => {
   it("falls back without throwing when Anam refuses the session, and removes a worker that joins late", async () => {
     const session = fakeSession();
     const { deps, avatar, fire } = fakeDeps({ start: () => Promise.reject(new Error("Anam /v1/engine/session failed: 400")) });
-    const handle = await startAvatar(session, room, planAvatar(anamEnv, "P-worrier"), deps, FAST);
+    const handle = await startAvatar(session, room, planAvatar(anamEnv, lookOf("P-worrier")), deps, FAST);
     expect(handle.active).toBe(false);
     expect(session.output.audio).toBeNull();
     expect(avatar.aclose).toHaveBeenCalled();
@@ -269,7 +329,7 @@ describe("startAvatar", () => {
 
   it("removes a worker that joined while giving up (already in the room after aclose)", async () => {
     const { deps } = fakeDeps({ join: () => Promise.reject(new Error("timed out")), inRoom: true });
-    await startAvatar(fakeSession(), room, planAvatar(anamEnv, "P-worrier"), deps, FAST);
+    await startAvatar(fakeSession(), room, planAvatar(anamEnv, lookOf("P-worrier")), deps, FAST);
     expect(deps.onParticipant).toHaveBeenCalledWith(room, "joined", "anam-avatar-agent", expect.any(Function));
     expect(deps.removeParticipant).toHaveBeenCalledWith(room, "anam-avatar-agent");
   });
@@ -277,7 +337,7 @@ describe("startAvatar", () => {
   it("restores normal audio when the avatar never joins", async () => {
     const session = fakeSession();
     const { deps, avatar } = fakeDeps({ join: () => Promise.reject(new Error("timed out waiting for avatar participant")) });
-    const handle = await startAvatar(session, room, planAvatar(anamEnv, "P-worrier"), deps, FAST);
+    const handle = await startAvatar(session, room, planAvatar(anamEnv, lookOf("P-worrier")), deps, FAST);
     expect(handle.active).toBe(false);
     expect(session.output.audio).toBeNull();
     expect(avatar.aclose).toHaveBeenCalled();
@@ -287,7 +347,7 @@ describe("startAvatar", () => {
     const session = fakeSession();
     let land: () => void = () => undefined;
     const { deps, avatar } = fakeDeps({ start: () => new Promise<void>((r) => (land = r)) });
-    const handle = await startAvatar(session, room, planAvatar(anamEnv, "P-worrier"), deps, FAST);
+    const handle = await startAvatar(session, room, planAvatar(anamEnv, lookOf("P-worrier")), deps, FAST);
     expect(handle.active).toBe(false);
     expect(deps.warn).toHaveBeenCalledWith(expect.stringMatching(/start timed out/));
     expect(avatar.waitForJoin).not.toHaveBeenCalled();
@@ -310,7 +370,7 @@ describe("startAvatar", () => {
     const session = fakeSession();
     let land: () => void = () => undefined;
     const { deps } = fakeDeps({ start: () => new Promise<void>((r) => (land = r)) });
-    await startAvatar(session, room, planAvatar(anamEnv, "P-worrier"), deps, FAST);
+    await startAvatar(session, room, planAvatar(anamEnv, lookOf("P-worrier")), deps, FAST);
     land();
     await tick();
     expect(session.output.audio).toBeNull(); // RoomIO would otherwise preserve the DataStream output as "external"
@@ -320,7 +380,7 @@ describe("startAvatar", () => {
     const session = fakeSession();
     let land: () => void = () => undefined;
     const { deps } = fakeDeps({ start: () => new Promise<void>((r) => (land = r)) });
-    await startAvatar(session, room, planAvatar(anamEnv, "P-worrier"), deps, FAST);
+    await startAvatar(session, room, planAvatar(anamEnv, lookOf("P-worrier")), deps, FAST);
     const roomIo = new SinkOut("roomio");
     session.output.audio = roomIo;
     expect(session.output.audio).toBe(roomIo);
@@ -334,7 +394,7 @@ describe("startAvatar", () => {
   it("#126: warns (and leaves the output alone) when session.output.audio is not an accessor", async () => {
     const session = { output: { audio: null } } as unknown as voice.AgentSession;
     const { deps } = fakeDeps({ start: () => new Promise<void>(() => undefined) });
-    await startAvatar(session, room, planAvatar(anamEnv, "P-worrier"), deps, FAST);
+    await startAvatar(session, room, planAvatar(anamEnv, lookOf("P-worrier")), deps, FAST);
     expect(deps.warn).toHaveBeenCalledWith(expect.stringMatching(/not an accessor/));
   });
 
@@ -355,7 +415,7 @@ describe("startAvatar", () => {
     const session = fakeSession();
     let fail: (e: Error) => void = () => undefined;
     const { deps } = fakeDeps({ start: () => new Promise<void>((_, rej) => (fail = rej)) });
-    await startAvatar(session, room, planAvatar(anamEnv, "P-worrier"), deps, FAST);
+    await startAvatar(session, room, planAvatar(anamEnv, lookOf("P-worrier")), deps, FAST);
     expect(Object.getOwnPropertyDescriptor(session.output, "audio")).toBeDefined();
     fail(new Error("late refusal"));
     await tick();
@@ -365,7 +425,7 @@ describe("startAvatar", () => {
   it("#126: the normal path installs no guard (audio wraps the avatar output as before)", async () => {
     const session = fakeSession();
     const { deps, avatar } = fakeDeps();
-    const handle = await startAvatar(session, room, planAvatar(anamEnv, "P-worrier"), deps, FAST);
+    const handle = await startAvatar(session, room, planAvatar(anamEnv, lookOf("P-worrier")), deps, FAST);
     expect(handle.active).toBe(true);
     expect(Object.getOwnPropertyDescriptor(session.output, "audio")).toBeUndefined();
     expect(session.output.audio).toBeInstanceOf(FailoverAudioOutput);

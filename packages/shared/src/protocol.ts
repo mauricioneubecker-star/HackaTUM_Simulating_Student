@@ -33,6 +33,7 @@ import type { ObjectiveEvidence, ObjectiveKind } from "./case.js"; // §2 0.4.3 
 import type { TurnFlagInfo } from "./runtime.js"; // §2 0.3.6 TurnDebug guards (#49); own line to keep merges mechanical
 import type { DiagnosticMethod, ImagingRegion, LabValue } from "./case.js"; // §2 / §4 diagnostic orders (OD-10, #77)
 import type { ScoreCard } from "./scorecard.js"; // §2 0.3.11 ScoreCardResponse (#119)
+import type { PersonaLook } from "./appearance.js"; // §2 0.4.7 / §4 0.2.13 appearance (#220)
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HTTP API (apps/server, T-CM5) — base path /api, JSON
@@ -49,6 +50,8 @@ export interface PersonaSummary {
    * tutor mode (debug toggle on), never on the student's picker, since it primes the student.
    */
   style: string;
+  /** Since §4 0.2.13 (#220): the patient's look (quality, parametric face, portrait); never provider ids. */
+  appearance?: PersonaLook;
 }
 
 /** GET /api/cases → CaseSummary[] */
@@ -839,6 +842,8 @@ export type VipStateEvent =
       personaId: PersonaId;
       personaName: string;
       doorNote: string;
+      /** Since §2 0.4.7 (#220): the patient's look; absent from older senders. */
+      appearance?: PersonaLook;
     }
   /**
    * Emotion of the reply that is starting. The input for every embodiment (Stage 1: SVG face;

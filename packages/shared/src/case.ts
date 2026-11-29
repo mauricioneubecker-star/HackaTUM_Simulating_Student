@@ -593,6 +593,8 @@ export interface MvpPersona {
   id: PersonaId;
   person: MvpPerson;
   personality: MvpPersonality;
+  /** Pins the look (since §1 0.4.1, #220): a catalogue entry id. Absent = derived from age, sex and employment. */
+  appearance?: { lookId?: string };
   /** First sentence, in lay language. */
   opener: string;
   /** Current physical and emotional state. */

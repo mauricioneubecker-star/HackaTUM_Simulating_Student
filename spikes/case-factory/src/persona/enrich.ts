@@ -8,6 +8,7 @@ import { demographicsLine } from "../../../../packages/engine/src/brain/demograp
 import type { MvpPerson } from "@vip/shared";
 import type { NemotronRow, SampledOcean } from "./sample.js";
 import { isRetired, occupationEnglish, stripInvisible } from "./occupation.js";
+import { householdClaims } from "../constraints/constraints.js";
 import { purityLint, type PurityFinding } from "./purity.js";
 
 /** Version of the enrichment prompt; part of the cache key and the lock file. */
@@ -17,8 +18,14 @@ export const ENRICH_PROMPT_VERSION = "persona-enrich@2";
  * former occupation for retired rows, and a no-dialect/no-accent rule (personality through traits, never group markers; research 07 rec 9).
  */
 export const ENRICH_PROMPT_VERSION_V3 = "persona-enrich@3";
+/**
+ * Version @4 (#206, selectable, NOT the default so the committed replay cache keeps hitting): like @3, but household facts
+ * (partner at home, children at home) are given to the LLM as code-derived facts and its schema has no household booleans
+ * ({@link EnrichmentSchemaV4}); the LLM writes only names, ages and text. Needs a paid regenerate (new cache keys).
+ */
+export const ENRICH_PROMPT_VERSION_V4 = "persona-enrich@4";
 /** Enrichment prompt versions that can be selected. */
-export type EnrichVersion = typeof ENRICH_PROMPT_VERSION | typeof ENRICH_PROMPT_VERSION_V3;
+export type EnrichVersion = typeof ENRICH_PROMPT_VERSION | typeof ENRICH_PROMPT_VERSION_V3 | typeof ENRICH_PROMPT_VERSION_V4;
 /** Extra inputs of @3 (ignored by @2). */
 export interface EnrichOptions { version?: EnrichVersion; formerOccupation?: string }
 
@@ -37,8 +44,30 @@ export const EnrichmentSchema = z.object({
   speechStyle: z.string().min(10).max(300),
 });
 
-/** Parsed enrichment. */
-export type Enrichment = z.infer<typeof EnrichmentSchema>;
+/** Schema of @4 (#206): no household booleans; the household follows from the dataset row in code ({@link householdClaims}). */
+export const EnrichmentSchemaV4 = z.object({
+  biography: EnrichmentSchema.shape.biography,
+  yearsInCurrentJob: EnrichmentSchema.shape.yearsInCurrentJob,
+  children: z.array(z.object({
+    firstName: z.string().min(1).max(40),
+    age: z.number().int().min(0).max(80),
+  })).max(6),
+  family: EnrichmentSchema.shape.family,
+  hobbies: EnrichmentSchema.shape.hobbies,
+  speechStyle: EnrichmentSchema.shape.speechStyle,
+});
+
+/**
+ * Schema of a prompt version.
+ * @param version Enrichment prompt version.
+ * @returns {@link EnrichmentSchemaV4} for @4, else {@link EnrichmentSchema}.
+ */
+export function enrichmentSchemaOf(version: EnrichVersion | undefined): typeof EnrichmentSchema | typeof EnrichmentSchemaV4 {
+  return version === ENRICH_PROMPT_VERSION_V4 ? EnrichmentSchemaV4 : EnrichmentSchema;
+}
+
+/** Parsed enrichment (@2/@3: the LLM's household booleans are parsed but no longer used for claims, #206). */
+export type Enrichment = z.infer<typeof EnrichmentSchema> | z.infer<typeof EnrichmentSchemaV4>;
 
 /** Minimal JSON-returning LLM port (injected; the real one adds model pin, seed and hash-keyed cache). */
 export interface JsonLlm {
@@ -88,6 +117,19 @@ function fixedFactsV3(row: NemotronRow, name: string, former?: string): string {
 }
 
 /**
+ * The @4 household facts line, from the dataset row in code (#206).
+ * @param row Dataset row.
+ * @returns One line, or "" for a household type without rules.
+ */
+function householdFactsV4(row: NemotronRow): string {
+  const claims = householdClaims({ householdType: row.household_type });
+  const partner = claims.includes("lives-with-partner") ? "a partner lives with the person in the household (mention the partner consistently)"
+    : claims.includes("no-partner-at-home") ? "no partner lives in the household (do not describe a partner at home)" : "";
+  const kids = claims.includes("child-at-home") ? "at least one child lives in the household" : "no child lives in the household (any children you name live elsewhere)";
+  return `Household facts (fixed by the dataset, not yours to choose): ${[partner, kids].filter(Boolean).join("; ")}.`;
+}
+
+/**
  * Build the versioned enrichment prompt. OCEAN is given as a hint for speech style only.
  * @param row Dataset row (facts are fixed, not to be changed).
  * @param ocean Independently sampled OCEAN T-scores.
@@ -97,19 +139,21 @@ function fixedFactsV3(row: NemotronRow, name: string, former?: string): string {
  * @returns System and user prompt.
  */
 export function buildEnrichPrompt(row: NemotronRow, ocean: SampledOcean, name: string, findings: PurityFinding[] = [], opts: EnrichOptions = {}): { system: string; user: string } {
-  const v3 = opts.version === ENRICH_PROMPT_VERSION_V3;
+  const v4 = opts.version === ENRICH_PROMPT_VERSION_V4;
+  const v3 = opts.version === ENRICH_PROMPT_VERSION_V3 || v4;
   const system = [
-    `You write fictional everyday-life backstories for a simulated person (prompt ${v3 ? ENRICH_PROMPT_VERSION_V3 : ENRICH_PROMPT_VERSION}). Write in English.`,
+    `You write fictional everyday-life backstories for a simulated person (prompt ${v4 ? ENRICH_PROMPT_VERSION_V4 : v3 ? ENRICH_PROMPT_VERSION_V3 : ENRICH_PROMPT_VERSION}). Write in English.`,
     "Hard rules: use ONLY the fixed facts given; never change age, sex, household, region or occupation.",
     "Write NOTHING medical: no symptoms, illnesses, diagnoses, medicines, doctors' visits, lab values or health worries.",
     "Everything must be plausible for the age, household and occupation (job tenure and children's ages must fit the age).",
-    "A child counted as livesWithPerson=false must not be described as living in the household, and vice versa.",
+    v4 ? "Describe the household exactly as the household facts say; children's ages must fit the age." : "A child counted as livesWithPerson=false must not be described as living in the household, and vice versa.",
     ...(v3 ? [NO_DIALECT_RULE, "Write every job title in English; never copy a German dataset term into your text."] : []),
     "Answer with one JSON object matching the schema.",
   ].join("\n");
   const user = [
     v3 ? fixedFactsV3(row, name, opts.formerOccupation) : `Fixed facts: name ${name} (given by us, do not invent or change it), ${row.age}-year-old ${row.sex === "Weiblich" ? "woman" : "man"}, occupation (German) "${row.occupation}", industry "${row.industry}", ${rowContext(row)}`,
     `Household type (dataset, German): ${row.household_type}; marital status: ${row.marital_status}; district: ${row.kreis}.`,
+    v4 ? householdFactsV4(row) : "",
     `Personality hint for the speech style only (T-scores, 50 = average): O${ocean.O} C${ocean.C} E${ocean.E} A${ocean.A} N${ocean.N}.`,
     findings.length ? `Your previous answer was rejected. Remove all of this: ${findings.map((f) => `"${f.match}" (${f.field})`).join(", ")}.` : "",
   ].filter(Boolean).join("\n");
@@ -130,13 +174,14 @@ export interface EnrichResult { ok: boolean; enrichment?: Enrichment; findings: 
  * @returns The first enrichment that parses and is pure, else the last failure.
  */
 export async function enrichPersona(llm: JsonLlm, row: NemotronRow, ocean: SampledOcean, name: string, maxRepairs = 2, opts: EnrichOptions = {}): Promise<EnrichResult> {
-  const jsonSchema = z.toJSONSchema(EnrichmentSchema);
+  const schema = enrichmentSchemaOf(opts.version);
+  const jsonSchema = z.toJSONSchema(schema);
   let findings: PurityFinding[] = [];
   let schemaErrors: string[] | undefined;
   for (let attempt = 1; attempt <= maxRepairs + 1; attempt++) {
     const { system, user } = buildEnrichPrompt(row, ocean, name, findings, opts);
     const raw = await llm.json({ system, user, schemaName: "persona_enrichment", jsonSchema });
-    const parsed = EnrichmentSchema.safeParse(raw);
+    const parsed = schema.safeParse(raw);
     if (!parsed.success) {
       schemaErrors = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
       continue;

@@ -2,7 +2,7 @@
  * Graceful avatar exit (#113): the session's audio output while the Anam avatar runs. It forwards every frame to the
  * avatar's `DataStreamAudioOutput` and, once the avatar leaves mid-session (Anam Free plan: 3-minute sessions),
  * switches to a normal room audio track (`ParticipantAudioOutput`, what RoomIO publishes without an avatar). The voice
- * session keeps running; the web falls back to the SVG face because the avatar participant is gone.
+ * session keeps running; the web falls back to the still portrait or SVG face because the avatar participant is gone.
  *
  * Why a wrapper: RoomIO wraps `session.output.audio` in its TranscriptionSynchronizer at `session.start`, so the output
  * cannot be replaced mid-session without breaking transcript sync and the commit path (#92). This output is set once,

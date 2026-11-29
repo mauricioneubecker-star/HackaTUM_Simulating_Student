@@ -3,6 +3,7 @@
  * conditions or biography (protocol.ts `CaseSummary`; `style` is tutor-only in the web app).
  */
 import type { CaseSummary, MvpCaseFile } from "@vip/shared";
+import { resolveAppearance } from "../appearance/select.js";
 
 /**
  * Strip a case to its public summary.
@@ -21,6 +22,7 @@ export function toCaseSummary(c: MvpCaseFile): CaseSummary {
       age: p.person.age,
       sex: p.person.sex,
       style: p.personality.behaviour.style,
+      appearance: resolveAppearance(c, p.id).look, // #220: look only, never provider ids
     })),
   };
 }
