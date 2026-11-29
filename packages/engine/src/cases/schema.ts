@@ -227,6 +227,7 @@ const PersonaSchema = z.looseObject({
     rules: z.looseObject({ do: TextList, never: TextList, examplePhrases: TextList.optional() }),
     voice: z.looseObject({ ttsVoiceId: z.string(), allowedTags: TextList }),
   }),
+  appearance: z.looseObject({ lookId: z.string().optional() }).optional(),
   opener: z.string(),
   mood: z.string(),
   // innerMonologue: Level-2 field on `Persona`, preserved and validated since 0.2.4 (RM #29).

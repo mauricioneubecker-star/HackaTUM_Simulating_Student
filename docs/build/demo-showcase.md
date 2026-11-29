@@ -75,8 +75,7 @@ from the LLM speaker, and the phrase bank (`cases/phrases/`) is the free fallbac
   This is a CM decision (see the #200 report).
 - No Nemotron persona row: the dataset was not available offline. The personas carry only `occupation` and
   `employmentStatus`, with no `personaSource`.
-- No Anam avatar mapping for the two new personas (`apps/agent/src/avatar/anamAvatars.ts`). With `AVATAR=anam` they
-  get no avatar. *(Stale, kept: the map now has `P-overthinker` and `P-pragmatic`.)*
+- Anam avatars for the two migraine personas: *(Stale, kept: they have one since the avatar table grew; since #220 the avatar comes from the appearance catalogue `packages/engine/src/appearance/`, not `anamAvatars.ts`.)*
 - Thinking sounds (D-CM101): the hesitant filler on the lie topic is opted in for this case (`Lie.fillerTell`), so turn #5
   can carry a hesitation tell. The filler eval ([`filler-eval.md`](filler-eval.md)) found Nina getting "emotional" fillers
   from turn 1, which hid that tell; fixed by D-CM105 (b03b5f6: mood relative to the persona baseline).

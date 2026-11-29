@@ -4,7 +4,7 @@
  * worker, which joins the room as its own participant (`lk.publish_on_behalf` = agent, CONTRACTS §2
  * `PARTICIPANT_ROLES`) and publishes lip-synced video + audio; STT, engine and TTS stay unchanged.
  * Default `AVATAR=none`: nothing changes. Any misconfiguration or start failure logs one warning and the session runs
- * without avatar (the web app shows the SVG face); the plugin replaces the audio output only after Anam accepted the
+ * without avatar (the web app shows the still portrait, or the SVG face when the look has none); the plugin replaces the audio output only after Anam accepted the
  * session, so a failed start keeps the normal audio track.
  * Docs: https://docs.livekit.io/agents/models/avatar/plugins/anam/ · https://anam.ai/docs/integrations/livekit/configuration
  */
@@ -12,7 +12,7 @@ import * as anam from "@livekit/agents-plugin-anam";
 import { getJobContext, voice } from "@livekit/agents";
 import { RoomEvent, TrackPublishOptions, TrackSource, type RemoteParticipant, type Room } from "@livekit/rtc-node";
 import { RoomServiceClient } from "livekit-server-sdk";
-import { ANAM_AVATARS } from "./anamAvatars.js";
+import type { AppearanceResult } from "@vip/engine";
 import { AVATAR_AUDIO_SAMPLE_RATE, FailoverAudioOutput } from "./failoverAudio.js";
 
 /** Avatar model when `ANAM_AVATAR_MODEL` is unset: Cara 4, the model Director Notes need (Anam's recommendation). */
@@ -23,7 +23,10 @@ export type AvatarPlan =
   | { kind: "none" }
   /** `AVATAR=anam` but it cannot run; `reason` is logged once. */
   | { kind: "skip"; reason: string }
-  | { kind: "anam"; avatarId: string; name: string; avatarModel: string; apiKey: string };
+  | { kind: "anam"; avatarId: string; name: string; avatarModel: string; apiKey: string; warning?: string };
+
+/** The part of `resolveAppearance`'s result the avatar plan needs (a fake in tests). */
+export type AvatarLook = Pick<AppearanceResult, "entry" | "notes"> & { look: Pick<AppearanceResult["look"], "quality"> };
 
 /**
  * Whether a LiveKit URL can be reached by Anam's engine (it rejects loopback, private and single-label hosts with
@@ -53,10 +56,12 @@ export function isPublicLiveKitUrl(url: string | undefined): boolean {
 /**
  * Decide whether and how to start the avatar for a persona.
  * @param env Environment (`AVATAR`, `ANAM_API_KEY`, `ANAM_AVATAR_ID`, `ANAM_AVATAR_MODEL`, `LIVEKIT_URL`).
- * @param personaId The session's persona (picks the avatar from `ANAM_AVATARS`).
- * @returns The plan; never throws.
+ * @param look The persona's resolved look (`resolveAppearance`, #220), or undefined without a case file. A `fallback`
+ *   quality (no catalogue look fits) or a look without an Anam avatar plans a skip.
+ * @returns The plan; never throws. `ANAM_AVATAR_ID` still overrides the avatar for every persona; a differing
+ *   resolved look is reported in `warning`.
  */
-export function planAvatar(env: Record<string, string | undefined>, personaId: string): AvatarPlan {
+export function planAvatar(env: Record<string, string | undefined>, look: AvatarLook | undefined): AvatarPlan {
   const mode = env.AVATAR?.trim().toLowerCase() || "none";
   if (mode === "none") return { kind: "none" };
   if (mode !== "anam") return { kind: "skip", reason: `unknown AVATAR=${mode} (allowed: none, anam)` };
@@ -66,15 +71,27 @@ export function planAvatar(env: Record<string, string | undefined>, personaId: s
     return { kind: "skip", reason: "AVATAR=anam needs a public LIVEKIT_URL (Anam's engine joins the room; D-RM3)" };
   }
   const override = env.ANAM_AVATAR_ID?.trim();
-  const mapped = ANAM_AVATARS[personaId];
-  const avatarId = override || mapped?.avatarId;
-  if (!avatarId) return { kind: "skip", reason: `no Anam avatar for persona ${personaId} (set ANAM_AVATAR_ID)` };
+  const mapped = look?.entry?.providers.anam;
+  let warning: string | undefined;
+  if (override) {
+    if (mapped?.avatarId !== override) {
+      warning = `ANAM_AVATAR_ID overrides the avatar chosen for this patient (${mapped ? `look ${look?.entry?.id}` : `no look: ${look ? look.look.quality : "no case file"}`})`;
+    }
+  } else if (!look) {
+    return { kind: "skip", reason: "no case file, so no look to derive an avatar from (set ANAM_AVATAR_ID)" };
+  } else if (!look.entry || look.look.quality === "fallback") {
+    const why = look.notes.length > 0 ? `: ${look.notes.join("; ")}` : "";
+    return { kind: "skip", reason: `no catalogue look fits this patient (match quality ${look.look.quality}${why}); the web shows the parametric face` };
+  } else if (!mapped) {
+    return { kind: "skip", reason: `look ${look.entry.id} has no Anam avatar (set ANAM_AVATAR_ID)` };
+  }
   return {
     kind: "anam",
-    avatarId,
-    name: override ? "VIP patient" : (mapped?.name ?? "VIP patient"),
+    avatarId: override || mapped!.avatarId,
+    name: override ? "VIP patient" : mapped!.name,
     avatarModel: env.ANAM_AVATAR_MODEL?.trim() || DEFAULT_ANAM_AVATAR_MODEL,
     apiKey,
+    ...(warning ? { warning } : {}),
   };
 }
 
@@ -173,8 +190,8 @@ export interface AvatarHandle {
   readonly active: boolean;
   /**
    * Call right after `session.start`. Active: if the avatar leaves mid-session (Anam Free: 3-minute sessions), the
-   * voice switches to a normal room audio track and the session keeps running (#113; the web shows the SVG face
-   * again); `onFailed` fires only if that switch fails, and the caller must end the session then (else the patient is
+   * voice switches to a normal room audio track and the session keeps running (#113; the web shows the still portrait or
+   * SVG face again); `onFailed` fires only if that switch fails, and the caller must end the session then (else the patient is
    * silent). `active()` false (session already ending) skips the switch. Abandoned start: nothing to do (#126: the
    * audio output is guarded against a late start already).
    */
@@ -309,6 +326,7 @@ export async function startAvatar(
     if (deps.isInRoom(room, identity)) remove();
     return INACTIVE;
   }
+  if (plan.warning) deps.warn(plan.warning);
   deps.info(`avatar on: anam ${plan.name} (${plan.avatarId}, ${plan.avatarModel})`);
   const output = failover as FailoverAudioOutput;
   return {
@@ -319,7 +337,7 @@ export async function startAvatar(
         if (!active()) return;
         deps.warn("avatar left mid-session (e.g. Anam plan session limit); voice switches to the room audio track");
         output.failover().then(
-          () => deps.info("avatar off: voice continues on the room audio track (SVG face in the web)"),
+          () => deps.info("avatar off: voice continues on the room audio track (still portrait or SVG face in the web)"),
           (err: unknown) => {
             deps.warn(`avatar off: room audio track failed (${err instanceof Error ? err.message : String(err)}); ending the voice session`);
             onFailed();

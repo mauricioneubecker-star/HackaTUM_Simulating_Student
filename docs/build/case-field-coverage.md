@@ -11,7 +11,7 @@ realtime prompt, SpeakerContext), persona-factory (derived PersonaProfile), voic
 debrief, monitor (leak checks), validation (validate.ts only). Reaches patient: yes = shapes what the patient
 says or does; indirect = only via a brain/director decision or a leak check; no = UI, validation or debrief only.
 
-Totals: 128 schema leaf fields, 6 GAP (read by nothing), 48 more that never reach the patient.
+Totals: 129 schema leaf fields, 6 GAP (read by nothing), 48 more that never reach the patient.
 
 | Field | Consumed by | Reaches patient | Note / gap |
 | --- | --- | --- | --- |
@@ -78,6 +78,7 @@ Totals: 128 schema leaf fields, 6 GAP (read by nothing), 48 more that never reac
 | `medical.scenario.learningObjectives[].text` | debrief: `engine/src/debrief/objectives.ts:normalizeObjectives`<br>debrief: `engine/src/debrief/renderMarkdown.ts:renderByObjective`<br>ui: `engine/src/encounter/caseDebug.ts:objectivesOf` | no | Checklist heading, score card (end screen) and tutor case file; never in a prompt or the door note (#140). |
 | `medical.scenario.setting` | ui: `engine/src/cases/summary.ts:toCaseSummary` | no | Door note / picker only; the patient is not told the setting. |
 | `medical.scenario.task` | ui: `engine/src/cases/summary.ts:toCaseSummary` | no | Door note only; no code branches on breaking_bad_news vs history_taking. |
+| `personas[].appearance.lookId` | ui: `engine/src/appearance/select.ts:resolveAppearance` | indirect | Pins the persona to one catalogue look (#220, T-CM116); absent = derived from age, sex and employment only. Drives live avatar, portrait and voice; never the dialogue. |
 | `personas[].endTriggers[].exitLine` | rules-director: `engine/src/director/policy.ts:RuleDisclosurePolicy` | yes |  |
 | `personas[].endTriggers[].if` | rules-director: `engine/src/director/policy.ts:RuleDisclosurePolicy`<br>brain-prompt: `engine/src/brain/prompt.ts:personaLines` | yes |  |
 | `personas[].factOverrides.*.lay` | rules-director: `engine/src/director/caseView.ts:effectiveFacts` | yes |  |

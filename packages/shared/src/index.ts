@@ -4,6 +4,7 @@
  * Types and constants only (fake engine + fixtures under ./testing, vitest contract suite under ./testing/contract).
  */
 export * from "./case.js";
+export * from "./appearance.js";
 export * from "./runtime.js";
 export * from "./protocol.js";
 export * from "./turnlog.js";
