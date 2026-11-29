@@ -319,3 +319,4 @@ playback    → PatientEngine.commit(replyId, SpokenReport {heardText, interrupt
 
 
 **0.4.1 (additive, #213 / D-CM101; T-CM112, 2026-11-29):** optional `EncounterCommitExtra.filler?: TurnLogLine["filler"]` (§3 0.3.5): the transport passes the reaction filler that played before the reply; the Encounter copies it to the turn log line. No behaviour change without it.
+**0.4.2 (additive, #213 / D-CM105; 2026-11-29):** optional `EncounterReply.affect?` (the reply's affect dimensions from `plan.affect`, filled in `createEncounter.ts`) so the voice agent can read the zone against the persona baseline (`readZone`, now exported from `@vip/engine`) when choosing the next filler. Existing readers are unaffected.
