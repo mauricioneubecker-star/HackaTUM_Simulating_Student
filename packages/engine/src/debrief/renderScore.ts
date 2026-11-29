@@ -1,5 +1,6 @@
 /** T-MN9 (#119): render a score card as compact markdown. No praise wording: it states evidence only. */
 import type { ObjectiveResult } from "@vip/shared";
+import { nextTimeSentence } from "./labels.js";
 import type { ScoreCard, ScoreEvidence } from "./score.js";
 
 /**
@@ -69,7 +70,7 @@ export function renderScoreMarkdown(card: ScoreCard): string {
   const rest = card.medical.missed.filter((i) => i.kind !== "key_fact");
   if (keys.length > 0) {
     out.push("Missed key facts:");
-    for (const i of keys) out.push(`- ${i.label}${i.hint ? `. Next time: ${i.hint}` : ""}${i.note ? ` (${i.note})` : ""}`);
+    for (const i of keys) out.push(`- ${i.label}${i.hint ? `. ${nextTimeSentence(i.hint)}` : ""}${i.note ? ` (${i.note})` : ""}`);
   }
   if (rest.length > 0) {
     out.push("Also missed:");

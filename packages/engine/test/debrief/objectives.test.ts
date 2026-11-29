@@ -530,7 +530,7 @@ describe("#140 A3: score card objectives", () => {
     expect(md).toContain("## Learning objectives");
     expect(md).toMatch(/- explore chest pain \(SOCRATES\): partly met \(turns 1\)/);
     expect(md).toMatch(/Caught the patient's untruth: about one bottle of wine most evenings: lie not caught\. The patient's untruth at turn 2/);
-    expect(md).toContain(": not asked. Next time:");
+    expect(md).toContain(": not asked. Next time, ");
     expect(md.indexOf("## Learning objectives")).toBeLessThan(md.indexOf("## Medical history"));
     expect(renderScoreMarkdown(buildScoreCard(lines, withObjectives(c, undefined), P))).not.toContain("Learning objectives");
   });

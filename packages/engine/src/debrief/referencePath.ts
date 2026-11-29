@@ -22,6 +22,7 @@
  */
 import type { MvpCaseFile, MvpFact, PersonaId, QuestionTopic } from "@vip/shared";
 import type { ChecklistItem } from "./types.js";
+import { negativeLabel, stripPersonaNotes } from "./labels.js";
 
 /** Weight of a key fact. */
 export const WEIGHT_KEY_FACT = 3;
@@ -78,9 +79,10 @@ export function factTopics(fact: MvpFact): QuestionTopic[] {
  */
 function factLabel(fact: MvpFact): string {
   const first = factTopics(fact)[0];
-  if (!first) return fact.truth;
+  const truth = stripPersonaNotes(fact.truth);
+  if (!first) return truth;
   const phrase = topicPhrase(first);
-  return `${phrase[0]?.toUpperCase()}${phrase.slice(1)}: ${fact.truth}`;
+  return `${phrase[0]?.toUpperCase()}${phrase.slice(1)}: ${truth}`;
 }
 
 /**
@@ -164,7 +166,7 @@ export function deriveReferencePath(caseFile: MvpCaseFile, personaId: PersonaId)
     const topic = topicForNegative(text);
     items.push({
       id: `pn:${n}`,
-      label: `Asked about ${text.replace(/^no\s+/i, "")} (the patient has none)`,
+      label: negativeLabel(text),
       kind: "pertinent_negative",
       weight: WEIGHT_DEFAULT,
       topic,

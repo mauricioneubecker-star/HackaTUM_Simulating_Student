@@ -362,7 +362,7 @@ describe("renderDebriefMarkdown", () => {
     expect(md.indexOf("## Coverage by kind")).toBeLessThan(md.indexOf("## Checklist"));
     const missed = md.slice(md.indexOf("## Missed key facts"), md.indexOf("## Coverage by kind"));
     expect(missed).toContain("[ ] Triggers: never at rest, never at night");
-    expect(missed).toContain("Next time: triggers");
+    expect(missed).toContain("Next time, ask about triggers.");
     expect(md).toContain('- [x] Pain radiation: pain radiates to the left arm (turn 2)');
     expect(md).toContain('  - You: "Does the pain spread anywhere?"');
     expect(md).toContain('  - Patient: "Sometimes down my left arm."');

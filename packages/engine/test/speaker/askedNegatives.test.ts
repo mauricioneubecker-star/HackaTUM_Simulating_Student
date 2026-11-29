@@ -60,7 +60,7 @@ describe("askedNegatives: case-authored speech targets (#180)", () => {
 
   it.each([
     ["no coughing up blood", "Have you been coughing?", "Have you coughed up blood?", true],
-    ["no fainting", "Do you feel dizzy?", "Have you passed out?", true],
+    ["no fainting", "Do you feel dizzy?", "Have you passed out?", false],
     ["no antibiotics in the last 3 months", "Have you taken steroids?", "Have you taken antibiotics?", true],
     ["no leg pain when walking", "Does it happen when you walk?", "Any pain in your legs?", true],
     ["no pain on pressing the chest or on deep breath", "Do you have chest pain?", "Does it hurt when you breathe in?", false],

@@ -25,6 +25,7 @@ import type {
   WithheldEntry,
 } from "@vip/shared";
 import type { ChecklistItem, DebriefItem } from "./types.js";
+import { nextTimeSentence } from "./labels.js";
 
 /**
  * All objectives of a case in case order; a plain string becomes `{id: "obj-<n>", kind: "history", evidence: {}}`
@@ -178,7 +179,7 @@ export function missReason(item: DebriefItem, all: readonly TurnLogLine[], ice: 
       }
     }
   }
-  const hint = item.hint ? ` Next time: ${item.hint}.` : "";
+  const hint = item.hint ? ` ${nextTimeSentence(item.hint)}` : "";
   if (item.factId !== undefined && all.some((l) => l.turn === 0 && l.revealed.some((r) => r.id === item.factId && r.stage === "vague"))) {
     return { ...base, reason: "not_asked", turn: 0, detail: `The patient only hinted at it in the opening; ask about it.${hint}` };
   }

@@ -69,3 +69,45 @@ describe("negativeAsked (#179)", () => {
     });
   });
 });
+
+/** D-CM104 F7 (#214): natural paraphrases of the migraine red flags credit, and known false hits do not. */
+describe("negativeAsked paraphrases and false hits (#214)", () => {
+  const WAKE = "no new kind of headache waking her from sleep";
+  const COUGH = "not worse on coughing, sneezing or straining";
+  it.each([
+    ["no sudden worst-ever headache", "Is this the worst headache of your life?"],
+    ["no sudden worst-ever headache", "Did it come on suddenly, like a thunderclap?"],
+    ["no weakness, numbness or trouble speaking", "Any slurred speech?"],
+    ["no weakness, numbness or trouble speaking", "Have you felt numb anywhere?"],
+    ["no weakness, numbness or trouble speaking", "Any weakness in your arms or legs?"],
+    ["no head injury", "Did you hit your head recently?"],
+    ["no head injury", "Any recent falls or knocks to the head?"],
+    [WAKE, "Does it wake you up at night?"],
+    [WAKE, "Is it a different kind of headache from your usual ones?"],
+    ["no flickering lights or zigzag lines before or during the headache", "Do you see flashing lights before it starts?"],
+    ["no flickering lights or zigzag lines before or during the headache", "Any visual disturbance or aura?"],
+    ["no fainting or seizures", "Any fits or seizures?"],
+    ["no fainting or seizures", "Have you passed out?"],
+    ["no neck stiffness", "Is your neck stiff?"],
+    [COUGH, "Is it worse when you cough or sneeze?"],
+    [COUGH, "Does straining make it worse?"],
+    ["not worse on lying down or standing up", "Does it change when you lie down or stand up?"],
+    ["no loss of vision or double vision", "Any blurred or double vision?"],
+    ["no red or watery eye, runny nose or drooping eyelid with the pain", "Is your eye red or watering, or is your nose runny?"],
+    ["not pregnant", "Could you be pregnant?"],
+    ["no confusion or change in personality", "Have you noticed any change in your personality?"],
+  ])("%s is asked by %j", (negative, text) => {
+    expect(negativeAsked(negative, text)).toBe(true);
+  });
+
+  it.each([
+    [COUGH, "Do you have a cough?"],
+    ["no fainting or seizures", "Do you feel dizzy?"],
+    ["no fainting", "Any dizziness or light-headedness?"],
+    ["no neck stiffness", "Do you have any neck pain?"],
+    ["no sudden worst-ever headache", "How bad is the pain?"],
+    ["no head injury", "Where is the headache?"],
+  ])("%s is NOT asked by %j", (negative, text) => {
+    expect(negativeAsked(negative, text)).toBe(false);
+  });
+});

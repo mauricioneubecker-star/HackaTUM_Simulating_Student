@@ -3,6 +3,7 @@
  * checklist is grouped under the case's learning objectives when it has structured ones ("Other history" for the rest);
  * otherwise by kind, unchanged.
  */
+import { nextTimeSentence } from "./labels.js";
 import { CHECKLIST_KINDS } from "./types.js";
 import type { ChecklistKind, DebriefItem, DebriefObjective, DebriefReport } from "./types.js";
 
@@ -27,7 +28,7 @@ function renderItem(item: DebriefItem): string[] {
   if (item.studentQuote) out.push(`  - You: "${item.studentQuote}"`);
   if (item.patientQuote) out.push(`  - Patient: "${item.patientQuote}"`);
   if (item.note) out.push(`  - Note: ${item.note}`);
-  if (item.status === "missed" && item.hint) out.push(`  - Next time: ${item.hint}`);
+  if (item.status === "missed" && item.hint) out.push(`  - ${nextTimeSentence(item.hint)}`);
   return out;
 }
 
