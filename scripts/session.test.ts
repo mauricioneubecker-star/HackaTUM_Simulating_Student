@@ -1,12 +1,40 @@
 /** `npm run session` (scripts/session.ts, STARTUP.md, D-RM4): one variable, three cost modes. */
 import { describe, expect, it } from "vitest";
-import { COMMANDS, MODES, isLocalLiveKit, parseDotenv, planSession, readMode, tutorEnv } from "./session.js";
+import { COMMANDS, MODES, confirmation, isLocalLiveKit, parseDotenv, planSession, readMode, tutorEnv } from "./session.js";
 
 const keys = { OPENAI_API_KEY: "k", LIVEKIT_API_KEY: "k", LIVEKIT_API_SECRET: "s", ANAM_API_KEY: "a" };
 const cloud = "wss://example.livekit.cloud";
 const dot = (o: Record<string, string>) => new Map(Object.entries(o));
 
+describe("confirmation (D-CM100)", () => {
+  const f = (o: Partial<{ yes: boolean; dry: boolean; tty: boolean }>) => ({ yes: false, dry: false, tty: true, ...o });
+  it("free never asks, even without a terminal", () => {
+    expect(confirmation("free", f({ tty: false }))).toBe("none");
+  });
+  it("a paid mode asks on a terminal and refuses without one (no hang)", () => {
+    expect(confirmation("voice", f({}))).toBe("ask");
+    expect(confirmation("full", f({}))).toBe("ask");
+    expect(confirmation("voice", f({ tty: false }))).toBe("refuse");
+  });
+  it("--yes and --dry-run skip the question", () => {
+    expect(confirmation("full", f({ yes: true, tty: false }))).toBe("none");
+    expect(confirmation("voice", f({ dry: true, tty: false }))).toBe("none");
+  });
+});
+
+describe("CASE_FACTORY_LIVE per mode (D-CM97, D-CM100)", () => {
+  it("only free blanks it; voice and full leave the settings alone", () => {
+    expect(MODES.free.env.CASE_FACTORY_LIVE).toBe("");
+    expect(MODES.voice.env).not.toHaveProperty("CASE_FACTORY_LIVE");
+    expect(MODES.full.env).not.toHaveProperty("CASE_FACTORY_LIVE");
+  });
+});
+
 describe("readMode", () => {
+  it("takes the merged .env/.env.shared value (shared default voice) unless the process env sets one", () => {
+    expect(readMode({}, dot({ VIP_MODE: "voice" }))).toBe("voice");
+    expect(readMode({ VIP_MODE: "free" }, dot({ VIP_MODE: "voice" }))).toBe("free");
+  });
   it("environment beats .env, default free, case-insensitive", () => {
     expect(readMode({}, dot({}))).toBe("free");
     expect(readMode({}, dot({ VIP_MODE: "voice" }))).toBe("voice");
@@ -29,7 +57,8 @@ describe("planSession", () => {
     const local = planSession({ VIP_MODE: "voice" }, dot({ ...keys, LIVEKIT_URL: "ws://localhost:7880" }));
     expect(local.processes).toEqual(["livekit", "server", "agent", "web"]);
     expect(local.livekitPort).toBe(7880);
-    expect(local.spec.env).toMatchObject({ SPEAKER: "llm", DIRECTOR: "llm", LLM_MODE: "live", AVATAR: "none", VOICE_PIPELINE: "cascade", CASE_FACTORY_LIVE: "" });
+    expect(local.spec.env).toMatchObject({ SPEAKER: "llm", DIRECTOR: "llm", LLM_MODE: "live", AVATAR: "none", VOICE_PIPELINE: "cascade" });
+    expect(local.spec.env).not.toHaveProperty("CASE_FACTORY_LIVE"); // D-CM97/D-CM100: live generate stays on
     expect(planSession({ VIP_MODE: "voice" }, dot({ ...keys, LIVEKIT_URL: "ws://127.0.0.1:7999" })).livekitPort).toBe(7999);
     expect(local.notes.join(" ")).toMatch(/human said yes/);
     const remote = planSession({ VIP_MODE: "voice" }, dot({ ...keys, LIVEKIT_URL: cloud }));

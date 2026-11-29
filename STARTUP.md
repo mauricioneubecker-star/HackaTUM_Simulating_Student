@@ -15,7 +15,7 @@
 One command starts everything and ends with a website you can open:
 
 ```bash
-./start.sh                  # asks the three questions above, then starts
+./start.sh                  # mode from VIP_MODE (shell, .env, .env.shared = voice), else asks; a paid mode asks "Type yes"
 ./start.sh free             # without any paid additions
 ./start.sh voice --yes      # paid: --yes = your human said yes for this run
 ./start.sh full --yes --open  # paid, with the avatar; opens the browser when ready
@@ -53,7 +53,7 @@ The mode is chosen by **one variable**, `VIP_MODE`. Everything else follows from
 
 | `VIP_MODE` | Ask as | Starts | Patient | Costs | Needs in `.env` |
 |---|---|---|---|---|---|
-| `free` (default) | "without any paid additions" | server + web | text interview, rules brain, template speaker, SVG face; no voice | nothing | nothing |
+| `free` | "without any paid additions" | server + web | text interview, rules brain, template speaker, SVG face; no voice | nothing | nothing |
 | `voice` | "only voice and brain paid" | server + agent + web (+ `livekit-server --dev` if `LIVEKIT_URL` is local) | voice call, LLM brain + speaker, OpenAI STT / TTS, SVG face | OpenAI | `OPENAI_API_KEY`, `LIVEKIT_URL` / `_API_KEY` / `_API_SECRET` |
 | `full` | "with all paid additions" | server + agent + web | like `voice`, plus the Anam live avatar (falls back to the SVG face) | OpenAI + Anam minutes (Free plan: 30 min/month, 3-min sessions) | as `voice` + a **public** `LIVEKIT_URL` (LiveKit Cloud) + `ANAM_API_KEY` |
 
@@ -91,13 +91,29 @@ Tutor view and Case lab: since 2026-11-29 `npm run session` / `./start.sh` set `
 ## Without start.sh
 
 `start.sh` is a wrapper; underneath it runs the same `npm run session` as before #195, which still works on its own
-(no mode prompt, no readiness wait, no watchdog):
+(no mode picker, no readiness wait, no watchdog; a paid mode still asks, D-CM100):
 
 ```bash
-VIP_MODE=voice npm run session      # the mode for this run only
-npm run session                     # VIP_MODE from .env (keep it at free there; a paid default makes every start paid)
+VIP_MODE=voice npm run session      # the mode for this run only (asks for the yes)
+npm run session                     # VIP_MODE from .env / .env.shared (shared default: voice); a paid mode asks "Type yes"
+npm run session -- --yes            # skip the question (your human said yes for this run); without a terminal --yes is required
 npm run session -- --dry-run        # print mode, processes and settings; start nothing
 ```
 
 Stop with Ctrl+C. Older commands still work too (`npm run demo`, `npm run dev -w …`, `docs/build/RUNBOOK.md`); they use
 `.env` as it is.
+
+## Start paths and where they take their mode from (D-CM100)
+
+Env files: `loadEnv` = process env > `.env` > `.env.shared` (`@vip/shared/loadEnv`). The shared default is `VIP_MODE=voice`.
+
+| Start path | Mode source | Env files read | Paid? | Prompts? |
+|---|---|---|---|---|
+| `./start.sh [mode]` | argument, else shell `VIP_MODE`, else `.env`, then `.env.shared`, else asks | `.env`, `.env.shared` (via `session.ts`) | `voice` / `full` | free: no. Paid: "Type yes" unless `--yes`; no terminal and no `--yes`: refuses |
+| `npm run session` | shell `VIP_MODE`, else `.env`, then `.env.shared`, else `free` | `.env`, `.env.shared` | `voice` / `full` | free: no. Paid: "Type yes" unless `--yes`; no terminal and no `--yes`: refuses |
+| `npm run demo`, `npm run demo:voice` | none: no `VIP_MODE`; the settings as they are (voice stack) | `.env`, `.env.shared` | yes, once a call starts | no |
+| `npm run dev -w <ws>` | none: the settings as they are | `.env`, `.env.shared` | per the settings (`LLM_MODE`, `SPEAKER`, ...) | no |
+| engine CLIs (`npm run chat` etc. in `packages/engine`) | none: engine settings (`LLM_MODE`) | `.env`, `.env.shared` where the CLI calls `loadEnv` | only with `LLM_MODE=live` | no |
+| `npm run case` (Case factory CLI), `npm run latency:brain` | none; live only with the CLI's own flags | `.env`, `.env.shared` where the CLI calls `loadEnv` | only live / probe runs | no |
+
+`CASE_FACTORY_LIVE` (Case lab live generation, D-CM97) follows the settings in `voice` / `full`; only `free` blanks it.

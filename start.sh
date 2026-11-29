@@ -8,6 +8,8 @@
 #   ./start.sh free --dry-run  print what would start; start nothing
 #   ./start.sh free --student  student-only run: no tutor view, no Case lab (both are on by default)
 #
+# Mode source (D-CM100): the argument, else VIP_MODE in the shell, else VIP_MODE in .env, then .env.shared (like npm run
+# session), else a prompt. A paid mode always asks "Type yes" unless --yes is given.
 # The mode is passed as VIP_MODE to scripts/session.ts, which sets everything else (see STARTUP.md). The script waits
 # until the website answers through its API proxy (web + server up; voice / full: the agent registered too), prints
 # "VIP_READY <url>" and keeps running until Ctrl+C, which stops every process it started.
@@ -27,7 +29,7 @@ DRY=0
 STUDENT="${VIP_STUDENT:-}"
 
 usage() {
-  sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
   echo "Options: --yes (confirm a paid mode), --open (open the browser), --student (no tutor view / Case lab), --dry-run, --timeout <s> (default $TIMEOUT), -h"
 }
 
@@ -48,7 +50,13 @@ done
 say() { printf '[start] %s\n' "$*"; }
 fail() { printf '[start] %s\n' "$1" >&2; exit "${2:-1}"; }
 
-# 1. The D-RM4 question: which mode? Ask the human when none was given.
+# 1. The D-RM4 question: which mode? Ask the human when none was given and no setting names one (D-CM100).
+if [ -z "$MODE" ]; then
+  for f in .env .env.shared; do # same order as loadEnv: .env over .env.shared
+    [ -n "$MODE" ] || MODE="$( (grep -E '^VIP_MODE=' "$f" 2>/dev/null || true) | tail -n 1 | cut -d= -f2- | sed 's/[[:space:]]*#.*//' | tr -d ' "'"'"'' | tr 'A-Z' 'a-z')"
+  done
+  [ -z "$MODE" ] || say "mode '$MODE' from the settings (.env / .env.shared; pass a mode to override)"
+fi
 if [ -z "$MODE" ]; then
   if [ ! -t 0 ]; then
     fail "no mode given and no terminal to ask: ask your human (free / voice / full, STARTUP.md) and pass it, e.g. ./start.sh free" 2
@@ -102,7 +110,7 @@ if [ "$DRY" = 0 ]; then
 fi
 
 if [ "$DRY" = 1 ]; then
-  VIP_MODE="$MODE" VIP_STUDENT="$STUDENT" node_modules/.bin/tsx scripts/session.ts --dry-run
+  VIP_MODE="$MODE" VIP_STUDENT="$STUDENT" node_modules/.bin/tsx scripts/session.ts --dry-run --yes
   exit $?
 fi
 
@@ -118,7 +126,7 @@ LOG="$LOG_DIR/session-$(date +%Y%m%d-%H%M%S)-$MODE.log"
 exec 3>&1
 set -m
 VIP_MODE="$MODE" VIP_STUDENT="$STUDENT" START_PID=$$ LOG="$LOG" bash -c '
-  node_modules/.bin/tsx scripts/session.ts & s=$!
+  node_modules/.bin/tsx scripts/session.ts --yes & s=$!
   tail -n +1 -f "$LOG" >&3 &
   trap "" INT # Ctrl+C reaches the session and tail directly; the watchdog stays to the end
   alive() { kill -0 "$START_PID" 2>/dev/null && ! ps -o stat= -p "$START_PID" 2>/dev/null | grep -q Z; }

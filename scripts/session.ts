@@ -1,20 +1,23 @@
 /**
  * `npm run session` (STARTUP.md, D-RM4): start the local stack in one of three cost modes, chosen by ONE variable,
- * `VIP_MODE` (environment first, then `.env`, default `free`):
+ * `VIP_MODE` (process env first, then `.env`, then `.env.shared`, default `free`):
  *
  *   free   text interview only: server + web, rules brain, template speaker, replay LLM, no voice, no avatar. $0.
  *   voice  voice and brain paid: server + agent + web, LLM brain and speaker, OpenAI STT/TTS, SVG face (no avatar).
  *   full   all paid additions: like `voice` plus the Anam avatar (needs a public LIVEKIT_URL and ANAM_API_KEY).
  *
  * The mode's settings override `.env` for this run only (the apps' dotenv never overrides variables already set).
- * Paid modes need the human's yes and a BUDGET.md line first (CLAUDE.md §4); the script only reminds, it cannot ask.
- * Usage: `npm run session` · `VIP_MODE=voice npm run session` · `npm run session -- --dry-run` (prints, starts nothing).
+ * A paid mode (voice / full) asks "Type yes" on a terminal before starting (D-CM100); `--yes` skips the question (the
+ * human said yes for this run; ./start.sh passes it after its own question). Without a terminal and without `--yes` it
+ * refuses. `free` never asks. `--dry-run` never asks.
+ * Usage: `npm run session` · `VIP_MODE=voice npm run session -- --yes` · `npm run session -- --dry-run` (prints, starts nothing).
  * Never prints variable values (keys), only names and the mode.
  */
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { constants } from "node:os";
 import { join } from "node:path";
+import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 import { loadEnv } from "@vip/shared/loadEnv";
@@ -66,14 +69,13 @@ export const MODES: Readonly<Record<SessionMode, ModeSpec>> = {
       LLM_MODE: "live",
       AVATAR: "none",
       VOICE_PIPELINE: "cascade",
-      CASE_FACTORY_LIVE: "", // voice and brain only: no paid case generation
     },
     processes: ["server", "agent", "web"],
   },
   full: {
     label: "full: like voice, plus the Anam avatar",
     paid: "OpenAI (brain, speaker, STT, TTS) + Anam avatar minutes (Free plan: 30 min/month, 3-min sessions)",
-    // The avatar needs the cascade pipeline; the Case lab's live generate keeps its .env setting ("all paid additions").
+    // The avatar needs the cascade pipeline. CASE_FACTORY_LIVE keeps its .env / .env.shared setting in voice and full (D-CM97, D-CM100); only free blanks it.
     env: { ENGINE: "real", SPEAKER: "llm", DIRECTOR: "llm", LLM_MODE: "live", AVATAR: "anam", VOICE_PIPELINE: "cascade" },
     processes: ["server", "agent", "web"],
   },
@@ -102,9 +104,9 @@ export function parseDotenv(text: string): Map<string, string> {
 }
 
 /**
- * The selected mode: `VIP_MODE` from the environment, else from `.env`, else `free`.
+ * The selected mode: `VIP_MODE` from the process environment, else from the merged `.env` / `.env.shared`, else `free`.
  * @param env Process environment.
- * @param dotenv Parsed `.env`.
+ * @param dotenv Merged settings (`.env` over `.env.shared`).
  * @returns The mode.
  * @throws For an unknown value.
  */
@@ -186,11 +188,26 @@ export const COMMANDS: Readonly<Record<SessionProcess, string>> = {
   web: "npm run dev -w @vip/web",
 };
 
+/** What to do before starting a mode: nothing, ask the human, or refuse. */
+export type Confirmation = "none" | "ask" | "refuse";
+
+/**
+ * Whether a start needs the human's yes (D-CM100): only paid modes, never with `--yes` or `--dry-run`; without a terminal
+ * a paid mode refuses instead of hanging.
+ * @param mode The selected mode.
+ * @param flags `yes` (`--yes`), `dry` (`--dry-run`), `tty` (stdin is a terminal).
+ * @returns "none" (start), "ask" (prompt) or "refuse" (paid, no terminal, no `--yes`).
+ */
+export function confirmation(mode: SessionMode, flags: { yes: boolean; dry: boolean; tty: boolean }): Confirmation {
+  if (mode === "free" || flags.yes || flags.dry) return "none";
+  return flags.tty ? "ask" : "refuse";
+}
+
 /**
  * Start the planned session (or print it with `--dry-run`).
- * @returns Exit code.
+ * @returns Exit code, or -1 while the session runs.
  */
-function main(): number {
+async function main(): Promise<number> {
   const root = join(fileURLToPath(import.meta.url), "..", "..");
   const merged: Record<string, string | undefined> = {}; // .env over .env.shared (#210); the apps warn on overrides themselves
   loadEnv(root, { env: merged, warn: () => {} });
@@ -214,6 +231,22 @@ function main(): number {
     return 2;
   }
   if (dry) return 0;
+  const yes = process.argv.includes("--yes") || process.argv.includes("-y");
+  const need = confirmation(plan.mode, { yes, dry, tty: Boolean(process.stdin.isTTY) });
+  if (need === "refuse") {
+    console.error(`[session] '${plan.mode}' is a paid run (${plan.spec.paid}): no terminal to ask, so pass --yes once your human said yes (npm run session -- --yes)`);
+    return 2;
+  }
+  if (need === "ask") {
+    console.log(`[session] '${plan.mode}' is a PAID run (${plan.spec.paid}). Planned line in coordination/BUDGET.md first.`);
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    const answer = await rl.question("Type yes to start it: ").catch(() => "");
+    rl.close();
+    if (answer.trim() !== "yes") {
+      console.error("[session] not started");
+      return 1;
+    }
+  }
   const env = { ...process.env, ...plan.spec.env, ...tutor, VIP_MODE: plan.mode };
   if (plan.processes.includes("agent")) {
     // #155: npm ci wipes the turn-detector model; fetch it (quick when present) before the agent starts.
@@ -238,6 +271,7 @@ function main(): number {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const code = main();
-  if (code >= 0) process.exit(code);
+  void main().then((code) => {
+    if (code >= 0) process.exit(code);
+  });
 }
