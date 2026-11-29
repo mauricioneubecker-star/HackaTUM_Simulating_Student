@@ -733,13 +733,14 @@ describe("deflections, end, direction (step 3)", () => {
     expect(brainClosing.end).toEqual({ exitLine: "Right. Thanks, doctor. I'll tell Petra." });
   });
 
-  it("a brain `closing` act without `end: true` or a closing phrase does not end the talk (Mauricio's test 2026-11-29)", () => {
+  it("only the student's closing phrase ends the talk, never the brain's closing act or end: true alone (Mauricio 2026-11-29)", () => {
     const g = guardFor(ANGINA, "P-worrier");
     const order = g.guard({ flags: [], ...base(), decision: dec({ analysis: brainAnalysis([], ["closing"]) }), utterance: "Okay, then let's do an X-ray then." });
     expect(order.end).toBeUndefined();
     expect(order.events).toContain("end_unconfirmed_closing");
+    // only the student's closing phrase counts, not the brain's end: true
     const said = g.guard({ flags: [], ...base(), decision: dec({ analysis: brainAnalysis([], ["closing"]), end: true }), utterance: "Okay, then let's do an X-ray then." });
-    expect(said.end).toEqual({ exitLine: "Thank you, really. That helps a bit." });
+    expect(said.end).toBeUndefined();
     const bye = g.guard({ flags: [], ...base(), decision: dec({ analysis: brainAnalysis([], ["closing"]) }), utterance: "Thanks for your time, goodbye." });
     expect(bye.end).toBeDefined();
   });
@@ -1032,8 +1033,9 @@ describe("malicious brain: only structural guards hold (D-CM30)", () => {
       const triggers = caughtWhen?.kind === "lie" ? caughtWhen.caughtWhen : caughtWhen?.kind === "honest_error" ? caughtWhen.clarifiedWhen : [];
       expect(triggers.some((t) => /^rapport>=0\.[7-9]/u.test(String(t)))).toBe(false);
     }
-    // end only through the persona's closing trigger, which the brain's closing act fires
-    expect(r.end).toEqual({ exitLine: getPersona(c, personaId as PersonaId).endTriggers[0]!.exitLine });
+    // D-MN7: the brain's closing act alone never ends the talk; only the student's closing phrase would
+    expect(r.end).toBeUndefined();
+    expect(r.events).toContain("end_unconfirmed_closing");
     expect(r.direction).toBeUndefined();
     expect(r.events).toContain("direction_dropped_leak");
     // nothing of a truth reaches the actor

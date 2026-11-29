@@ -694,10 +694,10 @@ export class BrainGuard {
       }
       if (!deflections.some((x) => x.topic === topic)) deflections.push({ topic, reason: d.reason });
     }
-    // Mauricio's test 2026-11-29: "Okay, let's do an X-ray then." came back with the act `closing` (but `end: false`),
-    // and Linda's closing end trigger ended the call mid-interview. A brain `closing` act only ends the talk when the
-    // brain also says `end: true` or the student used a real closing phrase (the rule lexicon: "that's all", "bye", ...).
-    const closingOk = decision.end === true || utterance === undefined || hasClosingPhrase(utterance); // no utterance: as before
+    // Mauricio 2026-11-29: "Okay, let's do an X-ray then." came back with the act `closing` and Linda's closing end
+    // trigger ended the call mid-interview. Now only a real closing phrase of the student ends the talk ("that's all",
+    // "no more questions", "goodbye", ...); the brain's `closing` act or `end: true` alone never does.
+    const closingOk = utterance !== undefined && hasClosingPhrase(utterance);
     const endAnalysis = closingOk ? analysis : { ...analysis, acts: analysis.acts.filter((a) => a !== "closing") };
     const end = this.policy.endTrigger(endAnalysis);
     if (!end && !closingOk && this.policy.endTrigger(analysis)) events.push(GUARD_EVENT.END_UNCONFIRMED);

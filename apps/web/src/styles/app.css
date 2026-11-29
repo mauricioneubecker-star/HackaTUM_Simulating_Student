@@ -1655,3 +1655,37 @@
   border: 0;
 }
 .score__numbers--second { margin-top: 12px; }
+
+/* Black-screen transition while a test runs (TestTransition.tsx): fade to black, caption, fade back (2.2 s). */
+.test-transition {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  background: #000;
+  pointer-events: none;
+  animation: test-transition 2.2s ease-in-out forwards;
+}
+.test-transition__caption {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: var(--text-lg);
+  letter-spacing: 0.02em;
+  animation: test-transition-caption 2.2s ease-in-out forwards;
+}
+@keyframes test-transition {
+  0% { opacity: 0; }
+  18% { opacity: 1; }
+  72% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes test-transition-caption {
+  0%, 20% { opacity: 0; }
+  35%, 65% { opacity: 1; }
+  80%, 100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .test-transition,
+  .test-transition__caption { animation-duration: 0.01s; animation-fill-mode: none; }
+}

@@ -22,6 +22,7 @@ import { UntruthBadges } from "./UntruthBadges.js";
 import { DoorNote } from "./DoorNote.js";
 import { InterviewHeader } from "./InterviewHeader.js";
 import { OrdersPanel } from "./OrdersPanel.js";
+import { TestTransition } from "./TestTransition.js";
 import { pipelineLabel } from "./labels.js";
 import { PatientView } from "./PatientView.js";
 import { RevealedList } from "./RevealedList.js";
@@ -127,7 +128,13 @@ export function Encounter({ state, onSend, onOrder, onEnd, onDebugChange, onTogg
           />
         </>
   );
-  const patient = <PatientView emotion={state.emotion} speaking={isPatientSpeaking(state)} avatarVideo={voice ? avatarVideo : undefined} />;
+  // The black-screen transition when a test result arrives (portal to the body, so it covers both looks).
+  const patient = (
+    <>
+      <PatientView emotion={state.emotion} speaking={isPatientSpeaking(state)} avatarVideo={voice ? avatarVideo : undefined} />
+      <TestTransition results={state.results} />
+    </>
+  );
 
   if (voice && look === "call") {
     return (
