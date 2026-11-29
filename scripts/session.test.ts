@@ -1,4 +1,4 @@
-/** `npm run session` (scripts/session.ts, STARTUP.md, D-RM4): one variable, three cost modes. */
+/** `npm run session` (scripts/session.ts, STARTUP.md, D-RM4): one variable, two paid modes (no free / rules mode, D-CM106). */
 import { describe, expect, it } from "vitest";
 import { COMMANDS, MODES, confirmation, isLocalLiveKit, parseDotenv, planSession, readMode, tutorEnv } from "./session.js";
 
@@ -8,9 +8,6 @@ const dot = (o: Record<string, string>) => new Map(Object.entries(o));
 
 describe("confirmation (D-CM100)", () => {
   const f = (o: Partial<{ yes: boolean; dry: boolean; tty: boolean }>) => ({ yes: false, dry: false, tty: true, ...o });
-  it("free never asks, even without a terminal", () => {
-    expect(confirmation("free", f({ tty: false }))).toBe("none");
-  });
   it("a paid mode asks on a terminal and refuses without one (no hang)", () => {
     expect(confirmation("voice", f({}))).toBe("ask");
     expect(confirmation("full", f({}))).toBe("ask");
@@ -23,35 +20,38 @@ describe("confirmation (D-CM100)", () => {
 });
 
 describe("CASE_FACTORY_LIVE per mode (D-CM97, D-CM100)", () => {
-  it("only free blanks it; voice and full leave the settings alone", () => {
-    expect(MODES.free.env.CASE_FACTORY_LIVE).toBe("");
+  it("no mode blanks it; voice and full leave the settings alone", () => {
     expect(MODES.voice.env).not.toHaveProperty("CASE_FACTORY_LIVE");
     expect(MODES.full.env).not.toHaveProperty("CASE_FACTORY_LIVE");
   });
 });
 
 describe("readMode", () => {
-  it("takes the merged .env/.env.shared value (shared default voice) unless the process env sets one", () => {
+  it("takes the .env value unless the process env sets one", () => {
     expect(readMode({}, dot({ VIP_MODE: "voice" }))).toBe("voice");
-    expect(readMode({ VIP_MODE: "free" }, dot({ VIP_MODE: "voice" }))).toBe("free");
+    expect(readMode({ VIP_MODE: "full" }, dot({ VIP_MODE: "voice" }))).toBe("full");
   });
-  it("environment beats .env, default free, case-insensitive", () => {
-    expect(readMode({}, dot({}))).toBe("free");
+  it("environment beats .env, default voice, case-insensitive", () => {
+    expect(readMode({}, dot({}))).toBe("voice");
     expect(readMode({}, dot({ VIP_MODE: "voice" }))).toBe("voice");
     expect(readMode({ VIP_MODE: "FULL" }, dot({ VIP_MODE: "voice" }))).toBe("full");
   });
   it("rejects an unknown mode with the allowed values", () => {
-    expect(() => readMode({ VIP_MODE: "cheap" }, dot({}))).toThrow(/free, voice, full/);
+    expect(() => readMode({ VIP_MODE: "cheap" }, dot({}))).toThrow(/voice, full/);
+  });
+  it("rejects the removed free mode (D-CM106) from env and .env, naming the reason", () => {
+    expect(() => readMode({ VIP_MODE: "free" }, dot({}))).toThrow(/'free' was removed.*voice, full/);
+    expect(() => readMode({}, dot({ VIP_MODE: "FREE" }))).toThrow(/removed/);
+    expect(Object.keys(MODES)).not.toContain("free");
   });
 });
 
 describe("planSession", () => {
-  it("free: server + web only, no paid settings, LiveKit credentials blanked (text only)", () => {
+  it("the default (nothing set) is voice and never the rules brain; without keys it points to .env.example", () => {
     const p = planSession({}, dot({}));
-    expect(p.processes).toEqual(["server", "web"]);
-    expect(p.errors).toEqual([]);
-    expect(p.spec.env).toMatchObject({ SPEAKER: "template", DIRECTOR: "rules", LLM_MODE: "replay", AVATAR: "none", LIVEKIT_URL: "", CASE_FACTORY_LIVE: "" });
-    expect(p.spec.paid).toBe("");
+    expect(p.mode).toBe("voice");
+    expect(p.spec.env.DIRECTOR).toBe("llm");
+    expect(p.errors.join()).toMatch(/OPENAI_API_KEY.*cp \.env\.example \.env/);
   });
   it("voice: LLM brain + speaker, no avatar; starts local LiveKit when LIVEKIT_URL is local", () => {
     const local = planSession({ VIP_MODE: "voice" }, dot({ ...keys, LIVEKIT_URL: "ws://localhost:7880" }));
@@ -87,7 +87,8 @@ describe("planSession", () => {
   });
   it("every process has a command; the modes only differ in the documented switches", () => {
     for (const m of Object.values(MODES)) for (const p of m.processes) expect(COMMANDS[p]).toBeTruthy();
-    expect(Object.keys(MODES)).toEqual(["free", "voice", "full"]);
+    expect(Object.keys(MODES)).toEqual(["voice", "full"]);
+    for (const m of Object.values(MODES)) expect(m.env.DIRECTOR).toBe("llm"); // D-CM106: rules only as the engine fallback
   });
 });
 
@@ -100,13 +101,25 @@ describe("helpers", () => {
   });
 });
 
-describe("tutorEnv", () => {
-  it("tutor view and Case lab are on by default, whatever .env says", () => {
-    expect(tutorEnv({})).toEqual({ ALLOW_DEBUG: "true", CASE_FACTORY: "1" });
-    expect(tutorEnv({ VIP_STUDENT: "0" })).toEqual({ ALLOW_DEBUG: "true", CASE_FACTORY: "1" });
+describe("tutorEnv (D-CM107: no student-only run)", () => {
+  it("tutor view and Case lab are always on, whatever VIP_STUDENT says", () => {
+    expect(tutorEnv()).toEqual({ ALLOW_DEBUG: "true", CASE_FACTORY: "1" });
+    process.env.VIP_STUDENT = "1"; // the removed switch must have no effect
+    try {
+      expect(tutorEnv()).toEqual({ ALLOW_DEBUG: "true", CASE_FACTORY: "1" });
+    } finally {
+      delete process.env.VIP_STUDENT;
+    }
   });
-  it("VIP_STUDENT=1 (./start.sh --student) turns both off", () => {
-    expect(tutorEnv({ VIP_STUDENT: "1" })).toEqual({ ALLOW_DEBUG: "false", CASE_FACTORY: "" });
-    expect(tutorEnv({ VIP_STUDENT: "true" })).toEqual({ ALLOW_DEBUG: "false", CASE_FACTORY: "" });
+});
+
+describe("VIP_MODE source (D-CM108)", () => {
+  it("the committed .env.shared sets no VIP_MODE (start.sh then asks)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const text = readFileSync(new URL("../.env.shared", import.meta.url), "utf8");
+    expect(parseDotenv(text).has("VIP_MODE")).toBe(false);
+  });
+  it("without a note about .env when VIP_MODE is not stored there", () => {
+    expect(planSession({}, dot({ ...keys, LIVEKIT_URL: cloud })).notes.join(" ")).not.toMatch(/comes from \.env/);
   });
 });

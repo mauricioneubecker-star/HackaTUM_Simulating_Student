@@ -118,7 +118,7 @@ npm ci                    # Node >= 22; after every pull, never `npm install`
 npm run agent:models      # voice: after every npm ci (turn-detector model files, #155)
 cp .env.example .env      # secrets only (key from MN); settings are in the committed .env.shared; never commit .env
 npm run check             # typecheck + tests + web leakcheck, no paid calls
-./start.sh                # start a local session: asks free / voice / full, ends with VIP_READY http://localhost:5173 (STARTUP.md)
+./start.sh                # start a local session: asks voice / full, ends with VIP_READY http://localhost:5173 (STARTUP.md)
 ```
 
 Note: without a mode argument `./start.sh` takes `VIP_MODE` from the settings, whose shared default is `voice` (paid; it asks "Type yes"). Pass `free` for a no-cost run.

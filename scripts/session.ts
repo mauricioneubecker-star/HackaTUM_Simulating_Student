@@ -1,15 +1,15 @@
 /**
- * `npm run session` (STARTUP.md, D-RM4): start the local stack in one of three cost modes, chosen by ONE variable,
- * `VIP_MODE` (process env first, then `.env`, then `.env.shared`, default `free`):
+ * `npm run session` (STARTUP.md, D-RM4): start the local stack in one of two paid modes, chosen by ONE variable,
+ * `VIP_MODE` (process env first, then the local `.env`, default `voice`; `.env.shared` sets none, D-CM108). There is no rules-brain mode any more
+ * (D-CM106): the rule Director stays in the engine only as the automatic fallback when the brain times out or fails.
  *
- *   free   text interview only: server + web, rules brain, template speaker, replay LLM, no voice, no avatar. $0.
  *   voice  voice and brain paid: server + agent + web, LLM brain and speaker, OpenAI STT/TTS, SVG face (no avatar).
  *   full   all paid additions: like `voice` plus the Anam avatar (needs a public LIVEKIT_URL and ANAM_API_KEY).
  *
  * The mode's settings override `.env` for this run only (the apps' dotenv never overrides variables already set).
  * A paid mode (voice / full) asks "Type yes" on a terminal before starting (D-CM100); `--yes` skips the question (the
  * human said yes for this run; ./start.sh passes it after its own question). Without a terminal and without `--yes` it
- * refuses. `free` never asks. `--dry-run` never asks.
+ * refuses. `--dry-run` never asks.
  * Usage: `npm run session` · `VIP_MODE=voice npm run session -- --yes` · `npm run session -- --dry-run` (prints, starts nothing).
  * Never prints variable values (keys), only names and the mode.
  */
@@ -22,8 +22,8 @@ import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 import { loadEnv } from "@vip/shared/loadEnv";
 
-/** The three session modes (D-RM4). */
-export const SESSION_MODES = ["free", "voice", "full"] as const;
+/** The session modes (D-RM4, D-CM106: no `free` / rules-brain mode). */
+export const SESSION_MODES = ["voice", "full"] as const;
 export type SessionMode = (typeof SESSION_MODES)[number];
 
 /** A process the session starts. */
@@ -41,24 +41,8 @@ export interface ModeSpec {
   processes: readonly Exclude<SessionProcess, "livekit">[];
 }
 
-/** The modes. `free` blanks the LiveKit credentials so the server offers text only. */
+/** The modes (both paid: LLM brain). */
 export const MODES: Readonly<Record<SessionMode, ModeSpec>> = {
-  free: {
-    label: "free: text interview, rules brain, template speaker (no voice, no avatar)",
-    paid: "",
-    env: {
-      ENGINE: "real",
-      SPEAKER: "template",
-      DIRECTOR: "rules",
-      LLM_MODE: "replay",
-      AVATAR: "none",
-      LIVEKIT_URL: "",
-      LIVEKIT_API_KEY: "",
-      LIVEKIT_API_SECRET: "",
-      CASE_FACTORY_LIVE: "", // the Case lab's live generate is paid (apps/server/src/caseFactory.ts)
-    },
-    processes: ["server", "web"],
-  },
   voice: {
     label: "voice: LLM brain + speaker, OpenAI STT/TTS, SVG face (no avatar)",
     paid: "OpenAI (brain, speaker, STT, TTS)",
@@ -75,7 +59,7 @@ export const MODES: Readonly<Record<SessionMode, ModeSpec>> = {
   full: {
     label: "full: like voice, plus the Anam avatar",
     paid: "OpenAI (brain, speaker, STT, TTS) + Anam avatar minutes (Free plan: 30 min/month, 3-min sessions)",
-    // The avatar needs the cascade pipeline. CASE_FACTORY_LIVE keeps its .env / .env.shared setting in voice and full (D-CM97, D-CM100); only free blanks it.
+    // The avatar needs the cascade pipeline. CASE_FACTORY_LIVE keeps its .env / .env.shared setting in voice and full (D-CM97, D-CM100); no mode blanks it.
     env: { ENGINE: "real", SPEAKER: "llm", DIRECTOR: "llm", LLM_MODE: "live", AVATAR: "anam", VOICE_PIPELINE: "cascade" },
     processes: ["server", "agent", "web"],
   },
@@ -83,15 +67,12 @@ export const MODES: Readonly<Record<SessionMode, ModeSpec>> = {
 
 /**
  * Tutor features for a local session (MN, 2026-11-29): the tutor view (ALLOW_DEBUG) and the Case lab (CASE_FACTORY) are
- * on in every mode, whatever `.env` says, so `./start.sh` always offers the tutor toggle. `VIP_STUDENT=1`
- * (`./start.sh … --student`) turns both off for a student-only run. The Case lab's paid live generate stays as the mode
+ * always on in every mode, whatever `.env` says, so `./start.sh` always offers the tutor toggle (no student-only run, D-CM107). The Case lab's paid live generate stays as the mode
  * sets it (CASE_FACTORY_LIVE). The server and the agent get the same values (generated cases need both, #168).
- * @param env Process environment.
  * @returns Variables to set for this run.
  */
-export function tutorEnv(env: Record<string, string | undefined>): Record<string, string> {
-  const student = /^(1|true|yes)$/i.test(env.VIP_STUDENT?.trim() ?? "");
-  return student ? { ALLOW_DEBUG: "false", CASE_FACTORY: "" } : { ALLOW_DEBUG: "true", CASE_FACTORY: "1" };
+export function tutorEnv(): Record<string, string> {
+  return { ALLOW_DEBUG: "true", CASE_FACTORY: "1" };
 }
 
 /**
@@ -104,16 +85,17 @@ export function parseDotenv(text: string): Map<string, string> {
 }
 
 /**
- * The selected mode: `VIP_MODE` from the process environment, else from the merged `.env` / `.env.shared`, else `free`.
+ * The selected mode: `VIP_MODE` from the process environment, else from the merged `.env` / `.env.shared`, else `voice`.
  * @param env Process environment.
  * @param dotenv Merged settings (`.env` over `.env.shared`).
  * @returns The mode.
  * @throws For an unknown value.
  */
 export function readMode(env: Record<string, string | undefined>, dotenv: Map<string, string>): SessionMode {
-  const raw = (env.VIP_MODE?.trim() || dotenv.get("VIP_MODE")?.trim() || "free").toLowerCase();
+  const raw = (env.VIP_MODE?.trim() || dotenv.get("VIP_MODE")?.trim() || "voice").toLowerCase();
   if (!(SESSION_MODES as readonly string[]).includes(raw)) {
-    throw new Error(`VIP_MODE=${raw} is not a mode; use one of: ${SESSION_MODES.join(", ")} (STARTUP.md)`);
+    const gone = raw === "free" ? " ('free' was removed: the rule brain is only the automatic fallback, D-CM106)" : "";
+    throw new Error(`VIP_MODE=${raw} is not a mode${gone}; use one of: ${SESSION_MODES.join(", ")} (STARTUP.md)`);
   }
   return raw as SessionMode;
 }
@@ -161,21 +143,19 @@ export function planSession(env: Record<string, string | undefined>, dotenv: Map
   const notes: string[] = [];
   const processes: SessionProcess[] = [...spec.processes];
   let livekitPort: number | undefined;
-  if (mode !== "free") {
-    if (!get("OPENAI_API_KEY")) errors.push("OPENAI_API_KEY is not set in .env (voice and full are paid modes)");
-    const url = get("LIVEKIT_URL");
-    if (!url) errors.push("LIVEKIT_URL is not set in .env (ws://localhost:7880 for a local LiveKit, or LiveKit Cloud)");
-    else if (isLocalLiveKit(url)) {
-      if (mode === "full") errors.push("full needs a public LIVEKIT_URL (LiveKit Cloud): Anam's engine joins the room from the internet (D-RM3)");
-      else {
-        processes.unshift("livekit");
-        livekitPort = Number(new URL(url).port || 7880);
-      }
+  if (!get("OPENAI_API_KEY")) errors.push("OPENAI_API_KEY is not set in .env (voice and full need it): cp .env.example .env and add the keys");
+  const url = get("LIVEKIT_URL");
+  if (!url) errors.push("LIVEKIT_URL is not set in .env (ws://localhost:7880 for a local LiveKit, or LiveKit Cloud)");
+  else if (isLocalLiveKit(url)) {
+    if (mode === "full") errors.push("full needs a public LIVEKIT_URL (LiveKit Cloud): Anam's engine joins the room from the internet (D-RM3)");
+    else {
+      processes.unshift("livekit");
+      livekitPort = Number(new URL(url).port || 7880);
     }
-    if (!get("LIVEKIT_API_KEY") || !get("LIVEKIT_API_SECRET")) errors.push("LIVEKIT_API_KEY / LIVEKIT_API_SECRET are not set in .env");
-    notes.push("Paid mode: start only after your human said yes for this run; planned BUDGET.md line before, actuals after (CLAUDE.md §4).");
-    if (!env.VIP_MODE?.trim()) notes.push("VIP_MODE comes from .env: a paid mode stored there makes every plain `npm run session` paid; prefer VIP_MODE=<mode> per run.");
   }
+  if (!get("LIVEKIT_API_KEY") || !get("LIVEKIT_API_SECRET")) errors.push("LIVEKIT_API_KEY / LIVEKIT_API_SECRET are not set in .env");
+  notes.push("Paid mode: start only after your human said yes for this run; planned BUDGET.md line before, actuals after (CLAUDE.md §4).");
+  if (!env.VIP_MODE?.trim() && dotenv.get("VIP_MODE")?.trim()) notes.push("VIP_MODE comes from .env: a paid mode stored there makes every plain `npm run session` paid; prefer VIP_MODE=<mode> per run.");
   if (mode === "full" && !get("ANAM_API_KEY")) errors.push("full needs ANAM_API_KEY in .env");
   return { mode, spec, processes, errors, notes, ...(livekitPort !== undefined ? { livekitPort } : {}) };
 }
@@ -199,7 +179,7 @@ export type Confirmation = "none" | "ask" | "refuse";
  * @returns "none" (start), "ask" (prompt) or "refuse" (paid, no terminal, no `--yes`).
  */
 export function confirmation(mode: SessionMode, flags: { yes: boolean; dry: boolean; tty: boolean }): Confirmation {
-  if (mode === "free" || flags.yes || flags.dry) return "none";
+  if (flags.yes || flags.dry) return "none";
   return flags.tty ? "ask" : "refuse";
 }
 
@@ -222,9 +202,9 @@ async function main(): Promise<number> {
   const dry = process.argv.includes("--dry-run");
   console.log(`[session] VIP_MODE=${plan.mode} · ${plan.spec.label}`);
   console.log(`[session] paid: ${plan.spec.paid || "nothing ($0)"}`);
-  const tutor = tutorEnv(process.env);
+  const tutor = tutorEnv();
   console.log(`[session] starts: ${plan.processes.join(", ")} · sets: ${[...Object.keys(plan.spec.env), ...Object.keys(tutor)].join(", ")}`);
-  console.log(`[session] tutor view + Case lab: ${tutor.ALLOW_DEBUG === "true" ? "on (./start.sh --student turns them off)" : "off (student-only run)"}`);
+  console.log(`[session] tutor view + Case lab: always on`);
   for (const n of plan.notes) console.log(`[session] ${n}`);
   if (plan.errors.length) {
     for (const e of plan.errors) console.error(`[session] cannot start: ${e}`);

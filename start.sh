@@ -1,15 +1,13 @@
 #!/usr/bin/env bash
 # start.sh: one command to start a local VIP session and end with a callable website (#195, D-RM4, STARTUP.md).
 #
-#   ./start.sh                 ask the mode (free / voice / full), then start
-#   ./start.sh free            text interview, nothing paid
+#   ./start.sh                 ask the mode (voice / full), then start
 #   ./start.sh voice --yes     paid: voice + LLM brain (the human said yes for this run)
 #   ./start.sh full --open     paid: voice + brain + Anam avatar; open the browser when ready
-#   ./start.sh free --dry-run  print what would start; start nothing
-#   ./start.sh free --student  student-only run: no tutor view, no Case lab (both are on by default)
+#   ./start.sh voice --dry-run print what would start; start nothing
 #
-# Mode source (D-CM100): the argument, else VIP_MODE in the shell, else VIP_MODE in .env, then .env.shared (like npm run
-# session), else a prompt. A paid mode always asks "Type yes" unless --yes is given.
+# Mode source (D-CM100): the argument, else VIP_MODE in the shell, else VIP_MODE in the local .env, else a prompt (D-CM108: no
+# shared default; npm run session defaults to voice). Both modes are paid (D-CM106: no rules-brain mode) and always ask "Type yes" unless --yes is given.
 # The mode is passed as VIP_MODE to scripts/session.ts, which sets everything else (see STARTUP.md). The script waits
 # until the website answers through its API proxy (web + server up; voice / full: the agent registered too), prints
 # "VIP_READY <url>" and keeps running until Ctrl+C, which stops every process it started.
@@ -26,20 +24,22 @@ MODE="${VIP_MODE:-}"
 YES=0
 OPEN=0
 DRY=0
-STUDENT="${VIP_STUDENT:-}"
+
+say() { printf '[start] %s\n' "$*"; }
+fail() { printf '[start] %s\n' "$1" >&2; exit "${2:-1}"; }
 
 usage() {
-  sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
-  echo "Options: --yes (confirm a paid mode), --open (open the browser), --student (no tutor view / Case lab), --dry-run, --timeout <s> (default $TIMEOUT), -h"
+  sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
+  echo "Options: --yes (confirm a paid mode), --open (open the browser), --dry-run, --timeout <s> (default $TIMEOUT), -h"
 }
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    free | voice | full) MODE="$1" ;;
+    voice | full) MODE="$1" ;;
+    free) fail "the 'free' mode was removed (D-CM106): the rule brain is only the automatic fallback inside the engine. Use voice or full" 2 ;;
     --yes | -y) YES=1 ;;
     --open) OPEN=1 ;;
     --dry-run) DRY=1 ;;
-    --student) STUDENT=1 ;;
     --timeout) TIMEOUT="${2:?--timeout needs seconds}"; shift ;;
     -h | --help) usage; exit 0 ;;
     *) echo "start.sh: unknown argument '$1'" >&2; usage >&2; exit 2 ;;
@@ -47,36 +47,36 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-say() { printf '[start] %s\n' "$*"; }
-fail() { printf '[start] %s\n' "$1" >&2; exit "${2:-1}"; }
 
 # 1. The D-RM4 question: which mode? Ask the human when none was given and no setting names one (D-CM100).
 if [ -z "$MODE" ]; then
-  for f in .env .env.shared; do # same order as loadEnv: .env over .env.shared
+  for f in .env; do # the local .env only: .env.shared sets no VIP_MODE (D-CM108)
     [ -n "$MODE" ] || MODE="$( (grep -E '^VIP_MODE=' "$f" 2>/dev/null || true) | tail -n 1 | cut -d= -f2- | sed 's/[[:space:]]*#.*//' | tr -d ' "'"'"'' | tr 'A-Z' 'a-z')"
   done
-  [ -z "$MODE" ] || say "mode '$MODE' from the settings (.env / .env.shared; pass a mode to override)"
+  [ -z "$MODE" ] || say "mode '$MODE' from your .env (pass a mode to override)"
 fi
 if [ -z "$MODE" ]; then
   if [ ! -t 0 ]; then
-    fail "no mode given and no terminal to ask: ask your human (free / voice / full, STARTUP.md) and pass it, e.g. ./start.sh free" 2
+    fail "no mode given and no terminal to ask: ask your human (voice / full, STARTUP.md) and pass it, e.g. ./start.sh voice" 2
   fi
   echo "How do you want to start the session?"
-  echo "  1) free   - without any paid additions (text interview)"
-  echo "  2) voice  - only the voice and the brain paid (OpenAI)"
-  echo "  3) full   - all paid additions (voice, brain and the Anam avatar)"
-  read -r -p "Choose 1, 2 or 3 [1]: " pick || fail "no answer: not started" 2
+  echo "  1) voice  - only the voice and the brain paid (OpenAI)"
+  echo "  2) full   - all paid additions (voice, brain and the Anam avatar)"
+  read -r -p "Choose 1 or 2 [1]: " pick || fail "no answer: not started" 2
   case "${pick:-1}" in
-    1 | free) MODE=free ;;
-    2 | voice) MODE=voice ;;
-    3 | full) MODE=full ;;
+    1 | voice) MODE=voice ;;
+    2 | full) MODE=full ;;
     *) fail "unknown choice '$pick'" 2 ;;
   esac
 fi
-case "$MODE" in free | voice | full) ;; *) fail "VIP_MODE must be free, voice or full (got '$MODE')" 2 ;; esac
+case "$MODE" in
+  voice | full) ;;
+  free) fail "the 'free' mode was removed (D-CM106): the rule brain is only the automatic fallback inside the engine. Use voice or full" 2 ;;
+  *) fail "VIP_MODE must be voice or full (got '$MODE')" 2 ;;
+esac
 
 # 2. A paid mode needs an explicit yes for this run (CLAUDE.md §4: no standing approvals).
-if [ "$MODE" != free ] && [ "$DRY" = 0 ] && [ "$YES" = 0 ]; then
+if [ "$DRY" = 0 ] && [ "$YES" = 0 ]; then
   if [ ! -t 0 ]; then
     fail "'$MODE' is a paid run: get your human's yes for this run, add the planned BUDGET.md line, then pass --yes" 2
   fi
@@ -89,10 +89,8 @@ fi
 node_major="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
 [ "$node_major" -ge 22 ] || fail "Node >= 22 needed (found: $(node -v 2>/dev/null || echo none))"
 [ -d node_modules ] || fail "node_modules missing: run npm ci first (CLAUDE.md §0)"
-if [ ! -f .env ]; then
-  [ "$MODE" = free ] || fail "no .env: cp .env.example .env and add the keys ('$MODE' needs them)"
-  say "no .env: the free mode runs on the defaults"
-fi
+[ -f .env ] || fail "no .env: cp .env.example .env and add the keys ('$MODE' needs OPENAI_API_KEY, see .env.example)"
+grep -Eq '^OPENAI_API_KEY=[^[:space:]#]' .env || [ -n "${OPENAI_API_KEY:-}" ] || fail "OPENAI_API_KEY is missing in .env ('$MODE' needs it): add it, see .env.example"
 # Both address families: on macOS Vite listens on [::1] only (localhost resolves to ::1 first).
 port_busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null || (exec 3<>"/dev/tcp/::1/$1") 2>/dev/null; }
 env_port="${PORT:-}"
@@ -110,7 +108,7 @@ if [ "$DRY" = 0 ]; then
 fi
 
 if [ "$DRY" = 1 ]; then
-  VIP_MODE="$MODE" VIP_STUDENT="$STUDENT" node_modules/.bin/tsx scripts/session.ts --dry-run --yes
+  VIP_MODE="$MODE" node_modules/.bin/tsx scripts/session.ts --dry-run --yes
   exit $?
 fi
 
@@ -125,7 +123,7 @@ LOG="$LOG_DIR/session-$(date +%Y%m%d-%H%M%S)-$MODE.log"
 # The live log view (tail) runs in that group too, writing to this script's stdout (fd 3), so it never outlives it.
 exec 3>&1
 set -m
-VIP_MODE="$MODE" VIP_STUDENT="$STUDENT" START_PID=$$ LOG="$LOG" bash -c '
+VIP_MODE="$MODE" START_PID=$$ LOG="$LOG" bash -c '
   node_modules/.bin/tsx scripts/session.ts --yes & s=$!
   tail -n +1 -f "$LOG" >&3 &
   trap "" INT # Ctrl+C reaches the session and tail directly; the watchdog stays to the end
@@ -152,9 +150,7 @@ stop() {
     kill -TERM -- "-$SESSION_PID" 2>/dev/null || true
   fi
   say "stopped (log: $LOG)"
-  if [ "$MODE" != free ]; then
-    say "paid run: npm run usage -- --collect --who <XX> --issue \"#n\" --append, then the actuals line in BUDGET.md"
-  fi
+  say "paid run: npm run usage -- --collect --who <XX> --issue \"#n\" --append, then the actuals line in BUDGET.md"
 }
 trap 'stop; exit 130' INT TERM HUP
 trap stop EXIT
@@ -165,7 +161,7 @@ healthy() {
   port_busy "$SERVER_PORT" &&
     node -e "fetch('$WEB_URL/api/health',{signal:AbortSignal.timeout(3000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" 2>/dev/null
 }
-agent_ready() { [ "$MODE" = free ] || grep -q "registered worker" "$LOG"; }
+agent_ready() { grep -q "registered worker" "$LOG"; }
 deadline=$((SECONDS + TIMEOUT))
 until healthy && agent_ready; do
   if ! kill -0 "$SESSION_PID" 2>/dev/null; then
@@ -183,7 +179,7 @@ done
 
 echo
 say "────────────────────────────────────────────────"
-say "VIP_READY $WEB_URL  (mode: $MODE$([ -n "$STUDENT" ] && [ "$STUDENT" != 0 ] && echo ", student only" || echo ", tutor view + Case lab on"))"
+say "VIP_READY $WEB_URL  (mode: $MODE, tutor view + Case lab on)"
 say "log: $LOG · stop: Ctrl+C"
 say "────────────────────────────────────────────────"
 if [ "$OPEN" = 1 ]; then
