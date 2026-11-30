@@ -725,7 +725,13 @@ export type LatencyMarkName =
   /** First patient audio audible (voice: `agent_state_changed` → speaking; text: first delta). The H-10 number. */
   | "firstAudio"
   /** Speaker stream ended (all text generated). */
-  | "replyEnd";
+  | "replyEnd"
+  /** Since §2 0.4.8 (#218): speculative speaker request sent (rule plan, while the brain decides). Engine. */
+  | "specRequest"
+  /** Since §2 0.4.8 (#218): first token of the speculative call (held inside the engine until the verdict). Engine. */
+  | "specFirstToken"
+  /** Since §2 0.4.8 (#218): first complete sentence of the speculative call (held until the verdict). Engine. */
+  | "specFirstSentence";
 
 /**
  * Latency of one turn in ms; t0 = end of student speech (voice: `user_state_changed` speaking → listening) or

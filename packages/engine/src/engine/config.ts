@@ -12,6 +12,7 @@ import {
   DEFAULT_DIRECTOR_MODE,
   DEFAULT_LLM_MODE,
   DEFAULT_SPEAKER_MODE,
+  DEFAULT_SPEC_STRICTNESS,
   type EngineEnvConfig,
   type FindRepoRoot,
   type LoadEngineConfig,
@@ -73,6 +74,8 @@ const EnvSchema = z.object({
   SLOW_BRAIN_EVERY: positiveInt.default(DEFAULT_SLOW_BRAIN_EVERY),
   SLOW_BRAIN_TIMEOUT_MS: positiveInt.default(DEFAULT_SLOW_BRAIN_TIMEOUT_MS),
   SPEAKER_ANTI_REPEAT: onOff.default("off"), // #105 arm D
+  SPECULATIVE_SPEAKER: onOff.default("off"), // #218
+  SPECULATIVE_SPEAKER_STRICTNESS: z.enum(["neutral-direction-ignored", "strict"]).optional(), // #218
   ANALYZER_MODEL: optionalModel,
   ANALYZER_TIMEOUT_MS: positiveInt.default(DEFAULT_ANALYZER_TIMEOUT_MS),
   REFLECTOR_MODEL: optionalModel,
@@ -100,7 +103,8 @@ function pickSetValues(env: Record<string, string | undefined>): Partial<Record<
 /**
  * Read the engine's env vars (README §6), fill defaults and resolve paths against the repo root.
  * Reads SPEAKER, SPEAKER_MODEL, LLM_MODE, DIRECTOR, BRAIN_MODEL, BRAIN_TIMEOUT_MS, BRAIN_REASONING, SLOW_BRAIN,
- * SLOW_BRAIN_MODEL, SLOW_BRAIN_REASONING, SLOW_BRAIN_EVERY, SLOW_BRAIN_TIMEOUT_MS, SPEAKER_ANTI_REPEAT (#105), ANALYZER_MODEL,
+ * SLOW_BRAIN_MODEL, SLOW_BRAIN_REASONING, SLOW_BRAIN_EVERY, SLOW_BRAIN_TIMEOUT_MS, SPEAKER_ANTI_REPEAT (#105),
+ * SPECULATIVE_SPEAKER, SPECULATIVE_SPEAKER_STRICTNESS (#218; on → `speculativeSpeaker`, absent when off), ANALYZER_MODEL,
  * ANALYZER_TIMEOUT_MS, REFLECTOR_MODEL, CASES_DIR, VIP_LOG_DIR, ALLOW_DEBUG and (#135) ORDER_SPEECH (off →
  * `orderSpeech: false`, `orderSpeechFromEnv`); everything else is ignored.
  * Defaults (D-CM46): speaker `llm`, llmMode `live` (paid, needs OPENAI_API_KEY), director `llm` (brain `gpt-5.4-mini`); tests pin `replay`/`template`.
@@ -143,6 +147,10 @@ export const loadEngineConfig: LoadEngineConfig = (env, opts = {}) => {
         }
       : {}),
     ...(e.SPEAKER_ANTI_REPEAT === "on" ? { speakerAntiRepeat: true } : {}),
+    // #218: only present when on, so every existing config stays unchanged by default.
+    ...(e.SPECULATIVE_SPEAKER === "on"
+      ? { speculativeSpeaker: { enabled: true, strictness: e.SPECULATIVE_SPEAKER_STRICTNESS ?? DEFAULT_SPEC_STRICTNESS } }
+      : {}),
     ...(e.ANALYZER_MODEL ? { analyzerModel: e.ANALYZER_MODEL } : {}),
     analyzerTimeoutMs: e.ANALYZER_TIMEOUT_MS,
     ...(e.REFLECTOR_MODEL ? { reflectorModel: e.REFLECTOR_MODEL } : {}),

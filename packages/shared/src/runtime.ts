@@ -40,7 +40,7 @@
  * decides releases; Reflection output is restricted to case ids, enums and guarded short texts.
  */
 
-import type { TurnLogLine } from "./turnlog.js"; // type-only: turnlog.ts imports runtime.ts back (no runtime cycle)
+import type { SpeculationLog, TurnLogLine } from "./turnlog.js"; // type-only: turnlog.ts imports runtime.ts back (no runtime cycle)
 import type { UsageRecorder } from "./usage.js";
 import type {
   DiagnosticMethod,
@@ -733,6 +733,15 @@ export interface Speaker {
    * @returns Raw markup deltas, then usage.
    */
   stream(ctx: SpeakerContext, signal: AbortSignal): AsyncIterable<LlmStreamItem>;
+  /**
+   * Since §5 0.4.3 (#218), optional: a string that is equal for two contexts exactly when this Speaker would send the
+   * same request for them (the rendered request: model, messages, limits; not the abort signal). The speculative
+   * speaker (`EngineConfig.speculativeSpeaker`) keeps a reply it started on the rule plan only when the fingerprint of
+   * that context equals the one of the final context. A Speaker without it is never speculated on. Pure, no I/O.
+   * @param ctx The context.
+   * @returns The fingerprint.
+   */
+  fingerprint?(ctx: SpeakerContext): string;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1054,7 +1063,30 @@ export interface EngineConfig {
    * that nobody places. Unset / true = on. The order words still release nothing.
    */
   orderSpeech?: boolean;
+  /**
+   * Since §5 0.4.3 (#218, D-CM113), optional: the speculative speaker. With `director: "llm"`, a brain and a Speaker
+   * with `fingerprint`, the engine starts the Speaker on the rule Director's plan while the brain decides, holds its
+   * text inside, and keeps it only when the final request is the same (`Speaker.fingerprint`); otherwise it drops it
+   * and calls the Speaker as usual (a miss turn costs one extra Speaker call). Never for the opener or an external
+   * speaker. Unset / `enabled: false` = off (the default): nothing changes. Env `SPECULATIVE_SPEAKER=on`,
+   * `SPECULATIVE_SPEAKER_STRICTNESS`.
+   */
+  speculativeSpeaker?: {
+    enabled: boolean;
+    /** How a brain stage direction counts; unset = DEFAULT_SPEC_STRICTNESS. */
+    strictness?: SpecStrictness;
+  };
 }
+
+/**
+ * Since §5 0.4.3 (#218): how a brain stage direction counts when the speculative speaker compares requests.
+ * `neutral-direction-ignored`: a `neutral` direction is left out of the comparison (a kept reply may lack the brain's
+ * neutral acting note); `strict`: every kept direction is a miss (rule plans have none). Never weakens disclosure:
+ * only acting advice is left out, never a fact.
+ */
+export type SpecStrictness = "neutral-direction-ignored" | "strict";
+/** Since §5 0.4.3 (#218): default predicate strictness (the recommendation; CM has not confirmed it yet). */
+export const DEFAULT_SPEC_STRICTNESS: SpecStrictness = "neutral-direction-ignored";
 
 /** A reply in flight. */
 export interface PatientReply {
@@ -1131,6 +1163,11 @@ export interface ReplyResult {
    * into a student-mode event. Absent when the turn was not flagged. Filled by the engine (T-CM2).
    */
   flags?: TurnFlagInfo[];
+  /**
+   * Since §5 0.4.3 (#218), optional: what the speculative speaker did this turn (`EngineConfig.speculativeSpeaker`);
+   * absent when no speculation ran. The Encounter copies it into `TurnLogLine.speculation`. Filled by the engine.
+   */
+  speculation?: SpeculationLog;
   timings: {
     analyzeMs: number;
     planMs: number;
@@ -1144,7 +1181,12 @@ export interface ReplyResult {
      * Since 0.1.6: per-hop marks in ms since `respond()` was called (the engine does not know t0); the Encounter
      * shifts them onto t0 as `TurnLatency.marks` (`brainEnd`, `guardEnd`, `actorRequest`, `actorFirstToken`, `replyEnd`).
      */
-    marks?: Partial<Record<"brainEnd" | "guardEnd" | "actorRequest" | "actorFirstToken" | "replyEnd", number>>;
+    marks?: Partial<
+      Record<
+        "brainEnd" | "guardEnd" | "actorRequest" | "actorFirstToken" | "replyEnd" | "specRequest" | "specFirstToken" | "specFirstSentence",
+        number
+      >
+    >;
   };
 }
 

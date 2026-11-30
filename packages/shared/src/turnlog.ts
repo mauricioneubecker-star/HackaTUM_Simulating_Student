@@ -135,6 +135,11 @@ export interface TurnLogLine {
   /** Actually heard (after commit). */
   revealed: { id: FactId; stage: Exclude<FactStage, "hidden"> }[];
   iceRevealed: IceId[];
+  /**
+   * Since §3 0.3.7 (#218): the ICE items the plan released this turn (ids, plan order), heard or not; `iceRevealed` holds
+   * the heard ones only. Written on every line since then (empty when none); absent in older lines.
+   */
+  iceReleased?: IceId[];
   deflections: Deflection[];
   rapport: number;
   affect: AffectState;
@@ -151,6 +156,11 @@ export interface TurnLogLine {
   withheld?: WithheldEntry[];
   /** Since §3 0.3.5 (#213), voice only, absent when no filler played: which reaction filler played and when. */
   filler?: FillerLog;
+  /**
+   * Since §3 0.3.6 (#218), optional: the speculative speaker's outcome this turn (`SPECULATIVE_SPEAKER=on`); absent when
+   * no speculation ran (switch off, rules path, opener, breaker off, a Speaker without fingerprint).
+   */
+  speculation?: SpeculationLog;
   /**
    * Free-form events, e.g. "analyzer_timeout", "autocommit", "stt_empty"; since 0.2.3 also
    * "direction_dropped_leak", "memory_dropped_leak", "reflection_skipped" (not ready), "reflection_failed"
@@ -184,6 +194,34 @@ export interface TurnLogLine {
    * "brain_lenient:releases.0.toStage=done".
    */
   events: string[];
+}
+
+/**
+ * Since §3 0.3.6 (#218, D-CM113): what the speculative speaker did on one turn. Field names and counts only, never text.
+ */
+export interface SpeculationLog {
+  /**
+   * `kept` = the reply spoken is the one started on the rule plan (equal requests); `mismatch` = the final request
+   * differed, the speculation was dropped and the Speaker called again; `aborted` = the turn was aborted before the
+   * verdict; `error` = the speculative call failed (the Speaker was called again).
+   */
+  outcome: "kept" | "mismatch" | "aborted" | "error";
+  /** The predicate in force (`EngineConfig.speculativeSpeaker.strictness`). */
+  strictness: "neutral-direction-ignored" | "strict";
+  /**
+   * `mismatch`: the request parts that differed, by name (`releases`, `deflections`, `ice`, `end`, `orders`,
+   * `affect`, `direction`, another `SpeakerContext` key, or `other`). Names only, never values. Since §3 0.3.8 also on
+   * `aborted` / `error` when the final request differed too: such a turn would have missed anyway and counts as a
+   * miss (breaker, hit rate); without `diff` an aborted / failed turn counts neither way.
+   */
+  diff?: string[];
+  /**
+   * Since §3 0.3.8, `kept` only: the final plan had a `neutral` stage direction that the predicate
+   * (`neutral-direction-ignored`) left out, so the actor spoke without it.
+   */
+  directionIgnored?: true;
+  /** Not `kept`: tokens of the dropped speculative call (drained to its end), when it had ended by the reply's end. */
+  wasted?: { inputTokens: number; outputTokens: number; cachedTokens?: number };
 }
 
 /**

@@ -313,6 +313,20 @@ Endpointing was the biggest hop and the only one that is a setting. The demo set
 measured honestly yet (the Anam plugin stamps first audio when sent, not when played). Targets: p50 <= 2.0 s
 (`DIRECTOR=rules`) / <= 2.5 s (`DIRECTOR=llm`), 1.3 s stretch (H-10, D-CM17), ~1 s aspiration (D-CM86).
 
+**Speculative speaker (#218, D-CM113; off by default, `SPECULATIVE_SPEAKER=on`).** The brain and the speaker run in series
+(brain ~0.9 s, then the speaker's first sentence ~0.65 s). With the switch on, as soon as the rule analysis is done the engine
+starts the speaker on the **rule** Director's plan (`onRulePlan` hook in
+[`director.ts`](../packages/engine/src/engine/director.ts)) and holds its output inside the engine
+([`speculate.ts`](../packages/engine/src/engine/speculate.ts)). When the brain's guarded plan is final, the engine builds
+the final speaker request as always and compares it with the speculated one (`Speaker.fingerprint`, the rendered request):
+equal → the held reply is used (its first sentence is usually ready); different → it is dropped unread and the speaker is
+called normally (a miss costs one extra speaker call). The held text never leaves the engine before that verdict, so a
+fact the brain withholds cannot be spoken. Predicate: a `neutral` brain direction is ignored by default
+(`SPECULATIVE_SPEAKER_STRICTNESS=strict` counts it); a per-session breaker stops speculating after 8 speculated turns with
+fewer than 3 hits. Turn logs: `speculation` block, events `spec_kept` / `spec_mismatch` / `spec_off:low_hit_rate`, marks
+`specRequest` / `specFirstToken` / `specFirstSentence`. Offline hit-rate estimate:
+[`latency-analysis.md` §6](build/latency-analysis.md) (`scripts/spec-agreement.ts`); live numbers unverified.
+
 ## 4. Diagnostics: orders and image bank
 
 The student can order tests from a menu or **by speech** ("let's do a chest X-ray"). Results are deterministic lookups
